@@ -9,17 +9,27 @@
 //   cd frontend/svelte && bun run build
 //   node tests/apple-review-acceptance.mjs --out-dir=/tmp/opencode/qa-before
 //   node tests/apple-review-acceptance.mjs --out-dir=/tmp/opencode/qa-after --label=after
+//   node tests/apple-review-acceptance.mjs --origin=self-test   # verify the probes themselves
+//   node tests/apple-review-acceptance.mjs --origin=rust --viewport=390,1440
 //
 // Exit code: 0 = all checks passed, 1 = at least one check failed, 2 = harness error.
 //
 // Checks per viewport x theme:
-//   overflow   documentElement.scrollWidth <= innerWidth + 1
-//   dock-clear last list row stays above the bottom bar and below the top bar after scrolling
-//   targets    principal hit targets >= 44px (phone viewports only)
-//   keyboard   Tab reaches controls and :focus-visible paints an outline or box-shadow
-//   settings   Appearance section renders real controls
-//   files      folder navigation reaches the nested entry
-//   screens    every captured screenshot has real pixel variance and no loading marker
+//   overflow      documentElement.scrollWidth <= innerWidth + 1
+//   theme         the requested theme is actually applied to the document
+//   not-loading   no visible aria-busy region, pending state or loading-only body text
+//   dock-clear    last list row ends above the dock/tabbar top and inside the viewport
+//   chrome-pinned top and bottom shell bars stay on screen while the list scrolls
+//   sheet-scroll  phone sheets scroll an inner container, not the document (phone only)
+//   files         folder navigation reaches the nested entry
+//   keyboard      Tab reaches controls and :focus-visible paints an outline or box-shadow
+//   settings      Appearance section renders real controls
+//   targets       principal hit targets >= 44px (phone viewports only)
+//
+// Every screenshot is rejected unless its pixel variance proves real content and its
+// dimensions match the viewport, so a blank or cropped capture fails the run.
+// --origin=self-test runs each probe against a synthetic DOM and asserts it both
+// bites on the bad case and clears on the good case.
 import assert from "node:assert/strict";
 import { mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
