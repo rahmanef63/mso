@@ -557,6 +557,58 @@ function probePrefsError() {
   };
 }
 
+// Bounded phone sheet: tall content must scroll inside .ios-sheet-windows while the
+// document stays fixed and the app bar stays on screen. Asserted as a mechanism, never
+// as a coincidence of a short fixture.
+function probeSheetBounded() {
+  const doc = document.scrollingElement ?? document.documentElement;
+  const sheet = document.querySelector(".ios-sheet-windows");
+  const bar = document.querySelector(".mobile-app-bar");
+  const barRect = bar ? bar.getBoundingClientRect() : null;
+  const sheetCs = sheet ? getComputedStyle(sheet) : null;
+  return {
+    documentScrollHeight: doc?.scrollHeight ?? 0,
+    documentClientHeight: doc?.clientHeight ?? 0,
+    documentScrolls: (doc?.scrollHeight ?? 0) > (doc?.clientHeight ?? 0) + 1,
+    sheetScroller: sheet ? {
+      overflowY: sheetCs.overflowY,
+      scrollHeight: sheet.scrollHeight,
+      clientHeight: sheet.clientHeight,
+      scrollTop: Math.round(sheet.scrollTop),
+      isScroller: (sheetCs.overflowY === "auto" || sheetCs.overflowY === "scroll")
+        && sheet.scrollHeight > sheet.clientHeight + 1,
+    } : null,
+    contentFits: Boolean(sheet) && sheet.scrollHeight <= sheet.clientHeight + 1,
+    bar: barRect
+      ? { top: Math.round(barRect.top), bottom: Math.round(barRect.bottom), position: getComputedStyle(bar).position }
+      : null,
+    barOnScreen: Boolean(barRect)
+      && barRect.bottom > 0
+      && barRect.top < window.innerHeight
+      && barRect.top >= -1,
+  };
+}
+
+// iPhone Files header: one search affordance, no dead tab bar.
+function probeIphoneFilesHeader() {
+  const shell = document.querySelector(".files-shell");
+  if (!shell) return { found: false };
+  const searchCount = [...shell.querySelectorAll("input[type='search'], input[placeholder*='earch'], .find-search-input")]
+    .filter((el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden";
+    }).length;
+  return {
+    found: true,
+    searchCount,
+    tabbarCount: shell.querySelectorAll(".ios-tabbar, .files-tabbar").length,
+    actionsToggle: shell.querySelectorAll("[aria-label*='Actions'], .ios-actions-toggle").length,
+    searchPlaceholders: [...shell.querySelectorAll("input[type='search'], input[placeholder*='earch']")]
+      .map((el) => el.getAttribute("placeholder") ?? ""),
+  };
+}
+
 // Invariant: the dock sits below the window frame. Recorded so nobody "fixes" a phantom
 // overlap, and so a real one is caught immediately.
 function probeDockNonOverlap() {
@@ -1055,6 +1107,46 @@ async function selfTest(browser) {
     const homeEmpty = await page.evaluate(probeIphoneHome);
     check("iphone home probe bites when the grid is emptied", homeEmpty.tileCount <= 1, true);
 
+    // Bounded phone sheet: document must not scroll when the sheet owns a tall list.
+    await page.setContent(`<!doctype html><html><head><style>
+      html, body { height: 100%; overflow: hidden; margin: 0; }
+      .mobile-app-bar { position: sticky; top: 0; height: 50px; }
+      .ios-sheet-windows { height: 600px; overflow-y: auto; }
+    </style></head><body>
+      <header class="mobile-app-bar">Back</header>
+      <div class="ios-sheet-windows">${"<div style='height:60px'>row</div>".repeat(40)}</div>
+    </body></html>`);
+    const sheetGood = await page.evaluate(probeSheetBounded);
+    check("sheet probe accepts a bounded sheet", sheetGood.documentScrolls, false);
+    // Guard the exact field name the suite consumes, so a rename cannot pass unnoticed.
+    check("sheet probe exposes documentScrolls for the suite", Object.hasOwn(sheetGood, "documentScrolls"), true);
+    check("sheet probe sees the inner scroller", sheetGood.sheetScroller.isScroller, true);
+    check("sheet probe confirms the bar is on screen", sheetGood.barOnScreen, true);
+    await page.evaluate(() => {
+      document.documentElement.style.overflow = "visible";
+      document.body.style.overflow = "visible";
+      document.body.appendChild(Object.assign(document.createElement("div"), { style: "height:900px" }));
+    });
+    const sheetBad = await page.evaluate(probeSheetBounded);
+    check("sheet probe bites when the document scrolls", sheetBad.documentScrolls, true);
+
+    // iPhone Files header: one search, no tab bar.
+    await page.setContent(`<!doctype html><html><body>
+      <section class="files-shell">
+        <input type="search" placeholder="Search">
+        <button aria-label="Actions">Actions</button>
+      </section>
+    </body></html>`);
+    const headerGood = await page.evaluate(probeIphoneFilesHeader);
+    check("iphone header probe counts one search", headerGood.searchCount, 1);
+    check("iphone header probe counts no tab bar", headerGood.tabbarCount, 0);
+    await page.evaluate(() => {
+      document.querySelector(".files-shell").insertAdjacentHTML("beforeend", '<input type="search" placeholder="Find"><div class="ios-tabbar"></div>');
+    });
+    const headerBad = await page.evaluate(probeIphoneFilesHeader);
+    check("iphone header probe bites on a duplicate search", headerBad.searchCount, 2);
+    check("iphone header probe bites on a dead tab bar", headerBad.tabbarCount, 1);
+
     // iPad split: panes are the layout unit, so the probe must read pane-relative state.
     await page.setContent(`<!doctype html><html><head><style>
       body { margin: 0; }
@@ -1410,8 +1502,11 @@ async function main() {
           }
 
           // ---- Files: structural mechanism checks (desktop only) ------------
-          // Run with 40 entries, where the fixture guarantees overflow. Assertions are
-          // mechanisms (bounded, scroller, chrome visible), never a size ratio.
+          // Run with 40 entries so the list must overflow. On the integrated build the
+          // scroller is .files-main and .files-body is intentionally overflow:hidden, so
+          // assertions target .files-main. No size-ratio claim about .files-body is made:
+          // measured 377 of 646 at 1440x900 (and 245 of 514 at 1024x768), so a
+          // "body >= win-body - 40" rule would fail a correct build.
           if (!viewport.phone) {
             await page.goto(`${origin}/files/home/demo`, { waitUntil: "domcontentloaded" });
             await waitWorkspaceReady(page);
@@ -1424,26 +1519,25 @@ async function main() {
             await page.waitForTimeout(400);
             const filesInitial = await page.evaluate(probeFilesMechanism);
 
-            // 1. bounded: the scrolling container must not exceed the window body it
-            // lives in. The integrating build scrolls .files-main, not .files-body.
-            const scrollContainer = filesInitial.filesMain ?? filesInitial.filesBody;
-            const bounded = Boolean(scrollContainer && filesInitial.winBody)
-              && scrollContainer.height <= filesInitial.winBody.height + 1;
-            record(`files-bounded@${tag}`, bounded ? "pass" : "fail", {
-              container: filesInitial.filesMain ? ".files-main" : ".files-body",
-              containerHeight: scrollContainer?.height ?? null,
+            // 1. bounded: the file pane must not exceed the window body it lives in.
+            const bounded = Boolean(filesInitial.filesBody && filesInitial.winBody)
+              && filesInitial.filesBody.height <= filesInitial.winBody.height + 1;
+            record(`files-body-bounded@${tag}`, bounded ? "pass" : "fail", {
+              filesBodyHeight: filesInitial.filesBody?.height ?? null,
               winBodyHeight: filesInitial.winBody?.height ?? null,
+              filesMainHeight: filesInitial.filesMain?.height ?? null,
               entryCount: filesInitial.entryCount,
             });
 
-            // 2. innerScroller: the designated container owns the scroll.
-            const innerScroller = Boolean(
-              scrollContainer?.scrolls || filesInitial.filesBody?.scrolls || filesInitial.list?.scrolls,
+            // 2. filesMainScroller: .files-main owns the scroll when rows overflow.
+            const mainScroller = Boolean(
+              filesInitial.filesMain
+              && (filesInitial.filesMain.overflowY === "auto" || filesInitial.filesMain.overflowY === "scroll")
+              && filesInitial.filesMain.scrollHeight > filesInitial.filesMain.clientHeight + 1,
             );
-            record(`files-inner-scroller@${tag}`, innerScroller ? "pass" : "fail", {
+            record(`files-main-scroller@${tag}`, mainScroller ? "pass" : "fail", {
               filesMain: filesInitial.filesMain,
-              filesBody: filesInitial.filesBody,
-              list: filesInitial.list,
+              filesBodyOverflowY: filesInitial.filesBody?.overflowY ?? null,
             });
 
             // 3. winBodyNotScroller: the window body must not be the scroll owner.
@@ -1516,6 +1610,41 @@ async function main() {
               entryLabel: home.libraryAriaLabel,
               library: libraryState,
             });
+
+            // The bounded sheet must hold with TALL content, not a 2-entry list. Open
+            // Files (40 entries) and Settings, then assert the document does not scroll
+            // and the app bar stays on screen after scrolling to the end.
+            for (const tallPath of ["/files/home/demo", "/settings"]) {
+              const tallTag = tallPath === "/settings" ? "settings" : "files";
+              await page.goto(`${origin}${tallPath}`, { waitUntil: "domcontentloaded" });
+              await waitWorkspaceReady(page);
+              await page.waitForTimeout(700);
+              const before = await page.evaluate(probeSheetBounded);
+              await page.evaluate(() => {
+                const doc = document.scrollingElement;
+                if (doc) doc.scrollTop = doc.scrollHeight;
+                const sheet = document.querySelector(".ios-sheet-windows");
+                if (sheet) sheet.scrollTop = sheet.scrollHeight;
+              });
+              await page.waitForTimeout(400);
+              const after = await page.evaluate(probeSheetBounded);
+              const sheetOk = after.documentScrolls === false
+                && after.barOnScreen === true
+                && (after.sheetScroller?.isScroller === true || after.contentFits === true);
+              record(`iphone-sheet-bounded-${tallTag}@${tag}`, sheetOk ? "pass" : "fail", {
+                before,
+                after,
+              });
+            }
+
+            // iPhone Files header: exactly one search affordance, no dead tab bar.
+            await page.goto(`${origin}/files/home/demo`, { waitUntil: "domcontentloaded" });
+            await waitWorkspaceReady(page);
+            await page.locator('[data-files-state="ready"]').first().waitFor({ state: "visible", timeout: 12_000 });
+            await page.waitForTimeout(400);
+            const header = await page.evaluate(probeIphoneFilesHeader);
+            record(`iphone-files-header@${tag}`, header.searchCount === 1 && header.tabbarCount === 0
+              ? "pass" : "fail", header);
           }
 
           // ---- Hit targets (phone viewports only) --------------------------
