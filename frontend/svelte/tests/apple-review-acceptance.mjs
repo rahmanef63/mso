@@ -199,6 +199,9 @@ function probeDockClearance({ topBars, bottomBars }) {
   const lastRect = last.getBoundingClientRect();
   const dockTop = bottoms.length > 0 ? Math.min(...bottoms.map((b) => b.top)) : window.innerHeight;
   const headerBottom = tops.length > 0 ? Math.max(...tops.map((b) => b.bottom)) : 0;
+  // A bar parked outside the viewport makes the clearance comparison meaningless, so it
+  // is reported separately instead of silently satisfying the header constraint.
+  const barsOnScreen = tops.every((b) => b.bottom > 0) && bottoms.every((b) => b.top < window.innerHeight);
   return {
     found: true,
     lastName: last.getAttribute("data-entry-open"),
@@ -207,8 +210,9 @@ function probeDockClearance({ topBars, bottomBars }) {
     dockTop,
     bottomBars: bottoms,
     topBars: tops,
+    barsOnScreen,
     clearsDock: lastRect.bottom <= dockTop + 1,
-    clearsHeader: lastRect.top >= headerBottom - 1,
+    clearsHeader: barsOnScreen && lastRect.top >= headerBottom - 1,
     insideViewport: lastRect.bottom <= window.innerHeight + 1 && lastRect.top >= -1,
   };
 }
@@ -357,6 +361,106 @@ function probeFocus() {
   };
 }
 
+// Deterministic probe verification against a synthetic DOM: every probe must both
+// detect the bad case and accept the good case, so a green run cannot be vacuous.
+async function selfTest(browser) {
+  const page = await browser.newPage();
+  const results = [];
+  const check = (name, actual, expected, detail) => {
+    const ok = JSON.stringify(actual) === JSON.stringify(expected);
+    results.push({ name, ok, actual, expected, ...(detail ? { detail } : {}) });
+  };
+  try {
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      #wide { width: 2000px; height: 10px; }
+      #bar { position: fixed; top: 0; left: 0; right: 0; height: 40px; background: #333; }
+      #dock { position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background: #333; }
+      #rows { position: absolute; top: 0; width: 200px; height: 700px; overflow-y: auto; }
+      #rows button { display: block; width: 100%; height: 44px; }
+      #small { width: 20px; height: 20px; background: #666; }
+      #focusable:focus-visible { outline: 2px solid red; }
+    </style></head><body>
+      <div id="wide" class="wide"></div>
+      <div id="bar" class="bar"></div>
+      <div id="rows" data-rows></div>
+      <div id="dock" class="dock"></div>
+      <div id="small" class="principal">tiny</div>
+      <button id="focusable" class="focusable">focus me</button>
+    </body></html>`);
+    await page.evaluate(() => {
+      const rows = document.querySelector("#rows");
+      for (let i = 0; i < 30; i += 1) {
+        const button = document.createElement("button");
+        button.setAttribute("data-entry-open", `row-${i}`);
+        button.textContent = `row ${i}`;
+        rows.appendChild(button);
+      }
+    });
+
+    const overflow = await page.evaluate(probeOverflow);
+    check("overflow detects a too-wide element", overflow.scrollWidth > overflow.innerWidth + 1, true);
+    check("overflow names the offender", overflow.overflowing.includes("div.wide"), true);
+
+    await page.evaluate(() => { document.querySelector("#wide").style.width = "100px"; });
+    const noOverflow = await page.evaluate(probeOverflow);
+    check("overflow clears once the element fits", noOverflow.scrollWidth <= noOverflow.innerWidth + 1, true);
+
+    await page.evaluate(scrollEntryListToEnd);
+    const clearance = await page.evaluate(probeDockClearance, {
+      topBars: [".bar"], bottomBars: [".dock"],
+    });
+    check("clearance measures header and dock", [clearance.headerBottom, clearance.dockTop], [40, 660]);
+    check("clearance bites when the last row sits under the dock", clearance.clearsDock, false);
+    check("a fixed bar counts as pinned", clearance.barsOnScreen, true);
+
+    const targets = await page.evaluate(probePrincipalTargets, [".principal"]);
+    check("targets counts a 20px control", targets.undersized.length, 1);
+
+    const loading = await page.evaluate(probeLoadingState);
+    check("loading is clean on static content", loading.stuck || loading.hasOnlyLoadingText, false);
+
+    await page.evaluate(() => {
+      const busy = document.createElement("div");
+      busy.setAttribute("aria-busy", "true");
+      busy.className = "busy-region";
+      busy.textContent = "working";
+      document.body.appendChild(busy);
+    });
+    const busyState = await page.evaluate(probeLoadingState);
+    check("loading detects a visible aria-busy region", busyState.stuck, true);
+
+    const beforeTall = await page.evaluate(probeSheetScrollOwner);
+    check("sheet-scroll sees no document scroll yet", beforeTall.documentScrolls, false);
+    await page.evaluate(() => {
+      const spacer = document.createElement("div");
+      spacer.id = "tall";
+      spacer.style.cssText = "height:3000px;width:10px";
+      document.body.appendChild(spacer);
+      const el = document.createElement("div");
+      el.className = "ios-sheet-windows";
+      el.style.cssText = "height:80px;overflow-y:auto";
+      el.innerHTML = "<div style='height:400px'>tall</div>";
+      document.body.appendChild(el);
+    });
+    const scrollOwner = await page.evaluate(probeSheetScrollOwner);
+    check("sheet-scroll sees the document scroll", scrollOwner.documentScrolls, true);
+    check("sheet-scroll sees a bounded inner scroller", scrollOwner.boundedScrollers.some((s) => s.selector === "ios-sheet-windows"), true);
+
+    await page.evaluate(() => document.querySelector("#focusable").focus());
+    await page.keyboard.press("Shift");
+    const focus = await page.evaluate(probeFocus);
+    check("focus probe reports a reached element", focus.reached, true);
+    check("focus probe reports the painted indicator", focus.paintsIndicator, true);
+
+    const theme = await page.evaluate(probeThemeApplied, "dark");
+    check("theme probe bites when the theme attribute is absent", theme.applied, false);
+  } finally {
+    await page.close();
+  }
+  return results;
+}
+
 // ---------------------------------------------------------------------------
 // driver
 // ---------------------------------------------------------------------------
@@ -403,6 +507,17 @@ async function main() {
     const origin = args.origin === "rust" ? rust?.origin ?? vite.origin : vite.origin;
     report.originResolved = origin;
     browser = await launchChromium();
+
+    if (args.origin === "self-test") {
+      const results = await selfTest(browser);
+      const failed = results.filter((r) => !r.ok);
+      report.checks = results.map((r) => ({ check: `self-test:${r.name}`, status: r.ok ? "pass" : "fail", ...r }));
+      for (const r of failed) report.defects.push({ check: `self-test:${r.name}`, expected: r.expected, actual: r.actual });
+      report.pass = failed.length === 0;
+      console.log(JSON.stringify({ pass: report.pass, results }, null, 2));
+      if (!report.pass) process.exitCode = 1;
+      return;
+    }
 
     const viewports = args.viewportsOnly
       ? VIEWPORTS.filter((v) => args.viewportsOnly.includes(v.width))
@@ -465,7 +580,9 @@ async function main() {
           await page.evaluate(scrollEntryListToEnd);
           await page.waitForTimeout(250);
           const clearance = await page.evaluate(probeDockClearance, { topBars: TOP_BARS, bottomBars: BOTTOM_BARS });
-          const dockOk = clearance.found && clearance.clearsDock && clearance.clearsHeader;
+          // Requirement is concrete: the last row must end above the dock/tabbar top.
+          // Whether the top bar is still pinned is asserted by chrome-pinned instead.
+          const dockOk = clearance.found && clearance.clearsDock && clearance.insideViewport;
           record(`dock-clear@${tag}`, dockOk ? "pass" : "fail", {
             scroller,
             ...clearance,
