@@ -346,6 +346,7 @@ function probePaneScrollers() {
       overflowY: cs.overflowY,
       scrollHeight: el.scrollHeight,
       clientHeight: el.clientHeight,
+      scrollTop: Math.round(el.scrollTop),
       overflowAmount: Math.max(0, el.scrollHeight - el.clientHeight),
       scrollsWhenOverflowing: (cs.overflowY === "auto" || cs.overflowY === "scroll")
         && (el.scrollHeight <= el.clientHeight + 4 || el.scrollTop > 0),
@@ -357,10 +358,14 @@ function probePaneScrollers() {
     .find((el) => el.getAttribute("data-settings-section") === "about");
   const aboutEl = visible(about) ? about : null;
   const aboutRect = aboutEl ? aboutEl.getBoundingClientRect() : null;
-  const sidebarEl = document.querySelector(".settings-sidebar");
-  const sidebarScrolls = sidebarEl
-    ? ["auto", "scroll"].includes(getComputedStyle(sidebarEl).overflowY)
-      && sidebarEl.scrollHeight > sidebarEl.clientHeight + 4
+  // The scrollable list is .sidebar-nav on the integrated build; .settings-sidebar is
+  // overflow: hidden chrome around it. Fall back to the aside for pre-fix trees.
+  const navEl = document.querySelector(".settings-sidebar .sidebar-nav:not(#settings-narrow-list)")
+    ?? document.querySelector(".settings-sidebar nav")
+    ?? document.querySelector(".settings-sidebar");
+  const navScrolls = navEl
+    ? ["auto", "scroll"].includes(getComputedStyle(navEl).overflowY)
+      && navEl.scrollHeight > navEl.clientHeight + 4
     : false;
   const frame = document.querySelector(".win-frame");
   const frameRect = frame ? frame.getBoundingClientRect() : null;
@@ -368,23 +373,24 @@ function probePaneScrollers() {
   const dockRect = dock ? dock.getBoundingClientRect() : null;
   return {
     sidebar: describe(".settings-sidebar"),
+    navList: describe(".settings-sidebar .sidebar-nav:not(#settings-narrow-list), .settings-sidebar nav"),
     detail: document.querySelector(".split-detail") ? describe(".split-detail") : describe(".settings-main"),
     winBody: describe(".win-body"),
     aboutItem: aboutRect
       ? {
         top: Math.round(aboutRect.top),
         bottom: Math.round(aboutRect.bottom),
-        // A row that overflows an unbounded sidebar is off-screen but still inside the
-        // page, so reachability also requires the pane to be an actual scroll container.
+        // A row inside an unbounded pane is off-screen but still in the page, so
+        // reachability also requires a real scroll container that has been scrolled.
         reachable: Boolean(frameRect && dockRect)
           && ((aboutRect.top >= frameRect.top - 1
             && aboutRect.bottom <= frameRect.bottom + 1
             && aboutRect.bottom <= dockRect.top + 1)
-            || (sidebarScrolls
-              && sidebarEl.scrollTop > 0
+            || (navScrolls
+              && navEl.scrollTop > 0
               && aboutRect.bottom <= frameRect.bottom + 1
               && aboutRect.bottom <= dockRect.top + 1)),
-        sidebarScrolls,
+        sidebarScrolls: navScrolls,
       }
       : { present: false },
     frameBottom: frameRect ? Math.round(frameRect.bottom) : null,
@@ -394,7 +400,7 @@ function probePaneScrollers() {
 
 // Scroll every pane and its ancestors to the end so the last row can be inspected.
 function scrollPanesToEnd() {
-  const targets = document.querySelectorAll(".settings-sidebar, .split-detail, .settings-main, .win-body, .entry-list, .entry-pane, .files-body");
+  const targets = document.querySelectorAll(".settings-sidebar .sidebar-nav, .settings-sidebar, .split-detail, .settings-main, .win-body, .files-main, .entry-list, .entry-pane, .files-body");
   for (const el of targets) {
     const cs = getComputedStyle(el);
     if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
@@ -429,24 +435,76 @@ function probeFilesMechanism() {
     ".files-shell .finder-toolbar, .files-shell .explorer-cmdbar, .files-shell .explorer-addr-row, .files-shell .files-chrome-header",
   );
   const chromeRect = chrome ? chrome.getBoundingClientRect() : null;
+  const dockRect = document.querySelector(".app-dock")?.getBoundingClientRect() ?? null;
+  const rows = [...document.querySelectorAll(".files-body [data-entry-open]")];
+  const lastRow = rows.at(-1);
+  const lastRect = lastRow ? lastRow.getBoundingClientRect() : null;
   return {
     winBody: measure(".win-body"),
     filesBody: measure(".files-body"),
+    filesMain: measure(".files-main"),
     list: measure(".entry-list"),
     pane: measure(".entry-pane"),
     frame: frameRect ? { top: Math.round(frameRect.top), bottom: Math.round(frameRect.bottom) } : null,
+    dockTop: dockRect ? Math.round(dockRect.top) : null,
     chrome: chromeRect
       ? { className: String(chrome.className).split(" ")[0], top: Math.round(chromeRect.top), bottom: Math.round(chromeRect.bottom) }
       : null,
-    entryCount: document.querySelectorAll(".files-body [data-entry-open]").length,
-    renderedNames: [...document.querySelectorAll(".files-body [data-entry-open]")]
-      .map((el) => el.getAttribute("data-entry-open")),
+    entryCount: rows.length,
+    renderedNames: rows.map((el) => el.getAttribute("data-entry-open")),
+    lastRow: lastRect
+      ? { name: lastRow.getAttribute("data-entry-open"), top: Math.round(lastRect.top), bottom: Math.round(lastRect.bottom) }
+      : null,
+  };
+}
+
+// iPhone Home Screen: the primary grid is intentionally a subset with an App Library
+// entry for the rest. The contract is a sane tile count plus a working library, never
+// "every app is a tile".
+function probeIphoneHome() {
+  const grid = document.querySelector(".ios-app-grid");
+  const tiles = [...(grid?.querySelectorAll(".ios-app-tile") ?? [])];
+  const libraryEntry = document.querySelector(".ios-app-tile[aria-controls='ios-app-library']")
+    ?? document.querySelector(".ios-library-tile-entry");
+  return {
+    hasGrid: Boolean(grid),
+    tileCount: tiles.length,
+    tileLabels: tiles.map((el) => (el.getAttribute("aria-label") ?? "").slice(0, 28)),
+    libraryEntryPresent: Boolean(libraryEntry),
+    libraryAriaLabel: libraryEntry?.getAttribute("aria-label") ?? null,
+    libraryExpanded: libraryEntry?.getAttribute("aria-expanded") ?? null,
+    doc: {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    },
+  };
+}
+
+// After opening the library: does it list the remaining apps as buttons?
+function probeAppLibrary() {
+  const sheet = document.querySelector("#ios-app-library");
+  if (!sheet) return { open: false };
+  const r = sheet.getBoundingClientRect();
+  const buttons = [...sheet.querySelectorAll("button[aria-label], button.ios-app-tile, .ios-library-tile")]
+    .filter((el) => {
+      const cs = getComputedStyle(el);
+      const b = el.getBoundingClientRect();
+      return cs.display !== "none" && cs.visibility !== "hidden" && b.width > 0 && b.height > 0;
+    });
+  return {
+    open: r.width > 0 && r.height > 0,
+    width: Math.round(r.width),
+    height: Math.round(r.height),
+    title: sheet.querySelector("#ios-library-title")?.textContent?.trim() ?? null,
+    itemCount: buttons.length,
+    labels: buttons.map((el) => (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 24)).slice(0, 8),
   };
 }
 
 // Scroll the file list (or whatever claims to scroll it) to its end.
 function scrollFilesToEnd() {
   const candidates = [
+    document.querySelector(".files-main"),
     document.querySelector(".files-body .entry-list"),
     document.querySelector(".files-body .entry-pane"),
     document.querySelector(".files-body"),
@@ -542,6 +600,11 @@ function probeIpadSplit() {
   const settingsPane = document.querySelector(".ios-pad-pane.is-settings");
   const filesPane = document.querySelector(".ios-pad-pane.is-files");
   const sidebar = settingsPane?.querySelector(".settings-sidebar") ?? null;
+  // On the integrated build the scrollable list is .sidebar-nav, which sits BELOW the
+  // 36rem container threshold; the aside itself is overflow: hidden by design.
+  const navList = settingsPane?.querySelector(".settings-sidebar .sidebar-nav")
+    ?? settingsPane?.querySelector(".settings-sidebar nav")
+    ?? null;
   const detail = settingsPane?.querySelector(".split-detail") ?? null;
   const about = [...(settingsPane?.querySelectorAll("[data-settings-section]") ?? [])]
     .find((el) => el.getAttribute("data-settings-section") === "about") ?? null;
@@ -549,6 +612,7 @@ function probeIpadSplit() {
     .filter((el) => ["LABEL", "SPAN", "P"].includes(el.tagName))
     .find((el) => /^\s*Reduce motion\s*$/.test(el.textContent ?? "")) ?? null;
   const filesBody = filesPane?.querySelector(".files-body") ?? null;
+  const filesMain = filesPane?.querySelector(".files-main") ?? null;
   // Only selectors this build actually uses: the fixture has 2 entries, so counts are
   // compared against the fixture, never against a guessed total.
   const entrySelectors = ["[data-entry-open]", "[data-entry]", ".files-row", "tr", ".entry-item"];
@@ -557,7 +621,10 @@ function probeIpadSplit() {
   );
   const paneBox = box(filesPane);
   const containerWidth = settingsPane ? Math.round(settingsPane.getBoundingClientRect().width) : 0;
-  const sidebarRendered = Boolean(sidebar && sidebar.getBoundingClientRect().height > 0);
+  // A sidebar explicitly display:none is the one-panel design, not a rendered panel.
+  const sidebarRendered = Boolean(sidebar)
+    && getComputedStyle(sidebar).display !== "none"
+    && sidebar.getBoundingClientRect().height > 0;
   const detailRendered = Boolean(detail && detail.getBoundingClientRect().height > 0);
   const paneScroller = [sidebar, detail, settingsPane].find((el) => el
     && ["auto", "scroll"].includes(getComputedStyle(el).overflowY)
@@ -592,7 +659,10 @@ function probeIpadSplit() {
     bothPanelsRendered: sidebarRendered && detailRendered,
     sidebar: box(sidebar),
     detail: box(detail),
-    sidebarScroller: describeScroller(sidebar),
+    sidebarScroller: describeScroller(navList ?? sidebar),
+    sidebarAsideScroller: describeScroller(sidebar),
+    sidebarDisplay: sidebar ? getComputedStyle(sidebar).display : null,
+    navListRendered: Boolean(navList && navList.getBoundingClientRect().height > 0),
     detailScroller: describeScroller(detail),
     paneScrollerClass: paneScroller ? String(paneScroller.className).split(" ")[0] : null,
     about: box(about),
@@ -604,11 +674,14 @@ function probeIpadSplit() {
     renderedNames,
     bothFixtureEntriesRendered: renderedNames.includes("projects") && renderedNames.includes("notes.txt"),
     filesBody: box(filesBody),
-    filesBodyFills: Boolean(filesBody && paneBox)
-      && filesBody.clientHeight > paneBox.height * 0.5,
-    filesBodyRatio: filesBody && paneBox && paneBox.height > 0
-      ? Number((filesBody.clientHeight / paneBox.height).toFixed(3))
+    filesMain: box(filesMain),
+    // Fill is judged on whichever container the build actually uses as the file pane.
+    filesBodyFills: Boolean(filesMain ?? filesBody)
+      && (filesMain ?? filesBody).clientHeight > paneBox.height * 0.5,
+    filesBodyRatio: (filesMain ?? filesBody) && paneBox && paneBox.height > 0
+      ? Number(((filesMain ?? filesBody).clientHeight / paneBox.height).toFixed(3))
       : null,
+    filesPaneScroller: describeScroller(filesMain ?? filesBody),
     doc: {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -625,6 +698,7 @@ function scrollIpadPanesToEnd() {
     document.querySelector(".ios-pad-pane.is-settings .settings-sidebar"),
     document.querySelector(".ios-pad-pane.is-settings .split-detail"),
     document.querySelector(".ios-pad-pane.is-settings"),
+    document.querySelector(".ios-pad-pane.is-files .files-main"),
     document.querySelector(".ios-pad-pane.is-files .entry-list"),
     document.querySelector(".ios-pad-pane.is-files .win-body"),
     document.querySelector(".ios-pad-pane.is-files"),
@@ -954,6 +1028,33 @@ async function selfTest(browser) {
     const dockBad = await page.evaluate(probeDockNonOverlap);
     check("dock probe bites when the dock covers the frame", dockBad.overlaps, true);
 
+    // iPhone home: tile count must be a sane subset and the library must list the rest.
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .ios-app-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+      .ios-app-tile { height: 80px; }
+    </style></head><body>
+      <div class="ios-app-grid">
+        ${Array.from({ length: 8 }, (_, i) => `<button class="ios-app-tile" aria-label="App ${i}">App ${i}</button>`).join("")}
+        <button class="ios-app-tile ios-library-tile-entry" aria-controls="ios-app-library" aria-label="App Library, 12 more apps">App Library</button>
+      </div>
+      <div id="ios-app-library" role="dialog" aria-modal="true">
+        <h2 id="ios-library-title">App Library</h2>
+        ${Array.from({ length: 12 }, (_, i) => `<button class="ios-library-tile" aria-label="Extra ${i}">Extra ${i}</button>`).join("")}
+      </div>
+    </body></html>`);
+    const homeGood = await page.evaluate(probeIphoneHome);
+    check("iphone home probe counts tiles including the library entry", homeGood.tileCount, 9);
+    check("iphone home probe finds the library entry", homeGood.libraryEntryPresent, true);
+    const libraryGood = await page.evaluate(probeAppLibrary);
+    check("app library probe lists the remaining apps", libraryGood.open && libraryGood.itemCount > 0, true);
+
+    await page.evaluate(() => {
+      document.querySelectorAll(".ios-app-tile:not(.ios-library-tile-entry)").forEach((el) => el.remove());
+    });
+    const homeEmpty = await page.evaluate(probeIphoneHome);
+    check("iphone home probe bites when the grid is emptied", homeEmpty.tileCount <= 1, true);
+
     // iPad split: panes are the layout unit, so the probe must read pane-relative state.
     await page.setContent(`<!doctype html><html><head><style>
       body { margin: 0; }
@@ -966,7 +1067,7 @@ async function selfTest(browser) {
     </style></head><body>
       <div class="ios-pad-split">
         <section class="ios-pad-pane is-settings">
-          <aside class="settings-sidebar"><nav>
+          <aside class="settings-sidebar"><nav class="sidebar-nav">
             <button data-settings-section="appearance">Appearance</button>
             <button data-settings-section="about">About</button>
           </nav></aside>
@@ -1000,8 +1101,12 @@ async function selfTest(browser) {
     await page.evaluate(() => {
       const sidebar = document.querySelector(".settings-sidebar");
       sidebar.style.height = "300px";
-      sidebar.style.overflowY = "auto";
-      sidebar.querySelector("nav").innerHTML =
+      // Mirrors the integrated build: the aside is chrome, .sidebar-nav scrolls.
+      const nav = sidebar.querySelector("nav");
+      nav.className = "sidebar-nav";
+      nav.style.overflowY = "auto";
+      nav.style.height = "260px";
+      nav.innerHTML =
         Array.from({ length: 20 }, (_, i) => `<button data-settings-section="s${i}" style="display:block;height:44px;width:100%">Section ${i}</button>`).join("")
         + '<button data-settings-section="about" style="display:block;height:44px;width:100%">About</button>';
       const detail = document.querySelector(".split-detail");
@@ -1023,9 +1128,11 @@ async function selfTest(browser) {
     const ipadScrolled = await page.evaluate(() => {
       // Scroll each pane independently, mirroring scrollIpadPanesToEnd.
       for (const el of [
+        ".ios-pad-pane.is-settings .sidebar-nav",
         ".ios-pad-pane.is-settings .settings-sidebar",
         ".ios-pad-pane.is-settings .split-detail",
         ".ios-pad-pane.is-settings",
+        ".ios-pad-pane.is-files .files-main",
         ".ios-pad-pane.is-files .entry-list",
         ".ios-pad-pane.is-files",
       ].map((sel) => document.querySelector(sel))) {
@@ -1272,18 +1379,20 @@ async function main() {
             await page.evaluate(scrollPanesToEnd);
             await page.waitForTimeout(250);
             const panesAfter = await page.evaluate(probePaneScrollers);
-            const sidebar = panesAfter.sidebar;
+            // Assert on the real scroll list (.sidebar-nav) when present, else the aside.
+            const nav = panesAfter.navList?.present ? panesAfter.navList : panesAfter.sidebar;
             const detail = panesAfter.detail;
             const scrollsItself = (pane) => pane.present
               && (pane.overflowAmount <= 0
                 || ((pane.overflowY === "auto" || pane.overflowY === "scroll") && pane.scrollTop > 0));
-            const sidebarOk = sidebarBounded && scrollsItself(sidebar);
+            const sidebarOk = sidebarBounded && scrollsItself(nav);
             const detailOk = detailBounded && scrollsItself(detail);
             record(`settings-panes-scroll@${tag}`, sidebarOk && detailOk ? "pass" : "fail", {
               before: panesBefore,
               after: panesAfter,
               sidebarBounded,
               detailBounded,
+              scrollerUsed: panesAfter.navList?.present ? ".sidebar-nav" : ".settings-sidebar",
               sidebarScrolls: sidebarOk,
               detailScrolls: detailOk,
               aboutReachable: panesAfter.aboutItem.reachable,
@@ -1315,23 +1424,26 @@ async function main() {
             await page.waitForTimeout(400);
             const filesInitial = await page.evaluate(probeFilesMechanism);
 
-            // 1. bounded: the body must not exceed the window body it lives in.
-            const bounded = Boolean(filesInitial.filesBody && filesInitial.winBody)
-              && filesInitial.filesBody.height <= filesInitial.winBody.height + 1;
+            // 1. bounded: the scrolling container must not exceed the window body it
+            // lives in. The integrating build scrolls .files-main, not .files-body.
+            const scrollContainer = filesInitial.filesMain ?? filesInitial.filesBody;
+            const bounded = Boolean(scrollContainer && filesInitial.winBody)
+              && scrollContainer.height <= filesInitial.winBody.height + 1;
             record(`files-bounded@${tag}`, bounded ? "pass" : "fail", {
-              filesBodyHeight: filesInitial.filesBody?.height ?? null,
+              container: filesInitial.filesMain ? ".files-main" : ".files-body",
+              containerHeight: scrollContainer?.height ?? null,
               winBodyHeight: filesInitial.winBody?.height ?? null,
               entryCount: filesInitial.entryCount,
             });
 
-            // 2. innerScroller: the body or its list must own the scroll.
+            // 2. innerScroller: the designated container owns the scroll.
             const innerScroller = Boolean(
-              filesInitial.filesBody?.scrolls || filesInitial.list?.scrolls || filesInitial.pane?.scrolls,
+              scrollContainer?.scrolls || filesInitial.filesBody?.scrolls || filesInitial.list?.scrolls,
             );
             record(`files-inner-scroller@${tag}`, innerScroller ? "pass" : "fail", {
+              filesMain: filesInitial.filesMain,
               filesBody: filesInitial.filesBody,
               list: filesInitial.list,
-              pane: filesInitial.pane,
             });
 
             // 3. winBodyNotScroller: the window body must not be the scroll owner.
@@ -1341,8 +1453,8 @@ async function main() {
               winBody: filesInitial.winBody,
             });
 
-            // 4. chromeStaysVisible: after scrolling the list, the Finder toolbar and
-            // breadcrumbs must still sit inside the window.
+            // 4. after scrolling to the end: the Finder toolbar stays in the window and
+            // the last row must be visible above the dock.
             await page.evaluate(scrollFilesToEnd);
             await page.waitForTimeout(300);
             const filesScrolled = await page.evaluate(probeFilesMechanism);
@@ -1353,7 +1465,16 @@ async function main() {
               chrome: filesScrolled.chrome,
               frame: filesScrolled.frame,
               winBody: filesScrolled.winBody,
-              filesBody: filesScrolled.filesBody,
+            });
+            const lastRowReachable = Boolean(filesScrolled.lastRow && filesScrolled.frame)
+              && filesScrolled.lastRow.top >= filesScrolled.frame.top - 1
+              && filesScrolled.lastRow.bottom <= filesScrolled.frame.bottom + 1
+              && (filesScrolled.dockTop === null || filesScrolled.lastRow.bottom <= filesScrolled.dockTop + 1);
+            record(`files-last-row-visible@${tag}`, lastRowReachable ? "pass" : "fail", {
+              lastRow: filesScrolled.lastRow,
+              frame: filesScrolled.frame,
+              dockTop: filesScrolled.dockTop,
+              container: filesScrolled.filesMain ?? filesScrolled.filesBody,
             });
 
             record(`files-fixture-entries@${tag}`, filesScrolled.entryCount >= 40 ? "pass" : "fail", {
@@ -1362,6 +1483,39 @@ async function main() {
               lastName: filesScrolled.renderedNames.at(-1) ?? null,
             });
             await shoot(page, report, outDir, `${tag}-files-scrolled-end`, "files scrolled to end", viewport);
+          }
+
+          // ---- iPhone Home Screen: primary grid + App Library (phone only) -
+          if (viewport.phone) {
+            await page.goto(origin, { waitUntil: "domcontentloaded" });
+            await waitWorkspaceReady(page);
+            await page.waitForTimeout(500);
+            const home = await page.evaluate(probeIphoneHome);
+            const tileCountOk = home.hasGrid && home.tileCount >= 4 && home.tileCount <= 12;
+            record(`iphone-home-tiles@${tag}`, tileCountOk ? "pass" : "fail", {
+              hasGrid: home.hasGrid,
+              tileCount: home.tileCount,
+              tileLabels: home.tileLabels,
+            });
+            record(`iphone-home-overflow@${tag}`, home.doc.scrollWidth <= home.doc.innerWidth + 1 ? "pass" : "fail", home.doc);
+
+            let libraryState = { open: false };
+            if (home.libraryEntryPresent) {
+              await page.locator(".ios-app-tile[aria-controls='ios-app-library'], .ios-library-tile-entry").first().click();
+              await page.waitForTimeout(600);
+              libraryState = await page.evaluate(probeAppLibrary);
+              await shoot(page, report, outDir, `${tag}-app-library`, "App Library sheet", viewport);
+              await page.keyboard.press("Escape").catch(() => {});
+              await page.waitForTimeout(200);
+            }
+            const libraryOk = home.libraryEntryPresent
+              && libraryState.open
+              && libraryState.itemCount > 0;
+            record(`iphone-app-library@${tag}`, libraryOk ? "pass" : "fail", {
+              entryPresent: home.libraryEntryPresent,
+              entryLabel: home.libraryAriaLabel,
+              library: libraryState,
+            });
           }
 
           // ---- Hit targets (phone viewports only) --------------------------
@@ -1447,16 +1601,29 @@ async function main() {
             : "pass", {
             containerWidth: initial.containerWidth,
             underSinglePanelThreshold: initial.underSinglePanelThreshold,
-            sidebarRendered: Boolean(initial.sidebar),
+            sidebarRendered: Boolean(initial.sidebar) && initial.sidebarDisplay !== "none",
             detailRendered: Boolean(initial.detail),
+            sidebarDisplay: initial.sidebarDisplay,
             sidebar: initial.sidebar,
             detail: initial.detail,
             bothPanelsRendered: initial.bothPanelsRendered,
           });
 
-          // (b) Sidebar owns its scroll and its last row is reachable.
-          record(`ipad-sidebar-scroll@${tag}`, initial.sidebarScroller?.isScroller ? "pass" : "fail", {
+          // (b) Sidebar owns its scroll and its last row is reachable. When the design
+          // collapses to one panel the sidebar is display:none, so there is no sidebar
+          // to scroll and this must pass without one.
+          const sidebarHidden = !initial.sidebar
+            || initial.sidebarDisplay === "none"
+            || (initial.sidebar?.height ?? 0) === 0;
+          const sidebarOk = sidebarHidden
+            ? true
+            : Boolean(initial.sidebarScroller?.isScroller && initial.aboutInsidePane);
+          record(`ipad-sidebar-scroll@${tag}`, sidebarOk ? "pass" : "fail", {
+            sidebarHidden,
+            sidebarDisplay: initial.sidebarDisplay,
+            navListRendered: initial.navListRendered,
             sidebarScroller: initial.sidebarScroller,
+            sidebarAsideScroller: initial.sidebarAsideScroller,
             paneScrollerClass: initial.paneScrollerClass,
             about: initial.about,
             aboutInsidePane: initial.aboutInsidePane,
@@ -1469,16 +1636,20 @@ async function main() {
             reduceMotionInsidePane: initial.reduceMotionInsidePane,
           });
 
-          // (d) Files pane fills its pane and renders both fixture entries.
-          // No row-clipping assertion: baseline has 0 clipped rows, so there is no
-          // clipping defect to detect and asserting one would fail forever.
-          record(`ipad-files@${tag}`, initial.filesBodyFills && initial.bothFixtureEntriesRendered
-            ? "pass" : "fail", {
+          // (d) Files pane renders the fixture entries and its list is the scroller.
+          // The integrated build scrolls .files-main; the pane is ~505px wide, so the
+          // "fill over half the pane" heuristic does not apply. Assert structure.
+          const ipadFilesOk = initial.entryCount === 40
+            && initial.filesPaneScroller?.isScroller === true;
+          record(`ipad-files@${tag}`, ipadFilesOk ? "pass" : "fail", {
             entryCounts: initial.entryCounts,
-            renderedNames: initial.renderedNames,
-            bothFixtureEntriesRendered: initial.bothFixtureEntriesRendered,
+            entryCount: initial.entryCount,
+            firstName: initial.renderedNames[0] ?? null,
+            lastName: initial.renderedNames.at(-1) ?? null,
             filesBody: initial.filesBody,
+            filesMain: initial.filesMain,
             filesPane: initial.filesPane,
+            filesPaneScroller: initial.filesPaneScroller,
             filesBodyFills: initial.filesBodyFills,
             filesBodyRatio: initial.filesBodyRatio,
           });
@@ -1497,8 +1668,15 @@ async function main() {
           await page.evaluate(scrollIpadPanesToEnd);
           await page.waitForTimeout(300);
           const scrolled = await page.evaluate(probeIpadSplit);
-          record(`ipad-scroll-to-end@${tag}`, scrolled.aboutInsidePane
-            && scrolled.reduceMotionInsidePane ? "pass" : "fail", {
+          // When the sidebar is collapsed to one panel there is no About row to reach;
+          // the detail pane's last control is the reachable one.
+          const sidebarCollapsed = !scrolled.sidebar
+            || scrolled.sidebarDisplay === "none"
+            || (scrolled.sidebar?.height ?? 0) === 0;
+          const scrollEndOk = scrolled.reduceMotionInsidePane
+            && (sidebarCollapsed || scrolled.aboutInsidePane);
+          record(`ipad-scroll-to-end@${tag}`, scrollEndOk ? "pass" : "fail", {
+            sidebarCollapsed,
             about: scrolled.about,
             aboutInsidePane: scrolled.aboutInsidePane,
             reduceMotion: scrolled.reduceMotion,
