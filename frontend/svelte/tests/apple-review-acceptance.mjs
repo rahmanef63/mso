@@ -36,6 +36,19 @@
 //   files-scroller          some element in the Files tree is a real scroll container
 //   dock-non-overlap        the dock never overlaps the window frame (regression guard)
 //
+// iPad split (chrome=ios + device=ipad) at 1024x768 and 768x1024, both themes. Reached via
+// the device switcher after reloading until no app window is open, because an open window
+// hides .ios-home-stage and makes every iPad metric 0x0 (a false pass). A 0x0 split fails
+// with "iPad split not laid out".
+//   ipad-split              device form is ipad and the split box is laid out (>300x>200)
+//   ipad-single-panel       below the 36rem container threshold only ONE panel is rendered
+//   ipad-sidebar-scroll     .settings-sidebar is its own scroller and About stays in the pane
+//   ipad-detail-scroll      .split-detail is its own scroller
+//   ipad-files              Files pane renders real rows, .files-body fills the pane
+//   ipad-overflow           no horizontal overflow
+//   ipad-no-doc-scroll      the document itself does not scroll
+//   ipad-scroll-to-end      About, Reduce motion and the last file row all stay in-pane
+//
 // Every screenshot is rejected unless its pixel variance proves real content and its
 // dimensions match the viewport, so a blank or cropped capture fails the run.
 // --origin=self-test runs each probe against a synthetic DOM and asserts it both
@@ -79,6 +92,12 @@ const VIEWPORTS = [
 ];
 
 const THEMES = ["dark", "light"];
+
+// iPad split is reached through the device switcher, not through the viewport alone.
+const IPAD_VIEWPORTS = [
+  { name: "1024x768", width: 1024, height: 768 },
+  { name: "768x1024", width: 768, height: 1024 },
+];
 
 const PRINCIPAL_TARGETS = [
   ".app-dock .dock-item",
@@ -453,6 +472,143 @@ function probeDockNonOverlap() {
   };
 }
 
+// iPad split (chrome=ios + device=ipad) renders Settings beside Files in one pane each.
+// Everything here is measured inside a pane, never at document level: the panes are the
+// only real layout unit on this surface.
+function probeIpadSplit() {
+  const box = (el) => {
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      top: Math.round(r.top),
+      bottom: Math.round(r.bottom),
+      overflowY: cs.overflowY,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      scrollTop: Math.round(el.scrollTop),
+    };
+  };
+  const split = document.querySelector(".ios-pad-split");
+  const settingsPane = document.querySelector(".ios-pad-pane.is-settings");
+  const filesPane = document.querySelector(".ios-pad-pane.is-files");
+  const sidebar = settingsPane?.querySelector(".settings-sidebar") ?? null;
+  const detail = settingsPane?.querySelector(".split-detail") ?? null;
+  const about = [...(settingsPane?.querySelectorAll("[data-settings-section]") ?? [])]
+    .find((el) => el.getAttribute("data-settings-section") === "about") ?? null;
+  const reduceMotion = [...(settingsPane?.querySelectorAll("*") ?? [])]
+    .filter((el) => ["LABEL", "SPAN", "P"].includes(el.tagName))
+    .find((el) => /^\s*Reduce motion\s*$/.test(el.textContent ?? "")) ?? null;
+  const filesBody = filesPane?.querySelector(".files-body") ?? null;
+  const entrySelectors = ["[data-entry-open]", "[data-entry]", ".files-row", "tr", ".entry-item"];
+  const entryCounts = Object.fromEntries(
+    entrySelectors.map((sel) => [sel, filesPane ? filesPane.querySelectorAll(sel).length : -1]),
+  );
+  const paneBox = box(filesPane);
+  const paneRect = filesPane ? filesPane.getBoundingClientRect() : null;
+  const containerWidth = settingsPane ? Math.round(settingsPane.getBoundingClientRect().width) : 0;
+  const sidebarRendered = Boolean(sidebar && sidebar.getBoundingClientRect().height > 0);
+  const detailRendered = Boolean(detail && detail.getBoundingClientRect().height > 0);
+  const paneScroller = [sidebar, detail, settingsPane].find((el) => el
+    && ["auto", "scroll"].includes(getComputedStyle(el).overflowY)
+    && el.scrollHeight > el.clientHeight + 4) ?? null;
+  const describeScroller = (el) => (el ? {
+    overflowY: getComputedStyle(el).overflowY,
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    scrollTop: Math.round(el.scrollTop),
+    isScroller: ["auto", "scroll"].includes(getComputedStyle(el).overflowY)
+      && el.scrollHeight > el.clientHeight + 4,
+  } : null);
+  const withinPane = (el, pane = settingsPane) => {
+    if (!el || !pane) return false;
+    const r = el.getBoundingClientRect();
+    const p = pane.getBoundingClientRect();
+    return r.top >= p.top - 1 && r.bottom <= p.bottom + 1;
+  };
+  return {
+    deviceForm: document.querySelector("[data-device-form]")?.getAttribute("data-device-form") ?? null,
+    chrome: document.querySelector(".workspace")?.getAttribute("data-chrome") ?? null,
+    split: box(split),
+    settingsPane: box(settingsPane),
+    filesPane: box(filesPane),
+    containerWidth,
+    // Below the 36rem container threshold Settings must show one panel, not two stacked.
+    underSinglePanelThreshold: containerWidth > 0 && containerWidth < 576,
+    bothPanelsRendered: sidebarRendered && detailRendered,
+    sidebar: box(sidebar),
+    detail: box(detail),
+    sidebarScroller: describeScroller(sidebar),
+    detailScroller: describeScroller(detail),
+    paneScrollerClass: paneScroller ? String(paneScroller.className).split(" ")[0] : null,
+    about: box(about),
+    aboutInsidePane: withinPane(about),
+    reduceMotion: box(reduceMotion),
+    reduceMotionInsidePane: withinPane(reduceMotion),
+    entryCounts,
+    entryCount: entryCounts["[data-entry-open]"],
+    filesBody: box(filesBody),
+    filesBodyFills: Boolean(filesBody && paneBox)
+      && filesBody.clientHeight > paneBox.height * 0.5,
+    filesRowsInsidePane: (() => {
+      const rows = [...(filesPane?.querySelectorAll("[data-entry-open]") ?? [])];
+      if (rows.length === 0 || !paneRect) return false;
+      const last = rows.at(-1).getBoundingClientRect();
+      return last.bottom <= paneRect.bottom + 1 && last.top >= paneRect.top - 1;
+    })(),
+    doc: {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      clientHeight: document.documentElement.clientHeight,
+    },
+  };
+}
+
+// Scroll each pane independently to its own end, so "reachable" means reachable by
+// scrolling that panel, not by dragging the whole page.
+function scrollIpadPanesToEnd() {
+  const panes = [
+    document.querySelector(".ios-pad-pane.is-settings .settings-sidebar"),
+    document.querySelector(".ios-pad-pane.is-settings .split-detail"),
+    document.querySelector(".ios-pad-pane.is-settings"),
+    document.querySelector(".ios-pad-pane.is-files .entry-list"),
+    document.querySelector(".ios-pad-pane.is-files .win-body"),
+    document.querySelector(".ios-pad-pane.is-files"),
+  ].filter(Boolean);
+  for (const el of panes) {
+    const cs = getComputedStyle(el);
+    if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
+  }
+}
+
+// Enter the iPad split state: the route restores an open app window, and while any window
+// is open .ios-home-stage is hidden so every iPad metric measures 0x0. Reload until no
+// window remains, then pick the iPad device segment.
+async function enterIpadSplit(page, origin, reloadUntilNoWindows) {
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await waitWorkspaceReady(page);
+  const cleared = await reloadUntilNoWindows(page);
+  const button = page.locator('[data-device-btn="ipad"]').first();
+  const hasButton = (await button.count()) > 0;
+  if (!hasButton) return { entered: false, reason: "iPad device button not rendered", cleared };
+  await button.click();
+  await page.waitForTimeout(1000);
+  const state = await page.evaluate(probeIpadSplit);
+  const laidOut = state.deviceForm === "ipad"
+    && Boolean(state.split)
+    && state.split.width > 300
+    && state.split.height > 200;
+  return {
+    entered: laidOut,
+    cleared,
+    reason: laidOut ? null : "iPad split not laid out",
+    state,
+  };
+}
+
 function probeThemeApplied(expected) {
   const root = document.documentElement;
   const cs = getComputedStyle(root);
@@ -697,6 +853,94 @@ async function selfTest(browser) {
     await page.evaluate(() => { document.querySelector(".app-dock").style.bottom = "300px"; });
     const dockBad = await page.evaluate(probeDockNonOverlap);
     check("dock probe bites when the dock covers the frame", dockBad.overlaps, true);
+
+    // iPad split: panes are the layout unit, so the probe must read pane-relative state.
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .ios-pad-split { display: grid; grid-template-columns: 300px 400px; gap: 12px; height: 400px; }
+      .ios-pad-pane { min-height: 0; overflow: auto; }
+      .ios-pad-pane.is-settings .settings-sidebar { height: 1200px; }
+      .ios-pad-pane.is-settings .split-detail { height: 900px; }
+      .ios-pad-pane.is-files .files-body { height: 60px; overflow: hidden; }
+      .app-dock { position: fixed; bottom: 0; height: 50px; width: 200px; }
+    </style></head><body>
+      <div class="ios-pad-split">
+        <section class="ios-pad-pane is-settings">
+          <aside class="settings-sidebar"><nav>
+            <button data-settings-section="appearance">Appearance</button>
+            <button data-settings-section="about">About</button>
+          </nav></aside>
+          <div class="split-detail"><p>Reduce motion</p></div>
+        </section>
+        <section class="ios-pad-pane is-files">
+          <div class="files-body"><ul class="entry-list">
+            <li><button data-entry-open="a">a</button></li>
+            <li><button data-entry-open="b">b</button></li>
+          </ul></div>
+        </section>
+      </div>
+      <div class="app-dock"></div>
+    </body></html>`);
+    await page.evaluate(() => {
+      const el = document.createElement("div");
+      el.setAttribute("data-device-form", "ipad");
+      document.body.appendChild(el);
+      const ws = document.createElement("div");
+      ws.className = "workspace";
+      ws.setAttribute("data-chrome", "ios");
+      document.body.appendChild(ws);
+    });
+    const ipadBroken = await page.evaluate(probeIpadSplit);
+    check("ipad probe reads the device form", ipadBroken.deviceForm, "ipad");
+    check("ipad probe flags both panels rendered", ipadBroken.bothPanelsRendered, true);
+    check("ipad probe reports the sidebar as not a scroller", ipadBroken.sidebarScroller.isScroller, false);
+    check("ipad probe counts real entry rows", ipadBroken.entryCount, 2);
+    check("ipad probe flags a 60px files body as not filling its pane", ipadBroken.filesBodyFills, false);
+
+    await page.evaluate(() => {
+      const sidebar = document.querySelector(".settings-sidebar");
+      sidebar.style.height = "300px";
+      sidebar.style.overflowY = "auto";
+      sidebar.querySelector("nav").innerHTML =
+        Array.from({ length: 20 }, (_, i) => `<button data-settings-section="s${i}" style="display:block;height:44px;width:100%">Section ${i}</button>`).join("")
+        + '<button data-settings-section="about" style="display:block;height:44px;width:100%">About</button>';
+      const detail = document.querySelector(".split-detail");
+      detail.style.height = "200px";
+      detail.style.overflowY = "auto";
+      detail.innerHTML = Array.from({ length: 30 }, () => "<p>row</p>").join("")
+        + '<p id="rm">Reduce motion</p>';
+      const body = document.querySelector(".ios-pad-pane.is-files .files-body");
+      body.style.height = "380px";
+      const list = body.querySelector(".entry-list");
+      list.style.cssText = "height:300px;overflow-y:auto";
+      list.innerHTML = Array.from({ length: 40 }, (_, i) => `<li><button data-entry-open="r${i}">r${i}</button></li>`).join("");
+      document.querySelector(".ios-pad-pane.is-files").style.height = "400px";
+    });
+    const ipadFixed = await page.evaluate(probeIpadSplit);
+    check("ipad probe accepts a bounded sidebar scroller", ipadFixed.sidebarScroller.isScroller, true);
+    check("ipad probe accepts a bounded detail scroller", ipadFixed.detailScroller.isScroller, true);
+    check("ipad probe accepts a files body filling its pane", ipadFixed.filesBodyFills, true);
+    const ipadScrolled = await page.evaluate(() => {
+      // Scroll each pane independently, mirroring scrollIpadPanesToEnd.
+      for (const el of [
+        ".ios-pad-pane.is-settings .settings-sidebar",
+        ".ios-pad-pane.is-settings .split-detail",
+        ".ios-pad-pane.is-settings",
+        ".ios-pad-pane.is-files .entry-list",
+        ".ios-pad-pane.is-files",
+      ].map((sel) => document.querySelector(sel))) {
+        if (!el) continue;
+        const cs = getComputedStyle(el);
+        if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
+      }
+      const pane = document.querySelector(".ios-pad-pane.is-settings");
+      const about = [...pane.querySelectorAll("[data-settings-section]")]
+        .find((el) => el.getAttribute("data-settings-section") === "about");
+      const p = pane.getBoundingClientRect();
+      const a = about.getBoundingClientRect();
+      return { aboutInsidePane: a.top >= p.top - 1 && a.bottom <= p.bottom + 1 };
+    });
+    check("ipad probe finds About inside the pane after scrolling", ipadScrolled.aboutInsidePane, true);
   } finally {
     await page.close();
   }
@@ -1014,6 +1258,135 @@ async function main() {
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           record(`harness@${tag}`, "fail", { error: message });
+        } finally {
+          await ctx.close();
+        }
+      }
+    }
+
+    // ---- iPad split pane (chrome=ios + device=ipad) ----------------------
+    // Highest-value Apple surface: two panels inside narrow panes. Measured per pane,
+    // because document-level state passes while both panels are stacked and unusable.
+    for (const ipad of IPAD_VIEWPORTS) {
+      for (const theme of THEMES) {
+        const tag = `ipad-${ipad.name}-${theme}`;
+        backend.state.role = "viewer";
+        backend.state.prefs = {
+          tweaks: { theme },
+          quicklinks: [],
+          updates: { auto: true, channel: "stable" },
+          updatedAt: Date.now(),
+        };
+        const ctx = await browser.newContext({
+          viewport: { width: ipad.width, height: ipad.height },
+          colorScheme: theme,
+          deviceScaleFactor: 1,
+        });
+        const page = await ctx.newPage();
+        const errors = attachErrorCollectors(page);
+        try {
+          const entered = await enterIpadSplit(page, origin, async (p) => {
+            for (let attempt = 0; attempt < 4; attempt += 1) {
+              const open = await p.evaluate(() => document.querySelectorAll(".win-frame").length);
+              if (open === 0) return { cleared: true, attempts: attempt };
+              await p.reload({ waitUntil: "domcontentloaded" });
+              await waitWorkspaceReady(p);
+            }
+            return { cleared: false, attempts: 4 };
+          });
+
+          if (!entered.entered) {
+            record(`ipad-split@${tag}`, "fail", {
+              reason: entered.reason,
+              cleared: entered.cleared,
+              deviceForm: entered.state?.deviceForm ?? null,
+              split: entered.state?.split ?? null,
+            });
+            continue;
+          }
+
+          const initial = entered.state;
+          record(`ipad-split@${tag}`, "pass", {
+            deviceForm: initial.deviceForm,
+            chrome: initial.chrome,
+            split: initial.split,
+            cleared: entered.cleared,
+          });
+
+          // (a) One panel at a time below the 36rem container threshold.
+          record(`ipad-single-panel@${tag}`, initial.underSinglePanelThreshold
+            ? (initial.bothPanelsRendered ? "fail" : "pass")
+            : "pass", {
+            containerWidth: initial.containerWidth,
+            underSinglePanelThreshold: initial.underSinglePanelThreshold,
+            sidebarRendered: Boolean(initial.sidebar),
+            detailRendered: Boolean(initial.detail),
+            sidebar: initial.sidebar,
+            detail: initial.detail,
+            bothPanelsRendered: initial.bothPanelsRendered,
+          });
+
+          // (b) Sidebar owns its scroll and its last row is reachable.
+          record(`ipad-sidebar-scroll@${tag}`, initial.sidebarScroller?.isScroller ? "pass" : "fail", {
+            sidebarScroller: initial.sidebarScroller,
+            paneScrollerClass: initial.paneScrollerClass,
+            about: initial.about,
+            aboutInsidePane: initial.aboutInsidePane,
+          });
+
+          // (c) Detail owns its scroll; last control reachable inside the pane.
+          record(`ipad-detail-scroll@${tag}`, initial.detailScroller?.isScroller ? "pass" : "fail", {
+            detailScroller: initial.detailScroller,
+            reduceMotion: initial.reduceMotion,
+            reduceMotionInsidePane: initial.reduceMotionInsidePane,
+          });
+
+          // (d) Files pane renders real rows and fills its pane.
+          record(`ipad-files@${tag}`, initial.entryCount > 0
+            && initial.filesBodyFills
+            && initial.filesRowsInsidePane ? "pass" : "fail", {
+            entryCounts: initial.entryCounts,
+            entryCount: initial.entryCount,
+            filesBody: initial.filesBody,
+            filesBodyFills: initial.filesBodyFills,
+            filesRowsInsidePane: initial.filesRowsInsidePane,
+          });
+
+          // (e) No horizontal overflow, document does not scroll.
+          record(`ipad-overflow@${tag}`, initial.doc.scrollWidth <= initial.doc.innerWidth + 1 ? "pass" : "fail", {
+            scrollWidth: initial.doc.scrollWidth,
+            innerWidth: initial.doc.innerWidth,
+          });
+          record(`ipad-no-doc-scroll@${tag}`, initial.doc.scrollHeight <= initial.doc.clientHeight + 4 ? "pass" : "fail", {
+            scrollHeight: initial.doc.scrollHeight,
+            clientHeight: initial.doc.clientHeight,
+          });
+
+          await shoot(page, report, outDir, `${tag}-initial`, "iPad split initial", ipad);
+          await page.evaluate(scrollIpadPanesToEnd);
+          await page.waitForTimeout(300);
+          const scrolled = await page.evaluate(probeIpadSplit);
+          record(`ipad-scroll-to-end@${tag}`, scrolled.aboutInsidePane
+            && scrolled.reduceMotionInsidePane
+            && scrolled.filesRowsInsidePane ? "pass" : "fail", {
+            about: scrolled.about,
+            aboutInsidePane: scrolled.aboutInsidePane,
+            reduceMotion: scrolled.reduceMotion,
+            reduceMotionInsidePane: scrolled.reduceMotionInsidePane,
+            filesRowsInsidePane: scrolled.filesRowsInsidePane,
+            sidebarScroller: scrolled.sidebarScroller,
+            detailScroller: scrolled.detailScroller,
+            paneScrollerClass: scrolled.paneScrollerClass,
+          });
+          await shoot(page, report, outDir, `${tag}-scrolled`, "iPad split scrolled", ipad);
+
+          if (errors.length > 0) {
+            report.pageErrors.push({ tag, errors });
+            record(`ipad-page-errors@${tag}`, "fail", { errors });
+          }
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          record(`ipad-harness@${tag}`, "fail", { error: message });
         } finally {
           await ctx.close();
         }
