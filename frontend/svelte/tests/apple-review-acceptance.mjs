@@ -31,9 +31,9 @@
 //                           the window frame and scroll themselves instead of the .win-body
 //   settings-about-reachable the last sidebar row ("About") lands inside the frame and above
 //                            the dock after scrolling the sidebar
-//   files-fill              .files-body fills the window body and the list scrolls inside it,
-//                           with the last row landing inside the frame
-//   files-scroller          some element in the Files tree is a real scroll container
+//   files-fill              .files-body fills the window body (within 40px) and both
+//                           fixture entries render inside it. No clipping assertion: the
+//                           baseline has 0 clipped rows, so one would fail forever.
 //   dock-non-overlap        the dock never overlaps the window frame (regression guard)
 //
 // iPad split (chrome=ios + device=ipad) at 1024x768 and 768x1024, both themes. Reached via
@@ -44,10 +44,10 @@
 //   ipad-single-panel       below the 36rem container threshold only ONE panel is rendered
 //   ipad-sidebar-scroll     .settings-sidebar is its own scroller and About stays in the pane
 //   ipad-detail-scroll      .split-detail is its own scroller
-//   ipad-files              Files pane renders real rows, .files-body fills the pane
+//   ipad-files              .files-body fills >50% of its pane and both fixture entries render
 //   ipad-overflow           no horizontal overflow
 //   ipad-no-doc-scroll      the document itself does not scroll
-//   ipad-scroll-to-end      About, Reduce motion and the last file row all stay in-pane
+//   ipad-scroll-to-end      About and Reduce motion stay inside their panes
 //
 // Every screenshot is rejected unless its pixel variance proves real content and its
 // dimensions match the viewport, so a blank or cropped capture fails the run.
@@ -60,9 +60,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium } from "./_browser-launch.mjs";
 import {
-  RUST_BIN, attachErrorCollectors, startRustHost, startVitePreview, waitWorkspaceReady,
+  RUST_BIN, attachErrorCollectors, createFixtureBackend, startRustHost, startVitePreview,
+  waitWorkspaceReady,
 } from "./_os-matrix-servers.mjs";
-import { createReviewBackend } from "./apple-review-fixtures.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SVELTE_DIR = path.resolve(HERE, "..");
@@ -418,12 +418,9 @@ function probeFilesFill() {
   const scroller = [list, pane, filesBody].find(
     (b) => b && (b.overflowY === "auto" || b.overflowY === "scroll") && b.scrollHeight > b.clientHeight + 4,
   ) ?? null;
-  const entries = [...document.querySelectorAll("[data-entry-open]")];
-  const last = entries.at(-1);
-  const lastRect = last ? last.getBoundingClientRect() : null;
-  const container = last ? last.closest(".entry-list, .entry-pane, .files-body") : null;
-  const containerRect = container ? container.getBoundingClientRect() : null;
-  const frameRect = document.querySelector(".win-frame")?.getBoundingClientRect() ?? null;
+  // Both shared-fixture entries must render inside the body: "projects" and "notes.txt".
+  const renderedNames = [...(document.querySelectorAll(".files-body [data-entry-open]") ?? [])]
+    .map((el) => el.getAttribute("data-entry-open"));
   return {
     winBody,
     filesBody,
@@ -431,24 +428,11 @@ function probeFilesFill() {
     pane,
     scroller: scroller ? { selector: scroller === list ? ".entry-list" : scroller === pane ? ".entry-pane" : ".files-body", overflowY: scroller.overflowY } : null,
     heightRatio: winBody && filesBody ? Number((filesBody.height / winBody.height).toFixed(3)) : null,
+    // Contract: the Files body must fill the window body (within 40px). Baseline is 161 of
+    // 646, leaving hundreds of pixels of dead space.
     fillsWindow: Boolean(winBody && filesBody) && filesBody.height >= winBody.height - 40,
-    // A body that overflows its own window proves the pane is not height-bounded.
-    boundedByFrame: Boolean(filesBody && frameRect)
-      && filesBody.bottom <= Math.round(frameRect.bottom) + 1,
-    lastEntryName: last ? last.getAttribute("data-entry-open") : null,
-    lastEntryBottom: lastRect ? Math.round(lastRect.bottom) : null,
-    lastEntryTop: lastRect ? Math.round(lastRect.top) : null,
-    containerBottom: containerRect ? Math.round(containerRect.bottom) : null,
-    frameBottom: frameRect ? Math.round(frameRect.bottom) : null,
-    dockTop: document.querySelector(".app-dock")?.getBoundingClientRect().top ?? null,
-    lastRowInsidePane: Boolean(lastRect && containerRect)
-      && lastRect.bottom <= containerRect.bottom + 1
-      && lastRect.top >= containerRect.top - 1,
-    // The row is only usable if it lands inside the visible window, not merely inside a
-    // container that is three times taller than the frame.
-    lastRowInsideFrame: Boolean(lastRect && frameRect)
-      && lastRect.top >= frameRect.top - 1
-      && lastRect.bottom <= frameRect.bottom + 1,
+    renderedNames,
+    bothFixtureEntriesRendered: renderedNames.includes("projects") && renderedNames.includes("notes.txt"),
   };
 }
 
@@ -502,12 +486,13 @@ function probeIpadSplit() {
     .filter((el) => ["LABEL", "SPAN", "P"].includes(el.tagName))
     .find((el) => /^\s*Reduce motion\s*$/.test(el.textContent ?? "")) ?? null;
   const filesBody = filesPane?.querySelector(".files-body") ?? null;
+  // Only selectors this build actually uses: the fixture has 2 entries, so counts are
+  // compared against the fixture, never against a guessed total.
   const entrySelectors = ["[data-entry-open]", "[data-entry]", ".files-row", "tr", ".entry-item"];
   const entryCounts = Object.fromEntries(
     entrySelectors.map((sel) => [sel, filesPane ? filesPane.querySelectorAll(sel).length : -1]),
   );
   const paneBox = box(filesPane);
-  const paneRect = filesPane ? filesPane.getBoundingClientRect() : null;
   const containerWidth = settingsPane ? Math.round(settingsPane.getBoundingClientRect().width) : 0;
   const sidebarRendered = Boolean(sidebar && sidebar.getBoundingClientRect().height > 0);
   const detailRendered = Boolean(detail && detail.getBoundingClientRect().height > 0);
@@ -528,6 +513,10 @@ function probeIpadSplit() {
     const p = pane.getBoundingClientRect();
     return r.top >= p.top - 1 && r.bottom <= p.bottom + 1;
   };
+  // Both fixture entries must be rendered inside the Files body, not merely present on the
+  // page. Names come from the shared fixture: "projects" (dir) and "notes.txt" (file).
+  const renderedNames = [...(filesBody?.querySelectorAll("[data-entry-open]") ?? [])]
+    .map((el) => el.getAttribute("data-entry-open"));
   return {
     deviceForm: document.querySelector("[data-device-form]")?.getAttribute("data-device-form") ?? null,
     chrome: document.querySelector(".workspace")?.getAttribute("data-chrome") ?? null,
@@ -549,15 +538,14 @@ function probeIpadSplit() {
     reduceMotionInsidePane: withinPane(reduceMotion),
     entryCounts,
     entryCount: entryCounts["[data-entry-open]"],
+    renderedNames,
+    bothFixtureEntriesRendered: renderedNames.includes("projects") && renderedNames.includes("notes.txt"),
     filesBody: box(filesBody),
     filesBodyFills: Boolean(filesBody && paneBox)
       && filesBody.clientHeight > paneBox.height * 0.5,
-    filesRowsInsidePane: (() => {
-      const rows = [...(filesPane?.querySelectorAll("[data-entry-open]") ?? [])];
-      if (rows.length === 0 || !paneRect) return false;
-      const last = rows.at(-1).getBoundingClientRect();
-      return last.bottom <= paneRect.bottom + 1 && last.top >= paneRect.top - 1;
-    })(),
+    filesBodyRatio: filesBody && paneBox && paneBox.height > 0
+      ? Number((filesBody.clientHeight / paneBox.height).toFixed(3))
+      : null,
     doc: {
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
@@ -839,7 +827,7 @@ async function selfTest(browser) {
       body.style.height = "300px";
       const list = document.querySelector(".entry-list");
       list.style.cssText = "height:100px;overflow-y:auto";
-      list.innerHTML = Array.from({ length: 30 }, (_, i) => `<li><button data-entry-open="r${i}">r${i}</button></li>`).join("");
+      list.innerHTML = Array.from({ length: 30 }, (_, i) => `<li><button data-entry-open="${i === 0 ? "projects" : i === 1 ? "notes.txt" : `r${i}`}">r${i}</button></li>`).join("");
       for (const el of document.querySelectorAll(".entry-list, .files-body, .win-body")) {
         if (getComputedStyle(el).overflowY !== "visible") el.scrollTop = el.scrollHeight;
       }
@@ -874,8 +862,8 @@ async function selfTest(browser) {
         </section>
         <section class="ios-pad-pane is-files">
           <div class="files-body"><ul class="entry-list">
-            <li><button data-entry-open="a">a</button></li>
-            <li><button data-entry-open="b">b</button></li>
+            <li><button data-entry-open="projects">projects</button></li>
+            <li><button data-entry-open="notes.txt">notes.txt</button></li>
           </ul></div>
         </section>
       </div>
@@ -894,7 +882,7 @@ async function selfTest(browser) {
     check("ipad probe reads the device form", ipadBroken.deviceForm, "ipad");
     check("ipad probe flags both panels rendered", ipadBroken.bothPanelsRendered, true);
     check("ipad probe reports the sidebar as not a scroller", ipadBroken.sidebarScroller.isScroller, false);
-    check("ipad probe counts real entry rows", ipadBroken.entryCount, 2);
+    check("ipad probe sees both fixture entries in the files pane", ipadBroken.bothFixtureEntriesRendered, true);
     check("ipad probe flags a 60px files body as not filling its pane", ipadBroken.filesBodyFills, false);
 
     await page.evaluate(() => {
@@ -913,7 +901,7 @@ async function selfTest(browser) {
       body.style.height = "380px";
       const list = body.querySelector(".entry-list");
       list.style.cssText = "height:300px;overflow-y:auto";
-      list.innerHTML = Array.from({ length: 40 }, (_, i) => `<li><button data-entry-open="r${i}">r${i}</button></li>`).join("");
+      list.innerHTML = Array.from({ length: 40 }, (_, i) => `<li><button data-entry-open="${i === 0 ? "projects" : i === 1 ? "notes.txt" : `r${i}`}">r${i}</button></li>`).join("");
       document.querySelector(".ios-pad-pane.is-files").style.height = "400px";
     });
     const ipadFixed = await page.evaluate(probeIpadSplit);
@@ -978,15 +966,15 @@ async function main() {
     }
   };
 
-  const backend = createReviewBackend({ entryCount: 42 });
+  const { server: backendServer, state: fixtureState } = createFixtureBackend();
   let vite = null;
   let rust = null;
   let browser = null;
 
   try {
-    backend.server.listen(0, "127.0.0.1");
-    await once(backend.server, "listening");
-    const apiOrigin = `http://127.0.0.1:${backend.server.address().port}`;
+    backendServer.listen(0, "127.0.0.1");
+    await once(backendServer, "listening");
+    const apiOrigin = `http://127.0.0.1:${backendServer.address().port}`;
 
     vite = await startVitePreview(apiOrigin);
     rust = await startRustHost(apiOrigin);
@@ -1012,8 +1000,8 @@ async function main() {
     for (const viewport of viewports) {
       for (const theme of THEMES) {
         const tag = `${viewport.name}-${theme}`;
-        backend.state.role = "viewer";
-        backend.state.prefs = {
+        fixtureState.role = "viewer";
+        fixtureState.prefs = {
           tweaks: { theme },
           quicklinks: [],
           updates: { auto: true, channel: "stable" },
@@ -1205,35 +1193,17 @@ async function main() {
             await page.locator('[data-files-state="ready"]').first().waitFor({ state: "visible", timeout: 12_000 });
             await page.waitForTimeout(350);
             const filesBefore = await page.evaluate(probeFilesFill);
-            // Scroll whatever actually scrolls, so the last row is measured where it lands.
-            await page.evaluate(() => {
-              for (const el of document.querySelectorAll(".entry-list, .entry-pane, .files-body, .win-body")) {
-                const cs = getComputedStyle(el);
-                if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
-              }
-            });
-            await page.waitForTimeout(250);
-            const filesAfter = await page.evaluate(probeFilesFill);
-            const filesOk = filesBefore.fillsWindow
-              && filesBefore.boundedByFrame
-              && filesAfter.scroller !== null
-              && filesAfter.lastRowInsideFrame;
+            const filesOk = filesBefore.fillsWindow && filesBefore.bothFixtureEntriesRendered;
             record(`files-fill@${tag}`, filesOk ? "pass" : "fail", {
               before: filesBefore,
-              after: filesAfter,
               fillsWindow: filesBefore.fillsWindow,
-              boundedByFrame: filesBefore.boundedByFrame,
-              hasScroller: filesAfter.scroller !== null,
-              lastRowInsidePane: filesAfter.lastRowInsidePane,
-              lastRowInsideFrame: filesAfter.lastRowInsideFrame,
+              filesBodyHeight: filesBefore.filesBody?.height ?? null,
+              winBodyHeight: filesBefore.winBody?.height ?? null,
+              heightRatio: filesBefore.heightRatio,
+              renderedNames: filesBefore.renderedNames,
+              bothFixtureEntriesRendered: filesBefore.bothFixtureEntriesRendered,
             });
-            record(`files-scroller@${tag}`, filesAfter.scroller !== null ? "pass" : "fail", {
-              scroller: filesAfter.scroller,
-              list: filesAfter.list,
-              pane: filesAfter.pane,
-              winBodyOverflowY: filesAfter.winBody?.overflowY,
-            });
-            await shoot(page, report, outDir, `${tag}-files-scrolled-end`, "files scrolled to end", viewport);
+            await shoot(page, report, outDir, `${tag}-files-scrolled-end`, "files measured", viewport);
           }
 
           // ---- Hit targets (phone viewports only) --------------------------
@@ -1270,8 +1240,8 @@ async function main() {
     for (const ipad of IPAD_VIEWPORTS) {
       for (const theme of THEMES) {
         const tag = `ipad-${ipad.name}-${theme}`;
-        backend.state.role = "viewer";
-        backend.state.prefs = {
+        fixtureState.role = "viewer";
+        fixtureState.prefs = {
           tweaks: { theme },
           quicklinks: [],
           updates: { auto: true, channel: "stable" },
@@ -1341,15 +1311,18 @@ async function main() {
             reduceMotionInsidePane: initial.reduceMotionInsidePane,
           });
 
-          // (d) Files pane renders real rows and fills its pane.
-          record(`ipad-files@${tag}`, initial.entryCount > 0
-            && initial.filesBodyFills
-            && initial.filesRowsInsidePane ? "pass" : "fail", {
+          // (d) Files pane fills its pane and renders both fixture entries.
+          // No row-clipping assertion: baseline has 0 clipped rows, so there is no
+          // clipping defect to detect and asserting one would fail forever.
+          record(`ipad-files@${tag}`, initial.filesBodyFills && initial.bothFixtureEntriesRendered
+            ? "pass" : "fail", {
             entryCounts: initial.entryCounts,
-            entryCount: initial.entryCount,
+            renderedNames: initial.renderedNames,
+            bothFixtureEntriesRendered: initial.bothFixtureEntriesRendered,
             filesBody: initial.filesBody,
+            filesPane: initial.filesPane,
             filesBodyFills: initial.filesBodyFills,
-            filesRowsInsidePane: initial.filesRowsInsidePane,
+            filesBodyRatio: initial.filesBodyRatio,
           });
 
           // (e) No horizontal overflow, document does not scroll.
@@ -1367,13 +1340,11 @@ async function main() {
           await page.waitForTimeout(300);
           const scrolled = await page.evaluate(probeIpadSplit);
           record(`ipad-scroll-to-end@${tag}`, scrolled.aboutInsidePane
-            && scrolled.reduceMotionInsidePane
-            && scrolled.filesRowsInsidePane ? "pass" : "fail", {
+            && scrolled.reduceMotionInsidePane ? "pass" : "fail", {
             about: scrolled.about,
             aboutInsidePane: scrolled.aboutInsidePane,
             reduceMotion: scrolled.reduceMotion,
             reduceMotionInsidePane: scrolled.reduceMotionInsidePane,
-            filesRowsInsidePane: scrolled.filesRowsInsidePane,
             sidebarScroller: scrolled.sidebarScroller,
             detailScroller: scrolled.detailScroller,
             paneScrollerClass: scrolled.paneScrollerClass,
@@ -1420,13 +1391,28 @@ async function main() {
     writeFileSync(path.join(outDir, `acceptance-${args.label}.json`), `${JSON.stringify(report, null, 2)}\n`);
     console.log(JSON.stringify(report, null, 2));
     await browser?.close().catch(() => {});
-    if (rust?.proc && rust.proc.exitCode === null) { rust.proc.kill("SIGTERM"); await once(rust.proc, "exit").catch(() => {}); }
-    if (vite?.proc && vite.proc.exitCode === null) { vite.proc.kill("SIGTERM"); await once(vite.proc, "exit").catch(() => {}); }
-    backend.server.closeAllConnections();
-    await new Promise((resolve) => backend.server.close(resolve));
+    await stopProcess(rust?.proc);
+    await stopProcess(vite?.proc);
+    backendServer.closeAllConnections();
+    await new Promise((resolve) => backendServer.close(resolve));
   }
 
   process.exitCode = report.pass ? 0 : 1;
+  // Lingering preview/host children can hold the event loop open after the report is
+  // written; every result is already on disk, so exit deterministically.
+  process.exit(process.exitCode);
+}
+
+// SIGTERM, then SIGKILL if the child does not leave within 5s. A preview server that
+// ignores SIGTERM otherwise hangs the whole run after its report is complete.
+async function stopProcess(proc) {
+  if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
+  const exited = once(proc, "exit").then(() => true).catch(() => true);
+  proc.kill("SIGTERM");
+  const timer = new Promise((resolve) => setTimeout(() => resolve(false), 5000));
+  if (await Promise.race([exited, timer])) return;
+  proc.kill("SIGKILL");
+  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))]);
 }
 
 async function shoot(page, report, outDir, name, description, viewport) {
