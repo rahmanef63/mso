@@ -26,6 +26,16 @@
 //   settings      Appearance section renders real controls
 //   targets       principal hit targets >= 44px (phone viewports only)
 //
+// Desktop-only checks (1024x768, 1440x900):
+//   settings-panes-scroll   .settings-sidebar and .split-detail are each height-bounded by
+//                           the window frame and scroll themselves instead of the .win-body
+//   settings-about-reachable the last sidebar row ("About") lands inside the frame and above
+//                            the dock after scrolling the sidebar
+//   files-fill              .files-body fills the window body and the list scrolls inside it,
+//                           with the last row landing inside the frame
+//   files-scroller          some element in the Files tree is a real scroll container
+//   dock-non-overlap        the dock never overlaps the window frame (regression guard)
+//
 // Every screenshot is rejected unless its pixel variance proves real content and its
 // dimensions match the viewport, so a blank or cropped capture fails the run.
 // --origin=self-test runs each probe against a synthetic DOM and asserts it both
@@ -288,6 +298,161 @@ function probeChromePinned({ topBars, bottomBars }) {
   };
 }
 
+// Desktop panes live inside one .win-body scroller today, so a long sidebar or detail
+// list drags the whole window chrome. Each pane must own its scroll when it overflows.
+function probePaneScrollers() {
+  const visible = (el) => {
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden") return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const describe = (sel) => {
+    const el = document.querySelector(sel);
+    if (!visible(el)) return { selector: sel, present: false };
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      selector: sel,
+      present: true,
+      overflowY: cs.overflowY,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      overflowAmount: Math.max(0, el.scrollHeight - el.clientHeight),
+      scrollsWhenOverflowing: (cs.overflowY === "auto" || cs.overflowY === "scroll")
+        && (el.scrollHeight <= el.clientHeight + 4 || el.scrollTop > 0),
+      top: Math.round(r.top),
+      bottom: Math.round(r.bottom),
+    };
+  };
+  const about = [...document.querySelectorAll("[data-settings-section]")]
+    .find((el) => el.getAttribute("data-settings-section") === "about");
+  const aboutEl = visible(about) ? about : null;
+  const aboutRect = aboutEl ? aboutEl.getBoundingClientRect() : null;
+  const sidebarEl = document.querySelector(".settings-sidebar");
+  const sidebarScrolls = sidebarEl
+    ? ["auto", "scroll"].includes(getComputedStyle(sidebarEl).overflowY)
+      && sidebarEl.scrollHeight > sidebarEl.clientHeight + 4
+    : false;
+  const frame = document.querySelector(".win-frame");
+  const frameRect = frame ? frame.getBoundingClientRect() : null;
+  const dock = document.querySelector(".app-dock");
+  const dockRect = dock ? dock.getBoundingClientRect() : null;
+  return {
+    sidebar: describe(".settings-sidebar"),
+    detail: document.querySelector(".split-detail") ? describe(".split-detail") : describe(".settings-main"),
+    winBody: describe(".win-body"),
+    aboutItem: aboutRect
+      ? {
+        top: Math.round(aboutRect.top),
+        bottom: Math.round(aboutRect.bottom),
+        // A row that overflows an unbounded sidebar is off-screen but still inside the
+        // page, so reachability also requires the pane to be an actual scroll container.
+        reachable: Boolean(frameRect && dockRect)
+          && ((aboutRect.top >= frameRect.top - 1
+            && aboutRect.bottom <= frameRect.bottom + 1
+            && aboutRect.bottom <= dockRect.top + 1)
+            || (sidebarScrolls
+              && sidebarEl.scrollTop > 0
+              && aboutRect.bottom <= frameRect.bottom + 1
+              && aboutRect.bottom <= dockRect.top + 1)),
+        sidebarScrolls,
+      }
+      : { present: false },
+    frameBottom: frameRect ? Math.round(frameRect.bottom) : null,
+    dockTop: dockRect ? Math.round(dockRect.top) : null,
+  };
+}
+
+// Scroll every pane and its ancestors to the end so the last row can be inspected.
+function scrollPanesToEnd() {
+  const targets = document.querySelectorAll(".settings-sidebar, .split-detail, .settings-main, .win-body, .entry-list, .entry-pane, .files-body");
+  for (const el of targets) {
+    const cs = getComputedStyle(el);
+    if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
+  }
+}
+
+// Files must fill the window instead of collapsing to a sliver: the body has to match the
+// window body and the list has to scroll inside it.
+function probeFilesFill() {
+  const box = (sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      top: Math.round(r.top),
+      bottom: Math.round(r.bottom),
+      height: Math.round(r.height),
+      overflowY: cs.overflowY,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      scrollTop: Math.round(el.scrollTop),
+    };
+  };
+  const winBody = box(".win-body");
+  const filesBody = box(".files-body");
+  const list = box(".entry-list");
+  const pane = box(".entry-pane");
+  const scroller = [list, pane, filesBody].find(
+    (b) => b && (b.overflowY === "auto" || b.overflowY === "scroll") && b.scrollHeight > b.clientHeight + 4,
+  ) ?? null;
+  const entries = [...document.querySelectorAll("[data-entry-open]")];
+  const last = entries.at(-1);
+  const lastRect = last ? last.getBoundingClientRect() : null;
+  const container = last ? last.closest(".entry-list, .entry-pane, .files-body") : null;
+  const containerRect = container ? container.getBoundingClientRect() : null;
+  const frameRect = document.querySelector(".win-frame")?.getBoundingClientRect() ?? null;
+  return {
+    winBody,
+    filesBody,
+    list,
+    pane,
+    scroller: scroller ? { selector: scroller === list ? ".entry-list" : scroller === pane ? ".entry-pane" : ".files-body", overflowY: scroller.overflowY } : null,
+    heightRatio: winBody && filesBody ? Number((filesBody.height / winBody.height).toFixed(3)) : null,
+    fillsWindow: Boolean(winBody && filesBody) && filesBody.height >= winBody.height - 40,
+    // A body that overflows its own window proves the pane is not height-bounded.
+    boundedByFrame: Boolean(filesBody && frameRect)
+      && filesBody.bottom <= Math.round(frameRect.bottom) + 1,
+    lastEntryName: last ? last.getAttribute("data-entry-open") : null,
+    lastEntryBottom: lastRect ? Math.round(lastRect.bottom) : null,
+    lastEntryTop: lastRect ? Math.round(lastRect.top) : null,
+    containerBottom: containerRect ? Math.round(containerRect.bottom) : null,
+    frameBottom: frameRect ? Math.round(frameRect.bottom) : null,
+    dockTop: document.querySelector(".app-dock")?.getBoundingClientRect().top ?? null,
+    lastRowInsidePane: Boolean(lastRect && containerRect)
+      && lastRect.bottom <= containerRect.bottom + 1
+      && lastRect.top >= containerRect.top - 1,
+    // The row is only usable if it lands inside the visible window, not merely inside a
+    // container that is three times taller than the frame.
+    lastRowInsideFrame: Boolean(lastRect && frameRect)
+      && lastRect.top >= frameRect.top - 1
+      && lastRect.bottom <= frameRect.bottom + 1,
+  };
+}
+
+// Invariant: the dock sits below the window frame. Recorded so nobody "fixes" a phantom
+// overlap, and so a real one is caught immediately.
+function probeDockNonOverlap() {
+  const frame = document.querySelector(".win-frame");
+  const dock = document.querySelector(".app-dock");
+  if (!frame || !dock) return { found: false };
+  const frameRect = frame.getBoundingClientRect();
+  const dockRect = dock.getBoundingClientRect();
+  const overlapPx = Math.round(Math.min(frameRect.bottom, dockRect.bottom) - Math.max(frameRect.top, dockRect.top));
+  const horizontalOverlap = Math.min(frameRect.right, dockRect.right) - Math.max(frameRect.left, dockRect.left);
+  return {
+    found: true,
+    frameBottom: Math.round(frameRect.bottom),
+    dockTop: Math.round(dockRect.top),
+    verticalGap: Math.round(dockRect.top - frameRect.bottom),
+    horizontalOverlap: Math.round(Math.max(0, horizontalOverlap)),
+    overlaps: overlapPx > 0 && horizontalOverlap > 0,
+  };
+}
+
 function probeThemeApplied(expected) {
   const root = document.documentElement;
   const cs = getComputedStyle(root);
@@ -465,6 +630,73 @@ async function selfTest(browser) {
 
     const theme = await page.evaluate(probeThemeApplied, "dark");
     check("theme probe bites when the theme attribute is absent", theme.applied, false);
+
+    // Panes: a pane taller than the frame must report as unbounded, a bounded pane as ok.
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .win-frame { position: absolute; top: 60px; height: 400px; width: 600px; overflow: hidden; }
+      .settings-sidebar { height: 900px; width: 200px; }
+      .split-detail { height: 200px; width: 300px; overflow-y: auto; }
+      .split-detail > div { height: 600px; }
+      .app-dock { position: fixed; bottom: 0; height: 60px; width: 300px; }
+    </style></head><body>
+      <div class="win-frame"><aside class="settings-sidebar">
+        <nav>
+          ${Array.from({ length: 20 }, (_, i) => `<button data-settings-section="s${i}" style="display:block;height:44px;width:100%">Section ${i}</button>`).join("")}
+          <button data-settings-section="about" style="display:block;height:44px;width:100%">About</button>
+        </nav>
+      </aside><div class="split-detail"><div>detail</div></div></div>
+      <div class="app-dock"></div>
+    </body></html>`);
+    const unbounded = await page.evaluate(probePaneScrollers);
+    check("pane probe reports a 900px sidebar unbounded", unbounded.sidebar.present && unbounded.sidebar.bottom > unbounded.frameBottom, true);
+    check("pane probe reports About unreachable when the pane overflows", unbounded.aboutItem.reachable, false);
+    await page.evaluate(() => {
+      const sidebar = document.querySelector(".settings-sidebar");
+      sidebar.style.height = "300px";
+      sidebar.style.overflowY = "auto";
+    });
+    const bounded = await page.evaluate(probePaneScrollers);
+    check("pane probe accepts a bounded sidebar", bounded.sidebar.bottom <= bounded.frameBottom + 1, true);
+    check("pane probe sees the bounded detail scroller", bounded.detail.overflowAmount > 0 && bounded.detail.overflowY === "auto", true);
+
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .win-frame { position: absolute; top: 0; height: 400px; width: 600px; overflow: hidden; }
+      .win-body { height: 300px; overflow-y: auto; }
+      .files-body { height: 120px; overflow: hidden; }
+      .app-dock { position: fixed; bottom: 0; height: 60px; width: 300px; }
+    </style></head><body>
+      <article class="win-frame"><div class="win-body">
+        <div class="files-body"><ul class="entry-list">
+          <li><button data-entry-open="a">a</button></li>
+          <li><button data-entry-open="b">b</button></li>
+        </ul></div>
+      </div></article>
+      <div class="app-dock"></div>
+    </body></html>`);
+    const short = await page.evaluate(probeFilesFill);
+    check("files probe flags a body far shorter than the window", short.fillsWindow, false);
+    check("files probe finds no scroller when the list cannot scroll", short.scroller, null);
+    await page.evaluate(() => {
+      const body = document.querySelector(".files-body");
+      body.style.height = "300px";
+      const list = document.querySelector(".entry-list");
+      list.style.cssText = "height:100px;overflow-y:auto";
+      list.innerHTML = Array.from({ length: 30 }, (_, i) => `<li><button data-entry-open="r${i}">r${i}</button></li>`).join("");
+      for (const el of document.querySelectorAll(".entry-list, .files-body, .win-body")) {
+        if (getComputedStyle(el).overflowY !== "visible") el.scrollTop = el.scrollHeight;
+      }
+    });
+    const filled = await page.evaluate(probeFilesFill);
+    check("files probe accepts a body that fills the window", filled.fillsWindow, true);
+    check("files probe finds the list scroller", filled.scroller !== null, true);
+
+    const dockOk = await page.evaluate(probeDockNonOverlap);
+    check("dock probe measures a dock below the frame", dockOk.found && dockOk.dockTop >= dockOk.frameBottom, true);
+    await page.evaluate(() => { document.querySelector(".app-dock").style.bottom = "300px"; });
+    const dockBad = await page.evaluate(probeDockNonOverlap);
+    check("dock probe bites when the dock covers the frame", dockBad.overlaps, true);
   } finally {
     await page.close();
   }
@@ -679,6 +911,86 @@ async function main() {
             && appearance.visibleControls >= 3;
           record(`settings-appearance@${tag}`, settingsOk ? "pass" : "fail", appearance);
           await shoot(page, report, outDir, `${tag}-settings-appearance`, "settings appearance", viewport);
+
+          // ---- Settings panes own their scroll (desktop only) --------------
+          // Asserted on the sidebar, not on Appearance alone: the sidebar lists every
+          // section and is the pane that strands About in the baseline build.
+          if (!viewport.phone) {
+            // Measure the panes before any scroll: their height is the defect, and
+            // scrolling the page first moves them out of the frame for every build.
+            const panesBefore = await page.evaluate(probePaneScrollers);
+            const sidebarBounded = panesBefore.sidebar.present
+              && panesBefore.sidebar.bottom <= panesBefore.frameBottom + 1;
+            const detailBounded = panesBefore.detail.present
+              && panesBefore.detail.bottom <= panesBefore.frameBottom + 1;
+            await page.evaluate(scrollPanesToEnd);
+            await page.waitForTimeout(250);
+            const panesAfter = await page.evaluate(probePaneScrollers);
+            const sidebar = panesAfter.sidebar;
+            const detail = panesAfter.detail;
+            const scrollsItself = (pane) => pane.present
+              && (pane.overflowAmount <= 0
+                || ((pane.overflowY === "auto" || pane.overflowY === "scroll") && pane.scrollTop > 0));
+            const sidebarOk = sidebarBounded && scrollsItself(sidebar);
+            const detailOk = detailBounded && scrollsItself(detail);
+            record(`settings-panes-scroll@${tag}`, sidebarOk && detailOk ? "pass" : "fail", {
+              before: panesBefore,
+              after: panesAfter,
+              sidebarBounded,
+              detailBounded,
+              sidebarScrolls: sidebarOk,
+              detailScrolls: detailOk,
+              aboutReachable: panesAfter.aboutItem.reachable,
+            });
+            // About is the last sidebar row: it must be reachable inside the window frame
+            // and above the dock, otherwise the section list is unusable.
+            record(`settings-about-reachable@${tag}`, panesAfter.aboutItem.reachable ? "pass" : "fail", {
+              aboutItem: panesAfter.aboutItem,
+              frameBottom: panesAfter.frameBottom,
+              dockTop: panesAfter.dockTop,
+            });
+            const dockProbe = await page.evaluate(probeDockNonOverlap);
+            record(`dock-non-overlap@${tag}`, dockProbe.found && !dockProbe.overlaps ? "pass" : "fail", dockProbe);
+            await shoot(page, report, outDir, `${tag}-settings-scrolled`, "settings scrolled to end", viewport);
+          }
+
+          // ---- Files body fills the window (desktop only) ------------------
+          if (!viewport.phone) {
+            await page.goto(`${origin}/files/home/demo`, { waitUntil: "domcontentloaded" });
+            await waitWorkspaceReady(page);
+            await page.locator('[data-files-state="ready"]').first().waitFor({ state: "visible", timeout: 12_000 });
+            await page.waitForTimeout(350);
+            const filesBefore = await page.evaluate(probeFilesFill);
+            // Scroll whatever actually scrolls, so the last row is measured where it lands.
+            await page.evaluate(() => {
+              for (const el of document.querySelectorAll(".entry-list, .entry-pane, .files-body, .win-body")) {
+                const cs = getComputedStyle(el);
+                if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
+              }
+            });
+            await page.waitForTimeout(250);
+            const filesAfter = await page.evaluate(probeFilesFill);
+            const filesOk = filesBefore.fillsWindow
+              && filesBefore.boundedByFrame
+              && filesAfter.scroller !== null
+              && filesAfter.lastRowInsideFrame;
+            record(`files-fill@${tag}`, filesOk ? "pass" : "fail", {
+              before: filesBefore,
+              after: filesAfter,
+              fillsWindow: filesBefore.fillsWindow,
+              boundedByFrame: filesBefore.boundedByFrame,
+              hasScroller: filesAfter.scroller !== null,
+              lastRowInsidePane: filesAfter.lastRowInsidePane,
+              lastRowInsideFrame: filesAfter.lastRowInsideFrame,
+            });
+            record(`files-scroller@${tag}`, filesAfter.scroller !== null ? "pass" : "fail", {
+              scroller: filesAfter.scroller,
+              list: filesAfter.list,
+              pane: filesAfter.pane,
+              winBodyOverflowY: filesAfter.winBody?.overflowY,
+            });
+            await shoot(page, report, outDir, `${tag}-files-scrolled-end`, "files scrolled to end", viewport);
+          }
 
           // ---- Hit targets (phone viewports only) --------------------------
           if (viewport.phone) {
