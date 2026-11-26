@@ -31,9 +31,17 @@
 //                           the window frame and scroll themselves instead of the .win-body
 //   settings-about-reachable the last sidebar row ("About") lands inside the frame and above
 //                            the dock after scrolling the sidebar
-//   files-fill              .files-body fills the window body (within 40px) and both
-//                           fixture entries render inside it. No clipping assertion: the
-//                           baseline has 0 clipped rows, so one would fail forever.
+//   files-bounded           .files-body height <= .win-body height (+1). Run with 40
+//                           entries so overflow is guaranteed; the shared 2-entry fixture
+//                           fits by accident and hides the defect (161 vs 646).
+//   files-inner-scroller    .files-body or its list owns the scroll (scrollHeight >
+//                           clientHeight with overflow-y auto/scroll)
+//   files-winbody-not-scroller  .win-body is not the scroll owner
+//   files-chrome-visible    after scrolling the list, the Finder toolbar stays in the frame
+//   files-fixture-entries   the 40-entry fixture actually rendered
+//   (no ratio assertion: "body bigger than window" is the defect, not a pass)
+//   prefs-error-visible     a malformed /api/prefs payload shows a readable error alert
+//                           inside the window (separate explicit case, own fixture)
 //   dock-non-overlap        the dock never overlaps the window frame (regression guard)
 //
 // iPad split (chrome=ios + device=ipad) at 1024x768 and 768x1024, both themes. Reached via
@@ -60,9 +68,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium } from "./_browser-launch.mjs";
 import {
-  RUST_BIN, attachErrorCollectors, createFixtureBackend, startRustHost, startVitePreview,
-  waitWorkspaceReady,
+  RUST_BIN, attachErrorCollectors, startRustHost, startVitePreview, waitWorkspaceReady,
 } from "./_os-matrix-servers.mjs";
+import { createFilesFixture, installMalformedPrefs } from "./apple-review-fixtures.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SVELTE_DIR = path.resolve(HERE, "..");
@@ -393,10 +401,11 @@ function scrollPanesToEnd() {
   }
 }
 
-// Files must fill the window instead of collapsing to a sliver: the body has to match the
-// window body and the list has to scroll inside it.
-function probeFilesFill() {
-  const box = (sel) => {
+// Files mechanism probe. The defect is structural, not a ratio: .files-body is unbounded
+// and grows with content, so it pushes .win-body into scrolling and drags the Finder
+// chrome out of the window. Every assertion here is a mechanism, never a size comparison.
+function probeFilesMechanism() {
+  const measure = (sel) => {
     const el = document.querySelector(sel);
     if (!el) return null;
     const cs = getComputedStyle(el);
@@ -409,30 +418,84 @@ function probeFilesFill() {
       scrollHeight: el.scrollHeight,
       clientHeight: el.clientHeight,
       scrollTop: Math.round(el.scrollTop),
+      scrolls: (cs.overflowY === "auto" || cs.overflowY === "scroll")
+        && el.scrollHeight > el.clientHeight + 1,
+      isOverflowing: el.scrollHeight > el.clientHeight + 1,
     };
   };
-  const winBody = box(".win-body");
-  const filesBody = box(".files-body");
-  const list = box(".entry-list");
-  const pane = box(".entry-pane");
-  const scroller = [list, pane, filesBody].find(
-    (b) => b && (b.overflowY === "auto" || b.overflowY === "scroll") && b.scrollHeight > b.clientHeight + 4,
-  ) ?? null;
-  // Both shared-fixture entries must render inside the body: "projects" and "notes.txt".
-  const renderedNames = [...(document.querySelectorAll(".files-body [data-entry-open]") ?? [])]
-    .map((el) => el.getAttribute("data-entry-open"));
+  const frame = document.querySelector(".win-frame");
+  const frameRect = frame ? frame.getBoundingClientRect() : null;
+  const chrome = document.querySelector(
+    ".files-shell .finder-toolbar, .files-shell .explorer-cmdbar, .files-shell .explorer-addr-row, .files-shell .files-chrome-header",
+  );
+  const chromeRect = chrome ? chrome.getBoundingClientRect() : null;
   return {
-    winBody,
-    filesBody,
-    list,
-    pane,
-    scroller: scroller ? { selector: scroller === list ? ".entry-list" : scroller === pane ? ".entry-pane" : ".files-body", overflowY: scroller.overflowY } : null,
-    heightRatio: winBody && filesBody ? Number((filesBody.height / winBody.height).toFixed(3)) : null,
-    // Contract: the Files body must fill the window body (within 40px). Baseline is 161 of
-    // 646, leaving hundreds of pixels of dead space.
-    fillsWindow: Boolean(winBody && filesBody) && filesBody.height >= winBody.height - 40,
-    renderedNames,
-    bothFixtureEntriesRendered: renderedNames.includes("projects") && renderedNames.includes("notes.txt"),
+    winBody: measure(".win-body"),
+    filesBody: measure(".files-body"),
+    list: measure(".entry-list"),
+    pane: measure(".entry-pane"),
+    frame: frameRect ? { top: Math.round(frameRect.top), bottom: Math.round(frameRect.bottom) } : null,
+    chrome: chromeRect
+      ? { className: String(chrome.className).split(" ")[0], top: Math.round(chromeRect.top), bottom: Math.round(chromeRect.bottom) }
+      : null,
+    entryCount: document.querySelectorAll(".files-body [data-entry-open]").length,
+    renderedNames: [...document.querySelectorAll(".files-body [data-entry-open]")]
+      .map((el) => el.getAttribute("data-entry-open")),
+  };
+}
+
+// Scroll the file list (or whatever claims to scroll it) to its end.
+function scrollFilesToEnd() {
+  const candidates = [
+    document.querySelector(".files-body .entry-list"),
+    document.querySelector(".files-body .entry-pane"),
+    document.querySelector(".files-body"),
+    document.querySelector(".win-body"),
+  ].filter(Boolean);
+  for (const el of candidates) {
+    const cs = getComputedStyle(el);
+    if (cs.overflowY === "auto" || cs.overflowY === "scroll") el.scrollTop = el.scrollHeight;
+  }
+}
+
+// Preferences error surface: a malformed /api/prefs payload must show a readable error
+// pane inside the window, not an empty frame. The error is read from the alert region,
+// not from any incidental word in the surrounding help text.
+function probePrefsError() {
+  const root = document.querySelector("[data-settings-state]");
+  const frame = document.querySelector(".win-frame");
+  const frameRect = frame ? frame.getBoundingClientRect() : null;
+  const text = (root?.innerText ?? "").trim();
+  const alerts = [...document.querySelectorAll("[data-settings-state] [role='alert']")]
+    .map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        text: (el.textContent ?? "").trim().slice(0, 160),
+        top: Math.round(r.top),
+        bottom: Math.round(r.bottom),
+        visible: r.width > 0 && r.height > 0,
+      };
+    });
+  const visibleAlerts = alerts.filter((a) => a.visible && a.text.length > 0);
+  const errorText = visibleAlerts.map((a) => a.text).join(" | ");
+  const rootRect = root ? root.getBoundingClientRect() : null;
+  const alertInsideWindow = visibleAlerts.length > 0
+    && Boolean(frameRect)
+    && visibleAlerts.every((a) => a.top >= frameRect.top - 1 && a.bottom <= frameRect.bottom + 1);
+  return {
+    state: root?.getAttribute("data-settings-state") ?? null,
+    hasErrorText: errorText.length > 0,
+    errorText,
+    textLength: text.length,
+    rootRect: rootRect
+      ? { top: Math.round(rootRect.top), bottom: Math.round(rootRect.bottom) }
+      : null,
+    frameRect: frameRect ? { top: Math.round(frameRect.top), bottom: Math.round(frameRect.bottom) } : null,
+    insideWindow: Boolean(rootRect && frameRect)
+      && rootRect.top >= frameRect.top - 1
+      && rootRect.bottom <= frameRect.bottom + 1,
+    alertInsideWindow,
+    alerts,
   };
 }
 
@@ -804,41 +867,90 @@ async function selfTest(browser) {
     check("pane probe accepts a bounded sidebar", bounded.sidebar.bottom <= bounded.frameBottom + 1, true);
     check("pane probe sees the bounded detail scroller", bounded.detail.overflowAmount > 0 && bounded.detail.overflowY === "auto", true);
 
+    // Files mechanism: unbounded body must be detected as such, and a bounded one accepted.
     await page.setContent(`<!doctype html><html><head><style>
       body { margin: 0; }
       .win-frame { position: absolute; top: 0; height: 400px; width: 600px; overflow: hidden; }
       .win-body { height: 300px; overflow-y: auto; }
-      .files-body { height: 120px; overflow: hidden; }
-      .app-dock { position: fixed; bottom: 0; height: 60px; width: 300px; }
+      .files-body { overflow: hidden; }
+      .files-shell .finder-toolbar { height: 40px; }
+      .entry-list { overflow: hidden; }
     </style></head><body>
-      <article class="win-frame"><div class="win-body">
+      <article class="win-frame"><div class="win-body"><section class="files-shell">
+        <header class="finder-toolbar"><nav class="finder-crumbs">home / demo</nav></header>
         <div class="files-body"><ul class="entry-list">
-          <li><button data-entry-open="a">a</button></li>
-          <li><button data-entry-open="b">b</button></li>
+          ${Array.from({ length: 40 }, (_, i) => `<li><button data-entry-open="e${i}">e${i}</button></li>`).join("")}
         </ul></div>
-      </div></article>
-      <div class="app-dock"></div>
+      </section></div></article>
     </body></html>`);
-    const short = await page.evaluate(probeFilesFill);
-    check("files probe flags a body far shorter than the window", short.fillsWindow, false);
-    check("files probe finds no scroller when the list cannot scroll", short.scroller, null);
+    const unboundedFiles = await page.evaluate(probeFilesMechanism);
+    check("files mechanism flags an unbounded body", unboundedFiles.filesBody.height > unboundedFiles.winBody.height + 1, true);
+    check("files mechanism finds no inner scroller", Boolean(unboundedFiles.filesBody.scrolls || unboundedFiles.list.scrolls), false);
+    check("files mechanism flags the window body as the scroll owner", unboundedFiles.winBody.scrollHeight > unboundedFiles.winBody.clientHeight + 1, true);
+
     await page.evaluate(() => {
       const body = document.querySelector(".files-body");
-      body.style.height = "300px";
+      body.style.height = "200px";
       const list = document.querySelector(".entry-list");
-      list.style.cssText = "height:100px;overflow-y:auto";
-      list.innerHTML = Array.from({ length: 30 }, (_, i) => `<li><button data-entry-open="${i === 0 ? "projects" : i === 1 ? "notes.txt" : `r${i}`}">r${i}</button></li>`).join("");
-      for (const el of document.querySelectorAll(".entry-list, .files-body, .win-body")) {
-        if (getComputedStyle(el).overflowY !== "visible") el.scrollTop = el.scrollHeight;
-      }
+      list.style.cssText = "height:200px;overflow-y:auto";
+      document.querySelector(".win-body").scrollTop = 0;
     });
-    const filled = await page.evaluate(probeFilesFill);
-    check("files probe accepts a body that fills the window", filled.fillsWindow, true);
-    check("files probe finds the list scroller", filled.scroller !== null, true);
+    const boundedFiles = await page.evaluate(probeFilesMechanism);
+    check("files mechanism accepts a bounded body", boundedFiles.filesBody.height <= boundedFiles.winBody.height + 1, true);
+    check("files mechanism accepts an inner scroller", boundedFiles.list.scrolls, true);
+    check("files mechanism accepts a non-scrolling window body", boundedFiles.winBody.scrollHeight <= boundedFiles.winBody.clientHeight + 1, true);
+    await page.evaluate(scrollFilesToEnd);
+    const scrolledFiles = await page.evaluate(probeFilesMechanism);
+    check(
+      "files mechanism keeps the chrome in the window after scrolling",
+      scrolledFiles.chrome.top >= scrolledFiles.frame.top - 1 && scrolledFiles.chrome.bottom <= scrolledFiles.frame.bottom + 1,
+      true,
+    );
 
+    // Preferences error surface: readable error text inside the window.
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .win-frame { position: absolute; top: 40px; height: 500px; width: 600px; overflow: hidden; }
+      .settings-root { height: 120px; }
+    </style></head><body>
+      <article class="win-frame"><section class="settings-root" data-settings-state="error">
+        <p role="alert">The MSO preferences response is invalid.</p>
+        <button type="button">Retry</button>
+      </section></article>
+    </body></html>`);
+    const prefsError = await page.evaluate(probePrefsError);
+    check("prefs error probe reads the error state", prefsError.state, "error");
+    check("prefs error probe finds readable error text", prefsError.hasErrorText, true);
+    check("prefs error probe confirms the pane is inside the window", prefsError.insideWindow, true);
+    check("prefs error probe confirms the alert is inside the window", prefsError.alertInsideWindow, true);
+
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .win-frame { position: absolute; top: 0; height: 400px; width: 600px; overflow: hidden; }
+      .settings-root { height: 60px; }
+    </style></head><body>
+      <article class="win-frame"><section class="settings-root" data-settings-state="ready">All good</section></article>
+      <div class="app-dock"></div>
+    </body></html>`);
+    const prefsOk = await page.evaluate(probePrefsError);
+    check("prefs error probe stays quiet on a healthy pane", prefsOk.hasErrorText, false);
+
+    // Dock geometry needs its own fixture: .app-dock must sit below a measured frame.
+    await page.setContent(`<!doctype html><html><head><style>
+      body { margin: 0; }
+      .win-frame { position: absolute; top: 0; height: 300px; width: 600px; overflow: hidden; }
+      .app-dock { position: fixed; bottom: 0; height: 60px; width: 300px; }
+    </style></head><body>
+      <article class="win-frame"></article>
+      <div class="app-dock"></div>
+    </body></html>`);
     const dockOk = await page.evaluate(probeDockNonOverlap);
     check("dock probe measures a dock below the frame", dockOk.found && dockOk.dockTop >= dockOk.frameBottom, true);
-    await page.evaluate(() => { document.querySelector(".app-dock").style.bottom = "300px"; });
+    await page.evaluate(() => {
+      const dock = document.querySelector(".app-dock");
+      dock.style.bottom = "auto";
+      dock.style.top = "0px";
+    });
     const dockBad = await page.evaluate(probeDockNonOverlap);
     check("dock probe bites when the dock covers the frame", dockBad.overlaps, true);
 
@@ -966,7 +1078,9 @@ async function main() {
     }
   };
 
-  const { server: backendServer, state: fixtureState } = createFixtureBackend();
+  // 40 entries, so the Files body is guaranteed to overflow. With the shared 2-entry
+  // fixture the body fits by accident and the unbounded-body defect is invisible.
+  const { server: backendServer, state: fixtureState } = createFilesFixture(40);
   let vite = null;
   let rust = null;
   let browser = null;
@@ -1186,24 +1300,68 @@ async function main() {
             await shoot(page, report, outDir, `${tag}-settings-scrolled`, "settings scrolled to end", viewport);
           }
 
-          // ---- Files body fills the window (desktop only) ------------------
+          // ---- Files: structural mechanism checks (desktop only) ------------
+          // Run with 40 entries, where the fixture guarantees overflow. Assertions are
+          // mechanisms (bounded, scroller, chrome visible), never a size ratio.
           if (!viewport.phone) {
             await page.goto(`${origin}/files/home/demo`, { waitUntil: "domcontentloaded" });
             await waitWorkspaceReady(page);
             await page.locator('[data-files-state="ready"]').first().waitFor({ state: "visible", timeout: 12_000 });
-            await page.waitForTimeout(350);
-            const filesBefore = await page.evaluate(probeFilesFill);
-            const filesOk = filesBefore.fillsWindow && filesBefore.bothFixtureEntriesRendered;
-            record(`files-fill@${tag}`, filesOk ? "pass" : "fail", {
-              before: filesBefore,
-              fillsWindow: filesBefore.fillsWindow,
-              filesBodyHeight: filesBefore.filesBody?.height ?? null,
-              winBodyHeight: filesBefore.winBody?.height ?? null,
-              heightRatio: filesBefore.heightRatio,
-              renderedNames: filesBefore.renderedNames,
-              bothFixtureEntriesRendered: filesBefore.bothFixtureEntriesRendered,
+            await page.waitForFunction(
+              () => document.querySelectorAll(".files-body [data-entry-open]").length >= 40,
+              undefined,
+              { timeout: 12_000 },
+            ).catch(() => {});
+            await page.waitForTimeout(400);
+            const filesInitial = await page.evaluate(probeFilesMechanism);
+
+            // 1. bounded: the body must not exceed the window body it lives in.
+            const bounded = Boolean(filesInitial.filesBody && filesInitial.winBody)
+              && filesInitial.filesBody.height <= filesInitial.winBody.height + 1;
+            record(`files-bounded@${tag}`, bounded ? "pass" : "fail", {
+              filesBodyHeight: filesInitial.filesBody?.height ?? null,
+              winBodyHeight: filesInitial.winBody?.height ?? null,
+              entryCount: filesInitial.entryCount,
             });
-            await shoot(page, report, outDir, `${tag}-files-scrolled-end`, "files measured", viewport);
+
+            // 2. innerScroller: the body or its list must own the scroll.
+            const innerScroller = Boolean(
+              filesInitial.filesBody?.scrolls || filesInitial.list?.scrolls || filesInitial.pane?.scrolls,
+            );
+            record(`files-inner-scroller@${tag}`, innerScroller ? "pass" : "fail", {
+              filesBody: filesInitial.filesBody,
+              list: filesInitial.list,
+              pane: filesInitial.pane,
+            });
+
+            // 3. winBodyNotScroller: the window body must not be the scroll owner.
+            const winBodyNotScroller = Boolean(filesInitial.winBody)
+              && filesInitial.winBody.scrollHeight <= filesInitial.winBody.clientHeight + 1;
+            record(`files-winbody-not-scroller@${tag}`, winBodyNotScroller ? "pass" : "fail", {
+              winBody: filesInitial.winBody,
+            });
+
+            // 4. chromeStaysVisible: after scrolling the list, the Finder toolbar and
+            // breadcrumbs must still sit inside the window.
+            await page.evaluate(scrollFilesToEnd);
+            await page.waitForTimeout(300);
+            const filesScrolled = await page.evaluate(probeFilesMechanism);
+            const chromeStaysVisible = Boolean(filesScrolled.chrome && filesScrolled.frame)
+              && filesScrolled.chrome.top >= filesScrolled.frame.top - 1
+              && filesScrolled.chrome.bottom <= filesScrolled.frame.bottom + 1;
+            record(`files-chrome-visible@${tag}`, chromeStaysVisible ? "pass" : "fail", {
+              chrome: filesScrolled.chrome,
+              frame: filesScrolled.frame,
+              winBody: filesScrolled.winBody,
+              filesBody: filesScrolled.filesBody,
+            });
+
+            record(`files-fixture-entries@${tag}`, filesScrolled.entryCount >= 40 ? "pass" : "fail", {
+              entryCount: filesScrolled.entryCount,
+              firstName: filesScrolled.renderedNames[0] ?? null,
+              lastName: filesScrolled.renderedNames.at(-1) ?? null,
+            });
+            await shoot(page, report, outDir, `${tag}-files-scrolled-end`, "files scrolled to end", viewport);
           }
 
           // ---- Hit targets (phone viewports only) --------------------------
@@ -1361,6 +1519,44 @@ async function main() {
         } finally {
           await ctx.close();
         }
+      }
+    }
+
+    // ---- Malformed preferences must surface a readable error pane --------
+    // Separate explicit case with a deliberately invalid /api/prefs payload. The good
+    // fixture stays the default for every other check.
+    {
+      const tag = "prefs-error-1440x900-dark";
+      installMalformedPrefs(backendServer);
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        colorScheme: "dark",
+        deviceScaleFactor: 1,
+      });
+      const page = await ctx.newPage();
+      try {
+        await page.goto(`${origin}/settings`, { waitUntil: "domcontentloaded" });
+        await waitWorkspaceReady(page);
+        await page.locator("[data-settings-state]").first().waitFor({ state: "visible", timeout: 12_000 });
+        await page.waitForFunction(
+          () => document.querySelector("[data-settings-state]")?.getAttribute("data-settings-state") === "error",
+          undefined,
+          { timeout: 12_000 },
+        ).catch(() => {});
+        await page.waitForTimeout(300);
+        const errorPane = await page.evaluate(probePrefsError);
+        const ok = errorPane.state === "error"
+          && errorPane.hasErrorText
+          && errorPane.alertInsideWindow
+          && errorPane.insideWindow;
+        record(`prefs-error-visible@${tag}`, ok ? "pass" : "fail", errorPane);
+        await shoot(page, report, outDir, `${tag}-settings`, "malformed prefs error pane", { width: 1440, height: 900 });
+      } catch (err) {
+        record(`prefs-error-visible@${tag}`, "fail", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        await ctx.close();
       }
     }
 
