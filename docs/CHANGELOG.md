@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-11-29
+
+**Tests**
+
+- `e2e` fail the deploy probe when a host serves no baseline security headers (#403)
+
 ## 2026-11-28
 
 **Added**
@@ -26,7 +32,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
-- `e2e` fail the deploy probe when a host serves no baseline security headers
 - `security` assert the audit trail redacts real credentials, not benign text (#388)
 
 **Docs**
@@ -1226,50 +1231,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `mcp` add native UI host probe
 - `chatgpt` stage portable OpenAI plugin package
 - `memory` keep large typed projections mutable
-
-## 2026-09-19
-
-**Added**
-
-- `memory` close self-improvement loop
-- `cognitive` add bounded replay and candidate reuse
-- `install` add detailed platform tabs
-- `mcp` encode agent bootstrap and capability-parity map
-
-**Fixed**
-
-- `integrations` classify resend scope-limited doctor safely
-- `browser` stop Camoufox session cleanly
-- `plugin` distinguish staging from ChatGPT app install
-- `memory` persist workflow and organization actions
-- `browser` settle Camoufox viewer auth before reload
-- `browser` keep Camoufox viewer transport clean
-- `plugin` bind ChatGPT app by stable app id only
-- `cli` keep candidate command parser strict
-- `plugin` keep OpenAI app binding private per install
-- `security` keep remote-authority test shell path trusted
-- `security` keep installer sources strict-semgrep parseable
-- `browser` reload viewer after ticket exchange
-- `mcp` harden native UI and plugin bindings
-- `ai` separate provider connect from selection
-- `security` bind Convex snapshot path identity
-- `browser` derive isolated Camoufox viewer origin
-- `browser` probe cache-isolated Camoufox path
-- `security` pin Convex snapshot import bytes
-- `security` keep macOS installer fully parseable
-- `mcp` keep architecture ratchet and bootstrap tests green
-- `browser` route Camoufox websocket through viewer namespace
-- `browser` isolate Camoufox viewer cache
-
-**Changed**
-
-- `security` isolate Convex snapshot staging
-
-**Tests**
-
-- `browser` keep viewer reload regression within architecture ratchet
-- `security` keep snapshot regression descriptor-only
-
-**Chores**
-
-- `mcp` advance graph toolset signature
