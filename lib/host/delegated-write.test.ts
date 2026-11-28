@@ -16,6 +16,12 @@ describe("delegated write control-plane guard", () => {
   it("blocks user-systemd unit inputs", async () => {
     await expect(assertDelegatedWritePath(path.join(os.homedir(), ".config/systemd/user/evil.service"))).rejects.toThrow(/control-plane/);
   });
+  it("blocks git's own config, which names commands git will run", async () => {
+    // core.fsmonitor / core.pager / core.sshCommand / alias.* turn a write-scoped
+    // fs_write into command execution on the next git call MSO makes itself.
+    await expect(assertDelegatedWritePath(path.join(os.homedir(), ".gitconfig"))).rejects.toThrow(/control-plane/);
+    await expect(assertDelegatedWritePath(path.join(os.homedir(), ".config/git/config"))).rejects.toThrow(/control-plane/);
+  });
   it("allows ordinary project content", async () => {
     // Positive fixture: a prospective path in the real projects root, never created.
     // os.tmpdir() is not portable here — under Hermes it lives inside ~/.hermes,

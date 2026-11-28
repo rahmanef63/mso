@@ -70,8 +70,35 @@ export function sweepMcpStore(store: McpStore): McpStore {
   for (const [key, value] of Object.entries(store.codes)) {
     if (value.expiresAt < now) delete store.codes[key];
   }
+  // An expired ACCESS record is still the only handle the admin surface has on the
+  // GRANT: the refresh token outlives it by 90 days, and revokeToken() finds the
+  // grant through the access record. Sweeping it therefore deleted the one thing
+  // that could revoke a live grant — listTokens() showed nothing, revokeToken()
+  // returned false, and the refresh token kept minting. Keep one tombstone per
+  // grant while a usable refresh token still points at it; the "expired" status
+  // listTokens() already computes is the state that was meant to be shown.
+  const liveGrantIds = new Set(
+    Object.values(store.refreshTokens)
+      .filter((refresh) => !refresh.revokedAt && refresh.expiresAt >= now)
+      .map((refresh) => refresh.grantId)
+      .filter((grantId): grantId is string => Boolean(grantId)),
+  );
   for (const [key, value] of Object.entries(store.tokens)) {
-    if (value.expiresAt > 0 && value.expiresAt < now) delete store.tokens[key];
+    if (!(value.expiresAt > 0 && value.expiresAt < now)) continue;
+    if (value.grantId && liveGrantIds.has(value.grantId)) continue;
+    delete store.tokens[key];
+  }
+  // One tombstone per grant is enough to keep the handle alive; every rotation adds
+  // another expired record, so collapse to the newest and let the rest go.
+  const expiredByGrant = new Map<string, { key: string; createdAt: number }>();
+  for (const [key, value] of Object.entries(store.tokens)) {
+    if (!(value.expiresAt > 0 && value.expiresAt < now) || !value.grantId) continue;
+    const seen = expiredByGrant.get(value.grantId);
+    if (!seen || seen.createdAt < value.createdAt) expiredByGrant.set(value.grantId, { key, createdAt: value.createdAt });
+  }
+  for (const [key, value] of Object.entries(store.tokens)) {
+    if (!(value.expiresAt > 0 && value.expiresAt < now) || !value.grantId) continue;
+    if (expiredByGrant.get(value.grantId)?.key !== key) delete store.tokens[key];
   }
   const revoked = Object.entries(store.tokens).filter(([, token]) => token.revokedAt).sort((a, b) => (b[1].revokedAt ?? 0) - (a[1].revokedAt ?? 0));
   for (const [key] of revoked.slice(256)) delete store.tokens[key];
