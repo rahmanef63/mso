@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-11-29
 
+**Fixed**
+
+- `security` two audit findings — an unrevokable MCP grant and delegated writes to git's config (#405)
+
 **Tests**
 
 - `e2e` fail the deploy probe when a host serves no baseline security headers (#403)
