@@ -36,7 +36,19 @@ function containsGitControl(target: string): boolean {
 export async function assertDelegatedWritePath(raw: string): Promise<void> {
   const requested = absolute(raw);
   const target = await canonicalProspective(raw);
-  const controls = [appDir(), ...[".config/systemd/user", ".local/bin", ".bun/bin", ".hermes", ".openclaw"].map(dir => path.join(/* turbopackIgnore: true */ os.homedir(), dir))];
+  // Git's OWN config is executable control plane, not user data: `core.fsmonitor`,
+  // `core.pager`, `core.sshCommand`, `diff.external` and `alias.*` all name a
+  // command git will run, and MSO itself spawns git (project-experience.ts). A
+  // write-scoped bearer that could rewrite ~/.gitconfig therefore had command
+  // execution on every later git call without ever touching the exec scope.
+  // Blocking the whole file is the honest guard: nothing legitimate writes a
+  // global git config through the FS API, and ~/.config/git/config is the same
+  // file by another path (git reads $XDG_CONFIG_HOME/git/config too).
+  const controls = [
+    appDir(),
+    ...[".config/systemd/user", ".local/bin", ".bun/bin", ".hermes", ".openclaw", ".gitconfig", ".config/git"]
+      .map(dir => path.join(/* turbopackIgnore: true */ os.homedir(), dir)),
+  ];
   const canonical = await Promise.all(controls.map(canonicalProspective));
   if (
     containsGitControl(target) ||
