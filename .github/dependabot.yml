@@ -75,3 +75,62 @@ updates:
       - dependency-name: node-gyp
         update-types:
           - version-update:semver-major
+
+  # Svelte 5 shell: its own Bun lockfile, built and released separately from the server tree.
+  - package-ecosystem: bun
+    directory: /frontend/svelte
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    # The Svelte compiler and the SvelteKit adapter track each other; a major on either is a
+    # migration with its own gate, not a routine bump.
+    ignore:
+      - dependency-name: svelte
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@sveltejs/kit"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@sveltejs/vite-plugin-svelte"
+        update-types:
+          - version-update:semver-major
+      - dependency-name: vite
+        update-types:
+          - version-update:semver-major
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
+    groups:
+      svelte-minor-patch:
+        patterns:
+          - svelte
+          - "@sveltejs/*"
+        update-types:
+          - minor
+          - patch
+      development-minor-patch:
+        dependency-type: development
+        exclude-patterns:
+          - svelte
+          - "@sveltejs/*"
+        update-types:
+          - minor
+          - patch
+
+  # Rust Shell host: a separate Cargo workspace with a committed lockfile.
+  - package-ecosystem: cargo
+    directory: /rust-shell
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      rust-minor-patch:
+        update-types:
+          - minor
+          - patch

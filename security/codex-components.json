@@ -4,11 +4,12 @@
       "name": "application-routes-and-proxy",
       "paths": [
         "app",
-        "instrumentation.ts",
-        "instrumentation.test.ts",
         "proxy.ts",
         "proxy.test.ts",
-        "proxy-websocket.test.ts"
+        "proxy-websocket.test.ts",
+        "proxy-framing.test.ts",
+        "proxy-machine-protocol.test.ts",
+        "proxy-font-csp.test.ts"
       ]
     },
     {
@@ -47,7 +48,6 @@
         "lib/prefs",
         "lib/quicklinks",
         "lib/models",
-        "lib/utils.ts",
         "lib/demo.ts"
       ]
     },
@@ -64,90 +64,30 @@
       ]
     },
     {
-      "name": "appshell-rendering-components",
+      "name": "svelte-shell-and-feature-ui",
       "paths": [
-        "frontend/slices/appshell/components"
+        "frontend/svelte/src",
+        "frontend/svelte/tests",
+        "frontend/svelte/tooling",
+        "frontend/svelte/vite.config.js",
+        "frontend/svelte/tsconfig.json",
+        "frontend/svelte/package.json",
+        "frontend/svelte/bun.lock",
+        "frontend/svelte/static"
       ]
     },
     {
-      "name": "appshell-state-and-runtime",
+      "name": "rust-shell-native-host",
       "paths": [
-        "frontend/slices/appshell/lib",
-        "frontend/slices/appshell/hooks",
-        "frontend/slices/appshell/provider",
-        "frontend/slices/appshell/registry",
-        "frontend/slices/appshell/responsive",
-        "frontend/slices/appshell/runtime",
-        "frontend/slices/appshell/defaults.ts",
-        "frontend/slices/appshell/index.ts"
+        "rust-shell/Cargo.toml",
+        "rust-shell/Cargo.lock",
+        "rust-shell/crates",
+        "rust-shell/desktop-tauri"
       ]
     },
     {
-      "name": "appshell-features-and-primitives",
+      "name": "shared-extension-content-and-templates",
       "paths": [
-        "frontend/slices/appshell/design",
-        "frontend/slices/appshell/features",
-        "frontend/slices/appshell/primitives"
-      ]
-    },
-    {
-      "name": "system-shell-and-settings",
-      "paths": [
-        "frontend/slices/os-shell",
-        "frontend/slices/os-settings",
-        "frontend/slices/shell-settings",
-        "frontend/slices/system-monitor",
-        "frontend/slices/quicklinks",
-        "frontend/slices/infrastructure"
-      ]
-    },
-    {
-      "name": "assistant-auth-and-app-store-ui",
-      "paths": [
-        "frontend/slices/assistant",
-        "frontend/slices/auth",
-        "frontend/slices/app-store",
-        "frontend/slices/create-app",
-        "frontend/slices/docs"
-      ]
-    },
-    {
-      "name": "managed-apps-ui",
-      "paths": [
-        "frontend/slices/managed-apps"
-      ]
-    },
-    {
-      "name": "workspace-browser-and-terminal-ui",
-      "paths": [
-        "frontend/slices/camoufox-browser",
-        "frontend/slices/code-editor",
-        "frontend/slices/files-manager",
-        "frontend/slices/os-terminal"
-      ]
-    },
-    {
-      "name": "image-editor-and-picker-ui",
-      "paths": [
-        "frontend/slices/image-editor",
-        "frontend/slices/image-picker"
-      ]
-    },
-    {
-      "name": "media-studio-viewer-and-reel-ui",
-      "paths": [
-        "frontend/slices/media-studio",
-        "frontend/slices/media-viewer",
-        "frontend/slices/reel-editor"
-      ]
-    },
-    {
-      "name": "shared-ui-browser-and-extension-content",
-      "paths": [
-        "components",
-        "hooks",
-        "components.json",
-        "os-browser",
         "claude-skills",
         "skill-market",
         "skills",
@@ -167,12 +107,10 @@
         ".nvmrc",
         "bun.lock",
         "eslint.config.mjs",
-        "global.d.ts",
-        "next.config.mjs",
         "package.json",
-        "postcss.config.mjs",
         "tsconfig.json",
-        "vitest.config.mts"
+        "vitest.config.mts",
+        "vitest.setup.ts"
       ]
     },
     {
