@@ -1,0 +1,83 @@
+  /* Widths match the v1 size steps; the desktop clamp assumed them. */
+  .widget-card {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 1rem;
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 20px var(--glass-shadow);
+    color: var(--text);
+    backdrop-filter: blur(12px);
+    min-width: 0;
+  }
+  .widget-card[data-size="s"] { width: 176px; }
+  .widget-card[data-size="m"] { width: 240px; }
+  .widget-card[data-size="l"] { width: 288px; }
+
+  .widget-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .widget-title {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .widget-actions { display: flex; align-items: center; gap: 0.125rem; flex-shrink: 0; }
+  .widget-size,
+  .widget-remove {
+    padding: 0.05rem 0.3rem;
+    font-size: 0.62rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 0.3rem;
+    cursor: pointer;
+  }
+  .widget-size:hover,
+  .widget-remove:hover { color: var(--text); border-color: var(--border); }
+  .widget-size[aria-pressed="true"] { color: var(--text); border-color: var(--border); background: var(--surface); }
+
+  .widget-value {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .widget-detail {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .widget-empty { margin: 0; font-size: 0.75rem; color: var(--muted); }
+
+  .widget-meter {
+    height: 4px;
+    margin-top: 0.25rem;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .widget-meter-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+    transition: width 240ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .widget-meter-fill { transition: none; }
+  }
