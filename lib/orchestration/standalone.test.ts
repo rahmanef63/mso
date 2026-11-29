@@ -11,7 +11,6 @@ const productionFiles = [
   "repo-memory-storage.ts",
   "repo-memory-artifacts.ts",
   "repo-memory-insights.ts",
-  "memory-sync.ts",
   "capability-catalog.mjs",
   "automation.ts",
 ];

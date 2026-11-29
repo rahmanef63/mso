@@ -6,7 +6,7 @@
 import { exec } from "child_process";
 import path from "path";
 import { promises as fs } from "fs";
-import type { ExecResult } from "@/lib/os-api/types";
+import type { ExecResult } from "@/lib/contracts/os-api";
 import { HostError } from "./host-error";
 import { homeDir, isUnderRoot, resolveWriteRoots } from "./paths";
 import { childEnv } from "./child-env";

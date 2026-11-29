@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { summarizeWorkflowQuality, listLearnedRecipes } from "../lib/skills/memory.ts";
+import { summarizeWorkflowQuality, listLearnedRecipes } from "../lib/workflow/index.ts";
 
 function pct(n, d) { return d ? Math.round((n / d) * 1000) / 10 : 0; }
 

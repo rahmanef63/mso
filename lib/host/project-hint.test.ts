@@ -39,7 +39,7 @@ for (let i = 0; i < 14; i += 1) {
 }
 process.env.OS_FS_READ_ROOTS = [...decoys, jail].join(":");
 
-const { projectRoots, resolveProjectHint } = await import("./index");
+const { projectRoots, resolveProjectHint } = await import("./projects-api");
 
 afterAll(async () => {
   if (previous === undefined) delete process.env.OS_FS_READ_ROOTS;

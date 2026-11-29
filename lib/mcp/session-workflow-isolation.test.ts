@@ -7,7 +7,7 @@ const file = path.join(os.tmpdir(), `mso-session-flow-${process.pid}.json`);
 process.env.OS_SKILL_MEMORY_STORE = file;
 const memory = await import("@/lib/workflow");
 const { searchSkillMemory } = await import("@/lib/skills/search");
-const { recipeActor, workflowActor } = await import("./dispatch-actors");
+const { recipeActor, workflowActor } = await import("@/lib/capabilities/actors");
 
 beforeEach(async () => {
   await fs.rm(file, { force: true });

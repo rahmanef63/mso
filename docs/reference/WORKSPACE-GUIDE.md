@@ -387,7 +387,7 @@ flowchart LR
 Core persistence is local. Optional model-provider calls send the selected context off-host;
 **BYOK does not mean the data stays on your server**. Files and model output are untrusted input,
 not permission to execute a command. See [architecture](../ARCHITECTURE.md) and
-[the AI/tool registry](../../lib/agent/host-tools/registry.ts).
+[the AI/tool registry](../../lib/mcp/tools.ts).
 
 ## CLI
 
@@ -474,7 +474,7 @@ An authenticated **Owner** session can read allowed files and run commands as th
 - Managed-app dashboards are not embedded by default. 9Router is loopback-only by default; a direct public-IP bind requires `NINE_ROUTER_EXPOSE_PUBLIC=1`, while a configured application hostname remains its preferred in-shell UI. Give each vendor UI a separate explicit hostname such as `hermes.mso.example.com`; there is no supported same-origin iframe mode.
 - Camoufox/noVNC is also never served on the cockpit origin. It uses the reserved split-origin host such as `camoufox.mso.example.com`; the legacy `/camoufox-vnc/*` path is permanently closed.
 - That boundary is browser-only: a plugin installed into Hermes or OpenClaw runs inside that daemon and can run host commands according to the daemon's own trust model.
-- With a model provider configured, Alfa is a tool-calling agent, not a plain chatbot. Its complete current catalog and human-approval contract are defined in `lib/agent/host-tools/*` and exposed through the Svelte 5 assistant UI (`frontend/svelte/src/lib/assistant/`); avoid copying a tool count into overview docs because the catalog changes independently of MCP.
+- With a model provider configured, Alfa is a tool-calling agent, not a plain chatbot. Its complete current catalog and human-approval contract are defined in `lib/mcp/tools.ts` and exposed through the Svelte 5 assistant UI (`frontend/svelte/src/lib/assistant/`); avoid copying a tool count into overview docs because the catalog changes independently of MCP.
 - Everything Alfa reads — file contents, command output, process lists — is sent to your model provider, and is re-sent on every following turn of the same run. BYOK means you own the key, not that the data stays on the box.
 - Choosing an Alfa Cockpit project adds a **bounded metadata snapshot** to each turn (project/path, branch/tree state, HEAD, knowledge availability, and recent project-memory topic titles). It does not inject raw project knowledge or raw repo-memory bodies. Cockpit also masks non-`normal` typed-memory keys/values as `Private memory`; selecting a project is context, never mutation permission.
 - Treat any file Alfa reads as untrusted input. The approval card is the only thing between text hidden inside a file and an `exec.run`. Read the command on the card, not Alfa's summary of it.

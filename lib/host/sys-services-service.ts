@@ -5,7 +5,7 @@ import { audit } from "@/lib/host/audit-api";
 import { rateLimited } from "@/lib/host/limits-api";
 import { listSystemServices, serviceLogs, servicePower } from "@/lib/host/services";
 import { getSessionActor } from "@/lib/auth/require-session";
-import type { ServiceAction, ServiceScope } from "@/lib/os-api/types";
+import type { ServiceAction, ServiceScope } from "@/lib/contracts/os-api";
 import { readRequestJson, RequestBodyError } from "@/lib/security/request-body";
 
 export async function handleGetSysServices(req: Request): Promise<Response> {

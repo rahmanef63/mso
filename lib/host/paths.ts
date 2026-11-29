@@ -4,7 +4,7 @@
 // browser shell can't clobber system files. Symlinks are realpath-resolved BEFORE the
 // bounds check so a link can't escape a root. Configure with OS_FS_READ_ROOTS /
 // OS_FS_WRITE_ROOTS (colon-separated; "~" = home, "/" = whole filesystem).
-import type { FsRoot } from "@/lib/os-api/types";
+import type { FsRoot } from "@/lib/contracts/os-api";
 import { promises as fs } from "fs";
 import path from "path";
 import { HostError } from "./host-error";

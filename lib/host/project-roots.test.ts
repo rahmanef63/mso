@@ -23,7 +23,7 @@ await fs.symlink(path.join(base, "outside"), path.join(beta, "linked"));
 
 const previous = process.env.OS_FS_READ_ROOTS;
 process.env.OS_FS_READ_ROOTS = `${alpha}:${beta}`;
-const { listProjects, projectRoots, resolveProjectHint } = await import("./index");
+const { listProjects, projectRoots, resolveProjectHint } = await import("./projects-api");
 
 describe("project containers span every configured read root", () => {
   afterAll(async () => {
