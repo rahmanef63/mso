@@ -2,7 +2,7 @@
 
 > Product decision updated 2026-11-09: the owner requested Svelte implementation in
 > tested increments, with frequent integration to main. The current execution plan and
-> explicit feature parity ledger are in [SVELTE-IMPLEMENTATION.md](./SVELTE-IMPLEMENTATION.md).
+> explicit feature parity ledger are in [SVELTE-IMPLEMENTATION.md](../SVELTE-IMPLEMENTATION.md).
 > The measurements and paused decision below describe October, not completed migration.
 
 Status: **measurement complete, migration largely decided away.** This header said "open plan,
@@ -24,7 +24,7 @@ UI migration is not worth doing slice-by-slice and remains unproven as a whole. 
 is the ability to decide with numbers instead of intuitions — including the number that argues
 against the migration.
 
-Baseline commit for the "before" numbers in `docs/BENCH-BEFORE.md`: `062fe18` (2026-10-29).
+Baseline commit for the "before" numbers in `BENCH-BEFORE.md`: `062fe18` (2026-10-29).
 Original baseline this document was written against: `1c74603` (2026-10-27), app `0.2.23`.
 Measurement host: ASUS laptop, WSL Ubuntu, node `26.7.0`, bun `1.4.2`, Next `16.4.2`.
 Measured: 2026-10-28 to 2026-10-30.

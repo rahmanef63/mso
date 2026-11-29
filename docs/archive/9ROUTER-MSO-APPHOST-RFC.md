@@ -1,6 +1,6 @@
 # 9Router default MSO app-host: design note
 
-Status: historical proposal, retained as design evidence. Current automatic DNS/tunnel setup and recovery are documented in [MANAGED-DOMAINS.md](./MANAGED-DOMAINS.md); current authentication is in [MANAGED-APPS.md](./MANAGED-APPS.md). The cookie-domain expansion discussed below is obsolete: applications now exchange an app-bound ticket for a host-only app cookie. This note is not an instruction to widen cockpit cookies or migrate an existing public deployment.
+Status: historical proposal, retained as design evidence. Current automatic DNS/tunnel setup and recovery are documented in [MANAGED-DOMAINS.md](../MANAGED-DOMAINS.md); current authentication is in [MANAGED-APPS.md](../MANAGED-APPS.md). The cookie-domain expansion discussed below is obsolete: applications now exchange an app-bound ticket for a host-only app cookie. This note is not an instruction to widen cockpit cookies or migrate an existing public deployment.
 
 ## Problem observed
 

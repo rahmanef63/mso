@@ -85,7 +85,7 @@ arrived and executed, and LCP lands after that. LCP is **hydration-bound**, not 
 
 ## 6. What this baseline says about the remaining work
 
-From `docs/MSO-MIGRATION.md` §5, with the appshell inventory measured in §4 Phase 5:
+From `MSO-MIGRATION.md` §5, with the appshell inventory measured in §4 Phase 5:
 
 ```
 framework floor now            132,670 B gzip  (129.6 KiB, 47.9 % of initial)

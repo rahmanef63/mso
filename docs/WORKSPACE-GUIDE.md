@@ -1,6 +1,6 @@
 # Workspace reference
 
-Detailed usage and installation context moved from the main README. For the short overview, see [README](../../README.md).
+Detailed usage and installation context moved from the main README. For the short overview, see [the project README](../README.md).
 
 <h1 align="center">Manef Shell OS</h1>
 <p align="center"><strong>Your Linux server. One private workspace.</strong></p>
@@ -12,18 +12,18 @@ Detailed usage and installation context moved from the main README. For the shor
   <a href="https://mso.manef.dev/">Full demo</a> ·
   <a href="../media/demo.gif">Recorded GIF</a> ·
   <a href="../README.md">Documentation</a> ·
-  <a href="../../SECURITY.md">Security</a>
+  <a href="../SECURITY.md">Security</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/rahmanef63/mso/actions/workflows/security-core.yml"><img alt="Security checks" src="https://github.com/rahmanef63/mso/actions/workflows/security-core.yml/badge.svg" /></a>
   <img alt="App version" src="https://img.shields.io/github/package-json/v/rahmanef63/mso?label=app" />
-  <a href="../../LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a>
+  <a href="../LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a>
   <img alt="Public Alpha — Developer Preview" src="https://img.shields.io/badge/status-Public_Alpha-orange" />
 </p>
 
-![MSO browser workspace on desktop and mobile](../media/mso-hero.webp)
+![MSO browser workspace on desktop and mobile](./media/mso-hero.webp)
 
 **MSO is a self-hosted visual shell for a Linux server you own.** It runs as a normal,
 non-root Node process, without a required database or separate agent service. The browser,
@@ -53,7 +53,7 @@ CLI, and optional MCP interface use the same guarded host capabilities.
 - **Operate services safely** — inventory system and user `systemd` units, read bounded journal output, and expose start/stop/restart only for exact owner-configured allowlist entries.
 - **See pending package updates** — read the package manager’s existing local cache without refreshing repositories or applying an upgrade.
 - **Update itself** — A clean local main that is ahead of or diverged from origin/main is reported explicitly and refused until reconciled; unpushed work is not silently overwritten.  Settings → Update MSO shows what is on `origin/main`, lists the incoming commits, and runs the whole deploy (pull → verify the build out-of-tree → build → restart) from a button. The verification runs first on purpose: a commit that does not compile becomes a refusal, not an outage. The updater runs in the owner's systemd user manager and does not require passwordless sudo. Same thing from a shell: `mso update` (`mso update run` remains a compatibility alias). The CLI update path is Git-based and still works when the web runtime is down.
-- **Manage other apps on the box** — detect, start/stop/restart, health, version, logs, and state backups for separate applications you already run (Hermes, OpenClaw, 9Router), driven through their own systemd/Docker/CLI contracts. 9Router uses its configured application domain or split-origin host as the in-shell dashboard; its Docker port is loopback-only unless public exposure is explicitly enabled. See [docs/MANAGED-APPS.md](../MANAGED-APPS.md).
+- **Manage other apps on the box** — detect, start/stop/restart, health, version, logs, and state backups for separate applications you already run (Hermes, OpenClaw, 9Router), driven through their own systemd/Docker/CLI contracts. 9Router uses its configured application domain or split-origin host as the in-shell dashboard; its Docker port is loopback-only unless public exposure is explicitly enabled. See [docs/MANAGED-APPS.md](./MANAGED-APPS.md).
 
 **Work** — code/text editor, browser, and media tools in the same workspace.
 
@@ -67,13 +67,13 @@ CLI, and optional MCP interface use the same guarded host capabilities.
 - **Use BYOK AI** — Alfa and the terminal MSO Agent use credentials stored on your server, not committed to the repo. Bare `mso` opens the interactive setup/operations agent. `mso models` manages AI provider/API/OAuth connections; `mso model` only selects the active model from providers that are already connected.
 - **Use Alfa Cockpit** — the in-browser assistant now surfaces selected high-value MSO runtime context at the point of execution: active provider/model, searchable project context, trusted host Skills, typed-memory status, native agent sessions, same-principal local-agent presence, pending approvals, and one Activity & Runs timeline. The Cockpit intentionally does **not** claim full CLI parity; credentials/server wiring stay in Settings and dangerous actions still use Alfa's existing approval cards. The same read-model is scriptable as `mso cockpit [project]` / `mso cockpit search <query>`, so the UI does not own a parallel project/session/memory implementation.
 - **Run saved Automations for real** — browser-local automation recipes now re-enter Alfa's normal tool loop instead of only narrating their steps. Reads execute through the existing host bindings; write/exec steps keep the same per-call human approval gate. Playbook starter prompts also appear as bounded quick actions in an empty chat.
-- **Automate deployment providers without handing tokens to the model** — Dokploy and Cloudflare are built-in feature apps; `mso provider` also supports Hostinger DNS. Secrets stay in owner-only MSO state while bounded provider tools perform live checks and approved deployment/DNS operations. See [docs/INFRASTRUCTURE-PROVIDERS.md](../INFRASTRUCTURE-PROVIDERS.md).
-- **Drive the box from ChatGPT, Codex, Claude Code, Cursor, Gemini CLI or VS Code** — MSO exposes one generic OAuth MCP server. ChatGPT gets the complete source-generated MSO-owned generic model/operator profile with complete title/safety/security metadata and resource-bound OAuth + rotating refresh tokens; app-only bridges stay app-only and project-owned MCP names stay dynamic. Exact current counts and hashes live in [the generated MCP catalog](../generated/MCP-CATALOG.md) so this README does not freeze a stale scanner count. Project-owned MCP tool names never enter the global list: discover/call them dynamically through the generic `project_mcp_tools` / `project_mcp_call` seam. See the [ChatGPT custom MCP guide](../CHATGPT-PLUGIN.md) and [MCP reference](../MCP.md).
-- **Message live local sessions by a short name** — every durable same-principal MSO session gets a unique familiar handle such as `@milo`, `@luna`, or `@nara`, independent from its longer auto-generated session title. `/rename <name>` changes that handle, while `/title <text>` changes the session description. `@milo …` resolves only agents with a current lease **and** a live receiver subscription, then creates an explicitly correlated request; replies relay deterministically into the originating conversation while notify-only events remain passive. Presence lease (`idle`/`busy`/`offline`) and receiver subscription (`consumerConnected`) are reported separately so an idle-but-unsubscribed target is diagnosable. For ChatGPT/MCP sessions, `local_agent_inbox(wait_ms=...)` temporarily turns the foreground MCP call into that live receiver for up to 20 seconds, enabling direct two-way session messaging without a worker, DB, webhook, or broker. See [Local Agents](../LOCAL-AGENTS.md).
-- **Spawn focused same-session subagents** — `/spawn` and `agent_subagent_run` create bounded foreground workers with isolated context, explicit delegated scope, turn/timeout caps, no recursive spawn, and final-result-only return. They are not Local Agent peers and do not run autonomously after the parent call returns. See [Subagents](../SUBAGENTS.md).
-- **Delegate between remote agents with standard A2A v1** — register public HTTPS peers, attach private API-key/Bearer/OAuth access-token profiles, stream remote tasks over SSE, or expose MSO's authenticated inbound Agent Card when a public HTTPS origin is configured. Inbound credentials are owner-minted `read | write | exec` capabilities and run in a memory-isolated task context. See [A2A](../A2A.md).
-- **Keep agents efficient independently of the model provider** — the MCP-first [Cognitive Runtime](../COGNITIVE-RUNTIME.md) isolates conversations from OAuth identity, budgets model context/tool output, uses the RASMIC catalog-first router to select a small per-turn capability pack without weakening scopes, compacts durable sessions with sanitized 30-day backup archives, learns only verified workflow recipes, gates repeated procedures through Tool Forge, and batches/filter/aggregates independent reads through `read_pipeline` before raw data reaches the model. Executable Tool Forge candidates require the explicitly provisioned local Forge sandbox and fail closed when that image is absent. `bun run bench:cognitive`, `bun run bench:memory:calibration`, `bun run bench:memory:lifecycle`, `bun run bench:memory:retrieval-calibration`, `bun run bench:pipeline`, isolated scratch-fixture `bun run bench:corpus`, deterministic repeated `bun run bench:corpus:repeat`, and observation-only `bun run bench:cache-calibration` guard routing, memory correction/privacy/retention semantics, frozen-session behavior, retrieval evidence gates, correctness, policy compliance, repeat coverage/spread, latency, context savings, cache telemetry, and proof-gated normalized provider usage.
-- **Make orchestration risk-aware and self-improving** — [RASMIC](../RASMIC.md) classifies task risk/contention, retrieves compact repo-local memory, records manual user tests and Evidence Receipts, detects path/shared-resource collisions before merge conflicts, and promotes repeated safe routes from observed traces → recipes → tested bounded scripts.
+- **Automate deployment providers without handing tokens to the model** — Dokploy and Cloudflare are built-in feature apps; `mso provider` also supports Hostinger DNS. Secrets stay in owner-only MSO state while bounded provider tools perform live checks and approved deployment/DNS operations. See [docs/INFRASTRUCTURE-PROVIDERS.md](./INFRASTRUCTURE-PROVIDERS.md).
+- **Drive the box from ChatGPT, Codex, Claude Code, Cursor, Gemini CLI or VS Code** — MSO exposes one generic OAuth MCP server. ChatGPT gets the complete source-generated MSO-owned generic model/operator profile with complete title/safety/security metadata and resource-bound OAuth + rotating refresh tokens; app-only bridges stay app-only and project-owned MCP names stay dynamic. Exact current counts and hashes live in [the generated MCP catalog](./generated/MCP-CATALOG.md) so this README does not freeze a stale scanner count. Project-owned MCP tool names never enter the global list: discover/call them dynamically through the generic `project_mcp_tools` / `project_mcp_call` seam. See the [ChatGPT custom MCP guide](./CHATGPT-PLUGIN.md) and [MCP reference](./MCP.md).
+- **Message live local sessions by a short name** — every durable same-principal MSO session gets a unique familiar handle such as `@milo`, `@luna`, or `@nara`, independent from its longer auto-generated session title. `/rename <name>` changes that handle, while `/title <text>` changes the session description. `@milo …` resolves only agents with a current lease **and** a live receiver subscription, then creates an explicitly correlated request; replies relay deterministically into the originating conversation while notify-only events remain passive. Presence lease (`idle`/`busy`/`offline`) and receiver subscription (`consumerConnected`) are reported separately so an idle-but-unsubscribed target is diagnosable. For ChatGPT/MCP sessions, `local_agent_inbox(wait_ms=...)` temporarily turns the foreground MCP call into that live receiver for up to 20 seconds, enabling direct two-way session messaging without a worker, DB, webhook, or broker. See [Local Agents](./LOCAL-AGENTS.md).
+- **Spawn focused same-session subagents** — `/spawn` and `agent_subagent_run` create bounded foreground workers with isolated context, explicit delegated scope, turn/timeout caps, no recursive spawn, and final-result-only return. They are not Local Agent peers and do not run autonomously after the parent call returns. See [Subagents](./SUBAGENTS.md).
+- **Delegate between remote agents with standard A2A v1** — register public HTTPS peers, attach private API-key/Bearer/OAuth access-token profiles, stream remote tasks over SSE, or expose MSO's authenticated inbound Agent Card when a public HTTPS origin is configured. Inbound credentials are owner-minted `read | write | exec` capabilities and run in a memory-isolated task context. See [A2A](./A2A.md).
+- **Keep agents efficient independently of the model provider** — the MCP-first [Cognitive Runtime](./COGNITIVE-RUNTIME.md) isolates conversations from OAuth identity, budgets model context/tool output, uses the RASMIC catalog-first router to select a small per-turn capability pack without weakening scopes, compacts durable sessions with sanitized 30-day backup archives, learns only verified workflow recipes, gates repeated procedures through Tool Forge, and batches/filter/aggregates independent reads through `read_pipeline` before raw data reaches the model. Executable Tool Forge candidates require the explicitly provisioned local Forge sandbox and fail closed when that image is absent. `bun run bench:cognitive`, `bun run bench:memory:calibration`, `bun run bench:memory:lifecycle`, `bun run bench:memory:retrieval-calibration`, `bun run bench:pipeline`, isolated scratch-fixture `bun run bench:corpus`, deterministic repeated `bun run bench:corpus:repeat`, and observation-only `bun run bench:cache-calibration` guard routing, memory correction/privacy/retention semantics, frozen-session behavior, retrieval evidence gates, correctness, policy compliance, repeat coverage/spread, latency, context savings, cache telemetry, and proof-gated normalized provider usage.
+- **Make orchestration risk-aware and self-improving** — [RASMIC](./RASMIC.md) classifies task risk/contention, retrieves compact repo-local memory, records manual user tests and Evidence Receipts, detects path/shared-resource collisions before merge conflicts, and promotes repeated safe routes from observed traces → recipes → tested bounded scripts.
 - **Add app modules** — features are modular under `frontend/svelte/src/lib/<slug>/` (and standalone packages under `~/.mso/features/`).
 - **Personalize the interface** — macOS, Windows, iOS, and Android shell layouts are UI preferences, not the core product.
 
@@ -81,14 +81,14 @@ CLI, and optional MCP interface use the same guarded host capabilities.
 
 The public Cognitive Runtime claim baseline was revalidated on **2026-09-04** against source/main/origin and the deployed build at `1d65a6a`. Current deterministic gates at that SHA report **100% required-tool routing recall**, **96.6% average active-schema reduction**, **8/8 typed-memory fixtures**, **6/6 P9 correction/privacy calibration scenarios at 200 corrections**, and **8/8 P10 lifecycle scenarios**. The P10 retrieval gate is intentionally mixed: lexical retrieval is **4/6**, the existing local semantic candidate is **3/6**, and the bounded two-hop relationship fixture is **3/3**; therefore MSO does **not** claim that vector or graph memory is universally unnecessary.
 
-The strongest currently revalidated MSO↔Hermes comparison is the exact P7+P8 **five-run, nine-scenario, matched `openai-codex/gpt-5.6-terra` corpus**: both agents are **5/5 perfect full runs**. On those exact runs, MSO observed **74.7% fewer normalized tokens/attempt**, **12.8% lower mean average latency**, and **34.1% lower mean per-run p50**. These are corpus-specific observations, **not** a claim that MSO is universally faster, smarter, cheaper, or more reliable. Cost is not ranked; cache-hit frequency is not ranked; OpenClaw is not ranked without an equivalent provider/model path. Older P4/P5 numeric tables remain historical release notes and are not the current public benchmark baseline because this audit could not independently revalidate the exact raw artifacts behind those specific numbers. See [Cognitive Runtime → Evidence status and claim boundaries](../COGNITIVE-RUNTIME.md#evidence-status-and-claim-boundaries) and the versioned [claim-audit evidence manifest](../evidence/cognitive-runtime-claim-audit-2026-09-04.json).
+The strongest currently revalidated MSO↔Hermes comparison is the exact P7+P8 **five-run, nine-scenario, matched `openai-codex/gpt-5.6-terra` corpus**: both agents are **5/5 perfect full runs**. On those exact runs, MSO observed **74.7% fewer normalized tokens/attempt**, **12.8% lower mean average latency**, and **34.1% lower mean per-run p50**. These are corpus-specific observations, **not** a claim that MSO is universally faster, smarter, cheaper, or more reliable. Cost is not ranked; cache-hit frequency is not ranked; OpenClaw is not ranked without an equivalent provider/model path. Older P4/P5 numeric tables remain historical release notes and are not the current public benchmark baseline because this audit could not independently revalidate the exact raw artifacts behind those specific numbers. See [Cognitive Runtime → Evidence status and claim boundaries](./COGNITIVE-RUNTIME.md#evidence-status-and-claim-boundaries) and the versioned [claim-audit evidence manifest](./evidence/cognitive-runtime-claim-audit-2026-09-04.json).
 
 </details>
 
 ## Install
 
 Run on your Linux server as your **normal user, not root**. Review the
-[bootstrap](../../scripts/install.sh) and [installation guide](../INSTALL.md) before executing:
+[bootstrap](../scripts/install.sh) and [installation guide](./INSTALL.md) before executing:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rahmanef63/mso/main/scripts/install.sh | bash
@@ -368,7 +368,7 @@ sign-in requires HTTPS**, except when you access MSO through a loopback URL such
 `http://localhost:4005`. Do not pair/approve a browser on plain `http://<server-ip>:4005`:
 the session cookie is `Secure`, so the browser cannot keep the login there. Full production setup,
 TLS/VPN notes, filesystem roots, update/rollback and onboarding details live in
-[docs/INSTALL.md](../INSTALL.md).
+[docs/INSTALL.md](./INSTALL.md).
 
 </details>
 
@@ -386,8 +386,8 @@ flowchart LR
 
 Core persistence is local. Optional model-provider calls send the selected context off-host;
 **BYOK does not mean the data stays on your server**. Files and model output are untrusted input,
-not permission to execute a command. See [architecture](../ARCHITECTURE.md) and
-[the AI/tool registry](../../lib/agent/host-tools/registry.ts).
+not permission to execute a command. See [architecture](./ARCHITECTURE.md) and
+[the AI/tool registry](../lib/agent/host-tools/registry.ts).
 
 ## CLI
 
@@ -436,7 +436,7 @@ mso api GET /api/v1/sys/stats   # escape hatch — any endpoint
 eval "$(mso completion bash)"   # tab completion
 ```
 
-Full command reference: [docs/CLI.md](../CLI.md) (generated from `mso --help`).
+Full command reference: [docs/CLI.md](./CLI.md) (generated from `mso --help`).
 
 Global options: `--base <url>` to target another instance, `--env <file>` to pick a
 different secrets file. Device and service commands work even while the service is
@@ -455,8 +455,8 @@ The one-shot exec guard refuses unresolved shell expansion in recursive-delete t
 this is a conservative accident guard, not proof that arbitrary shell scripts are safe.
 
 Security checks are evidence at a particular revision, not a guarantee. The project has
-**not had an independent third-party security audit**. Read the [security policy](../../SECURITY.md)
-and [repeatable assurance process](../SECURITY-ASSURANCE.md) before exposing an instance.
+**not had an independent third-party security audit**. Read the [security policy](../SECURITY.md)
+and [repeatable assurance process](./SECURITY-ASSURANCE.md) before exposing an instance.
 
 <details>
 <summary><strong>Full trust boundaries, provider data handling and operational controls</strong></summary>
@@ -480,10 +480,10 @@ An authenticated **Owner** session can read allowed files and run commands as th
 - Treat any file Alfa reads as untrusted input. The approval card is the only thing between text hidden inside a file and an `exec.run`. Read the command on the card, not Alfa's summary of it.
 - Agents and Skills group tools for your own convenience. They are not a permission boundary: every agent can call every tool.
 - `exec.run` is not sandboxed. Its cwd is bounded to your write roots, but the command itself runs in your login shell as the service user. The destructive-command denylist is a short accident tripwire, not a guard.
-- Fresh installs write `OS_MCP_ENABLED=1`; existing installs preserve their current setting during update, and disabling it still removes the MCP/OAuth surface. A bearer token is a standing credential with whatever scope you granted it: at `exec` it runs commands as the MSO service user, and every call/result goes to the client provider. Fresh installs set the consent ceiling to `exec`, so lower it before Allow when a client needs less; cap all tokens with `OS_MCP_MAX_SCOPE`, and treat anything the model reads as untrusted — scope is what stops a prompt-injected file talking it into a write. See [docs/MCP.md](../MCP.md).
+- Fresh installs write `OS_MCP_ENABLED=1`; existing installs preserve their current setting during update, and disabling it still removes the MCP/OAuth surface. A bearer token is a standing credential with whatever scope you granted it: at `exec` it runs commands as the MSO service user, and every call/result goes to the client provider. Fresh installs set the consent ceiling to `exec`, so lower it before Allow when a client needs less; cap all tokens with `OS_MCP_MAX_SCOPE`, and treat anything the model reads as untrusted — scope is what stops a prompt-injected file talking it into a write. See [docs/MCP.md](./MCP.md).
 - MSO has not had a third-party security audit.
 
-More detail: [SECURITY.md](../../SECURITY.md), [docs/FAQ.md](../FAQ.md) and [docs/INSTALL.md](../INSTALL.md).
+More detail: [SECURITY.md](../SECURITY.md), [docs/FAQ.md](./FAQ.md) and [docs/INSTALL.md](./INSTALL.md).
 
 </details>
 
@@ -507,7 +507,7 @@ bash scripts/verify-build.sh  # compile committed HEAD out-of-tree, not over a l
 
 `bun run test` uses Vitest. **Do not substitute `bun test`**, which uses a different runner.
 The ordinary local audit can explicitly skip an unavailable registry; it is not security proof.
-Use the strict audit and the [security lanes](../SECURITY-ASSURANCE.md) for release assurance.
+Use the strict audit and the [security lanes](./SECURITY-ASSURANCE.md) for release assurance.
 
 **Version contracts are independent:** `package.json` owns the app version, `bin/mso`
 owns CLI compatibility, and `lib/mcp/toolset.ts` owns MCP server/toolset compatibility.
@@ -519,7 +519,7 @@ A documentation/security-maintenance change does not invent a new MCP tool contr
 <details>
 <summary><strong>Product scope comparison — methodology and limitations included</strong></summary>
 
-See [the generated product comparison](../COMPARISON.md).
+See [the generated product comparison](./COMPARISON.md).
 
 </details>
 
@@ -538,7 +538,7 @@ Validated Linux baselines include Ubuntu 22.04 and Ubuntu 24.04. Supported machi
 - Android: Termux + Ubuntu PRoot; local hosts remain subject to Android battery/background policy.
 - iOS/iPadOS: browser/PWA client to an MSO host; no native host-runtime claim.
 
-Root deployment remains unsupported. See [PLATFORMS.md](../PLATFORMS.md).
+Root deployment remains unsupported. See [PLATFORMS.md](./PLATFORMS.md).
 
 </details>
 
@@ -546,17 +546,17 @@ Root deployment remains unsupported. See [PLATFORMS.md](../PLATFORMS.md).
 
 | Start here | Reference |
 |---|---|
-| Install, update, recover | [Installation](../INSTALL.md) · [Troubleshooting](../TROUBLESHOOTING.md) |
-| Use the CLI or connect MCP | [Generated CLI reference](../CLI.md) · [MCP](../MCP.md) · [ChatGPT integration](../CHATGPT-PLUGIN.md) |
-| Understand the runtime | [Architecture](../ARCHITECTURE.md) · [Cognitive Runtime](../COGNITIVE-RUNTIME.md) |
-| Contribute or review security | [Contributing](../../CONTRIBUTING.md) · [Development](../DEVELOPMENT.md) · [Security](../../SECURITY.md) |
-| Browse everything | [Documentation map](../README.md) · [Changelog](../CHANGELOG.md) |
+| Install, update, recover | [Installation](./INSTALL.md) · [Troubleshooting](./TROUBLESHOOTING.md) |
+| Use the CLI or connect MCP | [Generated CLI reference](./CLI.md) · [MCP](./MCP.md) · [ChatGPT integration](./CHATGPT-PLUGIN.md) |
+| Understand the runtime | [Architecture](./ARCHITECTURE.md) · [Cognitive Runtime](./COGNITIVE-RUNTIME.md) |
+| Contribute or review security | [Contributing](../CONTRIBUTING.md) · [Development](./DEVELOPMENT.md) · [Security](../SECURITY.md) |
+| Browse everything | [Documentation map](./README.md) · [Changelog](./CHANGELOG.md) |
 
-Owner deployments require authentication and are **not public demos**. Public mock-only demos live at [manef.dev/mso/demo](https://manef.dev/mso/demo) (interactive Desktop/Tablet/Phone preview) and [mso.manef.dev](https://mso.manef.dev/) (full standalone workspace), alongside the [recorded demo](../media/demo.gif).
+Owner deployments require authentication and are **not public demos**. Public mock-only demos live at [manef.dev/mso/demo](https://manef.dev/mso/demo) (interactive Desktop/Tablet/Phone preview) and [mso.manef.dev](https://mso.manef.dev/) (full standalone workspace), alongside the [recorded demo](./media/demo.gif).
 A separate mock-only demo must keep `NEXT_PUBLIC_OS_DEMO=1` at build time and bind to loopback
 unless its owner explicitly publishes it; never enable demo mode on an owner deployment.
 
 ## Status and license
 
 **Public Alpha / Developer Preview** — expect rough edges and breaking changes.
-Licensed under [PolyForm Noncommercial 1.0.0](../../LICENSE): free to use, modify, and self-host for personal, educational, and noncommercial use; commercial use, resale, or paid hosting is prohibited without a written [commercial license](../../LICENSE-EXCEPTION.md).
+Licensed under [PolyForm Noncommercial 1.0.0](../LICENSE): free to use, modify, and self-host for personal, educational, and noncommercial use; commercial use, resale, or paid hosting is prohibited without a written [commercial license](../LICENSE-EXCEPTION.md).

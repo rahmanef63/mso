@@ -6,7 +6,7 @@ optional MSO dashboard proxy.
 
 For automatic DNS, tunnel ingress, HTTPS checks and recovery, see
 [`MANAGED-DOMAINS.md`](./MANAGED-DOMAINS.md). The older
-[`9ROUTER-MSO-APPHOST-RFC.md`](./9ROUTER-MSO-APPHOST-RFC.md) remains historical design context.
+[`9ROUTER-MSO-APPHOST-RFC.md`](./archive/9ROUTER-MSO-APPHOST-RFC.md) remains historical design context.
 
 ## Distribution choice
 

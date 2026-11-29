@@ -52,8 +52,8 @@ GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112
 
 ## 2. Why hybrid instead of a full Rust rewrite
 
-Measured MSO baselines in [`MSO-MIGRATION.md`](./MSO-MIGRATION.md) and
-[`BENCH-BEFORE.md`](./BENCH-BEFORE.md) show two separate bottlenecks:
+Measured MSO baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
+[`BENCH-BEFORE.md`](./archive/BENCH-BEFORE.md) show two separate bottlenecks:
 
 1. **Client UI latency is hydration-bound, not server-bound.** Live API TTFB is 4-8 ms and HTML
    TTFB is 10-14 ms, while cold Slow 4G + 4x CPU desktop LCP is 3.0-3.2 s because of ~910 KiB
