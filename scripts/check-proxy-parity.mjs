@@ -32,7 +32,7 @@
 // Non-/api protocol paths present only in the Rust table are reported, not failed.
 //
 // Usage: node scripts/check-proxy-parity.mjs [--verbose]
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,13 +55,13 @@ const HANDLER_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIO
  *  methods. No "next" dependency, so this runs from a clean checkout. */
 function appRoutes(dir = join(ROOT, "app"), base = "") {
   const found = new Map();
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
       // Route groups like (marketing) do not contribute a URL segment.
-      const segment = /^\(.*\)$/.test(entry) ? "" : `/${entry}`;
+      const segment = /^\(.*\)$/.test(entry.name) ? "" : `/${entry.name}`;
       for (const [path, methods] of appRoutes(full, base + segment)) found.set(path, methods);
-    } else if (entry === "route.ts") {
+    } else if (entry.name === "route.ts") {
       const source = readFileSync(full, "utf8");
       const methods = HANDLER_METHODS.filter((method) =>
         new RegExp(`export\\s+(?:async\\s+)?(?:const|function)\\s+${method}\\b`).test(source));
