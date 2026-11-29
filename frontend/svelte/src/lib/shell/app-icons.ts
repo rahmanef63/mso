@@ -4,11 +4,27 @@ export type AppIconVisual = {
   readonly image: string | null;
   readonly monogram: string;
   readonly gradient: string;
+  /** Official brand tile to paint behind the mark, when the app has one. */
+  readonly brandBg?: string;
+  /** How large the mark sits inside that tile; defaults to filling it. */
+  readonly brandScale?: string;
 };
 
 type IconStyle = {
   readonly monogram: string;
   readonly colors: readonly [string, string];
+};
+
+/** Official artwork for the apps that ship one, instead of a generated squircle.
+ *  The files are already in `public/brand/official/`; a few need a tinted tile and a
+ *  scaled mark because the source is a transparent logo, not a square icon. */
+const BRAND_ICON: Record<string, { readonly src: string; readonly bg?: string; readonly scale?: string }> = {
+  camoufox: { src: "/brand/official/camoufox.webp" },
+  n8n: { src: "/brand/official/n8n.webp" },
+  infra: { src: "/brand/official/dokploy.webp", bg: "#111827", scale: "78%" },
+  apps: { src: "/brand/official/openclaw.webp", bg: "#f5fbff", scale: "84%" },
+  "agent-group": { src: "/brand/official/hermes.webp" },
+  integrations: { src: "/brand/official/composio.webp", bg: "#111827", scale: "76%" },
 };
 
 const ICON_FILE: Record<string, string> = {
@@ -167,6 +183,18 @@ export function resolveAppIcon(app: string, chrome: ChromeProfile): AppIconVisua
   const file = ICON_FILE[app];
   const style = ICON_STYLE[app] ?? { monogram: app.slice(0, 2).toUpperCase(), colors: ["#1f6df0", "#1e40af"] as const };
   const gradient = appGradient(app);
+  // Brand artwork wins over a generated squircle and over the per-platform icon set:
+  // it is the real mark, and it does not vary by platform.
+  const brand = BRAND_ICON[app];
+  if (brand) {
+    return {
+      image: brand.src,
+      monogram: style.monogram,
+      gradient,
+      ...(brand.bg ? { brandBg: brand.bg } : {}),
+      ...(brand.scale ? { brandScale: brand.scale } : {}),
+    };
+  }
   if (!file) return { image: squircleIconDataUri(app), monogram: style.monogram, gradient };
   const dir = chrome === "windows" ? "windows" : "macos";
   return { image: `/app-icons/${dir}/${file}`, monogram: style.monogram, gradient };

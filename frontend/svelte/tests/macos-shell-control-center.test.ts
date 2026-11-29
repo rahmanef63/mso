@@ -26,7 +26,11 @@ test("every Dock and Desktop app resolves to real icon art, never a bare monogra
     const visual = resolveAppIcon(app, "macos");
     if (!visual.image) withoutArt.push(app);
     else assert.ok(
-      visual.image.startsWith("/app-icons/") || visual.image.startsWith("data:image/svg+xml"),
+      visual.image.startsWith("/app-icons/")
+        || visual.image.startsWith("data:image/svg+xml")
+        // Official brand artwork is the one other legitimate source: the real product
+        // mark beats a generated squircle, and those files ship in public/brand/official.
+        || visual.image.startsWith("/brand/official/"),
       `${app} resolved an unexpected icon source: ${visual.image}`,
     );
     assert.ok(visual.gradient.includes("linear-gradient"), `${app} needs a squircle gradient`);
