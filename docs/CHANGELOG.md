@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-11-29
 
+**Added**
+
+- `v2` audit cleanup, gate parity, and Tier 1 feature restoration (#409)
+
 **Fixed**
 
 - `security` two audit findings — an unrevokable MCP grant and delegated writes to git's config (#405)
@@ -16,7 +20,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
-- `progress` record the branch and worktree cleanup
+- `progress` record the #409 landing and the two CI-only gate defects
+- `progress` record the branch and worktree cleanup (#408)
 
 ## 2026-11-28
 

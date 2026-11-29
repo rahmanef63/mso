@@ -51,3 +51,22 @@ subagents and consolidated onto `feat/mso-v2-audit-cleanup-parity` from `origin/
 - Tier 2 & Tier 3 V1 parity items (Assistant CRUD/approvals, n8n setup/embeds, Reel Editor video render,
   `/monitor` + Slice Resources, `/install`, Hot Corners, App Switcher, Notification Center, Widget Picker, Live Wallpapers).
 - Live Chromium visual QA and interactive PTY (`vim`/`htop`) verification against a running server.
+
+## Landing record (2026-11-29)
+
+Merged as **#409**, squash `c8ced31a`, on top of `37ddbd51`. 274 files, +9911 / -9697.
+
+Two defects surfaced only in CI and were fixed before the merge, both in the agent pre-PR gate rather
+than in product code:
+
+1. `scripts/pr-preflight.sh` scanned the worktree directly, so a local `frontend/svelte/.svelte-kit/`
+   build made Semgrep time out on bundled chunks. CI scans a fresh checkout and was always clean.
+   Fixed with the committed `.semgrepignore` (generated output only) plus `--timeout 60
+   --timeout-threshold 0` so large tracked docs stay in the scan set instead of being skipped.
+2. `scripts/pr-preflight.test.ts` asserted the exact string `--strict --error /src`, which pinned the
+   runner's argument order and broke on the timeout flags. It now asserts each flag individually,
+   keeping CI parity without freezing the command line.
+
+Final evidence at `ea2f5c6f`: 13/13 checks green, 0 unresolved threads, `pr:local` PASS,
+`pr:security` PASS (Semgrep 0 findings over 3230 targets, ShellCheck clean), `cargo test --workspace`
+84 passed, full gate including 33/33 slices and 6 browser journeys PASS.
