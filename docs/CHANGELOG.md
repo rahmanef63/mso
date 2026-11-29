@@ -20,12 +20,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `progress` record why the 853-line Apple components stay unlanded
 - `progress` record the #409 landing and the two CI-only gate defects
 - `progress` record the branch and worktree cleanup (#408)
 
 **CI**
 
-- `deps` stop Dependabot bumping @types/node past the runtime baseline
+- `deps` stop Dependabot bumping @types/node past the runtime baseline (#415)
 
 ## 2026-11-28
 
