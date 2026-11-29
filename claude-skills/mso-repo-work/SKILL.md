@@ -37,11 +37,29 @@ set -euo pipefail
 git status -sb
 git log -1 --oneline --decorate
 git worktree list --porcelain
-rg -n "<target>" app lib frontend scripts docs
+git grep -n "<target>" -- app lib frontend/svelte scripts docs
 ```
+
+`rg` is not guaranteed on the host; prefer `git grep` or `grep -rn`.
 
 Do not perform one tool call per folder. Read the exact files returned by search. When replacing an existing text file through MCP, use `fs_read` first and pass its SHA-256 as `fs_write.expected_sha256`; a changed file must be inspected again rather than overwritten.
 
+## Layout you will touch
+
+- `frontend/svelte/src/` — Svelte 5 UI (feature modules under `lib/<module>/`, shell under
+  `lib/shell/`, tokens in `styles.css`). Static build output is `frontend/svelte/build/` and is
+  generated, not source.
+- `app/**/route.ts` — host/API routes dispatched by `lib/http/router.ts`; `proxy.ts` holds the
+  origin gate, CSP nonce and managed-app host rewrite.
+- `rust-shell/` — optional native shell host.
+- `os-browser/` — only the repo's Playwright install; not a running app.
+
 ## Finish
 
-Run the smallest relevant test first, then typecheck/lint or the project verification command. For MSO itself, a check build must use `scripts/verify-build.sh`; never run `next build` in the live checkout merely to test compilation. Review `git diff --check`, `git diff --stat`, and the final diff before `workflow_finish`. If the task is user-deliverable, do not call it shipped while its commits exist only on a feature/worktree branch.
+Run the smallest relevant test first, then typecheck/lint or the project verification command.
+For UI work that means `bun run svelte:check` plus `bun run check:features`; the full path is
+`bun run verify`. For MSO itself, a check build must use `scripts/verify-build.sh` (or
+`mso build`); never run an in-place `bun run svelte:build` in the live checkout merely to test
+compilation. Review `git diff --check`, `git diff --stat`, and the final diff before
+`workflow_finish`. If the task is user-deliverable, do not call it shipped while its commits
+exist only on a feature/worktree branch.

@@ -114,7 +114,12 @@ The Browser app is Camoufox. Agents may query status and power it on/off through
 
 ## Deploy
 
-Production is the local MSO checkout served by `mso.service`. Preserve this order: verify → build → restart the service → verify health. `next build` replaces `.next`, so restart immediately after a successful build. A git push alone is not a deployment.
+Production is the local MSO checkout served by `mso.service` through `scripts/server.mjs`, which
+serves the static bundle in `frontend/svelte/build/`. Preserve this order: verify → build →
+restart the service → verify health. `bun run svelte:build` replaces the bundle directory, so
+restart immediately after a successful build. `bun run build` refuses to run in place on a live
+checkout (`scripts/build-safe.sh`); use `mso build` to verify HEAD out-of-tree and
+`mso deploy` for a production rebuild. A git push alone is not a deployment.
 
 ## Security invariants
 

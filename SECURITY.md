@@ -36,13 +36,16 @@ application roles, but they still share the same deployment and underlying Unix 
   loopback-only exposure; offline recovery uses checkout-scoped receipts, an exclusive process-identity
   lock, and durable pre-quiesce recovery intent rather than treating Git HEAD as deployment proof.
   Tunnel and fallback-runtime startup additionally use a parent/child release handshake, so neither
-  Cloudflared nor Next can execute before its process lifetime is tracked; interruption before release
-  makes the held child self-exit. Gateway state is namespaced by canonical checkout + loopback origin,
-  lifecycle/update serialization uses crash-released kernel `flock`; a checkout-wide runtime
-  exclusion prevents `mso web`/gateway runtime starts during any in-place `.next` mutation; service-active and offline updates inventory/quiesce every checkout-owned fallback runtime, and a live
-  tunnel with a dead local runtime is reconciled before reuse. Public readiness must match the exact
-  local build/runtime identity rather than only the MSO version.
-- Use `NEXT_PUBLIC_OS_DEMO=1` only in a separate mock-only public demo checkout.
+  Cloudflared nor the MSO server can execute before its process lifetime is tracked; interruption
+  before release makes the held child self-exit. Gateway state is namespaced by canonical checkout +
+  loopback origin, lifecycle/update serialization uses crash-released kernel `flock`; a checkout-wide
+  runtime exclusion prevents `mso web`/gateway runtime starts during any in-place
+  `frontend/svelte/build/` mutation; service-active and offline updates inventory/quiesce every
+  checkout-owned fallback runtime, and a live tunnel with a dead local runtime is reconciled before
+  reuse. Public readiness must match the exact local build/runtime identity rather than only the MSO
+  version.
+- Use `NEXT_PUBLIC_OS_DEMO=1` (server runtime) and `MSO_DEMO_MODE=1` (Svelte build) only in a
+  separate mock-only public demo checkout.
 
 The core gateway client follows the same immutable-artifact rule as managed apps: MSO pins the
 official `cloudflared` release URL and SHA-256 per supported Linux architecture in
@@ -183,12 +186,20 @@ refresh the client tool snapshot when MSO's toolset signature changes. See
 
 ## Managed applications and per-app origins
 
-MSO can manage Hermes, OpenClaw and 9Router as separate applications. They keep their own runtime,
+MSO can manage **Hermes**, **OpenClaw**, **9Router**, **Orca**, **T3 Code** and **n8n** as
+separate applications through AppDeck (`lib/managed-apps/`). They keep their own runtime,
 config, state and host privileges. MSO can install them, control lifecycle, read logs,
 update, back up, restore and conservatively uninstall through explicit managed-app paths.
 Restore is the intentional exception to the general rule that MSO should not edit another
 app's state: it is heavily gated, requires the app stopped, creates a pre-restore safety
 snapshot and writes only into the verified state directory.
+
+Backends differ and are enforced, not inferred: Hermes and Orca and T3 Code use user systemd
+(`hermes-dashboard.service`/`hermes-gateway.service`, `mso-orca.service`, `t3-code.service`),
+OpenClaw uses `openclaw-gateway.service`, and 9Router and n8n run as Docker containers
+(`9router`, `n8n`). Orca's managed root is MSO-owned state (`~/.local/share/mso/orca`), never
+the operator's personal `~/.orca`. A missing Docker daemon or user systemd bus fails the
+install job closed rather than producing a half-install.
 
 Vendor dashboards require `allow-same-origin` to function. Running that JavaScript on the
 cockpit origin would give it the owner's browser realm/session. MSO therefore has no
@@ -202,6 +213,9 @@ separate hostname, for example:
 mso.example.com
 hermes.mso.example.com
 openclaw.mso.example.com
+orca.mso.example.com
+t3.mso.example.com
+n8n.mso.example.com
 ```
 
 On a managed-app hostname every request is routed only into that app's proxy and cockpit
@@ -215,9 +229,11 @@ cookies/authorization before loopback noVNC, and applies a restrictive CSP. The 
 Camoufox service cgroup so an already-established VNC WebSocket is evicted.
 
 Managed-app installation is also fail-closed. Hermes installer bytes and checkout commit,
-OpenClaw package bytes/version, and the 9Router image digest are committed in
-`security/managed-app-artifacts.env` and verified before execution. 9Router binds to loopback by
-default; `NINE_ROUTER_EXPOSE_PUBLIC=1` is an explicit operator exception, not an inferred fallback.
+OpenClaw package bytes/version, the 9Router image digest, the T3 Code tarball digests, the n8n
+image digest and Orca's pinned release artifacts are committed in
+`security/managed-app-artifacts.env` (plus `scripts/orca/constants.mjs`) and verified before
+execution. 9Router and n8n bind to loopback by default; `NINE_ROUTER_EXPOSE_PUBLIC=1` and
+`N8N_EXPOSE_PUBLIC=1` are explicit operator exceptions, not inferred fallbacks.
 
 This is a browser-realm boundary only. A plugin installed **inside Hermes or OpenClaw**
 runs with that daemon's host privileges. Installing an untrusted daemon plugin is equivalent
