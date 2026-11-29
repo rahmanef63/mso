@@ -220,6 +220,10 @@ test("terminal sources keep the emulator dynamic and obey the repo UI gates", ()
   const paneSource = readFileSync(new URL("TerminalPane.svelte", DIR), "utf8");
   assert.equal(/from "@xterm\/xterm"/.test(paneSource), false, "the pane must not import the emulator directly");
   assert.match(paneSource, /from "\.\/term-xterm"/);
+  // `lines()` hands out absolute buffer rows; xterm's select() takes the same
+  // space. Subtracting viewportY there put the highlight on the wrong line.
+  assert.equal(/select:.*viewportY/.test(xtermSource), false, "select() must not translate the row");
+  assert.match(xtermSource, /select: \(line, start, length\) => term\.select\(start, line, length\)/);
   const sveltePackage = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   assert.match(sveltePackage, /"@xterm\/xterm"/);
   assert.match(sveltePackage, /"@xterm\/addon-fit"/);

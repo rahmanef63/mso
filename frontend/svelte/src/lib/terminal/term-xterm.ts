@@ -112,7 +112,10 @@ export async function createXtermSession(host: HTMLElement, opts: XtermSessionOp
         term.scrollToLine(Math.max(0, line - Math.floor(visible / 2)));
       }
     },
-    select: (line, start, length) => term.select(start, line - term.buffer.active.viewportY, length),
+    // `line` is an absolute buffer row (same space `lines()` returns); xterm's
+    // select() also wants buffer coordinates, so the viewport offset must not
+    // be subtracted here.
+    select: (line, start, length) => term.select(start, line, length),
     onData: (listener) => void term.onData(listener),
     onBinary: (listener) => void term.onBinary(listener),
     onTitle: (listener) => void term.onTitleChange(listener),
