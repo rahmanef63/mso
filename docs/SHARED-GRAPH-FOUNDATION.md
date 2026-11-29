@@ -1,47 +1,72 @@
 # Shared Graph Foundation
 
-This document records the current ownership boundary for first-party MSO graph UI. It is an architecture map, not a universal graph domain model.
+This document records the current ownership boundary for first-party MSO graph UI. It is an
+architecture map, not a universal graph domain model.
+
+Everything below describes the Svelte 5 modules under `frontend/svelte/src/lib/`. The React
+graph stack (`components/shared/graph-canvas.tsx`, `use-graph-projection.ts`,
+`graph-focus.ts`, `graph-routed-edge.tsx`, `graph-node-shell.tsx`, `frontend/slices/*`) is
+absent from `main` and is not a reference for new work.
 
 ## Ownership matrix
 
-| Capability | Canonical owner | Organization | Workflow | Session | Classification |
+| Capability | Canonical owner | Organization | Workflow | Memory | Classification |
 | --- | --- | --- | --- | --- | --- |
-| Canvas / ReactFlow provider | `components/shared/graph-canvas.tsx` | consumer | consumer | via WorkflowCanvas | A shared |
-| Pan / zoom / full fit / measured initial fit | `components/shared/graph-canvas.tsx` | consumer | consumer | consumer | A shared |
-| Minimap | `components/shared/graph-canvas.tsx` | consumer | consumer | consumer when useful | A shared |
-| Selection projection / box selection preservation | `components/shared/use-graph-projection.ts` | ProjectFlow | WorkflowCanvas | via WorkflowCanvas | A shared |
-| Multi-select mechanics | `components/shared/graph-canvas.tsx` + projection hook | supported where feature allows | supported | selection-only | A shared + feature capability |
-| Generic focus / direct-neighbor cluster | `components/shared/graph-focus.ts` | ProjectFlow adapter | Workflow seed adapter | Workflow seed adapter | A shared |
-| Generic routed edge | `components/shared/graph-routed-edge.tsx`, `graph-route*.ts` | consumer | consumer | consumer | A shared |
-| Generic node chrome | `components/shared/graph-node-shell.tsx` | Unit/Seat/Project content | Workflow content | Workflow semantic content | A shared |
-| Collapsed custom/group projection | `components/shared/graph-custom-*.{ts,tsx}` | consumer | consumer | read-only projection if present | A shared |
-| Organization graph layout | `frontend/slices/organization/lib/canvas-layout.ts` | owner | — | — | B feature-owned |
-| Workflow entry seed semantics | `frontend/slices/workflows/lib/compact-focus.ts` | — | owner | session-root adapter | B feature-owned |
-| Domain node rendering / handles | feature slice components | owner | owner | Workflow semantic adapter | B feature-owned |
-| Inspector layout and fields | feature slice components | owner | owner | `workflow-session-details.tsx` | B feature-owned |
-| Organization persistence | Organization API/actions | owner | — | — | B feature-owned |
-| Workflow persistence / execution / run state | Workflow API/runtime | — | owner | read-only history input | B feature-owned |
-| Session artifacts / terminal / save-as-workflow | `workflow-session-details.tsx` + session APIs | — | — | owner | B feature-owned |
-| Memory graph (notes, knowledge, agent memory) | `frontend/slices/memory-graph/` | — | — | — | B feature-owned. Separate from the workflow canvas. |
-| n8n iframe/auth/origin/sandbox | `frontend/slices/n8n/**` | — | — | — | C provider-specific |
-| Legacy Organization projection helper | removed; superseded by shared projection | — | — | — | D obsolete |
+| Pan, zoom, clamp, fit-to-content | `workflows/workflow-canvas-math.ts` (`computeFitViewport`, `clampZoom`) | feature-owned layout, scroll container | consumer | own implementation in `memory-graph/MemoryGraphCanvas.svelte` | A shared within workflows, B elsewhere |
+| Routed edges | `workflows/workflow-geometry.ts` (`bezierEdgePath`, `inputPortPos`, `outputPortPos`) | own `<path>` in `OrgChartCanvas.svelte` | consumer | own edge path in `MemoryGraphCanvas.svelte` | B feature-owned |
+| Node geometry constants | `workflows/workflow-canvas-consts.ts` (`STUDIO_NODE_W`, `STUDIO_NODE_H`) | `org-layout.ts` (`X_GAP = 244`, `Y_GAP = 164`) | consumer | `memory-graph-layout.ts` | B feature-owned |
+| Automatic layout | `workflows/workflow-canvas-math.ts` (`tidyGraphNodes`) | `organization/org-layout.ts` (`layer`, `Positioned`) | consumer | `memory-graph-layout.ts` (`ringDepths`, `placeNodes`, `computeBounds`) | B feature-owned |
+| Selection and focus cluster | `WorkflowsApp` selection state | inspector selection | consumer | `neighbourhood(edges, focusId, depth)` | B feature-owned |
+| Node chrome and handles | `WorkflowGraphCanvas.svelte`, `WorkflowNodePalette.svelte` | `OrgChartCanvas.svelte` unit and seat rects | consumer | `MemoryGraphCanvas.svelte` | B feature-owned |
+| Inspector layout and fields | `WorkflowInspectorPanel.svelte` | `OrgInspector.svelte`, `OrgEditorDrawer.svelte` | consumer | `MemoryGraphInspector.svelte` | B feature-owned |
+| Domain persistence | `workflows/workflows-api.ts`, `workflow-studio-api.ts` | `organization/org-api.ts`, `org-mutations.ts` | read-only consumer | `memory-graph/memory-graph-api.ts` | B feature-owned |
+| Execution and run state | `workflows/workflow-runs-api.ts` | n/a | owner | n/a | B feature-owned |
+| n8n iframe, auth, origin, sandbox | `runtime-apps/N8nApp.svelte`, `runtime-apps/` API modules | n/a | n/a | n/a | C provider-specific |
+| Legacy shared React graph helpers | removed with the React tree | n/a | n/a | n/a | D obsolete |
+
+There is no `components/shared/` directory and no shared graph component package. Graph
+mechanics are currently duplicated across three modules, which is a real cost, not a
+finished abstraction.
 
 ## Adapter rule
 
-Shared code owns graph mechanics only. Each feature transforms its domain data into the shared presentation contract and keeps persistence, execution, permissions, inspector fields and provider behavior in its own slice.
+A feature transforms its domain data into its own SVG and keeps persistence, execution,
+permissions, inspector fields and provider behaviour inside its module. Move code into a
+shared module only when at least two real first-party consumers hold the same semantic
+responsibility, and prefer a small pure function (as `bezierEdgePath` and `clampZoom` already
+are) over a component.
 
-Session is intentionally not a separate graph implementation:
+`frontend/svelte/src/lib/workflows/workflow-canvas-math.ts` is the closest thing to a shared
+graph seam today: it re-exports geometry helpers from `workflow-geometry.ts` and adds
+`tidyGraphNodes`, `computeFitViewport` and `clampZoom`. Its consumers are the workflow canvas
+and the workflow preview, both inside the workflows module. Promoting it to
+`frontend/svelte/src/lib/` would need a second real consumer, not a third copy.
 
-`SessionGraphView -> WorkflowCanvas(readOnly) -> GraphCanvas -> WorkflowSessionDetails`.
-
-Read-only changes capabilities, not viewport, focus, selection or routing mechanics.
+Do not add Organization, Workflow or Memory conditionals to a shared module, and never move
+n8n provider-specific iframe, auth or origin behaviour into this foundation.
 
 ## Dense graph UX
 
-Organization Project Flow defaults to Focus. The initial cluster is root-based when nothing is selected, then selected-node + direct relationships when a node is selected. Expand neighbors increases the bounded cluster. Map is the explicit full-topology mode.
+Workflow topology defaults to a fitted view. `WorkflowGraphCanvas.svelte` computes the initial
+viewport with `computeFitViewport(activeNodes, VIEW_W, VIEW_H)` and exposes an explicit
+`fitView()` action, so a user can always recover the whole topology after panning or zooming.
 
-Physical layout and viewport policy are separate concerns: layout provides coordinates; shared GraphCanvas decides what viewport cluster is readable and keeps full-fit available explicitly.
+Organization renders its hierarchy inside a scroll container
+(`.org-canvas { overflow: auto }` in `OrganizationApp.css`) with `org-layout.ts` supplying
+positions from a layered walk. It has no zoom control; the container scrolls instead. That is
+a deliberate difference from the workflow canvas, not a missing feature to "fix" by bolting a
+transform onto it.
 
-## Extraction rule
+Memory graph offers three named layouts (`radial`, `web`, `layered`) plus pan, zoom and fit
+in `MemoryGraphCanvas.svelte`, and a `neighbourhood()` depth query for focus clusters.
 
-Move code into shared only when at least two real first-party consumers have the same semantic responsibility. Prefer a small shared primitive plus a feature adapter. Do not add Organization/Workflow/Session conditionals to shared code, and never move n8n provider-specific iframe/auth behavior into this foundation.
+Physical layout and viewport policy stay separate concerns: the layout module provides
+coordinates, the canvas decides what cluster is readable and keeps full-fit available.
+
+## Verification
+
+Graph behaviour is covered by `frontend/svelte/tests/workflows-refactor.test.ts`,
+`workflows-integrations.test.ts`, `memory-org-agents-refactor.test.ts` and
+`org-memory.test.ts` at the pure-function level, plus the canvas components through the
+shared Chromium harness. A layout or viewport change that is only verified by reading the
+source is unverified for this document's purposes.
