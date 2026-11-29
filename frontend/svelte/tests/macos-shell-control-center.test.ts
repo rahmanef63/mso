@@ -12,7 +12,6 @@ const SHELL_FILES = [
   "../src/lib/shell/MacosDock.svelte",
   "../src/lib/shell/ControlCenter.svelte",
   "../src/lib/shell/WindowFrame.svelte",
-  "../src/lib/shell/AppSquircleIcon.svelte",
   "../src/lib/shell/AppleSegmented.svelte",
   "../src/lib/shell/app-icons.ts",
   "../src/lib/shell/desktop-icons-data.ts",
@@ -97,6 +96,42 @@ test("Command Center resolves dark mode from a prop instead of normalizedTheme",
   assert.equal(src.includes("navigator.clipboard.writeText"), true, "Share must copy the workspace URL");
   assert.equal(src.includes('role="status"'), true, "every safe action needs a real toast");
   assert.equal(src.includes('aria-label="Shell chrome"'), true, "keep the Shell chrome select reachable");
+});
+
+test("Command Center toggle reads the derived darkActive, never the raw isDark prop", () => {
+  const src = readRel("../src/lib/shell/ControlCenter.svelte");
+  assert.match(
+    src,
+    /let darkActive = \$derived\(isDark \?\?/,
+    "darkActive must derive from isDark with a media-query fallback",
+  );
+  assert.match(
+    src,
+    /const next: ThemeChoice = darkActive \? "light" : "dark";/,
+    "the Dark toggle must branch on darkActive",
+  );
+  assert.equal(
+    /\bclass:on-indigo=\{isDark\}/.test(src),
+    false,
+    "the toggle must not paint its pressed state from the raw isDark prop",
+  );
+  assert.equal(
+    /\baria-pressed=\{isDark\}/.test(src),
+    false,
+    "the toggle must not expose aria-pressed from the raw isDark prop",
+  );
+  assert.equal(src.includes("aria-pressed={darkActive}"), true, "the toggle must press from darkActive");
+});
+
+test("Command Center ships no inert volume slider", () => {
+  const src = readRel("../src/lib/shell/ControlCenter.svelte");
+  assert.equal(src.includes('aria-label="Volume"'), false, "no Volume slider without an audio backend");
+  assert.equal(src.includes("localVolume"), false, "no volume state may linger");
+  assert.equal(src.includes("onVolumeChange"), false, "no volume callback may linger");
+  assert.equal(src.includes('aria-label="Brightness"'), true, "Brightness stays, it drives real tint");
+  const root = readRel("../src/lib/shell/WorkspaceRoot.svelte");
+  assert.equal(root.includes("onVolumeChange"), false, "WorkspaceRoot must not wire a dead volume slider");
+  assert.equal(/\blet volume = \$state/.test(root), false, "WorkspaceRoot must not keep volume state");
 });
 
 test("window frame offers a titlebar toolbar slot and dims unfocused traffic lights", () => {
