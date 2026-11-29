@@ -86,7 +86,6 @@
   let prefersDark = $state(false);
   let wallpaper = $state<WallpaperId>("auto");
   let brightness = $state(74);
-  let volume = $state(42);
   let nightShift = $state(false);
   let accentColor = $state("#0a84ff");
   let boldText = $state(false);
@@ -943,12 +942,11 @@
   {paletteOpen} {controlOpen} {forceQuitOpen} {shortcutsOpen} {locked}
   {commands} shortcuts={SHORTCUTS} theme={themeMode} {chromeChoice} {resolvedChrome}
   role={activeSession?.role ?? null} deviceLabel={activeSession?.deviceLabel ?? null} {openWindows}
-  {brightness} {volume} {nightShift} {isDark}
+  {brightness} {nightShift} {isDark}
   onClosePalette={() => { paletteOpen = false; }} onCloseControl={() => { controlOpen = false; }}
   onCloseForceQuit={() => { forceQuitOpen = false; }} onCloseShortcuts={() => { shortcutsOpen = false; }}
   onThemeChange={applyTheme} onChromeChange={setChrome}
   onBrightnessChange={(v) => { brightness = v; }}
-  onVolumeChange={(v) => { volume = v; }}
   onNightShiftChange={(v) => { nightShift = v; }}
   onLock={() => { controlOpen = false; locked = true; }} onUnlock={() => { locked = false; }}
   onOpenForceQuit={() => { controlOpen = false; forceQuitOpen = true; }}
