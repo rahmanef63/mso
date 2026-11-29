@@ -20,8 +20,8 @@ cd "$ROOT" || exit 1
 . "$ROOT/scripts/lib/update-git-authority.sh"
 # shellcheck source=scripts/lib/update-remote-authority.sh
 . "$ROOT/scripts/lib/update-remote-authority.sh"
-# shellcheck source=scripts/lib/promote-next-build.sh
-. "$ROOT/scripts/lib/promote-next-build.sh"
+# shellcheck source=scripts/lib/promote-build.sh
+. "$ROOT/scripts/lib/promote-build.sh"
 
 LOG="${MSO_UPDATE_LOG:-$HOME/.mso/self-update.log}"
 mkdir -p "$(dirname "$LOG")"

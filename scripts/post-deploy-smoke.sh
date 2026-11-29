@@ -20,7 +20,7 @@ node scripts/check-served-assets.mjs "$BASE_URL"
 # would fetch-and-execute an npm package on the production host. `pnpm exec` never
 # installed; this keeps that property.
 if [ -x node_modules/.bin/vitest ]; then
-  E2E_BASE_URL="${BASE_URL}" node_modules/.bin/vitest run scripts/e2e/smoke.test.ts --reporter=verbose
+  E2E_BASE_URL="${BASE_URL}" node_modules/.bin/vitest run --config scripts/e2e/vitest.config.mts --reporter=verbose
 else
   echo "vitest not installed (prod-only deploy?) — falling back to curl /api/health"
   curl -sf --max-time 5 "${BASE_URL}/api/health" >/dev/null || {

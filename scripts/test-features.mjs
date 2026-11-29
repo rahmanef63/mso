@@ -23,6 +23,14 @@ if (git.status !== 0) throw new Error("Cannot enumerate repository test files");
 const allFiles = [...new Set(git.stdout.split("\0").filter(Boolean))];
 const tests = allFiles.filter((file) => /\.test\.(ts|tsx)$/.test(file)
   && !file.split("/").some((part) => part.startsWith("zz-")));
+// `frontend/svelte/tests/*.test.ts` are node:test suites, not Vitest: they import
+// `type`-annotated `.ts` sources directly and Vitest's `frontend/svelte/**` exclusion
+// exists for that reason. Running them with `node --experimental-strip-types --test`
+// matches what the Svelte package itself runs (`bun run test`).
+function isNodeTest(file) {
+  return file.startsWith("frontend/svelte/") && /\.test\.tsx?$/.test(file);
+}
+const vitestFiles = tests.filter((file) => !isNodeTest(file));
 const groups = new Map();
 function groupFor(file) {
   const parts = file.split("/");
@@ -34,10 +42,11 @@ function groupFor(file) {
   if (file.startsWith("scripts/")) return parts.length > 2 ? parts.slice(0, 2).join("/") : "scripts/root";
   return parts.length > 1 ? parts[0] : "root";
 }
-for (const file of tests) {
+for (const file of vitestFiles) {
   const group = groupFor(file);
   groups.set(group, [...(groups.get(group) ?? []), file]);
 }
+const nodeTestFiles = tests.filter(isNodeTest);
 const untestedSlices = [];
 const report = {
   revision: spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim(),
@@ -78,6 +87,33 @@ for (const [name, files] of [...groups].sort(([a], [b]) => a.localeCompare(b))) 
   report.groups.push(row);
   writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
   console.log(`${row.status} ${name}: ${row.passed}/${row.total} tests, ${row.skipped} skipped (${files.length} files)`);
+}
+// `frontend/svelte/tests/*.test.ts` are node:test suites. One process, TAP parsed so a
+// crash mid-file cannot read as a pass: total must be > 0 and `# fail` must be 0.
+if (nodeTestFiles.length) {
+  const started = Date.now();
+  const result = spawnSync(process.execPath, [
+    "--experimental-strip-types", "--test", "--test-reporter=tap", ...nodeTestFiles,
+  ], { cwd: root, encoding: "utf8", timeout: 240_000, maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, NO_COLOR: "1" } });
+  const tap = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  const count = (label) => Number(new RegExp(`^# ${label} (\\d+)$`, "m").exec(tap)?.[1] ?? 0);
+  const total = count("tests"), passed = count("pass"), nodeFailed = count("fail");
+  const skipped = count("skipped") + count("todo");
+  const row = {
+    name: "frontend/svelte", runner: "node:test", files: nodeTestFiles.length,
+    total, passed, failed: nodeFailed, skipped,
+    status: result.status !== 0 || total === 0 || nodeFailed > 0 ? "FAIL"
+      : passed === 0 ? "SKIPPED" : skipped > 0 ? "PARTIAL" : "PASS",
+    durationMs: Date.now() - started,
+  };
+  if (row.status === "FAIL") {
+    failed = true;
+    writeFileSync(join(outputDir, "frontend-svelte-node-test.log"), tap, { mode: 0o600 });
+  }
+  report.groups.push(row);
+  writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+  console.log(`${row.status} ${row.name}: ${row.passed}/${row.total} tests, ${row.skipped} skipped (${nodeTestFiles.length} files, node:test)`);
 }
 report.finishedAt = new Date().toISOString();
 report.success = !failed && report.groups.every((row) => row.status === "PASS");
