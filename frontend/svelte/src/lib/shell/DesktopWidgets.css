@@ -1,0 +1,61 @@
+  /* Default is an in-flow column: the dashboard shell renders this inside a slot that
+     already owns its width, and an absolutely positioned card there would escape the
+     slot entirely (this is what the first browser proof caught). */
+  .desktop-widgets {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    z-index: 1;
+    pointer-events: auto;
+    min-width: 0;
+  }
+
+  /* On a floating desktop shell the stack sits on the wallpaper layer, behind windows.
+     The layer itself is positioned by WorkspaceRoot so it does not collide with the
+     monitor widget in .desktop-top-widgets. */
+  .desktop-widgets[data-mode="stack"] {
+    align-items: flex-end;
+  }
+  .desktop-widgets[data-mode="stack"]::-webkit-scrollbar { display: none; }
+
+  /* iOS and Android: one scrollable row instead of a column, because a phone home
+     screen is read horizontally. Applies in both flow and floating mode. */
+  .desktop-widgets[data-chrome="ios"],
+  .desktop-widgets[data-chrome="android"] {
+    flex-direction: row;
+    gap: 0.625rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 0.25rem;
+  }
+  .desktop-widgets[data-chrome="ios"][data-mode="stack"],
+  .desktop-widgets[data-chrome="android"][data-mode="stack"] {
+    top: auto;
+    bottom: 5.5rem;
+    right: 0;
+    left: 0;
+    padding: 0 0.875rem;
+    max-height: none;
+  }
+
+  .desktop-widgets-restore {
+    align-self: flex-start;
+    z-index: 1;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    cursor: pointer;
+  }
+  .desktop-widgets-restore:hover { color: var(--text); }
+
+  @media (max-width: 640px) {
+    .desktop-widgets:not([data-chrome="ios"]):not([data-chrome="android"]) {
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+  }

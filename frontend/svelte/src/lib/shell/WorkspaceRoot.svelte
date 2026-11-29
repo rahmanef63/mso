@@ -7,6 +7,7 @@
   import NotificationToast from "./NotificationToast.svelte";
   import DesktopIcons from "./DesktopIcons.svelte";
   import WidgetsBar from "./WidgetsBar.svelte";
+  import DesktopWidgets from "./DesktopWidgets.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import MacosMenuBar from "./MacosMenuBar.svelte";
   import MacosDock from "./MacosDock.svelte";
@@ -631,6 +632,7 @@
       role={activeSession.role}
       onOpenApp={(app, title) => openApp(app, title)}
     />
+    <DesktopWidgets chrome={resolvedChrome} />
   {/if}
 {/snippet}
 
@@ -855,6 +857,12 @@
         </div>
         {#if activeSession?.authenticated}
           <DesktopIcons role={activeSession.role} chrome={resolvedChrome} onOpenApp={openApp} />
+          <!-- The editable desktop widget stack lives on the wallpaper layer, behind
+               windows. It is not part of widgetsSnippet because that one is the shell
+               slot for iOS/Android/Dashboard, which pass it down themselves. -->
+          <div class="desktop-widget-layer">
+            <DesktopWidgets chrome={resolvedChrome} />
+          </div>
         {/if}
       </div>
       {#if activeSession?.authenticated}

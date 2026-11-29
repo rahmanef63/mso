@@ -674,3 +674,21 @@
     max-width: 3.5rem;
   }
 }
+
+/* Desktop widget stack: top-right column on the wallpaper layer, behind windows. */
+.desktop-widget-layer {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  bottom: 6rem;
+  width: min(288px, calc(100% - 1.5rem));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  overflow-y: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+  z-index: 1;
+}
+.desktop-widget-layer::-webkit-scrollbar { display: none; }
+.desktop-widget-layer > * { pointer-events: auto; }
