@@ -26,6 +26,9 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/auth/devices", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/auth/password", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/auth/account", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/auth/account/icon", prefix: false, methods: &["GET", "POST"], max_body_bytes: 8 * 1024 * 1024, forward_authorization: false },
+    // /api/oauth/[provider] starts the OpenAI/Anthropic device flow from Settings.
+    RoutePolicy { path: "/api/oauth/", prefix: true, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/stats", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     // Increment 3A host routes
     RoutePolicy { path: "/api/v1/sys/processes", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
@@ -43,14 +46,19 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/v1/sys/services/logs", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     // Wave 3 / Stage R3B cockpit routes
     RoutePolicy { path: "/api/prefs", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/config", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/models", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/threads", prefix: false, methods: &["GET", "POST", "PATCH", "DELETE"], max_body_bytes: 256 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/managed-apps", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    // Child routes: [id], [id]/{preflight,jobs,logs,backups,update,install,session},
+    // and the [id]/proxy catch-all, which is the managed-app data plane and owns the
+    // full method set (including HEAD) in its own route handler.
+    RoutePolicy { path: "/api/v1/managed-apps/", prefix: true, methods: &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/packages", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     // Wave 3 / Stage R3C cockpit routes
     RoutePolicy { path: "/api/changelog", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/skills", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
-    RoutePolicy { path: "/api/memory", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/memory", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/memory-graph", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/v1/workflows", prefix: false, methods: &["GET", "POST"], max_body_bytes: 256 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/integrations", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
@@ -59,6 +67,7 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     // Wave 3 / Stage R3D cockpit routes
     RoutePolicy { path: "/api/v1/app-catalog", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/v1/features", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/features/", prefix: true, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/audit", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/v1/infra/providers", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-vault", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
@@ -67,6 +76,7 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/v1/agent-sessions", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     // Wave 3 / Stage R3E cockpit routes
     RoutePolicy { path: "/api/v1/shell-apps", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/shell-apps/", prefix: true, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/camoufox/service", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/camoufox/session", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/desktop/containers", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
@@ -84,9 +94,12 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/health", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/status", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/v1/fs/upload", prefix: false, methods: &["POST"], max_body_bytes: 4 * 1024 * 1024, forward_authorization: false },
-    RoutePolicy { path: "/api/v1/fs/zip", prefix: false, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/fs/zip", prefix: false, methods: &["GET"], max_body_bytes: 64 * 1024, forward_authorization: false },
     // Stage R2B machine protocol routes (CSRF-exempt, bearer-authenticated)
     RoutePolicy { path: "/mcp", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 1024 * 1024, forward_authorization: true },
+    // The consent page is browser-facing, session-gated and CSRF-protected by the host,
+    // so it is a cockpit-style forward with cookies and no Authorization header.
+    RoutePolicy { path: "/oauth/authorize", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/oauth/token", prefix: false, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: true },
     RoutePolicy { path: "/oauth/register", prefix: false, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: true },
     RoutePolicy { path: "/a2a/v1", prefix: false, methods: &["GET", "POST"], max_body_bytes: 1024 * 1024, forward_authorization: true },
@@ -112,6 +125,9 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/v1/integrations/transfer", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/managed-apps/discover", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/v1/managed-apps/tunnels", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/managed-apps/probe", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/a2a", prefix: false, methods: &["GET", "POST"], max_body_bytes: 1024 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/project-mcp", prefix: false, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/skill-market", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/cleanup", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/memory-backup", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
@@ -151,13 +167,20 @@ pub fn match_route_policy(target: &str) -> Option<RoutePolicy> {
     if path.contains("..") || path.contains('\\') {
         return None;
     }
-    ROUTE_POLICIES.iter().copied().find(|p| {
-        if p.prefix {
-            path.starts_with(p.path)
-        } else {
-            p.path == path
-        }
-    })
+    // Exact policies win over families, and a longer family wins over a shorter one,
+    // so "/api/v1/managed-apps/discover" never falls back to the "/api/v1/managed-apps/"
+    // family allowance that exists for [id] children.
+    ROUTE_POLICIES
+        .iter()
+        .copied()
+        .filter(|p| if p.prefix { path.starts_with(p.path) } else { p.path == path })
+        .fold(None::<RoutePolicy>, |best, candidate| match best {
+            None => Some(candidate),
+            Some(current) => {
+                let rank = |p: &RoutePolicy| (if p.prefix { 0 } else { 1 }, p.path.len());
+                if rank(&candidate) >= rank(&current) { Some(candidate) } else { Some(current) }
+            }
+        })
 }
 
 pub fn forward_api_request(upstream: &HostOrigin, req: &ForwardRequest<'_>) -> ProxyResponse {
@@ -405,7 +428,11 @@ mod tests {
         });
         assert_eq!(bad.status, 405);
         assert_eq!(forward_api_request(&origin, &ForwardRequest {
-            method: "GET", target: "/api/config", host: None, cookie: None,
+            method: "HEAD", target: "/api/config", host: None, cookie: None,
+            authorization: None, content_type: None, accept: None, origin: None, sec_fetch_site: None, body: &[],
+        }).status, 405);
+        assert_eq!(forward_api_request(&origin, &ForwardRequest {
+            method: "GET", target: "/api/v1/exec/run", host: None, cookie: None,
             authorization: None, content_type: None, accept: None, origin: None, sec_fetch_site: None, body: &[],
         }).status, 404);
 
@@ -430,7 +457,11 @@ mod tests {
         assert!(match_route_policy("/mcp").unwrap().forward_authorization);
         assert!(match_route_policy("/.well-known/oauth-authorization-server").unwrap().forward_authorization);
         assert!(match_route_policy("/.well-known/agent-card.json").unwrap().forward_authorization);
-        assert!(match_route_policy("/oauth/authorize").is_none());
+        // The consent page is browser-facing: cookie forward, no Authorization header.
+        let consent = match_route_policy("/oauth/authorize").unwrap();
+        assert_eq!(consent.methods, &["GET", "POST"]);
+        assert_eq!(consent.max_body_bytes, 64 * 1024);
+        assert!(!consent.forward_authorization);
         // Increment 3B host routes and unlisted exec/run guard
         let fs_del = match_route_policy("/api/v1/fs/delete").unwrap();
         assert_eq!(fs_del.methods, &["DELETE"]);
@@ -456,7 +487,16 @@ mod tests {
         assert_eq!(term_stream.methods, &["GET"]);
         assert_eq!(term_stream.max_body_bytes, 0);
         assert!(!term_stream.forward_authorization);
-        assert!(match_route_policy("/api/config").is_none());
+
+        // /api/config was blocked on purpose before BYOK Settings shipped a browser
+        // surface for it. It is a cockpit route now, gated by the owner session in the
+        // handler, so the proxy must carry it instead of 404-ing Settings.
+        let config = match_route_policy("/api/config").unwrap();
+        assert!(!config.prefix);
+        assert_eq!(config.methods, &["GET", "POST", "DELETE"]);
+        assert_eq!(config.max_body_bytes, 64 * 1024);
+        assert!(!config.forward_authorization);
+        assert!(match_route_policy("/api/config/extra").is_none());
 
         // Wave 3 / Stage R3B route policies
         let prefs = match_route_policy("/api/prefs").unwrap();
@@ -539,7 +579,7 @@ mod tests {
         let expected: &[(&str, &[&str], usize)] = &[
             ("/api/changelog", &["GET"], 0),
             ("/api/skills", &["GET"], 0),
-            ("/api/memory", &["GET", "POST"], 65_536),
+            ("/api/memory", &["GET", "POST", "DELETE"], 65_536),
             ("/api/v1/memory-graph", &["GET"], 0),
             ("/api/v1/workflows", &["GET", "POST"], 262_144),
             ("/api/v1/integrations", &["GET", "POST"], 65_536),
@@ -558,13 +598,17 @@ mod tests {
             let with_q = format!("{path}?action=list&runs=1");
             assert_eq!(match_route_policy(&with_q).unwrap().path, path);
 
-            // Subpaths must NOT match (exact-path matching only)
+            // Subpaths must NOT match an exact policy. A path that also owns a
+            // family prefix ("/api/v1/features/") resolves to that family instead.
             let extra = format!("{path}/extra");
-            assert!(match_route_policy(&extra).is_none(), "subpath should be unlisted: {extra}");
+            match match_route_policy(&extra) {
+                None => {}
+                Some(family) => assert_eq!(family.path, format!("{path}/"), "unexpected family for {extra}"),
+            }
         }
 
         // Unlisted privileged routes must stay absent
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             assert!(match_route_policy(unlisted).is_none(), "route must remain unlisted: {unlisted}");
             assert!(match_route_policy(&format!("{unlisted}?x=1")).is_none());
         }
@@ -597,7 +641,7 @@ mod tests {
         let origin = parse_loopback_origin(&format!("http://127.0.0.1:{port}")).unwrap();
 
         // Unlisted routes return 404 without contacting upstream
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             let r = forward_api_request(&origin, &ForwardRequest {
                 method: "POST", target: unlisted, host: Some("mso.example.com"),
                 cookie: Some("session=r3c"), authorization: None, content_type: Some("application/json"),
@@ -611,7 +655,7 @@ mod tests {
             ("POST", "/api/changelog", "GET"),
             ("POST", "/api/skills", "GET"),
             ("POST", "/api/v1/memory-graph", "GET"),
-            ("DELETE", "/api/memory", "GET, POST"),
+            ("PATCH", "/api/memory", "GET, POST, DELETE"),
             ("DELETE", "/api/v1/workflows", "GET, POST"),
             ("DELETE", "/api/v1/integrations", "GET, POST"),
             ("DELETE", "/api/v1/channels", "GET, POST"),
@@ -696,13 +740,17 @@ mod tests {
             let with_q = format!("{path}?action=list&providerId=cloudflare");
             assert_eq!(match_route_policy(&with_q).unwrap().path, path);
 
-            // Subpaths must NOT match (exact-path matching only)
+            // Subpaths must NOT match an exact policy. A path that also owns a
+            // family prefix ("/api/v1/features/") resolves to that family instead.
             let extra = format!("{path}/extra");
-            assert!(match_route_policy(&extra).is_none(), "subpath should be unlisted: {extra}");
+            match match_route_policy(&extra) {
+                None => {}
+                Some(family) => assert_eq!(family.path, format!("{path}/"), "unexpected family for {extra}"),
+            }
         }
 
         // Unlisted privileged routes must stay absent
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             assert!(match_route_policy(unlisted).is_none(), "route must remain unlisted: {unlisted}");
             assert!(match_route_policy(&format!("{unlisted}?x=1")).is_none());
         }
@@ -827,13 +875,17 @@ mod tests {
             let with_q = format!("{path}?q=test&id=1");
             assert_eq!(match_route_policy(&with_q).unwrap().path, path);
 
-            // Subpaths must NOT match (exact-path matching only)
+            // Subpaths must NOT match an exact policy. A path that also owns a
+            // family prefix ("/api/v1/features/") resolves to that family instead.
             let extra = format!("{path}/extra");
-            assert!(match_route_policy(&extra).is_none(), "subpath should be unlisted: {extra}");
+            match match_route_policy(&extra) {
+                None => {}
+                Some(family) => assert_eq!(family.path, format!("{path}/"), "unexpected family for {extra}"),
+            }
         }
 
         // Unlisted privileged routes must stay absent
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             assert!(match_route_policy(unlisted).is_none(), "route must remain unlisted: {unlisted}");
             assert!(match_route_policy(&format!("{unlisted}?x=1")).is_none());
         }
@@ -976,7 +1028,7 @@ mod tests {
             assert!(match_route_policy(&extra).is_none(), "subpath should be unlisted: {extra}");
         }
 
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             assert!(match_route_policy(unlisted).is_none(), "route must remain unlisted: {unlisted}");
             assert!(match_route_policy(&format!("{unlisted}?x=1")).is_none());
         }
@@ -1009,7 +1061,7 @@ mod tests {
         let origin = parse_loopback_origin(&format!("http://127.0.0.1:{port}")).unwrap();
 
         // Unlisted routes return 404 without contacting upstream
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             let r = forward_api_request(&origin, &ForwardRequest {
                 method: "POST", target: unlisted, host: Some("mso.example.com"),
                 cookie: Some("session=r3f"), authorization: None, content_type: Some("application/json"),
@@ -1105,7 +1157,8 @@ mod tests {
             ("/api/health", &["GET"], 0),
             ("/api/status", &["GET"], 0),
             ("/api/v1/fs/upload", &["POST"], 4 * 1024 * 1024),
-            ("/api/v1/fs/zip", &["POST"], 64 * 1024),
+            // app/api/v1/fs/zip/route.ts exports GET only: the archive is streamed back.
+            ("/api/v1/fs/zip", &["GET"], 64 * 1024),
         ];
 
         for &(path, methods, max_body) in expected {
@@ -1122,7 +1175,7 @@ mod tests {
             assert!(match_route_policy(&extra).is_none(), "subpath should be unlisted: {extra}");
         }
 
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             assert!(match_route_policy(unlisted).is_none(), "route must remain unlisted: {unlisted}");
             assert!(match_route_policy(&format!("{unlisted}?x=1")).is_none());
         }
@@ -1138,7 +1191,7 @@ mod tests {
                 ("GET /api/health HTTP/1.1", r#"{"ok":true}"#),
                 ("GET /api/status?verbose=1 HTTP/1.1", r#"{"status":"ready"}"#),
                 ("POST /api/v1/fs/upload?dest=notes HTTP/1.1", r#"{"written":1}"#),
-                ("POST /api/v1/fs/zip HTTP/1.1", r#"{"zipped":true}"#),
+                ("GET /api/v1/fs/zip?paths=notes HTTP/1.1", r#"{"zipped":true}"#),
             ];
             for (expected_line, body) in cases {
                 let (mut conn, _) = listener.accept().unwrap();
@@ -1156,7 +1209,7 @@ mod tests {
         let origin = parse_loopback_origin(&format!("http://127.0.0.1:{port}")).unwrap();
 
         // Unlisted routes return 404 without contacting upstream
-        for unlisted in ["/api/config", "/api/v1/exec/run", "/api/v1/editor/exec"] {
+        for unlisted in ["/api/v1/exec/run", "/api/v1/editor/exec"] {
             let r = forward_api_request(&origin, &ForwardRequest {
                 method: "POST", target: unlisted, host: Some("mso.example.com"),
                 cookie: Some("session=r3g"), authorization: None, content_type: Some("application/json"),
@@ -1173,8 +1226,8 @@ mod tests {
             ("DELETE", "/api/status", "GET"),
             ("GET", "/api/v1/fs/upload", "POST"),
             ("DELETE", "/api/v1/fs/upload", "POST"),
-            ("GET", "/api/v1/fs/zip", "POST"),
-            ("DELETE", "/api/v1/fs/zip", "POST"),
+            ("POST", "/api/v1/fs/zip", "GET"),
+            ("DELETE", "/api/v1/fs/zip", "GET"),
         ] {
             let r = forward_api_request(&origin, &ForwardRequest {
                 method, target, host: Some("mso.example.com"), cookie: None, authorization: None,
@@ -1194,7 +1247,7 @@ mod tests {
         }
         let over_64k = vec![b'z'; 64 * 1024 + 1];
         let r_zip_big = forward_api_request(&origin, &ForwardRequest {
-            method: "POST", target: "/api/v1/fs/zip", host: Some("mso.example.com"), cookie: None,
+            method: "GET", target: "/api/v1/fs/zip", host: Some("mso.example.com"), cookie: None,
             authorization: None, content_type: Some("application/json"), accept: None, origin: None,
             sec_fetch_site: Some("same-origin"), body: &over_64k,
         });
@@ -1236,15 +1289,69 @@ mod tests {
         assert_eq!(r_upload.body, br#"{"written":1}"#);
 
         let r_zip = forward_api_request(&origin, &ForwardRequest {
-            method: "POST", target: "/api/v1/fs/zip", host: Some("mso.example.com"),
+            method: "GET", target: "/api/v1/fs/zip?paths=notes", host: Some("mso.example.com"),
             cookie: Some("session=r3g"), authorization: Some("Bearer strip-me"),
-            content_type: Some("application/json"), accept: None,
-            origin: Some("http://mso.example.com"), sec_fetch_site: Some("same-origin"),
-            body: br#"{"paths":["notes"]}"#,
+            content_type: None, accept: None, origin: None, sec_fetch_site: None, body: &[],
         });
         assert_eq!(r_zip.status, 200);
         assert_eq!(r_zip.body, br#"{"zipped":true}"#);
 
         handle.join().unwrap();
+    }
+
+    #[test]
+    fn matches_parity_routes_added_for_settings_features_and_managed_app_children() {
+        // Routes the Svelte cockpit calls but both tables used to 404.
+        let exact: &[(&str, &[&str], usize)] = &[
+            ("/api/config", &["GET", "POST", "DELETE"], 64 * 1024),
+            ("/api/auth/account/icon", &["GET", "POST"], 8 * 1024 * 1024),
+            ("/api/v1/a2a", &["GET", "POST"], 1024 * 1024),
+            ("/api/v1/project-mcp", &["POST"], 64 * 1024),
+        ];
+        for &(path, methods, max_body) in exact {
+            let p = match_route_policy(path).expect(path);
+            assert!(!p.prefix, "expected exact policy for {path}");
+            assert_eq!(p.methods, methods, "methods mismatch for {path}");
+            assert_eq!(p.max_body_bytes, max_body, "max_body_bytes mismatch for {path}");
+            assert!(!p.forward_authorization, "must not forward Authorization on {path}");
+        }
+
+        // Path families cover the dynamic child routes.
+        let families: &[(&str, &str, &[&str])] = &[
+            ("/api/oauth/openai", "/api/oauth/", &["POST"]),
+            ("/api/v1/features/clock/asset/icon.png", "/api/v1/features/", &["GET"]),
+            ("/api/v1/shell-apps/hermes/domain", "/api/v1/shell-apps/", &["GET", "POST"]),
+            ("/api/v1/shell-apps/hermes/session", "/api/v1/shell-apps/", &["GET", "POST"]),
+            ("/api/v1/managed-apps/hermes", "/api/v1/managed-apps/", &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]),
+            ("/api/v1/managed-apps/hermes/preflight", "/api/v1/managed-apps/", &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]),
+            ("/api/v1/managed-apps/hermes/proxy/chat", "/api/v1/managed-apps/", &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]),
+        ];
+        for &(target, family, methods) in families {
+            let p = match_route_policy(target).unwrap_or_else(|| panic!("family policy missing for {target}"));
+            assert_eq!(p.path, family, "wrong family for {target}");
+            assert_eq!(p.methods, methods, "methods mismatch for {target}");
+            assert!(!p.forward_authorization);
+        }
+
+        // An exact policy inside a family must win over the family allowance.
+        let discover = match_route_policy("/api/v1/managed-apps/discover").unwrap();
+        assert_eq!(discover.path, "/api/v1/managed-apps/discover");
+        assert_eq!(discover.methods, &["GET"]);
+        assert_eq!(discover.max_body_bytes, 0);
+        let probe = match_route_policy("/api/v1/managed-apps/probe").unwrap();
+        assert_eq!(probe.path, "/api/v1/managed-apps/probe");
+        assert_eq!(probe.methods, &["POST"]);
+        let features = match_route_policy("/api/v1/features").unwrap();
+        assert_eq!(features.path, "/api/v1/features");
+        assert!(!features.prefix);
+
+        // /oauth/authorize is the browser consent page. The asset root reserves /oauth
+        // so the host forwards it explicitly; a sibling protocol path must not match.
+        let consent = match_route_policy("/oauth/authorize").unwrap();
+        assert_eq!(consent.path, "/oauth/authorize");
+        assert_eq!(consent.methods, &["GET", "POST"]);
+        assert!(!consent.forward_authorization);
+        assert!(match_route_policy("/oauth/authorize/extra").is_none());
+        assert!(match_route_policy("/api/oauth").is_none());
     }
 }

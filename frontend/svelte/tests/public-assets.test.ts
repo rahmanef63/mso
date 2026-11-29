@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -50,9 +50,13 @@ describe("public-assets tooling", () => {
       writeFileSync(path.join(publicDir, "wallpapers", "macos.webp"), "webp-bytes");
       writeFileSync(path.join(publicDir, "wallpapers", "nested", "extra.png"), "png-bytes");
       writeFileSync(path.join(publicDir, "icon.svg"), "<svg/>");
+      writeFileSync(path.join(publicDir, "wallpapers", "README.md"), "author notes");
+      writeFileSync(path.join(publicDir, "wallpapers", "nested", "SOURCES.md"), "author notes");
 
       const meta = syncPublicAssets(publicDir, buildDir, { sha: "abc123456789", mode: "production" });
       assert.equal(meta.sha, "abc123456789");
+      assert.equal(meta.buildSha, "abc123456789");
+      assert.equal(meta.buildId, "abc123456789");
       assert.equal(meta.mode, "production");
       assert.deepEqual(meta.assets, [
         "/icon.svg",
@@ -62,7 +66,12 @@ describe("public-assets tooling", () => {
 
       const persisted = JSON.parse(readFileSync(path.join(buildDir, "build-meta.json"), "utf8"));
       assert.deepEqual(persisted.assets, meta.assets);
+      assert.equal(persisted.buildSha, "abc123456789");
+      assert.equal(persisted.buildId, "abc123456789");
       assert.equal(readFileSync(path.join(buildDir, "icon.svg"), "utf8"), "<svg/>");
+      // Documentation is not part of the published bundle.
+      assert.equal(existsSync(path.join(buildDir, "wallpapers", "README.md")), false);
+      assert.equal(existsSync(path.join(buildDir, "wallpapers", "nested", "SOURCES.md")), false);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

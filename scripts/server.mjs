@@ -13,11 +13,19 @@ if (!process.env.NEXT_PUBLIC_COMMIT_SHA || !process.env.NEXT_PUBLIC_BUILD_ID) {
   try {
     const metaPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../frontend/svelte/build/build-meta.json");
     const meta = JSON.parse(readFileSync(metaPath, "utf8"));
-    if (!process.env.NEXT_PUBLIC_COMMIT_SHA && typeof meta.buildSha === "string" && meta.buildSha) {
-      process.env.NEXT_PUBLIC_COMMIT_SHA = meta.buildSha;
+    // build-meta.json has two producers: public-assets.mjs writes sha/buildSha/buildId,
+    // scripts/install/runtime-build.sh writes buildSha/buildId. Accept both spellings
+    // so a Svelte build and an install build both identify themselves in /api/health.
+    const commitSha = typeof meta.buildSha === "string" && meta.buildSha ? meta.buildSha
+      : typeof meta.sha === "string" && meta.sha ? meta.sha
+      : "";
+    if (!process.env.NEXT_PUBLIC_COMMIT_SHA && commitSha) {
+      process.env.NEXT_PUBLIC_COMMIT_SHA = commitSha;
     }
     if (!process.env.NEXT_PUBLIC_BUILD_ID && typeof meta.buildId === "string" && meta.buildId) {
       process.env.NEXT_PUBLIC_BUILD_ID = meta.buildId;
+    } else if (!process.env.NEXT_PUBLIC_BUILD_ID && commitSha) {
+      process.env.NEXT_PUBLIC_BUILD_ID = commitSha;
     }
   } catch { /* fallback to env/dev when build-meta.json is absent */ }
 }
