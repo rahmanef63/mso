@@ -1,8 +1,12 @@
 /**
  * Create or update one mso-password connection through the app's own setup path.
  *
- *   npx tsx scripts/seed-mso-password.mts <host> <connectionId>
+ *   bun scripts/seed-mso-password.mts <host> <connectionId> [user]
  *   (password read from stdin, never from argv — argv is visible in `ps`)
+ *
+ * The store user has no default: pass it as the third argument or set MSO_USER
+ * (MSO_STORE_USER is still honoured). A hardcoded fallback silently wrote another
+ * person's connections into the wrong store.
  *
  * Why not edit ~/.mso/private/infra-providers.json directly: that store is guarded by
  * a lock, a revision and a schema. Writing it by hand would skip the validation this
@@ -19,8 +23,8 @@ import { integrationManage } from "../lib/infra/connection-manage";
 import { consumeIntegrationSetup, openIntegrationSetup } from "../lib/infra/setup-capability";
 
 const PROVIDER = "mso-password";
-const [host, connectionId] = process.argv.slice(2);
-const USER = process.env.MSO_STORE_USER?.trim() || "rahman";
+const [host, connectionId, userArg] = process.argv.slice(2);
+const USER = (userArg ?? process.env.MSO_USER ?? process.env.MSO_STORE_USER)?.trim() || "";
 
 function die(message: string): never {
   console.error(message);
@@ -69,7 +73,12 @@ async function ensureConnection(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  if (!host || !connectionId) die("usage: seed-mso-password.mts <host> <connectionId>  (password on stdin)");
+  if (!host || !connectionId) {
+    die("usage: bun scripts/seed-mso-password.mts <host> <connectionId> <user>\n"
+      + "       <user> may also come from MSO_USER; there is no default store user.\n"
+      + "       password is read from stdin, never argv.");
+  }
+  if (!USER) die("missing store user: pass it as the third argument or set MSO_USER");
   const password = (await readSecret(`Password for ${host}: `)).trim();
   if (!password) die("empty password; nothing saved");
 

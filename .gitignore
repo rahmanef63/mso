@@ -14,12 +14,6 @@ build/
 next-env.d.ts
 .DS_Store
 .vercel
-# os-browser: the sidecar's source was deleted 2026-08-10. Only the vendored
-# Playwright install survives (scripts/gen-readme-media.mjs imports it), so track
-# just the manifests that reproduce it.
-os-browser/*
-!os-browser/package.json
-!os-browser/package-lock.json
 convex-backend/
 # Runtime/orchestration under .mso/ stays local (must not dirty update).
 # Fleet durable knowledge is the exception and is tracked.

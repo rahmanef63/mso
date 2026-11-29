@@ -6,7 +6,7 @@
 //
 // Requires: the server running (default http://127.0.0.1:4005), an APPROVED device
 // id (Settings → Account → Devices, or scripts/approve-device.js --list), OS_SESSION_SECRET in
-// .env.local, the Playwright install under os-browser/, and ffmpeg (for the gif).
+// .env.local, the repo's @playwright/test devDependency, and ffmpeg (for the gif).
 //
 // It also shot docs/media/hero-desktop.png until 2026-07-30. README.md:42 has rendered
 // docs/media/mso-hero.webp since, so that was 1.2 MB nothing referenced. openApp() and
@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { chromium } from "../os-browser/node_modules/playwright/index.mjs";
+import { chromium } from "@playwright/test";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "docs", "media");

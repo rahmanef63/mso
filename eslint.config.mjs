@@ -11,7 +11,6 @@ const config = [
       "**/.worktrees/**",
       "frontend/svelte/**",
       "rust-shell/**",
-      "os-browser/**",
       "public/**",
       "coverage/**",
       "dist/**",
