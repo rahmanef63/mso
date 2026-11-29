@@ -52,17 +52,20 @@
   /* Scroll as the last resort: a short window must never push the prompt or the
      Close button outside the drawer, and the pane must never be silently cropped. */
   .term-body { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 0.4rem 0.55rem; overflow: auto; }
-  /* The pane is built for a full window and repeats chrome the drawer already has:
-     its own status pill + Disconnect sit in the drawer head, and the on-screen keybar
-     is a full-window affordance. Dropping both leaves the search toolbar, the output
-     stage and the prompt inside the drawer's real height budget. */
+  /* The pane repeats one band the drawer already renders: its own status pill and
+     Disconnect sit in the drawer head. Dropping it leaves the search toolbar, the
+     xterm surface and the keybar inside the drawer's real height budget. */
   .term-body :global(.pane-head) { display: none; }
-  .term-body :global(.keybar) { display: none; }
+  /* The keybar stays. Since #409 the pane has no text prompt, so on a touch device the
+     keybar is the only way to send Enter, Ctrl-C or Escape into the PTY. On a fine
+     pointer it hides itself above 900px. */
+  .term-body :global(.keybar) { padding-bottom: 0; }
   .term-body :global(.pane) { gap: 0.3rem; height: 100%; }
   .term-body :global(.toolbar) { flex-wrap: nowrap; }
   .term-body :global(.search) { flex: 1 1 4rem; }
-  .term-body :global(.stage) { min-height: 2.5rem; }
-  .term-body :global(.term-output) { min-height: 2.25rem; }
+  /* The xterm box is the input surface now, so it gets the drawer's leftover height. */
+  .term-body :global(.stage) { min-height: 3rem; }
+  .term-body :global(.xterm-host) { padding: 0.25rem; }
   @media (max-width: 40rem) {
     .editor-terminal { height: min(16rem, 55%); }
     .term-cwd { max-width: 8rem; }

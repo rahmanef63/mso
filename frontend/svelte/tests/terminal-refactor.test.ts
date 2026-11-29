@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   addTab, closeTab, createTab, nextTabNumber, renameTab, sanitizeTitle, statusLabel, tabStatus,
   MAX_TABS, bindSession,
@@ -97,4 +98,17 @@ test("every key-bar action sends non-empty bytes and unique labels", () => {
   assert.ok(labels.includes("Tab"));
   assert.ok(labels.includes("Up"));
   assert.ok(labels.includes("^C"));
+});
+
+test("editor terminal drawer dresses the xterm pane, not the removed prompt", () => {
+  // #409 replaced TerminalPrompt/TerminalOutput with xterm's .xterm-host. The editor drawer
+  // kept hiding .keybar and sizing .term-output, so on a coarse pointer the only way to send
+  // Enter or Ctrl-C into the PTY was display:none and the real input box got no rule.
+  const drawer = readFileSync(new URL("../src/lib/editor/EditorTerminalDrawer.svelte", import.meta.url), "utf8");
+  const pane = readFileSync(new URL("../src/lib/terminal/TerminalPane.svelte", import.meta.url), "utf8");
+
+  assert.ok(pane.includes('class="xterm-host"'), "pane must render the xterm input surface");
+  assert.ok(drawer.includes(":global(.xterm-host)"), "drawer must size the xterm input surface");
+  assert.equal(drawer.includes(":global(.term-output)"), false, "drawer must not size the removed output box");
+  assert.equal(/\.keybar\)\s*\{\s*display:\s*none/.test(drawer), false, "drawer must not hide the keybar");
 });
