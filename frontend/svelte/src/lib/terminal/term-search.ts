@@ -1,5 +1,6 @@
-// Scrollback search helpers. Case-insensitive, bounded so a huge buffer or a
-// pathological query cannot stall the UI thread.
+// Scrollback search helpers shared by the xterm buffer search and the tests.
+// Case-insensitive, bounded so a huge buffer or a pathological query cannot
+// stall the UI thread.
 export type Match = { start: number; length: number };
 
 export const MAX_MATCHES = 500;
