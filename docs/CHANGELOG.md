@@ -14,6 +14,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `e2e` fail the deploy probe when a host serves no baseline security headers (#403)
 
+**Docs**
+
+- `progress` record the branch and worktree cleanup
+
 ## 2026-11-28
 
 **Added**
