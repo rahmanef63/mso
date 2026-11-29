@@ -43,16 +43,17 @@ thresholds and the desktop/iPad-only cases are documented in the harness header.
   interception never sees the registration fetch because the browser, not the page, requests
   the worker script, so the harness neutralizes `navigator.serviceWorker.register` in an
   init script instead of weakening the page-error check.
-- `vite preview` needs `.svelte-kit/output/server`, so `bun run build` must run before the
-  harness. The harness reports `buildPresent` and now fails with the SvelteKit
-  `preview_build_missing` message rather than an opaque timeout.
-- `cutover-drill.test.ts` (part of `svelte check`) spawns `cargo build`. It fails on a host
-  without `~/.cargo/bin` on `PATH`, and it passes with `PATH="$HOME/.cargo/bin:$PATH"`. That
-  is a host prerequisite, not a harness defect.
+- `vite preview` serves `build/`, so `bun run build` must run before the harness. The report
+  records `buildPresent`; there is no explicit guard yet, so a missing build still surfaces as
+  the SvelteKit preview error inside `startVitePreview`.
+- `cutover-drill.test.ts` (part of the `svelte check` suite) spawns `cargo build`. It fails on
+  a host without `~/.cargo/bin` on `PATH`, and it passes with `PATH="$HOME/.cargo/bin:$PATH"`
+  (verified here: 2/2 tests pass with that PATH). That is a host prerequisite, not a harness
+  defect.
 
 ## Verified on this host
 
 - `--origin=self-test`: all probes pass (self-test green).
-- Full run: 149 checks, 47 screenshots, defects reduced from 12 (all `/sw.js` 404) to 0 after
-  the service-worker stub; two `.workspace` visibility timeouts were load flakes and cleared
-  on a re-run of those two viewports (100/100).
+- Full run: 166 checks, 0 defects, 0 page errors after the service-worker stub. The 12
+  `page-errors` / `ipad-page-errors` failures before it were all `/sw.js` 404. Two
+  `.workspace` visibility timeouts appeared on one earlier run and cleared on re-run.
