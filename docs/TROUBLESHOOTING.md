@@ -23,6 +23,34 @@ mso web --local --print
 
 Then verify `http://127.0.0.1:4005/api/health` (or the configured loopback port). Public HTTPS is a separate layer: Cloudflare is optional; Tailscale Serve, a reverse proxy, or another externally managed HTTPS endpoint can be used instead.
 
+## `git fetch` or `git pull` fails with "couldn't find remote ref"
+
+A narrow per-branch fetch refspec is left over in `.git/config`. `git remote add` only ever
+writes the wildcard refspec `+refs/heads/*:refs/remotes/origin/*`, so any line pinned to one
+branch name came from tooling that added it. When that branch is later deleted on the remote,
+Git refuses the whole fetch:
+
+```text
+fatal: couldn't find remote ref refs/heads/<deleted-branch>
+```
+
+This is not a network or credential failure, and `git fetch origin main` alone still works,
+which makes it easy to misdiagnose. It breaks every wildcard fetch and every `git pull`.
+
+`mso doctor` names it:
+
+```text
+FAIL  git fetch refspecs — narrow refspecs pin deleted branches (<branch>), so every git fetch/pull fails
+```
+
+Repair it with the supported path, which rewrites each narrow refspec back to the wildcard
+(the wildcard is a superset, so nothing fetchable becomes unreachable):
+
+```bash
+mso doctor --fix
+git fetch --prune origin
+```
+
 ## Login & sessions
 
 ### Login returns `not_configured` (HTTP 500)
