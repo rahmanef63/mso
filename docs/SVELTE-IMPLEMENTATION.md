@@ -17,16 +17,16 @@ Formula-based milestone progress (see [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.m
 
 - **Svelte Static Frontend Track:** **~96.0%** (**Inc. 1-4 = 100%**, Next.js removed 2026-11-23, **Inc. 5 = 70%** with asset SSOT, build identity, Settings/Files restoration across five shells, and offline demo mode).
 - **Registered surface:** **34 app IDs** in `APP_SLUGS` (`frontend/svelte/src/lib/shell/shell-registry.ts`) and **34 loaders** in `LazyWindowBody.svelte`; **23 feature modules** (`frontend/svelte/src/lib/` directory count, enforced by `scripts/check-docs.mjs`); **5 / 5 OS chromes** (`macos`, `windows`, `dashboard`, `ios`, `android`); **5 on-demand `LazyModals`** (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`); iOS PWA standalone manifest and safe-area insets.
-- **Rust Shell Track:** **84.5%** (**R0 = 100%**, **R1 = 50%**, **R2 = 100%**, **R3 = 85%** [`/healthz`, SSE, WS, automated cutover drill; 81 proxied route keys in the dev proxy`], **R4 = 100%** [`--native-metrics` + `--native-fs-root`]).
-- **Backend HTTP Runtime:** zero-Next Web Fetch router (`scripts/server.mjs` + `lib/http/router.ts`) serving `app/api/**` and `app/mcp/**` handlers plus `frontend/svelte/build`.
-- **Test surface:** **66** unit test files in `frontend/svelte/tests/*.test.ts` plus **3** Chromium journeys (`creative-image-editor.browser.mjs`, `creative-reel-editor.browser.mjs`, `t3-workspace.browser.mjs`).
+- **Rust Shell Track:** **84.5%** (**R0 = 100%**, **R1 = 50%**, **R2 = 100%**, **R3 = 85%** [`/healthz`, SSE, WS, automated cutover drill; 91 proxied `/api` routes + 4 route families + `/oauth/authorize`], **R4 = 100%** [`--native-metrics` + `--native-fs-root`]).
+- **Backend HTTP Runtime:** zero-Next Web Fetch router (`scripts/server.mjs` + `lib/http/router.ts`, including `/sw.js -> /api/sw` rewrite) serving `app/api/**` and `app/mcp/**` handlers plus `frontend/svelte/build`.
+- **Test surface:** **77** unit test files in `frontend/svelte/tests/*.test.ts` plus **3** Chromium journeys (`creative-image-editor.browser.mjs`, `creative-reel-editor.browser.mjs`, `t3-workspace.browser.mjs`).
 
 Correction against earlier revisions of this file: the app-ID count was previously written
 as 33. `APP_SLUGS`, `DOCK_APPS` and `LOADERS` each hold exactly 34 entries, `t3` included.
 The module count was previously written as "22 core + 1 demo". The directory count under
 `frontend/svelte/src/lib/` is 23, and `feature-contracts.ts` declares 23 surfaces (`frame`
 18, `support` 2, `iframe` 2, `shell` 1). Earlier text in this file also described "4-tab
-Settings"; `SECTIONS` in `settings/SettingsApp.svelte` declares ten.
+Settings"; `SECTIONS` in `settings/settings-sections.ts` now declares eleven (`a2a` restored).
 
 ## Asset packaging SSOT (`public/` -> `frontend/svelte/build/`)
 
@@ -58,8 +58,8 @@ Every Svelte build stamps verifiable build identity in two places
    - `__MSO_BUILD_MODE__`: `"demo"` when `MSO_DEMO_MODE=1`, otherwise Vite's `mode`
      (`"development"` or `"production"`).
 2. **Build manifest (`frontend/svelte/build/build-meta.json`):** JSON record
-   `{ sha, mode, builtAt, assets }` listing the exact SHA, mode, ISO timestamp and the sorted
-   asset inventory copied from `public/`.
+   `{ sha, buildSha, buildId, mode, builtAt, assets }` listing the exact SHA, build ID,
+   mode, ISO timestamp and the sorted non-Markdown asset inventory copied from `public/`.
 
 ## Workflows: offline mock demo vs Svelte + Rust/Node integration
 
@@ -106,8 +106,9 @@ For production static serving without Vite, build once (`bun run svelte:build`) 
 `bun run start` (Node server) or `MSO_RUNTIME=hybrid node scripts/hybrid-runtime.mjs` (Rust
 `mso-shell-host` serving `frontend/svelte/build` plus proxying and handling `/api/*`).
 
-The dev proxy route table currently holds **81** route keys. It is a development and preview
-mirror; it is not the production trust policy.
+The dev proxy route table currently holds **91** exact routes and **4** route-family prefixes,
+kept in lockstep with the Rust policy table by `scripts/check-proxy-parity.mjs`. It is a
+development and preview mirror; it is not the production trust policy.
 
 ## Integration milestones
 
@@ -116,7 +117,7 @@ mirror; it is not the production trust policy.
 | 1 | 10% | Independently built static Svelte entry; existing session and one-shot metrics; cancellation, malformed/auth/error/retry tests; light/dark narrow/desktop browser proof | Merged on `main` (PR #285, 2026-11-09); audited 2026-11-21 | **100%** |
 | 2 | 15% | Real login, pending-device guidance, logout, 128-bit device ID, Owner device approvals/role/inline-revoke, CSRF depth-2, split-origin/MCP edge, plus first-login onboarding, `/api/auth/account` and `/api/auth/password` rotation | **Complete and verified locally (100%)** | **100%** |
 | 3 | 25% | Window store, `<WindowFrame>` + `<svelte:boundary>`, History URL sync, layout persistence, `files` manager, `terminal` (PTY + live SSE), Service Center | **Complete and verified locally (100%)** | **100%** |
-| 4 | 35% | 34 registered app IDs, 23 feature modules, 5 OS chromes, Files Search/Copy/Move UI, Workflows SVG topology, ten-section Settings across five navigation modes, `LazyModals`, contract tests and Chromium journeys | **Structurally complete; module depth varies by ledger below** | **100%** |
+| 4 | 35% | 34 registered app IDs, 23 feature modules, 5 OS chromes, Files Search/Copy/Move UI, Workflows SVG topology, eleven-section Settings across five navigation modes, `LazyModals`, contract tests and Chromium journeys | **Structurally complete; module depth varies by ledger below** | **100%** |
 | 5 | 15% | Full Next.js removal (2026-11-23), fail-safe runtime selector (`scripts/hybrid-runtime.mjs`), automated cutover and rollback drill (`scripts/cutover-drill.mjs`), same-host benchmark (`scripts/bench-hybrid-same-host.mjs`), iOS PWA standalone manifest and safe-area, `public/` asset SSOT, build SHA/mode identity, offline demo mode, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md); live `mso.service` switch and real-device iPhone proof pending | **In progress (70%); live prod cutover and real-device iPhone proof pending** | **70%** |
 
 Increment 4 says "structurally complete" because registration, lazy loading and contracts
@@ -135,15 +136,15 @@ state with deliberately no mutation control. **Partial** names the missing part.
 | `auth` | `auth` | **Complete:** session probe, password login, pending-device state, logout, 128-bit device ID, Owner device approval, role change and inline revoke, first-login onboarding, `/api/auth/account` and `/api/auth/password` rotation |
 | `files` | `files` | **Complete:** `fs/list`, parent traversal, `fs/read`, `fs/write`, `fs/mkdir`, inline two-step delete confirm, Search/Copy/Move panel, five shell presentations (`finder`, `explorer`, `ios-files`, `android-files`, `dashboard`) |
 | `editor` | `editor` | **Complete:** `fs/read` and `fs/write`, language and buffer stats, scroll-synced gutter, `Ctrl/Cmd+S`, Revert, dirty-close guard, draft in the exact-window store |
-| `terminal` | `terminal` | **Complete:** `term/open`, live base64 UTF-8 SSE `term/stream`, ANSI sanitisation, 64 KiB cap, input/resize/close |
-| `settings` | `settings` | **Complete:** ten sections (`appearance`, `quicklinks`, `models`, `mcp`, `memory`, `system`, `account`, `updates`, `audit`, `about`) across `macos-sidebar`, `windows-rail`, `ios-stack`, `android-list` and `dashboard-tabs`; single in-Settings update signal; Owner-only audit |
+| `terminal` | `terminal` | **Complete:** `@xterm/xterm` (`^6.0.0`) + `@xterm/addon-fit` VT100 emulation (`term/open`, raw UTF-8 SSE `term/stream`, serialized `term/input`, resize, sticky Ctrl/Alt mobile keybar, theme sync) |
+| `settings` | `settings` | **Partial (idle timer pending):** eleven sections (`appearance`, `quicklinks`, `models`, `mcp`, `memory`, `a2a`, `system`, `account`, `updates`, `audit`, `about`) including Browser Backup, Account Avatar, OpenAI OAuth, Project MCP, and Auto-lock preference (persists to `/api/prefs`; shell idle timer consumer in `WorkspaceRoot.svelte` pending); single in-Settings update signal; Owner-only audit |
 | `shell-settings` | `shell` | **Complete:** `ShellSettingsApp.svelte` over `/api/prefs` for independent desktop and mobile shells, theme, wallpaper, font scale, reduce-glass, high-contrast and reduced-motion |
 | `processes` | `monitor` | **Complete:** live CPU/RAM/Disk/Uptime via `/api/v1/sys/stats`, `/api/v1/sys/processes`, Rust `--native-metrics` compatible |
 | `services` | `monitor` | **Read-only with Owner-gated actions:** `/api/v1/sys/services` inventory; lifecycle actions require `OS_SERVICE_CONTROL_UNITS` allowlisting, and the panel states that limit |
 | `packages` | `managed-apps` | **Read-only:** local package cache view. The panel states that MSO does not refresh, install or upgrade packages from it |
-| `apps` | `managed-apps` | **Complete:** `/api/v1/managed-apps` status, health, version and dashboard links, split-origin routing |
-| `store` | `catalog` | **Complete:** Owner-only `/api/v1/app-catalog` managed and connected entries with status pill and filter |
-| `extensions` | `catalog` | **Complete:** Modular Features (`/api/v1/features`) plus Owner-only Skills and Recipes (`/api/skills`) with trust badges |
+| `apps` | `managed-apps` | **Complete:** `/api/v1/managed-apps` lifecycle, logs, backups + rollback/restore, remote/SSH probe, embedded proxy view, split-origin routing |
+| `store` | `catalog` | **Complete:** `/api/v1/app-catalog` + `/api/v1/shell-apps` connect external app, manifest import, local/SSH discovery, domain binding, uninstall with inline confirm |
+| `extensions` | `catalog` | **Complete:** Modular Features (`/api/v1/features`), Skills and Recipes (`/api/skills`), Skill Market (`/api/v1/skill-market`), and MCP Extension Installer (`/api/v1/project-mcp`) |
 | `infra` | `infra` | **Complete:** Owner-only `/api/v1/infra/providers`, single canonical `convex` provider, zero secret rendering |
 | `integrations` | `integrations` | **Complete:** Owner-only `/api/v1/integrations`, single canonical `convex` provider, one-time setup grant flow, zero secret rendering |
 | `channels` | `integrations` | **Complete:** Owner-only `/api/v1/channels` inventory plus non-destructive connectivity Test |
@@ -178,17 +179,21 @@ window store with the shell.
    `t3-workspace`) plus the shared `browser.mjs` harness. A prior revision of `docs/PRD.md`
    and `docs/implementation-plan.md` claimed a broader acceptance suite; it does not exist in
    this tree.
-2. **`check-features.mjs` does not compute barrel, test or `AppFrame` metrics.** It reports
-   `slicesWithoutBarrel`, `slicesWithoutTests` and `frameSlicesWithoutAppFrame` as zero
-   without inspection, and `AppFrame` is not a component in this frontend. A green run proves
-   contract coverage plus the `rawConfirmCalls`, `rawLocalStorageSlices` and
-   `minifiedProductionFiles` ratchets only.
+2. **`check-features.mjs` enforces full module governance.** All eight ratchets in
+   `feature.boundaries.json` are actively computed (`slicesWithoutBarrel`,
+   `slicesWithoutTests`, `frameSlicesWithoutAppFrame`, `rawConfirmCalls`,
+   `rawLocalStorageSlices`, `minifiedProductionFiles`, contract completeness, and orphan
+   checks).
 3. **`--feature-sidebar-width` has no consumer.** Three further feature tokens are read only
    with inline fallbacks. This is not a working layout scale.
-4. **Increment 5 and the live cutover are unfinished.** Switching `mso.service` from Node to
+4. **Tier 2 / Tier 3 parity items remain open.** Assistant CRUD/approvals, n8n wizard/embeds,
+   Reel Editor video render/keyframes, `/monitor` + Slice Resources, `/install` bootstrap page,
+   and shell polish (Hot Corners, App Switcher, Notification Center, Widget Picker, Live
+   Wallpapers, Auto-lock shell idle timer).
+5. **Increment 5 and the live cutover are unfinished.** Switching `mso.service` from Node to
    the hybrid runtime on the production host, live-host RSS/CPU/latency proof and real-device
    iOS PWA standalone verification remain outstanding.
-5. **Stage R1 has no real binary.** Tauri v2 needs OS WebKitGTK and GTK3 packages plus
+6. **Stage R1 has no real binary.** Tauri v2 needs OS WebKitGTK and GTK3 packages plus
    crates.io; the workspace `Cargo.lock` currently resolves only the two first-party crates.
 
 ## Measurement and final cutover gate

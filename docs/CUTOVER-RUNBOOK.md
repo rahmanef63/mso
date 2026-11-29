@@ -160,8 +160,9 @@ rejection (`403` on cross-site requests).
 Regardless of whether Stage R4 flags are enabled or omitted, `mso-shell-host` preserves these
 non-negotiable invariants:
 
-- `/api/config`, `/api/v1/exec/run`, and `/api/v1/editor/exec` remain unlisted and return
-  **`404 Not Found`** on all HTTP methods.
+- `/api/v1/exec/run` and `/api/v1/editor/exec` remain unlisted and return
+  **`404 Not Found`** on all HTTP methods (while `/api/config` is explicitly allowlisted for
+  the cockpit Settings/About surface).
 - Every HTML response carries a per-request CSP nonce (`Content-Security-Policy` and `X-Nonce`).
 - Request bodies remain bounded (`413`), CSRF depth-2 checks stay active, and multi `Set-Cookie`
   headers are preserved without widening cookie domains or CORS.
@@ -196,7 +197,7 @@ in the rollout log.
       Stop, Retry) stream cleanly without stalls.
 - [ ] Managed-app split-origin routing and WebSocket tunnel work if `--managed-host-template` is
       configured.
-- [ ] Blocked routes (`/api/config`, `/api/v1/exec/run`, `/api/v1/editor/exec`) return `404`.
+- [ ] Blocked routes (`/api/v1/exec/run`, `/api/v1/editor/exec`) return `404`.
 - [ ] If Stage R4 flags are enabled: System Monitor displays stats/processes, Files displays
       list/read/search/usage, and `.env` / `.mso` / `.ssh` paths remain hidden or denied.
 

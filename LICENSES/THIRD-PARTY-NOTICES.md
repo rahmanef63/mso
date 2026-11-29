@@ -15,11 +15,10 @@ Verified against the actual manifests on 2026-11-29: root `package.json`,
 | `lib/infra/provider-icons.ts` | [simple-icons/simple-icons](https://github.com/simple-icons/simple-icons) | CC0-1.0 | path data only; brand trademarks stay with their owners |
 | `frontend/svelte/src/lib/settings/theme-preset-{refined,bold,warm,artistic,moody}.ts` | derived from the tweakcn preset registry | Apache-2.0 | palette data transcribed into TypeScript; the Svelte tree's own catalogue, 29 entries |
 
-Nothing from the React frontend survives: `components/ui/*` (shadcn/ui) and
-`frontend/slices/icon-picker/lib/twemoji.ts` are **not present** in this repository. A
-`components.json` file remains at the root and is the only shadcn residue; it configures no
-build and no imported source. `frontend/slices/` and `components/ui/` do not exist, and a
-repository search for `twemoji` returns zero hits. Do not cite either as a bundled dependency.
+Nothing from the React frontend survives: `components/ui/*` (shadcn/ui),
+`components.json`, and `frontend/slices/icon-picker/lib/twemoji.ts` are **not present** in
+this repository. `frontend/slices/` and `components/ui/` do not exist, and a repository
+search for `twemoji` returns zero hits. Do not cite either as a bundled dependency.
 
 ## First-party runtime dependencies (npm, installed not vendored)
 
@@ -44,7 +43,6 @@ Root `devDependencies`:
 | Package | Version | License |
 |---|---|---|
 | `@axe-core/playwright` | `^4.14.0` | MPL-2.0 |
-| `@eslint/js` | `^10.0.1` | MIT |
 | `@playwright/test` | `^1.65.1` | Apache-2.0 |
 | `@types/node` | `^22.20.5` | MIT |
 | `@vitest/coverage-v8` | `5.1.0` | MIT |
@@ -57,10 +55,12 @@ Root `devDependencies`:
 | `vite` | `^8.3.8` | MIT |
 | `vitest` | `5.1.0` | MIT |
 
-`frontend/svelte` `devDependencies`:
+`frontend/svelte` dependencies (`devDependencies` + `dependencies`):
 
 | Package | Version | License |
 |---|---|---|
+| `@xterm/addon-fit` | `^0.11.0` | MIT |
+| `@xterm/xterm` | `^6.0.0` | MIT |
 | `@sveltejs/adapter-static` | `4.0.1` | MIT |
 | `@sveltejs/kit` | `3.1.1` | MIT |
 | `@sveltejs/vite-plugin-svelte` | `7.3.1` | MIT |
@@ -71,10 +71,10 @@ Root `devDependencies`:
 | `vite` | `8.3.5` | MIT |
 
 `@axe-core/playwright` is MPL-2.0: it is used only as a test-time accessibility scanner
-(`scripts/e2e/*.mjs`) and is neither bundled nor redistributed. `@xterm/xterm` is MIT and is
-consumed by the CLI capture tooling (`scripts/capture-cli.mjs`); the browser terminal module
-renders its own ANSI handling (`frontend/svelte/src/lib/terminal/term-ansi.ts`) and does not
-bundle xterm.
+(`scripts/e2e/*.mjs`) and is neither bundled nor redistributed. `@xterm/xterm` and
+`@xterm/addon-fit` are MIT and are used both by the browser terminal module
+(`frontend/svelte/src/lib/terminal/term-xterm.ts`) and by the CLI capture tooling
+(`scripts/capture-cli.mjs`).
 
 ## Rust workspace
 

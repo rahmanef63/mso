@@ -1,6 +1,6 @@
-// SSOT for wallpaper keys. The visual `.wp-<key>` gradients live in
-// app/globals.css (the CSS truth). There is NO user-facing preset picker any
-// more — color/identity comes from the theme presets (lib/appearance/presets);
+// SSOT for wallpaper keys. Shell wallpaper backdrops resolve in the Svelte
+// frontend (`frontend/svelte/src/lib/shell/wallpaper-store.ts`). Color/identity
+// comes from the Svelte theme presets (`frontend/svelte/src/lib/settings/theme-presets.ts`);
 // the wallpaper is either "auto" (each shell's native backdrop, the keys below)
 // or a custom image via the image picker. Legacy stored keys (dusk/mist/noir/…)
 // are coerced to "auto" by normalizeWallpaper on every hydrate path.
@@ -15,7 +15,7 @@ export function normalizeWallpaper(value: unknown): Wallpaper {
   return SHELL_KEYS.includes(value as Wallpaper) ? (value as Wallpaper) : "auto";
 }
 
-/** The globals.css class that paints a wallpaper key. */
+/** CSS class identifier for a wallpaper key. */
 export const wallpaperClass = (key: Wallpaper): string => `wp-${key}`;
 
 // ── Live (interactive) wallpaper ────────────────────────────────────────────

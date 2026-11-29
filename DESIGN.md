@@ -7,12 +7,10 @@ that ships in this repository. Each claim cites the file it came from. Where the
 does not decide a field, the line says `UNSET` and names the missing decision.
 
 Scope note: the shipped cockpit is the Svelte 5 static UI under `frontend/svelte/src/`. Its
-stylesheet is `frontend/svelte/src/styles.css` (565 lines) imported once by
-`frontend/svelte/src/lib/shell/WorkspaceRoot.svelte:56`, plus per-shell chrome in
-`frontend/svelte/src/lib/shell/os-chrome.css` (676 lines). `app/globals.css` still exists in
-the tree (788 lines) and is still read by the contrast gate and two appearance modules, but
-no Svelte import, no route and no server path loads it. Treat it as a legacy token sheet, not
-as the palette the user sees.
+stylesheet is `frontend/svelte/src/styles.css` imported once by
+`frontend/svelte/src/lib/shell/WorkspaceRoot.svelte`, plus per-shell chrome in
+`frontend/svelte/src/lib/shell/os-chrome.css`. Legacy `app/globals.css` has been retired
+and deleted; `scripts/check-contrast.mjs` scans `frontend/svelte/src/styles.css` directly.
 
 ## 1. Identity
 
@@ -56,19 +54,19 @@ Stock core colours, read from `frontend/svelte/src/styles.css`:
 | `--text` | `#1c1c1e` | `#f2f2f5` | `:32`, `:81`, `:128` |
 | `--muted` | `#52525b` | `#b4b4c0` | `:33`, `:82`, `:129` |
 | `--accent` / `--tint` | `#1f6df0` | `#0a84ff` | `:35`, `:20` / `:84`, `:69` |
+| `--accent-text` | `#ffffff` | `#0b0b0f` | `:36` / `:85` |
 | `--card` | `#ffffff` | `#1c1c1e` | `:6`, `:103` |
 | `--panel` / `--window-bg` | `rgba(252,252,254,0.86)` / `rgba(252,252,254,0.94)` | `rgba(34,34,40,0.86)` / `rgba(28,28,30,0.94)` | `:24`, `:26` / `:73`, `:75` |
 | `--border` / `--sep` | `rgba(60,60,67,0.16)` | `rgba(255,255,255,0.13)` / `rgba(255,255,255,0.1)` | `:34`, `:10` / `:83`, `:106` |
 | `--label2` | `rgba(60,60,67,0.6)` | `rgba(235,235,245,0.6)` | `:8`, `:57`, `:104` |
 
-Light accent is `#1f6df0`; dark accent is `#0a84ff`. The earlier `#3b82f6` dark value is gone
-from this sheet.
+Light accent is `#1f6df0` with `#ffffff` ink; dark accent is `#0a84ff` with `#0b0b0f` ink
+(5.39:1 WCAG AA contrast). The earlier `#3b82f6` dark value is gone from this sheet.
 
 ### Reference preset: modern-minimal
 
-`modern-minimal` is registry item 0 in `lib/appearance/presets/registry-data.json` and leads
-the "Refined" group (`lib/appearance/presets/registry.ts:50-53`). It is selectable, not
-default. Values as stored in the JSON:
+`modern-minimal` is registry item 0 in `lib/appearance/presets/registry-data.json`. It is
+selectable, not default. Values as stored in the JSON:
 
 | Token | Light | Dark |
 |---|---|---|
@@ -79,19 +77,18 @@ default. Values as stored in the JSON:
 | `--card` | `oklch(1.00 0 0)` | `oklch(0.27 0 0)` |
 | `--border` | `oklch(0.93 0.01 264.53)` | `oklch(0.37 0 0)` |
 
-`lib/appearance/presets/apply.ts` derives chrome tokens with `color-mix` so any colour
-format works, but that module is not imported by the Svelte tree. The live preset path is
-`frontend/svelte/src/lib/settings/theme-presets.ts`, which writes a `<style>` block into the
-document head from `buildThemePresetCss` and injects only these eleven variables:
-`--surface`, `--panel-solid`, `--panel`, `--window-bg`, `--window-head`, `--glass-card`,
-`--text`, `--muted`, `--border`, `--accent`, `--accent-text`. Everything else keeps its stock
-value.
+The legacy React preset applicator (`lib/appearance/presets/apply.ts`) has been removed.
+The live preset path is `frontend/svelte/src/lib/settings/theme-presets.ts`, which writes a
+`<style>` block into the document head from `buildThemePresetCss` and injects only these
+eleven variables: `--surface`, `--panel-solid`, `--panel`, `--window-bg`, `--window-head`,
+`--glass-card`, `--text`, `--muted`, `--border`, `--accent`, `--accent-text`. Everything
+else keeps its stock value.
 
 There are two preset catalogues in the repository and they are not the same list:
 
 | Catalogue | Entries | Grouping | Consumed by |
 |---|---|---|---|
-| `lib/appearance/presets/registry-data.json` | 36 | `lib/appearance/presets/registry.ts` groups; 7 hidden from a picker | `scripts/check-contrast.mjs`, `lib/appearance/**` types |
+| `lib/appearance/presets/registry-data.json` | 36 | upstream tweakcn palette data | `scripts/check-contrast.mjs`, `lib/resources/report.ts` |
 | `frontend/svelte/src/lib/settings/theme-preset-*.ts` | 29 | Refined 8, Bold 5, Warm 5, Artistic 4, Dark & Moody 7 | `ThemePresetGallery.svelte` in Settings |
 
 The gallery the user actually browses is the 29-entry Svelte catalogue. Quoting "36 presets"
@@ -166,9 +163,8 @@ App icons are not a CSS radius at all: `shell/app-icons.ts:148` builds an inline
 `data:` URI (`squircleIconDataUri`), so an app without a `.webp` asset still gets a
 squircle rather than a monogram box. There is no `22%` radius token in the shipped sheet.
 
-`--radius: 0.625rem` exists only in `app/globals.css:79`. It is not imported by the Svelte
-tree, so no Svelte surface derives from it. Per-shell shape differences live in
-`frontend/svelte/src/lib/shell/os-chrome.css` (676 lines) and the per-shell chrome components
+Per-shell shape differences live in
+`frontend/svelte/src/lib/shell/os-chrome.css` and the per-shell chrome components
 (macOS rounded windows, Windows crisper corners, Android circular Material shapes, Dashboard
 flat tiled panels, iOS and Android mobile sheets).
 
@@ -245,43 +241,32 @@ motion: 2 and not 3.
 
 Honest list. None of these are fixed here; this file only records them.
 
-1. **The contrast gate does not scan the shipped sheet.** `node scripts/check-contrast.mjs`
-   reads `app/globals.css` and all 36 entries in
-   `lib/appearance/presets/registry-data.json`, and prints
-   `scanned 36 presets × 2 modes + globals.css`. It never opens
-   `frontend/svelte/src/styles.css`, which is the stylesheet the Svelte cockpit actually
-   renders. A green run therefore proves the legacy sheet and the registry data, not the
-   tokens in §2. Closing this needs the gate extended to the Svelte sheet and the 29-entry
-   Svelte catalogue; until then, treat contrast on the shipped UI as inspected by evidence,
-   not by gate.
-2. **`app/globals.css` is dead weight.** 788 lines, no Svelte import, no route, no server
-   path. It survives because the contrast gate and two appearance modules still read it.
-   Either it becomes the single token source again or it should be retired with the gate
-   retargeted.
-3. **Two preset catalogues disagree.** 36 registry entries against 29 picker entries, with
-   different group membership and 7 entries hidden only in the React-era registry. The live
-   gallery is the 29-entry Svelte list.
-4. **Glass count exceeds R-10.** `backdrop-filter` appears in 27 files (161 occurrences,
+1. **Two preset catalogues differ in count.** 36 registry entries in
+   `lib/appearance/presets/registry-data.json` against 29 picker entries in
+   `frontend/svelte/src/lib/settings/theme-preset-*.ts`. The live gallery is the 29-entry
+   Svelte list; extending `check-contrast.mjs` to scan the 29 Svelte preset modules in
+   addition to `frontend/svelte/src/styles.css` and `registry-data.json` remains follow-up.
+2. **Glass count exceeds R-10.** `backdrop-filter` appears in 27 files (161 occurrences,
    including `-webkit-` vendor lines and explicit `backdrop-filter: none` resets) under
    `frontend/svelte/src/`; 26 of those occurrences are in `os-chrome.css` alone. R-10 caps
    glassmorphism at 1 to 2 simultaneous elements per screen. Most uses are transient or
    mutually exclusive shell tiers (dock, menu bar, lock screen, Control Center, context
    menus), and `:root[data-reduce-glass="true"]` disables all blur globally, but a
    per-screen simultaneous audit is still outstanding.
-5. **Serif is unused.** The preset registry declares `font-serif`; no Svelte chrome or app
+3. **Serif is unused.** The preset registry declares `font-serif`; no Svelte chrome or app
    surface consumes it. Either it becomes a real type role or the dead token should be
    dropped. Owner decision, recorded as `UNSET` in §3.
-6. **Preset elevation tokens are inert.** `shadow-*` values ship per preset in
-   `lib/appearance/presets/registry-data.json`, and neither `lib/appearance/presets/apply.ts`
-   nor `settings/theme-presets.ts` injects them. `--shadow-win` and `--shadow-pop` stay at
-   their stock values under every preset. Current behaviour is consistent (one elevation
-   language), but the registry data is misleading.
-7. **Radius has no token.** 700 literal `border-radius` declarations with five recurring
+4. **Preset elevation tokens are inert.** `shadow-*` values ship per preset in
+   `lib/appearance/presets/registry-data.json`, and `settings/theme-presets.ts` does not
+   inject them. `--shadow-win` and `--shadow-pop` stay at their stock values under every
+   preset. Current behaviour is consistent (one elevation language), but the registry data is
+   misleading.
+5. **Radius has no token.** 700 literal `border-radius` declarations with five recurring
    values and no `--radius` in the shipped sheet. Rhythm is convention in component styles,
    not a token.
-8. **Dashboard lacks a fixed rhythm token.** Its profile declares `density: "dense"`, but the
+6. **Dashboard lacks a fixed rhythm token.** Its profile declares `density: "dense"`, but the
    spacing base is `0.25rem` for every preset and no dashboard-specific spacing token exists.
-9. **Feature spacing tokens are undeclared.** `--feature-padding`, `--feature-gap` and
+7. **Feature spacing tokens are undeclared.** `--feature-padding`, `--feature-gap` and
    `--ui-control-padding` are read with inline fallbacks at two call sites, and
    `--feature-sidebar-width` has no consumer at all. There is no working feature-metric scale
    in the shipped sheet; `--ui-control-height: 2.5rem` (`styles.css:47`, 35 consumers) is the
@@ -290,6 +275,7 @@ Honest list. None of these are fixed here; this file only records them.
 Enforced quality bar that is real and not aspirational: `node scripts/check-contrast.mjs`
 fails the build on any WCAG AA (4.5:1) regression across 4 pairs (`text`, `muted text`,
 `primary button`, `destructive`) in all 36 registry presets × 2 modes plus
-`app/globals.css`, and it runs in `scripts/gates.sh` and the root `check` script. Current
-verified run: 36 presets × 2 modes + `globals.css` scanned, 0 failures light, 0 failures
-dark. See gap 1 for what that run does and does not cover.
+`frontend/svelte/src/styles.css` (light, system dark, and explicit `[data-theme="dark"]`),
+and it runs in `scripts/gates.sh` and the root `check` script. Current verified run: 36
+presets × 2 modes + `frontend/svelte/src/styles.css` scanned, 0 failures light, 0 failures
+dark.

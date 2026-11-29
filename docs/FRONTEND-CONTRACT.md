@@ -51,7 +51,7 @@ marker in that file as the authority and re-count before quoting a new number.
 | Lazy window loaders | 34 | `LOADERS` in `LazyWindowBody.svelte` |
 | Lazy modals | 5 (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`) | `LAZY_MODAL_KEYS` in `lazy-modals-meta.ts` |
 | Shell chromes | 5 (`macos`, `windows`, `dashboard`, `ios`, `android`) | `ChromeProfile` in `chrome-profile.ts` |
-| Settings sections | 10 | `SECTIONS` in `settings/SettingsApp.svelte` |
+| Settings sections | 11 | `SECTIONS` in `settings/settings-sections.ts` |
 
 ## Ownership: shell, feature, shared primitives
 
@@ -184,7 +184,7 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   Cancel restores focus to that target or the closed trigger, not an arbitrary matching icon.
   The Files manager's inline two-step confirm (`confirmDeleteName` in
   `files/FilesManager.svelte`) is the shipped pattern; do not replace it with
-  `window.confirm`. The `rawConfirmCalls` ratchet allows 24 and currently measures 0.
+  `window.confirm`. The `rawConfirmCalls` ratchet ceiling is 0 (strict zero-tolerance).
 - Forms have associated labels, field-specific errors, useful validation and predictable
   submit behaviour. Explain disabled or unavailable actions when the reason is not obvious.
 - Use plain, task-specific copy. No user-visible em dash. Empty and failure states offer a
@@ -255,15 +255,15 @@ The same contract applies to every family below; use the catalog for exact featu
 8. Ship through the canonical main and release path in root instructions. Preserve rollback
    and verify runtime health plus the actual user journey before claiming a deployed fix.
 
-### What `bun run check:features` actually enforces
+### What `bun run check:features` enforces
 
 `scripts/check-features.mjs` compares the real directories under `frontend/svelte/src/lib/`
 against `feature-contracts.ts` and fails on a missing contract or an orphan contract entry.
-It also measures three ratchets against `feature.boundaries.json` at the repository root:
-`rawConfirmCalls`, `rawLocalStorageSlices` and `minifiedProductionFiles`. Barrel presence,
-colocated tests and `AppFrame` usage are reported as zero without being computed, so a green
-run does not prove them. Verify those by inspection instead of assuming the gate covered
-them.
+It computes and gates all eight ratchets in `feature.boundaries.json`: `slicesMissingContract`,
+`orphanContractEntries`, `slicesWithoutBarrel` (cross-module deep imports bypassing barrels),
+`slicesWithoutTests` (feature modules without test coverage), `frameSlicesWithoutAppFrame`
+(shell reachability for `frame` surfaces), `rawConfirmCalls` (0 ceiling), `rawLocalStorageSlices`
+(2 ceiling), and `minifiedProductionFiles` (70 ceiling).
 
 ### Evidence row for each feature in a whole-product audit
 

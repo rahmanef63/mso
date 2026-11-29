@@ -27,7 +27,7 @@ describe("Codex Security component result gate", () => {
     for (const required of [
       "lib/infra",
       "lib/orchestration",
-      "frontend/slices/infrastructure",
+      "frontend/svelte/src",
       "lib/capabilities",
       "lib/contracts",
       "lib/workflow",
