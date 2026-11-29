@@ -1,5 +1,6 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
+import { autoLockPatch, isAutoLockMinutes, type AutoLockMinutes } from "./settings-autolock.ts";
 
 export { ApiError };
 export type { ShellBridge };
@@ -8,7 +9,7 @@ export type UpdateChannel = "stable" | "main";
 export type Quicklink = { id: string; title: string; url: string };
 export type PrefUpdates = { auto: boolean; channel: UpdateChannel };
 export type PrefShellSelection = { desktop?: string; mobile?: string; override?: string; iosStyle?: string };
-export type PrefTweaks = { theme?: ThemeMode; reducedMotion?: boolean; reduceGlass?: boolean; highContrast?: boolean; fontScale?: number; preset?: string | null; shell?: PrefShellSelection; wallpaper?: string; device?: "auto" | "desktop" | "phone"; [key: string]: unknown };
+export type PrefTweaks = { theme?: ThemeMode; reducedMotion?: boolean; reduceGlass?: boolean; highContrast?: boolean; fontScale?: number; preset?: string | null; shell?: PrefShellSelection; wallpaper?: string; device?: "auto" | "desktop" | "phone"; autoLockMinutes?: AutoLockMinutes; [key: string]: unknown };
 export type OsPrefs = { tweaks?: PrefTweaks; quicklinks?: Quicklink[]; updates?: PrefUpdates; updatedAt?: number };
 export type PrefsPatch = { tweaks?: PrefTweaks; quicklinks?: Quicklink[] };
 export type PrefsState =
@@ -41,7 +42,8 @@ function parseTweaks(raw: unknown, status: number, message: string): PrefTweaks 
   const clean = stripWallpaper(raw);
   if ((clean.theme !== undefined && !THEMES.has(clean.theme))
     || (clean.reducedMotion !== undefined && typeof clean.reducedMotion !== "boolean")
-    || (clean.reduceGlass !== undefined && typeof clean.reduceGlass !== "boolean")) throw new ApiError(message, status);
+    || (clean.reduceGlass !== undefined && typeof clean.reduceGlass !== "boolean")
+    || (clean.autoLockMinutes !== undefined && !isAutoLockMinutes(clean.autoLockMinutes))) throw new ApiError(message, status);
   return clean;
 }
 
@@ -148,6 +150,15 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
     removeQuicklink: (id: string) => current
       ? commit({ quicklinks: (current.quicklinks ?? []).filter((q) => q.id !== id) }, { ...current, quicklinks: (current.quicklinks ?? []).filter((q) => q.id !== id) }, "Quicklink removed.")
       : Promise.resolve(false),
+    setAutoLock(minutes: AutoLockMinutes) {
+      if (!current) return Promise.resolve(false);
+      const merged = stripWallpaper({ ...(current.tweaks ?? {}), ...autoLockPatch(minutes) });
+      return commit(
+        { tweaks: merged },
+        { ...current, tweaks: merged },
+        minutes === 0 ? "Auto-lock disabled." : `Auto-lock set to ${minutes} minute${minutes === 1 ? "" : "s"} of idle time.`,
+      );
+    },
     dispose() { disposed = true; gen++; active?.abort(); },
   };
 }

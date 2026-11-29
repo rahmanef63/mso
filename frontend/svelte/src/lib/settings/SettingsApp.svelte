@@ -15,6 +15,16 @@
   import AuditLogCard from "./AuditLogCard.svelte";
   import AiModelsSection from "./AiModelsSection.svelte";
   import McpSection from "./McpSection.svelte";
+  import A2ASection from "./A2ASection.svelte";
+  import AccountAvatarCard from "./AccountAvatarCard.svelte";
+  import AutoLockCard from "./AutoLockCard.svelte";
+  import {
+    filterSections,
+    sectionById,
+    SETTINGS_SECTIONS,
+    type SettingsSectionId,
+  } from "./settings-sections.ts";
+  import { parseAutoLockMinutes, type AutoLockMinutes } from "./settings-autolock.ts";
   import MemorySection from "./MemorySection.svelte";
   import SystemSection from "./SystemSection.svelte";
   import AboutSection from "./AboutSection.svelte";
@@ -36,31 +46,6 @@
   } from "../shell/shell-prefs-store.ts";
   import { isWallpaperId, WALLPAPERS, type WallpaperId } from "../shell/wallpaper-store.ts";
   import { getWinState, setWinState } from "../shell/window-feature-state.ts";
-
-  type SettingsSectionId =
-  | "appearance" | "models" | "mcp" | "memory" | "system"
-  | "quicklinks" | "account" | "updates" | "audit" | "about";
-
-  type SectionMeta = {
-    id: SettingsSectionId;
-    label: string;
-    subtitle: string;
-    icon: string;
-    tint: string;
-  };
-
-  const SECTIONS: readonly SectionMeta[] = [
-    { id: "appearance", label: "Appearance & Shell", subtitle: "OS shell, theme, wallpaper, accessibility", icon: "g-moon", tint: "#2563eb" },
-    { id: "quicklinks", label: "Quicklinks", subtitle: "Saved bookmarks and workspace shortcuts", icon: "g-share", tint: "#0e7490" },
-    { id: "models", label: "AI Models", subtitle: "Providers, BYOK keys, catalog, and connection tests", icon: "g-sliders", tint: "#db2777" },
-    { id: "mcp", label: "MCP Servers", subtitle: "Model Context Protocol servers, toolsets, and scopes", icon: "g-globe", tint: "#0f766e" },
-    { id: "memory", label: "Memory", subtitle: "Agent memory stores, retention, and retrieval", icon: "g-clock", tint: "#9333ea" },
-    { id: "system", label: "System & Storage", subtitle: "Cleanup, federation workers, update automation", icon: "g-disk", tint: "#b45309" },
-    { id: "account", label: "Account & Device", subtitle: "Role, onboarding, and pairing status", icon: "g-people", tint: "#7c3aed" },
-    { id: "updates", label: "Software Update", subtitle: "Version status and release channel", icon: "g-download", tint: "#047857" },
-    { id: "audit", label: "Audit Log", subtitle: "Recent host actions and security events", icon: "g-lock", tint: "#a16207" },
-    { id: "about", label: "About", subtitle: "Version, changelog, and build provenance", icon: "g-info", tint: "#475569" },
-  ];
 
   const THEME_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
     { value: "system", label: "System" },
@@ -123,16 +108,10 @@
   );
   let quicklinks = $derived<Quicklink[]>(view.kind === "ready" ? (view.prefs.quicklinks ?? []) : []);
 
-  let filteredSections = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return SECTIONS;
-    return SECTIONS.filter(
-      (s) => s.label.toLowerCase().includes(q) || s.subtitle.toLowerCase().includes(q),
-    );
-  });
+  let filteredSections = $derived(filterSections(query));
 
   let effectiveDesktopSection = $derived<SettingsSectionId>(activeSection ?? "appearance");
-  let activeMeta = $derived(SECTIONS.find((s) => s.id === (isMobileStack ? activeSection : effectiveDesktopSection)) ?? SECTIONS[0]);
+  let activeMeta = $derived(sectionById(isMobileStack ? activeSection : effectiveDesktopSection));
   let themeModeLabel = $derived(
     themeMode === "light" ? "Light" : themeMode === "dark" ? "Dark" : "System",
   );
@@ -160,9 +139,9 @@
     untrack(() => {
       if (!onMobileNavChange) return;
       if (mobile && section) {
-        const meta = SECTIONS.find((s) => s.id === section);
+        const meta = sectionById(section);
         onMobileNavChange({
-          title: meta?.label ?? "Settings",
+          title: meta.label,
           backLabel: "Settings",
           onBack: () => selectSection(null),
         });
@@ -252,6 +231,11 @@
     void savePatch({ [key]: checked });
   }
 
+  function handleAutoLockChange(minutes: AutoLockMinutes) {
+    if (!isOwner) return;
+    void controller?.setAutoLock(minutes);
+  }
+
   async function handleAddQuicklink(event: SubmitEvent) {
     event.preventDefault();
     formError = null;
@@ -287,7 +271,18 @@
 
 {#snippet sectionContent(section: SettingsSectionId)}
   {#if section === "account"}
-    <div class="detail-body"><AccountOnboardingCard {role} {deviceLabel} /></div>
+    <div class="detail-body">
+      <AccountOnboardingCard {role} {deviceLabel} />
+      <AccountAvatarCard {role} />
+      <AutoLockCard
+        {role}
+        minutes={parseAutoLockMinutes(tweaks.autoLockMinutes)}
+        saving={view.kind === "ready" && view.saving}
+        onChange={handleAutoLockChange}
+      />
+    </div>
+  {:else if section === "a2a"}
+    <div class="detail-body"><A2ASection {role} /></div>
   {:else if section === "updates"}
     <div class="detail-body"><SoftwareUpdateCard {role} /></div>
   {:else if section === "audit"}
@@ -645,7 +640,7 @@
         {/if}
       </header>
       <div class="dash-tabs" role="tablist" aria-label="Settings sections">
-        {#each SECTIONS as sec (sec.id)}
+        {#each SETTINGS_SECTIONS as sec (sec.id)}
           <button
             type="button"
             role="tab"
