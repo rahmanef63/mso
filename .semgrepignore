@@ -1,0 +1,10 @@
+# Generated build output. CI scans a fresh checkout, which has none of these;
+# a local checkout does, and semgrep times out on the bundled chunks.
+# Keeping this list here makes `bun run pr:security` match the CI scan set.
+node_modules/
+frontend/svelte/.svelte-kit/
+frontend/svelte/build/
+.next/
+rust-shell/target/
+dist/
+coverage/

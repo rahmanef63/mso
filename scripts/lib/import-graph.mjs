@@ -1,8 +1,13 @@
 import { readFileSync, statSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve as pathResolve } from "node:path";
 
-export const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mjs", ".js"];
+// `.svelte` is a first-class source kind: the Svelte 5 shell is the only UI runtime now, so a
+// cycle that runs through a component's `<script>` block is just as real as one through a `.ts`
+// module. Svelte also allows `import()` inside markup expressions, which is why the whole file
+// is scanned even though plain `import` statements only ever appear in `<script>`.
+export const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mjs", ".js", ".svelte"];
 const IMPORT_RE = /(?:^|[\s;])(?:(import\s+type\s+[^"']*?from\s+["']([^"']+)["'])|(export\s+type\s+[^"']*?from\s+["']([^"']+)["'])|(export\s*\*\s*from\s+["']([^"']+)["'])|(export\s*\{[^}]*\}\s*from\s+["']([^"']+)["'])|(import\s+[^"']*?from\s+["']([^"']+)["'])|(import\s*["']([^"']+)["']))/g;
+const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
 
 export function walkSource(root, dirs = ["frontend", "lib"], extensions = [".ts", ".tsx"]) {
   const out = [];
@@ -10,7 +15,7 @@ export function walkSource(root, dirs = ["frontend", "lib"], extensions = [".ts"
     let entries;
     try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const entry of entries) {
-      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      if (entry.name.startsWith(".") || entry.name === "node_modules" || entry.name === "build" || entry.name === ".svelte-kit") continue;
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (extensions.some((ext) => full.endsWith(ext))) out.push(full);
@@ -28,20 +33,38 @@ function tryResolve(base, extensions) {
   return null;
 }
 
+// `$lib/` is SvelteKit's alias for `frontend/svelte/src/lib`. Resolving it is what lets a
+// component's imports join the same graph as the `.ts` modules it depends on.
 export function resolveImport(root, from, spec, extensions = SOURCE_EXTENSIONS) {
+  if (spec.startsWith("$lib/")) return tryResolve(join(root, "frontend/svelte/src/lib", spec.slice(5)), extensions);
   if (spec.startsWith("@/features/")) return tryResolve(join(root, "frontend/slices", spec.slice(11)), extensions);
-  if (spec.startsWith("@/")) return tryResolve(join(root, spec.slice(2)), extensions);
+  if (spec.startsWith("@/")) {
+    const svelteKit = tryResolve(join(root, "frontend/svelte/src", spec.slice(2)), extensions);
+    return svelteKit ?? tryResolve(join(root, spec.slice(2)), extensions);
+  }
   if (spec.startsWith(".")) return tryResolve(pathResolve(dirname(from), spec), extensions);
   return null;
 }
 
-export function importsFromSource(source) {
+export function scriptBlocks(source) {
+  return [...source.matchAll(SCRIPT_RE)].map((match) => match[1]).join("\n");
+}
+
+export function importsFromSource(source, file = "") {
+  // A component's executable imports live in its script block. Scanning the markup too keeps
+  // dynamic `import()` calls in expressions visible, at the cost of a few extra edges.
+  const body = file.endsWith(".svelte") ? scriptBlocks(source) : source;
   const rows = [];
-  for (const match of source.matchAll(IMPORT_RE)) {
+  for (const match of body.matchAll(IMPORT_RE)) {
     const spec = match[2] ?? match[4] ?? match[6] ?? match[8] ?? match[10] ?? match[12];
     if (!spec) continue;
     const kind = match[1] || match[3] || match[5] || match[7] ? "type" : "value";
     rows.push({ spec, kind });
+  }
+  if (file.endsWith(".svelte")) {
+    for (const match of source.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) {
+      if (!rows.some((row) => row.spec === match[1])) rows.push({ spec: match[1], kind: "value" });
+    }
   }
   return rows;
 }
@@ -54,14 +77,16 @@ export function isPureBarrel(source) {
 
 export function buildImportGraph(root, options = {}) {
   const dirs = options.dirs ?? ["frontend", "lib"];
-  const extensions = options.extensions ?? [".ts", ".tsx"];
+  const extensions = options.extensions ?? [".ts", ".tsx", ".svelte"];
   const files = walkSource(root, dirs, extensions);
   const graph = new Map(), barrel = new Map(), imports = [];
   for (const file of files) {
     const source = readFileSync(file, "utf8");
-    barrel.set(file, isPureBarrel(source));
+    // A component always renders markup, so it can never be a pure re-export barrel: a cycle
+    // through it is a real value cycle even when its script block only imports.
+    barrel.set(file, file.endsWith(".svelte") ? false : isPureBarrel(source));
     const edges = new Map();
-    for (const row of importsFromSource(source)) {
+    for (const row of importsFromSource(source, file)) {
       const target = resolveImport(root, file, row.spec, extensions);
       imports.push({ from: file, to: target, spec: row.spec, kind: row.kind });
       if (!target || target === file) continue;

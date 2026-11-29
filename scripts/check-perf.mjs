@@ -67,7 +67,7 @@ try {
       if (Number.isFinite(targets.tbtMs) && Number.isFinite(run.tbtMs) && run.tbtMs > targets.tbtMs) misses.push(`tbt ${run.tbtMs}ms > ${targets.tbtMs}ms`);
       if (Number.isFinite(targets.lcpMs) && Number.isFinite(run.lcpMs) && run.lcpMs > targets.lcpMs) misses.push(`lcp ${run.lcpMs}ms > ${targets.lcpMs}ms`);
       // Reported, never enforced: the target is the post-migration goal in
-      // docs/MSO-MIGRATION.md §3, and holding today's Next build to it would just
+      // docs/archive/MSO-MIGRATION.md §3, and holding today's Next build to it would just
       // make the gate permanently red and therefore ignored.
       if (misses.length) console.log(`perf ${run.label}: above target — ${misses.join(", ")} (advisory)`);
     }

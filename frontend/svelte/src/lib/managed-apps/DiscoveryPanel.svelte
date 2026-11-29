@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { AuxState } from "./appdeck-overview";
-  import type { DiscoverySnapshot } from "./appdeck-schema";
+  import type { DiscoverySnapshot, TunnelSnapshot } from "./appdeck-schema";
+  import { runProbe } from "./appdeck-api";
+  import { buildProbeRequest, initialProbeDraft, type ProbeResult } from "./appdeck-probe";
   import { fmtStamp } from "./appdeck-view";
 
   let {
@@ -10,12 +12,45 @@
     ontunnels,
   }: {
     discovery: AuxState<DiscoverySnapshot>;
-    tunnels: AuxState<import("./appdeck-schema").TunnelSnapshot>;
+    tunnels: AuxState<TunnelSnapshot>;
     ondiscover: () => void;
     ontunnels: () => void;
   } = $props();
 
   let found = $derived(discovery.kind === "ready" ? discovery.data.apps : []);
+
+  // Remote probe: owner-only POST, rate limited upstream, so it stays behind an
+  // explicit button instead of running with the local scan.
+  let draft = $state(initialProbeDraft());
+  let probe = $state.raw<ProbeResult | null>(null);
+  let probing = $state(false);
+  let probeError = $state<string | null>(null);
+  let abort: AbortController | undefined;
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (probing) return;
+    const built = buildProbeRequest(draft);
+    if (!built.ok) {
+      probeError = built.error;
+      probe = null;
+      return;
+    }
+    abort?.abort();
+    const controller = new AbortController();
+    abort = controller;
+    probing = true;
+    probeError = null;
+    try {
+      probe = await runProbe(built.request, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      probe = null;
+      probeError = error instanceof Error ? error.message : "The remote probe failed.";
+    } finally {
+      if (!controller.signal.aborted) probing = false;
+    }
+  }
 </script>
 
 <section class="discovery" aria-labelledby="discovery-heading">
@@ -76,12 +111,107 @@
       {/each}
     </ul>
   {/if}
+
+  <form class="probe" onsubmit={submit} aria-labelledby="probe-heading">
+    <h4 id="probe-heading">Probe a remote host</h4>
+    <p class="hint">
+      Checks whether a runtime answers before you save it: reachability, cookie isolation, iframe framing,
+      and, for SSH, that the key and login work.
+    </p>
+    <fieldset class="modes">
+      <legend>Target</legend>
+      <label>
+        <input type="radio" value="ssh-tunnel" bind:group={draft.mode} />
+        SSH tunnel
+      </label>
+      <label>
+        <input type="radio" value="https-url" bind:group={draft.mode} />
+        Public HTTPS
+      </label>
+    </fieldset>
+
+    {#if draft.mode === "https-url"}
+      <label class="field">
+        <span>HTTPS URL</span>
+        <input type="url" bind:value={draft.url} placeholder="https://n8n.example.com" />
+      </label>
+    {:else}
+      <div class="grid">
+        <label class="field">
+          <span>SSH user</span>
+          <input type="text" bind:value={draft.sshUser} placeholder="ubuntu" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>SSH host</span>
+          <input type="text" bind:value={draft.sshHost} placeholder="192.168.1.50" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>SSH port</span>
+          <input type="number" min="1" max="65535" bind:value={draft.sshPort} />
+        </label>
+        <label class="field">
+          <span>Remote port</span>
+          <input type="number" min="1" max="65535" bind:value={draft.remotePort} placeholder="5678" />
+        </label>
+        <label class="field">
+          <span>Local port</span>
+          <input type="number" min="1024" max="65535" bind:value={draft.localPort} />
+        </label>
+        <label class="field">
+          <span>Identity file (optional)</span>
+          <input type="text" bind:value={draft.identityFile} placeholder="~/.ssh/id_ed25519" autocomplete="off" />
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" bind:checked={draft.testSsh} />
+        Test the SSH login too, not just the settings
+      </label>
+    {/if}
+
+    <div class="actions">
+      <button class="primary" type="submit" disabled={probing}>
+        {probing ? "Probing..." : "Run probe"}
+      </button>
+    </div>
+
+    {#if probeError}
+      <p class="feedback error" role="alert">{probeError}</p>
+    {:else if probe}
+      <div class="result" role="status">
+        <p class="found-head">
+          <span class="pill" data-on={probe.ok ? "yes" : "no"}>{probe.ok ? "ready" : "needs attention"}</span>
+          <span>{probe.summary}</span>
+        </p>
+        <ul class="checks">
+          {#each probe.checks as check (check.label)}
+            <li data-status={check.status}>
+              <span class="pill" data-on={check.status === "ok" ? "yes" : "no"}>{check.status}</span>
+              <div>
+                <strong>{check.label}</strong>
+                <p>{check.detail}</p>
+              </div>
+            </li>
+          {/each}
+        </ul>
+        {#if probe.recommendation?.tunnelCommand}
+          <p class="found-meta"><code>{probe.recommendation.tunnelCommand}</code></p>
+        {/if}
+        {#if probe.recommendation?.suggestedUrl}
+          <p class="found-meta">
+            Suggested address: <code>{probe.recommendation.suggestedUrl}</code>
+            {#if probe.recommendation.embedMode === "remote"}(open in its own tab, do not embed){/if}
+          </p>
+        {/if}
+      </div>
+    {/if}
+  </form>
 </section>
 
 <style>
   .discovery { display: grid; gap: 0.5rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   h3 { margin: 0; font-size: 16px; color: var(--text); }
+  h4 { margin: 0; font-size: 0.9375rem; color: var(--text); }
   .actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   button {
     min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem;
@@ -89,14 +219,18 @@
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
   button.ghost { background: transparent; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .hint { margin: 0; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
   .muted { display: block; font-size: 0.75rem; color: var(--muted); }
-  .found, .tunnels { list-style: none; display: grid; gap: 0.5rem; margin: 0.25rem 0 0; padding: 0; }
-  .found li, .tunnels li {
+  .found, .tunnels, .checks { list-style: none; display: grid; gap: 0.5rem; margin: 0.25rem 0 0; padding: 0; }
+  .found li, .tunnels li, .checks li {
     display: grid; gap: 0.125rem; min-width: 0; padding: 0.5rem;
     border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
   }
   .tunnels li { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; font-size: 0.8125rem; }
+  .checks li { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.5rem; }
+  .checks strong { font-size: 0.8125rem; color: var(--text); }
+  .checks p { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .found-head { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .found-desc, .found-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .pill {
@@ -105,4 +239,13 @@
   }
   .pill[data-on="yes"] { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
   .pill[data-on="no"] { color: var(--muted); }
+  .probe { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+  .modes { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
+  .modes legend { padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text); }
+  .modes label, .check { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text); }
+  .grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .field { display: grid; gap: 0.25rem; min-width: 0; }
+  .field span { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+  .field input { min-width: 0; min-height: var(--ui-control-height); }
+  .result { display: grid; gap: 0.375rem; }
 </style>

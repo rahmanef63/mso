@@ -4,7 +4,7 @@
 //
 // Why attribution at all: "TBT is 146 ms" is a symptom. Without naming the chunk that
 // owns the time, the only available fix is "rewrite everything", which is what
-// docs/MSO-MIGRATION.md exists to avoid.
+// docs/archive/MSO-MIGRATION.md exists to avoid.
 
 const CANDIDATE_NAMES = new Set(["FunctionCall", "EvaluateScript", "v8.compile"]);
 const ANCESTOR_NAMES = new Set(["ParseScriptOnBackground", "v8.run", "EvaluateScript", "FunctionCall", "v8.compile"]);

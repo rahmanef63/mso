@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { FsList } from "@/lib/os-api/types";
+import type { FsList } from "@/lib/contracts/os-api";
 import { HostError } from "./host-error";
 import { homeDir, isUnderRoot, readRootList, isCredentialPath, resolveReadable, resolveRoots } from "./paths";
 import { projectAliasTarget } from "./project-aliases";

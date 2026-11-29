@@ -7,7 +7,7 @@ import type {
   ServiceLogs,
   ServiceScope,
   SystemService,
-} from "@/lib/os-api/types";
+} from "@/lib/contracts/os-api";
 import { userBusEnv } from "@/lib/managed-apps/user-bus";
 import { errorMessage } from "./error-message";
 import { childEnv } from "./child-env";

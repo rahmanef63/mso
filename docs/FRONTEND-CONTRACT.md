@@ -1,127 +1,216 @@
 # MSO frontend implementation contract
 
 > Current reference for every agent and contributor changing a visible MSO surface.
-> Applies to `frontend/`, `app/`, shared UI, and native HTML/CSS/JS surfaces in `lib/`.
-> This is a required implementation/review contract, not a claim that every existing
-> feature already meets every rule. Record adoption and evidence per changed feature.
+> Applies to `frontend/svelte/` (Svelte 5 + Vite static UI), shared tokens in
+> `frontend/svelte/src/styles.css`, and any native DOM surface under `lib/`.
+> This is a required implementation and review contract, not a claim that every
+> existing feature already meets every rule. Record adoption and evidence per
+> changed feature.
+
+The React/Next.js frontend (`frontend/slices/*`, `components/ui/*`, `ShellManifest`,
+`<AppFrame>`, `app/globals.css`) no longer exists in this repository. `frontend/slices`
+and `components/ui` are absent from `main`; do not write new code against them and do
+not cite them in an implementation plan. Anything still referencing them is stale.
 
 ## Read before changing a feature
 
 1. Read root `AGENTS.md` and `CLAUDE.md` for source, host, permissions and release rules.
 2. Read [`DESIGN.md`](../DESIGN.md) for the established product direction and semantic tokens.
-3. Read this contract and [`UI-UX-FOUNDATION.md`](./UI-UX-FOUNDATION.md) for shared layout/state.
-4. Read [`Svelte 5 shell registry`](../frontend/svelte/src/lib/shell/shell-registry.ts) and the
-   affected shell's local `design.md`; preserve all five shell identities.
-5. Read the feature's own contract and find a working sibling implementation.
-   [`SLICE-CATALOG.md`](./SLICE-CATALOG.md) is the feature inventory SSOT.
+3. Read this contract and [`UI-UX-FOUNDATION.md`](./UI-UX-FOUNDATION.md) for shared layout and state.
+4. Read the shell registry at
+   [`frontend/svelte/src/lib/shell/shell-registry.ts`](../frontend/svelte/src/lib/shell/shell-registry.ts),
+   the per-shell presentation profiles in
+   [`shell-design.ts`](../frontend/svelte/src/lib/shell/shell-design.ts), and
+   [`os-chrome.css`](../frontend/svelte/src/lib/shell/os-chrome.css). Preserve all five
+   shell identities.
+5. Read the feature's own module under `frontend/svelte/src/lib/<module>/` and find a
+   working sibling implementation. [`SLICE-CATALOG.md`](./SLICE-CATALOG.md) is the
+   feature inventory SSOT.
 6. Follow [`ARCHITECTURE.md`](./ARCHITECTURE.md); run its ratchet before adding a seam.
-7. Declare every Svelte 5 module under `frontend/svelte/src/lib/` in `frontend/svelte/src/lib/feature-contracts.ts` and
-   pass `bun run check:features` (`feature.boundaries.json` ratchets: no new `window.confirm/alert/prompt`,
-   no new direct `localStorage` modules, and no new >400-char single-line minified files).
-   For independently deployed features, see [`MODULAR-FEATURES.md`](./MODULAR-FEATURES.md).
+7. Declare every directory under `frontend/svelte/src/lib/` in
+   [`feature-contracts.ts`](../frontend/svelte/src/lib/feature-contracts.ts) and pass
+   `bun run check:features`. For independently deployed features, see
+   [`MODULAR-FEATURES.md`](./MODULAR-FEATURES.md).
 
 For a whole-product request, inventory every registered feature before narrowing changes.
 Mark each item as fixed, verified unchanged, configuration-blocked, or not yet verified.
 A shared primitive improvement does not prove all consumer journeys were exercised.
 
-## Ownership: shell, feature, UI kit
+## Measured surface (verify before quoting)
+
+Counts below were read from the tree at the time of writing. `scripts/check-docs.mjs`
+re-derives the module count and fails when `docs/SLICE-CATALOG.md` drifts, so treat the
+marker in that file as the authority and re-count before quoting a new number.
+
+| Surface | Count | Source |
+|---|---|---|
+| Feature modules under `frontend/svelte/src/lib/` | 23 directories | `readdirSync` in `scripts/check-docs.mjs` |
+| Declared feature contracts | 23 (`frame` 18, `support` 2, `iframe` 2, `shell` 1) | `feature-contracts.ts` `surfaceKind` |
+| Registered app IDs | 34 | `APP_SLUGS` in `shell-registry.ts` |
+| Dock entries | 34 | `DOCK_APPS` in `shell-registry.ts` |
+| Lazy window loaders | 34 | `LOADERS` in `LazyWindowBody.svelte` |
+| Lazy modals | 5 (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`) | `LAZY_MODAL_KEYS` in `lazy-modals-meta.ts` |
+| Shell chromes | 5 (`macos`, `windows`, `dashboard`, `ios`, `android`) | `ChromeProfile` in `chrome-profile.ts` |
+| Settings sections | 11 | `SECTIONS` in `settings/settings-sections.ts` |
+
+## Ownership: shell, feature, shared primitives
 
 | Layer | Owns | Required seam |
 |---|---|---|
-| Shell | Platform chrome, work area, typography, native navigation, default metrics | `ShellManifest.layout`, active design profile and `LayoutBoundary` |
-| Feature | Content hierarchy, local override, loading/data/error states, feature actions | `AppFrame`, optional `layout` and `padded`, container-driven navigation |
-| UI kit | Control geometry, semantic colour, focus, disabled/busy states, dialogs | Existing shared components and inherited metrics |
+| Shell | Platform chrome, work area, typography, window geometry, dock and navigation | `SHELL_DESIGN_PROFILES` entry keyed by `ChromeProfile`, `os-chrome.css`, `WindowFrame.svelte` |
+| Feature | Content hierarchy, local override, loading/data/error state, feature actions | A component under `frontend/svelte/src/lib/<module>/` loaded through `LazyWindowBody` `LOADERS` |
+| Shared primitives | Control geometry, semantic colour, focus, disabled/busy states, dialogs | `frontend/svelte/src/lib/shell/*.svelte` and the `:root` token sheet in `styles.css` |
+
+There is no separate UI-kit package. The 35 Svelte components under
+`frontend/svelte/src/lib/shell/` (window frame, sheets, segmented controls, switches,
+sliders, context menu, palette, notifications, lock screen, per-shell chrome) plus the
+token sheet in `frontend/svelte/src/styles.css` are the shared layer. A new feature
+reuses those; it does not spawn a second component library.
 
 Do not fork API calls, validation, permission logic or durable state by operating system.
-Mobile shells own feature navigation: one shell header, centered title and the established
-back/AI actions. Do not add a second competing mobile feature header.
-Use `ResponsiveDialog`/`FormDrawer` for native shell presentation unless a documented feature
-need requires an override. Portals must inherit the active layout and theme boundary.
-Native DOM surfaces use their existing shared DOM components and the reviewed token bridge;
-do not import React frontend components into server infrastructure.
+Mobile shells own feature navigation: one shell header, centered title, and the
+established back/AI actions. Do not add a second competing mobile feature header.
+Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
+`SHELL_DESIGN_PROFILES` rather than each component re-deciding.
 
 ## Layout, padding and responsiveness
 
-- Inherit `--feature-padding`, `--feature-gap`, `--feature-sidebar-width`,
-  `--ui-control-height` and `--ui-control-padding`. Put reusable defaults at the shell or
-  UI-kit layer, feature-specific exceptions on `AppFrame.layout`, not in every consumer.
-- Sidebar width belongs to the active shell. Compose `<AppSidebar>` (rail, sheet on narrow
-  containers) and choose a ratio (`width="narrow"`) when the content is short; do not pass a
-  literal `w-*` width. Native DOM sidebars (for example the Integrations manager) receive the
-  same token through their reviewed bridge instead of re-deriving a width.
-- Use semantic spacing/type/colour tokens. New literal values need a feature-specific reason;
-  do not add another global scale or scatter OS checks through feature components.
-- Opt into page spacing with `padded`; editors, terminal and canvases can remain edge-to-edge.
-- Adapt to the **feature container**, including a narrow desktop window. Viewport width alone
-  cannot decide whether a feature sidebar is inline or a drawer.
-- Constrain flex/grid children with `min-width:0` and `min-height:0` where necessary. Assign
-  one intentional scroll owner per region; avoid clipped controls and accidental nested scroll.
+- Inherit the semantic tokens from `frontend/svelte/src/styles.css` and shell overrides in
+  `os-chrome.css`. `--ui-control-height` is declared once at `styles.css:47` (`2.5rem`)
+  and 34 usages across 32 Svelte files consume it; it is the control-geometry source.
+- `--feature-padding`, `--feature-gap`, `--ui-control-padding` and
+  `--feature-sidebar-width` are **not** declared in the token sheet. They are read with
+  inline fallbacks at the two call sites that use them
+  (`WindowFrame.svelte:1082`, `runtime-apps/T3Workspace.svelte:66-77`), and
+  `--feature-sidebar-width` currently has zero consumers. Do not build a new layout on a
+  token that has no declared value: either declare it in the shell layer or use the
+  existing spacing scale. Feature-specific spacing belongs in the feature's own CSS, not
+  in every consumer.
+- Sidebar and rail widths belong to the shell. Compose the shell chrome component; do not
+  restate a shell width inside a feature.
+- Use semantic spacing, type and colour tokens. New literal values need a
+  feature-specific reason; do not add another global scale, and do not scatter OS checks
+  through feature components.
+- Edge-to-edge features (terminal, editors, canvases) are declared in `EDGE_APPS`
+  (`shell-design.ts:38`). Everything else renders inside the padded window body.
+- Adapt to the **feature container**, including a narrow desktop window. `MOBILE_VIEWPORT_MAX_PX`
+  (`chrome-profile.ts:11`, `640`) decides the shell surface, not the feature layout.
+  Viewport width alone cannot decide whether a feature sidebar is inline or a drawer.
+- Constrain flex and grid children with `min-width:0` and `min-height:0` where necessary.
+  Assign one intentional scroll owner per region; avoid clipped controls and accidental
+  nested scroll.
 - Long names, URLs, translated copy and real empty data must wrap or truncate with a way to
   recover the full value. Essential actions cannot disappear offscreen.
-- Respect mobile safe areas, portrait/landscape, software keyboard, touch and larger text.
-  A canvas may scroll internally; the whole document must not acquire accidental overflow.
-- Fine-pointer dense desktop controls may follow shell metrics; touch targets must be at least
-  44 CSS px. Do not shrink tap targets merely to preserve a desktop row on a phone.
-- Preserve intended window/widget geometry separately from constrained rendered geometry.
-  Resizing the viewport must not permanently overwrite the user's preferred position/size.
+- Respect mobile safe areas, portrait and landscape, software keyboard, touch and larger
+  text. A canvas may scroll internally; the whole document must not acquire accidental
+  overflow.
+- Touch targets must be at least 44 CSS px. `IosHomeScreen.svelte` and `AndroidShell.svelte`
+  already carry 44 and 48 px floors in their mobile action rows; do not shrink a tap target
+  to preserve a desktop row on a phone.
+- Preserve intended window geometry (`preferredRect` intent) separately from constrained
+  rendered geometry. `window-store.ts` keeps `x/y/w/h` plus `prevRect` through
+  snap and maximize; resizing the viewport must not permanently overwrite the user's
+  position or size.
 
 ## State and asynchronous work
 
-- Name the owner and lifetime of state: local interaction, exact window, URL, persisted user
-  preference, durable feature record or server response. Do not conflate these identities.
-- Use `useFeatureState(winId, key, initial)` when ephemeral state must survive shell remounts.
-  Forward the same window ID through desktop, Dashboard, iOS and Android. Closing the window
-  clears that state; browser reload does not imply unsaved drafts are durable.
-- Use the existing feature store/API for durable data. Never persist secrets in localStorage,
-  duplicate a second store, or store sensitive data merely to preserve a visual state.
-  Unsubmitted credential form drafts may use the existing exact-window memory store as
-  operational input. Clear them on save, discard, confirmed navigation and window close,
-  and clear sensitive drafts on sign-out or loss of Owner privilege. They must never
-  enter saved layouts, inspector payloads, URLs, logs or preference synchronization.
-- Drafts need explicit save/discard behaviour and an unsaved-change guard at the relevant
-  close, route, record and reload boundaries. State from one window/owner cannot bleed into another.
-- Abort superseded requests and unmounted effects, or ignore results with a sequence/identity
-  guard. Changing selected owner/provider/project must not display a late result for the old one.
-- Prevent duplicate writes, show pending feedback, handle rejection and restore retry controls.
-  Optimistic updates need a defined rollback. A completed request must update the canonical state.
+- Name the owner and lifetime of state: local interaction, exact window, URL, persisted
+  user preference, durable feature record, or server response. Do not conflate these
+  identities.
+- Use the exact-window ephemeral store in
+  [`window-feature-state.ts`](../frontend/svelte/src/lib/shell/window-feature-state.ts) when
+  state must survive shell remounts:
+  `getWinState(winId, key, fallback)` and `setWinState(winId, key, value)`. The map is keyed
+  by window ID, so desktop, Dashboard, iOS and Android mounts read the same bucket, and
+  `clearWinState` prunes it on window close. Closing the window clears the state; a
+  browser reload does not imply unsaved drafts are durable.
+  Current adopters are `editor/CodeEditorApp.svelte` (`editor.draft`),
+  `files/FilesManager.svelte` and `files/files-mount.ts` (`files.draft`), and
+  `settings/SettingsApp.svelte` (`settings.section`). Most feature state is still local
+  `$state`; this contract does not claim a whole-product migration.
+- Use Svelte 5 runes for reactivity: `$state` for mutable local state, `$derived` and
+  `$derived.by` for computed values, `$effect` for DOM and lifecycle synchronisation,
+  `$props` for inputs. Do not reintroduce stores, subscriptions or manual dirty flags for
+  what a rune expresses.
+- Use the existing feature API module for durable data (`*-api.ts` inside the module). Do
+  not persist secrets in `localStorage`, duplicate a second store, or store sensitive data
+  merely to preserve a visual state. Unsubmitted credential form drafts may use the
+  exact-window memory store as operational input. Clear them on save, discard, confirmed
+  navigation and window close, and clear sensitive drafts on sign-out or loss of Owner
+  privilege. They must never enter saved layouts, inspector payloads, URLs, logs or
+  preference synchronisation.
+- Persisted preferences go through a dedicated store module, not a raw key. The shell
+  preference store owns `sv:shell` (`shell-prefs-store.ts:35`) with validation, legacy-shape
+  recovery and a guarded accessor; appearance preferences use `mso.shell.accent`,
+  `mso.shell.boldText` and `mso.shell.textSize` through the try/catch helpers in
+  `WorkspaceRoot.svelte`. The ratchet `rawLocalStorageSlices` currently allows 12 and
+  measures 1; do not raise it.
+- Layout persistence uses `serializeLayout` / `hydrateLayout` (version 1 in
+  `window-store.ts:334-338`). Invalid geometry, duplicate IDs and unsafe keys
+  (`__proto__`, `constructor`, `prototype`) are discarded per entry. Storage quota and
+  private-mode failures are nonfatal.
+- Drafts need explicit save and discard behaviour plus an unsaved-change guard at the
+  relevant close, route, record and reload boundaries. State from one window or owner
+  cannot bleed into another.
+- Abort superseded requests and unmounted effects, or ignore results with a
+  sequence/identity guard. Changing selected owner, provider or project must not display a
+  late result for the old one. `AbortController` plus an aborted-signal check before
+  assignment is the established pattern (`runtime-apps/T3Workspace.svelte`, n8n, Integrations).
+- Prevent duplicate writes, show pending feedback, handle rejection and restore retry
+  controls. Optimistic updates need a defined rollback. A completed request must update the
+  canonical state.
 - Distinguish initial loading, empty data, no filter matches, error, unavailable service and
   permission denied. A timeout or iframe load event alone is not successful readiness.
-- URL/deep-link restoration must wait for asynchronous feature/connected-app registration.
-  Keep the existing History API routing contract; do not force full shell remounts for focus.
-- Persist through the repository's validated schema and flush lifecycle. Malformed cache,
-  storage failure and legacy state must degrade without breaking the feature.
+- URL and deep-link restoration must wait for asynchronous feature registration. Keep the
+  existing History API contract in `stateToUrl` / `urlToApp`; do not force full shell
+  remounts for focus.
 
 ## Actions, menus, forms and copy
 
 - Every visible interactive control must perform its stated action. No placeholder buttons,
-  fabricated measurements, false success, invented security claims or demo data presented as live.
+  fabricated measurements, false success, invented security claims, or demo data presented
+  as live.
 - Use icons for familiar repeated utilities such as reveal, copy, delete and overflow. Give
-  icon-only controls a precise accessible name and tooltip. Decorative SVGs are hidden from AT.
-- Keep text for primary/unfamiliar actions and for dropdown items; leading icons aid scanning.
-  Dropdown triggers expose open/closed state. Preserve keyboard opening, Escape, outside close
-  and focus return. Do not claim ARIA menu semantics without implementing its keyboard model.
-- Reveal/copy secrets only after a human action. Keep Copy masked, provide feedback and discard
-  temporary values on hide, timeout or failure. Never put secret values in labels, logs or URLs.
+  icon-only controls a precise accessible name and tooltip. Decorative SVGs are hidden from
+  AT.
+- Keep text for primary and unfamiliar actions and for dropdown items; leading icons aid
+  scanning. Dropdown triggers expose open and closed state. Preserve keyboard opening,
+  Escape, outside close and focus return. Do not claim ARIA menu semantics without
+  implementing its keyboard model.
+- Reveal and copy secrets only after a human action. Keep Copy masked, provide feedback and
+  discard temporary values on hide, timeout or failure. Never put secret values in labels,
+  logs or URLs.
 - Destructive actions keep the established confirmation, exact target and permission check.
   Cancel restores focus to that target or the closed trigger, not an arbitrary matching icon.
-- Forms have associated labels, field-specific errors, useful validation and predictable submit
-  behaviour. Explain disabled/unavailable actions when the reason is not obvious.
-- Use plain, task-specific copy. No user-visible em dash. Empty and failure states offer a real
-  recovery action where the feature can provide one.
-- UI filtering is not authorization. Preserve server role checks and fail-closed permissions.
-  Do not weaken iframe, origin, filesystem or service policy to make a preview appear successful.
+  The Files manager's inline two-step confirm (`confirmDeleteName` in
+  `files/FilesManager.svelte`) is the shipped pattern; do not replace it with
+  `window.confirm`. The `rawConfirmCalls` ratchet ceiling is 0 (strict zero-tolerance).
+- Forms have associated labels, field-specific errors, useful validation and predictable
+  submit behaviour. Explain disabled or unavailable actions when the reason is not obvious.
+- Use plain, task-specific copy. No user-visible em dash. Empty and failure states offer a
+  real recovery action where the feature can provide one.
+- UI filtering is not authorization. Preserve server role checks and fail-closed
+  permissions. `visibleDockApps(role)` hides Owner-only dock entries, but hiding is a
+  convenience, not the control: the API route still enforces the role. Do not weaken
+  iframe, origin, filesystem or service policy to make a preview appear successful.
 
 ## Accessibility, theme and motion
 
-- Both shipped themes use semantic colours and WCAG AA text contrast. Run the contrast gate;
-  also inspect the rendered composition, since token checks alone cannot prove every overlap.
-- Support keyboard-only navigation, visible focus, meaningful headings/landmarks and labels.
-  Dialog/drawer focus is contained while open; background regions are inert where appropriate.
+- Both shipped themes use semantic colours and WCAG AA text contrast. Run
+  `node scripts/check-contrast.mjs`, and also inspect the rendered composition, since token
+  checks alone cannot prove every overlap.
+- Support keyboard-only navigation, visible focus, meaningful headings and landmarks, and
+  labels. Dialog and drawer focus is contained while open; background regions are inert where
+  appropriate.
 - Use the correct native element before adding ARIA. Announce asynchronous status without
   repeatedly stealing focus. Status must not depend only on colour or an unlabeled icon.
-- Respect reduced motion, touch input and larger text. Avoid motion that changes the effective
-  layout measurement or prevents access to a control during an animation.
-- Loading/skeleton states preserve meaningful hierarchy without masquerading as real data.
+- Respect reduced motion, touch input and larger text. Accessibility switches are real DOM
+  attributes on `:root`: `data-reduce-glass`, `data-high-contrast`, `data-reduced-motion`,
+  `data-bold-text`, plus the `prefers-color-scheme` and `prefers-reduced-motion` media
+  queries in `styles.css`. Avoid motion that changes the effective layout measurement or
+  blocks access to a control during an animation.
+- Loading and skeleton states preserve meaningful hierarchy without masquerading as real
+  data.
 
 ## Feature-specific acceptance
 
@@ -140,31 +229,47 @@ The same contract applies to every family below; use the catalog for exact featu
 ## Verification and definition of done
 
 1. Reproduce the original problem; preserve the first error or screenshot and identify the real
-   repository/runtime. Choose the smallest authoritative reversible fix.
-2. Add behaviour tests for state or interaction regressions. Do not add tests that only mirror
-   cosmetic markup. Wire important journeys into existing mandatory gates.
-3. Inspect the actual frontend using synthetic fixtures for sensitive writes. Follow the operator's
-   chosen design/browser tools. When pen.dev MCP and Browser are requested, use those surfaces;
-   do not take over the native desktop. Keep source edits in the authorized checkout.
-4. For changed shared layout/state, inspect all five shells and both themes. For local feature
-   changes, inspect the affected shell contexts plus representative desktop, narrow window and
-   mobile sizes. Record exact sizes, larger-text checks and keyboard behaviour. Continuous CSS
-   support is the goal; finite samples are not proof of every possible resolution or real device.
+   repository and runtime. Choose the smallest authoritative reversible fix.
+2. Add behaviour tests for state or interaction regressions. The Svelte suite runs with
+   `node --experimental-strip-types --test tests/*.test.ts` (66 test files at the time of
+   writing) plus three browser journeys in `tests/*.browser.mjs`. Do not add tests that only
+   mirror cosmetic markup. Wire important journeys into existing mandatory gates.
+3. Inspect the actual frontend using synthetic fixtures for sensitive writes. Follow the
+   operator's chosen design and browser tools. When pen.dev MCP and Browser are requested, use
+   those surfaces; do not take over the native desktop. Keep source edits in the authorized
+   checkout.
+4. For changed shared layout or state, inspect all five shells and both themes. For local
+   feature changes, inspect the affected shell contexts plus representative desktop, narrow
+   window and mobile sizes. Record exact sizes, larger-text checks and keyboard behaviour.
+   Continuous CSS support is the goal; finite samples are not proof of every possible
+   resolution or real device.
 5. Check loading, empty, no-match, error, permission, pending and success states that apply.
-   Include a route/reload or shell-remount round trip when the changed state promises to survive it.
-6. Run targeted tests, architecture/docs/contrast gates and the repository-required full local,
-   security and remote checks on the exact committed SHA. A build pass alone is insufficient.
-7. In the PR/final report include: feature and owner, before/after, affected layers, state lifetime,
-   shell/theme/viewport evidence, test results, untested paths, external configuration limits and
-   deployed SHA if released. Mark blocked or unverified items honestly; do not call them fixed.
-8. Ship through the canonical main/release path in root instructions. Preserve rollback and
-   verify runtime health plus the actual user journey before claiming a deployed fix.
+   Include a route or reload round trip when the changed state promises to survive it.
+6. Run targeted tests, plus the architecture, docs, features and contrast gates, and the
+   repository-required full local, security and remote checks on the exact committed SHA. A
+   build pass alone is insufficient.
+7. In the PR and final report include: feature and owner, before and after, affected layers,
+   state lifetime, shell/theme/viewport evidence, test results, untested paths, external
+   configuration limits and deployed SHA if released. Mark blocked or unverified items
+   honestly; do not call them fixed.
+8. Ship through the canonical main and release path in root instructions. Preserve rollback
+   and verify runtime health plus the actual user journey before claiming a deployed fix.
+
+### What `bun run check:features` enforces
+
+`scripts/check-features.mjs` compares the real directories under `frontend/svelte/src/lib/`
+against `feature-contracts.ts` and fails on a missing contract or an orphan contract entry.
+It computes and gates all eight ratchets in `feature.boundaries.json`: `slicesMissingContract`,
+`orphanContractEntries`, `slicesWithoutBarrel` (cross-module deep imports bypassing barrels),
+`slicesWithoutTests` (feature modules without test coverage), `frameSlicesWithoutAppFrame`
+(shell reachability for `frame` surfaces), `rawConfirmCalls` (0 ceiling), `rawLocalStorageSlices`
+(2 ceiling), and `minifiedProductionFiles` (70 ceiling).
 
 ### Evidence row for each feature in a whole-product audit
 
 | Feature / catalog entry | Observed problem | Shared/local change | Shell/theme/size journey | Result and limit |
 |---|---|---|---|---|
-| Exact feature name | Concrete error/screenshot | Owning layer and file | Named interactions and sample dimensions | Fixed / verified unchanged / configuration-blocked / not verified |
+| Exact feature name | Concrete error or screenshot | Owning layer and file | Named interactions and sample dimensions | Fixed / verified unchanged / configuration-blocked / not verified |
 
 A rule exception must identify the rule, concrete reason, affected consumers and proof. If it
 conflicts with a task or root policy, name the conflict and ask; do not silently change the rule.

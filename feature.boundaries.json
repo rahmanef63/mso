@@ -5,13 +5,15 @@
     "orphanContractEntries": 0,
     "slicesWithoutBarrel": 0,
     "slicesWithoutTests": 0,
-    "frameSlicesWithoutAppFrame": 2,
-    "rawConfirmCalls": 24,
-    "rawLocalStorageSlices": 12,
-    "minifiedProductionFiles": 97
+    "frameSlicesWithoutAppFrame": 0,
+    "rawConfirmCalls": 0,
+    "rawLocalStorageSlices": 2,
+    "minifiedProductionFiles": 70
   },
   "notes": {
     "policy": "Feature governance ratchets may only stay equal or decrease. Never raise a ratchet to pass a PR; migrate legacy slices down toward zero.",
-    "goal": "Every feature slice declares a contract, uses AppFrame/ConfirmDialog/useFeatureState/featureFetch consistently, ships with colocated tests, and stays readable (no >400-char single-line minification)."
+    "goal": "Every feature slice declares a contract, uses AppFrame/ConfirmDialog/useFeatureState/featureFetch consistently, ships with colocated tests, and stays readable (no >400-char single-line minification).",
+    "v2": "Metric names are unchanged from the V1 gate so history stays comparable, but each now measures the Svelte 5 module in frontend/svelte/src/lib. slicesWithoutBarrel: a non-support module that sibling modules import only into its implementation subtree (deeper than module root) and that has no index.ts public surface. slicesWithoutTests: a module no file under frontend/svelte/tests imports. frameSlicesWithoutAppFrame: a surfaceKind \"frame\" module the shell composition root never imports (V2 has no <AppFrame>; reachability from the shell is the equivalent).",
+    "headroom": "rawLocalStorageSlices and minifiedProductionFiles keep a small margin above the measured count (1 and 58 at the 2026-11-29 measurement) so independent Tier 1 module work is not blocked on a ratchet bump, while still failing on a real regression."
   }
 }

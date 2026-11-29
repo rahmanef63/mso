@@ -1,10 +1,14 @@
 import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
 import { ApiError, closeTerminal, openTerminal, resizeTerminal, sendTerminalInput, terminalStreamUrl } from "./term-api.ts";
 
+// PTY session client. It owns the HTTP session (open/stream/input/resize/close)
+// and hands raw VT bytes to the emulator; it never interprets escape sequences,
+// because only xterm's parser can run cursor addressing, alternate screen and
+// the C1/SGR repertoire a real TUI needs.
 export type TerminalStatus = "idle" | "connecting" | "connected" | "closed" | "error";
 export type TerminalState = {
-  status: TerminalStatus; sessionId: string | null; output: string;
-  exitCode: number | null; error: string | null; errorStatus: number | null; sending: boolean;
+  status: TerminalStatus; sessionId: string | null;
+  exitCode: number | null; error: string | null; errorStatus: number | null;
 };
 export type EventSourceLike = {
   readonly readyState: number;
@@ -17,57 +21,30 @@ export type EventSourceFactory = (url: string, init?: { withCredentials?: boolea
 export type TerminalControllerOptions = {
   fetcher?: typeof fetch; bridge?: ShellBridge; createEventSource?: EventSourceFactory;
   cols?: number; rows?: number;
-  /** Keep SGR colour sequences so the run renderer can style text safely. */
-  preserveSgr?: boolean;
+  /** Receives every PTY chunk verbatim, in order. */
+  onChunk?: (bytes: Uint8Array) => void;
 };
 
-export const MAX_OUTPUT_CHARS = 65_536;
 const ES_CLOSED = 2;
-const ANSI_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[PX^_][\s\S]*?\x1b\\|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g;
-const CTRL_RE = /[\x00-\x08\x0b-\x1f\x7f]/g;
+const MIN_DIM = 2, MAX_DIM = 500;
 const defaultEventSource: EventSourceFactory = (url, init) => new EventSource(url, init);
 
-export function decodeBase64Utf8(raw: string): string {
+/** Raw VT bytes. Passing bytes (not a decoded string) keeps split UTF-8 alive. */
+export function decodeBase64Bytes(raw: string): Uint8Array {
   const trimmed = raw.trim();
-  if (!trimmed) return "";
+  if (!trimmed) return new Uint8Array(0);
   try {
-    return new TextDecoder("utf-8", { fatal: false }).decode(Uint8Array.from(atob(trimmed), (ch) => ch.charCodeAt(0)));
+    return Uint8Array.from(atob(trimmed), (ch) => ch.charCodeAt(0));
   } catch {
-    return "";
+    return new Uint8Array(0);
   }
 }
 
-export function sanitizeTerminalOutput(text: string): string {
-  return text.replace(ANSI_RE, "").replace(/\r\n/g, "\n").replace(CTRL_RE, "");
-}
-
-// Non-SGR escapes: OSC/DCS/APC/PM strings, CSI sequences that are not `m`, and
-// the two-byte escape forms. SGR (`ESC [ ... m`) survives for the run renderer.
-const NON_SGR_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[PX^_][\s\S]*?\x1b\\|\x1b\[[0-9;]*[A-LN-Za-ln-z]|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g;
-
-/** Sanitize while keeping SGR colour/style sequences intact for term-ansi. */
-export function sanitizeTerminalSgr(text: string): string {
-  return text
-    .replace(/\x1b\[([0-9;]*)m/g, "\uE000$1\uE001")
-    .replace(NON_SGR_RE, "")
-    .replace(/\r\n/g, "\n")
-    .replace(CTRL_RE, "")
-    .replace(/\uE000([0-9;]*)\uE001/g, (_m, body: string) => `\x1b[${body}m`);
-}
-
-export function appendTerminalOutput(current: string, chunk: string, maxChars = MAX_OUTPUT_CHARS): string {
-  const next = current + sanitizeTerminalOutput(chunk);
-  return next.length > maxChars ? next.slice(next.length - maxChars) : next;
-}
-
-export function appendTerminalSgrOutput(current: string, chunk: string, maxChars = MAX_OUTPUT_CHARS): string {
-  const next = current + sanitizeTerminalSgr(chunk);
-  return next.length > maxChars ? next.slice(next.length - maxChars) : next;
-}
-
 export function initialTerminalState(): TerminalState {
-  return { status: "idle", sessionId: null, output: "", exitCode: null, error: null, errorStatus: null, sending: false };
+  return { status: "idle", sessionId: null, exitCode: null, error: null, errorStatus: null };
 }
+
+const validDim = (value: number) => Number.isInteger(value) && value >= MIN_DIM && value <= MAX_DIM;
 
 export function createTerminalController(
   update: (state: TerminalState) => void,
@@ -76,11 +53,14 @@ export function createTerminalController(
   const fetcher = options.fetcher ?? fetch;
   const createEs = options.createEventSource ?? defaultEventSource;
   let cols = options.cols ?? 80, rows = options.rows ?? 24;
-  const append = options.preserveSgr ? appendTerminalSgrOutput : appendTerminalOutput;
   let state: TerminalState = initialTerminalState();
   let gen = 0, disposed = false;
   let stream: EventSourceLike | null = null;
-  let openAbort: AbortController | undefined, inputAbort: AbortController | undefined;
+  // Keystroke batching: overlapping POSTs could reorder typing, so one request
+  // owns the wire and everything typed meanwhile coalesces into the next.
+  let queue = "";
+  let flushing = false;
+  let pump: Promise<void> = Promise.resolve();
 
   const getBridge = () => options.bridge ?? detectShellBridge();
   const emit = (patch: Partial<TerminalState>) => { state = { ...state, ...patch }; if (!disposed) update(state); };
@@ -88,12 +68,11 @@ export function createTerminalController(
     id ? closeTerminal(id, undefined, fetcher, getBridge(), true).catch(() => {}) : Promise.resolve();
 
   function teardownLocal(): string | null {
-    openAbort?.abort();
-    inputAbort?.abort();
     stream?.close();
     stream = null;
+    queue = "";
     const prevId = state.sessionId;
-    state = { ...state, sessionId: null, sending: false };
+    state = { ...state, sessionId: null };
     return prevId;
   }
 
@@ -102,18 +81,20 @@ export function createTerminalController(
     es.onopen = () => { if (!disposed && run === gen) emit({ status: "connected", error: null, errorStatus: null }); };
     es.addEventListener("data", (event) => {
       if (disposed || run !== gen) return;
-      const chunk = decodeBase64Utf8(String(event.data ?? ""));
-      emit({ status: state.status === "connecting" ? "connected" : state.status, output: append(state.output, chunk) });
+      const bytes = decodeBase64Bytes(String(event.data ?? ""));
+      if (bytes.length) options.onChunk?.(bytes);
+      if (state.status === "connecting") emit({ status: "connected" });
     });
     es.addEventListener("exit", (event) => {
       es.close();
       if (disposed || run !== gen) return;
       stream = null;
       const code = Number.parseInt(String(event.data ?? ""), 10);
-      emit({ status: "closed", sessionId: null, exitCode: Number.isNaN(code) ? null : code, sending: false });
+      emit({ status: "closed", sessionId: null, exitCode: Number.isNaN(code) ? null : code });
     });
     es.onerror = () => {
       if (disposed || run !== gen) return;
+      // CONNECTING means the browser is retrying the same session; nothing to do.
       if (es.readyState !== ES_CLOSED) { emit({ status: "connecting" }); return; }
       es.close();
       stream = null;
@@ -125,8 +106,8 @@ export function createTerminalController(
     if (disposed) return;
     const run = ++gen;
     void closeRemote(teardownLocal());
-    emit({ status: "connecting", sessionId: null, exitCode: null, error: null, errorStatus: null, sending: false });
-    const ctrl = (openAbort = new AbortController());
+    emit({ ...initialTerminalState(), status: "connecting" });
+    const ctrl = new AbortController();
     try {
       const bridge = getBridge();
       const { id } = await openTerminal({ cols, rows, cwd }, ctrl.signal, fetcher, bridge);
@@ -143,42 +124,65 @@ export function createTerminalController(
     }
   }
 
-  async function sendRaw(data: string): Promise<void> {
-    if (disposed || !state.sessionId || state.status !== "connected") return;
-    const run = gen, id = state.sessionId, ctrl = (inputAbort = new AbortController());
-    emit({ sending: true, error: null, errorStatus: null });
+  /** Raw PTY write: keystrokes, pastes and key-bar escape sequences. */
+  function sendRaw(data: string): Promise<void> {
+    if (disposed || !data || !state.sessionId || state.status !== "connected") return Promise.resolve();
+    queue += data;
+    if (!flushing) pump = flushInput();
+    return pump;
+  }
+
+  async function flushInput(): Promise<void> {
+    flushing = true;
     try {
-      await sendTerminalInput(id, data, ctrl.signal, fetcher, getBridge());
-      if (!disposed && run === gen) emit({ sending: false });
-    } catch (error) {
-      if (disposed || run !== gen || ctrl.signal.aborted) return;
-      emit({
-        sending: false,
-        error: error instanceof ApiError ? error.message : "Failed to send input to the terminal.",
-        errorStatus: error instanceof ApiError ? error.status : null,
-      });
+      while (queue && !disposed) {
+        const run = gen, id = state.sessionId;
+        if (!id || state.status !== "connected") break;
+        const data = queue;
+        queue = "";
+        try {
+          await sendTerminalInput(id, data, undefined, fetcher, getBridge());
+        } catch (error) {
+          queue = "";
+          if (disposed || run !== gen) return;
+          emit({
+            error: error instanceof ApiError
+              ? error.message
+              : "Input delivery is uncertain. Reopen the terminal and check the command before typing again.",
+            errorStatus: error instanceof ApiError ? error.status : null,
+          });
+          return;
+        }
+      }
+    } finally {
+      flushing = false;
     }
   }
 
   return {
-    connect, sendLine: (text: string) => sendRaw(`${text}\r`), sendRaw,
-    /** Remember the real grid size so a later connect opens at the right size. */
+    connect,
+    sendLine: (text: string) => sendRaw(`${text}\r`),
+    sendRaw,
+    /** Remember the grid so a later connect opens at the size the user sees. */
     setSize(nextCols: number, nextRows: number): void {
-      if (!Number.isInteger(nextCols) || !Number.isInteger(nextRows)) return;
-      if (nextCols < 2 || nextRows < 2 || nextCols > 500 || nextRows > 500) return;
+      if (!validDim(nextCols) || !validDim(nextRows)) return;
       cols = nextCols;
       rows = nextRows;
     },
-    resize: (c: number, r: number) =>
-      disposed || !state.sessionId ? Promise.resolve() : resizeTerminal(state.sessionId, c, r, undefined, fetcher, getBridge()).catch(() => {}),
-    clearOutput: () => { if (!disposed) emit({ output: "" }); },
+    resize(nextCols: number, nextRows: number): Promise<void> {
+      if (!validDim(nextCols) || !validDim(nextRows)) return Promise.resolve();
+      cols = nextCols;
+      rows = nextRows;
+      if (disposed || !state.sessionId) return Promise.resolve();
+      return resizeTerminal(state.sessionId, nextCols, nextRows, undefined, fetcher, getBridge()).catch(() => {});
+    },
     async disconnect(): Promise<void> {
       if (disposed) return;
       gen++;
       const prevId = teardownLocal();
-      emit({ status: "closed", sessionId: null, exitCode: null, error: null, errorStatus: null, sending: false });
+      emit({ ...initialTerminalState(), status: "closed" });
       await closeRemote(prevId);
     },
-    dispose(): void { if (disposed) return; disposed = true; gen++; void closeRemote(teardownLocal()); },
+    dispose(): void { if (disposed) return; disposed = true; gen++; queue = ""; void closeRemote(teardownLocal()); },
   };
 }

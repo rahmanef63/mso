@@ -1,35 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError, closeTerminal, openTerminal, resizeTerminal, sendTerminalInput, terminalStreamUrl } from "../src/lib/terminal/term-api.ts";
-import {
-  MAX_OUTPUT_CHARS, appendTerminalOutput, createTerminalController, decodeBase64Utf8,
-  sanitizeTerminalOutput, type EventSourceLike, type TerminalState,
-} from "../src/lib/terminal/term-controller.ts";
 
+// The terminal API is the only place that talks to /api/v1/term/*. Every failure
+// path must fail closed with a curated message: PTY errors carry host detail.
 const signal = new AbortController().signal;
-const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
-
-class FakeEventSource implements EventSourceLike {
-  readyState = 0;
-  closed = false;
-  onopen: ((event: Event) => void) | null = null;
-  onerror: ((event: Event) => void) | null = null;
-  readonly url: string;
-  readonly init?: { withCredentials?: boolean };
-  private listeners = new Map<string, Array<(event: MessageEvent<string>) => void>>();
-  constructor(url: string, init?: { withCredentials?: boolean }) { this.url = url; this.init = init; }
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
-    const list = this.listeners.get(type) ?? [];
-    list.push(listener);
-    this.listeners.set(type, list);
-  }
-  emitOpen() { this.readyState = 1; this.onopen?.(new Event("open")); }
-  emitEvent(type: string, data: string) {
-    for (const fn of this.listeners.get(type) ?? []) fn({ data } as MessageEvent<string>);
-  }
-  emitError(closed: boolean) { this.readyState = closed ? 2 : 0; this.onerror?.(new Event("error")); }
-  close() { this.closed = true; this.readyState = 2; }
-}
 
 test("term-api matches real MSO PTY endpoints, validates JSON fail-closed, and supports desktop bridge", async () => {
   const calls: Array<{ url: string; body: unknown; creds: unknown; keepalive?: boolean }> = [];
@@ -78,65 +53,14 @@ test("term-api maps 401, 403, 429, and 5xx safely without leaking raw upstream e
   }
 });
 
-test("ANSI stripping, UTF-8 base64 decoding, and 64 KiB output buffer capping", () => {
-  const raw = "\x1b]0;user@host:~\x07\x1b[32mhello\x1b[0m \x1b[1;34mworld\x1b[0m\r\nline2\x07\x00\tindented";
-  assert.equal(sanitizeTerminalOutput(raw), "hello world\nline2\tindented");
-  assert.equal(decodeBase64Utf8(b64("caf\u00e9 \u2713")), "caf\u00e9 \u2713");
-  assert.equal(decodeBase64Utf8("!!!invalid-base64!!!"), "");
-
-  const big = "a".repeat(MAX_OUTPUT_CHARS - 4);
-  const capped = appendTerminalOutput(big, "\x1b[31m12345678\x1b[0m");
-  assert.equal(capped.length, MAX_OUTPUT_CHARS);
-  assert.ok(capped.endsWith("12345678"));
-  assert.ok(capped.startsWith("aaaa"));
-});
-
-test("term-controller streams base64 SSE data, sends input, handles exit/error, and closes on dispose", async () => {
-  const states: TerminalState[] = [];
-  const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
-  const sources: FakeEventSource[] = [];
-  const bridge = { surface: "tauri-desktop" as const, apiBaseOrigin: "http://127.0.0.1:3000" };
-  const fetcher: typeof fetch = async (input, init) => {
-    const url = String(input);
-    requests.push({ url, body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> });
-    return url.endsWith("/open") ? Response.json({ id: `pty-${sources.length + 1}` }) : Response.json({ ok: true });
-  };
-  const ctrl = createTerminalController((s) => states.push(s), {
-    fetcher,
-    bridge,
-    createEventSource: (url, init) => { const es = new FakeEventSource(url, init); sources.push(es); return es; },
-  });
-
-  await ctrl.connect("/srv/app");
-  assert.equal(sources[0].url, "http://127.0.0.1:3000/api/v1/term/stream?id=pty-1");
-  assert.deepEqual(sources[0].init, { withCredentials: true });
-  sources[0].emitOpen();
-  assert.equal(states.at(-1)?.status, "connected");
-  sources[0].emitEvent("data", b64("\x1b[32mready$\x1b[0m \r\n"));
-  assert.equal(states.at(-1)?.output, "ready$ \n");
-
-  await ctrl.sendLine("echo hi");
-  await ctrl.sendRaw("\x03");
-  assert.deepEqual(requests.slice(1).map((r) => r.body), [{ id: "pty-1", data: "echo hi\r" }, { id: "pty-1", data: "\x03" }]);
-  ctrl.clearOutput();
-  assert.equal(states.at(-1)?.output, "");
-
-  sources[0].emitEvent("exit", "0");
-  assert.equal(sources[0].closed, true);
-  assert.equal(states.at(-1)?.status, "closed");
-  assert.equal(states.at(-1)?.exitCode, 0);
-
-  await ctrl.connect();
-  sources[1].emitOpen();
-  sources[1].emitError(true);
-  assert.equal(states.at(-1)?.status, "error");
-
-  await ctrl.connect();
-  sources[2].emitOpen();
-  const beforeDispose = states.length;
-  ctrl.dispose();
-  assert.equal(sources[2].closed, true);
-  sources[2].emitEvent("data", b64("ignored after dispose"));
-  assert.equal(states.length, beforeDispose);
-  assert.deepEqual(requests.filter((r) => r.url.endsWith("/close")).at(-1)?.body, { id: "pty-3" });
+test("term-api rejects out-of-range grid sizes and blank session ids before any request", async () => {
+  let posted = 0;
+  const fetcher: typeof fetch = async () => { posted += 1; return Response.json({ ok: true }); };
+  for (const [cols, rows] of [[1, 24], [80, 1], [501, 24], [80, 501], [80.5, 24]]) {
+    await assert.rejects(openTerminal({ cols, rows }, signal, fetcher), /dimensions must be integers/);
+    await assert.rejects(resizeTerminal("pty-1", cols, rows, signal, fetcher), /dimensions must be integers/);
+  }
+  await assert.rejects(resizeTerminal("", 80, 24, signal, fetcher), /session ID is required/);
+  await assert.rejects(closeTerminal("   ", signal, fetcher), /session ID is required/);
+  assert.equal(posted, 0);
 });

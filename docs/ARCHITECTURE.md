@@ -47,7 +47,7 @@ flowchart LR
 | Same-session subagents | `lib/agent/subagent-runner.ts`, `lib/mcp/tools-subagents.ts` | Bounded foreground isolated child runs behind an exec-scope delegation boundary; no recursive/background worker is created. |
 | Saved agent profiles | `lib/agent/profile-*`, `bounded-runner.ts`, `/api/v1/agent-profiles` | Owner-device revisioned configuration and foreground read tasks; exact model binding, server-enforced tools and live authorization. See [AGENT-PROFILES.md](./AGENT-PROFILES.md). |
 | Infrastructure providers | `lib/infra/*`, `/api/v1/infra/*` | Owner-private Dokploy/Cloudflare/Hostinger state and bounded provider clients; secrets never enter model tool arguments. |
-| Alfa | `lib/agent/host-tools/*` | Stable tool catalog; reads run immediately, mutations require human approval. |
+| Alfa | `lib/mcp/tools.ts`, `lib/agent/bounded-runner.ts` | Model-facing tool catalog with turn bounds; mutating tools still require the human approval card. |
 | MCP | `lib/mcp/*`, `/mcp`, `/oauth/*` | OAuth 2.1 + PKCE; `read < write < exec` token scope. |
 | Managed apps | `lib/managed-apps/*` | Hermes/OpenClaw remain separate runtimes and state trees. |
 | Remote browser | `camoufox-vnc.service` + `scripts/camoufox-vnc-service` | Real Camoufox Firefox over noVNC; no legacy Playwright browser service. |
@@ -214,10 +214,10 @@ single deployment-wide prefs document: delegated devices read it; Owner is the o
 
 Alfa and MCP are two separate model-facing catalogs on purpose.
 
-**Alfa** runs inside the authenticated MSO UI. Its tool catalog lives under
-`lib/agent/host-tools/`. Read tools execute immediately; host mutations
+**Alfa** runs inside the authenticated MSO UI and reaches the same catalog as
+MCP through `/api/v1/agent-tools`. Reads execute immediately; host mutations
 park a visible Approve/Deny card. The complete registry and tests live in
-`lib/agent/host-tools/registry.ts`.
+`lib/mcp/tools.ts` and `lib/mcp/parity.test.ts`.
 
 **MCP** is for external clients such as ChatGPT, Claude.ai and Cursor. Its catalog lives in
 `lib/mcp/`; access is controlled by the OAuth token scope rather than Alfa approval cards.

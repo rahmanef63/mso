@@ -5,7 +5,7 @@ import path from "node:path";
 
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mso-recipe-gate-"));
 process.env.OS_SKILL_MEMORY_STORE = path.join(dir, "memory.json");
-const memory = await import("./memory");
+const memory = await import("@/lib/workflow");
 const { searchSkillMemory } = await import("./search");
 
 const actor = "mcp:recipe-gate";
@@ -43,7 +43,7 @@ async function search() {
 describe("reusable recipe recommendation gate", () => {
   beforeEach(async () => {
     await fs.rm(process.env.OS_SKILL_MEMORY_STORE!, { force: true });
-    memory.resetSkillMemoryCache();
+    memory.resetWorkflowStoreCache();
   });
   afterAll(async () => { await fs.rm(dir, { recursive: true, force: true }); });
 

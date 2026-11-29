@@ -39,16 +39,48 @@ Before any UI, UX, state or responsive change, read
 shell/feature contracts. This applies to every feature and native DOM UI in `lib/`, not only
 Integrations. Whole-product work must record per-feature evidence and unverified/configuration
 limits; a shared foundation change alone is not proof of every consumer journey.
-Every slice under `frontend/slices/` must declare an entry in `frontend/slices/feature-contracts.ts`
-and pass `bun run check:features` (`feature.boundaries.json` ratchets: barrel, colocated unit tests,
-no new `window.confirm/alert/prompt`, no new raw `localStorage` slices, no new >400-char minified lines).
-Use `<ConfirmDialog>` (from `@/features/appshell`) and `featureFetch()` (from `@/lib/os-api`).
-For standalone features that should update independently without rebuilding MSO core, package them
-under `~/.mso/features/` via `bun run feature:pack` (see [`docs/MODULAR-FEATURES.md`](./docs/MODULAR-FEATURES.md)).
+
+The UI is **Svelte 5 + SvelteKit static adapter** in `frontend/svelte/`, built to
+`frontend/svelte/build/`. Shared tokens live in `frontend/svelte/src/styles.css`; the shell
+registry is `frontend/svelte/src/lib/shell/shell-registry.ts`. Every module directory under
+`frontend/svelte/src/lib/` must declare an entry in
+`frontend/svelte/src/lib/feature-contracts.ts` and pass `bun run check:features`
+(`feature.boundaries.json` ratchets: contract coverage, colocated unit tests, no new
+`window.confirm/alert/prompt`, no new direct `localStorage` module, no new >400-char minified
+lines).
+
+Use the existing shared feature seams rather than new ones: `useFeatureState` from
+`frontend/svelte/src/lib/shell/window-feature-state.ts` for exact-window ephemeral state,
+`resolveApiUrl`/`detectShellBridge` from `frontend/svelte/src/lib/shell-bridge.ts` and the
+`ApiError` type from `frontend/svelte/src/lib/host-api.ts` for normalized 401/403/JSON
+handling. Do not import React components anywhere; React and Next.js were removed from `main`.
+
+For standalone features that should update independently without rebuilding MSO core, package
+them under `~/.mso/features/` via `bun run feature:pack` (see
+[`docs/MODULAR-FEATURES.md`](./docs/MODULAR-FEATURES.md)).
+
+## Runtime and build layout (v2)
+
+- **Backend:** zero-framework Web Fetch router. `scripts/server.mjs` owns the Node/Bun HTTP
+  server, body limits and WebSocket upgrades; `lib/http/router.ts` resolves and dispatches
+  every `app/**/route.ts` handler, applies `proxy.ts` rewrites/CSP, and serves the static
+  `frontend/svelte/build/` tree. There is no Next.js App Router runtime.
+- **Frontend:** `frontend/svelte/` (SvelteKit `adapter-static`, `ssr = false`). Output is
+  `frontend/svelte/build/` with `build-meta.json`.
+- **Optional native host:** `rust-shell/` builds `mso-shell-host`; `scripts/server.mjs`
+  remains the standalone entry point when it is absent.
+- **Commands:** `bun run svelte:install`, `bun run svelte:check`, `bun run svelte:build`,
+  `bun run svelte:e2e`, `bun run dev`. `bun run build` is fail-closed on a live checkout
+  (`scripts/build-safe.sh`); use `mso build` to verify HEAD out-of-tree and `mso deploy` for a
+  production rebuild. Atomic staged-bundle promotion lives in
+  `scripts/lib/promote-next-build.sh` (`promote_staged_svelte_build`).
+- Do not describe or reintroduce `.next`, `next start`, `middleware.ts`-era conventions, or the
+  archived `frontend/slices/` tree. `os-browser/` survives only as the repo's Playwright
+  install for `scripts/e2e`.
 
 ## Architecture ownership
 
-Before adding another adapter/facade/barrel, read [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) and run `node scripts/check-architecture.mjs`. The architecture policy is ratcheted: transports share `lib/capabilities`, cross-layer DTOs live in `lib/contracts`, host calls use narrow `lib/host/*-api.ts`, generic apps use AppShell directly, and workflow persistence belongs to `lib/workflow`. Do not raise a ratchet just to make a change pass. Exact MCP catalog facts are generated with `node scripts/gen-mcp-catalog.mjs`; never hand-copy the current tool list into reference docs.
+Before adding another adapter/facade/barrel, read [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) and run `node scripts/check-architecture.mjs`. The architecture policy is ratcheted: transports share `lib/capabilities`, cross-layer DTOs live in `lib/contracts`, host calls use narrow `lib/host/*-api.ts`, Svelte apps mount through the shell registry and `LazyWindowBody` rather than forking window chrome, and workflow persistence belongs to `lib/workflow`. Do not raise a ratchet just to make a change pass. Exact MCP catalog facts are generated with `node scripts/gen-mcp-catalog.mjs`; never hand-copy the current tool list into reference docs.
 
 
 ## Hosts / dual-instance
@@ -224,13 +256,3 @@ Design direction lives in `DESIGN.md`. Read it before any UI work. If it is abse
 
 If a rule and a task conflict, name the rule and ask. Do not silently override either one.
 <!-- antislop:end -->
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

@@ -55,7 +55,6 @@ function fixture(script: string) {
   );
   for (const [file, label] of [
     ["scripts/check-bundle.mjs", "bundle budget"],
-    ["scripts/e2e/bundle-performance.mjs", "deferred performance"],
     ["scripts/e2e/google-integrations.mjs", "native Google UI"],
     ["scripts/e2e/integrations.mjs", "credential actions"],
     ["scripts/e2e/assistant-chat-ux.mjs", "Assistant chat UX"],

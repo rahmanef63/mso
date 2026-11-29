@@ -14,6 +14,7 @@
     type McpScope,
     type McpStatusPayload,
   } from "./settings-extra-api.ts";
+  import ProjectMcpCard from "./ProjectMcpCard.svelte";
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -447,5 +448,7 @@
         </div>
       {/if}
     </div>
+
+    <ProjectMcpCard {role} />
   {/if}
 </div>

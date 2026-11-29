@@ -7,7 +7,7 @@ import path from "node:path";
 import { openReadableHandle, pinDirectory, readBoundedBytes } from "./fs-descriptors";
 import { copyPinned, removePinned } from "./fs-recursive";
 import { randomUUID } from "node:crypto";
-import type { FsUsage } from "@/lib/os-api/types";
+import type { FsUsage } from "@/lib/contracts/os-api";
 import { HostError } from "./host-error";
 import {
   assertNoAppSecretDescendants,

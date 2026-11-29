@@ -17,9 +17,9 @@
   let {
     paletteOpen, controlOpen, forceQuitOpen, shortcutsOpen, locked,
     commands, shortcuts, theme, chromeChoice, resolvedChrome, role, deviceLabel, openWindows,
-    brightness = 74, volume = 42, nightShift = false, isDark = false,
+    brightness = 74, nightShift = false, isDark = false,
     onClosePalette, onCloseControl, onCloseForceQuit, onCloseShortcuts,
-    onThemeChange, onChromeChange, onBrightnessChange, onVolumeChange, onNightShiftChange,
+    onThemeChange, onChromeChange, onBrightnessChange, onNightShiftChange,
     onLock, onUnlock, onOpenForceQuit,
     onForceClose, onCloseAll, onSignOut,
   }: {
@@ -37,7 +37,6 @@
     deviceLabel: string | null;
     openWindows: readonly WindowState[];
     brightness?: number;
-    volume?: number;
     nightShift?: boolean;
     isDark?: boolean;
     onClosePalette: () => void;
@@ -47,7 +46,6 @@
     onThemeChange: (t: ThemeChoice) => void;
     onChromeChange: (c: ChromeChoice) => void;
     onBrightnessChange?: (v: number) => void;
-    onVolumeChange?: (v: number) => void;
     onNightShiftChange?: (v: boolean) => void;
     onLock: () => void;
     onUnlock: () => void;
@@ -142,13 +140,11 @@
       {role}
       openWindowCount={openWindows.length}
       {brightness}
-      {volume}
       {nightShift}
       {isDark}
       {onThemeChange}
       {onChromeChange}
       {onBrightnessChange}
-      {onVolumeChange}
       {onNightShiftChange}
       {onLock}
       {onOpenForceQuit}

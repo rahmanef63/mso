@@ -174,6 +174,13 @@ fn is_term_ws_path(target: &str) -> bool {
     path.starts_with("/api/v1/term/") && !path.contains("..") && !path.contains('\\')
 }
 
+/// Exact browser consent route. The asset root reserves /oauth for the machine
+/// endpoints, so without this the consent page 404s under mso-shell-host.
+fn is_oauth_consent_path(target: &str) -> bool {
+    let path = target.split_once('?').map_or(target, |(p, _)| p);
+    path == "/oauth/authorize" && !path.contains("..") && !path.contains('\\')
+}
+
 fn hex_val(b: u8) -> Option<u8> {
     match b {
         b'0'..=b'9' => Some(b - b'0'),
@@ -867,6 +874,44 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
                 let _ = write_response(stream, proxied.status, &proxied.content_type, &headers, &proxied.body);
                 return;
             }
+        }
+        let _ = write_response(
+            stream,
+            404,
+            "application/json; charset=utf-8",
+            &[("Cache-Control".into(), "no-store".into())],
+            br#"{"error":"not_found"}"#,
+        );
+        return;
+    }
+
+    // Browser consent page for MCP OAuth. It is a cockpit route (session cookie, no
+    // Authorization header) but it does not live under /api/, so it needs its own
+    // forward. Asset serving reserves /oauth and would 404 it.
+    if is_oauth_consent_path(&req.target) {
+        if is_cross_origin_mutation(
+            &req.method,
+            req.sec_fetch_site.as_deref(),
+            req.origin.as_deref(),
+            req.host.as_deref(),
+            req.x_forwarded_host.as_deref(),
+            req.cookie.as_deref(),
+        ) {
+            let _ = write_response(
+                stream,
+                403,
+                "application/json; charset=utf-8",
+                &[("Cache-Control".into(), "no-store".into())],
+                br#"{"error":"cross_origin_blocked"}"#,
+            );
+            return;
+        }
+        if let Some(upstream) = &cfg.api_origin {
+            let proxied = forward_api_request(upstream, &to_forward_req(&req));
+            let mut headers = proxied.extra_headers;
+            headers.push(("Cache-Control".into(), "no-store".into()));
+            let _ = write_response(stream, proxied.status, &proxied.content_type, &headers, &proxied.body);
+            return;
         }
         let _ = write_response(
             stream,
@@ -1611,6 +1656,7 @@ mod tests {
         let up_thread = thread::spawn(move || {
             let mut buf = [0u8; 4096];
             let cases: &[(&str, &str)] = &[
+                ("GET /api/config HTTP/1.1", r#"{"provider":"openai"}"#),
                 ("GET /api/prefs HTTP/1.1", r#"{"theme":"dark"}"#),
                 ("POST /api/prefs HTTP/1.1", r#"{"saved":true}"#),
                 ("GET /api/models HTTP/1.1", r#"{"models":[]}"#),
@@ -1651,6 +1697,13 @@ mod tests {
             out
         };
 
+        // /api/config: GET + POST + DELETE, 64 KiB, owner session in the handler.
+        assert!(send("GET /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").starts_with("HTTP/1.1 200 OK"));
+        assert!(send("POST /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 403 Forbidden"));
+        let config_patch = send("PATCH /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}");
+        assert!(config_patch.starts_with("HTTP/1.1 405 Method Not Allowed") && config_patch.contains("Allow: GET, POST, DELETE\r\n"));
+        assert!(send("POST /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 65537\r\n\r\n").starts_with("HTTP/1.1 413 Payload Too Large"));
+
         // /api/prefs: GET + POST (CSRF-protected, <=64 KiB)
         assert!(send("GET /api/prefs HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").starts_with("HTTP/1.1 200 OK"));
         assert!(send("POST /api/prefs HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 403 Forbidden"));
@@ -1688,9 +1741,7 @@ mod tests {
         assert!(pkg_post.starts_with("HTTP/1.1 405 Method Not Allowed") && pkg_post.contains("Allow: GET\r\n"));
         assert!(send("POST /api/v1/sys/packages HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 403 Forbidden"));
 
-        // /api/config and /api/v1/exec/run MUST remain strictly unlisted (404)
-        assert!(send("GET /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").starts_with("HTTP/1.1 404 Not Found"));
-        assert!(send("POST /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 404 Not Found"));
+        // /api/v1/exec/run MUST remain strictly unlisted (404)
         assert!(send("GET /api/v1/exec/run HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").starts_with("HTTP/1.1 404 Not Found"));
         assert!(send("POST /api/v1/exec/run HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 404 Not Found"));
 
@@ -1714,6 +1765,7 @@ mod tests {
                 ("GET /api/changelog?limit=20 HTTP/1.1", r#"{"entries":[]}"#),
                 ("GET /api/skills?action=list HTTP/1.1", r#"{"skills":[]}"#),
                 ("GET /api/memory?scope=global HTTP/1.1", r#"{"items":[]}"#),
+                ("DELETE /api/memory?scope=global HTTP/1.1", r#"{"deleted":true}"#),
                 ("POST /api/memory?action=upsert HTTP/1.1", r#"{"saved":true}"#),
                 ("GET /api/v1/memory-graph?depth=2 HTTP/1.1", r#"{"nodes":[]}"#),
                 ("GET /api/v1/workflows?runs=1 HTTP/1.1", r#"{"workflows":[],"runs":[]}"#),
@@ -1760,7 +1812,6 @@ mod tests {
 
         // Unlisted routes MUST return 404 without contacting upstream (tested before valid requests so any upstream hit breaks order)
         for unlisted in [
-            "/api/config",
             "/api/v1/exec/run",
             "/api/v1/editor/exec",
             "/api/changelog/extra",
@@ -1786,12 +1837,15 @@ mod tests {
         let sk_post = send("POST /api/skills HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}");
         assert!(sk_post.starts_with("HTTP/1.1 405 Method Not Allowed") && sk_post.contains("Allow: GET\r\n"));
 
-        // /api/memory: GET + POST (<=65,536 bytes, CSRF-protected)
+        // /api/memory: GET + POST + DELETE (<=65,536 bytes, CSRF-protected)
         let r = send("GET /api/memory?scope=global HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3c-tok\r\n\r\n");
         assert!(r.starts_with("HTTP/1.1 200 OK") && r.contains(r#"{"items":[]}"#));
         assert!(send("POST /api/memory HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 403 Forbidden"));
-        let mem_del = send("DELETE /api/memory HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: same-origin\r\n\r\n");
-        assert!(mem_del.starts_with("HTTP/1.1 405 Method Not Allowed") && mem_del.contains("Allow: GET, POST\r\n"));
+        assert!(send("DELETE /api/memory?scope=global HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: cross-site\r\n\r\n").starts_with("HTTP/1.1 403 Forbidden"));
+        let mem_patch = send("PATCH /api/memory HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}");
+        assert!(mem_patch.starts_with("HTTP/1.1 405 Method Not Allowed") && mem_patch.contains("Allow: GET, POST, DELETE\r\n"));
+        let mem_del = send("DELETE /api/memory?scope=global HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3c-tok\r\nSec-Fetch-Site: same-origin\r\n\r\n");
+        assert!(mem_del.starts_with("HTTP/1.1 200 OK") && mem_del.contains(r#"{"deleted":true}"#));
         assert!(send("POST /api/memory HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 65537\r\n\r\n").starts_with("HTTP/1.1 413 Payload Too Large"));
         let r = send("POST /api/memory?action=upsert HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3c-tok\r\nAuthorization: Bearer strip\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}");
         assert!(r.starts_with("HTTP/1.1 200 OK") && r.contains(r#"{"saved":true}"#));
@@ -1910,7 +1964,6 @@ mod tests {
 
         // Unlisted routes and subpaths MUST return 404 without contacting upstream
         for unlisted in [
-            "/api/config",
             "/api/v1/exec/run",
             "/api/v1/editor/exec",
             "/api/v1/app-catalog/extra",
@@ -2066,10 +2119,8 @@ mod tests {
 
         // Unlisted routes and subpaths MUST return 404 without contacting upstream
         for unlisted in [
-            "/api/config",
             "/api/v1/exec/run",
             "/api/v1/editor/exec",
-            "/api/v1/shell-apps/extra",
             "/api/v1/camoufox/session/extra",
             "/api/v1/desktop/lifecycle/extra",
             "/api/v1/fs/raw/extra",
@@ -2217,7 +2268,6 @@ mod tests {
 
         // Unlisted routes and subpaths MUST return 404 without contacting upstream
         for unlisted in [
-            "/api/config",
             "/api/v1/exec/run",
             "/api/v1/editor/exec",
             "/api/v1/desktop/screenshot/extra",
@@ -2552,6 +2602,72 @@ mod tests {
     }
 
     #[test]
+    fn forwards_oauth_consent_page_instead_of_reserving_it() {
+        // The asset root reserves /oauth for the machine endpoints, so the consent page
+        // 404'd under mso-shell-host: the browser could never approve an MCP client.
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("mso-rust-srv-consent-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("index.html"), "<html>ok</html>").unwrap();
+
+        let up_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let up_port = up_listener.local_addr().unwrap().port();
+        let up_thread = thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            for expected in [
+                "GET /oauth/authorize?client_id=cli&state=s1 HTTP/1.1",
+                "POST /oauth/authorize HTTP/1.1",
+            ] {
+                let (mut conn, _) = up_listener.accept().unwrap();
+                let n = conn.read(&mut buf).unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                assert!(req.starts_with(expected), "expected {expected}, got: {req}");
+                assert!(req.contains("Cookie: session=consent\r\n"), "cookie not forwarded: {req}");
+                assert!(!req.contains("Authorization: Bearer"), "Authorization must not be forwarded: {req}");
+                let body = if expected.starts_with("GET") { "consent-html" } else { "approved" };
+                let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{body}");
+                conn.write_all(resp.as_bytes()).unwrap();
+            }
+        });
+
+        let assets = AssetRoot::open(&dir).unwrap();
+        let api_origin = Some(parse_loopback_origin(&format!("http://127.0.0.1:{up_port}")).unwrap());
+        let mut srv = start_loopback_server(ServerConfig {
+            port: 0,
+            assets,
+            api_origin,
+            managed_hosts: ManagedHostConfig::default(),
+            native_metrics: false,
+            native_fs_root: None,
+        })
+        .unwrap();
+
+        let send = |raw: &str| {
+            let mut c = TcpStream::connect(srv.addr()).unwrap();
+            c.write_all(raw.as_bytes()).unwrap();
+            let mut out = String::new();
+            c.read_to_string(&mut out).unwrap();
+            out
+        };
+
+        let get = send("GET /oauth/authorize?client_id=cli&state=s1 HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: session=consent\r\nAuthorization: Bearer strip\r\n\r\n");
+        assert!(get.starts_with("HTTP/1.1 200 OK"), "got: {get}");
+        assert!(get.ends_with("consent-html"), "got: {get}");
+
+        // The consent form is a browser mutation, so CSRF depth-2 applies.
+        let cross_site = send("POST /oauth/authorize HTTP/1.1\r\nHost: 127.0.0.1\r\nSec-Fetch-Site: cross-site\r\nCookie: session=consent\r\nContent-Length: 2\r\n\r\n{}");
+        assert!(cross_site.starts_with("HTTP/1.1 403 Forbidden"), "got: {cross_site}");
+
+        let post = send("POST /oauth/authorize HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: session=consent\r\nAuthorization: Bearer strip\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}");
+        assert!(post.starts_with("HTTP/1.1 200 OK"), "got: {post}");
+        assert!(post.ends_with("approved"), "got: {post}");
+
+        up_thread.join().unwrap();
+        srv.stop();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn serves_native_fs_list_and_read_with_cookie_gate_and_jail_guards() {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let dir = std::env::temp_dir().join(format!("mso-rust-srv-r4-listread-assets-{nanos}"));
@@ -2684,7 +2800,7 @@ mod tests {
                 ("GET /api/health HTTP/1.1", r#"{"ok":true}"#),
                 ("GET /api/status HTTP/1.1", r#"{"status":"ok"}"#),
                 ("POST /api/v1/fs/upload?dest=notes HTTP/1.1", r#"{"written":1}"#),
-                ("POST /api/v1/fs/zip HTTP/1.1", r#"{"zipped":true}"#),
+                ("GET /api/v1/fs/zip?paths=notes HTTP/1.1", r#"{"zipped":true}"#),
             ];
             for (expected_line, resp_body) in cases {
                 let (mut s, _) = up_listener.accept().unwrap();
@@ -2721,7 +2837,6 @@ mod tests {
 
         // Unlisted routes and subpaths MUST return 404 without contacting upstream
         for unlisted in [
-            "/api/config",
             "/api/v1/exec/run",
             "/api/v1/editor/exec",
             "/api/health/extra",
@@ -2756,13 +2871,11 @@ mod tests {
         let r_up = send("POST /api/v1/fs/upload?dest=notes HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3g-tok\r\nAuthorization: Bearer strip\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 6\r\n\r\n--x--\n");
         assert!(r_up.starts_with("HTTP/1.1 200 OK") && r_up.contains(r#"{"written":1}"#));
 
-        // /api/v1/fs/zip: POST only (<= 64 KiB, CSRF depth-2)
-        let zip_get = send("GET /api/v1/fs/zip HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3g-tok\r\n\r\n");
-        assert!(zip_get.starts_with("HTTP/1.1 405 Method Not Allowed") && zip_get.contains("Allow: POST\r\n"));
-        assert!(send("POST /api/v1/fs/zip HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 403 Forbidden"));
-        assert!(send("POST /api/v1/fs/zip HTTP/1.1\r\nHost: mso.example.com\r\nOrigin: https://evil.example\r\nCookie: session=r3g-tok\r\nContent-Length: 2\r\n\r\n{}").starts_with("HTTP/1.1 403 Forbidden"));
-        assert!(send("POST /api/v1/fs/zip HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 65537\r\n\r\n").starts_with("HTTP/1.1 413 Payload Too Large"));
-        let r_zip = send("POST /api/v1/fs/zip HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3g-tok\r\nAuthorization: Bearer strip\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}");
+        // /api/v1/fs/zip: GET only (<= 64 KiB). The route exports GET because the
+        // archive is streamed back, so a POST there was a 405 through the proxy.
+        let zip_post = send("POST /api/v1/fs/zip HTTP/1.1\r\nHost: mso.example.com\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}");
+        assert!(zip_post.starts_with("HTTP/1.1 405 Method Not Allowed") && zip_post.contains("Allow: GET\r\n"));
+        let r_zip = send("GET /api/v1/fs/zip?paths=notes HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=r3g-tok\r\nAuthorization: Bearer strip\r\n\r\n");
         assert!(r_zip.starts_with("HTTP/1.1 200 OK") && r_zip.contains(r#"{"zipped":true}"#));
 
         up_thread.join().unwrap();

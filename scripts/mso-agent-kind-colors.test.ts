@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { applyTheme, C, kindColor } from "./mso-agent-theme.mjs";
 import { menuLines } from "./mso-agent-composer-ui.mjs";
 
@@ -9,11 +9,15 @@ import { menuLines } from "./mso-agent-composer-ui.mjs";
 const plain = (value: any) => String(value).replace(/\x1b\[[0-9;]*m/g, "");
 const hues = (line: any) => [...String(line).matchAll(/\x1b\[38;2;(\d+;\d+;\d+)m/g)].map((m) => m[1]);
 
-// Colour depends on a TTY, and the test host is not one.
+// Colour depends on a TTY and breaks when NO_COLOR leaks from a parent runner.
 const forceColor = () => { Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true }); };
+let origNoColor: string | undefined;
+const setupColor = () => { origNoColor = process.env.NO_COLOR; delete process.env.NO_COLOR; forceColor(); applyTheme("dark"); };
+const restoreColor = () => { if (origNoColor !== undefined) process.env.NO_COLOR = origNoColor; else delete process.env.NO_COLOR; };
 
 describe("kind colours", () => {
-  beforeEach(() => { forceColor(); applyTheme("dark"); });
+  beforeEach(setupColor);
+  afterEach(restoreColor);
 
   it("gives every row kind its own hue", () => {
     const agent = kindColor("agent", C);
@@ -41,7 +45,8 @@ describe("kind colours", () => {
 });
 
 describe("menu rows", () => {
-  beforeEach(() => { forceColor(); applyTheme("dark"); });
+  beforeEach(setupColor);
+  afterEach(restoreColor);
 
   const items = [
     { label: "@worker", kind: "agent", meta: "agent · live" },

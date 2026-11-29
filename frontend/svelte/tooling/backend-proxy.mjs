@@ -1,22 +1,35 @@
-// Development/preview only. Mirrors Rust Stage R3G+R4 58-route cockpit allowlist + CSRF depth-2.
+// Development/preview only. Mirrors the cockpit allowlist in
+// rust-shell/crates/mso-shell-core/src/proxy.rs (exact paths plus path families) and the
+// same CSRF depth-2 rule. scripts/check-proxy-parity.mjs fails if the two disagree.
 // No public server or production trust policy is changed.
 
+// Keys ending in "/" are path families: they match every child route, e.g.
+// "/api/v1/features/" covers /api/v1/features/[id]/asset/[...path]. They are mirrored
+// one for one by `prefix: true` entries in rust-shell proxy.rs and enforced by
+// scripts/check-proxy-parity.mjs.
 const ROUTES = {
   "/api/auth/me": ["GET"],
   "/api/auth/login": ["POST"],
   "/api/auth/logout": ["POST"],
   "/api/auth/devices": ["GET", "POST"],
   "/api/auth/account": ["GET", "POST"],
+  "/api/auth/account/icon": ["GET", "POST"],
   "/api/auth/password": ["POST"],
   "/api/assistant": ["POST"],
   "/api/changelog": ["GET"],
+  "/api/config": ["GET", "POST", "DELETE"],
   "/api/health": ["GET"],
-  "/api/memory": ["GET", "POST"],
+  "/api/memory": ["GET", "POST", "DELETE"],
   "/api/models": ["GET"],
   "/api/prefs": ["GET", "POST"],
   "/api/skills": ["GET"],
   "/api/status": ["GET"],
   "/api/threads": ["GET", "POST", "PATCH", "DELETE"],
+  // Browser consent page for MCP OAuth. Not under /api/, but the dev server has to
+  // forward it too or the approve form cannot reach the backend.
+  "/oauth/authorize": ["GET", "POST"],
+  "/api/oauth/": ["POST"],
+  "/api/v1/a2a": ["GET", "POST"],
   "/api/v1/agent-groups": ["GET", "POST"],
   "/api/v1/agent-profiles": ["GET", "POST"],
   "/api/v1/agent-sessions": ["GET", "POST"],
@@ -29,12 +42,22 @@ const ROUTES = {
   "/api/v1/desktop/lifecycle": ["POST"],
   "/api/v1/desktop/screenshot": ["GET"],
   "/api/v1/features": ["GET"],
+  // Family: /api/v1/features/[id]/asset/[...path].
+  "/api/v1/features/": ["GET"],
   "/api/v1/infra/providers": ["GET", "POST", "DELETE"],
   "/api/v1/integrations": ["GET", "POST"],
   "/api/v1/managed-apps": ["GET"],
+  // Family: /api/v1/managed-apps/[id] plus its preflight/jobs/logs/backups/
+  // update/install/proxy/session children. The managed-app data-plane proxy owns the
+  // full method set, so the family allowance covers what that route exports.
+  "/api/v1/managed-apps/": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"],
+  "/api/v1/managed-apps/probe": ["POST"],
   "/api/v1/memory-graph": ["GET"],
   "/api/v1/organization": ["GET", "POST"],
+  "/api/v1/project-mcp": ["POST"],
   "/api/v1/shell-apps": ["GET", "POST"],
+  // Family: /api/v1/shell-apps/[id]/{domain,session}.
+  "/api/v1/shell-apps/": ["GET", "POST"],
   "/api/v1/stock/search": ["GET"],
   "/api/v1/workflows": ["GET", "POST"],
   "/api/v1/sys/audit": ["GET"],
@@ -55,7 +78,7 @@ const ROUTES = {
   "/api/v1/fs/write": ["POST"],
   "/api/v1/fs/mkdir": ["POST"],
   "/api/v1/fs/delete": ["DELETE"],
-  "/api/v1/fs/zip": ["POST"],
+  "/api/v1/fs/zip": ["GET"],
   "/api/v1/term/open": ["POST"],
   "/api/v1/term/stream": ["GET"],
   "/api/v1/term/input": ["POST"],
@@ -106,6 +129,17 @@ function isCrossOriginMutation(request) {
   return !/(?:^|;\s*)session=[^;]+/.test(cookie);
 }
 
+// Vite's proxy takes the FIRST pattern that matches, so the table order decides which
+// policy wins. Exact paths must beat the families they sit inside, and a longer family
+// must beat a shorter one: "/api/v1/managed-apps/discover" is not the [id] family.
+function orderedRoutes() {
+  // Exact paths first, then families, longest first so a child family beats its parent.
+  const exactFirst = ([path]) => (path.endsWith("/") ? 1 : 0);
+  return Object.entries(ROUTES)
+    .sort((a, b) => exactFirst(a) - exactFirst(b) || b[0].length - a[0].length)
+    .map(([path, methods]) => [path, methods]);
+}
+
 export function localReadProxy(value) {
   if (!value) return undefined;
   const url = new URL(value);
@@ -114,8 +148,9 @@ export function localReadProxy(value) {
       || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
     throw new Error("MSO_SVELTE_API_ORIGIN must be a loopback HTTP(S) origin without credentials or a path");
   }
-  return Object.fromEntries(Object.entries(ROUTES).map(([path, methods]) => [
-    `^${path}(?:\\?|$)`,
+  return Object.fromEntries(orderedRoutes().map(([path, methods]) => [
+    // A trailing slash marks a family key; everything below it is proxied.
+    path.endsWith("/") ? `^${path}` : `^${path}(?:\\?|$)`,
     {
       target: url.origin,
       changeOrigin: false,

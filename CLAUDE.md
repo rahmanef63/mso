@@ -3,18 +3,23 @@
 Mobile-first web cockpit for a headless VPS, from any browser. Desktop-style UI
 metaphor over a vertical-slice stack; value is utility (terminal/files/monitor/
 browser), not an OS. Repo/service/domain keep the `mso` slug; "MSO" is the
-UI brand. **Self-contained**: a single Next.js app, no database, no external
-agent — it runs AS a host process and controls its own machine.
+UI brand. **Self-contained**: one Svelte 5 static frontend plus a zero-framework
+fetcher runtime, no database, no external agent. It runs AS a host process and controls
+its own machine.
 
-- Stack: Next 16 (App Router) · React 19 · Tailwind 4 · shadcn/ui · TypeScript.
-  **No `middleware.ts` — `proxy.ts`** (Next 16 rename).
+- Stack: **Svelte 5 + SvelteKit static adapter** (`frontend/svelte/`) · TypeScript ·
+  hand-authored CSS tokens in `frontend/svelte/src/styles.css`. No React, no Next.js,
+  no Tailwind, no component kit on `main`.
+- Runtime: **Bun/Node Web Fetch router** — `scripts/server.mjs` (HTTP server, body limits,
+  WebSocket upgrades) + `lib/http/router.ts` (dispatches `app/**/route.ts`, applies
+  `proxy.ts`, serves `frontend/svelte/build/`). Optional native shell host: `rust-shell/`.
 - Auth: password + device approval → HMAC signed-cookie session plus live
   Viewer/Operator/Owner role (`lib/auth/`). No Convex, no Clerk; roles are device-scoped
   over one Unix service account, not named-user SSO.
 - Host access: `lib/host/` does fs/exec/sys directly (Node `fs` + `child_process`),
   bounded by `OS_FS_READ_ROOTS` / `OS_FS_WRITE_ROOTS`.
-- Layout: `app/` + `frontend/slices/<slug>/`; barrel-only cross-slice imports
-  (`@/features/<slug>`).
+- Layout: `app/**/route.ts` + `frontend/svelte/src/lib/<module>/`; modules register in
+  `frontend/svelte/src/lib/feature-contracts.ts` and the shell registry.
 
 ## Read first
 - `docs/PROGRESS.md` — source of truth for historical **WHY**, newest entry first.
@@ -22,13 +27,11 @@ agent — it runs AS a host process and controls its own machine.
   exists now; dated audits/plans may intentionally preserve obsolete details.
 - `README.md` — what it is, features, security model, quickstart.
 - `.env.example` — every var you can actually set. Reconciled against `process.env`
-  in code on 2026-08-03 (Camoufox, memory/threads paths, `NEXT_DEPLOYMENT_ID`,
-  `NEXT_PUBLIC_COMMIT_SHA` were all missing and were added). What is still deliberately
-  absent is what you never set by hand: framework vars (`NEXT_RUNTIME`,
-  `NEXT_PUBLIC_BUILD_ID` — injected by `next.config`), systemd's (`NOTIFY_SOCKET`,
-  `WATCHDOG_USEC`), the OS's (`PATH`, `SHELL`), test-only ones (`E2E_BASE_URL`,
-  `OPENCLAW_HOME`), and `OS_BROWSER_*`, which belong to the retired `os-browser/`
-  sidecar and not to this app. Still grep `process.env` before adding a new one.
+  in code on 2026-08-03 (Camoufox, memory/threads paths, `NEXT_PUBLIC_COMMIT_SHA`,
+  `NEXT_PUBLIC_BUILD_ID`). What is still deliberately absent is what you never set by hand:
+  systemd's (`NOTIFY_SOCKET`, `WATCHDOG_USEC`), the OS's (`PATH`, `SHELL`), test-only ones
+  (`E2E_BASE_URL`, `OPENCLAW_HOME`), and `OS_BROWSER_*`, which belong to the retired
+  `os-browser/` sidecar and not to this app. Still grep `process.env` before adding a new one.
 - **The code wins over any doc.** `docs/README.md` classifies the doc set. Current
   reference docs (including `docs/ARCHITECTURE.md`) must track `main`; dated audits/plans
   are explicitly historical and may preserve obsolete implementation details only inside
@@ -36,8 +39,9 @@ agent — it runs AS a host process and controls its own machine.
 - [`docs/FRONTEND-CONTRACT.md`](./docs/FRONTEND-CONTRACT.md) — required for every frontend,
   state and responsive change, including native DOM surfaces; shell → feature → UI-kit ownership,
   action semantics, accessibility, state lifetimes and per-feature evidence.
-- `frontend/slices/assistant/CONTRACT.md` — current, and authoritative for what an
-  Agent / Tool / Skill / Playbook is and what reaches the model.
+- `frontend/svelte/src/lib/assistant/` — the current Alfa assistant surface; the durable
+  Agent / Tool / Skill / Playbook contract lives in `docs/ARCHITECTURE.md` and
+  `docs/MCP-FEATURE-IMPLEMENTATION.md`.
 - `docs/MCP-FEATURE-IMPLEMENTATION.md` — stepwise observe/map/bound/reverse-engineer/
   verify playbook for MCP tools, trusted skills and project capabilities.
 
@@ -109,9 +113,19 @@ entries) was trimmed the same day; it is one `git show` away.
 
 ## Architecture
 ```
-browser ──https──> mso (Next.js :4005) ──── lib/host → Node fs/child_process (host)
+browser ──https──> mso (scripts/server.mjs :4005) ── lib/http/router.ts
+                    │   ├─ app/**/route.ts  (host API, MCP, OAuth, A2A)
+                    │   ├─ proxy.ts         (CSP nonce, origin gate, app-host rewrite)
+                    │   └─ frontend/svelte/build/  (static Svelte 5 UI)
+                    └─ lib/host → Node fs/child_process (host)
               signed-cookie auth (lib/auth)
 ```
+`lib/http/router.ts` is a file-system Web Fetch router: it resolves every
+`app/**/route.ts` module, dispatches the request, then applies `proxy.ts`. `proxy.ts` still
+owns the managed-app host rewrite, the mutating-`/api` same-origin gate and the per-request
+CSP nonce, but it is a plain Web Fetch middleware now, not Next middleware. There is no
+`middleware.ts`, no `.next` output and no App Router runtime.
+
 The Browser app is **Camoufox** — a real anti-fingerprinting Firefox on a headless
 X display on this host, streamed over noVNC from the reserved split-origin host
 `camoufox.<managed-app-domain>`. `proxy.ts` requires a live Operator/Owner device role,
@@ -119,79 +133,63 @@ strips cockpit credentials before loopback noVNC, and permanently 404s the retir
 same-origin `/camoufox-vnc/*` path. It replaced BOTH the old Playwright sidecar
 (`os-browser`, :4002, retired) and the sandboxed-iframe browser that briefly followed it—an
 iframe cannot render most of the web because X-Frame-Options refuses framing on many sites.
-`os-browser/` stays in-repo only as dev tooling (scripts/e2e use its Playwright
-install). See the Browser/camoufox note further down for the systemd user unit.
+`os-browser/` stays in-repo only as the Playwright install used by `scripts/e2e` and
+`scripts/capture-cli.mjs`.
 - `/api/v1/*` = the host API (fs/exec/sys/term/apps/camoufox/managed-apps), every
   route resolves the live device role first. Only explicitly listed reads are Viewer; every unclassified route
   fails up to Owner. Operator exceptions must be explicit and bounded. There is no `/api/v1/browser`.
   Client picks mock (default) vs live in Settings → Server.
 - `/api/auth/*` = login/logout/me/devices. `/api/config` = BYOK AI key.
-- Persistence is local: window layout + app registry in localStorage; device
-  allowlist + config in `~/.mso/*.json`.
+- Persistence is local: window layout + app registry in browser storage via the shell
+  preference stores; device allowlist + config in `~/.mso/*.json`.
 
-## AppShell framework (the shell is generic + rr-liftable)
-The shell is NOT one slice. It is split so the whole desktop+mobile shell can lift
-to `resources/` (rr) and drive any project from one manifest:
-- `frontend/slices/appshell/` — the **generic, brand-free** framework: window runtime
-  + desktop/mobile surfaces, app/feature/brand registries, `<Slot region>`,
-  `ResponsiveProvider`/`useResponsive` + the 4 DRY primitives, the pub/sub buses
-  (toast/activity/inspector), and `<AppShell manifest>` (the one entry point). It
-  imports NO brand/feature and NO mso `@/lib/*` — only the universal `@/lib/utils`
-  (`cn`). Everything project-specific arrives via `manifest.capabilities`.
-- `appshell/features/` currently contains 10 directories: `clipboard`,
-  `control-center`, `desktop-icons`, `force-quit`, `inspector`, `lock-screen`,
-  `notifications`, `search`, `shortcut-help`, `widgets`. `desktop-icons` and
-  `force-quit` are shell infrastructure rather than normal slot features. Keep
-  `docs/SLICE-CATALOG.md` and the machine-checked count in sync with the directory tree.
-  (`shell-settings` stays a flat UI-primitives slice — not an AppShell feature directory.)
-- `os-shell` — the thin mso **consumer**: `shell.manifest.ts` (MSO brand + app
-  list + slugs + features) + `capabilities.ts` (adapts `@/lib/appearance`+`os-api`+
-  `ai/stream` to `ShellCapabilities`) + a re-export barrel (`@/features/os-shell`
-  re-exports appshell verbatim, so all app slices stay unedited).
-- **Windowing** (`appshell/lib/store.ts`): `openWindow(app,title,size,payload,{multi})`.
-  Default = single instance per app (reuse/focus); `AppDescriptor.multi` (e.g. Files)
-  spawns a fresh window each open. `focusApp(id)` reveals the front-most existing
-  window without spawning — used by `UrlSync` so deep-links/back-forward don't
-  duplicate a multi app. **Window coords (`win.x/y`) are relative to the desktop
-  `<section top-[30px]>`, NOT the viewport** — snap/maximize geometry must use
-  `workArea()` (section-relative: `top=GAP`, `bottom=vh-TOPBAR-DOCK_RESERVE`), the
-  drag snap preview must be `position:absolute` (shares the surface), and drag
-  commits must use `offsetLeft/offsetTop`, never viewport `getBoundingClientRect`.
-- **`window-content.tsx` loads app bundles with `useState`/`useEffect`, NOT
-  `React.lazy`+`Suspense`.** Window opens come from the synchronous external store
-  (`useSyncExternalStore`); a Suspense boundary suspending in that path misses its
-  retry ping — the chunk resolves but the spinner only clears on the next render
-  (a click). A `setState` on import-resolve always re-renders. Don't reintroduce
-  Suspense here. Dock hover warms the chunk (`app.load()`), so it stays instant.
-- **Dock = macOS behaviour**: clicking a running app focuses its front window
-  (`focusApp`, never spawns); hovering shows its open windows to switch + a "New
-  Window" entry for `multi` apps. Opening surfaces (Launchpad/Spotlight) spawn.
-- **`ShellCapabilities`** is the injection seam: `useAppearance`, `useCpuPercent`,
-  `useSearch`→`SearchHit[]`, `useSystemStats`, `useChat`, `useServerToggle`. Defaults
-  merged in `CapabilitiesProvider` so optional caps degrade (accessors stay
-  unconditional). Add an app = manifest edit; add a shell feature = new
-  `appshell/features/<feat>/` + `defineFeature` + add to `DEFAULT_FEATURES`. No surface
-  edits (open/closed).
+## Shell framework (generic shell + brand registry)
+The shell is NOT one feature module. It is split so the whole desktop + mobile shell can
+follow one manifest-driven registry:
+- `frontend/svelte/src/lib/shell/` — the **generic, brand-free** framework: window store
+  (`window-store.ts`: `createWindowStore`, `computeSnapRect`, `serializeLayout`,
+  `hydrateLayout`, `stateToUrl`, `urlToApp`), `shell-registry.ts` (`DOCK_APPS`, command
+  entries), `shell-design.ts` (`ShellFamily` = apple/fluent/material/dashboard and the five
+  shell ids `macos`, `windows`, `dashboard`, `ios`, `android`), `shell-prefs-store.ts`,
+  `wallpaper-store.ts`, `notifications-store.ts`, `context-menu-store.ts`,
+  `window-feature-state.ts` (exact-window ephemeral state), and the chrome components
+  (`MacosDock`, `MacosMenuBar`, `WindowsTaskbar`, `WindowsStartMenu`, `IosHomeScreen`,
+  `AndroidShell`, `DashboardShell`, `MissionControl`, `LaunchpadModal`, `CommandPalette`,
+  `LockScreen`, `NotificationToast`, `WidgetsBar`, `WindowFrame`, `WorkspaceRoot`).
+- `LazyWindowBody.svelte` + `lazy-modals-meta.ts` load app bundles on demand; dock hover
+  warms the chunk so first open stays instant.
+- `shell-bridge.ts` is the transport seam between the web/PWA surface, the loopback
+  Rust-host surface and the Tauri desktop shell (`detectShellBridge`, `resolveApiUrl`,
+  `parseHostOrigin`). Keep the default same-origin relative `/api/*` behaviour.
+- **Windowing** (`shell/window-store.ts`): default is single instance per app (reuse/focus);
+  `multi` spawns a fresh window each open. Window coords are section-relative, so snap and
+  maximize geometry must use the work-area helper, the drag snap preview must be
+  `position:absolute`, and drag commits must use `offsetLeft/offsetTop`, never viewport
+  `getBoundingClientRect`.
+- **Dock = macOS behaviour**: clicking a running app focuses its front window; hovering
+  shows its open windows to switch plus a "New Window" entry for `multi` apps. Opening
+  surfaces (Launchpad/Spotlight) spawn.
+- Add an app = `shell-registry.ts` entry + `feature-contracts.ts` entry + module directory.
+  Add a shell feature = a new module under `shell/` and a registry entry. No per-app chrome
+  forks; keep `docs/SLICE-CATALOG.md` counts in sync (machine-checked).
 
 ## Routing — the OS is addressable (keep windowing!)
-- ONE catch-all route `app/[[...slug]]/page.tsx` (no per-app pages). Windowing is
-  untouched; only the **focused** app + its launch path is mirrored to the URL
-  (`/files/home/user`, `/code`). `appshell` `UrlSync` does it.
-- **URL writes use the History API, NOT `router.push`.** Opening a window is pure
-  client state — `router.push` triggers a full RSC transition + remount (slow, flashy
-  + breaks the sync). Use `window.history.push/replaceState`; Next 16 syncs
-  `usePathname`. Deep links / ⌘-middle-click `<Link>` / back-forward still navigate.
-- App URL slugs are assigned centrally in `shell.manifest.ts` (`AppDescriptor.slug`,
-  falls back to `id`); app slices stay URL-agnostic. Dock + Launchpad use `<Link href>`
-  with **`prefetch={false}`** — MANDATORY: left-click is intercepted (never navigates),
-  so default prefetch would fire one RSC render of the dynamic catch-all per link
-  (24 on load) and peg the VPS. The href is only for middle/⌘-click. Never drop it.
-- The catch-all **must `notFound()` reserved paths** (`slug[0]==="_next"`): otherwise a
-  missing `/_next/static/*` chunk falls through and returns the app HTML with 200 →
-  wrong-MIME refusal, no recovery. 404 lets the client router hard-reload onto the new build.
-- `next/Image` ONLY where the optimizer helps (browser favicons via the fixed Google s2
-  host in `next.config` `images.remotePatterns`). Host-fs images + the live Playwright
-  screenshot stream stay raw `<img>` on purpose (dynamic/auth'd bytes).
+- ONE catch-all route, `frontend/svelte/src/routes/[...slug]/+page.svelte`, with
+  `frontend/svelte/src/routes/+layout.ts` setting `ssr = false`. There are no per-app pages.
+  Windowing is untouched; only the **focused** app + its launch path is mirrored to the URL
+  (`/files/home/user`, `/code`), owned by `shell/window-store.ts` (`stateToUrl`/`urlToApp`).
+- **URL writes use the History API, NOT SvelteKit `goto`.**
+  Opening a window is pure client state; `goto` triggers a full router transition and
+  remount (slow, flashy, and it breaks the sync). Use `window.history.pushState` /
+  `replaceState` plus `popstate`.
+- App URL slugs are assigned centrally in `shell-registry.ts`; app modules stay URL-agnostic.
+  Dock and Launchpad anchors render `href` only so middle/⌘-click and copy-link work;
+  left-click is intercepted and never navigates.
+- The static server must answer missing extensioned assets with a real `404 text/plain`
+  (`frontend/svelte/tooling/public-assets.mjs`), not the app HTML with 200. HTML-with-200
+  for a missing `.js`/`.webp` becomes a wrong-MIME refusal with no recovery path.
+- Raw `<img>` is correct for host-fs images and the live Camoufox stream (dynamic/auth'd
+  bytes). Do not introduce an image optimizer dependency for them.
 
 ## Deploy / ops (instance-derived, not source-hardcoded)
 - `mso.service` normally serves the current installed checkout on :4005. Resolve its actual
@@ -201,18 +199,23 @@ to `resources/` (rr) and drive any project from one manifest:
   unless explicitly published, and outside the canonical checkout. Discover their actual service
   unit/worktree instead of assuming a user or path.
 - **Deploy prod:** use `bun run ship "<conventional commit>"`. It regenerates the derived
-  changelog, runs committed pre-push gates/out-of-tree build, pushes the exact SHA, then finalizes
-  the supported service replacement/chunk verification. Through MSO/MCP, finalization runs in
-  `mso-self-update.service`; completion is proven only when the log ends `UPDATE OK`. Operator
-  update/recovery is Settings → Update MSO or `mso update [--rebuild]`. Do not use a bare in-place
-  build merely to verify code.
-- **Service worker** is served from `app/api/sw/route.ts` with a `beforeFiles` rewrite
-  `/sw.js`→`/api/sw`. It caches only icons+manifest, never chunks/HTML, and bakes `BUILD_ID` into
-  its cache name so browser clients detect a new deployment.
+  changelog, runs committed pre-push gates, builds the Svelte bundle out of tree, pushes the
+  exact SHA, then finalizes the supported service replacement and chunk verification. Through
+  MSO/MCP, finalization runs in `mso-self-update.service`; completion is proven only when the
+  log ends `UPDATE OK`. Operator update/recovery is Settings → Update MSO or
+  `mso update [--rebuild]`. Do not use a bare in-place build merely to verify code.
+- **Service worker** is served from `app/api/sw/route.ts`. It caches only icons + manifest,
+  never chunks or HTML, and bakes the build id into its cache name so browser clients detect
+  a new deployment.
+- **Build output is `frontend/svelte/build/`**, promoted atomically by
+  `scripts/lib/promote-next-build.sh` (`promote_staged_svelte_build`, called from
+  `scripts/self-update.sh`). `build-meta.json` carries the build sha/id the server reads at
+  boot when the env vars are unset.
 - **New routes need a clean build.** On a live production checkout use `mso deploy`; for
-  verification use `mso build`. Never remove/replace a live `.next`.
-- **`bun run build` is fail-closed on a live checkout.** Use `mso build` for the out-of-tree
-  compile proof and `mso deploy` for a production rebuild. Raw `next build` is an internal deploy
+  verification use `mso build`. Never replace a live bundle underneath a running server.
+- **`bun run build` is fail-closed on a live checkout** (`scripts/build-safe.sh`: it refuses
+  when a live runtime owns the checkout). Use `mso build` for the out-of-tree compile proof and
+  `mso deploy` for a production rebuild. Raw `bun run svelte:build` is an internal deploy
   primitive only after the supported lifecycle has quiesced the runtime.
 - **The Browser app powers a systemd USER unit** whose `ExecStart` points at
   `scripts/camoufox-vnc-service` in this repo. The script discovers the current user-local
@@ -244,8 +247,9 @@ creation; a local green run cannot supersede them. Never bypass branch rules.
   Do not call a feature shipped while it exists only in a worktree/feature branch; the
   installer and updater intentionally deliver only `origin/main`. Never prune a dirty
   worktree until its intended work is committed/archived and accounted for.
-- Max 200 lines/file, single responsibility, shadcn primitives only, theme tokens
-  not hex, mobile-first. Barrel-only cross-slice imports.
+- Max 200 lines/file, single responsibility, shared design tokens not hex, mobile-first.
+  Modules under `frontend/svelte/src/lib/` own their own surface; cross-module imports go
+  through the module's own API files, never through another module's internals.
 - `/api/v1` host ops go through `lib/host` (bounds + realpath checks) — never call
   `fs`/`child_process` straight from a route.
 - Autonomous coding agents must use isolated task branches and PR review, never push
@@ -258,14 +262,17 @@ creation; a local green run cannot supersede them. Never bypass branch rules.
   affected Vitest targets) so iterative PR pushes finish in ~20-45s instead of ~12 min.
   On `main` (`bun run ship`), in CI, or with `MSO_GATE_FULL=1` (`bun run pr:local`), it runs the
   complete release gate: `bun run verify` (with path-gated `scripts/run-svelte-if-changed.mjs`
-  locally), `gen-changelog.mjs --check`, strict high/critical audit, and `scripts/verify-build.sh`
-  (with `--reflink=auto`, optional `MSO_E2E_JOBS` parallelism, and atomic `.next` promotion in
-  `scripts/self-update.sh` via `scripts/lib/promote-next-build.sh`). Hook installation resolves
-  Git's hook path, including linked worktrees. Build verification stays out-of-tree; never bypass gates.
+  running `svelte:install`/`svelte:check`/`svelte:build`/`svelte:e2e` locally),
+  `gen-changelog.mjs --check`, strict high/critical audit, and `scripts/verify-build.sh`
+  (out-of-tree, `--reflink=auto`, optional `MSO_E2E_JOBS` parallelism, and atomic bundle
+  promotion in `scripts/self-update.sh` via `scripts/lib/promote-next-build.sh`). Hook
+  installation resolves Git's hook path, including linked worktrees. Build verification stays
+  out-of-tree; never bypass gates.
 - **Modular feature packages (`~/.mso/features/`):** standalone features that should ship/update
-  without rebuilding Next.js core or restarting `mso.service` are packaged via `bun run feature:pack`
-  and served through `/api/v1/features` with `O_NOFOLLOW` fd reads, live `minRole` checks, SHA-256
-  entry integrity, and sandboxed same-origin framing. See [`docs/MODULAR-FEATURES.md`](./docs/MODULAR-FEATURES.md).
+  without rebuilding the Svelte core bundle or restarting `mso.service` are packaged via
+  `bun run feature:pack` and served through `/api/v1/features` with `O_NOFOLLOW` fd reads, live
+  `minRole` checks, SHA-256 entry integrity, and sandboxed same-origin framing. See
+  [`docs/MODULAR-FEATURES.md`](./docs/MODULAR-FEATURES.md).
 - **`bun run audit` ≠ `bun audit`.** The script is `scripts/audit.mjs`, which wraps
   `bun audit --json` because raw `bun audit` fails CLOSED — offline it exits 1, the
   same code as a real advisory, which would turn every network blip into a fake
@@ -340,20 +347,28 @@ the escape hatch for anything without a named verb.
 ## Local dev
 ```bash
 bun install
-cp .env.example .env.local   # set OS_LOGIN_PASSWORD + OS_SESSION_SECRET
+bun run svelte:install          # frontend/svelte dependencies (frozen lockfile)
+cp .env.example .env.local      # set OS_LOGIN_PASSWORD + OS_SESSION_SECRET
 bun run typecheck
-bun run dev                     # OS desktop at :3000 (mock data by default)
+bun run dev                     # Svelte 5 desktop at :3000 (mock data by default)
 node scripts/approve-device.js <deviceId> "my device" --role owner   # bootstrap login
 ```
 
 ## Package manager: bun installs, Node runs (migrated from pnpm 2026-08-03)
 `bun.lock` is committed; `pnpm-lock.yaml` is gone. **The runtime did NOT migrate** —
-`.nvmrc`/`engines.node` still pin Node 22 and prod's `ExecStart` is still
-`/usr/bin/npm run start`. `next`/`tsc`/`eslint`/`vitest` carry `#!/usr/bin/env node`
-shebangs, which `bun run` honours, so every tool still executes under Node.
+`.nvmrc`/`engines.node` pin Node 22 and prod's `ExecStart` is
+`<npm> run start -- --hostname … --port …`, which is `node scripts/server.mjs` in
+`package.json`. `tsc`/`eslint`/`vitest` carry `#!/usr/bin/env node` shebangs, which
+`bun run` honours, so every tool still executes under Node. `scripts/server.mjs` additionally
+registers its own TypeScript alias loader (`scripts/lib/ts-alias-loader.mjs`) so `app/**/route.ts`
+and `lib/http/router.ts` run under plain Node as well as Bun.
 - **`bun run test`, NEVER `bun test`.** The builtin runner shadows the script, ignores
   `vitest.config.mts`, and exits 0 having run nothing — `verify` goes green testing zero
   files. Same trap in `.github/workflows/ci.yml`.
+- **`frontend/svelte` has its own `bun.lock` and toolchain.** Use the root scripts
+  (`svelte:install`/`svelte:check`/`svelte:build`/`svelte:e2e`); do not run `bun test` or
+  `bun install` inside `frontend/svelte` from CI. Its unit suite is `node --experimental-strip-types
+  --test tests/*.test.ts`, and `svelte:check` runs `svelte-kit sync` + `svelte-check` first.
 - **`node-pty` must stay in `trustedDependencies`.** No Linux prebuild → it compiles at
   install; bun skips lifecycle scripts for untrusted packages. It loads eagerly through
   `lib/host/pty.ts` → `lib/host/index.ts`, which every `/api/v1` route imports, so a

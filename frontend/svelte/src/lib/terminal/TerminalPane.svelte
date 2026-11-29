@@ -1,18 +1,21 @@
 <script lang="ts">
+  import "@xterm/xterm/css/xterm.css";
   import "./TerminalPane.css";
-  // One PTY pane: owns the controller, scrollback search state and the resize
-  // loop. Panes stay mounted while hidden so switching tabs never kills a
-  // shell; the PTY opens on first activation to save host slots.
+  // One PTY pane backed by a real xterm.js VT100 emulator: interactive TUIs
+  // (vim, htop, tmux, agent CLIs) need cursor addressing, alternate screen and
+  // raw escape handling that a span-based renderer cannot provide. Panes stay
+  // mounted while hidden so switching tabs never kills a shell; the PTY opens
+  // on first activation to save host slots.
   import { onMount } from "svelte";
   import { createTerminalController, initialTerminalState, type TerminalState } from "./term-controller";
-  import { gridEquals, measureCell, measureGrid, type Grid } from "./term-metrics";
-  import { findMatches, stepMatch } from "./term-search";
-  import { parseAnsiRuns, runsText } from "./term-ansi";
+  import { bufferText, searchLines, stepMatch, type LineMatch } from "./term-buffer";
+  import { documentThemeMode, watchTheme, createXtermSession } from "./term-xterm";
+  import type { XtermSession } from "./term-xterm";
+  import { interceptMods, pastePayload } from "./term-keybar";
+  import type { ThemeMode } from "./term-theme";
   import { statusLabel, tabStatus, type TabStatus } from "./term-tabs";
-  import TerminalOutput from "./TerminalOutput.svelte";
   import TerminalToolbar from "./TerminalToolbar.svelte";
   import TerminalKeyBar from "./TerminalKeyBar.svelte";
-  import TerminalPrompt from "./TerminalPrompt.svelte";
 
   let {
     tabId,
@@ -35,46 +38,82 @@
   const COPY_FEEDBACK_MS = 1600;
 
   let view = $state<TerminalState>(initialTerminalState());
-  let draft = $state("");
   let fontSize = $state(13);
   let query = $state("");
   let activeMatch = $state(-1);
   let copied = $state(false);
+  let hasContent = $state(false);
+  let ready = $state(false);
+  let ctrlArmed = $state(false);
+  let altArmed = $state(false);
   let hostEl = $state<HTMLDivElement | undefined>(undefined);
-  let outputEl = $state<HTMLPreElement | undefined>(undefined);
-  let inputEl = $state<HTMLInputElement | undefined>(undefined);
+  // $state.raw: the emulator is a live object, not reactive data to proxy.
+  let term = $state.raw<XtermSession | undefined>(undefined);
+  let matches = $state.raw<LineMatch[]>([]);
 
   let controller: ReturnType<typeof createTerminalController> | undefined;
-  let grid: Grid = { cols: 80, rows: 24 };
   let started = false;
   let presetSent = false;
+  let pendingChunks: Uint8Array[] = [];
 
   let status = $derived(tabStatus(view.status));
-  let plainText = $derived(runsText(parseAnsiRuns(view.output)));
-  let matches = $derived(findMatches(plainText, query));
-  let canType = $derived(view.status === "connected" && !view.sending);
+  let canType = $derived(view.status === "connected");
   let statusText = $derived.by(() => {
     if (view.status === "closed" && view.exitCode !== null) return `Closed (${view.exitCode})`;
     return statusLabel(status);
   });
 
+  function send(data: string) {
+    if (!controller) return;
+    void controller.sendRaw(data);
+  }
+
+  function writeChunk(bytes: Uint8Array) {
+    if (!bytes.length) return;
+    if (!term) {
+      // Output can beat the emulator import; buffer instead of dropping bytes.
+      pendingChunks.push(bytes);
+      return;
+    }
+    term.write(bytes);
+    hasContent = true;
+  }
+
   function onSearch(next: string) {
     query = next;
-    activeMatch = next.trim() && matches.length ? 0 : -1;
+    if (!term || !next.trim()) {
+      matches = [];
+      activeMatch = -1;
+      return;
+    }
+    matches = searchLines(term.lines(), next);
+    activeMatch = matches.length ? 0 : -1;
+    focusMatch();
+  }
+
+  function focusMatch() {
+    if (!term || activeMatch < 0) return;
+    const match = matches[activeMatch];
+    if (!match) return;
+    term.scrollToLine(match.line);
+    term.select(match.line, match.start, match.length);
+  }
+
+  function setMatch(delta: -1 | 1) {
+    activeMatch = stepMatch(activeMatch, matches.length, delta);
+    focusMatch();
   }
 
   function setFont(delta: -1 | 1) {
     fontSize = Math.min(MAX_FONT, Math.max(MIN_FONT, fontSize + delta));
   }
 
-  function setMatch(delta: -1 | 1) {
-    activeMatch = stepMatch(activeMatch, matches.length, delta);
-  }
-
   async function copyScrollback() {
-    if (!plainText) return;
+    if (!term) return;
+    const text = bufferText(term.lines());
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(plainText);
+      await navigator.clipboard.writeText(text);
       copied = true;
       window.setTimeout(() => (copied = false), COPY_FEEDBACK_MS);
     } catch {
@@ -82,30 +121,53 @@
     }
   }
 
-  function insertSnippet(text: string) {
-    draft = text;
-    inputEl?.focus();
+  async function pasteFromClipboard() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) send(pastePayload(text));
+    } catch {
+      /* clipboard permission denied: stay silent */
+    }
+    refocus();
   }
 
+  function insertSnippet(text: string) {
+    send(`${text}\r`);
+    refocus();
+  }
+
+  function refocus() {
+    term?.focus();
+  }
+
+  function applyTheme(mode: ThemeMode) {
+    term?.applyTheme(mode);
+  }
+
+  /** Keep the PTY grid in sync with the emulator after a container resize. */
   function syncGrid() {
-    if (!hostEl || !controller) return;
-    const rect = hostEl.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const next = measureGrid(rect.width, rect.height, measureCell(hostEl));
-    controller.setSize(next.cols, next.rows);
-    if (gridEquals(next, grid)) return;
-    grid = next;
-    void controller.resize(next.cols, next.rows);
+    if (!term) return;
+    const next = term.fit();
+    if (next.cols < 2 || next.rows < 2) return;
+    // Remember the grid even before a session exists, so the PTY opens correct.
+    controller?.setSize(next.cols, next.rows);
+    void controller?.resize(next.cols, next.rows);
   }
 
   $effect(() => {
-    void view.output;
-    void activeMatch;
-    if (outputEl) outputEl.scrollTop = outputEl.scrollHeight;
+    if (active && ready) term?.focus();
   });
 
   $effect(() => {
     onstatus(tabId, status);
+  });
+
+  // Font size and theme are live: xterm re-measures on the options change.
+  $effect(() => {
+    const size = fontSize;
+    if (!term) return;
+    term.setFontSize(size);
+    queueMicrotask(syncGrid);
   });
 
   // Preset command (for example an agent CLI) runs once, after the shell is live.
@@ -116,35 +178,54 @@
   });
 
   onMount(() => {
-    controller = createTerminalController((next) => { view = next; }, { preserveSgr: true });
-    let timer = 0;
-    const schedule = () => {
-      if (typeof requestAnimationFrame === "function") {
-        cancelAnimationFrame(timer);
-        timer = requestAnimationFrame(syncGrid);
-      } else {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(syncGrid, 60);
+    let disposed = false;
+    const ro = new ResizeObserver(() => syncGrid());
+    const stopTheme = watchTheme(applyTheme);
+
+    void (async () => {
+      if (!hostEl) return;
+      const session = await createXtermSession(hostEl, { fontSize, mode: documentThemeMode() });
+      if (disposed) {
+        session.dispose();
+        return;
       }
-    };
-    const observer = new ResizeObserver(schedule);
-    if (hostEl) observer.observe(hostEl);
-    syncGrid();
-    if (active && autoConnect) {
-      started = true;
-      void controller.connect(initialCwd);
-    }
+      term = session;
+      ready = true;
+      session.onData((data) => {
+        const out = interceptMods(data, ctrlArmed, altArmed);
+        if (out.consumed) {
+          ctrlArmed = false;
+          altArmed = false;
+        }
+        send(out.data);
+      });
+      session.onBinary((data) => send(data));
+      for (const chunk of pendingChunks) session.write(chunk);
+      if (pendingChunks.length) hasContent = true;
+      pendingChunks = [];
+      ro.observe(hostEl);
+      syncGrid();
+      if (active) session.focus();
+    })();
+
+    controller = createTerminalController(
+      (next) => { view = next; },
+      { onChunk: writeChunk },
+    );
+
     return () => {
-      observer.disconnect();
-      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(timer);
-      else window.clearTimeout(timer);
+      disposed = true;
+      ro.disconnect();
+      stopTheme();
       controller?.dispose();
+      term?.dispose();
+      term = undefined;
     };
   });
 
   // Lazy start: a tab that is created but never opened does not consume a PTY.
   $effect(() => {
-    if (active && !started && autoConnect) {
+    if (active && !started && autoConnect && ready) {
       started = true;
       void controller?.connect(initialCwd);
     }
@@ -174,39 +255,29 @@
   <TerminalToolbar
     matchCount={matches.length}
     {activeMatch}
-    canClear={Boolean(view.output)}
-    canCopy={Boolean(plainText)}
+    canClear={hasContent}
+    canCopy={hasContent}
     {canType}
     {fontSize}
     onsearch={onSearch}
     onstep={setMatch}
-    onclear={() => controller?.clearOutput()}
+    onclear={() => { term?.clear(); hasContent = false; refocus(); }}
     oncopy={() => void copyScrollback()}
     onfontstep={setFont}
     onsnippet={insertSnippet}
   />
 
-  <div class="stage" bind:this={hostEl}>
-    <TerminalOutput
-      text={view.output}
-      {query}
-      {activeMatch}
-      {fontSize}
-      bind:outputEl
-      placeholder={view.status === "connecting" ? "Connecting to host terminal..." : "No terminal output yet."}
-    />
+  <div class="stage">
+    <div class="xterm-host" bind:this={hostEl} style:font-size={`${fontSize}px`}></div>
   </div>
 
-  <TerminalPrompt
-    {tabId}
-    {canType}
-    sending={view.sending}
-    bind:draft
-    bind:inputEl
-    onsubmit={(text) => void controller?.sendLine(text)}
-    oninterrupt={() => void controller?.sendRaw("\x03")}
-    onclear={() => void controller?.sendRaw("\x0c")}
+  <TerminalKeyBar
+    disabled={!canType}
+    canPaste={canType}
+    bind:ctrl={ctrlArmed}
+    bind:alt={altArmed}
+    onpress={(seq) => { send(seq); refocus(); }}
+    onpaste={() => void pasteFromClipboard()}
+    onrefocus={refocus}
   />
-
-  <TerminalKeyBar disabled={!canType} onpress={(seq) => void controller?.sendRaw(seq)} />
 </div>

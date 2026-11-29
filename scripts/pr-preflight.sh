@@ -56,9 +56,12 @@ if [[ "$mode" == security || "$mode" == full ]]; then
   semgrep_image='semgrep/semgrep@sha256:f1f7b71861c7b28b6e0f661225a2c4f58a484f5d0f182465c6d6b3b22f972ade'
   shellcheck_image='koalaman/shellcheck-alpine@sha256:9955be09ea7f0dbf7ae942ac1f2094355bb30d96fffba0ec09f5432207544002'
   echo '>> Strict Semgrep with pinned CI image'
+  # --timeout: CI runners clear the default 5s/file budget; a laptop does not.
+  # Raising it keeps full coverage instead of skipping large tracked docs that
+  # a secrets rule needs more time to clear. Do not exclude docs from the scan.
   docker run --rm -v "$ROOT:/src:ro" "$semgrep_image" \
     semgrep scan --metrics=off --config=p/javascript --config=p/typescript \
-      --config=p/owasp-top-ten --strict --error /src \
+      --config=p/owasp-top-ten --strict --error --timeout 60 --timeout-threshold 0 /src \
     || fail 'Semgrep failed, including parser warnings; zero findings is not sufficient'
   echo '>> ShellCheck warning-level scan with pinned CI image'
   # NUL delimiters preserve valid paths with spaces.

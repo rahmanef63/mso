@@ -1,4 +1,6 @@
-"use server";
+// Plain module: the cockpit's router imports approve() directly from
+// route.ts. There is no React Server Action transport here, so the
+// "use server" directive was a no-op and is gone.
 
 import { requireSession } from "@/lib/auth/require-session";
 import { headers } from "next/headers";
@@ -11,10 +13,10 @@ export type ApprovalResult =
   | { ok: false; error: string }
   | { ok: true; redirectTo: string };
 
-// The consent decision remains a Server Action so the signed-in mutation is
-// same-origin by construction. Return the validated callback URL to the client and
-// let the browser perform an explicit TOP-LEVEL navigation. `redirect()` inside a
-// nested client action is transported over a fetch; the callback can complete and
+// The consent decision is a same-origin POST handled by route.ts, so the mutation
+// is same-origin by construction. Return the validated callback URL to the client
+// and let the browser perform an explicit TOP-LEVEL navigation. `redirect()` inside
+// a nested action is transported over a fetch; the callback can complete and
 // mint a token while the visible MSO tab stays put, which is exactly what the owner
 // observed with ChatGPT.
 export async function approve(form: FormData): Promise<ApprovalResult> {

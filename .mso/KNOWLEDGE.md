@@ -9,8 +9,15 @@ Short durable facts for fleet agents. Routing/policy lives in `AGENTS.md` and `C
 
 ## Stack
 
-- Next.js 16 + React 19 + TypeScript.
-- Next was bumped 16.4.0 → 16.4.2 for RCE advisories (#147).
+- Svelte 5 + SvelteKit static adapter in `frontend/svelte/` (build output
+  `frontend/svelte/build/`), TypeScript, hand-authored CSS tokens in
+  `frontend/svelte/src/styles.css`.
+- Runtime is the zero-framework Web Fetch router: `scripts/server.mjs` + `lib/http/router.ts`
+  dispatch `app/**/route.ts`, apply `proxy.ts`, and serve the static bundle. Optional native
+  host: `rust-shell/` (`mso-shell-host`).
+- React, Next.js, Tailwind and the archived `frontend/slices/` tree are gone. `os-browser/`
+  survives only as the Playwright install used by `scripts/e2e`.
+- Next 16 RCE history (#147) is historical; it no longer pins any live dependency.
 
 ## Dual hosts (do not conflate)
 
@@ -39,7 +46,9 @@ Passwords, approved devices, and builds are **not** shared across hosts.
 
 ## Knowledge freshness
 
-- Code last push ~2026-10-27 (tip includes #162).
+- Main is Svelte 5 (`frontend/svelte/`) plus the Web Fetch router (`lib/http/router.ts` +
+  `scripts/server.mjs`); Next.js/React removal landed 2026-11-23 (#162 and earlier tip
+  descriptions in this file predate that cutover).
 - `AGENTS.md` was stale since 2026-10-18 until this update.
 - This file created 2026-10-28.
 

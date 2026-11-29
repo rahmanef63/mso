@@ -60,6 +60,9 @@ function collectRelativeFiles(dir, prefix = "", out = []) {
     return out;
   }
   for (const entry of entries) {
+    // Docs that describe an asset bundle are not part of it, and shipping them would
+    // put author notes on the public origin.
+    if (entry.isFile() && /\.md$/i.test(entry.name)) continue;
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) collectRelativeFiles(full, rel, out);
@@ -93,7 +96,13 @@ export function syncPublicAssets(publicDir, buildDir, meta = {}) {
     const src = path.join(publicDir, entry);
     const dst = path.join(buildDir, entry);
     try {
-      cpSync(src, dst, { recursive: true, force: true });
+      // Copy the tree without documentation files, and without listing them:
+      // build-meta.json must describe exactly what shipped.
+      cpSync(src, dst, {
+        recursive: true,
+        force: true,
+        filter: (source) => !/\.md$/i.test(String(source)),
+      });
     } catch (err) {
       if (isFsError(err, "ENOENT")) continue;
       throw err;
@@ -101,6 +110,7 @@ export function syncPublicAssets(publicDir, buildDir, meta = {}) {
     try {
       const entries = readdirSync(dst, { withFileTypes: true });
       for (const child of entries) {
+        if (child.isFile() && /\.md$/i.test(child.name)) continue;
         const rel = `${entry}/${child.name}`;
         const full = path.join(dst, child.name);
         if (child.isDirectory()) {
@@ -118,8 +128,14 @@ export function syncPublicAssets(publicDir, buildDir, meta = {}) {
     }
   }
   copied.sort();
+  const sha = meta.sha ?? "dev";
+  // scripts/server.mjs historically read buildSha/buildId while the install path
+  // (scripts/install/runtime-build.sh) writes only those two keys. Emit the legacy
+  // names as well as sha so one build-meta.json serves both readers.
   const buildMeta = {
-    sha: meta.sha ?? "dev",
+    sha,
+    buildSha: meta.buildSha ?? sha,
+    buildId: meta.buildId ?? meta.buildSha ?? sha,
     mode: meta.mode ?? "production",
     builtAt: new Date().toISOString(),
     assets: copied,

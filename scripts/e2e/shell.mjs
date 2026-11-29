@@ -10,16 +10,16 @@
 //   node scripts/e2e/shell.mjs                    # against http://127.0.0.1:4005
 //   E2E_BASE_URL=… E2E_PASSWORD=… node scripts/e2e/shell.mjs
 //
-// Playwright lives under os-browser/node_modules (the repo's only install, CJS) —
-// see CLAUDE.md. Requires an APPROVED device id, which is seeded into localStorage
-// before first paint rather than clicking through an approval flow.
+// Playwright comes from the repo's own devDependency (@playwright/test). Requires an
+// APPROVED device id, which is seeded into localStorage before first paint rather than
+// clicking through an approval flow.
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const { chromium } = require(path.join(process.cwd(), "os-browser/node_modules/playwright"));
+const { chromium } = require("@playwright/test");
 
 const BASE = process.env.E2E_BASE_URL ?? "http://localhost:4005";
 const HEADLESS = process.env.E2E_HEADED !== "1";

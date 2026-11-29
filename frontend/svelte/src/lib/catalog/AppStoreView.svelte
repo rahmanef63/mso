@@ -4,6 +4,12 @@
     type AppStoreState,
   } from "./catalog-api.ts";
   import {
+    createShellRegistryController,
+    type ShellAppRegistry,
+    type ShellAppRegistryRow,
+    type ShellAppRegistryState,
+  } from "./catalog-registry-api.ts";
+  import {
     buildCatalogCards,
     CATALOG_CATEGORIES,
     CATALOG_SORTS,
@@ -14,17 +20,24 @@
     type CatalogCategoryId,
     type CatalogSortId,
   } from "./catalog-model.ts";
+  import type { ShellAppDraft } from "./catalog-shell-api.ts";
+  import type { ConnectedAppManifest } from "./catalog-shell-model.ts";
   import CatalogCardTile from "./CatalogCard.svelte";
   import CatalogDetailDrawer from "./CatalogDetailDrawer.svelte";
+  import ConnectAppPanel from "./ConnectAppPanel.svelte";
+  import RegisteredAppsList from "./RegisteredAppsList.svelte";
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
   let view = $state<AppStoreState>({ kind: "loading" });
+  let registry = $state<ShellAppRegistryState>({ kind: "loading" });
   let filterQuery = $state("");
   let category = $state<CatalogCategoryId>("all");
   let sort = $state<CatalogSortId>("curated");
   let selected = $state<CatalogCard | null>(null);
+  let adding = $state(false);
   let controller: ReturnType<typeof createAppStoreController> | undefined;
+  let registryController: ReturnType<typeof createShellRegistryController> | undefined;
 
   let isOwner = $derived(role === "owner");
 
@@ -36,6 +49,9 @@
   let visibleCards = $derived.by<CatalogCard[]>(() =>
     sortCatalogCards(filterCatalogCards(cards, filterQuery, category), sort));
 
+  let registered = $derived.by<ShellAppRegistry | null>(() =>
+    registry.kind === "ready" ? registry.registry : null);
+
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
     if (view.kind !== "ready") return view.kind;
@@ -44,7 +60,9 @@
   });
 
   export function refresh() {
-    if (isOwner) void controller?.refresh();
+    if (!isOwner) return;
+    void controller?.refresh();
+    void registryController?.refresh();
   }
 
   function launch(url: string) {
@@ -52,18 +70,45 @@
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  function connect(draft: ShellAppDraft) {
+    void registryController?.connect(draft);
+    void controller?.refresh();
+  }
+
+  function importManifest(manifest: ConnectedAppManifest, binding: { id: string; url: string; mode: "embed" | "tab" }) {
+    void registryController?.importManifest(manifest, binding);
+    void controller?.refresh();
+  }
+
+  function uninstall(id: string) {
+    if (selected?.id === id) selected = null;
+    void registryController?.uninstall(id);
+    void controller?.refresh();
+  }
+
+  function openDetails(id: string) {
+    selected = cards.find((card) => card.id === id) ?? null;
+  }
+
   $effect(() => {
     if (!isOwner) {
       controller?.dispose();
       controller = undefined;
+      registryController?.dispose();
+      registryController = undefined;
       return;
     }
-    const next = createAppStoreController((s) => { view = s; });
-    controller = next;
-    void next.refresh();
+    const nextStore = createAppStoreController((s) => { view = s; });
+    const nextRegistry = createShellRegistryController((s) => { registry = s; });
+    controller = nextStore;
+    registryController = nextRegistry;
+    void nextStore.refresh();
+    void nextRegistry.refresh();
     return () => {
-      next.dispose();
-      if (controller === next) controller = undefined;
+      nextStore.dispose();
+      nextRegistry.dispose();
+      if (controller === nextStore) controller = undefined;
+      if (registryController === nextRegistry) registryController = undefined;
     };
   });
 </script>
@@ -83,11 +128,19 @@
           data-catalog-status={view.catalog.status}
         >Catalog: {view.catalog.status}</span>
       {/if}
+      {#if isOwner && registered}
+        <span class="pill" data-tone="neutral">{registered.apps.length} connected</span>
+      {/if}
     </div>
     {#if isOwner}
-      <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
-        {view.kind === "loading" ? "Loading..." : "Refresh"}
-      </button>
+      <div class="store-actions">
+        <button type="button" class="primary" onclick={() => { adding = !adding; }}>
+          {adding ? "Hide add app" : "Add app"}
+        </button>
+        <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+          {view.kind === "loading" ? "Loading..." : "Refresh"}
+        </button>
+      </div>
     {/if}
   </header>
 
@@ -96,6 +149,29 @@
       Owner role is required to browse and manage the App Store catalog. Sign in from an Owner device to inspect available catalog apps.
     </p>
   {:else}
+    {#if adding}
+      {#if registry.kind === "error"}
+        <p class="feedback error" role="alert">{registry.message}</p>
+      {:else if registry.kind === "ready"}
+        {#if registry.notice}<p class="feedback ok" role="status">{registry.notice}</p>{/if}
+        {#if registry.error}<p class="feedback error" role="alert">{registry.error}</p>{/if}
+        {#if !registry.registry.configurable}
+          <p class="feedback pending" role="status">
+            This app list is managed by deployment configuration, so registering or removing apps is disabled here.
+          </p>
+        {:else}
+          <ConnectAppPanel
+            registry={registry.registry}
+            onCreate={connect}
+            onImport={importManifest}
+            onCancel={() => { adding = false; }}
+          />
+        {/if}
+      {:else}
+        <p class="feedback pending" role="status">Reading registered apps...</p>
+      {/if}
+    {/if}
+
     <div role="status" aria-live="polite">
       {#if view.kind === "loading"}
         <p>Loading app catalog...</p>
@@ -164,13 +240,31 @@
       {/if}
     </div>
 
-    <CatalogDetailDrawer card={selected} onClose={() => { selected = null; }} onLaunch={launch} />
+    {#if registered && registered.apps.length > 0}
+      <RegisteredAppsList
+        registry={registered}
+        busy={registry.kind === "ready" && registry.busy}
+        onDetails={openDetails}
+        onDisable={uninstall}
+      />
+    {/if}
+
+    <CatalogDetailDrawer
+      card={selected}
+      registered={(selected ? registered?.apps.find((app) => app.id === selected?.id) : undefined) ?? null}
+      configurable={registered?.configurable ?? false}
+      busy={registry.kind === "ready" && registry.busy}
+      onClose={() => { selected = null; }}
+      onLaunch={launch}
+      onDisable={uninstall}
+    />
   {/if}
 </section>
 
 <style>
   .store-header { margin-bottom: 0.75rem; }
   .store-title-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
+  .store-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .spotlight {
     display: grid;
     gap: 0.75rem;

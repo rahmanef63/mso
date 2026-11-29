@@ -26,11 +26,9 @@
     onOpenForceQuit,
     onClose,
     brightness = 85,
-    volume = 70,
     nightShift = false,
     isDark,
     onBrightnessChange,
-    onVolumeChange,
     onNightShiftChange,
   }: {
     open: boolean;
@@ -45,12 +43,10 @@
     onOpenForceQuit: () => void;
     onClose: () => void;
     brightness?: number;
-    volume?: number;
     nightShift?: boolean;
     /** WorkspaceRoot resolves this; falls back to the live media query when omitted. */
     isDark?: boolean;
     onBrightnessChange?: (v: number) => void;
-    onVolumeChange?: (v: number) => void;
     onNightShiftChange?: (v: boolean) => void;
   } = $props();
 
@@ -62,9 +58,8 @@
 
   let closeBtn = $state<HTMLButtonElement | null>(null);
   let localBrightness = $state(85);
-  let localVolume = $state(70);
   let localNightShift = $state(false);
-  let activeSlider = $state<"brightness" | "volume" | null>(null);
+  let activeSlider = $state<"brightness" | null>(null);
   let systemDark = $state(false);
   let toast = $state<{ id: number; title: string; detail?: string; tone: Tone } | null>(null);
   let toastSeq = 0;
@@ -100,10 +95,6 @@
 
   $effect(() => {
     localBrightness = Math.max(5, Math.min(100, Math.round(brightness)));
-  });
-
-  $effect(() => {
-    localVolume = Math.max(0, Math.min(100, Math.round(volume)));
   });
 
   $effect(() => {
@@ -227,7 +218,7 @@
   }
 
   function updateSliderFromPointer(
-    kind: "brightness" | "volume",
+    kind: "brightness",
     el: HTMLElement,
     clientY: number,
   ) {
@@ -238,14 +229,10 @@
       const next = Math.max(5, Math.min(100, raw));
       localBrightness = next;
       onBrightnessChange?.(next);
-    } else {
-      const next = Math.max(0, Math.min(100, raw));
-      localVolume = next;
-      onVolumeChange?.(next);
     }
   }
 
-  function handleSliderDown(kind: "brightness" | "volume", event: PointerEvent) {
+  function handleSliderDown(kind: "brightness", event: PointerEvent) {
     const el = event.currentTarget as HTMLElement;
     activeSlider = kind;
     if (typeof el.setPointerCapture === "function") {
@@ -258,7 +245,7 @@
     updateSliderFromPointer(kind, el, event.clientY);
   }
 
-  function handleSliderMove(kind: "brightness" | "volume", event: PointerEvent) {
+  function handleSliderMove(kind: "brightness", event: PointerEvent) {
     if (activeSlider !== kind) return;
     updateSliderFromPointer(kind, event.currentTarget as HTMLElement, event.clientY);
   }
@@ -276,7 +263,7 @@
     activeSlider = null;
   }
 
-  function handleSliderKeydown(kind: "brightness" | "volume", event: KeyboardEvent) {
+  function handleSliderKeydown(kind: "brightness", event: KeyboardEvent) {
     const step = event.shiftKey ? 10 : 5;
     let delta = 0;
     if (event.key === "ArrowUp" || event.key === "ArrowRight") delta = step;
@@ -290,10 +277,6 @@
       const next = Math.max(5, Math.min(100, localBrightness + delta));
       localBrightness = next;
       onBrightnessChange?.(next);
-    } else {
-      const next = Math.max(0, Math.min(100, localVolume + delta));
-      localVolume = next;
-      onVolumeChange?.(next);
     }
   }
 
@@ -390,10 +373,10 @@
           <button
             type="button"
             class="cc-quick-item"
-            aria-pressed={isDark}
+            aria-pressed={darkActive}
             onclick={toggleDark}
           >
-            <span class="cc-circle cc-circle-md" class:on-indigo={isDark} aria-hidden="true">
+            <span class="cc-circle cc-circle-md" class:on-indigo={darkActive} aria-hidden="true">
               <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
                 <path d="M20.5 15.2A8.4 8.4 0 0 1 9.3 3.9a8.4 8.4 0 1 0 11.2 11.3z" />
               </svg>
@@ -457,27 +440,6 @@
           <svg viewBox="0 0 24 24" width="22" height="22" class="cc-vslider-icon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
-          </svg>
-        </div>
-
-        <div
-          class="cc-vslider"
-          role="slider"
-          tabindex="0"
-          aria-label="Volume"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={localVolume}
-          onpointerdown={(e) => handleSliderDown("volume", e)}
-          onpointermove={(e) => handleSliderMove("volume", e)}
-          onpointerup={handleSliderUp}
-          onpointercancel={handleSliderUp}
-          onkeydown={(e) => handleSliderKeydown("volume", e)}
-        >
-          <div class="cc-vslider-fill" style:height={`${localVolume}%`}></div>
-          <svg viewBox="0 0 24 24" width="22" height="22" class="cc-vslider-icon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9.5v5h3l5 4V5.5l-5 4H4z" fill="currentColor" />
-            <path d="M16 9.5a4 4 0 0 1 0 5M18.5 7.5a7 7 0 0 1 0 9" />
           </svg>
         </div>
       </div>
@@ -636,10 +598,15 @@
       0 20px 55px var(--glass-shadow, rgba(0, 0, 0, 0.55));
   }
 
-  .cc-top-grid,
-  .cc-sliders-grid {
+  .cc-top-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .cc-sliders-grid {
+    display: grid;
+    grid-template-columns: 1fr;
     gap: 12px;
   }
 

@@ -41,8 +41,8 @@ describe("Integrations visual token contract", () => {
       if (!/(^|[\s,{])select[\s,{:.]/.test(css)) continue;
       expect(css, `${name} must theme native select options`).toMatch(/select option\{background-color:var\(--/);
     }
-    const globals = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
-    expect(globals).toMatch(/select option,\s*\nselect optgroup \{\s*\n\s*background-color: var\(--background\);\s*\n\s*color: var\(--foreground\);/);
+    const globals = readFileSync(new URL("../../frontend/svelte/src/styles.css", import.meta.url), "utf8");
+    expect(globals).toMatch(/select option,\s*\nselect optgroup \{\s*\n\s*background-color: var\(--panel-solid\);\s*\n\s*color: var\(--text\);/);
   });
 
   it("uses the shared Settings semantic surfaces and accent", () => {

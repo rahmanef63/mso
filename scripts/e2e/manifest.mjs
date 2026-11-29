@@ -51,14 +51,6 @@ export const RELEASE_E2E_JOURNEYS = Object.freeze([
     parallelSafe: true,
   },
   {
-    id: "bundle-performance",
-    script: "scripts/e2e/bundle-performance.mjs",
-    label: "deferred shell performance",
-    domains: ["core", "appshell", "os-shell"],
-    slices: ["appshell", "os-shell"],
-    parallelSafe: true,
-  },
-  {
     id: "macos-figma",
     script: "scripts/e2e/macos-figma.mjs",
     label: "reviewed macOS chrome",

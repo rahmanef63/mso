@@ -17,11 +17,12 @@ load-bearing, not decorative. [`../PROGRESS.md`](../PROGRESS.md) calls it a
 ## Obligation
 
 Apache-2.0 §4 requires the notice and license text to travel with a redistributed
-work. Attribution is recorded in `lib/appearance/presets/registry.ts`; the full
-Apache-2.0 text is not vendored here. The registry content is a data file, not a
-modified source tree.
+work. The full Apache-2.0 license text is vendored at
+[`LICENSES/Apache-2.0.txt`](../../LICENSES/Apache-2.0.txt). The registry content is a data
+file, not a modified source tree.
 
 ## What MSO does not use
 
-No tweakcn editor, React components, or build tooling. `lib/appearance/presets/apply.ts`
-maps preset tokens onto MSO's own chrome variables.
+No tweakcn editor, React components, or build tooling. The Svelte frontend ships its own
+29-entry palette catalogue and token applicator in
+`frontend/svelte/src/lib/settings/theme-presets.ts`.

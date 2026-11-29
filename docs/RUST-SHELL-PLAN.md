@@ -52,8 +52,8 @@ GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112
 
 ## 2. Why hybrid instead of a full Rust rewrite
 
-Measured MSO baselines in [`MSO-MIGRATION.md`](./MSO-MIGRATION.md) and
-[`BENCH-BEFORE.md`](./BENCH-BEFORE.md) show two separate bottlenecks:
+Measured MSO baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
+[`BENCH-BEFORE.md`](./archive/BENCH-BEFORE.md) show two separate bottlenecks:
 
 1. **Client UI latency is hydration-bound, not server-bound.** Live API TTFB is 4-8 ms and HTML
    TTFB is 10-14 ms, while cold Slow 4G + 4x CPU desktop LCP is 3.0-3.2 s because of ~910 KiB
@@ -115,7 +115,7 @@ via `node scripts/bench-hybrid-same-host.mjs`, `node scripts/cutover-drill.mjs`,
 ## 6. Explicit boundaries and non-goals
 
 - Next.js and React have been removed from `main`; running deployments upgrade explicitly via `mso update` / service restart per [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md).
-- `rust-shell/` binds strictly to `127.0.0.1`, keeps `/api/config`, `/api/v1/exec/run`, and `/api/v1/editor/exec` blocked (`404`), and never widens CORS, cookie domains, or public binds.
+- `rust-shell/` binds strictly to `127.0.0.1`, keeps `/api/v1/exec/run` and `/api/v1/editor/exec` blocked (`404`), proxies `/api/config` cleanly for Settings/About, and never widens CORS, cookie domains, or public binds.
 - No desktop client binary claim is valid until built and verified on target OS hosts (Linux/macOS/Windows).
 
 ## 7. Local verification commands

@@ -8,7 +8,8 @@ const previousRead = process.env.OS_FS_READ_ROOTS;
 process.env.OS_FS_READ_ROOTS = root;
 await fs.mkdir(path.join(root, "mso"));
 await fs.writeFile(path.join(root, "mso", "package.json"), JSON.stringify({ name: "mso", version: "1.2.3", scripts: { test: "vitest" } }));
-const { inspectProject, projectAliasTarget, resolveProjectHint, searchFs } = await import("./index");
+const { inspectProject, projectAliasTarget, resolveProjectHint } = await import("./projects-api");
+const { searchFs } = await import("./fs-api");
 
 describe("project resolver", () => {
   afterAll(async () => {

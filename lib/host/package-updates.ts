@@ -2,7 +2,7 @@ import "server-only";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
-import type { PackageUpdate, PackageUpdateSummary } from "@/lib/os-api/types";
+import type { PackageUpdate, PackageUpdateSummary } from "@/lib/contracts/os-api";
 import { childEnv } from "./child-env";
 
 const execFileAsync = promisify(execFile);

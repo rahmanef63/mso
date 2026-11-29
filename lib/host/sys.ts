@@ -3,7 +3,7 @@
 // from Node; process inventory uses fixed platform commands without shell input.
 import os from "os";
 import { promises as fs } from "fs";
-import type { Process, SysStats } from "@/lib/os-api/types";
+import type { Process, SysStats } from "@/lib/contracts/os-api";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 

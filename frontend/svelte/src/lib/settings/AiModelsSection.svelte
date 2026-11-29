@@ -17,6 +17,7 @@
     type ModelTestResult,
     type TokenSaverMode,
   } from "./settings-extra-api.ts";
+  import OAuthConnectCard from "./OAuthConnectCard.svelte";
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -602,5 +603,11 @@
         </select>
       </div>
     </div>
+
+    <OAuthConnectCard
+      {role}
+      connected={(cfg?.providers ?? []).some((p) => p.kind === "oauth")}
+      onConnected={() => void loadAll()}
+    />
   {/if}
 </div>

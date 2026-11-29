@@ -4,6 +4,7 @@
 // bodies can carry upstream stderr and host paths that must not surface in UI.
 import { ApiError } from "./managed-apps-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
+import { parseProbeResult, type ProbeRequest, type ProbeResult } from "./appdeck-probe.ts";
 import {
   parseBackups, parseDiscovery, parseJob, parseJobs, parseLogs, parsePreflight, parseTunnels, parseUpdateStatus,
   type AppLogs, type BackupRecord, type DiscoverySnapshot, type JobSummary, type PreflightReport,
@@ -11,6 +12,8 @@ import {
 } from "./appdeck-schema.ts";
 
 export type { AppLogs, BackupRecord, DiscoverySnapshot, JobSummary, PreflightReport, TunnelSnapshot, UpdateStatus };
+export type { ProbeCheck, ProbeDraft, ProbeMode, ProbeRequest, ProbeResult } from "./appdeck-probe.ts";
+export type { ProxyFrame } from "./appdeck-proxy.ts";
 export type LifecycleAction = "start" | "stop" | "restart" | "backup";
 
 const READ_TIMEOUT = 30_000;
@@ -94,6 +97,17 @@ export function readTunnels(signal: AbortSignal, fetcher = fetch, bridge?: Shell
   return call({ path: "/api/v1/managed-apps/tunnels", label: "Tunnel list" }, parseTunnels, signal, fetcher, bridge ?? detectShellBridge());
 }
 
+/** The remote-access probe. A POST because it dials (an HTTPS HEAD, a loopback
+ *  port, or an actual `ssh` login test), and owner-only + rate limited upstream. */
+export function runProbe(
+  request: ProbeRequest, signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge,
+): Promise<ProbeResult> {
+  return call(
+    { path: "/api/v1/managed-apps/probe", method: "POST", body: request, label: "Remote probe", timeout: ACTION_TIMEOUT },
+    parseProbeResult, signal, fetcher, bridge ?? detectShellBridge(),
+  );
+}
+
 export async function runLifecycle(
   id: string, action: LifecycleAction, signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge,
 ): Promise<void> {
@@ -128,9 +142,23 @@ export function startUpdate(
   );
 }
 
+/** Restore a saved snapshot. There is no restore verb of its own: the update
+ *  route dispatches `rollback` with the snapshot id and answers 202 + a job, so
+ *  the caller polls /jobs exactly like an update. `pin` is only sent when the
+ *  operator typed one; the route refuses it for every app that cannot pin. */
+export function rollbackBackup(
+  id: string, backupId: string, signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge, pin?: string,
+): Promise<JobSummary> {
+  const body = pin?.trim() ? { action: "rollback", backupId, pin: pin.trim() } : { action: "rollback", backupId };
+  return call(
+    { path: appPath(id, "/update"), method: "POST", body, label: "Restore", timeout: ACTION_TIMEOUT },
+    (value) => (isRecord(value) && value.job !== undefined ? parseJob(value.job) : invalidJob()),
+    signal, fetcher, bridge ?? detectShellBridge(),
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function invalidJob(): never {
+}function invalidJob(): never {
   throw new ApiError("The MSO job response is invalid.", 502);
 }
