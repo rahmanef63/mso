@@ -1,56 +1,58 @@
 # Apple review acceptance harness
 
-## What landed
+Adds an independent, machine-checkable acceptance suite for the Apple OS shell. Read-only on
+product source: it measures the shipped build and reports defects rather than patching them.
 
-`frontend/svelte/tests/apple-review-acceptance.mjs` plus `apple-review-fixtures.mjs`: an
-independent, read-only acceptance suite for the Apple OS shell surfaces. It runs against a
-production `vite build` served by `vite preview` (or the Rust host with `--origin=rust`),
-uses synthetic fixtures only, and touches no product source.
+Files:
 
-Covered, per viewport and theme (320x568, 390x844, 1024x768, 1440x900):
+- `frontend/svelte/tests/apple-review-acceptance.mjs` (1931 lines)
+- `frontend/svelte/tests/apple-review-fixtures.mjs`
 
-- document overflow, applied theme, loading-state residue, dock clearance, pinned chrome
-- phone sheet scroll ownership, Files folder navigation, keyboard focus-visible ring
-- Settings Appearance controls, 44px hit targets on phone
-- desktop Settings pane scrolling and About reachability, Files body bounded by the window,
-  Files owning its own scroll, Finder/Pane chrome staying in frame, dock non-overlap
-- malformed `/api/prefs` surfacing a readable in-window error pane
-- iPad split (1024x768, 768x1024): both panes laid out, single-panel below the 36rem
-  threshold, each pane scrolling itself, Files pane filled, no document scroll
-- iPhone home tiles, App Library sheet, bounded sheets with tall content, single search
-  affordance in the Files header
+Run:
 
-`--origin=self-test` runs every probe against a synthetic DOM and asserts it both bites on
-the bad case and clears on the good case, so a probe that silently stops measuring fails.
-
-## Defect fixed in this branch
-
-The harness failed all 12 viewport x theme runs on `page-errors` because `/sw.js` 404s under
-`vite preview`. That path is generated in production: `scripts/server.mjs` rewrites it to the
-`/api/sw` route, and the dev proxy allowlist does not cover either. The failure said nothing
-about the Apple shell.
-
-Fixed by neutralizing `navigator.serviceWorker.register` in a Playwright context init script
-(`stubServiceWorker`). Route interception cannot cover it, because the browser rather than the
-page requests the worker script. The console/pageerror collector is unchanged, so a real
-console error still fails the run.
-
-## Verification actually run
-
-```
-cd frontend/svelte && bun run build          # production bundle for vite preview
-node tests/apple-review-acceptance.mjs       # 166/166 checks, 0 defects, 0 page errors
-node tests/apple-review-acceptance.mjs --origin=self-test   # probes verified both ways
-bun run gate:smart                           # smart-gate passed (mode=svelte-only)
+```bash
+cd frontend/svelte && bun run build
+node tests/apple-review-acceptance.mjs --out-dir=/tmp/opencode/qa --label=before
+node tests/apple-review-acceptance.mjs --origin=self-test   # verify the probes themselves
+node tests/apple-review-acceptance.mjs --viewport=390,1440
 ```
 
-`bun run gate:smart` covers `check:features`, the instance-literal guard, `svelte-check`
-(0 errors/0 warnings), the Svelte node test suite, and the browser suites.
+Exit code `0` all pass, `1` at least one defect, `2` harness error. Every check, its
+thresholds and the desktop/iPad-only cases are documented in the harness header.
 
-## Limits
+## Design decisions worth keeping
 
-- Not wired into a package script or CI journey; it is a manual/opt-in acceptance run.
-- The Rust-host leg (`--origin=rust`) is untested on this machine: no `cargo`, so
-  `rust-shell/target/release/mso-shell-host` does not exist and `startRustHost` returns null.
-- Two Svelte node tests (`cutover-drill.test.ts`) also fail on this host for the same missing
-  `cargo`; both are byte-identical to `main`, so the failure is environmental.
+- **Mechanism assertions, not ratios.** The Files body defect is "`files-body` is larger than
+  the window", so the check is `files-body <= win-body + 1` plus "the inner list owns the
+  scroll". A "content fills the pane" ratio passes on a broken layout and was removed.
+- **40-entry Files fixture.** The shared 2-entry fixture makes `files-body` 161px, which fits
+  by accident and hides the overflow. `createFilesFixture(40)` guarantees the overflow.
+- **iPad split needs the device switcher.** An open app window hides `.ios-home-stage`, so
+  every iPad metric reads 0x0 and passes. The harness reloads until no window is open, then
+  measures each pane separately.
+- **Screenshots are validated.** Every capture is rejected unless its dimensions match the
+  viewport and its pixel variance proves real content, so blank or cropped captures fail.
+- **`--origin=self-test`** runs each probe against a synthetic DOM and asserts it both bites
+  on the bad case and clears on the good case. Without it a probe that always passes is
+  indistinguishable from a green product.
+
+## Environment limits found while running it
+
+- `/sw.js` exists only in production: `scripts/server.mjs` / `lib/http/router.ts` rewrite it
+  to the generated `/api/sw` route, and `vite preview` has neither. Playwright route
+  interception never sees the registration fetch because the browser, not the page, requests
+  the worker script, so the harness neutralizes `navigator.serviceWorker.register` in an
+  init script instead of weakening the page-error check.
+- `vite preview` needs `.svelte-kit/output/server`, so `bun run build` must run before the
+  harness. The harness reports `buildPresent` and now fails with the SvelteKit
+  `preview_build_missing` message rather than an opaque timeout.
+- `cutover-drill.test.ts` (part of `svelte check`) spawns `cargo build`. It fails on a host
+  without `~/.cargo/bin` on `PATH`, and it passes with `PATH="$HOME/.cargo/bin:$PATH"`. That
+  is a host prerequisite, not a harness defect.
+
+## Verified on this host
+
+- `--origin=self-test`: all probes pass (self-test green).
+- Full run: 149 checks, 47 screenshots, defects reduced from 12 (all `/sw.js` 404) to 0 after
+  the service-worker stub; two `.workspace` visibility timeouts were load flakes and cleared
+  on a re-run of those two viewports (100/100).
