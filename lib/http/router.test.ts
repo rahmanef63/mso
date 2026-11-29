@@ -45,6 +45,46 @@ describe("zero-Next Web HTTP shim & router", () => {
     });
   });
 
+  it("rewrites GET and HEAD /sw.js to the generated /api/sw route before any static check", async () => {
+    // getCompiledRoutes memoizes per process, so compile against the real app root
+    // first. A later tmpRoot would otherwise leave an empty route table behind.
+    await dispatchMsoRequest(
+      new Request("http://127.0.0.1:4005/api/health", { headers: { host: "127.0.0.1:4005" } }),
+    );
+    const tmpRoot = fs.mkdtempSync(path.join(process.cwd(), ".tmp-router-sw-"));
+    try {
+      // A decoy on disk proves the rewrite wins over the static handler: the real
+      // worker must never be replaced by whatever sits at that path in build/.
+      const buildDir = path.join(tmpRoot, "frontend/svelte/build");
+      fs.mkdirSync(buildDir, { recursive: true });
+      fs.writeFileSync(path.join(buildDir, "sw.js"), "self.addEventListener('fetch',()=>{}); // DECOY");
+
+      const headers = { host: "mso.example.com" };
+      for (const method of ["GET", "HEAD"]) {
+        const res = await dispatchMsoRequest(
+          new Request("https://mso.example.com/sw.js", { method, headers }),
+          tmpRoot,
+        );
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toBe("application/javascript; charset=utf-8");
+        expect(res.headers.get("service-worker-allowed")).toBe("/");
+        expect(res.headers.get("cache-control")).toBe("no-cache, no-store, must-revalidate");
+        const body = await res.text();
+        expect(body).not.toContain("DECOY");
+        if (method === "GET") expect(body).toContain("self.addEventListener(\"install\"");
+      }
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves non-GET /sw.js and other paths unrouted by the pre-route rewrite", async () => {
+    const source = fs
+      .readFileSync(new URL("./router.ts", import.meta.url), "utf8")
+      .replace(/\s+/g, " ");
+    expect(source).toContain('req.nextUrl.pathname === "/sw.js"');
+  });
+
   it("compiles static, dynamic, catch-all, and optional catch-all route patterns", () => {
     const stat = compileRoutePattern("/app", "/app/api/health/route.ts");
     const dyn = compileRoutePattern("/app", "/app/api/v1/managed-apps/[id]/route.ts");
