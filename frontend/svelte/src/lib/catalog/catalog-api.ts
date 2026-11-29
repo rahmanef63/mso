@@ -33,7 +33,7 @@ export type AppStoreState =
   | { kind: "ready"; catalog: AppCatalogSnapshot }
   | { kind: "error"; message: string; forbidden?: boolean };
 
-export type ExtensionsTab = "features" | "skills" | "market";
+export type ExtensionsTab = "features" | "skills" | "market" | "mcp";
 export type ExtensionsState =
   | { kind: "loading"; tab: ExtensionsTab }
   | { kind: "ready"; tab: ExtensionsTab; features: ModularFeatureSummary[]; skills: SkillSummary[]; recipes: SkillRecipeSummary[] }
@@ -196,7 +196,7 @@ export function createExtensionsController(
     active?.abort();
     // The market tab owns its own controller; switching to it must not drop the
     // feature and skill snapshots the other tabs still render.
-    if (tab === "market") { update({ kind: "ready", tab, features, skills, recipes }); return; }
+    if (tab === "market" || tab === "mcp") { update({ kind: "ready", tab, features, skills, recipes }); return; }
     const ctrl = (active = new AbortController());
     update({ kind: "loading", tab });
     try {
