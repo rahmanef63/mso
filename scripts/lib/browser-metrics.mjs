@@ -59,7 +59,7 @@ export function readPerfMetrics() {
     lcpMs: window.__perfLCP == null ? null : Math.round(window.__perfLCP),
     // TBT clamps each task at 50 ms. Summing raw durations is a different, much larger
     // number and is not TBT — that mistake produced the retracted figures in
-    // docs/MSO-MIGRATION.md §1.5.
+    // docs/archive/MSO-MIGRATION.md §1.5.
     tbtMs: Math.round(longTasks.reduce((sum, task) => sum + Math.max(0, task.duration - 50), 0)),
     cls: Number((window.__perfCLS ?? 0).toFixed(4)),
     longTasks: longTasks.length,

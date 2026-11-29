@@ -5,7 +5,7 @@ the **hybrid Svelte 5 static UI + Rust shell track** (see [`RUST-SHELL-PLAN.md`]
 completed full Next.js removal on **2026-11-23**, and updated on **2026-11-24** with OS shell
 restoration, `public/` asset packaging SSOT, build SHA/mode identity, and offline mock demo mode.
 Deliver tested, reviewed increments to main; do not wait for the full rewrite to integrate
-completed work. This supersedes the paused product decision in `MSO-MIGRATION.md`, not its
+completed work. This supersedes the paused product decision in `docs/archive/MSO-MIGRATION.md`, not its
 measurements.
 
 ## Overall progress snapshot (2026-11-24)

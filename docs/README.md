@@ -64,7 +64,7 @@ evidence and review freshness. The repository quality gate runs both automatical
 | [`N8N-PARITY.md`](./N8N-PARITY.md) | Core n8n capability map across native Workflows, Organization, Integrations and the dedicated external n8n workspace |
 | [`TUI-PARITY-PLAN.md`](./TUI-PARITY-PLAN.md) | MSO Agent TUI parity program: per-item status, the server seam each item uses, and the items deliberately refused |
 | [`TUI-RENDERER-PLAN.md`](./TUI-RENDERER-PLAN.md) | What the TUI is today, why a retained renderer is the only path to panels and tabs, and the M0 to M8 order that keeps every gate green |
-| [`TUI-HANDOVER.md`](./TUI-HANDOVER.md) | Where the TUI panel track stands, the state of the one in-progress branch, and what must be true before the alternate screen becomes the default |
+| [`WORKSPACE-GUIDE.md`](./WORKSPACE-GUIDE.md) | Extended workspace reference: TUI key map, panels, tabs, navigation and the shell-level shortcuts the code implements |
 | [`REA-OPENCODE-TUI.md`](./REA-OPENCODE-TUI.md) | Reverse-engineered opencode TUI study: OpenTUI engine evidence, settings/command registries, sidebar slots, tabs status, and fit for MSO |
 | [`TUI-PANEL-CONTRACT.md`](./TUI-PANEL-CONTRACT.md) | The invariants a TUI change must not break, each with the failure that proved it: byte-identical defaults, no setting without a consumer, and why updatedAt is not an activity signal |
 | [`AGENT-ACTIVITY-SIGNAL.md`](./AGENT-ACTIVITY-SIGNAL.md) | Why a live session activity signal cannot be derived today, the evidence per code path, and the smallest server change that would enable it |
@@ -120,7 +120,6 @@ evidence and review freshness. The repository quality gate runs both automatical
 | [`COMPARISON.md`](./COMPARISON.md) | `docs/comparison-data.json` via `scripts/gen-comparison.mjs`; never hand-edit |
 | [`PROGRESS.md`](./PROGRESS.md) | Historical shipping rationale archive; newest first |
 | [`progress/README.md`](./progress/README.md) | Conflict-free per-PR progress notes (`docs/progress/YYYY-MM-DD-<slug>.md`) |
-| [`TESTING-HANDOFF.md`](./TESTING-HANDOFF.md) | Factual manual/automated test handoff; observed issues and resolved/remaining verification, never architecture authority |
 
 ## Historical point-in-time documents
 
@@ -130,18 +129,22 @@ source comments. They are **not current implementation contracts**.
 | Document | Status |
 |---|---|
 | [`EXTERNAL-FEATURE-AUDIT-2026-09-27.md`](./EXTERNAL-FEATURE-AUDIT-2026-09-27.md) | Registry/manifest/embed source audit at 330d0cb4; migration phases remain pending |
-| [`9ROUTER-MSO-APPHOST-RFC.md`](./9ROUTER-MSO-APPHOST-RFC.md) | Historical app-host proposal; current setup/authentication contract is in MANAGED-DOMAINS and MANAGED-APPS |
 | [`AUDIT-2026-08-24.md`](./AUDIT-2026-08-24.md) | Fable/Ultracode + dynamic security audit at its named commit; includes reproduced findings and release remediation |
 | [`AUDIT-2026-06-11.md`](./AUDIT-2026-06-11.md) | Archived audit at its named date; later fixes changed many findings |
-| [`R10-GLASS-AUDIT.md`](./R10-GLASS-AUDIT.md) | Point-in-time antislop R-10 glass dose audit; current rule compliance lives in the code |
 | [`SHELL-FIDELITY-PLAN.md`](./SHELL-FIDELITY-PLAN.md) | Historical design backlog/baseline; current shell design lives in code + architecture |
 | [`DRAWER-MENU-BYOK-PLAN.md`](./DRAWER-MENU-BYOK-PLAN.md) | Historical implementation plan; phases A–C and OpenAI Codex D1 shipped; remaining ideas are not promises |
-| [`OS-SETTINGS-ICON-UPDATE-DEVICE-PLAN.md`](./OS-SETTINGS-ICON-UPDATE-DEVICE-PLAN.md) | **Open plan, not implemented**: auto-update opt-in, stable channel, Devices/Server merge, account icon picker, upload→WebP/ICO pipeline |
-| [`HANDOVER.md`](./HANDOVER.md) | **Start here for a new session**: current repo state, what shipped, what was cancelled and why, the numbers that decide things, and the traps that cost time |
-| [`MSO-MIGRATION.md`](./MSO-MIGRATION.md) | Phased Next→Svelte/Bun/Rust plan with its phase table: 0/1/2 shipped, 3/4 cancelled by measurement, 6 no-go, 5 not started. Authoritative over BENCH-AFTER.md |
-| [`BENCH-BEFORE.md`](./BENCH-BEFORE.md) | **Measured baseline, 2026-10-29**: bundle, LCP/TBT, hydration chain, per-app open cost and code surface, captured on an idle host as the "before" side of the Phase 4/5 comparison |
-| [`BENCH-AFTER.md`](./BENCH-AFTER.md) | **Measured comparison, 2026-10-30**: the same eight measures two days later, side by side, including the deltas that are zero and the ones inside the noise band |
-| [`MIGRATION-GATE-PLAN.md`](./MIGRATION-GATE-PLAN.md) | Executed migration-gate work: which §3 items landed with measurements, which were blocked and why, and the `lib/` framework-import debt |
+
+## Archived documents
+
+[`archive/`](./archive/) holds closed plans and superseded evidence. Nothing there is a
+current implementation contract, and nothing new should be added to it.
+
+| Document | Status |
+|---|---|
+| [`archive/MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) | Closed phased Next→Svelte/Bun/Rust plan: 3/4 cancelled by measurement, 6 no-go, 5 not started. Its measurements are still cited by `scripts/perf-budget.json` and [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md) |
+| [`archive/BENCH-BEFORE.md`](./archive/BENCH-BEFORE.md) | Measured baseline, 2026-10-29: bundle, LCP/TBT and hydration chain "before" numbers |
+| [`archive/9ROUTER-MSO-APPHOST-RFC.md`](./archive/9ROUTER-MSO-APPHOST-RFC.md) | Superseded app-host proposal; current contract is in MANAGED-DOMAINS and MANAGED-APPS |
+| [`archive/OS-SETTINGS-ICON-UPDATE-DEVICE-PLAN.md`](./archive/OS-SETTINGS-ICON-UPDATE-DEVICE-PLAN.md) | Closed plan for auto-update opt-in, stable channel, Devices/Server merge and account icon picker; not implemented |
 
 ## Marketing/demo collateral
 
@@ -155,7 +158,7 @@ the current-reference doc.
 
 ## Reset and removal
 
-[Maintenance, factory reset and clean uninstall](./MAINTENANCE.md) · [Extended workspace reference](./reference/WORKSPACE-GUIDE.md)
+[Maintenance, factory reset and clean uninstall](./MAINTENANCE.md) · [Extended workspace reference](./WORKSPACE-GUIDE.md)
 
 - [Session screenshots and temporary artifacts](./SESSION-ARTIFACTS.md) — private per-session paths, MCP/CLI reads, quotas and safe retention.
 

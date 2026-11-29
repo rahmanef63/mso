@@ -119,7 +119,7 @@ and the baseline is an idle measurement. CI runs this in the `verify` job. Bundl
 deliberately *not* re-gated here: `check-bundle.mjs` already gates gzip bytes
 deterministically from build output, while a browser-measured byte count includes deferred
 chunks and moves. Targets in the budget file (`tbtMs 150`, `lcpMs 2500`,
-`initialGzipBytes 256000`) are the Svelte 5 / Rust Shell performance targets from `docs/MSO-MIGRATION.md`
+`initialGzipBytes 256000`) are the Svelte 5 / Rust Shell performance targets from `docs/archive/MSO-MIGRATION.md`
 and are printed alongside live measurements.
 
 Regenerate the baseline with `node scripts/perf-probe.mjs --json` and commit the

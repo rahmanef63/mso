@@ -16,7 +16,7 @@ loopback unless explicitly exposed, and speaks the documented
 `security/managed-app-artifacts.env`.
 
 [`../9ROUTER-INTEGRATION.md`](../9ROUTER-INTEGRATION.md) and
-[`../9ROUTER-MSO-APPHOST-RFC.md`](../9ROUTER-MSO-APPHOST-RFC.md) record the dashboard
+[`../archive/9ROUTER-MSO-APPHOST-RFC.md`](../archive/9ROUTER-MSO-APPHOST-RFC.md) record the dashboard
 boundary and the conditions under which MSO may skip a separate 9Router login.
 
 ## Evidence

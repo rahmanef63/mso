@@ -14,7 +14,7 @@ Related documents already in the tree: [TUI-PARITY-PLAN.md](./TUI-PARITY-PLAN.md
 (per-command parity status, Phase 2 items P2-1..P2-3), [ARCHITECTURE.md](./ARCHITECTURE.md),
 [DEVELOPMENT.md](./DEVELOPMENT.md) (dependency update policy),
 [PLATFORMS.md](./PLATFORMS.md) (macOS/Windows/Android run inside a Linux guest),
-[WORKSPACE-GUIDE.md](./reference/WORKSPACE-GUIDE.md) (the documented key map).
+[WORKSPACE-GUIDE.md](./WORKSPACE-GUIDE.md) (the documented key map).
 
 ## 0. Method and evidence rules
 
@@ -238,7 +238,7 @@ closest thing to a code dependency:
 - `scripts/mso-agent-composer.test.ts:54,60`, `scripts/mso-agent-composer-session.test.ts:76`
   assert redraw chunks contain no `\n`;
 - `scripts/mso-agent-activity.test.ts:48` asserts the live frame contains no `\n`;
-- [WORKSPACE-GUIDE.md](./reference/WORKSPACE-GUIDE.md):235 documents "Tab ... cycles
+- [WORKSPACE-GUIDE.md](./WORKSPACE-GUIDE.md):235 documents "Tab ... cycles
   that footer in place without adding scrollback";
 - `docs/PROGRESS.md:2649,2713,2744` record three separate ships whose acceptance
   criterion was zero added scrollback rows. The live PTY regression those entries
@@ -472,7 +472,7 @@ What it breaks:
 - `scripts/capture-cli.mjs:91-99`, which drives the real TUI in a PTY, waits for
   `Welcome to MSO Agent!` and asserts `Available Tools`, then writes
   `docs/media/mso-cli.webp`; the capture must be re-run and reviewed;
-- [WORKSPACE-GUIDE.md](./reference/WORKSPACE-GUIDE.md):229-248 (documented key map)
+- [WORKSPACE-GUIDE.md](./WORKSPACE-GUIDE.md):229-248 (documented key map)
   and the parity status rows in [TUI-PARITY-PLAN.md](./TUI-PARITY-PLAN.md):56-62.
 
 Gates touched: `architecture` (every new file at or under 220 physical lines, and
