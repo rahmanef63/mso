@@ -32,7 +32,12 @@ describe("agent PR preflight", () => {
       expect(securityCI).toContain(image);
       expect(securityUltimate).toContain(image);
     }
-    expect(preflight).toContain("--strict --error /src");
+    // Local parity with the CI scan set. The flags are asserted individually,
+    // not as one literal: the local runner also raises the per-file timeout
+    // because a laptop cannot clear the default budget on large tracked docs.
+    for (const flag of ["--strict", "--error", "--timeout", "/src"]) {
+      expect(preflight).toContain(flag);
+    }
     expect(preflight).toContain("--severity=warning -e SC1090,SC2034");
   });
 });
