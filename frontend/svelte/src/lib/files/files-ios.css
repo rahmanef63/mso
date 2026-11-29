@@ -22,11 +22,8 @@
    search in the ops row ("Search in <path>") are two affordances with different
    names in the same view. The iPhone surface keeps only the recursive search,
    which is the superset capability (it also reaches subfolders).
-   PARENT REQUEST: FilesChromeHeader.svelte should stop rendering the ios-files
-   filter input outright; this CSS only hides it. */
-.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ios-files-top > .ios-files-search-wrap {
-  display: none;
-}
+   FilesChromeHeader.svelte no longer renders the ios-files filter input, so the
+   hide rule that used to live here is gone with it. */
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ios-files-top {
   display: flex;
