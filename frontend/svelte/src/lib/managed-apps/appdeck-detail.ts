@@ -5,7 +5,7 @@
 import { ApiError } from "./managed-apps-api.ts";
 import type { ShellBridge } from "../shell-bridge.ts";
 import {
-  readBackups, readJobs, readLogs, readPreflight, readUpdateStatus, runLifecycle, startInstall, startUpdate,
+  readBackups, readJobs, readLogs, readPreflight, readUpdateStatus, rollbackBackup, runLifecycle, startInstall, startUpdate,
   type AppLogs, type BackupRecord, type JobSummary, type LifecycleAction, type PreflightReport, type UpdateStatus,
 } from "./appdeck-api.ts";
 
@@ -159,6 +159,21 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
       try {
         await startUpdate(id, "apply", actionSignal(), fetcher, bridge);
         set({ notice: "Update job started.", tab: "jobs" });
+      } catch (error) {
+        set({ error: describeError(error) });
+      } finally {
+        set({ busy: null, revision: state.revision + 1 });
+        await api.loadTab(state.tab);
+      }
+    },
+    /** Restore one snapshot, then re-read the backups list (a restore writes a
+     *  pre-restore snapshot, so the list always changes) and the job history. */
+    async restore(backupId: string, pin?: string) {
+      if (state.busy) return;
+      set({ busy: "restore", error: null, notice: null });
+      try {
+        const job = await rollbackBackup(id, backupId, actionSignal(), fetcher, bridge, pin);
+        set({ notice: `Restore job ${job.id.slice(0, 8)} started. The current state is snapshotted first.` });
       } catch (error) {
         set({ error: describeError(error) });
       } finally {

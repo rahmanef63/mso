@@ -8,24 +8,38 @@
     busy,
     onload,
     onbackup,
+    onrestore,
   }: {
     backups: Loadable<BackupRecord[]>;
     busy: string | null;
     onload: () => void;
     onbackup: () => void;
+    onrestore: (backupId: string) => void;
   } = $props();
 
   let reasonLabel: Record<string, string> = {
     manual: "Manual", "pre-update": "Before update", "pre-uninstall": "Before uninstall",
     "pre-restore": "Before restore", unknown: "Other",
   };
+
+  // Inline confirmation, one row at a time: a restore overwrites the live state
+  // directory, so the second click must be a deliberate act on the SAME snapshot.
+  let pendingId = $state<string | null>(null);
+
+  function ask(id: string) { pendingId = id; }
+  function cancel() { pendingId = null; }
+  function confirm() {
+    const id = pendingId;
+    pendingId = null;
+    if (id) onrestore(id);
+  }
 </script>
 
 <div class="pane">
   <div class="block-head">
     <h4>Backups</h4>
     <div class="row">
-      <button disabled={backups.kind === "loading"} onclick={onload}>
+      <button disabled={backups.kind === "loading" || busy !== null} onclick={onload}>
         {backups.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
       <button class="primary" disabled={busy !== null} onclick={onbackup}>
@@ -45,7 +59,7 @@
   {:else}
     <ul class="backups">
       {#each backups.data as backup (backup.id)}
-        <li>
+        <li data-pending={pendingId === backup.id ? "yes" : "no"}>
           <div class="backup-head">
             <code>{backup.id}</code>
             <span class="pill">{reasonLabel[backup.reason] ?? backup.reason}</span>
@@ -55,6 +69,24 @@
             {#if backup.files !== null}· {backup.files} files{/if}
           </p>
           {#if backup.source}<p class="meta source">{backup.source}</p>{/if}
+          {#if pendingId === backup.id}
+            <div class="confirm" role="group" aria-label={`Confirm restore of ${backup.id}`}>
+              <p>
+                Restore this snapshot over the live state directory? The current state is snapshotted first
+                and becomes the undo. Files added since this snapshot are left in place.
+              </p>
+              <div class="row">
+                <button class="danger" disabled={busy !== null} onclick={confirm}>
+                  {busy === "restore" ? "Starting..." : "Back up state, then restore"}
+                </button>
+                <button class="ghost" onclick={cancel}>Cancel</button>
+              </div>
+            </div>
+          {:else}
+            <button class="ghost" disabled={busy !== null} onclick={() => ask(backup.id)} aria-label={`Restore ${backup.id}`}>
+              Restore
+            </button>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -72,12 +104,15 @@
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
+  button.ghost { background: transparent; justify-self: start; }
   .hint { margin: 0; font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
   .backups { list-style: none; display: grid; gap: 0.5rem; margin: 0.25rem 0 0; padding: 0; }
   .backups li {
     display: grid; gap: 0.125rem; min-width: 0; padding: 0.625rem;
     border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
   }
+  .backups li[data-pending="yes"] { border-color: var(--danger); }
   .backup-head { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .backup-head code { font-size: 0.8125rem; color: var(--text); overflow-wrap: anywhere; }
   .pill {
@@ -86,4 +121,6 @@
   }
   .meta { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .source { font-family: var(--font-mono); }
+  .confirm { display: grid; gap: 0.375rem; margin-top: 0.25rem; }
+  .confirm p { margin: 0; font-size: 0.8125rem; color: var(--text); }
 </style>
