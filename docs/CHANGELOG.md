@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `svelte/shell` land the Apple sheet, slider and squircle components, plus brand tiles
 - `v2` audit cleanup, gate parity, and Tier 1 feature restoration (#409)
 
 **Fixed**
@@ -20,7 +21,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
-- `progress` record why the 853-line Apple components stay unlanded
+- `progress` record why the 853-line Apple components stay unlanded (#416)
 - `progress` record the #409 landing and the two CI-only gate defects
 - `progress` record the branch and worktree cleanup (#408)
 
