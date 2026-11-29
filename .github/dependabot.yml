@@ -103,6 +103,13 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      # Same rule as the root block: typings track the runtime baseline in .nvmrc
+      # (22), not latest Node. Without this entry here, Dependabot opened a
+      # @types/node 26 bump that would have this package compile against Node 26
+      # typings while every CI job runs Node 22.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
     groups:
       svelte-minor-patch:
         patterns:
