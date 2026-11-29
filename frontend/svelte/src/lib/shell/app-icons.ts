@@ -17,13 +17,19 @@ type IconStyle = {
 
 /** Official artwork for the apps that ship one, instead of a generated squircle.
  *  The files are already in `public/brand/official/`; a few need a tinted tile and a
- *  scaled mark because the source is a transparent logo, not a square icon. */
+ *  scaled mark because the source is a transparent logo, not a square icon.
+ *
+ *  These are EMBEDDED products and integrations: the mark a user recognises from that
+ *  product's own site. It is the same file on every platform on purpose. That is the
+ *  opposite rule from the OS shell apps below, whose icons follow the host theme. */
 const BRAND_ICON: Record<string, { readonly src: string; readonly bg?: string; readonly scale?: string }> = {
   camoufox: { src: "/brand/official/camoufox.webp" },
   n8n: { src: "/brand/official/n8n.webp" },
-  infra: { src: "/brand/official/dokploy.webp", bg: "#111827", scale: "78%" },
+  t3: { src: "/brand/official/t3.webp" },
+  "9router": { src: "/brand/official/9router.webp" },
+  infra: { src: "/brand/official/dokploy.webp", bg: "#111827", scale: "70%" },
   apps: { src: "/brand/official/openclaw.webp", bg: "#f5fbff", scale: "84%" },
-  "agent-group": { src: "/brand/official/hermes.webp" },
+  "agent-group": { src: "/brand/official/hermes.webp", bg: "#111827", scale: "76%" },
   integrations: { src: "/brand/official/composio.webp", bg: "#111827", scale: "76%" },
 };
 
