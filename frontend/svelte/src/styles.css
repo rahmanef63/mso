@@ -81,8 +81,13 @@
     --text: #f2f2f5;
     --muted: #b4b4c0;
     --border: rgba(255, 255, 255, 0.13);
+    /* Dark keeps Apple's bright #0a84ff so accent-as-TEXT (links, active rows,
+       focus rings) still clears AA on the dark surface (4.66:1). White on that
+       bright blue is only 3.65:1, so filled accent surfaces use dark ink
+       (5.39:1). One token cannot do both: white-on-accent caps accent
+       luminance at 0.183, accent-as-text needs >= 0.228. */
     --accent: #0a84ff;
-    --accent-text: #ffffff;
+    --accent-text: #0b0b0f;
     --danger: #fca5a5;
     --danger-bg: rgba(59, 18, 20, 0.92);
     --warn: #fcd34d;
@@ -128,8 +133,10 @@
   --text: #f2f2f5;
   --muted: #b4b4c0;
   --border: rgba(255, 255, 255, 0.13);
+  /* Same split as the system-dark block: bright accent for accent-as-text,
+     dark ink for filled accent surfaces. */
   --accent: #0a84ff;
-  --accent-text: #ffffff;
+  --accent-text: #0b0b0f;
   --danger: #fca5a5;
   --danger-bg: rgba(59, 18, 20, 0.92);
   --warn: #fcd34d;
@@ -390,6 +397,16 @@ button.primary:hover:not(:disabled) { filter: brightness(1.06); }
 button.danger { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
 button:disabled { opacity: 0.6; cursor: progress; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Native select popup theming. Option rows are painted by the UA, which kept a
+   light surface under our dark near-inverted text. Painting them from the same
+   semantic tokens fixes all ~10 shell selects at once.
+   ponytail: one global rule; revisit only if a UA stops honouring option colours. */
+select option,
+select optgroup {
+  background-color: var(--panel-solid);
+  color: var(--text);
+}
 
 section {
   background: var(--panel);

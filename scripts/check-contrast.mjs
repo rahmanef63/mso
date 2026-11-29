@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Passive WCAG AA contrast audit. Scans app/globals.css :root + [data-theme="dark"]
-// AND every tweakcn preset under lib/appearance/presets/registry-data.json.
+// Passive WCAG AA contrast audit. Scans frontend/svelte/src/styles.css light
+// (:root), system dark (:root:not([data-theme="light"])) and explicit dark
+// (:root[data-theme="dark"]) token blocks AND every tweakcn preset under
+// lib/appearance/presets/registry-data.json.
 // Computes contrast for the 4 key foreground/background pairs in each preset.
 // Fails on palette regressions. Parses hex / rgb[a] / oklch.
 import { readFileSync } from "node:fs";
@@ -66,8 +68,19 @@ for (const item of reg.items) {
   }
 }
 
-// ── globals.css :root + [data-theme=dark] (raw hex / rgba) ────────────────
-const css = readFileSync(join(ROOT, "app/globals.css"), "utf8");
+// ── Svelte shell tokens (frontend/svelte/src/styles.css) ───────────────────
+// The cockpit renders from Svelte only, so the live token truth is styles.css:
+// light `:root`, system dark `:root:not([data-theme="light"])` and explicit dark
+// `:root[data-theme="dark"]`. Pairs are Svelte's own (text/muted/accent/danger),
+// not the retired shadcn bridge.
+const CSS_FILE = "frontend/svelte/src/styles.css";
+const CSS_PAIRS = [
+  ["text", "surface", 4.5, "text"],
+  ["muted", "surface", 4.5, "muted text"],
+  ["accent-text", "accent", 4.5, "accent btn"],
+  ["danger", "danger-bg", 4.5, "danger"],
+];
+const css = readFileSync(join(ROOT, CSS_FILE), "utf8");
 function extractBlock(re) {
   const m = css.match(re); if (!m) return {};
   const out = {}; for (const line of m[1].split("\n")) {
@@ -76,25 +89,48 @@ function extractBlock(re) {
   } return out;
 }
 // Crude: read first {...} after the selector — fine for our block layout.
-const root = extractBlock(/:root\s*\{([\s\S]*?)\}/);
-const dark = extractBlock(/\[data-theme="dark"\]\s*\{([\s\S]*?)\}/);
+const light = extractBlock(/:root\s*\{([\s\S]*?)\}/);
+const systemDark = extractBlock(/:root:not\(\[data-theme="light"\]\)\s*\{([\s\S]*?)\}/);
+const dark = extractBlock(/:root\[data-theme="dark"\]\s*\{([\s\S]*?)\}/);
+if (!Object.keys(light).length) throw new Error(`${CSS_FILE}: no light :root block`);
+if (!Object.keys(dark).length) throw new Error(`${CSS_FILE}: no :root[data-theme="dark"] block`);
 function resolve(vars, key) {
   let v = vars[key]; let hops = 0;
   while (v && /^var\(--/.test(v) && hops++ < 4) {
     const ref = v.match(/var\(--([a-z0-9-]+)/i)?.[1];
-    v = ref ? vars[ref] ?? root[ref] : null;
+    v = ref ? vars[ref] ?? light[ref] : null;
   }
   return v;
 }
-for (const [name, vars] of [["light", root], ["dark", { ...root, ...dark }]]) {
-  for (const [fgK, bgK, min, label] of PAIRS) {
-    const fg = toLin(resolve(vars, fgK)), bg = toLin(resolve(vars, bgK)); if (!fg || !bg) continue;
+// rgba() tokens (--label2, --danger-bg) are translucent: composite over the
+// surface they are painted on before measuring, or the ratio is meaningless.
+function alphaOf(raw) {
+  const m = raw?.match(/rgba?\([^)]*?([\d.]+)\s*\)/i);
+  const a = m ? Number(m[1]) : 1;
+  const isRgb = /^rgba?\(/i.test(raw ?? "");
+  return isRgb && Number.isFinite(a) && /[,/]/.test(raw) ? a : 1;
+}
+function over(raw, base) {
+  const rgb = toLin(raw); if (!rgb) return null;
+  const a = alphaOf(raw);
+  return a >= 1 || !base ? rgb : rgb.map((v, i) => v * a + base[i] * (1 - a));
+}
+function scanCss(name, vars) {
+  const surface = resolve(vars, "surface");
+  const surfaceLin = toLin(surface);
+  for (const [fgK, bgK, min, label] of CSS_PAIRS) {
+    const bgRaw = resolve(vars, bgK);
+    const fg = toLin(resolve(vars, fgK));
+    const bg = over(bgRaw, bgK === "surface" ? null : surfaceLin);
+    if (!fg || !bg) throw new Error(`${CSS_FILE} ${name}: cannot resolve ${fgK} / ${bgK}`);
     const r = ratio(fg, bg);
-    if (r < min) fails[name].push({ preset: "globals.css", pair: label, ratio: r.toFixed(2), min });
+    if (r < min) fails[name].push({ preset: CSS_FILE.split("/").pop(), pair: label, ratio: r.toFixed(2), min });
   }
 }
+scanCss("light", light);
+scanCss("dark", { ...light, ...systemDark, ...dark });
 
-console.log(`Contrast audit — scanned ${reg.items.length} presets × 2 modes + globals.css`);
+console.log(`Contrast audit — scanned ${reg.items.length} presets × 2 modes + ${CSS_FILE}`);
 for (const mode of ["light", "dark"]) {
   console.log(`\n${mode.toUpperCase()}: ${fails[mode].length} fail(s) below WCAG AA 4.5:1`);
   for (const f of fails[mode]) console.log(`  - ${f.preset.padEnd(20)} ${f.pair.padEnd(14)} ${f.ratio} (need ${f.min})`);
