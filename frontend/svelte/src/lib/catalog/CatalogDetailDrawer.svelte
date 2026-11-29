@@ -1,21 +1,31 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { CatalogCard } from "./catalog-model.ts";
+  import type { ShellAppRegistryRow } from "./catalog-registry-api.ts";
 
   let {
     card,
+    registered = null,
+    configurable = false,
+    busy = false,
     onClose,
     onLaunch,
+    onDisable,
   }: {
     card: CatalogCard | null;
+    registered?: ShellAppRegistryRow | null;
+    configurable?: boolean;
+    busy?: boolean;
     onClose: () => void;
     onLaunch: (url: string) => void;
+    onDisable: (id: string) => void;
   } = $props();
 
   let closeBtn = $state<HTMLButtonElement | null>(null);
+  let pendingDisable = $state(false);
 
   $effect(() => {
-    if (!card) return;
+    if (!card) { pendingDisable = false; return; }
     void tick().then(() => closeBtn?.focus());
   });
 
@@ -26,6 +36,8 @@
       onClose();
     }
   }
+
+  let openUrl = $derived(registered?.url ?? registered?.origin ?? card?.launchUrl ?? null);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -38,6 +50,11 @@
         <div class="drawer-title-group">
           <h3 id="catalog-detail-title">{card.title}</h3>
           <span class="pill" data-tone={card.kind === "managed" ? "ok" : "neutral"}>{card.kindLabel}</span>
+          {#if registered}
+            <span class="pill" data-tone={registered.blocked ? "danger" : "ok"}>
+              {registered.blocked ? "blocked" : "connected"}
+            </span>
+          {/if}
         </div>
         <button type="button" bind:this={closeBtn} class="drawer-close" onclick={onClose}>Close</button>
       </header>
@@ -60,6 +77,45 @@
             run a command.
           </p>
         </section>
+      {:else if registered}
+        <section class="drawer-block" aria-label="Connected app controls">
+          <h4>This app on this host</h4>
+          <dl class="drawer-facts">
+            <div><dt>Registry ID</dt><dd><code>{registered.id}</code></dd></div>
+            <div><dt>Renderer</dt><dd>{registered.renderer}</dd></div>
+            <div><dt>Origin</dt><dd><code>{registered.origin}</code></dd></div>
+            {#if registered.manifest}
+              <div><dt>Manifest</dt><dd>{registered.manifest.id} v{registered.manifest.version}</dd></div>
+              <div><dt>Publisher</dt><dd>{registered.manifest.publisher} (self-declared)</dd></div>
+            {/if}
+          </dl>
+          {#if registered.reason}<p class="drawer-note">{registered.reason}</p>{/if}
+
+          {#if openUrl}
+            <button type="button" class="primary" onclick={() => onLaunch(openUrl ?? "")}>Open {card.title}</button>
+            <p class="drawer-url">{openUrl}</p>
+          {/if}
+
+          {#if configurable}
+            {#if pendingDisable}
+              <p class="drawer-note">
+                Disabling removes <code>{registered.id}</code> from this host's shell registry. The remote
+                application keeps running and its data is unchanged.
+              </p>
+              <div class="drawer-actions">
+                <button type="button" class="danger" disabled={busy} onclick={() => { pendingDisable = false; onDisable(registered.id); }}>Confirm disable</button>
+                <button type="button" disabled={busy} onclick={() => { pendingDisable = false; }}>Keep enabled</button>
+              </div>
+            {:else}
+              <div class="drawer-actions">
+                <button type="button" class="danger" disabled={busy} onclick={() => { pendingDisable = true; }}>Disable app</button>
+                <button type="button" disabled={busy} onclick={onClose}>Close</button>
+              </div>
+            {/if}
+          {:else}
+            <p class="drawer-note">This app list is managed by deployment configuration and cannot be edited here.</p>
+          {/if}
+        </section>
       {:else}
         <section class="drawer-block" aria-label="Connection status">
           <h4>Connection</h4>
@@ -73,6 +129,10 @@
               stay visible for reference and cannot be opened from MSO.
             </p>
           {/if}
+          <p class="drawer-note">
+            This catalog entry is not registered on this host yet. Use Add app in the App Store to connect the
+            running instance and bind its address.
+          </p>
         </section>
       {/if}
     </div>
@@ -121,6 +181,10 @@
   .drawer-block h4 { margin: 0; font-size: 0.875rem; }
   .drawer-block p { margin: 0; font-size: 0.875rem; }
   .drawer-url { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+  .drawer-note { font-size: 0.8125rem; color: var(--muted); }
+  .drawer-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
+  .drawer-actions button { min-height: var(--ui-control-height); }
+  .danger { border-color: var(--danger); color: var(--danger); }
   .pill {
     display: inline-block;
     padding: 0.125rem 0.5rem;
@@ -130,6 +194,7 @@
     color: var(--muted);
   }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
   @media (min-width: 640px) {
     .drawer-layer { place-items: center; padding: 1rem; }
     .drawer { border-radius: 0.875rem; }

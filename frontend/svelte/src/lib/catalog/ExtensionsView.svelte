@@ -12,6 +12,7 @@
   import FeatureCard from "./FeatureCard.svelte";
   import FeatureInspector from "./FeatureInspector.svelte";
   import SkillMarketPanel from "./SkillMarketPanel.svelte";
+  import McpInstallerPanel from "./McpInstallerPanel.svelte";
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -26,6 +27,7 @@
     { id: "features", label: "Modular Features" },
     { id: "skills", label: "Installed Skills & Recipes" },
     { id: "market", label: "Skill Market" },
+    { id: "mcp", label: "MCP Extensions" },
   ];
 
   let ready = $derived(view.kind === "ready" ? view : null);
@@ -56,7 +58,7 @@
   let stateTag = $derived.by(() => {
     if (view.tab !== "features" && !isOwner) return "owner-only";
     if (view.kind !== "ready") return view.kind;
-    if (view.tab === "market") return "ready";
+    if (view.tab === "market" || view.tab === "mcp") return "ready";
     if (view.tab === "features") {
       if (view.features.length === 0) return "empty";
       return visibleFeatures.length === 0 ? "no-filter-matches" : "ready";
@@ -77,7 +79,7 @@
 
   export function refresh() {
     if (view.tab !== "features" && !isOwner) return;
-    if (view.tab === "market") return;
+    if (view.tab === "market" || view.tab === "mcp") return;
     void controller?.refresh();
   }
 
@@ -97,7 +99,7 @@
   <header class="feature-header ext-header">
     <h2 id="extensions-title">Extensions</h2>
     <div class="actions">
-      {#if view.tab !== "market"}
+      {#if view.tab !== "market" && view.tab !== "mcp"}
         <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
         </button>
@@ -123,6 +125,8 @@
   <div id="ext-panel" role="tabpanel" aria-labelledby={`ext-tab-${view.tab}`}>
     {#if view.tab === "market"}
       <SkillMarketPanel {isOwner} />
+    {:else if view.tab === "mcp"}
+      <McpInstallerPanel {isOwner} />
     {:else if view.tab !== "features" && !isOwner}
       <p class="feedback pending" role="status">
         Owner role is required to inspect installed agent skills and verified recipes. Sign in from an Owner device to view skill trust metadata.
