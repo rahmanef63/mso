@@ -3,57 +3,22 @@ import { MCP_ONLY } from "./mcp-only-reasons";
 vi.mock("server-only", () => ({}));
 
 const { TOOLS } = await import("./tools");
-const { HOST_TOOLS } = await import("@/lib/agent/host-tools/catalog");
 
-// Every capability must be available through both MCP and Alfa, or explicitly
-// justify the deliberate identity/transport boundary below. Different adapters
-// are not permission to let their executable capabilities drift accidentally.
+// The Alfa host-tool catalog (lib/agent/host-tools) was removed with the V1
+// React/Next surface, so this file now only pins MCP's own contract: every
+// written exemption must name a tool that still exists, and every mutating
+// tool must mirror the rate limit of the route it adapts.
 
-/** MCP is snake_case, Alfa is dot.case. Same capability, different convention. */
+/** MCP is snake_case, Alfa was dot.case. Same capability, different convention. */
 const capability = (name: string) => name.replace(/[._]/g, ".");
 
-/** Deliberately one-sided, each with the reason. Keep this list SHORT — every
- *  entry is a place the two surfaces disagree, and a reader has to trust the
- *  reason. If a reason stops being true, delete the line and add the tool. */
-const ALFA_ONLY: Record<string, string> = {
-  "app.open": "openWindow is browser store state; an MCP client has no window to open",
-  "memory.remember": "writes into the owner's Alfa recall, which an MCP client does not share",
-  "memory.forget": "same store; an MCP client has its own memory",
-};
-
-describe("Alfa ↔ MCP capability parity", () => {
-  const alfa = new Set(HOST_TOOLS.map((t) => capability(t.name)));
+describe("MCP capability exemptions", () => {
   const mcp = new Set(TOOLS.map((t) => capability(t.name)));
 
-  it("every MCP tool has an Alfa counterpart, or a written reason", () => {
-    const orphans = [...mcp].filter((c) => !alfa.has(c) && !(c in MCP_ONLY));
-    expect(orphans, "add the tool to Alfa's catalog, or add it to MCP_ONLY with a reason").toEqual([]);
-  });
-
-  it("every Alfa tool has an MCP counterpart, or a written reason", () => {
-    const orphans = [...alfa].filter((c) => !mcp.has(c) && !(c in ALFA_ONLY));
-    expect(orphans, "add the tool to lib/mcp, or add it to ALFA_ONLY with a reason").toEqual([]);
-  });
-
-  it("the exemption lists name tools that still exist", () => {
+  it("the exemption list names tools that still exist", () => {
     // A stale exemption is worse than none: it silently excuses a capability that
     // was renamed or deleted, and the gate stops covering it.
-    for (const c of Object.keys(ALFA_ONLY)) expect(alfa, `ALFA_ONLY names ${c}`).toContain(c);
     for (const c of Object.keys(MCP_ONLY)) expect(mcp, `MCP_ONLY names ${c}`).toContain(c);
-  });
-
-  it("a capability that mutates on one surface mutates on the other", () => {
-    // The guards differ (card vs scope) but the CLASSIFICATION must not: a tool
-    // that parks an approval card in Alfa and sits in MCP's read tier would be
-    // reachable with no human and no scope check at all.
-    const alfaEffect = new Map(HOST_TOOLS.map((t) => [capability(t.name), t.effect]));
-    for (const t of TOOLS) {
-      const c = capability(t.name);
-      const a = alfaEffect.get(c);
-      if (!a) continue;
-      const mcpMutates = t.scope !== "read";
-      expect(mcpMutates, `${t.name} is ${t.scope} in MCP but ${a} in Alfa`).toBe(a === "mutate");
-    }
   });
 });
 

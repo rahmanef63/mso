@@ -2,7 +2,7 @@ import { expandOwnerStorePath } from "@/lib/owner-store-path.js";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
-import type { Tweaks } from "@/lib/appearance";
+import type { Tweaks } from "@/lib/appearance/types";
 import type { Quicklink } from "@/lib/quicklinks";
 import type { PrefUpdates } from "./updates";
 

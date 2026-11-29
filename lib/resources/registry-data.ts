@@ -20,7 +20,7 @@ export const REGISTRY: readonly SliceBudgetEntry[] = [
   ),
   limited(
     "assistant",
-    withWorker(STATIC, "lib/agent/host-tools/catalog-mutate.ts", 150),
+    withWorker(STATIC, "lib/agent/acp-process.ts", 26),
     { max: 120, file: "app/mcp/handler.ts", line: 22, note: "CALLS_PER_MIN = 120 per MCP token per minute" },
     "Streams assistant turns, reads MCP activity, and runs approved host commands.",
   ),

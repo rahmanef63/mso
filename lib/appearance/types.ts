@@ -90,7 +90,7 @@ export const TWEAK_DEFAULTS: Tweaks = {
     // A fresh visitor lands on MOCK: the shell is public (no sign-in wall) and
     // browses safe in-browser data. The owner signs in (Settings → Server) to
     // unlock live host access; that selects the "vps" target + flips mode. Live
-    // is also force-gated on an authenticated session in lib/os-api, so a stored
+    // is also force-gated on an authenticated session server-side, so a stored
     // "live" from a since-signed-out owner still resolves to mock (no 401 spray).
     mode: "mock",
     url: "",
