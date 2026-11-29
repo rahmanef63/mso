@@ -1,9 +1,9 @@
 {
-  "note": "Derived arithmetically from measured production build. Framework floor is 132,679 B gzip (react-dom, Next client, next/navigation, turbopack, next-isr) and is untouched by app code. Entry is the eager app graph: 158,149 B in the 2026-10-29 build, 119,540 B after the 2026-10-31 eager-graph trim (widgets/shortcut-help deferred, Alfa/chat and auth panels moved to subpath barrels), with +2.0% headroom. Initial ceiling is framework floor + entry ceiling. Preloaded font is 69,652 B raw; +2.0% headroom sets preloadedFontBytes to 71,045 B. CSS is 30,721 B gzip; +2.0% headroom sets CSS ceiling to 31,319 B.",
+  "note": "Measured from the Svelte 5 production build (`bun run svelte:build`) at 2026-11-29: eager shell 105,747 B gzip across 14 chunks (8 entry chunks plus their one-hop static imports), entry chunks alone 37,584 B gzip, eager stylesheet 24,211 B gzip, no preloaded font files. Each ceiling carries +2.0% headroom: initial 107,862, entry 38,336, css 24,695. Lazy app slices load on window open and are not counted; adding a preloaded font requires an explicit budget decision, so the font ceiling is 0 until one ships.",
   "gzipBytes": {
-    "initial": 252219,
-    "entry": 119540,
-    "css": 31319
+    "initial": 107862,
+    "entry": 38336,
+    "css": 24695
   },
-  "preloadedFontBytes": 71045
+  "preloadedFontBytes": 0
 }

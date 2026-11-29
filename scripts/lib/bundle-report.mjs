@@ -2,24 +2,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync, brotliCompressSync, constants } from 'node:zlib';
 
-const ROUTE = '/[[...slug]]/page';
-const ENTRY = '[project]/app' + ROUTE;
+// MSO ships one UI runtime: the Svelte 5 static build in `frontend/svelte/build`. There is no
+// `.next` fallback branch any more — a stale Next build directory on an old checkout must not
+// be able to satisfy the budget, so a missing Svelte build is an error, not a downgrade.
+
 const sum = rows => ({ files: rows.length, bytes: rows.reduce((n, r) => n + r.bytes, 0),
   gzip: rows.reduce((n, r) => n + r.gzip, 0), brotli: rows.reduce((n, r) => n + r.brotli, 0) });
 
+// Markers that mean an optional heavy engine got dragged into the eager shell graph. They are
+// engine runtime strings, not package names, so a bundled-but-lazy engine does not trip them.
 const HEAVY_SIGNATURES = {
-  ReactFlow: 'react-flow__renderer',
   Konva: 'Konva error',
   Xterm: 'xterm-screen',
   ONNX: 'ort-wasm-simd-threaded',
+  Monaco: 'monaco-editor',
 };
-
-export function parseClientManifest(source) {
-  // Read the generated JSON assignment without evaluating JavaScript from the build.
-  const match = source.match(/globalThis\.__RSC_MANIFEST\["[^" ]+"\]\s*=\s*(\{[\s\S]*\});?\s*$/);
-  if (!match) throw new Error('Unsupported client manifest format; update the parser, do not skip the budget');
-  return JSON.parse(match[1]);
-}
 
 function measureFiles(baseDir, relPaths) {
   return [...new Set(relPaths)].map(file => {
@@ -35,49 +32,79 @@ function measureFiles(baseDir, relPaths) {
   });
 }
 
-function readSvelteBundleReport(root) {
-  const build = path.resolve(root, 'frontend/svelte/build');
-  const html = fs.readFileSync(path.join(build, 'index.html'), 'utf8');
-  const assetRefs = [...html.matchAll(/(?:href|src)=["']\/?(_app\/immutable\/[^"']+)["']/g)].map(m => m[1]);
-  const entryMatches = [...html.matchAll(/import\(["']\/?(_app\/immutable\/[^"']+)["']\)/g)].map(m => m[1]);
-  const allRefs = [...new Set([...assetRefs, ...entryMatches])];
-  const jsRefs = allRefs.filter(p => p.endsWith('.js') || p.endsWith('.mjs'));
-  const cssRefs = allRefs.filter(p => p.endsWith('.css'));
-  const fontRefs = allRefs.filter(p => p.endsWith('.woff2'));
-  if (!jsRefs.length) throw new Error('Missing Svelte shell entry chunks in frontend/svelte/build/index.html');
+const SVELTE_BUILD = 'frontend/svelte/build';
+const IMMUTABLE = '_app/immutable/';
 
-  // Include eager static imports from entry chunks (1 hop) so initial measurement reflects real cold load.
-  const eagerJs = new Set(jsRefs);
-  const eagerCss = new Set(cssRefs);
-  for (const rel of [...jsRefs]) {
-    const src = fs.readFileSync(path.join(build, rel), 'utf8');
-    const dir = path.posix.dirname(rel);
-    for (const m of src.matchAll(/(?:from|import)\s*["'](\.[^"']+\.js)["']/g)) {
-      const joined = path.posix.normalize(path.posix.join(dir, m[1]));
-      if (joined.startsWith('_app/immutable/')) eagerJs.add(joined);
-    }
+// Kept because the Next client-manifest parser is still referenced by its unit test; the
+// production path below never calls it. Delete both together once the test drops it.
+export function parseClientManifest(source) {
+  const match = source.match(/globalThis\.__RSC_MANIFEST\["[^" ]+"\]\s*=\s*(\{[\s\S]*\});?\s*$/);
+  if (!match) throw new Error('Unsupported client manifest format; update the parser, do not skip the budget');
+  return JSON.parse(match[1]);
+}
+
+
+
+/** Assets the browser loads before the app shell can render, read from the emitted index.html. */
+function entryRefs(html) {
+  const attrs = [...html.matchAll(/(?:href|src)=["']\/?(_app\/immutable\/[^"']+)["']/g)].map(m => m[1]);
+  const dynamic = [...html.matchAll(/import\(["']\/?(_app\/immutable\/[^"']+)["']\)/g)].map(m => m[1]);
+  return [...new Set([...attrs, ...dynamic])];
+}
+
+/**
+ * One hop of static imports from each eager entry chunk. SvelteKit preloads chunks but emits
+ * their CSS as a relative sibling reference inside the chunk, so this is where the eager shell
+ * stylesheet comes from; without it the CSS budget would silently measure nothing.
+ */
+function staticRefs(buildDir, relPath) {
+  const source = fs.readFileSync(path.join(buildDir, relPath), 'utf8');
+  const dir = path.posix.dirname(relPath);
+  const rows = [];
+  for (const match of source.matchAll(/["'](\.{1,2}\/[^"']+\.(?:js|css|woff2?))["']/g)) {
+    const joined = path.posix.normalize(path.posix.join(dir, match[1]));
+    if (joined.startsWith(IMMUTABLE)) rows.push(joined);
   }
-  const assetsDir = path.join(build, '_app/immutable/assets');
-  if (eagerCss.size === 0 && fs.existsSync(assetsDir)) {
-    for (const name of fs.readdirSync(assetsDir)) {
-      if (name.endsWith('.css')) eagerCss.add(`_app/immutable/assets/${name}`);
+  return rows;
+}
+
+export function readBundleReport(root = process.cwd()) {
+  const build = path.resolve(root, SVELTE_BUILD);
+  const indexPath = path.join(build, 'index.html');
+  if (!fs.existsSync(indexPath)) {
+    throw new Error(`Missing ${SVELTE_BUILD}/index.html; run \`bun run svelte:build\` before reading a bundle budget`);
+  }
+  const html = fs.readFileSync(indexPath, 'utf8');
+  const refs = entryRefs(html);
+  const jsRefs = refs.filter(p => p.endsWith('.js') || p.endsWith('.mjs'));
+  if (!jsRefs.length) throw new Error(`Missing Svelte shell entry chunks in ${SVELTE_BUILD}/index.html`);
+
+  const eagerJs = new Set(jsRefs);
+  const eagerCss = new Set(refs.filter(p => p.endsWith('.css')));
+  const fonts = new Set(refs.filter(p => /\.woff2?$/.test(p)));
+  for (const rel of [...jsRefs]) {
+    for (const ref of staticRefs(build, rel)) {
+      if (ref.endsWith('.css')) eagerCss.add(ref);
+      else if (/\.woff2?$/.test(ref)) fonts.add(ref);
+      else eagerJs.add(ref);
     }
   }
 
   const chunks = measureFiles(build, [...eagerJs]);
   const entry = measureFiles(build, jsRefs);
   const styles = measureFiles(build, [...eagerCss]);
-  const fontFiles = measureFiles(build, fontRefs);
+  const fontFiles = measureFiles(build, [...fonts]);
   const contents = chunks.map(row => fs.readFileSync(path.join(build, row.path), 'utf8'));
   const initialHeavyModules = Object.entries(HEAVY_SIGNATURES)
     .filter(([, marker]) => contents.some(text => text.includes(marker)))
     .map(([name]) => name);
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'frontend/svelte/package.json'), 'utf8'));
+
   return {
     schemaVersion: 2,
     runtimeKind: 'svelte5',
     svelte: pkg.devDependencies?.svelte ?? 'unknown',
-    measurement: 'Eager SvelteKit entry chunks and static imports referenced by index.html. Lazy app slices load on window open.',
+    measurement: 'Eager SvelteKit entry chunks, their one-hop static imports, and the stylesheets they reference. Lazy app slices load on window open and are not counted. Compression is estimated, not network transfer.',
     initial: sum(chunks),
     entry: sum(entry),
     runtime: sum(entry),
@@ -89,40 +116,6 @@ function readSvelteBundleReport(root) {
     styles,
     fontFiles,
   };
-}
-
-export function readBundleReport(root = process.cwd()) {
-  const svelteIndex = path.resolve(root, 'frontend/svelte/build/index.html');
-  const nextBuildId = path.resolve(root, '.next/BUILD_ID');
-  if (fs.existsSync(svelteIndex) && !fs.existsSync(nextBuildId)) {
-    return readSvelteBundleReport(root);
-  }
-  const build = path.resolve(root, '.next');
-  const readJson = file => JSON.parse(fs.readFileSync(path.join(build, file), 'utf8'));
-  const manifest = parseClientManifest(fs.readFileSync(path.join(build, 'server/app' + ROUTE + '_client-reference-manifest.js'), 'utf8'));
-  const main = readJson('build-manifest.json');
-  const entryPaths = manifest.entryJSFiles?.[ENTRY];
-  const cssPaths = manifest.entryCSSFiles?.[ENTRY]?.map(row => row.path);
-  if (!entryPaths?.length || !cssPaths?.length || !main.rootMainFiles?.length) throw new Error('Missing shell entry chunks or styles');
-  const normalize = asset => {
-    if (typeof asset !== 'string') throw new Error('Invalid bundle asset path');
-    const relative = asset.replace(/^\/_next\//, '');
-    const resolved = path.resolve(build, relative);
-    if (!relative.startsWith('static/') || !resolved.startsWith(build + path.sep)) throw new Error('Bundle asset escaped static build root');
-    return relative;
-  };
-  const measure = paths => measureFiles(build, paths.map(normalize));
-  const runtime = measure(main.rootMainFiles);
-  const entry = measure(entryPaths);
-  const chunks = measure([...main.rootMainFiles, ...entryPaths]);
-  const styles = measure(cssPaths);
-  const fontFiles = measure(readJson('server/next-font-manifest.json').app?.[ENTRY] ?? []);
-  const contents = chunks.map(row => fs.readFileSync(path.join(build, row.path), 'utf8'));
-  const initialHeavyModules = Object.entries(HEAVY_SIGNATURES).filter(([, marker]) => contents.some(text => text.includes(marker))).map(([name]) => name);
-  return { schemaVersion: 1, next: JSON.parse(fs.readFileSync(path.join(root, 'node_modules/next/package.json'), 'utf8')).version,
-    measurement: 'Unique eager catch-all chunks plus framework runtime. Nomodule polyfills and runtime-triggered lazy downloads are separate. Compression is estimated, not network transfer.',
-    initial: sum(chunks), entry: sum(entry), runtime: sum(runtime), css: sum(styles), fonts: sum(fontFiles),
-    polyfills: measure(main.polyfillFiles ?? []), initialHeavyModules, chunks, styles, fontFiles };
 }
 
 export function bundleViolations(report, budget) {

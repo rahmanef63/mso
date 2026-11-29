@@ -1,16 +1,22 @@
 #!/usr/bin/env node
 // Automated feature governance validator for MSO Svelte 5 UI modules.
 // Enforces feature.boundaries.json ratchets and frontend/svelte/src/lib/feature-contracts.ts coverage.
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+//
+// The V1 ratchets were earned against `frontend/slices/<slug>/index.ts` barrels. Svelte 5 modules
+// have no barrel per module: the composition root (`shell/`) imports a module's app component
+// directly. The three structural metrics below keep their names but measure the V2 equivalent,
+// and the policy file records that mapping. None of them may regress.
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SKIP_DIRS = new Set(["node_modules", ".svelte-kit", "build", ".git", "coverage"]);
 
 function walk(dir, out = []) {
   if (!existsSync(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (["node_modules", ".svelte-kit", "build", ".git", "coverage"].includes(entry.name)) continue;
+    if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, out);
     else out.push(full);
@@ -28,6 +34,33 @@ export function parseContractTable(root = ROOT) {
     entries.set(slug, { surfaceKind: match[3] });
   }
   return entries;
+}
+
+// Svelte component `<script>` blocks hold the imports; markup holds dynamic `import()`.
+function scriptOf(file) {
+  const source = readFileSync(file, "utf8");
+  if (!file.endsWith(".svelte")) return source;
+  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]).join("\n");
+}
+
+function specifiersOf(file) {
+  const specs = [...scriptOf(file).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  if (file.endsWith(".svelte")) for (const m of readFileSync(file, "utf8").matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) specs.push(m[1]);
+  return specs;
+}
+
+const CANDIDATE_SUFFIXES = ["", ".ts", ".js", ".mjs", ".svelte", "/index.ts", "/index.js"];
+
+function resolveSpecifier(from, spec) {
+  let base = null;
+  if (spec.startsWith("$lib/")) base = path.resolve(path.dirname(from), "../../lib", spec.slice(5));
+  else if (spec.startsWith(".")) base = path.resolve(path.dirname(from), spec);
+  if (!base) return null;
+  for (const suffix of CANDIDATE_SUFFIXES) {
+    const candidate = base + suffix;
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return null;
 }
 
 export function auditFeatures(root = ROOT) {
@@ -56,6 +89,50 @@ export function auditFeatures(root = ROOT) {
     if (usesLocalStorage) rawLocalStorageSlices.push(slice);
   }
 
+  // Cross-module edges. The shell is the composition root, so its imports define each module's
+  // public surface instead of breaking it; every other module must reach a sibling module at
+  // that surface (module root, or an `index` barrel) rather than into its implementation subtree.
+  const sourceFiles = walk(path.join(root, "frontend/svelte/src")).filter((f) => /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f));
+  const moduleOf = (file) => path.relative(slicesDir, file).split(path.sep)[0];
+  const crossModule = [];
+  for (const file of sourceFiles) {
+    for (const spec of specifiersOf(file)) {
+      const target = resolveSpecifier(file, spec);
+      if (!target) continue;
+      const parts = path.relative(slicesDir, target).split(path.sep);
+      if (parts[0] === ".." || !slices.includes(parts[0])) continue;
+      if (parts[0] === moduleOf(file)) continue;
+      const isBarrel = ["index.ts", "index.js"].includes(parts.slice(1).join("/"));
+      crossModule.push({ from: moduleOf(file), to: parts[0], nested: parts.length > 2 && !isBarrel });
+    }
+  }
+
+  const withoutBarrel = [];
+  for (const slice of slices) {
+    // `support` modules are shared helpers by declaration, so they have no public feature
+    // surface to expose; a missing barrel there is not a boundary violation.
+    if (contracts.get(slice)?.surfaceKind === "support") continue;
+    const inbound = crossModule.filter((row) => row.to === slice && row.from !== "shell");
+    if (!inbound.length) continue;
+    // A sibling module must reach this one at its surface (module root or an index barrel).
+    // Reaching only into its implementation subtree means there is no surface to reach.
+    const hasBarrel = existsSync(path.join(slicesDir, slice, "index.ts")) || existsSync(path.join(slicesDir, slice, "index.js"));
+    if (inbound.every((row) => row.nested) && !hasBarrel) withoutBarrel.push(slice);
+  }
+
+  const testRoot = path.join(root, "frontend/svelte/tests");
+  const testCorpus = walk(testRoot).filter((f) => /\.(ts|mjs)$/.test(f) && !path.basename(f).startsWith("_"));
+  const withoutTests = slices.filter((slice) => !testCorpus.some((file) => readFileSync(file, "utf8").includes(`src/lib/${slice}/`)));
+
+  // `surfaceKind: "frame"` modules must be reachable from the composition root. The V1 gate
+  // required `<AppFrame>`; the V2 equivalent is registration in the shell's lazy app loader or
+  // shell registry, which is what makes the module an actual surface rather than dead code.
+  const shellRegistered = new Set(crossModule.filter((row) => row.from === "shell").map((row) => row.to));
+  const frameWithoutAppFrame = [...contracts.entries()]
+    .filter(([, entry]) => entry.surfaceKind === "frame")
+    .map(([slug]) => slug)
+    .filter((slug) => !shellRegistered.has(slug));
+
   let minifiedProductionFiles = 0;
   for (const area of ["app", "frontend/svelte/src", "lib"]) {
     for (const file of walk(path.join(root, area))) {
@@ -69,14 +146,14 @@ export function auditFeatures(root = ROOT) {
     metrics: {
       slicesMissingContract: missingContract.length,
       orphanContractEntries: orphanContracts.length,
-      slicesWithoutBarrel: 0,
-      slicesWithoutTests: 0,
-      frameSlicesWithoutAppFrame: 0,
+      slicesWithoutBarrel: withoutBarrel.length,
+      slicesWithoutTests: withoutTests.length,
+      frameSlicesWithoutAppFrame: frameWithoutAppFrame.length,
       rawConfirmCalls,
       rawLocalStorageSlices: rawLocalStorageSlices.length,
       minifiedProductionFiles,
     },
-    details: { missingContract, orphanContracts, withoutBarrel: [], withoutTests: [], frameWithoutAppFrame: [], rawLocalStorageSlices },
+    details: { missingContract, orphanContracts, withoutBarrel, withoutTests, frameWithoutAppFrame, rawLocalStorageSlices },
   };
 }
 
@@ -95,6 +172,9 @@ if (isMain) {
   if (failed) {
     if (details.missingContract.length) console.error("  missing contract:", details.missingContract.join(", "));
     if (details.orphanContracts.length) console.error("  orphan contract:", details.orphanContracts.join(", "));
+    if (details.withoutBarrel.length) console.error("  no public surface for cross-module consumers:", details.withoutBarrel.join(", "));
+    if (details.withoutTests.length) console.error("  no test coverage:", details.withoutTests.join(", "));
+    if (details.frameWithoutAppFrame.length) console.error("  frame module not reachable from the shell:", details.frameWithoutAppFrame.join(", "));
     console.error("features: contract ratchet regression — comply with docs/FRONTEND-CONTRACT.md and frontend/svelte/src/lib/feature-contracts.ts.");
     process.exit(1);
   }
