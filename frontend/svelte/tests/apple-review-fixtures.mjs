@@ -52,6 +52,22 @@ export function createFilesFixture(entryCount = 40) {
 }
 
 /**
+ * `/sw.js` only exists in production: `scripts/server.mjs` rewrites it to the generated
+ * `/api/sw` route, and `vite preview` has neither (the dev proxy allowlist does not cover
+ * it). The failed registration logs a console error and fails every viewport for a reason
+ * unrelated to the surface under test. Playwright route interception never sees the
+ * registration fetch (the browser, not the page, requests the worker script), so neutralize
+ * `register()` in an init script instead of weakening the error check.
+ */
+export async function stubServiceWorker(ctx) {
+  await ctx.addInitScript(() => {
+    if (navigator.serviceWorker?.register) {
+      navigator.serviceWorker.register = () => Promise.resolve({ scope: "/" });
+    }
+  });
+}
+
+/**
  * Malformed preferences: the shared backend still answers /api/prefs with this payload so
  * the harness can assert the error surface instead of a silent empty pane.
  */

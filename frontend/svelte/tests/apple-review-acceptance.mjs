@@ -70,7 +70,7 @@ import { launchChromium } from "./_browser-launch.mjs";
 import {
   RUST_BIN, attachErrorCollectors, startRustHost, startVitePreview, waitWorkspaceReady,
 } from "./_os-matrix-servers.mjs";
-import { createFilesFixture, installMalformedPrefs } from "./apple-review-fixtures.mjs";
+import { createFilesFixture, installMalformedPrefs, stubServiceWorker } from "./apple-review-fixtures.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SVELTE_DIR = path.resolve(HERE, "..");
@@ -1326,6 +1326,7 @@ async function main() {
           colorScheme: theme,
           deviceScaleFactor: 1,
         });
+        await stubServiceWorker(ctx);
         const page = await ctx.newPage();
         const errors = attachErrorCollectors(page);
         const failedRequests = { list: [] };
@@ -1693,6 +1694,7 @@ async function main() {
           colorScheme: theme,
           deviceScaleFactor: 1,
         });
+        await stubServiceWorker(ctx);
         const page = await ctx.newPage();
         const errors = attachErrorCollectors(page);
         try {
