@@ -20,11 +20,11 @@ test("apps with official artwork resolve to that artwork, not a generated squirc
 });
 
 test("a transparent logo keeps the tint and scale that make it readable", () => {
-  // These three sources are logos on transparency. Without the tile colour the mark
+  // These sources are logos on transparency. Without the tile colour the mark
   // disappears on a dark dock, and without the scale it touches the rounded edge.
   const infra = resolveAppIcon("infra", "macos");
   assert.equal(infra.brandBg, "#111827");
-  assert.equal(infra.brandScale, "78%");
+  assert.equal(infra.brandScale, "70%");
 
   const apps = resolveAppIcon("apps", "macos");
   assert.equal(apps.brandBg, "#f5fbff");
@@ -34,10 +34,43 @@ test("a transparent logo keeps the tint and scale that make it readable", () => 
   assert.equal(integrations.brandBg, "#111827");
   assert.equal(integrations.brandScale, "76%");
 
+  // Hermes is a white mark on transparency: it needs the dark tile too, or it vanishes.
+  const hermes = resolveAppIcon("agent-group", "macos");
+  assert.equal(hermes.brandBg, "#111827");
+  assert.equal(hermes.brandScale, "76%");
+
   // A source that needs neither must not invent a tile.
   const camoufox = resolveAppIcon("camoufox", "macos");
   assert.equal(camoufox.brandBg, undefined);
   assert.equal(camoufox.brandScale, undefined);
+});
+
+test("embedded products use one official mark on every platform", () => {
+  // An embedded product (T3, n8n, Hermes, Camoufox, ...) is a third-party app the user
+  // already knows by its own logo. That logo is the same file on macOS, Windows, iOS and
+  // Android; switching it per host theme would be inventing a brand the product does not use.
+  for (const app of ["t3", "n8n", "camoufox", "agent-group", "integrations", "apps", "infra", "9router"]) {
+    const seen = new Set(
+      (["macos", "windows", "ios", "android", "dashboard"] as const).map((c) => resolveAppIcon(app, c).image),
+    );
+    assert.equal(seen.size, 1, `${app} must resolve the same mark on every platform`);
+    assert.match([...seen][0] ?? "", /^\/brand\/official\//, `${app} must come from the brand set`);
+  }
+});
+
+test("OS shell apps keep a per-platform icon set", () => {
+  // The opposite rule, and the reason both paths exist: Files, Settings and Terminal are
+  // MSO's own apps and are drawn in the host's idiom. If these ever collapse to one file
+  // the Windows taskbar would show macOS artwork.
+  for (const app of ["files", "settings", "terminal", "docs", "editor"]) {
+    const macos = resolveAppIcon(app, "macos").image;
+    const windows = resolveAppIcon(app, "windows").image;
+    assert.match(macos ?? "", /^\/app-icons\/macos\//, `${app} macos`);
+    assert.match(windows ?? "", /^\/app-icons\/windows\//, `${app} windows`);
+    assert.notEqual(macos, windows, `${app} must differ between macOS and Windows`);
+    // A shell app must never be routed to the brand set.
+    assert.equal(resolveAppIcon(app, "macos").brandBg, undefined, `${app} should not claim a brand tile`);
+  }
 });
 
 test("brand artwork does not vary by platform", () => {

@@ -8,11 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `svelte/shell` land the Apple sheet, slider and squircle components, plus brand tiles
+- `svelte/shell` land the Apple sheet, slider and squircle components, plus brand tiles (#419)
 - `v2` audit cleanup, gate parity, and Tier 1 feature restoration (#409)
 
 **Fixed**
 
+- `svelte/shell` brand marks for embedded products, per-platform for OS shell apps
 - `security` two audit findings — an unrevokable MCP grant and delegated writes to git's config (#405)
 
 **Tests**
