@@ -25,6 +25,7 @@ Stack on `main` is Svelte 5 (static adapter) in `frontend/svelte/` plus a Web Fe
 bun run svelte:check       # svelte-kit sync + svelte-check + node --test unit suite
 bun run svelte:build       # static build into frontend/svelte/build
 bun run svelte:e2e         # browser suites (also run by verify-build.sh)
+bun run svelte:shells      # OS shell matrix (Chromium; also run by the CI verify job)
 bun run check:features     # feature registry + feature.boundaries.json ratchets
 node scripts/check-docs.mjs
 ```

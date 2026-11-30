@@ -91,6 +91,12 @@ jobs:
       - name: Svelte 5 browser journeys
         run: bun run svelte:e2e
 
+      # The OS shell matrix fails closed on Chromium. WebKit reports status "blocked"
+      # (a missing host library is not a shell regression) and the Rust host is absent
+      # on a plain runner, so both degrade to reported gaps rather than silent passes.
+      - name: Svelte OS shell matrix
+        run: bun run svelte:shells
+
   native-host:
     name: Native host (${{ matrix.os }})
     if: github.event_name != 'schedule'

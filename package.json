@@ -77,6 +77,7 @@
     "svelte:check": "cd frontend/svelte && bun run check && bun run test",
     "svelte:build": "cd frontend/svelte && bun run build",
     "svelte:e2e": "cd frontend/svelte && bun run test:browser",
+    "svelte:shells": "cd frontend/svelte && bun run test:shells",
     "svelte:audit": "node scripts/audit.mjs --dir=frontend/svelte",
     "svelte:audit:strict": "node scripts/audit.mjs --dir=frontend/svelte --strict"
   },
