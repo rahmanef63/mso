@@ -45,6 +45,21 @@ doctor_checks() {
     printf '%s\t%s\t%s\t%s\n' "env file" "fail" "no $ENVF" "copy .env.example and fill it"
   fi
 
+  # 4b. git fetch refspecs — a narrow leftover refspec breaks every fetch and pull
+  # shellcheck source=scripts/cli/doctor-git.sh
+  source "${ROOT:-.}/scripts/cli/doctor-git.sh"
+  local refspec_branches
+  if ! git -C "${ROOT:-.}" rev-parse --git-dir >/dev/null 2>&1; then
+    printf '%s\t%s\t%s\t%s\n' "git fetch refspecs" "skip" "not a git checkout" ""
+  else
+    refspec_branches=$(doctor_narrow_fetch_branches)
+    if [ -z "$refspec_branches" ]; then
+      printf '%s\t%s\t%s\t%s\n' "git fetch refspecs" "ok" "" ""
+    else
+      printf '%s\t%s\t%s\t%s\n' "git fetch refspecs" "fail" "narrow fetch refspecs pin deleted branches ($refspec_branches), so every git fetch/pull fails" "run: mso doctor --fix"
+    fi
+  fi
+
   # 5. login password
   if [ -n "${PASS-}" ]; then
     printf '%s\t%s\t%s\t%s\n' "login password" "ok" "" ""

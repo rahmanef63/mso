@@ -112,6 +112,11 @@ case "$cmd" in
     chk "jq"             "command -v jq"    "install jq"
     chk "node"           "node '$ROOT/scripts/check-node-runtime.mjs'"  "install Node 22.12+, 24.x or 26+"
     chk "env file"       "[ -f '$ENVF' ]"   "no $ENVF — copy .env.example and fill it"
+    # A narrow leftover fetch refspec pins one remote branch name; once that
+    # branch is deleted, every fetch/pull dies with "couldn't find remote ref".
+    # shellcheck source=scripts/cli/doctor-git.sh
+    source "$ROOT/scripts/cli/doctor-git.sh"
+    doctor_report_fetch_refspecs "$ROOT" "$fix" || fails=$((fails+1))
     chk "login password" "[ -n '$PASS' ]"   "OS_LOGIN_PASSWORD unset in $ENVF"
     chk "session secret" "[ -n \"\${OS_SESSION_SECRET-}\" ]" "OS_SESSION_SECRET unset in $ENVF"
 
@@ -200,7 +205,8 @@ case "$cmd" in
     fi
     echo
     if [ "$fix" = 1 ]; then
-      echo "--fix only changes safe local state: existing service start, this host's CLI approval, and its cookie jar."
+      echo "--fix only changes safe local state: existing service start, this host's CLI approval,"
+      echo "its cookie jar, and narrow git fetch refspecs rewritten to refs/heads/*."
       echo "It never changes DNS, TLS certificates, firewall rules, public exposure, or credentials."
     fi
     [ "$fails" -eq 0 ] && echo "all good." || echo "$fails check(s) failed."
