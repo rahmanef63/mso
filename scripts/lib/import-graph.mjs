@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve as pathResolve } from "node:path";
 // is scanned even though plain `import` statements only ever appear in `<script>`.
 export const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mjs", ".js", ".svelte"];
 const IMPORT_RE = /(?:^|[\s;])(?:(import\s+type\s+[^"']*?from\s+["']([^"']+)["'])|(export\s+type\s+[^"']*?from\s+["']([^"']+)["'])|(export\s*\*\s*from\s+["']([^"']+)["'])|(export\s*\{[^}]*\}\s*from\s+["']([^"']+)["'])|(import\s+[^"']*?from\s+["']([^"']+)["'])|(import\s*["']([^"']+)["']))/g;
-const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi;
 
 export function walkSource(root, dirs = ["frontend", "lib"], extensions = [".ts", ".tsx"]) {
   const out = [];

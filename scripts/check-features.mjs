@@ -40,7 +40,7 @@ export function parseContractTable(root = ROOT) {
 function scriptOf(file) {
   const source = readFileSync(file, "utf8");
   if (!file.endsWith(".svelte")) return source;
-  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]).join("\n");
+  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi)].map((match) => match[1]).join("\n");
 }
 
 function specifiersOf(file) {
