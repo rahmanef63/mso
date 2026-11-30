@@ -39,3 +39,19 @@ describe("CI dependency audit safeguards", () => {
     expect(workflow.jobs.verify.steps.some(step => step.run === "node scripts/audit-native-tool.mjs")).toBe(true);
   });
 });
+
+describe("CI OS shell matrix wiring", () => {
+  it("runs the shell matrix after the browser journeys, never softened", () => {
+    const steps = workflow.jobs.verify.steps;
+    const journeys = steps.findIndex(step => step.run === "bun run svelte:e2e");
+    const shells = steps.findIndex(step => step.run === "bun run svelte:shells");
+    expect(journeys).toBeGreaterThanOrEqual(0);
+    // Regression in #409/#427: the matrix ran nowhere in CI, so shell breakage landed green.
+    expect(shells).toBe(journeys + 1);
+    expect(steps[shells!]["continue-on-error"]).toBeUndefined();
+  });
+  it("keeps the root script pointing at the isolated suite", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { scripts: Record<string, string> };
+    expect(pkg.scripts["svelte:shells"]).toBe("cd frontend/svelte && bun run test:shells");
+  });
+});
