@@ -73,14 +73,25 @@ the same bounded host layer, with one published catalog, one scope model and one
 
 Measurement:
 - Generated catalog is current and the generator exits 0:
-  `node scripts/gen-mcp-catalog.mjs --check` (127 model tools + 2 app-only bridges at the time of
-  writing, authority `GET /mcp`).
-- Route count under `app/api/v1/**` is the versioned web API surface (89 route files). It is not
-  the whole authority surface: `app/**/route.ts` totals 128 route files, including `/mcp`,
-  `/a2a/v1`, `.well-known` descriptors and `app/api/{assistant,health,models,...}`. Every one of
-  those handlers delegates into `lib/host` or `lib/mcp` rather than implementing its own
-  filesystem or process access, and `node scripts/check-architecture.mjs` pins that boundary
-  (`hostFacadeImports`, `nonMcpMcpImports`, `serverFrontendImports` at 0).
+  `node scripts/gen-mcp-catalog.mjs --check` reports `full 129/127; ChatGPT 129/127` at
+  `52435f38`. That is 129 transport tools of which 127 are model-callable and 2 are app-only
+  compatibility bridges, authority `GET /mcp`.
+- Route counts, measured at `52435f38` with `find app -name route.ts | wc -l` (128) and
+  `find app/api/v1 -name route.ts | wc -l` (89). The 89 files under `app/api/v1/**` are the
+  versioned web API surface; they are not the whole authority surface, because `/mcp`,
+  `/a2a/v1`, the `.well-known` descriptors and `app/api/{assistant,auth,health,models,...}` sit
+  beside them in a 128-route tree.
+- Host reach is measured per route, not assumed. Walking each route file together with its
+  colocated handler and local route fragments, 112 of 128 route files reach `lib/host` or
+  `lib/mcp` transitively, 86 of 89 under `app/api/v1`. The 16 that do not are `auth/me`,
+  `changelog`, `health`, the Google OAuth callback, `internal/socket-policy`, `memory`, the two
+  `models` routes, `sw`, `threads`, two managed-app reads (`backups`, `session`),
+  `sys/slice-resources` and the three `/integrations` setup pages. No file under `app/` imports
+  `node:child_process`, and the one route that touches the filesystem itself
+  (`app/api/changelog/handler.ts`, a `node:fs` read of `docs/CHANGELOG.md`) sits behind
+  `requireSession`. `node scripts/check-architecture.mjs` pins the import direction
+  (`hostFacadeImports`, `nonMcpMcpImports`, `serverFrontendImports` at 0); it does not pin a route
+  count, so the counts above are stated as measurements.
 - Architecture ratchets pass: `node scripts/check-architecture.mjs` (host-facade imports,
   non-MCP→MCP imports, server→frontend imports all pinned at 0) and
   `node scripts/check-cycles.mjs` (0 value cycles).
@@ -100,10 +111,15 @@ Measurement:
   `lib/mcp/global-tools.test.ts`.
 - Filesystem credential boundary and denial of private state are pinned by
   `lib/mcp/fs-credential-boundary.test.ts` and the `lib/host/*` guards.
-- Local security evidence is reproducible for two lanes: `bun run pr:security` runs the pinned
-  Semgrep and ShellCheck images with the same arguments as CI. The remaining lanes (Trivy,
-  Gitleaks, OSV, ZAP baseline, CodeQL, Scorecard) run only in CI workflows, so a local pass never
-  implies them. Lane definitions: [`docs/SECURITY-ASSURANCE.md`](./docs/SECURITY-ASSURANCE.md).
+- Local security evidence is reproducible for two lanes only. `bun run pr:security` runs the
+  pinned Semgrep and ShellCheck images with the same arguments as CI; measured on `52435f38`, it
+  exited 0 (Semgrep scanned 3325 tracked files with 563 rules, ShellCheck reported no warning).
+  Semgrep printed a `safe.directory` git warning in this worktree and still completed the scan,
+  so treat the local run as "the scanners passed", not as "git baseline behaviour was exercised".
+  The other lanes run only in CI workflows: dependency CVEs (Bun audit and OSV-Scanner), Trivy,
+  Gitleaks, OWASP ZAP baseline, OpenAI Codex Security, CodeQL, OpenSSF Scorecard and Dependency
+  Review. A local pass never implies any of them. Lane definitions:
+  [`docs/SECURITY-ASSURANCE.md`](./docs/SECURITY-ASSURANCE.md).
 
 ### O4. The cockpit stays usable and accessible across every shipped shell and viewport
 
@@ -111,9 +127,13 @@ Outcome: each shipped OS shell renders its full app set, and no layout scrolls h
 phone, tablet or desktop width in either theme, including a 200% zoom on the narrowest width.
 
 Measurement:
-- `bun run svelte:shells` exits 0 with all shipped shells green: `macos`, `windows`, `ios`,
-  `android` plus the dashboard profile, over 9 widths × 2 color schemes plus 2 zoomed 320px runs
-  (20 viewport checks) with zero horizontal overflow and zero console errors.
+- `bun run svelte:shells` exited 0 on `52435f38` with all five shipped profiles green
+  (`macos`, `windows`, `ios`, `android`, `dashboard`). The overflow sweep it reported:
+  `checkedViewports: 20` (`overflowFailures: 0`, `consoleFailures: 0`) from 9 widths
+  (`320, 390, 640, 641, 719, 720, 768, 1024, 1440`) × 2 color schemes, plus a 200% font-scale
+  recheck at 320px in each scheme. Those 20 checks are overflow and console assertions on one
+  chromium shell, not 20 shell × width combinations; the per-shell pass is a separate section of
+  the same run. WebKit is reported `blocked` in that run because its Playwright binary is absent.
 - `bun run svelte:e2e` (Chromium browser journeys) exits 0.
 - `node scripts/check-contrast.mjs` reports 0 failures below WCAG AA 4.5:1 in light and dark.
 - Feature governance ratchets hold: `node scripts/check-features.mjs` (contract coverage,
@@ -128,9 +148,12 @@ Measurement:
 - Durable session and resume paths are pinned by `lib/agent/*session*.test.ts` and the
   `agent_session_*` MCP read tools in [`docs/generated/MCP-CATALOG.md`](./docs/generated/MCP-CATALOG.md).
 - Scheduling semantics (interval, five-field cron, one-shot `runAt` with `missedPolicy`) match
-  [`docs/WORKFLOW-SCHEDULES.md`](./docs/WORKFLOW-SCHEDULES.md), pinned by
-  `lib/workflow/schedule.ts` plus the scheduling cases inside the 45 `lib/workflow/*.test.ts`
-  files (of 107 `lib/workflow/*.ts` sources).
+  [`docs/WORKFLOW-SCHEDULES.md`](./docs/WORKFLOW-SCHEDULES.md). Measured counts for
+  `lib/workflow/`: `ls lib/workflow/*.ts | wc -l` is 107 files, of which `ls
+  lib/workflow/*.test.ts | wc -l` is 45 suites (62 non-test sources), so 107 is a file count and
+  not a suite count. Scheduling behaviour itself is pinned by `schedule.test.ts` (7 tests) and
+  `schedule-runtime.test.ts` (6 tests) with `lib/workflow/schedule.ts`; save-time validation of
+  `runAt` offset, `missedPolicy` and timezone lives in `graph-schema.test.ts`.
 - Every mutation that matters writes an audit record: `lib/host/audit.ts`,
   `lib/host/audit-schema.test.ts`, `app/api/v1/sys/audit`.
 - Backup verification exists and reports its own scope honestly:
@@ -194,16 +217,16 @@ Deliberately out of scope. These are refusals, not a backlog.
 
 ## Current status
 
-Evidence column names what exists on `main` at commit `e1937016`. A row marked **partial** or
-**not done** is not a plan; it is a gap.
+Evidence column names what exists on `main` at commit `52435f38`, with commands rerun on that
+tree. A row marked **partial** or **not done** is not a plan; it is a gap.
 
 | Objective | Status | Evidence |
 |---|---|---|
 | O1 install | **Working, partially measured** | `scripts/install.sh`, `scripts/install-core.sh`, platform adapters in [`docs/PLATFORMS.md`](./docs/PLATFORMS.md); `mso doctor --json` returns per-layer checks; `/api/health` returns `buildSha`. Time-to-first-value cohort: **not measured**. |
-| O2 one authority | **Working** | 128 `app/**/route.ts` handlers (89 under `app/api/v1/**`) all delegate into `lib/host` or `lib/mcp`; `node scripts/check-architecture.mjs` pins `hostFacadeImports`, `nonMcpMcpImports` and `serverFrontendImports` at 0, and `node scripts/check-proxy-parity.mjs` reports 128 app route handlers across both allowlists. Zero-framework router in `lib/http/router.ts` + `scripts/server.mjs`; generated catalog current (127 model + 2 app-only). |
-| O3 bounded authority | **Working; some launch evidence missing** | Role ordering, device store, scope enforcement, revocation, credential boundary and audit suites exist and pass. No third-party security audit; the agentic abuse-case matrix in [`docs/AGENT-SECURITY.md`](./docs/AGENT-SECURITY.md) is not yet a complete launch receipt. |
-| O4 shell/UI | **Working** | 23 Svelte feature modules, 34 dock entries, 5 shell design profiles (`macos`, `windows`, `ios`, `android`, `dashboard`); `frontend/svelte/tests/os-shell-matrix.mjs` covers assets, deep links, shell prefs, 5 shells, multi-window, editor drawer, iOS modern, demo mode and 20 overflow checks; `bun run svelte:shells` is wired into CI verify. WebKit reports `blocked` on hosts without its libraries, and the Rust host is skipped when `rust-shell/target/release/mso-shell-host` is absent, so those two are gaps rather than assertions. |
-| O5 durable work | **Working; recovery incomplete** | 107 `lib/workflow/*.ts` sources with 45 colocated `*.test.ts` suites; scheduling semantics documented and tested; audit via `lib/host/audit.ts` + `app/api/v1/sys/audit`; memory backup verify endpoint exists. Backup is **local and partial**: `offsite: false` is hard-coded in `lib/memory-backup/service.ts` and `lib/memory-backup/manifest.ts`. No offsite encrypted copy, no completed restore drill. |
+| O2 one authority | **Partial: 112 of 128 routes reach the host layer, not "one policy-enforced surface"** | 128 `app/**/route.ts` handlers, 89 under `app/api/v1/**` (`find`/`wc -l`). 112 of 128 reach `lib/host` or `lib/mcp` transitively; 16 do not (`auth/me`, `changelog`, `health`, Google OAuth callback, `internal/socket-policy`, `memory`, two `models` routes, `sw`, `threads`, two managed-app reads, `sys/slice-resources`, three `/integrations` setup pages). No `app/` file imports `node:child_process`; the single route that reads the filesystem directly is session-gated `app/api/changelog/handler.ts`. `node scripts/check-architecture.mjs` pins `hostFacadeImports`, `nonMcpMcpImports` and `serverFrontendImports` at 0, and `node scripts/check-proxy-parity.mjs` reports 128 app route handlers across both allowlists. Zero-framework router in `lib/http/router.ts` + `scripts/server.mjs`; generated catalog current (`node scripts/gen-mcp-catalog.mjs --check` reports `full 129/127`). |
+| O3 bounded authority | **Working; some launch evidence missing** | Role ordering, device store, scope enforcement, revocation, credential boundary and audit suites exist and pass. Local security reproduction covers Semgrep and ShellCheck only, and exited 0 on `52435f38`; the remaining lanes are CI-only. No third-party security audit; the agentic abuse-case matrix in [`docs/AGENT-SECURITY.md`](./docs/AGENT-SECURITY.md) is not yet a complete launch receipt. |
+| O4 shell/UI | **Working on Chromium; WebKit and Rust host unproven** | 23 Svelte feature modules, 34 dock entries, 5 shell design profiles (`macos`, `windows`, `ios`, `android`, `dashboard`); `frontend/svelte/tests/os-shell-matrix.mjs` covers assets, deep links, shell prefs, 5 shells, multi-window, editor drawer, iOS modern, demo mode, and a `checkedViewports: 20` overflow sweep (`overflowFailures: 0`, `consoleFailures: 0`); `bun run svelte:shells` exited 0 on `52435f38` and is wired into CI verify. WebKit reports `blocked` on hosts without its libraries, and the Rust host is skipped when `rust-shell/target/release/mso-shell-host` is absent, so those two are gaps rather than assertions. |
+| O5 durable work | **Working; recovery incomplete** | 107 `lib/workflow/*.ts` files, 45 of them `*.test.ts` suites (62 non-test sources: `ls lib/workflow/*.ts \| wc -l` and `ls lib/workflow/*.test.ts \| wc -l`); scheduling semantics documented and tested in `schedule.test.ts` and `schedule-runtime.test.ts`; audit via `lib/host/audit.ts` + `app/api/v1/sys/audit`; memory backup verify endpoint exists. Backup is **local and partial**: `offsite: false` is hard-coded in `lib/memory-backup/service.ts` and `lib/memory-backup/manifest.ts`. No offsite encrypted copy, no completed restore drill. |
 | O6 release | **Working locally; main was red until the changelog gate fix** | `bun run gate:smart`, `bun run pr:local`, `bun run pr:security`; 8 workflows incl. CodeQL, Scorecard, dependency review and DAST; CI `verify` runs the OS shell matrix. **Measured failure:** `Verify` failed on every `main` commit from `8f75e7a8` through `e1937016` (ten commits) at `gen-changelog.mjs --check`, because the check deferred on every `pull_request` run while a GitHub UI squash-merge never runs `bun run ship`. `scripts/gen-changelog.mjs` now checks inside CI, pinned by `scripts/changelog-gate.test.ts`. Requires the Forge sandbox image for `lib/forge/*` tests (`bash scripts/provision-forge-sandbox.sh`); CI provisions it, a bare local host does not. Staged/canary production promotion is not yet formalised as a release receipt. |
 
 ### Objective gaps: explicitly not present
