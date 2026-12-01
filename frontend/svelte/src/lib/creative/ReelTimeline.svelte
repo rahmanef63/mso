@@ -10,6 +10,7 @@
   } from "./reel-model.ts";
   import ReelAudioLane from "./ReelAudioLane.svelte";
   import ReelTrimHandle from "./ReelTrimHandle.svelte";
+  import { createClipDrag } from "./reel-clip-drag.svelte.ts";
 
   type Props = {
     clips: readonly ReelTimelineClip[];
@@ -74,6 +75,8 @@
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     onSeek(Math.round(ratio * totalSec * 10) / 10);
   }
+
+  const drag = createClipDrag((from, to) => onReorderClip(from, to - from));
 </script>
 
 <div class="timeline-shell" role="region" aria-label="Multi-track timeline">
@@ -122,7 +125,17 @@
             {#each clips as clip, index (clip.id)}
               {@const dur = effectiveClipDuration(clip)}
               {@const pct = totalSec > 0 ? Math.max(8, (dur / totalSec) * 100) : 100}
-              <div class="clip-slot" style:flex="0 0 {pct}%">
+              <!-- Drag is a pointer enhancement: the `<` / `>` buttons below stay the keyboard/AT path. -->
+              <!-- svelte-ignore a11y_no_static_element_interactions -->
+              <div
+                class="clip-slot"
+                class:dragging={drag.active && drag.fromIndex === index}
+                style:flex="0 0 {pct}%"
+                onpointerdown={(e) => drag.start(e, index)}
+                onpointermove={drag.move}
+                onpointerup={drag.end}
+                onpointercancel={drag.cancel}
+              >
                 {#if index > 0}
                   <select
                     class="transition-pill"
@@ -150,6 +163,9 @@
                 </div>
               </div>
             {/each}
+          {/if}
+          {#if drag.active && drag.indicatorLeftPx !== null}
+            <div class="drop-indicator" style:left="{drag.indicatorLeftPx}px" aria-hidden="true"></div>
           {/if}
           {#if totalSec > 0}
             <div class="playhead-needle" style:left="{playheadPct}%" aria-hidden="true"></div>
@@ -204,7 +220,9 @@
   .ruler-body { min-height: 1.65rem; cursor: pointer; background: var(--panel-solid); }
   .tick { position: absolute; top: 0.2rem; transform: translateX(-50%); font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); pointer-events: none; }
   .video-lane { display: flex; align-items: stretch; padding: 0.25rem; gap: 0.25rem; }
-  .clip-slot { display: flex; align-items: center; gap: 0.2rem; min-width: 5.5rem; }
+  .clip-slot { display: flex; align-items: center; gap: 0.2rem; min-width: 5.5rem; touch-action: pan-y; }
+  .clip-slot.dragging { opacity: 0.5; cursor: grabbing; }
+  .drop-indicator { position: absolute; top: 0.15rem; bottom: 0.15rem; width: 3px; transform: translateX(-1px); border-radius: 2px; background: var(--accent); pointer-events: none; z-index: 6; }
   .transition-pill { min-height: 1.75rem; padding: 0.1rem 0.25rem; font-size: 0.68rem; width: 3.7rem; flex-shrink: 0; }
   .clip-block { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; padding: 0.25rem 0.4rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--panel-solid); }
   .clip-block.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

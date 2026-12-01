@@ -186,6 +186,8 @@ test("all Reel Editor and Media Studio files comply with repo hard gates", () =>
   const ownedFiles = [
     "reel-model.ts",
     "reel-ops.ts",
+    "reel-reorder.ts",
+    "reel-clip-drag.svelte.ts",
     "reel-snapshot.ts",
     "ReelProjectBar.svelte",
     "ReelStagePreview.svelte",
