@@ -24,6 +24,7 @@
     onOpacityCommit,
     onMoveUp,
     onMoveDown,
+    onReorder,
     onDuplicate,
     onDelete,
   }: {
@@ -43,6 +44,7 @@
     onOpacityCommit: () => void;
     onMoveUp: (id: string) => void;
     onMoveDown: (id: string) => void;
+    onReorder: (fromDisplay: number, toDisplay: number) => void;
     onDuplicate: (id: string) => void;
     onDelete: (id: string) => void;
   } = $props();
@@ -92,6 +94,7 @@
         {onOpacityCommit}
         {onMoveUp}
         {onMoveDown}
+        {onReorder}
         {onDuplicate}
         {onDelete}
       />

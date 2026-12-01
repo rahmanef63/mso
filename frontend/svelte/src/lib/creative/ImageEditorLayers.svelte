@@ -1,5 +1,10 @@
 <script lang="ts">
   import type { EditorLayer } from "./image-editor-state.ts";
+  import {
+    dragDropDestination,
+    dropInsertIndex,
+    layerDropClass,
+  } from "./image-editor-ops.ts";
 
   let {
     layers,
@@ -11,6 +16,7 @@
     onOpacityCommit,
     onMoveUp,
     onMoveDown,
+    onReorder,
     onDuplicate,
     onDelete,
   }: {
@@ -23,6 +29,7 @@
     onOpacityCommit: () => void;
     onMoveUp: (id: string) => void;
     onMoveDown: (id: string) => void;
+    onReorder: (fromDisplay: number, toDisplay: number) => void;
     onDuplicate: (id: string) => void;
     onDelete: (id: string) => void;
   } = $props();
@@ -36,6 +43,36 @@
 
   let displayLayers = $derived([...layers].reverse());
   let selectedLayer = $derived(layers.find((l) => l.id === selectedLayerId) ?? null);
+
+  // Pointer drag reorder. Up/Down buttons stay for keyboard and assistive tech.
+  let listEl = $state<HTMLUListElement | null>(null);
+  let drag = $state<{ from: number; insert: number } | null>(null);
+
+  function startDrag(event: PointerEvent, from: number) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    const grip = event.currentTarget as HTMLElement | null;
+    grip?.setPointerCapture?.(event.pointerId);
+    grip?.focus({ preventScroll: true }); // preventDefault on pointerdown would otherwise swallow the focus
+    drag = { from, insert: from };
+  }
+
+  function moveDrag(event: PointerEvent) {
+    if (!drag || !listEl) return;
+    const midpoints = [...listEl.children].map((row) => {
+      const rect = row.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    drag = { ...drag, insert: dropInsertIndex(midpoints, event.clientY) };
+  }
+
+  function endDrag(event: PointerEvent) {
+    if (!drag) return;
+    const { from, insert } = drag;
+    drag = null;
+    (event.currentTarget as HTMLElement | null)?.releasePointerCapture?.(event.pointerId);
+    onReorder(from, dragDropDestination(from, insert));
+  }
 </script>
 
 <div class="layers-panel">
@@ -62,11 +99,27 @@
     </div>
   {/if}
 
-  <ul class="layer-list" aria-label="Layer stack">
+  <ul class="layer-list" aria-label="Layer stack" bind:this={listEl}>
     {#each displayLayers as layer, di (layer.id)}
       {@const isSelected = layer.id === selectedLayerId}
-      <li class="layer-item" class:selected={isSelected}>
+      {@const dropClass = layerDropClass(drag, di, displayLayers.length)}
+      <li class="layer-item {dropClass}" class:selected={isSelected}>
         <div class="layer-top">
+          <button
+            type="button"
+            class="drag-grip"
+            aria-label="Reorder {layer.name} by dragging, or use Move up and Move down"
+            onpointerdown={(e) => startDrag(e, di)}
+            onpointermove={moveDrag}
+            onpointerup={endDrag}
+            onpointercancel={() => { drag = null; }}
+            onkeydown={(e) => {
+              if (e.key === "ArrowUp") { e.preventDefault(); onMoveUp(layer.id); }
+              if (e.key === "ArrowDown") { e.preventDefault(); onMoveDown(layer.id); }
+            }}
+          >
+            <span aria-hidden="true">::</span>
+          </button>
           <button
             type="button"
             class="vis-btn"
@@ -142,6 +195,11 @@
     border-radius: 0.45rem; background: var(--panel-solid);
   }
   .layer-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .layer-item.dragging { opacity: 0.55; }
+  .layer-item.drop-before { box-shadow: inset 0 2px 0 0 var(--accent); }
+  .layer-item.drop-after { box-shadow: inset 0 -2px 0 0 var(--accent); }
+  .drag-grip { flex-shrink: 0; min-height: 1.7rem; width: 1.35rem; padding: 0; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: -0.08em; cursor: grab; touch-action: none; }
+  .drag-grip:active { cursor: grabbing; }
   .layer-top { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
   .vis-btn { min-height: 1.7rem; padding: 0.1rem 0.4rem; font-size: 0.72rem; flex-shrink: 0; }
   .name-btn {

@@ -128,6 +128,54 @@ try {
   await page.getByRole("button", { name: "+ Draw Layer" }).click();
   assert.equal(await page.locator(".layer-item").count(), layers + 1);
 
+  // R4: pointer drag reorder. Paint a stroke first so a z-order change is visible on the canvas.
+  await page.keyboard.press("b");
+  const rowNames = () => page.locator(".layer-name").allInnerTexts();
+  const stageCanvas = page.locator("canvas.editor-canvas");
+  const paintBox = await stageCanvas.boundingBox();
+  assert.ok(paintBox, "stage canvas must render before the drag probe");
+  await page.mouse.move(paintBox.x + paintBox.width * 0.35, paintBox.y + paintBox.height * 0.35);
+  await page.mouse.down();
+  await page.mouse.move(paintBox.x + paintBox.width * 0.65, paintBox.y + paintBox.height * 0.65, { steps: 8 });
+  await page.mouse.up();
+  await delay(200);
+  const beforeReorder = await rowNames();
+  const canvasBefore = await stageCanvas.evaluate((el) => el.toDataURL());
+  assert.ok(beforeReorder.length >= 3, `expected at least three layer rows, saw ${JSON.stringify(beforeReorder)}`);
+
+  const grips = page.locator(".drag-grip");
+  await page.locator(".layer-list").scrollIntoViewIfNeeded();
+  await delay(100);
+  const bottomGrip = await grips.nth(beforeReorder.length - 1).boundingBox();
+  const topRow = await page.locator(".layer-item").first().boundingBox();
+  assert.ok(bottomGrip && topRow, "drag grip and top row must be laid out");
+  await page.mouse.move(bottomGrip.x + bottomGrip.width / 2, bottomGrip.y + bottomGrip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(topRow.x + topRow.width / 2, topRow.y + 2, { steps: 10 });
+  await delay(80);
+  assert.equal(
+    await page.locator(".layer-item.drop-before").count(),
+    1,
+    "dragging shows exactly one drop indicator",
+  );
+  await page.mouse.up();
+  await delay(250);
+
+  const afterReorder = await rowNames();
+  assert.notDeepEqual(afterReorder, beforeReorder, "dragging a row must change the displayed order");
+  assert.equal(afterReorder[0], beforeReorder.at(-1), "the dragged bottom row must land on top");
+  assert.notEqual(
+    await stageCanvas.evaluate((el) => el.toDataURL()),
+    canvasBefore,
+    "canvas z-order must follow the reordered list immediately",
+  );
+
+  // Keyboard and assistive tech keep the explicit move buttons.
+  assert.ok(
+    (await page.getByRole("button", { name: /^Move .* up$/ }).count()) >= 3,
+    "Move up buttons must stay available next to drag reordering",
+  );
+
   const canvas = page.locator("canvas.editor-canvas");
   const box = await canvas.boundingBox();
   assert.ok(box && box.width > 100 && box.height > 60, `canvas must render, saw ${JSON.stringify(box)}`);
