@@ -67,7 +67,7 @@ for (const name of readdirSync(join(ROOT, "docs")).filter((x) => x.endsWith(".md
 }
 
 // --- Relative Markdown links across project-authored docs/skills must resolve.
-const markdownRoots = ["AGENTS.md", "frontend/AGENTS.md", "README.md", "SECURITY.md", "CONTRIBUTING.md", "CLAUDE.md", "docs", "skills", "claude-skills"];
+const markdownRoots = ["AGENTS.md", "frontend/AGENTS.md", "README.md", "PRD.md", "SECURITY.md", "CONTRIBUTING.md", "CLAUDE.md", "docs", "skills", "claude-skills"];
 const markdown = [];
 function walk(path) {
   const full = join(ROOT, path);

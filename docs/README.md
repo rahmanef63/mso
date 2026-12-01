@@ -7,7 +7,8 @@ cannot quietly become today's architecture documentation.
 
 1. Current code and live descriptors (`/api/health`, `GET /mcp`).
 2. Generated contracts (`CLI.md`, `CHANGELOG.md`).
-3. Current reference docs below.
+3. Current reference docs below. [`../PRD.md`](../PRD.md) states product direction and cites
+   those docs; when it disagrees with a gated reference doc or the code, the doc or code wins.
 4. `PROGRESS.md` for why/when a change shipped.
 5. Historical plans/audits for their dated context only.
 
@@ -19,6 +20,7 @@ evidence and review freshness. The repository quality gate runs both automatical
 
 | Document | Contract |
 |---|---|
+| [`../PRD.md`](../PRD.md) | Product direction: personas, measurable objectives, definition of done, non-goals and honest status |
 | [`../README.md`](../README.md) | Product overview and quickstart |
 | [`QUICKSTART.md`](./QUICKSTART.md) | Canonical first-10-minutes tutorial: install → doctor → provider → project → safe first agent action → evidence |
 | [`LAUNCH-READINESS.md`](./LAUNCH-READINESS.md) | 20 measurable product/launch gates, P0/P1 policy and truthful launch-label contract |

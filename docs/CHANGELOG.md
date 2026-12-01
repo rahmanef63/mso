@@ -4,11 +4,48 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-01
+
+**Added**
+
+- `integrations` add private Convex snapshots to Svelte
+
+**Fixed**
+
+- `docs` make the changelog gate real in CI and correct the PRD claims (#434)
+- `scripts` make the Svelte script scanners and route walk CodeQL-clean (#429)
+
+**Docs**
+
+- `prd` add product requirements with measurable objectives and honest status (#432)
+
+**CI**
+
+- `svelte` run os-shell-matrix in Verify workflow (#431)
+
+## 2026-11-30
+
+**Fixed**
+
+- `cli` report and repair narrow git fetch refspecs in mso doctor (#428)
+- `terminal` select scrollback matches by buffer row, not viewport row (#423)
+- `svelte/files` drop dead iOS Files tabbar and filter CSS (#426)
+- `svelte/editor` dress the xterm pane in the editor terminal drawer (#422)
+
+**Tests**
+
+- `qa` land the Apple shell acceptance harness and unblock its sw.js false failure (#425)
+- `svelte` repair the OS shell matrix suite the editor lane left broken (#427)
+
+**Docs**
+
+- `progress` correct the Settings parity audit after #394, #400 and #409 (#424)
+
 ## 2026-11-29
 
 **Added**
 
-- `svelte/shell` port the v1 desktop widget stack and app icons
+- `svelte/shell` port the v1 desktop widget stack and app icons (#421)
 - `svelte/shell` land the Apple sheet, slider and squircle components, plus brand tiles (#419)
 - `v2` audit cleanup, gate parity, and Tier 1 feature restoration (#409)
 
@@ -1228,27 +1265,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Tests**
 
 - `workflows` update details selection contract
-
-## 2026-09-21
-
-**Added**
-
-- `workflows` refine builder and organization focus UX
-
-**Fixed**
-
-- `mcp` negotiate native app ui
-
-## 2026-09-20
-
-**Added**
-
-- `workflows` add bounded repeat-until loops
-- `agent` add durable local-agent standby
-
-**Fixed**
-
-- `alfa` restore mobile text selection and copy
-- `mcp` add native UI host probe
-- `chatgpt` stage portable OpenAI plugin package
-- `memory` keep large typed projections mutable

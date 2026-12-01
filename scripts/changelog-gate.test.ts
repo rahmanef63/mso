@@ -192,4 +192,29 @@ describe("changelog staleness gate", () => {
     writeFileSync(file, readFileSync(file, "utf8").replace("a replayed change", "a different change"));
     expect(check(), "a real content difference is still stale").toBe(1);
   });
+
+  // main went red for ten consecutive commits (#423..#432) because `--check` deferred on every
+  // PR-branch run: the PR stayed green, the GitHub UI squash-merge never runs `bun run ship`, so the
+  // regenerated file never landed and every later `main` commit failed. Inside CI the check is real.
+  it("does not defer inside CI, so a stale PR cannot merge green", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "mso-changelog-ci-"));
+    roots.push(root);
+    for (const dir of ["scripts", "docs"]) mkdirSync(path.join(root, dir), { recursive: true });
+    writeFileSync(path.join(root, "scripts/gen-changelog.mjs"), readFileSync(path.join(ROOT, "scripts/gen-changelog.mjs")));
+    writeFileSync(path.join(root, "docs/CHANGELOG.md"), "# Changelog\n\nstale placeholder\n");
+    const git = (...a: string[]) => spawnSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.invalid", ...a], { cwd: root, encoding: "utf8" });
+    const commit = (s: string) => { git("add", "-A"); git("commit", "-qm", s); };
+    git("init", "-q"); git("checkout", "-q", "-b", "main");
+    writeFileSync(path.join(root, "a.txt"), "a"); commit("chore(seed): initial");
+    git("update-ref", "refs/remotes/origin/main", "HEAD"); // deferral needs origin/main and an unchanged file    git("checkout", "-q", "-b", "task/thing");
+    writeFileSync(path.join(root, "b.txt"), "b"); commit("feat(x): a real change");
+    const check = (event: string) => spawnSync(process.execPath, ["scripts/gen-changelog.mjs", "--check"], { cwd: root, encoding: "utf8", env: { ...process.env, GITHUB_EVENT_NAME: event, MSO_CHANGELOG_STRICT: "" } });
+    for (const event of ["pull_request", "push"]) {
+      const stale = check(event);
+      expect(stale.status, `a stale changelog must fail CI on ${event}`).toBe(1);
+      expect(stale.stdout, "no deferral inside CI").not.toMatch(/deferred/i);
+    }
+    expect(spawnSync(process.execPath, ["scripts/gen-changelog.mjs"], { cwd: root, encoding: "utf8" }).status).toBe(0);
+    expect(check("pull_request").status, "regenerating satisfies the CI check").toBe(0);
+  });
 });

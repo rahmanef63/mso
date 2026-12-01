@@ -91,7 +91,8 @@
     "node-pty"
   ],
   "overrides": {
-    "minimatch": "^11.0.3"
+    "minimatch": "^11.0.3",
+    "cross-spawn": "^7.1.2"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

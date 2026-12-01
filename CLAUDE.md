@@ -51,9 +51,9 @@ the historical archive for WHY; **for new feature PRs, write a standalone file u
 `docs/PROGRESS.md` (see [`docs/progress/README.md`](./docs/progress/README.md)). Current
 reference docs describe today's contracts; dated plans/audits are historical. Do not start a
 second hand-written changelog (`docs/CHANGELOG.md` is **generated from git subjects** by
-`scripts/gen-changelog.mjs`, deferred automatically on PR branches when untouched relative to
-`origin/main`, and regenerated on `main` by `bun run ship` so Settings → Account → About renders
-an accurate "What's new" without cross-PR merge conflicts).
+`scripts/gen-changelog.mjs`, deferred for a local non-`main` run only when untouched relative to
+`origin/main`, always checked inside CI, and regenerated on `main` by `bun run ship` so Settings →
+Account → About renders an accurate "What's new" without cross-PR merge conflicts).
 
 
 **Comparison is generated policy, not hand-written marketing.** Edit only
