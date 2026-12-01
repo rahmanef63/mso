@@ -4,6 +4,18 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-02
+
+**Added**
+
+- `creative` drag layer rows to reorder in the image editor
+- `creative` pointer-drag reorder for reel timeline clips
+- `shell` restore iOS swipe gestures with Pointer Events
+
+**Fixed**
+
+- `files` window the list view so big directories mount a bounded slice
+
 ## 2026-12-01
 
 **Added**
@@ -12,7 +24,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `self-update` give the asset-graph probe the helper 60s ceiling
+- `self-update` give the asset-graph probe the helper 60s ceiling (#438)
 - `scripts` make the changelog gate tolerate a squash merge (#437)
 - `docs` regenerate CHANGELOG after #435 squash (#436)
 - `docs` make the changelog gate real in CI and correct the PRD claims (#434)
@@ -1241,31 +1253,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Other**
 
 - `channels` allowlist synthetic Discord fixtures
-
-## 2026-09-22
-
-**Added**
-
-- `channels` add Telegram and Discord channels
-- `federation` bridge Batonly to MSO and SI-Coder
-- `workflows` split n8n and improve org automation ux
-
-**Fixed**
-
-- `cli` cover federation status and PAT creation
-- `termux` make partial installs resumable on low memory
-- `mcp` restore main quality gates
-- `termux` replace legacy launcher symlink safely
-- `termux` isolate Linux runtime inside PRoot
-- `mcp` publish modern cache hints
-- `workflows` reopen details on node selection
-- `mcp` normalize widget resource discovery
-
-**Changed**
-
-- `graph` establish shared flow foundation
-- `ui` reduce organization and workflow chrome
-
-**Tests**
-
-- `workflows` update details selection contract
