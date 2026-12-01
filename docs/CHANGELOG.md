@@ -12,13 +12,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `docs` regenerate CHANGELOG after #435 squash
 - `docs` make the changelog gate real in CI and correct the PRD claims (#434)
 - `scripts` make the Svelte script scanners and route walk CodeQL-clean (#429)
 
 **Docs**
 
-- `perf` record that hybrid is a front door, not a Node replacement
-- `perf` label every Rust shell claim with how it was measured
+- `perf` label every Rust shell claim with how it was measured (#435)
 - `prd` add product requirements with measurable objectives and honest status (#432)
 
 **CI**
