@@ -8,17 +8,18 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `creative` drag layer rows to reorder in the image editor
-- `creative` pointer-drag reorder for reel timeline clips
-- `shell` restore iOS swipe gestures with Pointer Events
+- `scripts` add opt-in v1 to v2 UX affordance parity gate
 
 **Fixed**
 
-- `files` window the list view so big directories mount a bounded slice
+- `ui` restore four affordances lost in the Next.js to Svelte rewrite (#439)
 
-**Tests**
+**Docs**
 
-- `ui` pin the four restored affordances with real red-before-fix suites
+- `progress` measure R2 Files list virtualization cost
+- `progress` accessibility gate checklist for gesture and drag lanes
+- `progress` inventory drag-and-drop surfaces across v1 slices and v2 lib
+- `progress` independent R1 mobile gesture parity audit
 
 ## 2026-12-01
 
