@@ -218,9 +218,12 @@ SERVICE_PORT="$(systemctl show -p Environment --value mso.service 2>/dev/null \
   | tr ' ' '\n' | sed -n 's/^PORT=//p' | head -1)"
 PORT="${PORT:-${SERVICE_PORT:-4005}}"
 ASSET_BASE="http://127.0.0.1:$PORT"
-# MainPID becomes active before Next binds its socket. Wait for HTTP first, then
-# still verify every asset; a broken asset graph must never be treated as ready.
-node scripts/check-served-assets.mjs "$ASSET_BASE" --wait-ms 30000 \
+# MainPID becomes active before the server binds its socket. Wait for HTTP first,
+# then still verify every asset; a broken asset graph must never be treated as ready.
+# 60s, not 30s: MainPID appears after ~6s but root HTTP 200 measured 14.8s on an idle
+# host and longer under load, so a 30s budget reported a finished deploy as FAILED.
+# 60_000 is also the helper's documented ceiling (waitForServedRoot bounds 1..60000).
+node scripts/check-served-assets.mjs "$ASSET_BASE" --wait-ms 60000 \
   || die "served static asset graph is inconsistent after replacement; use the supported MSO deploy/rebuild lifecycle and inspect ~/.mso/self-update.log"
 
 step "inner update stage complete — now at $(git rev-parse --short HEAD)"

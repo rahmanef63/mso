@@ -12,8 +12,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `scripts` make the changelog gate tolerate a squash merge
-- `docs` regenerate CHANGELOG after #435 squash
+- `self-update` give the asset-graph probe the helper 60s ceiling
+- `scripts` make the changelog gate tolerate a squash merge (#437)
+- `docs` regenerate CHANGELOG after #435 squash (#436)
 - `docs` make the changelog gate real in CI and correct the PRD claims (#434)
 - `scripts` make the Svelte script scanners and route walk CodeQL-clean (#429)
 
