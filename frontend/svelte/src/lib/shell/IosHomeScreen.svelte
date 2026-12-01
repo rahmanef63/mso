@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
   import MobileAppBar from "./MobileAppBar.svelte";
   import { resolveAppIcon } from "./app-icons.ts";
   // iPhone Files overrides. This is a static import, so the stylesheet ships with the
@@ -17,6 +17,7 @@
   } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
+  import { createSwipeTracker, cycleWindowId, gestureIntent, type GestureAction } from "./ios-gestures.ts";
 
   let {
     authenticated = false,
@@ -42,6 +43,7 @@
     onOpenPalette,
     onOpenControl,
     onOpenShortcuts,
+    onOpenAppSwitcher,
     onChromeChange,
     onSignOut,
     monitorSlot,
@@ -71,6 +73,7 @@
     onOpenPalette: () => void;
     onOpenControl: () => void;
     onOpenShortcuts: () => void;
+    onOpenAppSwitcher?: () => void;
     onChromeChange: (choice: ChromeChoice) => void;
     onSignOut: () => void;
     monitorSlot: Snippet;
@@ -228,6 +231,11 @@
     return () => clearInterval(timer);
   });
 
+  onDestroy(() => {
+    detachWindowFinish();
+    swipe.cancel();
+  });
+
   function launchApp(item: DockAppDef) {
     localHome = false;
     libraryOpen = false;
@@ -272,6 +280,158 @@
       libraryOpen = false;
     }
   }
+
+  // Gesture model restored from the v1 shell (frontend/slices/appshell/components/home-indicator.tsx):
+  // swipe up = home, swipe up and hold = app switcher, swipe left/right = previous/next window,
+  // swipe down from the top safe area = Control Center. One Pointer Events path serves touch,
+  // pen and mouse. Direction and threshold arithmetic lives in ./ios-gestures.ts.
+  type GestureSurfaceOptions = { vertical: boolean; horizontal: boolean; topEdge?: boolean; pill?: boolean };
+
+  let indicatorDrag = $state(false);
+  let gestureHandledAt = 0;
+  let activeGesture: {
+    pointerId: number;
+    el: HTMLElement;
+    vertical: boolean;
+    horizontal: boolean;
+    pill: boolean;
+    claimed: boolean;
+  } | null = null;
+  const swipe = createSwipeTracker();
+
+  function prefersReducedMotion(): boolean {
+    if (typeof window === "undefined") return true;
+    return (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      || document.documentElement.dataset.reducedMotion === "true"
+    );
+  }
+
+  function surfaceSize(el: HTMLElement): { width: number; height: number } {
+    const rect = el.getBoundingClientRect();
+    return { width: rect.width || measuredWidth, height: rect.height || window.innerHeight };
+  }
+
+  const INTERACTIVE = "button, a, select, input, textarea, [role='button'], [role='menuitem']";
+
+  // A mouse can leave the surface before the gesture is claimed, which would otherwise
+  // leave a stale gesture blocking the next one. Window listeners always finish it.
+  function detachWindowFinish() {
+    window.removeEventListener("pointerup", endGesture);
+    window.removeEventListener("pointercancel", cancelGesture);
+  }
+
+  function attachWindowFinish() {
+    window.addEventListener("pointerup", endGesture);
+    window.addEventListener("pointercancel", cancelGesture);
+  }
+
+  function beginGesture(event: PointerEvent, options: GestureSurfaceOptions) {
+    if (activeGesture) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const el = event.currentTarget as HTMLElement;
+    if (!(el instanceof HTMLElement)) return;
+    // A control inside the surface keeps its own pointer behaviour; only the surface
+    // itself (or a non-interactive child of it) starts a gesture.
+    const control = (event.target as Element | null)?.closest?.(INTERACTIVE);
+    if (control && control !== el) return;
+    const { width, height } = surfaceSize(el);
+    activeGesture = {
+      pointerId: event.pointerId,
+      el,
+      vertical: options.vertical,
+      horizontal: options.horizontal,
+      pill: Boolean(options.pill),
+      claimed: false,
+    };
+    swipe.start(
+      { x: event.clientX, y: event.clientY },
+      { width, height, fromTopEdge: Boolean(options.topEdge), allowVertical: options.vertical, allowHorizontal: options.horizontal },
+    );
+    attachWindowFinish();
+  }
+
+  function moveGesture(event: PointerEvent) {
+    const gesture = activeGesture;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    swipe.move({ x: event.clientX, y: event.clientY });
+    if (gesture.claimed) return;
+    const origin = swipe.origin;
+    if (!origin) return;
+    const intent = gestureIntent(event.clientX - origin.x, event.clientY - origin.y);
+    if (!intent) return;
+    const claimedBySurface =
+      (intent === "horizontal" && gesture.horizontal) || (intent === "vertical" && gesture.vertical);
+    if (!claimedBySurface) {
+      // The surface does not own this axis, so release it to the page scroll.
+      releaseGesture();
+      return;
+    }
+    gesture.claimed = true;
+    gesture.el.setPointerCapture?.(event.pointerId);
+    if (gesture.pill && intent === "vertical" && !prefersReducedMotion()) indicatorDrag = true;
+  }
+
+  function endGesture(event: PointerEvent) {
+    const gesture = activeGesture;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const action = gesture.claimed ? swipe.end({ x: event.clientX, y: event.clientY }) : null;
+    const claimed = gesture.claimed;
+    releaseGesture();
+    if (action) {
+      // The browser still emits a click after pointerup. Remember that the gesture
+      // already produced its action so the click does not run it a second time.
+      gestureHandledAt = Date.now();
+      runGesture(action);
+      return;
+    }
+    if (claimed) gestureHandledAt = Date.now();
+  }
+
+  // Click stays for keyboard and assistive tech; a completed swipe only suppresses
+  // the synthetic click the pointer stream emits right after it.
+  function handleHomeClick() {
+    if (Date.now() - gestureHandledAt < 400) {
+      gestureHandledAt = 0;
+      return;
+    }
+    goHome();
+  }
+
+  function cancelGesture(event: PointerEvent) {
+    if (!activeGesture || activeGesture.pointerId !== event.pointerId) return;
+    releaseGesture();
+  }
+
+  function releaseGesture() {
+    detachWindowFinish();
+    if (activeGesture?.el.hasPointerCapture?.(activeGesture.pointerId)) {
+      activeGesture.el.releasePointerCapture?.(activeGesture.pointerId);
+    }
+    swipe.cancel();
+    activeGesture = null;
+    indicatorDrag = false;
+  }
+
+  function runGesture(action: GestureAction) {
+    if (action === "home") {
+      goHome();
+      return;
+    }
+    if (action === "app-switcher") {
+      if (onOpenAppSwitcher) onOpenAppSwitcher();
+      else goHome();
+      return;
+    }
+    if (action === "control-center") {
+      libraryOpen = false;
+      onOpenControl();
+      return;
+    }
+    const order = activeWindows.map((win) => win.id);
+    const next = cycleWindowId(order, focusedWinId, action);
+    if (next) restoreAndShow(next);
+  }
 </script>
 
 <svelte:window bind:innerWidth={measuredWidth} onkeydown={handleWindowKeydown} onscroll={() => { pageScrollY = window.scrollY; }} />
@@ -296,9 +456,15 @@
   >
     <header
       class="workspace-header ios-status-bar"
+      role="group"
+      aria-label="Status bar. Pull down for Control Center"
       class:is-pad={isPadMode}
       class:is-app-open={showingWindows}
       class:is-scrolled={navScrolled}
+      onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: false, topEdge: true })}
+      onpointermove={moveGesture}
+      onpointerup={endGesture}
+      onpointercancel={cancelGesture}
     >
       <div class="ios-status-left">
         <time class="header-clock ios-time" datetime={activeNow.toISOString()}>
@@ -477,7 +643,16 @@
       </div>
 
       {#if showingWindows}
-        <div class="ios-sheet-stage" data-open-windows={activeWindows.length}>
+        <div
+          class="ios-sheet-stage"
+          role="group"
+          aria-label="Open app windows"
+          data-open-windows={activeWindows.length}
+          onpointerdown={(event) => beginGesture(event, { vertical: false, horizontal: true })}
+          onpointermove={moveGesture}
+          onpointerup={endGesture}
+          onpointercancel={cancelGesture}
+        >
           <MobileAppBar
             variant="ios"
             appTitle={focusedTitle}
@@ -543,8 +718,13 @@
         <button
           type="button"
           class="ios-home-indicator"
-          aria-label="Return to Home screen"
-          onclick={goHome}
+          class:is-dragging={indicatorDrag}
+          aria-label="Home. Swipe up for Home, hold for app switcher, swipe left or right to change app"
+          onclick={handleHomeClick}
+          onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: true, pill: true })}
+          onpointermove={moveGesture}
+          onpointerup={endGesture}
+          onpointercancel={cancelGesture}
         >
           <span class="ios-home-pill" class:is-pad={isPadMode} aria-hidden="true"></span>
         </button>
@@ -554,8 +734,13 @@
         <button
           type="button"
           class="ios-home-indicator is-sheet-indicator"
-          aria-label="Return to Home screen"
-          onclick={goHome}
+          class:is-dragging={indicatorDrag}
+          aria-label="Home. Swipe up for Home, hold for app switcher, swipe left or right to change app"
+          onclick={handleHomeClick}
+          onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: true, pill: true })}
+          onpointermove={moveGesture}
+          onpointerup={endGesture}
+          onpointercancel={cancelGesture}
         >
           <span class="ios-home-pill is-sheet-pill" class:is-pad={isPadMode} aria-hidden="true"></span>
         </button>
@@ -759,6 +944,8 @@
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
+    /* Top safe area owns the pull-down gesture; horizontal panning stays native. */
+    touch-action: pan-x;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -1436,6 +1623,8 @@
     min-width: 0;
     background: var(--bg, var(--panel-solid));
     animation: iosSpringIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* Vertical scrolling stays native; only the horizontal swipe is claimed. */
+    touch-action: pan-y;
   }
 
   .ios-sheet-windows {
@@ -1632,6 +1821,8 @@
     background: transparent;
     border: 0;
     border-radius: 999px;
+    /* The pill owns its own gesture: no page scroll steals the vertical swipe. */
+    touch-action: none;
   }
 
   .ios-home-pill {
@@ -1641,6 +1832,11 @@
     background: rgba(255, 255, 255, 0.72);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     transition: opacity 140ms ease, transform 140ms ease;
+  }
+
+  .ios-home-indicator.is-dragging .ios-home-pill {
+    transform: scaleY(1.4);
+    opacity: 0.9;
   }
 
   .ios-home-pill.is-pad {
@@ -1839,5 +2035,9 @@
   :global(:root[data-reduced-motion="true"]) .ios-home-pill {
     animation: none;
     transition: none;
+  }
+
+  :global(:root[data-reduced-motion="true"]) .ios-home-indicator.is-dragging .ios-home-pill {
+    transform: none;
   }
 </style>

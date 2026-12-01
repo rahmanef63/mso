@@ -69,8 +69,36 @@ try {
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await delay(200);
+  // Pointer-drag reorder: drag the first clip past the last one.
+  const names = () => page.locator(".clip-name").allInnerTexts();
+  const before = await names();
+  assert.ok(before.length >= 3, `need 3 clips to test reorder, saw ${before.length}`);
+  const firstSlot = page.locator(".clip-slot").first();
+  const lastSlot = page.locator(".clip-slot").last();
+  await firstSlot.scrollIntoViewIfNeeded();
+  await delay(200);
+  const firstBox = await firstSlot.boundingBox();
+  const lastBox = await lastSlot.boundingBox();
+  assert.ok(firstBox && lastBox, "clip slots must be laid out");
+  await page.mouse.move(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lastBox.x + lastBox.width * 0.9, lastBox.y + lastBox.height / 2, { steps: 12 });
+  assert.equal(await page.locator(".drop-indicator").count(), 1, "a drop indicator must show while dragging");
+  await page.mouse.up();
+  await delay(120);
+  const afterDrag = await names();
+  const titleOf = (entry) => entry.replace(/^\d+\. /, "");
+  assert.equal(titleOf(afterDrag[afterDrag.length - 1]), titleOf(before[0]), "dragged clip must land last");
+  assert.equal(await page.locator(".drop-indicator").count(), 0, "drop indicator must clear after drop");
+
+  // Keyboard/AT path stays intact: same reorder through the `<` button.
+  await page.locator(".clip-slot").last().getByRole("button", { name: /^Move .* left$/ }).click();
+  await delay(80);
+  const afterButton = await names();
+  assert.equal(titleOf(afterButton[afterButton.length - 2]), titleOf(before[0]), "`<` must still move the clip one index left");
+
   await page.screenshot({ path: `${SHOT_DIR}/reel-editor-trim.png` });
-  console.log(`PASS Reel Editor: drag trim ${clipDurationBefore} -> ${clipDurationAfter}, keyboard trim -> ${afterKey}, no overflow at 390px`);
+  console.log(`PASS Reel Editor: drag trim ${clipDurationBefore} -> ${clipDurationAfter}, keyboard trim -> ${afterKey}, drag reorder and button reorder on ${before.length} clips, no overflow at 390px`);
 } finally {
   await browser?.close();
   if (preview) {

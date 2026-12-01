@@ -112,6 +112,7 @@
         onOpacityCommit={() => ed.commitAdj()}
         onMoveUp={(id) => ed.moveUp(id)}
         onMoveDown={(id) => ed.moveDown(id)}
+        onReorder={(from, to) => ed.reorderLayers(from, to)}
         onDuplicate={(id) => ed.duplicate(id)}
         onDelete={(id) => ed.deleteLayer(id)}
       />

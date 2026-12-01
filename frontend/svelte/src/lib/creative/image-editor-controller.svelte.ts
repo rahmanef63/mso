@@ -6,7 +6,7 @@ import {
 import {
   appendStrokeToDocument, applyCropToDocument, applyFilterPreset, buildAspectCropRect,
   cloneDocument, createBlankDocument, createImageDocument, duplicateLayer, pushHistory,
-  redoHistory, reorderLayer, rotateTransformRight, undoHistory,
+  redoHistory, reorderDocumentLayers, reorderLayer, rotateTransformRight, undoHistory,
   type CropAspect, type DrawStroke, type EditorDocument, type EditorTool, type ExportFormat,
   type ShapeLayer, type StudioAdjustments,
 } from "./image-editor-state.ts";
@@ -169,7 +169,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
 
     moveUp(id: string) { commit({ ...s.doc, layers: reorderLayer(s.doc.layers, id, 1) }); },
     moveDown(id: string) { commit({ ...s.doc, layers: reorderLayer(s.doc.layers, id, -1) }); },
-
+    reorderLayers(from: number, to: number) { const next = reorderDocumentLayers(s.doc, from, to); if (next !== s.doc) commit(next); },
     duplicate(id: string) {
       const res = duplicateLayer(s.doc.layers, id);
       if (!res.newId) return;

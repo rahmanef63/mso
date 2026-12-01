@@ -16,6 +16,72 @@ export function reorderLayer(layers: readonly EditorLayer[], id: string, delta: 
   return next;
 }
 
+/**
+ * Move a layer to a new slot in the panel's display order (topmost row first, i.e. the reverse
+ * of document order where the last layer paints on top). Returns the layers in document order,
+ * which is exactly the z-order the canvas renderer uses.
+ */
+export function moveLayerToDisplayIndex(
+  layers: readonly EditorLayer[],
+  fromDisplay: number,
+  toDisplay: number,
+): EditorLayer[] {
+  const unchanged = [...layers];
+  const display = [...layers].reverse();
+  if (!Number.isFinite(fromDisplay) || !Number.isFinite(toDisplay)) return unchanged;
+  const from = Math.trunc(fromDisplay);
+  if (from < 0 || from >= display.length) return unchanged;
+  const to = Math.min(display.length - 1, Math.max(0, Math.trunc(toDisplay)));
+  if (to === from) return unchanged;
+  const [moved] = display.splice(from, 1);
+  if (!moved) return unchanged;
+  display.splice(to, 0, moved);
+  return display.reverse();
+}
+
+/**
+ * Insertion slot (0..rowCount) for a pointer at `clientY` given each row's vertical midpoint.
+ * Dragging above the first midpoint inserts before row 0; below the last inserts after the end.
+ */
+export function dropInsertIndex(midpoints: readonly number[], clientY: number): number {
+  for (let i = 0; i < midpoints.length; i += 1) {
+    if (clientY < midpoints[i]!) return i;
+  }
+  return midpoints.length;
+}
+
+/**
+ * Convert a drop insertion slot into the final display index of the dragged row. Removing the
+ * row first shifts every slot after it down by one, which is why a downward drag subtracts one.
+ */
+export function dragDropDestination(fromDisplay: number, insertSlot: number): number {
+  return insertSlot > fromDisplay ? insertSlot - 1 : insertSlot;
+}
+
+/** Apply a display-index reorder to a document, returning the same reference when nothing moves. */
+export function reorderDocumentLayers<T extends { layers: readonly EditorLayer[] }>(
+  doc: T,
+  fromDisplay: number,
+  toDisplay: number,
+): T {
+  const layers = moveLayerToDisplayIndex(doc.layers, fromDisplay, toDisplay);
+  if (layers.every((layer, i) => layer === doc.layers[i])) return doc;
+  return { ...doc, layers };
+}
+
+/** Row class for the layer currently being dragged or the row that shows the drop line. */
+export function layerDropClass(
+  drag: { from: number; insert: number } | null,
+  displayIndex: number,
+  rowCount: number,
+): string {
+  if (!drag) return "";
+  if (drag.from === displayIndex) return "dragging";
+  if (drag.insert === displayIndex) return "drop-before";
+  if (drag.insert >= rowCount && displayIndex === rowCount - 1) return "drop-after";
+  return "";
+}
+
 export function duplicateLayer(layers: readonly EditorLayer[], id: string): { layers: EditorLayer[]; newId: string | null } {
   const idx = layers.findIndex((l) => l.id === id);
   if (idx < 0) return { layers: [...layers], newId: null };
