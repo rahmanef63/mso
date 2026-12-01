@@ -2,7 +2,7 @@
 
 > **Derived from the code, tests, gates and release history in this repository.** Every claim
 > below points at a file, route, test or generated contract that exists on `main` today. Claims
-> that MSO does not satisfy yet are listed under [Status nyata](#status-nyata) as not done, not
+> that MSO does not satisfy yet are listed under [Current status](#current-status) as not done, not
 > softened into intent.
 >
 > Volatile host and ownership facts live in [`.mso/KNOWLEDGE.md`](./.mso/KNOWLEDGE.md). Runtime
@@ -18,7 +18,7 @@ Product thesis, quoted from the shipped README and launch contract:
 The operating-system metaphor in the UI (desktop shells, dock, windows) is presentation. The
 deliverable is the control plane.
 
-## Pengguna
+## Users
 
 ### Primary persona: the owner-operator
 
@@ -49,7 +49,7 @@ bounded authority, and be able to prove afterwards what it did and resume it.**
 Non-persona by design: a large enterprise with SSO, departmental IAM and per-tenant isolation
 requirements. See [Non-goals](#non-goals).
 
-## Tujuan
+## Objectives
 
 Six objectives. Each states the outcome, the measurement, and the command or suite that produces
 the measurement. Numeric targets that are not yet measured are marked as targets, not results.
@@ -75,7 +75,12 @@ Measurement:
 - Generated catalog is current and the generator exits 0:
   `node scripts/gen-mcp-catalog.mjs --check` (127 model tools + 2 app-only bridges at the time of
   writing, authority `GET /mcp`).
-- Route count under `app/api/v1/**` is the single web authority surface (89 route files).
+- Route count under `app/api/v1/**` is the versioned web API surface (89 route files). It is not
+  the whole authority surface: `app/**/route.ts` totals 128 route files, including `/mcp`,
+  `/a2a/v1`, `.well-known` descriptors and `app/api/{assistant,health,models,...}`. Every one of
+  those handlers delegates into `lib/host` or `lib/mcp` rather than implementing its own
+  filesystem or process access, and `node scripts/check-architecture.mjs` pins that boundary
+  (`hostFacadeImports`, `nonMcpMcpImports`, `serverFrontendImports` at 0).
 - Architecture ratchets pass: `node scripts/check-architecture.mjs` (host-facade imports,
   non-MCP→MCP imports, server→frontend imports all pinned at 0) and
   `node scripts/check-cycles.mjs` (0 value cycles).
@@ -95,8 +100,10 @@ Measurement:
   `lib/mcp/global-tools.test.ts`.
 - Filesystem credential boundary and denial of private state are pinned by
   `lib/mcp/fs-credential-boundary.test.ts` and the `lib/host/*` guards.
-- Security evidence is repeatable: `bun run pr:security` (Semgrep, ShellCheck, Trivy, Gitleaks,
-  OSV, ZAP baseline lanes in [`docs/SECURITY-ASSURANCE.md`](./docs/SECURITY-ASSURANCE.md)).
+- Local security evidence is reproducible for two lanes: `bun run pr:security` runs the pinned
+  Semgrep and ShellCheck images with the same arguments as CI. The remaining lanes (Trivy,
+  Gitleaks, OSV, ZAP baseline, CodeQL, Scorecard) run only in CI workflows, so a local pass never
+  implies them. Lane definitions: [`docs/SECURITY-ASSURANCE.md`](./docs/SECURITY-ASSURANCE.md).
 
 ### O4. The cockpit stays usable and accessible across every shipped shell and viewport
 
@@ -106,7 +113,7 @@ phone, tablet or desktop width in either theme, including a 200% zoom on the nar
 Measurement:
 - `bun run svelte:shells` exits 0 with all shipped shells green: `macos`, `windows`, `ios`,
   `android` plus the dashboard profile, over 9 widths × 2 color schemes plus 2 zoomed 320px runs
-  (20 viewport checks), zero horizontal overflow, zero console errors.
+  (20 viewport checks) with zero horizontal overflow and zero console errors.
 - `bun run svelte:e2e` (Chromium browser journeys) exits 0.
 - `node scripts/check-contrast.mjs` reports 0 failures below WCAG AA 4.5:1 in light and dark.
 - Feature governance ratchets hold: `node scripts/check-features.mjs` (contract coverage,
@@ -121,8 +128,9 @@ Measurement:
 - Durable session and resume paths are pinned by `lib/agent/*session*.test.ts` and the
   `agent_session_*` MCP read tools in [`docs/generated/MCP-CATALOG.md`](./docs/generated/MCP-CATALOG.md).
 - Scheduling semantics (interval, five-field cron, one-shot `runAt` with `missedPolicy`) match
-  [`docs/WORKFLOW-SCHEDULES.md`](./docs/WORKFLOW-SCHEDULES.md), pinned by the suites under
-  `lib/workflow/*.test.ts` (107 files in `lib/workflow/`).
+  [`docs/WORKFLOW-SCHEDULES.md`](./docs/WORKFLOW-SCHEDULES.md), pinned by
+  `lib/workflow/schedule.ts` plus the scheduling cases inside the 45 `lib/workflow/*.test.ts`
+  files (of 107 `lib/workflow/*.ts` sources).
 - Every mutation that matters writes an audit record: `lib/host/audit.ts`,
   `lib/host/audit-schema.test.ts`, `app/api/v1/sys/audit`.
 - Backup verification exists and reports its own scope honestly:
@@ -142,7 +150,7 @@ Measurement:
 - Deployed identity is checkable: `GET /api/health` returns `buildSha`, and the deploy probe in
   `scripts/e2e` fails when baseline security headers are absent.
 
-## Definisi selesai
+## Definition of done
 
 Per objective, "done" means the following, and nothing weaker:
 
@@ -184,23 +192,23 @@ Deliberately out of scope. These are refusals, not a backlog.
 - **UI controls without behaviour.** No dead buttons, no fabricated numbers or claims, no em
   dashes in user-visible copy.
 
-## Status nyata
+## Current status
 
-Evidence column names what exists on `main` at commit `63f11024`. A row marked **partial** or
+Evidence column names what exists on `main` at commit `e1937016`. A row marked **partial** or
 **not done** is not a plan; it is a gap.
 
 | Objective | Status | Evidence |
 |---|---|---|
 | O1 install | **Working, partially measured** | `scripts/install.sh`, `scripts/install-core.sh`, platform adapters in [`docs/PLATFORMS.md`](./docs/PLATFORMS.md); `mso doctor --json` returns per-layer checks; `/api/health` returns `buildSha`. Time-to-first-value cohort: **not measured**. |
-| O2 one authority | **Working** | 89 routes under `app/api/v1/**`; zero-framework router in `lib/http/router.ts` + `scripts/server.mjs`; generated catalog current (127 model + 2 app-only); architecture and cycle ratchets at 0. |
+| O2 one authority | **Working** | 128 `app/**/route.ts` handlers (89 under `app/api/v1/**`) all delegate into `lib/host` or `lib/mcp`; `node scripts/check-architecture.mjs` pins `hostFacadeImports`, `nonMcpMcpImports` and `serverFrontendImports` at 0, and `node scripts/check-proxy-parity.mjs` reports 128 app route handlers across both allowlists. Zero-framework router in `lib/http/router.ts` + `scripts/server.mjs`; generated catalog current (127 model + 2 app-only). |
 | O3 bounded authority | **Working; some launch evidence missing** | Role ordering, device store, scope enforcement, revocation, credential boundary and audit suites exist and pass. No third-party security audit; the agentic abuse-case matrix in [`docs/AGENT-SECURITY.md`](./docs/AGENT-SECURITY.md) is not yet a complete launch receipt. |
 | O4 shell/UI | **Working** | 23 Svelte feature modules, 34 dock entries, 5 shell design profiles (`macos`, `windows`, `ios`, `android`, `dashboard`); `frontend/svelte/tests/os-shell-matrix.mjs` covers assets, deep links, shell prefs, 5 shells, multi-window, editor drawer, iOS modern, demo mode and 20 overflow checks; `bun run svelte:shells` is wired into CI verify. WebKit reports `blocked` on hosts without its libraries, and the Rust host is skipped when `rust-shell/target/release/mso-shell-host` is absent, so those two are gaps rather than assertions. |
-| O5 durable work | **Working; recovery incomplete** | 107 files under `lib/workflow/`; scheduling semantics documented and tested; audit via `lib/host/audit.ts` + `app/api/v1/sys/audit`; memory backup verify endpoint exists. Backup is **local and partial**: `offsite: false` is hard-coded in `lib/memory-backup/service.ts` and `lib/memory-backup/manifest.ts`. No offsite encrypted copy, no completed restore drill. |
-| O6 release | **Working locally; remote evidence per-PR** | `bun run gate:smart`, `bun run pr:local`, `bun run pr:security`; 8 workflows incl. CodeQL, Scorecard, dependency review and DAST; CI `verify` runs the OS shell matrix. Requires the Forge sandbox image for `lib/forge/*` tests (`bash scripts/provision-forge-sandbox.sh`); CI provisions it, a bare local host does not. Staged/canary production promotion is not yet formalised as a release receipt. |
+| O5 durable work | **Working; recovery incomplete** | 107 `lib/workflow/*.ts` sources with 45 colocated `*.test.ts` suites; scheduling semantics documented and tested; audit via `lib/host/audit.ts` + `app/api/v1/sys/audit`; memory backup verify endpoint exists. Backup is **local and partial**: `offsite: false` is hard-coded in `lib/memory-backup/service.ts` and `lib/memory-backup/manifest.ts`. No offsite encrypted copy, no completed restore drill. |
+| O6 release | **Working locally; main was red until the changelog gate fix** | `bun run gate:smart`, `bun run pr:local`, `bun run pr:security`; 8 workflows incl. CodeQL, Scorecard, dependency review and DAST; CI `verify` runs the OS shell matrix. **Measured failure:** `Verify` failed on every `main` commit from `8f75e7a8` through `e1937016` (ten commits) at `gen-changelog.mjs --check`, because the check deferred on every `pull_request` run while a GitHub UI squash-merge never runs `bun run ship`. `scripts/gen-changelog.mjs` now checks inside CI, pinned by `scripts/changelog-gate.test.ts`. Requires the Forge sandbox image for `lib/forge/*` tests (`bash scripts/provision-forge-sandbox.sh`); CI provisions it, a bare local host does not. Staged/canary production promotion is not yet formalised as a release receipt. |
 
 ### Objective gaps: explicitly not present
 
-These are the honest "belum ada" items. None of them should be described as shipped.
+These are the honest "not present" items. None of them should be described as shipped.
 
 1. **Encrypted offsite backup and a passing restore drill.** Local snapshot only, `offsite: false`.
 2. **Measured onboarding cohort.** No fresh-machine, fresh-user timed runs recorded.
@@ -212,7 +220,7 @@ These are the honest "belum ada" items. None of them should be described as ship
    [`docs/RELIABILITY.md`](./docs/RELIABILITY.md); there is no accumulated SLO series.
 7. **Stable/GA label.** Current accurate label is Public Alpha / Developer Preview.
 
-## Hubungan ke dokumen lain
+## Related documents
 
 | Question | Read |
 |---|---|

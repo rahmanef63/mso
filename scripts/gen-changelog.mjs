@@ -193,7 +193,16 @@ function shouldDeferOnPrBranch() {
   try {
     execSync(`git -C "${ROOT}" rev-parse --verify origin/main`, { stdio: "ignore" });
     execSync(`git -C "${ROOT}" diff --quiet origin/main -- docs/CHANGELOG.md`, { stdio: "ignore" });
-    if (process.env.GITHUB_EVENT_NAME === "pull_request") return true;
+    // Deliberately NOT deferred on a pull_request event. Deferring there was the reason `main`
+    // went red for ten consecutive commits (#423..#432): the branch passed, the GitHub UI
+    // squash-merge never runs `bun run ship`, so the regenerated file never landed and every
+    // following `main` commit failed `gen-changelog --check`. A PR must prove its changelog is
+    // current BEFORE it merges; the PR-suffix normalization above is what makes a branch-generated
+    // row survive the squash that adds " (#NNN)".
+    //
+    // A local run without GITHUB_EVENT_NAME still defers when the file is untouched relative to
+    // origin/main, so ordinary feature work is not blocked mid-development.
+    if (process.env.GITHUB_EVENT_NAME) return false;
     const branch = execSync(`git -C "${ROOT}" branch --show-current`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     return Boolean(branch && branch !== "main" && branch !== "master");
   } catch {
