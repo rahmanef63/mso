@@ -6,20 +6,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-02
 
-**Added**
-
-- `scripts` add opt-in v1 to v2 UX affordance parity gate
-
 **Fixed**
 
+- `docs` regenerate CHANGELOG after #441 squash
 - `ui` restore four affordances lost in the Next.js to Svelte rewrite (#439)
 
 **Docs**
 
-- `progress` measure R2 Files list virtualization cost
-- `progress` accessibility gate checklist for gesture and drag lanes
-- `progress` inventory drag-and-drop surfaces across v1 slices and v2 lib
-- `progress` independent R1 mobile gesture parity audit
+- `ux` parity gate, gap inventory and performance measurements from six verification lanes (#441)
 
 ## 2026-12-01
 
