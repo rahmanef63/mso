@@ -18,6 +18,8 @@ export const CONVEX_LEGACY_PROVIDER_ID = "convex-cloud";
  */
 export type InfraProviderRef = InfraProviderId | typeof CONVEX_LEGACY_PROVIDER_ID;
 
+import { CONVEX_SNAPSHOT_OPERATIONS } from "@/lib/contracts/convex-snapshot";
+
 export const CONVEX_OPERATION_IDS = [
   "convex.customDomains.list",
   "convex.customDomain.ensure",
@@ -26,6 +28,7 @@ export const CONVEX_OPERATION_IDS = [
   "convex.env.presence",
   "convex.project.deploy",
   "convex.snapshot.import",
+  ...CONVEX_SNAPSHOT_OPERATIONS,
 ] as const;
 export type ConvexOperationId = (typeof CONVEX_OPERATION_IDS)[number];
 export type ConvexOperationAvailability = "supported" | "unsupported";
@@ -49,6 +52,8 @@ export type ConvexOperationSupport = {
  * "supported" would only replace today's 404 with a mid-run failure.
  */
 export const CONVEX_OPERATION_SUPPORT: readonly ConvexOperationSupport[] = [
+  ...CONVEX_SNAPSHOT_OPERATIONS.map(operation => ({ operation, cloud: "supported" as const, selfHosted: "unsupported" as const,
+    reason: "Private snapshots require a Convex Cloud management connection." })),
   {
     operation: "convex.customDomains.list",
     cloud: "supported",

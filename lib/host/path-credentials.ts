@@ -96,6 +96,8 @@ export function credentialRoots(): string[] {
   const roots = names.map(name => path.join(homeDir(), name));
   // Saved tool policy stays private even when its configured directory is outside ~/.mso.
   if (process.env.OS_AGENT_PROFILES_DIR !== undefined) roots.push(path.resolve(expandOwnerStorePath(process.env.OS_AGENT_PROFILES_DIR)));
+  // Snapshot archives contain complete user/auth data even when the integration store is relocated.
+  if (process.env.OS_INFRA_STORE !== undefined) roots.push(path.resolve(path.dirname(expandOwnerStorePath(process.env.OS_INFRA_STORE)), "convex-snapshots"));
   return roots.flatMap((lexical) => {
     try { return [lexical, realpathSync.native(lexical)]; } catch { return [lexical]; }
   });

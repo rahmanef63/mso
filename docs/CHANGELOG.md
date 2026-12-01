@@ -6,9 +6,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-01
 
+**Added**
+
+- `integrations` add private Convex snapshots to Svelte
+
 **Fixed**
 
-- `docs` make the changelog gate real in CI and correct the PRD claims
+- `docs` make the changelog gate real in CI and correct the PRD claims (#434)
 - `scripts` make the Svelte script scanners and route walk CodeQL-clean (#429)
 
 **Docs**

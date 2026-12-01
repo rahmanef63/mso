@@ -1,0 +1,24 @@
+.snapshot-panel { container-type: inline-size; display: grid; gap: 1rem; border: 1px solid var(--border); border-radius: 0.5rem; padding: 1rem; min-width: 0; background: var(--panel); }
+.snapshot-panel .snapshot-header { display: flex; gap: 0.75rem; justify-content: space-between; align-items: start; flex-wrap: wrap; }
+.snapshot-panel .snapshot-header > div { min-width: 0; }
+.snapshot-panel h3 { margin: 0; }
+.snapshot-panel p { margin: 0.375rem 0; overflow-wrap: anywhere; }
+.snapshot-panel .snapshot-columns { display: grid; gap: 1rem; min-width: 0; }
+.snapshot-panel .snapshot-columns > div { min-width: 0; }
+.snapshot-panel fieldset, .snapshot-panel form, .snapshot-panel .snapshot-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; min-width: 0; }
+.snapshot-panel fieldset { margin: 0; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.875rem; }
+.snapshot-panel legend { padding-inline: 0.375rem; font-weight: 600; }
+.snapshot-panel :is(label, legend, h3) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.snapshot-panel input, .snapshot-panel select { min-width: 0; width: 100%; }
+.snapshot-panel select option { background: var(--surface); color: var(--text); }
+.snapshot-panel button, .snapshot-panel input, .snapshot-panel select, .snapshot-panel summary { min-height: max(var(--ui-control-height), 44px); }
+.snapshot-panel button, .snapshot-panel summary { white-space: normal; overflow-wrap: anywhere; }
+.snapshot-panel summary { cursor: pointer; padding-block: 0.5rem; }
+.snapshot-panel :is(button, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.snapshot-panel .snapshot-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.snapshot-panel .snapshot-error { color: var(--danger); }
+.snapshot-panel .snapshot-id { font-family: var(--font-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.snapshot-panel .snapshot-tables { list-style: none; margin: 0; padding: 0; }
+.snapshot-panel .snapshot-tables li { display: flex; justify-content: space-between; gap: 0.75rem; padding-block: 0.375rem; border-bottom: 1px solid var(--border); }
+.snapshot-panel .snapshot-tables span { overflow-wrap: anywhere; min-width: 0; }
+@container (min-width: 40rem) { .snapshot-panel .snapshot-columns { grid-template-columns: 1fr 1fr; } }
