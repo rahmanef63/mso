@@ -8,7 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `integrations` add private Convex snapshots to Svelte
+- `integrations` add private Convex snapshots to Svelte (#433)
 
 **Fixed**
 
@@ -17,6 +17,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `perf` label every Rust shell claim with how it was measured
 - `prd` add product requirements with measurable objectives and honest status (#432)
 
 **CI**

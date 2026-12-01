@@ -38,6 +38,36 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
   - **Stage R1 Tauri v2 real binary builds & cross-OS smoke (+5.0% combined):** requires `pkg-config`, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev` + crates.io on Linux, plus macOS/Windows runners (`rust-shell/desktop-tauri/build-desktop.workflow.yml.example`).
   - **Increment 5 + Stage R3 live production cutover (+4.8% combined):** switching live `mso.service` from `next` to `hybrid` per [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md), live-host RSS/CPU/latency proof, and real-device iOS PWA standalone verification.
 
+### What runs in the default deployment
+
+**This is the current state, not a target.** A default install runs the Node runtime, not Rust.
+
+| Layer | Default deployment | How it is selected |
+|---|---|---|
+| HTTP runtime | **Node** (`node scripts/server.mjs --hostname 0.0.0.0 --port 4005`) | `MSO_RUNTIME` unset, so `scripts/hybrid-runtime.mjs` resolves the default `"next"` |
+| UI | **Svelte 5 static build** (`frontend/svelte/build/`) served by that Node process | always on `main` |
+| Rust shell host | **`[not enabled]`** | opt-in via `MSO_RUNTIME=hybrid` |
+
+Every Rust-shell RSS/latency number in this document is a standalone `mso-shell-host` process
+**[measured in isolation]**, not what a default install runs. Measured on the reference host at
+`main` `340d2821` (2026-12-01):
+
+```sh
+pgrep -f mso-shell-host                        # (empty) -> Rust shell is not running
+echo "${MSO_RUNTIME:-<unset>}"                 # <unset> -> default runtime is "next"
+ss -ltnp | grep 4005                           # node,pid=<PID>
+ps -o rss= -p <PID>                            # 217.6 MiB live Node RSS
+```
+
+The isolated figures, re-measured the same day for comparison:
+
+```sh
+./rust-shell/target/release/mso-shell-host --port 4199 --assets frontend/svelte/build --api-origin http://127.0.0.1:4005
+ps -o rss= -p <pid>                            # 3.47 MiB idle, 2.51 MiB after 5 HTML requests
+curl -s -o /dev/null -w '%{time_starttransfer}\n' http://127.0.0.1:4199/   # p50 0.903 ms over 20 samples
+```
+
+
 ### D. Codebase language & scope breakdown (after Next.js/React removal, 2026-11-24)
 
 GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112 legacy Next.js/React files (~3.56 MiB) removed, TypeScript remains the largest share purely because the backend API, MCP server, and 902 test suites are intentionally TypeScript:
@@ -47,7 +77,7 @@ GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112
 | `lib/` + `app/api/` (Domain, 127 MCP tools, Agent, Auth, Workflows, AppDeck, `lib/http/`) | ~7.0 MiB | **Intentionally TypeScript/Bun** (business logic, 128 API/MCP/OAuth/A2A routes, zero-Next HTTP router, and tests) |
 | `scripts/` + `bin/` (CLI, E2E, CI, Ops, Managed App adapters) | ~3.3 MiB | Shell, Node/Bun tooling, and test harnesses |
 | `frontend/svelte/` (Svelte 5 static UI — 22 modules) | ~882 KiB | ~477 KiB `.ts` stores/clients + ~346 KiB `.svelte` (~3.03% of tracked code) |
-| `rust-shell/` (`mso-shell-core` + `mso-shell-host` + Tauri scaffold) | ~383 KiB | 19 zero-crate `.rs` files (~3.28% of tracked code) compiled into a ~598 KiB static binary |
+| `rust-shell/` (`mso-shell-core` + `mso-shell-host` + Tauri scaffold) | ~383 KiB | 19 zero-crate `.rs` files (~3.28% of tracked code) compiled into a **607 KiB** static binary **[measured live]** (`stat -c%s` = 621,976 bytes on `main` `340d2821`; the older `~598 KiB` figure predates this build) |
 | Legacy Next.js / React (`frontend/slices/`, `components/`, `next.config.mjs`) | **0 B (removed)** | Archived to private checkpoint repo `rahmanef63/mso-nextjs-checkpoint` |
 
 ## 2. Why hybrid instead of a full Rust rewrite
@@ -58,12 +88,18 @@ Measured MSO baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
 1. **Client UI latency is hydration-bound, not server-bound.** Live API TTFB is 4-8 ms and HTML
    TTFB is 10-14 ms, while cold Slow 4G + 4x CPU desktop LCP is 3.0-3.2 s because of ~910 KiB
    raw (270.8 KiB gzip) first-load JS (47.9% Next+React). **Svelte 5 static output** cuts
-   first-load JS to **139.6 KiB raw (-84.7%)**.
+   first-load JS to **139.6 KiB raw (-84.7%)** **[single route entry]**. That is one route entry,
+   not the app's whole first load: the shipped `build/_app/immutable` tree is 67 JS chunks at
+   **1,777 KiB raw / 548 KiB gzip** (`gzip -6`, measured 2026-12-01 on `main` `340d2821`).
 2. **Server footprint is runtime-bound.** The live Next cockpit uses ~284 MiB idle RSS
    (`next-server` 110 MiB + `scripts/server.mjs` 174 MiB) and ~1.4-1.6 GiB `node_modules`. The
-   compiled zero-dependency Rust host `mso-shell-host` measures **536 KiB** binary, **2.75 ms**
-   startup ready, **0.46 ms** HTML+CSP TTFB (p50), **0.48 ms** jailed FS search (p50), and
-   **2.6 MiB idle / 2.8-3.0 MiB active RSS** (**~99% RSS reduction** vs Next.js).
+   compiled zero-dependency Rust host `mso-shell-host` measures **536 KiB** binary **[measured in
+   isolation]**, **2.75 ms** startup ready **[measured in isolation]**, **0.46 ms** HTML+CSP TTFB
+   (p50) **[measured in isolation]**, **0.48 ms** jailed FS search (p50) **[measured in isolation]**,
+   and **2.6 MiB idle / 2.8-3.0 MiB active RSS** (**~99% RSS reduction** vs Next.js) **[measured in
+   isolation]**. The RSS figures are a standalone `mso-shell-host` process. The hybrid runtime is
+   not enabled in the default deployment; the live service runs Node at ~217 MiB RSS (see
+   [What runs in the default deployment](#what-runs-in-the-default-deployment)).
 
 ## 3. Target hybrid architecture (one UI -> Web/PWA + Native Desktop)
 
@@ -103,14 +139,19 @@ via `node scripts/bench-hybrid-same-host.mjs`, `node scripts/cutover-drill.mjs`,
 
 | Measurement | Next.js baseline | Hybrid Svelte + Rust Shell (2026-11-22) |
 |---|---|---|
-| Server binary / runtime footprint | ~1.5 GiB `node_modules` | **598 KiB** stripped Rust binary (`0` external crates) |
-| Idle / active host `VmRSS` | ~284 MiB idle | **2.56 MiB idle / 2.80 MiB active** (**-99.1% RSS**) |
-| Cold startup ready time | ~2,000-4,000 ms | **3.30 ms** |
-| HTML + CSP Nonce TTFB (p50 / p95) | 10-14 ms | **0.253 ms / 0.735 ms** (**~47x faster**) |
-| Native Rust `fs_jail` search (p50 / p95) | Node fs walk | **0.289 ms / 0.498 ms** (`0` Node calls, `.env` blocked) |
-| Native Rust `sys_metrics` + `sys_procs` | Node `/proc` | **51.54 ms p50** (real CPU, RAM, root Disk & `/proc/net/dev`, `0` Node calls) |
-| First-load JS (cold `perf:probe`) | ~910 KiB raw | **140.0 KiB raw** (**-84.7%**) across 33 lazy slice chunks + `LazyModals` |
+| Server binary / runtime footprint | ~1.5 GiB `node_modules` | **598 KiB** stripped Rust binary (`0` external crates) **[measured live]** (re-measured 607 KiB on 2026-12-01) |
+| Idle / active host `VmRSS` | ~284 MiB idle | **2.56 MiB idle / 2.80 MiB active** (**-99.1% RSS**) **[measured in isolation]** |
+| Cold startup ready time | ~2,000-4,000 ms | **3.30 ms** **[measured in isolation]** |
+| HTML + CSP Nonce TTFB (p50 / p95) | 10-14 ms | **0.253 ms / 0.735 ms** (**~47x faster**) **[measured in isolation]** |
+| Native Rust `fs_jail` search (p50 / p95) | Node fs walk | **0.289 ms / 0.498 ms** (`0` Node calls, `.env` blocked) **[measured in isolation]** |
+| Native Rust `sys_metrics` + `sys_procs` | Node `/proc` | **51.54 ms p50** (real CPU, RAM, root Disk & `/proc/net/dev`, `0` Node calls) **[measured in isolation]** |
+| First-load JS (cold `perf:probe`) | ~910 KiB raw | **140.0 KiB raw** (**-84.7%**) across 33 lazy slice chunks + `LazyModals` **[single route entry]** |
 | Automated test suite | n/a | **70 / 70 Rust** (`+ 4/4 profiles.rs`) + **178 / 178 Svelte** + Chromium E2E + live Rust native FS/metrics/procs smoke + automated cutover/rollback drill **PASS** |
+
+**Read the RSS and latency rows as `[measured in isolation]`.** They describe a standalone
+`mso-shell-host` process started against the same asset tree, which is how the benchmark harness
+measures it. The default deployment does not run that process; it runs the Node runtime at
+~217 MiB live RSS. See [What runs in the default deployment](#what-runs-in-the-default-deployment).
 
 ## 6. Explicit boundaries and non-goals
 
