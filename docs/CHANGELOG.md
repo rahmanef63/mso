@@ -16,6 +16,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `files` window the list view so big directories mount a bounded slice
 
+**Tests**
+
+- `ui` pin the four restored affordances with real red-before-fix suites
+
 ## 2026-12-01
 
 **Added**
