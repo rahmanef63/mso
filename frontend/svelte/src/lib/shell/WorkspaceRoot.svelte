@@ -748,6 +748,7 @@
       onOpenPalette={() => { paletteOpen = true; }}
       onOpenControl={() => { controlOpen = true; }}
       onOpenShortcuts={() => { shortcutsOpen = true; }}
+      onOpenAppSwitcher={() => { missionOpen = !missionOpen; }}
       onChromeChange={setChrome}
       onSignOut={() => void handleSignOut()}
       monitorSlot={monitorSnippet}
