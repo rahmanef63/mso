@@ -200,6 +200,7 @@ async function main() {
       fixtureState.role = "viewer";
       fixtureState.prefs = { tweaks: {}, quicklinks: [], updates: { auto: true, channel: "stable" }, updatedAt: Date.now() };
       const overflowFailures = [];
+      const consoleFailures = [];
       let checkedViewports = 0;
 
       for (const colorScheme of ["light", "dark"]) {
@@ -207,6 +208,7 @@ async function main() {
           const ctx = await chromiumBrowser.newContext({ viewport: { width, height: 844 }, colorScheme });
           try {
             const page = await ctx.newPage();
+            const errors = attachErrorCollectors(page);
             await page.goto(vite.origin, { waitUntil: "domcontentloaded" });
             await waitWorkspaceReady(page);
             const overflow = await page.evaluate(() => ({
@@ -230,13 +232,17 @@ async function main() {
                 overflowFailures.push({ colorScheme, width, fontScale: "200%", ...scaled });
               }
             }
+            if (errors.length > 0) {
+              consoleFailures.push({ colorScheme, width, errors: [...errors] });
+            }
           } finally {
             await ctx.close();
           }
         }
       }
       assert.deepEqual(overflowFailures, [], `horizontal overflow detected: ${JSON.stringify(overflowFailures)}`);
-      return { status: "passed", checkedViewports, overflowFailures: 0 };
+      assert.deepEqual(consoleFailures, [], `console errors during overflow sweep: ${JSON.stringify(consoleFailures)}`);
+      return { status: "passed", checkedViewports, overflowFailures: 0, consoleFailures: 0 };
     });
 
     const eA11y = await runCheck("E_accessibility", async () => {

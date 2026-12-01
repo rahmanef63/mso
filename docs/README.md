@@ -7,7 +7,8 @@ cannot quietly become today's architecture documentation.
 
 1. Current code and live descriptors (`/api/health`, `GET /mcp`).
 2. Generated contracts (`CLI.md`, `CHANGELOG.md`).
-3. [`../PRD.md`](../PRD.md) for product direction, then the current reference docs below.
+3. Current reference docs below. [`../PRD.md`](../PRD.md) states product direction and cites
+   those docs; when it disagrees with a gated reference doc or the code, the doc or code wins.
 4. `PROGRESS.md` for why/when a change shipped.
 5. Historical plans/audits for their dated context only.
 
