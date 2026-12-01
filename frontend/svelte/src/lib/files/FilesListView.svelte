@@ -1,8 +1,14 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
   import { entryBadgeText, formatMtime } from "./files-meta.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
+  import {
+    LIST_WINDOW_THRESHOLD, isScrolledToBottom, rebaseToPitch, scrollMetrics, scrollToBottom,
+    visibleRange, watchScroll,
+    type ScrollMetrics,
+  } from "./files-window.ts";
 
   let {
     entries,
@@ -57,10 +63,78 @@
     onConfirmDelete: (name: string) => void;
     onCancelDelete: () => void;
   } = $props();
+
+  // Row height fallback for the list before the first row is measured: the
+  // `.entry-row` control height (2.5rem) plus the row gap and padding.
+  const ROW_H_FALLBACK = 48;
+
+  let listEl = $state<HTMLUListElement | undefined>(undefined);
+  let rowH = $state(ROW_H_FALLBACK);
+  let metrics = $state<ScrollMetrics>({ scrollTop: 0, viewportH: 0 });
+
+  let windowed = $derived(entries.length > LIST_WINDOW_THRESHOLD);
+  let range = $derived(windowed
+    ? visibleRange({ scrollTop: metrics.scrollTop, viewportH: metrics.viewportH, rowH, count: entries.length })
+    : { start: 0, end: entries.length, offsetTop: 0, totalHeight: 0 });
+  // An inline rename or delete confirmation is not pinned into the window. The
+  // draft text lives in FilesManager state (`renameDraft`), so scrolling the row
+  // out only drops its chrome; scrolling back re-renders the form with the same
+  // draft. Pinning instead would mount every row between the window and the edit,
+  // which is the cost this change exists to remove.
+  let mounted = $derived(range.start === 0 && range.end === entries.length
+    ? entries
+    : entries.slice(range.start, range.end));
+  // Top/bottom padding reserve the rows that are not mounted, so the scrollbar
+  // and the scroll position stay honest for the whole directory.
+  let padTop = $derived(windowed ? range.start * rowH : 0);
+  let padBottom = $derived(windowed ? Math.max(0, range.totalHeight - range.end * rowH) : 0);
+
+  // One measurement per frame keeps the row pitch honest. The pitch is the
+  // average gap between the first and last mounted row, not the first row alone:
+  // a single row's box varies by a fraction of a pixel (badge/font rounding), and
+  // sampling one row makes the correction oscillate against its own resize.
+  // ponytail: uniform row height assumption. A row that wraps (very narrow
+  // window) drifts the window by that delta; if that ever matters, measure each
+  // row and window on cumulative offsets instead of `count * rowH`.
+  function sync() {
+    const el = listEl;
+    if (!el) return;
+    const rows = el.querySelectorAll(".entry-item");
+    // A user parked at the end must stay at the end when the corrected pitch
+    // grows the list under them.
+    const pinnedToBottom = isScrolledToBottom(el);
+    if (rows.length >= 2) {
+      const first = rows[0].getBoundingClientRect().top;
+      const last = rows[rows.length - 1].getBoundingClientRect().top;
+      const measured = (last - first) / (rows.length - 1);
+      if (measured > 0 && Math.abs(measured - rowH) > 0.5) {
+        // Rebase before assigning so the rebase reads the old pitch.
+        rebaseToPitch(el, rowH, measured);
+        rowH = measured;
+      }
+    }
+    metrics = scrollMetrics(el);
+    if (pinnedToBottom) scrollToBottom(el);
+  }
+
+  $effect(() => {
+    // Re-attach when the entry set changes: a directory switch keeps the same
+    // <ul>, so cached scroll metrics would otherwise describe the old list.
+    void entries;
+    if (!windowed || !listEl) return;
+    return watchScroll(listEl, () => untrack(sync));
+  });
 </script>
 
-<ul class="entry-list" data-view-mode="list">
-  {#each entries as entry (entry.name)}
+<ul
+  class="entry-list"
+  data-view-mode="list"
+  data-windowed={windowed ? "true" : "false"}
+  bind:this={listEl}
+  style:padding-top={`${padTop}px`}
+  style:padding-bottom={`${padBottom}px`}
+>
+  {#each mounted as entry (entry.name)}
     <li class="entry-item">
       <input type="checkbox" class="entry-check" aria-label={`Select ${entry.name}`} checked={selectedNames.has(entry.name)} disabled={busy} onchange={() => onToggleSelect(entry.name)} />
       {#if renamingName === entry.name}
