@@ -67,6 +67,38 @@ ps -o rss= -p <pid>                            # 3.47 MiB idle, 2.51 MiB after 5
 curl -s -o /dev/null -w '%{time_starttransfer}\n' http://127.0.0.1:4199/   # p50 0.903 ms over 20 samples
 ```
 
+### Hybrid is a front door, not a replacement
+
+Enabling `MSO_RUNTIME=hybrid` does not remove Node. `mso-shell-host` sits **in front of** the
+existing Node backend and forwards almost everything to it.
+
+| Fact | Evidence |
+|---|---|
+| `ROUTE_POLICIES` in `rust-shell/crates/mso-shell-core/src/proxy.rs` has **97** entries, forwarded over `std::net::TcpStream` to `api_origin` | `node scripts/check-proxy-parity.mjs` reports `rust policy paths 97`, `shared with matching set 91`, `rust-only protocol paths 6` |
+| `app/api/v1/**` alone is 89 routes; `app/**/route.ts` totals 128 | `find app/api/v1 -name route.ts \| wc -l`, `find app -name route.ts \| wc -l` |
+| Only `sys_metrics` (`/api/v1/sys/stats`, `/api/v1/sys/processes`) and `fs_jail` (`/api/v1/fs/*`) run natively, and only when started with `--native-metrics` / `--native-fs-root` | `rust-shell/crates/mso-shell-core/src/server.rs` native branches; the cutover drill asserts `0` upstream calls for those paths (`assert.equal(upstreamCalls.length, 0, ...)` in `scripts/cutover-drill.mjs`) |
+| Everything else proxies. A request to the Rust host for `/api/health` returns the Node payload | `curl http://127.0.0.1:4201/api/health` -> `{"status":"ok","service":"mso","buildSha":"340d2821",...}` |
+
+**Consequence for memory.** A hybrid deployment's RSS is the Node backend **plus** ~2.5-3.5 MiB for
+the shell process, not 2.6 MiB. "~99% RSS reduction" is true only of the shell process measured
+alone, which is what the benchmark harness does. It is not a deployment figure.
+
+Measured on the maintainer reference host (8 CPU / 32 GB, `main` `340d2821`, 2026-12-01):
+
+| Measurement | Rust shell host | Node live (`:4005`) |
+|---|---|---|
+| Idle RSS | 2,460-3,564 KiB (2.4-3.5 MiB) across runs | 218 MiB |
+| cgroup memory | n/a (ad-hoc process) | 235 MiB |
+| Startup until first health answer | 9.4-22 ms | n/a (service already up) |
+| Health probe p50 | 0.74-10.1 ms (`/healthz`, host- and sample-dependent) | 2.91-3.2 ms (`/api/health`) |
+| Root document TTFB p50 | 0.68-1.06 ms | 3.45-4.1 ms |
+
+The ranges are real: the same host produced 0.74 ms and 10.1 ms for `/healthz` in separate runs,
+so treat the sub-millisecond figure as a warm-cache best case rather than a constant. What does not
+vary is the direction: **static asset TTFB is several times faster through Rust**, and **total
+memory does not drop** while Node stays resident. Native `/proc` and jailed `fs` reads also skip
+Node entirely.
+
 
 ### D. Codebase language & scope breakdown (after Next.js/React removal, 2026-11-24)
 

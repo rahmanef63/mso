@@ -16,7 +16,7 @@
 ## Now in Rust + Svelte 5
 Next.js and React have been completely removed. MSO now ships a **607 KiB** zero-crate Rust shell host **[measured live]** (`rust-shell/`, ~2.6 MiB idle RSS **[measured in isolation]**, native `/proc` telemetry and jailed `fs` reads), a **Svelte 5** static cockpit (`frontend/svelte/`, 140 KiB single route entry **[single route entry]**; the whole `_app/immutable` tree is 1,777 KiB raw / 548 KiB gzip), and a zero-Next Web Fetch API/MCP backend ([architecture & benchmarks](./docs/RUST-SHELL-PLAN.md)).
 
-**What runs in the default deployment:** the Node runtime (`scripts/server.mjs`, ~217 MiB live RSS) serving the Svelte 5 build. The Rust shell host is **[not enabled]** by default and is opt-in via `MSO_RUNTIME=hybrid`; its RSS and latency figures are standalone measurements, not production numbers.
+**What runs in the default deployment:** the Node runtime (`scripts/server.mjs`, ~217 MiB live RSS) serving the Svelte 5 build. The Rust shell host is **[not enabled]** by default and is opt-in via `MSO_RUNTIME=hybrid`; its RSS and latency figures are standalone measurements, not production numbers. Hybrid puts Rust **in front of** Node, not in place of it: 97 route policies are proxied to the same Node backend and only `/proc` telemetry plus jailed filesystem reads run natively, so a hybrid deployment's memory is Node plus ~3.5 MiB, not a 99% reduction.
 
 ## More than an AI chat window
 | Ask it to... | What MSO brings |

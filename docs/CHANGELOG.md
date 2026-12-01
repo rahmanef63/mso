@@ -17,6 +17,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `perf` record that hybrid is a front door, not a Node replacement
 - `perf` label every Rust shell claim with how it was measured
 - `prd` add product requirements with measurable objectives and honest status (#432)
 
