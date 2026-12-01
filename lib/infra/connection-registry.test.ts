@@ -100,6 +100,12 @@ describe("integration connection registry", () => {
       "convex.env.presence",
       "convex.project.deploy",
       "convex.snapshot.import",
-    ]);
+      "convex.snapshot.commit",
+      "convex.snapshot.export",
+      "convex.snapshot.list",
+      "convex.snapshot.prepare",
+      "convex.snapshot.status",
+      "convex.snapshot.verify",
+    ].sort());
   });
 });

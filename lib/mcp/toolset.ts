@@ -4,8 +4,8 @@ import type { McpTool } from "./tool-kit";
 import { toolDescriptor, type McpToolProfile } from "./tool-contract";
 
 export const MCP_SERVER_VERSION = "1.17.0";
-export const MCP_TOOLSET_VERSION = "2026.11.16.1";
-export const MCP_TOOLSET_CHANGED_AT = "2026-11-16T15:35:00+00:00";
+export const MCP_TOOLSET_VERSION = "2026.12.01.1";
+export const MCP_TOOLSET_CHANGED_AT = "2026-12-01T00:00:00+00:00";
 
 export type McpToolsetInfo = {
   serverVersion: string;

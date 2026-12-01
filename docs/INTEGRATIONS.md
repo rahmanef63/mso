@@ -168,6 +168,34 @@ A connector that cached old tools must refresh to discover the new actions. A mi
 action or private grant is an explicit recoverable error, not evidence of successful
 setup. Opening an outer widget is not proof that its form or provider authorization works.
 
+## Convex deployment snapshots
+
+The Svelte Integrations window exposes **Convex snapshots** to device Owners. Select
+an explicit credential owner and direct Convex Cloud team-token or personal-token
+connection, then export a named deployment. The panel shows saved inventories,
+table counts and archive hashes; archive contents remain on the MSO host. Selecting
+a credential owner chooses service-account context, not a separate human tenancy.
+
+Prepare an import into a different, empty deployment. Preparation first saves a
+destination backup, then uploads with Convex `requireEmpty`. Submission requires
+typing the exact destination name. Imports bind to the owner's immutable identity
+and the destination connection's identity and revision. A changed connection requires
+a new preview. Self-hosted Convex and routed broker connections are unsupported.
+
+Saved jobs recover through **Check import status** after closing the window or
+reloading. An uncertain submission cannot be retried; the durable host journal and
+provider status must resolve its outcome. **Verify retention** compares every
+component table's counts, IDs and canonical contents, plus stored file hashes.
+This copies deployment data; it does not change application URLs, credentials or DNS.
+
+The native operations are `convex.snapshot.list`, `convex.snapshot.export`,
+`convex.snapshot.prepare`, `convex.snapshot.commit`, `convex.snapshot.status` and
+`convex.snapshot.verify`, through the existing Owner-authorized integrations route
+and `integration_execute`. They accept connection references and snapshot/job IDs,
+never credential values or archive bytes. The host stores private archives beside
+the integration store in `convex-snapshots`; shared filesystem credential guards
+exclude that directory and its canonical aliases, including a custom `OS_INFRA_STORE`.
+
 ## MSO Chat / Agent
 
 `/integrations` is the primary product-facing slash command in MSO Chat/Agent. With no arguments it opens the same Finder-style native Integrations manager; explicit CLI-style arguments are passed through for advanced use. `/provider` and `/providers` remain executable compatibility aliases but are intentionally hidden from slash discovery so credential setup has one canonical name.

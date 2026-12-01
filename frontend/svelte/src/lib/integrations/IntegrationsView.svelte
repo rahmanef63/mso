@@ -17,8 +17,10 @@
   import IntegrationProviderDetail from "./IntegrationProviderDetail.svelte";
   import ComposioSessionPanel from "./ComposioSessionPanel.svelte";
   import IntegrationTransferPanel from "./IntegrationTransferPanel.svelte";
+  import ConvexSnapshotsPanel from "./ConvexSnapshotsPanel.svelte";
+  import { deleteWinStateKey } from "../shell/window-feature-state.ts";
 
-  let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
+  let { role = null, winId }: { role?: "viewer" | "operator" | "owner" | null; winId?: string } = $props();
 
   let view = $state<IntegrationsState>({ kind: "loading" });
   let catalog = $state<IntegrationCatalogState>({ kind: "loading" });
@@ -26,6 +28,7 @@
   let filterQuery = $state("");
   let selectedId = $state<string | null>(null);
   let showTransfer = $state(false);
+  let showSnapshots = $state(false);
   let notice = $state("");
   let controller: ReturnType<typeof createIntegrationsController> | undefined;
   let catalogController: ReturnType<typeof createIntegrationCatalogController> | undefined;
@@ -78,6 +81,9 @@
       catalogController = undefined;
       selectedId = null;
       showTransfer = false;
+      showSnapshots = false;
+      deleteWinStateKey(winId, "integrations.snapshot.source");
+      deleteWinStateKey(winId, "integrations.snapshot.restore");
       return;
     }
     const nextConnections = createIntegrationsController((s) => { view = s; });
@@ -106,6 +112,9 @@
         <button type="button" aria-expanded={showTransfer} onclick={() => { showTransfer = !showTransfer; }}>
           {showTransfer ? "Hide transfer" : "Transfer"}
         </button>
+        <button type="button" aria-expanded={showSnapshots} onclick={() => { showSnapshots = !showSnapshots; }}>
+          {showSnapshots ? "Hide snapshots" : "Convex snapshots"}
+        </button>
       </div>
     {/if}
   </header>
@@ -117,6 +126,9 @@
     </p>
   {:else}
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
+    {#if showSnapshots && view.kind === "ready"}
+      <ConvexSnapshotsPanel users={view.snapshot.users} initialUser={view.snapshot.user} {winId} onClose={() => { showSnapshots = false; }} />
+    {/if}
     {#if view.kind === "error"}<p class="feedback error" role="alert">{view.message}</p>{/if}
     {#if catalog.kind === "error"}<p class="feedback error" role="alert">{catalog.message}</p>{/if}
 

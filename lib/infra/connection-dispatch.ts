@@ -14,6 +14,7 @@ import { doctorInfraProvider, ensureDokployProject, listDokployApplications, lis
 import { isInfraProviderId, canonicalProviderId, resolveProviderId, convexDeploymentKind } from "./catalog";
 import { callNamedMcpConnectionTool, listNamedMcpConnectionTools } from "./mcp-connection";
 import { connectionAddressPath } from "./connection-address";
+import { isSnapshotOperation, runSnapshotOperation } from "./convex-snapshot-operations";
 export const safeActionInput=(input:Record<string,unknown>)=>Object.fromEntries(Object.entries(input).filter(([key])=>key!=="workflow_id"));
 export const selectionFrom=(a:Record<string,unknown>):ConnectionSelector=>({user:typeof a.user==="string"?a.user:undefined,connection:typeof a.connection==="string"?a.connection:undefined,cwd:typeof a.cwd==="string"?a.cwd:undefined});
 export async function manageIntegrationAction(raw:Record<string,unknown>){
@@ -63,6 +64,12 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
   if(operation==="verify")return withIntegrationSelection(selection,()=>{if(!isInfraProviderId(provider))throw new IntegrationError("unknown_provider");return doctorInfraProvider(resolveProviderId(provider)!);});
   if(a.confirm!==true)throw new IntegrationError("confirmation_required",403);
   const args=a.arguments??{};if(!args||typeof args!=="object"||Array.isArray(args))throw new IntegrationError("invalid_tool_arguments");
+  if(isSnapshotOperation(operation)){
+    if(canonical!=="convex")throw new IntegrationError("provider_operation_mismatch");
+    if(route.source!=="direct")throw new IntegrationError("external_source_requires_own_executor",409);
+    if(convexDeploymentKind(await directConnectionValues(canonical,selection))==="self-hosted")throw new IntegrationError("convex_operation_unsupported_for_kind",409);
+    return withIntegrationSelection(selection,async()=>({identity:route,result:await runSnapshotOperation(operation,args as Record<string,unknown>,user,connection)}));
+  }
   if(isGoogleProvider(provider)){
     if(route.source!=="direct")throw new IntegrationError("google_native_connection_required",409);
     const body=args as Record<string,unknown>;
