@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `security` override tar to ^8.0.5 in isolated node-gyp bootstrap
 - `docs` regenerate CHANGELOG after #441 squash
 - `ui` restore four affordances lost in the Next.js to Svelte rewrite (#439)
 
