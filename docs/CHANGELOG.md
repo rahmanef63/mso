@@ -4,6 +4,16 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-03
+
+**Added**
+
+- `integrations` rebuild the connection console with brand marks, user scope, search and MCP pointers
+
+**Chores**
+
+- `ci` trigger checks
+
 ## 2026-12-02
 
 **Fixed**
@@ -1230,33 +1240,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Chores**
 
 - `workflows` finalize Jev flow optimizer release
-
-## 2026-09-23
-
-**Added**
-
-- `mcp` add personal access tokens and auto-session fallback
-
-**Fixed**
-
-- `security` pin Termux guest installer payload
-- `architecture` keep Dokploy adapter within ratchet
-- `dokploy` sync public Docker build args
-- `security` restore federation gate checks
-- `dns` support wildcard staging hosts
-- `termux` pin guest bootstrap and align platform contracts
-- `ci` keep PAT scope case parseable by strict Semgrep
-
-**Tests**
-
-- `channels` avoid secret-like Discord fixture
-- `termux` avoid check then read race in launcher fixture
-
-**Docs**
-
-- `mcp` record restored PAT quality gates
-- `termux` record PRoot isolation and verification
-
-**Other**
-
-- `channels` allowlist synthetic Discord fixtures
