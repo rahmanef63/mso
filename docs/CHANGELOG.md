@@ -8,12 +8,17 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `security` override tar to ^8.0.5 in isolated node-gyp bootstrap
+- `security` override tar to ^8.0.5 in isolated node-gyp bootstrap (#445)
 - `docs` regenerate CHANGELOG after #441 squash
 - `ui` restore four affordances lost in the Next.js to Svelte rewrite (#439)
 
+**Faster**
+
+- `ci` parallelize Verify into 3 jobs and path-gate native-host PRs
+
 **Docs**
 
+- `perf` complete speed lanes 03-06 test and CI timing audits
 - `ux` parity gate, gap inventory and performance measurements from six verification lanes (#441)
 
 ## 2026-12-01
