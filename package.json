@@ -54,6 +54,8 @@
     "audit:strict": "node scripts/audit.mjs --strict",
     "audit:native": "node scripts/audit-native-tool.mjs",
     "test:features": "node scripts/test-features.mjs",
+    "test:fast": "node scripts/test-fast.mjs",
+    "test:fast:list": "node scripts/test-fast.mjs --list",
     "screenshot:cli": "node scripts/capture-cli.mjs",
     "check:instance-literals": "bun scripts/check-instance-literals.mjs",
     "e2e:release": "bun run svelte:e2e",

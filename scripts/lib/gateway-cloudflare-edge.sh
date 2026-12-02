@@ -55,17 +55,18 @@ gateway_quick_edge_health_ok() {
 }
 
 gateway_probe_public() {
-  local seconds="${MSO_GATEWAY_PUBLIC_READY_SECONDS:-60}" i
+  local seconds="${MSO_GATEWAY_PUBLIC_READY_SECONDS:-60}" min_seconds=10 poll=1 i
   [ "${MSO_GATEWAY_SKIP_PUBLIC_PROBE:-0}" = 1 ] && return 0
-  [[ "$seconds" =~ ^[0-9]+$ ]] && [ "$seconds" -ge 10 ] && [ "$seconds" -le 120 ] \
-    || gateway_fail "MSO_GATEWAY_PUBLIC_READY_SECONDS must be an integer from 10 to 120"
+  if [ "${NODE_ENV:-}" = test ]; then min_seconds=1; poll=0.05; fi
+  [[ "$seconds" =~ ^[0-9]+$ ]] && [ "$seconds" -ge "$min_seconds" ] && [ "$seconds" -le 120 ] \
+    || gateway_fail "MSO_GATEWAY_PUBLIC_READY_SECONDS must be an integer from $min_seconds to 120"
   # A newly allocated Quick Tunnel hostname can exist before the edge route has
   # propagated. Do not weaken the MSO health/instance check; give the provider a
   # bounded readiness window instead. Named tunnels usually pass on the first poll.
   for i in $(seq 1 "$seconds"); do
     gateway_health_url_matches_identity "$GATEWAY_PUBLIC_URL" "$LOCAL_HEALTH_IDENTITY" && return 0
     gateway_quick_edge_health_ok && return 0
-    sleep 1
+    sleep "$poll"
   done
   return 1
 }

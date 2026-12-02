@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import YAML from "yaml";
 import { GATEWAY, fixture, readState, runGateway } from "./mso-gateway-test-fixture";
 
@@ -9,21 +9,23 @@ const TUNNEL = "11111111-2222-4333-8444-555555555555";
 const HOST = "9router.mso.example.test";
 const TEMPLATE = "{id}.mso.example.test";
 
-function namedFixture(template = TEMPLATE) {
-  const f = fixture(), config = path.join(f.dir, "cloudflared.yml"), credentials = path.join(f.dir, "credentials.json");
+function namedFixture(template = TEMPLATE, manualCleanup = false) {
+  const f = fixture({ manualCleanup }), config = path.join(f.dir, "cloudflared.yml"), credentials = path.join(f.dir, "credentials.json");
   fs.writeFileSync(credentials, "fixture-not-a-credential", { mode: 0o600 });
   fs.writeFileSync(config, `# Preserve operator settings\ntunnel: ${TUNNEL}\ncredentials-file: ${credentials}\nloglevel: info\ningress:\n  - hostname: mso.example.test\n    service: http://127.0.0.1:4005\n  - service: http_status:404\n`, { mode: 0o600 });
   fs.appendFileSync(f.envFile, `OS_PUBLIC_ORIGIN=https://mso.example.test\n${template ? `NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE=${template}\n` : ""}`);
-  fs.writeFileSync(f.cloudflared, `#!/usr/bin/env node
-const fs = require('fs'), home = process.env.HOME;
-if (process.argv.includes('--version')) { console.log('cloudflared fixture'); process.exit(0); }
-if (fs.existsSync(home + '/deny-connector')) process.exit(17);
-if (process.env.OS_SESSION_SECRET) fs.writeFileSync(home + '/cloudflared-secret-env', 'leaked');
-fs.appendFileSync(home + '/gateway-fake-starts', 'start\\n');
-const connected = !fs.existsSync(home + '/never-connected');
-if (connected) console.error('Registered tunnel connection');
-process.on('SIGTERM', () => process.exit(0));
-setInterval(() => { if (connected) console.error('Registered tunnel connection'); }, 1000);
+  fs.writeFileSync(f.cloudflared, `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "--version" ]; then echo "cloudflared fixture"; exit 0; fi
+done
+if [ -f "$HOME/deny-connector" ]; then exit 17; fi
+if [ -n "\${OS_SESSION_SECRET:-}" ]; then printf '%s' 'leaked' > "$HOME/cloudflared-secret-env"; fi
+printf 'start\\n' >> "$HOME/gateway-fake-starts"
+if [ ! -f "$HOME/never-connected" ]; then printf 'Registered tunnel connection\\n' >&2; fi
+trap 'kill $p 2>/dev/null; exit 0' TERM INT
+sleep 600 &
+p=$!
+wait $p
 `, { mode: 0o700 });
   const env = { ...f.baseEnv, NODE_ENV: "test" as const, NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE: "", MSO_GATEWAY_EXPECT_PUBLIC_ORIGIN: "https://mso.example.test", MSO_GATEWAY_EXPECT_APP_HOST_TEMPLATE: TEMPLATE };
   runGateway(["start", "--config", config, "--tunnel", TUNNEL], env);
@@ -105,7 +107,7 @@ describe("MSO-owned named gateway app routes", () => {
     const f = namedFixture(), before = readState(f.state).snapshot.text;
     const previous = readState(f.state).value.tunnelIdentity;
     fs.writeFileSync(path.join(f.dir, "never-connected"), "1", { mode: 0o600 });
-    const result = route(f, "ensure", HOST, TUNNEL, { MSO_GATEWAY_PUBLIC_READY_SECONDS: "10" });
+    const result = route(f, "ensure", HOST, TUNNEL, { MSO_GATEWAY_PUBLIC_READY_SECONDS: "1" });
     expect(result.status, result.stderr).toBe(1);
     expect(result.stderr).toContain("did not register a tunnel connection");
     expect(readState(f.state).snapshot.text).toBe(before);
@@ -114,16 +116,22 @@ describe("MSO-owned named gateway app routes", () => {
     expect(fs.readFileSync(f.startFile, "utf8").trim().split("\n")).toHaveLength(2);
   }, 30_000);
 
-  it.each([
-    { label: "wrong origin", host: HOST, tunnel: TUNNEL, extra: { MSO_GATEWAY_EXPECT_PUBLIC_ORIGIN: "https://other.example.test" } },
-    { label: "unknown app", host: "other.mso.example.test", tunnel: TUNNEL, extra: {} },
-    { label: "wrong tunnel", host: HOST, tunnel: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", extra: {} },
-  ])("rejects $label without changing the named config", ({ host, tunnel, extra }) => {
-    const f = namedFixture(), before = fs.readFileSync(f.config, "utf8");
-    const result = route(f, "ensure", host, tunnel, extra);
-    expect(result.status).toBe(1);
-    expect(fs.readFileSync(f.config, "utf8")).toBe(before);
-  }, 20_000);
+  describe("non-mutating route rejections", () => {
+    let shared: ReturnType<typeof namedFixture>;
+    beforeAll(() => { shared = namedFixture(TEMPLATE, true); }, 20_000);
+    afterAll(() => { shared?.cleanup(); });
+
+    it.each([
+      { label: "wrong origin", host: HOST, tunnel: TUNNEL, extra: { MSO_GATEWAY_EXPECT_PUBLIC_ORIGIN: "https://other.example.test" } },
+      { label: "unknown app", host: "other.mso.example.test", tunnel: TUNNEL, extra: {} },
+      { label: "wrong tunnel", host: HOST, tunnel: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", extra: {} },
+    ])("rejects $label without changing the named config", ({ host, tunnel, extra }) => {
+      const before = fs.readFileSync(shared.config, "utf8");
+      const result = route(shared, "ensure", host, tunnel, extra);
+      expect(result.status).toBe(1);
+      expect(fs.readFileSync(shared.config, "utf8")).toBe(before);
+    }, 20_000);
+  });
 
   it("does not adopt an externally managed gateway", () => {
     const f = fixture();

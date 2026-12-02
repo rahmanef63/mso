@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import Anthropic from "@anthropic-ai/sdk";
 import { requireSession } from "@/lib/auth/require-session";
 import { resolveModelRef, hostCredentialStore, selectedCustomConn, readOAuthBundle, writeOAuthBundle } from "@/lib/config/store";
 import { resolveModel } from "@/lib/models";
@@ -64,6 +63,7 @@ export async function handlePostTest(): Promise<Response> {
   try {
     const signal = AbortSignal.timeout(30_000);
     if (resolved.protocol === "anthropic") {
+      const { default: Anthropic } = await import("@anthropic-ai/sdk");
       const a = new Anthropic({
         apiKey: resolved.apiKey, baseURL: resolved.baseUrl,
         fetch: boundedProviderFetch(customProvider ? safeProviderFetch : fetch),

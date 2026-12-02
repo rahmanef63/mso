@@ -8,17 +8,28 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `security` escape all regex metacharacters in test-fast.mjs
 - `security` override tar to ^8.0.5 in isolated node-gyp bootstrap (#445)
 - `docs` regenerate CHANGELOG after #441 squash
 - `ui` restore four affordances lost in the Next.js to Svelte rewrite (#439)
 
 **Faster**
 
+- `test` load @anthropic-ai/sdk lazily to cut per-file worker cost
+- `test` optimize top-5 slowest gateway and update Vitest suites
 - `ci` parallelize Verify into 3 jobs and record speed lanes 03-06 (#443)
+
+**Changed**
+
+- `test` extract mso-update test fixture to stay under max-lines
+
+**Tests**
+
+- add opt-in pure-file fast lane with isolate=false
 
 **Docs**
 
-- `prd` measure the five rejected claims instead of restating them
+- `prd` measure the five rejected claims instead of restating them (#442)
 - `ux` parity gate, gap inventory and performance measurements from six verification lanes (#441)
 
 ## 2026-12-01

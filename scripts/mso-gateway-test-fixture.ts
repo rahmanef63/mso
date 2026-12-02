@@ -39,9 +39,10 @@ function cleanupGatewayFixture(dir: string) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-export function fixture() {
+export function fixture(options: { manualCleanup?: boolean } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mso-gateway-"));
-  onTestFinished(() => cleanupGatewayFixture(dir));
+  const cleanup = () => cleanupGatewayFixture(dir);
+  if (!options.manualCleanup) onTestFinished(cleanup);
   const bin = path.join(dir, "bin"), state = path.join(dir, "state"), envFile = path.join(dir, ".env.local");
   const startFile = path.join(dir, "gateway-fake-starts");
   fs.mkdirSync(bin, { mode: 0o700 });
@@ -57,15 +58,24 @@ export function fixture() {
   const cloudflared = path.join(bin, "cloudflared");
   fs.writeFileSync(
     cloudflared,
-    `#!/usr/bin/env node
-if (process.argv.includes('--version')) { console.log('cloudflared version fixture'); process.exit(0); }
-if (process.env.OS_SESSION_SECRET || process.env.OS_LOGIN_PASSWORD) require('fs').writeFileSync(process.env.HOME + '/cloudflared-secret-env', 'leaked');
-if (process.argv.includes('--url')) {
-  require('fs').appendFileSync(process.env.HOME + '/gateway-fake-starts', 'start\\n');
-  console.error('INF https://mso-gateway-fixture.trycloudflare.com');
-}
-process.on('SIGTERM', () => process.exit(0));
-setInterval(() => {}, 1000);
+    `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "--version" ]; then echo "cloudflared version fixture"; exit 0; fi
+done
+if [ -n "\${OS_SESSION_SECRET:-}" ] || [ -n "\${OS_LOGIN_PASSWORD:-}" ]; then
+  printf '%s' 'leaked' > "$HOME/cloudflared-secret-env"
+fi
+for arg in "$@"; do
+  if [ "$arg" = "--url" ]; then
+    printf 'start\\n' >> "$HOME/gateway-fake-starts"
+    printf 'INF https://mso-gateway-fixture.trycloudflare.com\\n' >&2
+    break
+  fi
+done
+trap 'kill $p 2>/dev/null; exit 0' TERM INT
+sleep 600 &
+p=$!
+wait $p
 `,
     { mode: 0o700 },
   );
@@ -87,7 +97,7 @@ setInterval(() => {}, 1000);
     MSO_GATEWAY_PROC_NET_TCP: procTcp,
     MSO_GATEWAY_PROC_NET_TCP6: procTcp6,
   };
-  return { dir, bin, state, envFile, curl, cloudflared, startFile, baseEnv };
+  return { dir, bin, state, envFile, curl, cloudflared, startFile, baseEnv, cleanup };
 }
 
 export function runGateway(args: string[], env: NodeJS.ProcessEnv) {

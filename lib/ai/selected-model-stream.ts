@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import {
   DEFAULT_PROVIDER,
   hostCredentialStore,
@@ -165,6 +165,7 @@ export async function streamPreparedSelectedModel(opts: {
     return;
   }
 
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const anthropic = new Anthropic({
     apiKey: prepared.resolved.apiKey,
     baseURL: prepared.resolved.baseUrl,

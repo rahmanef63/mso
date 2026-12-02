@@ -1,8 +1,11 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { GATEWAY, ROOT, VERSION, fixture, runGateway as run } from "./mso-gateway-test-fixture";
+
+const execFileAsync = promisify(execFile);
 
 
 async function waitForFile(file: string, timeoutMs = 2_000) {
@@ -15,7 +18,7 @@ async function waitForFile(file: string, timeoutMs = 2_000) {
 }
 
 describe("mso gateway scope and public identity boundaries", () => {
-  it("isolates default gateway state by checkout and selected loopback origin", () => {
+  it("isolates default gateway state by checkout and selected loopback origin", async () => {
     const f = fixture();
     const base: NodeJS.ProcessEnv = { ...f.baseEnv }; delete base.MSO_GATEWAY_STATE_DIR;
     const env4005 = { ...base, MSO_GATEWAY_LOCAL_URL: "http://127.0.0.1:4005" };
@@ -28,8 +31,11 @@ describe("mso gateway scope and public identity boundaries", () => {
     fs.copyFileSync(path.join(ROOT, "package.json"), path.join(clone, "package.json"));
     const envClone = { ...env4005, MSO_GATEWAY_ROOT: clone, MSO_GATEWAY_ARTIFACT_LOCK: path.join(ROOT, "security/gateway-artifacts.env") };
     try {
-      run(["start"], env4005); run(["start"], env4555);
-      execFileSync(path.join(clone, "scripts/mso-gateway"), ["start"], { encoding: "utf8", env: envClone });
+      await Promise.all([
+        execFileAsync(GATEWAY, ["start"], { encoding: "utf8", env: env4005 }),
+        execFileAsync(GATEWAY, ["start"], { encoding: "utf8", env: env4555 }),
+        execFileAsync(path.join(clone, "scripts/mso-gateway"), ["start"], { encoding: "utf8", env: envClone }),
+      ]);
       const stateBase = path.join(f.dir, ".mso/private/gateway");
       const states = fs.readdirSync(stateBase, { withFileTypes: true }).filter((e) => e.isDirectory())
         .map((e) => path.join(stateBase, e.name, "state.json")).filter(fs.existsSync);
@@ -39,9 +45,11 @@ describe("mso gateway scope and public identity boundaries", () => {
       expect(new Set(scopes.map((v) => v.localUrl))).toEqual(new Set(["http://127.0.0.1:4005", "http://127.0.0.1:4555"]));
       expect(new Set(scopes.map((v) => v.root)).size).toBe(2);
     } finally {
-      try { run(["stop"], env4005); } catch {}
-      try { run(["stop"], env4555); } catch {}
-      try { execFileSync(path.join(clone, "scripts/mso-gateway"), ["stop"], { env: envClone }); } catch {}
+      await Promise.allSettled([
+        execFileAsync(GATEWAY, ["stop"], { env: env4005 }),
+        execFileAsync(GATEWAY, ["stop"], { env: env4555 }),
+        execFileAsync(path.join(clone, "scripts/mso-gateway"), ["stop"], { env: envClone }),
+      ]);
     }
   }, 20_000);
 
@@ -58,7 +66,7 @@ esac
     const config = path.join(f.dir, "identity-tunnel.yml");
     fs.writeFileSync(config, `tunnel: fixture\ncredentials-file: ${credentials}\ningress:\n  - hostname: mso.example.test\n    service: http://127.0.0.1:4005\n  - service: http_status:404\n`, { mode: 0o600 });
     const out = spawnSync(GATEWAY, ["start", "--config", config, "--tunnel", "fixture"], { encoding: "utf8",
-      env: { ...f.baseEnv, OS_PUBLIC_ORIGIN: "https://mso.example.test", MSO_GATEWAY_SKIP_PUBLIC_PROBE: "0", MSO_GATEWAY_PUBLIC_READY_SECONDS: "10" } });
+      env: { ...f.baseEnv, OS_PUBLIC_ORIGIN: "https://mso.example.test", MSO_GATEWAY_SKIP_PUBLIC_PROBE: "0", MSO_GATEWAY_PUBLIC_READY_SECONDS: "1" } });
     expect(out.status).not.toBe(0);
     expect(out.stderr).toContain("public endpoint did not return the MSO health contract");
     expect(fs.existsSync(path.join(f.state, "state.json"))).toBe(false);
