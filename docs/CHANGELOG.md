@@ -8,11 +8,11 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `integrations` rebuild the connection console with brand marks, user scope, search and MCP pointers
+- `integrations` connection console with brand marks, user scope, search and MCP pointers (#446)
 
-**Chores**
+**Fixed**
 
-- `ci` trigger checks
+- `docs` regenerate CHANGELOG after #446 squash
 
 ## 2026-12-02
 
