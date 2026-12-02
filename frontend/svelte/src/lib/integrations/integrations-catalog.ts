@@ -29,10 +29,15 @@ export function categoryOf(providerId: string): IntegrationCategoryId {
   return CATEGORY_BY_PROVIDER[canonicalProviderId(providerId)] ?? "other";
 }
 
+/** Every provider id the console knows how to categorise. */
+export function knownCategoryProviderIds(): string[] {
+  return Object.keys(CATEGORY_BY_PROVIDER);
+}
+
 export type IntegrationProviderCard = {
   id: string; title: string; description: string; category: IntegrationCategoryId;
   connected: number; total: number; healthy: boolean; methods: number;
-  sources: string[]; missing: string[];
+  sources: string[]; missing: string[]; users: string[];
 };
 
 const HEALTHY_STATES = new Set(["verified", "ACTIVE"]);
@@ -54,6 +59,7 @@ export function buildProviderCards(
       methods: provider.sources.reduce((count, source) => count + source.methods.length, 0),
       sources: provider.sources.map((source) => source.label),
       missing: [...new Set(rows.flatMap((row) => row.missing))].slice(0, 6),
+      users: [...new Set(rows.map((row) => row.user))].sort((a, b) => a.localeCompare(b)),
     };
   }).sort((a, b) => Number(b.connected > 0) - Number(a.connected > 0) || a.title.localeCompare(b.title));
 }
@@ -65,7 +71,7 @@ export function filterProviderCards(
   return cards.filter((card) => {
     if (category !== "all" && card.category !== category) return false;
     if (!q) return true;
-    const haystack = `${card.id} ${card.title} ${card.description} ${card.connected ? "connected" : "disconnected"} ${card.sources.join(" ")} ${card.missing.join(" ")}`;
+    const haystack = `${card.id} ${card.title} ${card.description} ${card.connected ? "connected" : "disconnected"} ${card.sources.join(" ")} ${card.missing.join(" ")} ${card.users.join(" ")}`;
     return haystack.toLowerCase().includes(q);
   });
 }
