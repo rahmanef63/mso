@@ -2,7 +2,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const SCRIPT = path.join(process.cwd(), "scripts/mso-update");
 const PRIVATE = path.join(process.cwd(), "scripts/lib/private-state.sh");
@@ -12,20 +12,22 @@ const UPDATE_GATEWAYS = path.join(process.cwd(), "scripts/lib/update-gateway-run
 const SERVICE_UPDATE = path.join(process.cwd(), "scripts/mso-service-update");
 const roots: string[] = [];
 function git(cwd: string, ...args: string[]) { return execFileSync("git", args, { cwd, encoding: "utf8" }).trim(); }
-function fixture(options: { failInstallOnce?: boolean; activeService?: "same" | "other"; installDelayMs?: number; serviceBuild?: "old" | "newer" } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mso-update-")); roots.push(root);
-  const repo = path.join(root, "repo"), remote = path.join(root, "remote.git"), bin = path.join(root, "bin"), capture = path.join(root, "capture");
-  fs.mkdirSync(path.join(repo, "scripts/lib"), { recursive: true }); fs.mkdirSync(path.join(repo, "bin")); fs.mkdirSync(bin);
+let template: { root: string; repo: string; remote: string; old: string; newer: string } | null = null;
+function ensureTemplate() {
+  if (template) return template;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mso-update-tpl-"));
+  const repo = path.join(root, "repo"), remote = path.join(root, "remote.git");
+  fs.mkdirSync(path.join(repo, "scripts/lib"), { recursive: true }); fs.mkdirSync(path.join(repo, "bin"));
   fs.copyFileSync(PRIVATE, path.join(repo, "scripts/lib/private-state.sh"));
   fs.copyFileSync(UPDATE_STATE, path.join(repo, "scripts/lib/update-state.sh"));
   fs.copyFileSync(RUNTIME_EXCLUSION, path.join(repo, "scripts/lib/runtime-exclusion.sh"));
   fs.copyFileSync(UPDATE_GATEWAYS, path.join(repo, "scripts/lib/update-gateway-runtimes.sh"));
   for (const name of ["update-git-authority.sh", "update-remote-authority.sh"]) fs.copyFileSync(path.join(process.cwd(), "scripts/lib", name), path.join(repo, "scripts/lib", name));
   fs.copyFileSync(SERVICE_UPDATE, path.join(repo, "scripts/mso-service-update")); fs.chmodSync(path.join(repo, "scripts/mso-service-update"), 0o755);
-  fs.writeFileSync(path.join(repo, "scripts/self-update.sh"), `#!/bin/sh\nprintf 'self-update %s\\n' "$*" >> "${capture}"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(repo, "scripts/self-update.sh"), "#!/bin/sh\nprintf 'self-update %s\\n' \"$*\" >> \"$MSO_TEST_CAPTURE\"\n", { mode: 0o755 });
   fs.writeFileSync(path.join(repo, "scripts/verify-build.sh"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   fs.writeFileSync(path.join(repo, "scripts/mso-gateway"), `#!/bin/sh
-printf 'gateway %s %s\\n' "$*" "\${MSO_GATEWAY_LOCAL_URL:-}" >> "${capture}"
+printf 'gateway %s %s\\n' "$*" "\${MSO_GATEWAY_LOCAL_URL:-}" >> "$MSO_TEST_CAPTURE"
 case "$1" in
   runtime-assert-update-safe)
     if [ "\${MSO_TEST_UNOWNED_RUNTIME:-0}" = 1 ]; then
@@ -53,6 +55,22 @@ esac
   git(repo, "add", "bin/mso");
   git(repo, "commit", "-q", "-m", "new cli"); const newer = git(repo, "rev-parse", "HEAD"); git(repo, "push", "-q", "origin", "main");
   git(repo, "reset", "--hard", "-q", old);
+  template = { root, repo, remote, old, newer };
+  return template;
+}
+beforeAll(() => { ensureTemplate(); });
+afterAll(() => { if (template) { fs.rmSync(template.root, { recursive: true, force: true }); template = null; } });
+function fixture(options: { failInstallOnce?: boolean; activeService?: "same" | "other"; installGate?: boolean; serviceBuild?: "old" | "newer" } = {}) {
+  const tpl = ensureTemplate();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mso-update-")); roots.push(root);
+  const repo = path.join(root, "repo"), remote = path.join(root, "remote.git"), bin = path.join(root, "bin"), capture = path.join(root, "capture");
+  const installGateFile = path.join(root, "install-gate");
+  fs.cpSync(tpl.repo, repo, { recursive: true });
+  fs.cpSync(tpl.remote, remote, { recursive: true });
+  fs.mkdirSync(bin);
+  git(repo, "remote", "set-url", "origin", remote);
+  const { old, newer } = tpl;
+  if (options.installGate) fs.writeFileSync(installGateFile, "hold\n");
   const serviceRoot = options.activeService === "same" ? repo : options.activeService === "other" ? path.join(root, "other-service") : "";
   if (serviceRoot && serviceRoot !== repo) fs.mkdirSync(serviceRoot, { recursive: true });
   fs.writeFileSync(path.join(bin, "systemctl"), `#!/bin/sh
@@ -68,7 +86,10 @@ exit 3
   const failOnce = path.join(root, "fail-install-once");
   fs.writeFileSync(path.join(bin, "bun"), `#!/bin/sh
 printf 'bun %s\\n' "$*" >> "${capture}"
-if [ "${options.installDelayMs ?? 0}" -gt 0 ] && [ "$1" = install ]; then sleep ${Math.max(0, (options.installDelayMs ?? 0) / 1000)}; fi
+if [ "${options.installGate ? "1" : "0"}" = 1 ] && [ "$1" = install ]; then
+  i=0
+  while [ -f "${installGateFile}" ] && [ "$i" -lt 300 ]; do sleep 0.02; i=$((i+1)); done
+fi
 if [ "${options.failInstallOnce ? "1" : "0"}" = 1 ] && [ "$1" = install ] && [ ! -f "${failOnce}" ]; then touch "${failOnce}"; exit 23; fi
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, "node"), `#!/bin/sh\nprintf 'node %s\\n' "$*" >> "${capture}"\n`, { mode: 0o755 });
@@ -78,9 +99,10 @@ if [ "${options.failInstallOnce ? "1" : "0"}" = 1 ] && [ "$1" = install ] && [ !
   fs.chmodSync(path.join(home, ".mso/private"), 0o700); fs.chmodSync(path.join(home, ".mso/private/gateway"), 0o700);
   fs.writeFileSync(path.join(gatewayScope, "state.json"), JSON.stringify({ root: fs.realpathSync(repo), localUrl: "http://127.0.0.1:4555", runtimeOwned: true, envFile: { path: "/dev/null", dev: null, ino: null } }) + "\n", { mode: 0o600 });
   const env = { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, MSO_UPDATE_ROOT: repo,
+    MSO_TEST_CAPTURE: capture,
     MSO_UPDATE_NOTICE_DIR: path.join(root, "notice"), MSO_UPDATE_STATE_DIR: path.join(root, "update-state"),
     MSO_RUNTIME_EXCLUSION_DIR: path.join(root, "runtime-exclusion"), MSO_UPDATE_LOCAL_URL: "http://127.0.0.1:4555" };
-  return { root, repo, remote, old, newer, capture, env, home };
+  return { root, repo, remote, old, newer, capture, env, home, releaseInstall: () => fs.rmSync(installGateFile, { force: true }) };
 }
 function receipts(base: string) {
   if (!fs.existsSync(base)) return [] as Array<{ path: string; root: string; sha: string }>;
@@ -189,13 +211,15 @@ describe("mso update without a running web API", () => {
   });
 
   it("serializes the complete offline update so a concurrent caller cannot rebuild under a restored runtime", async () => {
-    const f = fixture({ installDelayMs: 700 });
+    const f = fixture({ installGate: true });
     const first = runAsync(f.env);
     for (let i = 0; i < 100; i++) {
       if (fs.existsSync(f.capture) && fs.readFileSync(f.capture, "utf8").includes("bun install")) break;
       await new Promise((r) => setTimeout(r, 20));
     }
     const second = runAsync(f.env);
+    await new Promise((r) => setTimeout(r, 100));
+    f.releaseInstall();
     const [a, b] = await Promise.all([first, second]);
     expect(a.code).toBe(0); expect(b.code).toBe(0);
     const calls = fs.readFileSync(f.capture, "utf8");
@@ -207,7 +231,7 @@ describe("mso update without a running web API", () => {
   });
 
   it("holds the checkout-wide runtime exclusion exclusively through the mutable build phase", async () => {
-    const f = fixture({ installDelayMs: 900 });
+    const f = fixture({ installGate: true });
     const exclusionBase = path.join(f.root, "runtime-exclusion");
     const env = { ...f.env, MSO_RUNTIME_EXCLUSION_DIR: exclusionBase };
     const update = runAsync(env);
@@ -220,6 +244,7 @@ describe("mso update without a running web API", () => {
     expect(fs.existsSync(lock)).toBe(true);
     const during = spawnSync("flock", ["-s", "-n", lock, "-c", "true"], { encoding: "utf8" });
     expect(during.status).not.toBe(0);
+    f.releaseInstall();
     const result = await update; expect(result.code).toBe(0);
     const after = spawnSync("flock", ["-s", "-n", lock, "-c", "true"], { encoding: "utf8" });
     expect(after.status).toBe(0);

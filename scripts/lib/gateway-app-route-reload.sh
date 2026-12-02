@@ -73,14 +73,15 @@ gateway_app_route_recover_pending() {
 }
 
 gateway_app_route_wait_connected() {
-  local seconds="${MSO_GATEWAY_PUBLIC_READY_SECONDS:-30}" deadline
-  [[ "$seconds" =~ ^[0-9]+$ ]] && [ "$seconds" -ge 10 ] && [ "$seconds" -le 120 ] \
-    || gateway_fail "MSO_GATEWAY_PUBLIC_READY_SECONDS must be an integer from 10 to 120"
+  local seconds="${MSO_GATEWAY_PUBLIC_READY_SECONDS:-30}" min_seconds=10 poll=0.2 deadline
+  if [ "${NODE_ENV:-}" = test ]; then min_seconds=1; poll=0.05; fi
+  [[ "$seconds" =~ ^[0-9]+$ ]] && [ "$seconds" -ge "$min_seconds" ] && [ "$seconds" -le 120 ] \
+    || gateway_fail "MSO_GATEWAY_PUBLIC_READY_SECONDS must be an integer from $min_seconds to 120"
   deadline=$((SECONDS+seconds))
   while [ "$SECONDS" -lt "$deadline" ]; do
     gateway_identity_matches "$TUNNEL_IDENTITY" || return 1
     grep -q 'Registered tunnel connection' "$PROVIDER_LOG" && return 0
-    sleep 0.2
+    sleep "$poll"
   done
   return 1
 }

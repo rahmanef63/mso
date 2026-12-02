@@ -46,7 +46,7 @@ case "$args" in
   *) printf '%s\\n' '{"status":"ok","buildId":"fixture","runtimeInstanceId":"fixture","version":"${VERSION}"}' ;;
 esac
 `, { mode: 0o700 });
-    const env = { ...f.baseEnv, MSO_GATEWAY_SKIP_PUBLIC_PROBE: "0", MSO_GATEWAY_PUBLIC_READY_SECONDS: "10" };
+    const env = { ...f.baseEnv, MSO_GATEWAY_SKIP_PUBLIC_PROBE: "0", MSO_GATEWAY_PUBLIC_READY_SECONDS: "2" };
     const started = run(["start"], env);
     expect(started).toContain("gateway started");
     const state = readState(f.state);
