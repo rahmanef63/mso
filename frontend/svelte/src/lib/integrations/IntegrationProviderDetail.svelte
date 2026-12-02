@@ -6,7 +6,9 @@
     createIntegrationConnection, openIntegrationSetup,
     type IntegrationSetupGrant,
   } from "./integrations-setup-api.ts";
+  import { credentialPointer, setupPointer } from "./integrations-mcp.ts";
   import IntegrationSetupForm from "./IntegrationSetupForm.svelte";
+  import ProviderLogo from "./ProviderLogo.svelte";
 
   let {
     provider,
@@ -29,6 +31,7 @@
   let grant = $state<IntegrationSetupGrant | null>(null);
   let busy = $state(false);
   let error = $state("");
+  let copied = $state("");
 
   let methods = $derived(provider.sources.flatMap((source) => source.methods.map((method) => ({ ...method, source: source.id }))));
   let selected = $derived(methods.find((method) => method.id === methodId) ?? methods[0] ?? null);
@@ -42,6 +45,15 @@
   }
 
   $effect(() => () => resetDraft());
+
+  async function copy(text: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = key;
+    } catch {
+      copied = `${key}:select`;
+    }
+  }
 
   async function createAndConfigure() {
     if (busy || !selected) return;
@@ -91,8 +103,14 @@
 </script>
 
 <section class="detail" aria-labelledby="provider-detail-title">
-  <header class="feature-header">
-    <h3 id="provider-detail-title">{provider.title}</h3>
+  <header class="feature-header detail-header">
+    <div class="detail-title">
+      <ProviderLogo providerId={provider.id} label={provider.title} size="lg" />
+      <div class="detail-title-text">
+        <h3 id="provider-detail-title">{provider.title}</h3>
+        <code class="detail-title-code">{canonicalProviderId(provider.id)}</code>
+      </div>
+    </div>
     <button type="button" onclick={onClose}>Close</button>
   </header>
   <p class="detail-desc">{provider.description}</p>
@@ -119,6 +137,8 @@
     {:else}
       <ul class="detail-list">
         {#each connections as row (`${row.user}:${row.id}`)}
+          {@const read = credentialPointer(row)}
+          {@const setup = setupPointer(row)}
           <li class="detail-row">
             <div class="detail-info">
               <div class="detail-heading">
@@ -129,6 +149,26 @@
               </div>
               <p class="detail-meta">{row.user} · {row.source} · {row.authMethod}</p>
               {#if row.missing.length > 0}<p class="detail-warn">Missing: {row.missing.join(", ")}</p>{/if}
+
+              <details class="detail-mcp">
+                <summary>MCP credential route</summary>
+                <div class="mcp-line">
+                  <span class="mcp-label">Read</span>
+                  <code class="mcp-call">{read.call}</code>
+                  <button type="button" onclick={() => void copy(read.call, `${row.user}:${row.id}:read`)}>
+                    {copied === `${row.user}:${row.id}:read` ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <p class="mcp-note">{read.note}</p>
+                <div class="mcp-line">
+                  <span class="mcp-label">Setup</span>
+                  <code class="mcp-call">{setup.call}</code>
+                  <button type="button" onclick={() => void copy(setup.call, `${row.user}:${row.id}:setup`)}>
+                    {copied === `${row.user}:${row.id}:setup` ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <p class="mcp-note">{setup.note}</p>
+              </details>
             </div>
             {#if row.source === "direct"}
               <button type="button" disabled={busy} onclick={() => void rotate(row)}>
@@ -186,7 +226,12 @@
 </section>
 
 <style>
-  .detail { border: 1px solid var(--accent); border-radius: 0.5rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.5rem; }
+  .detail { border: 1px solid var(--accent); border-radius: 0.75rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.5rem; }
+  .detail-header { align-items: flex-start; }
+  .detail-title { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+  .detail-title-text { display: grid; gap: 0.0625rem; min-width: 0; }
+  .detail-title-text h3 { margin: 0; }
+  .detail-title-code { font-size: 0.6875rem; color: var(--muted); }
   .detail-desc { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .detail-note { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .detail-sub { margin: 0.5rem 0 0; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
@@ -204,8 +249,20 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+
+  .detail-mcp { border-top: 1px dashed var(--border); padding-top: 0.375rem; margin-top: 0.125rem; }
+  .detail-mcp summary { cursor: pointer; font-size: 0.75rem; color: var(--accent); }
+  .mcp-line { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; margin-top: 0.375rem; }
+  .mcp-label { font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); flex: 0 0 auto; }
+  .mcp-call {
+    flex: 1 1 12rem; min-width: 0; font-size: 0.6875rem; color: var(--fg);
+    background: color-mix(in srgb, var(--fg) 6%, transparent); border-radius: 0.25rem;
+    padding: 0.1875rem 0.375rem; overflow-wrap: anywhere; user-select: all;
+  }
+  .mcp-note { margin: 0.1875rem 0 0; font-size: 0.6875rem; color: var(--muted); }
   @media (max-width: 420px) {
     .detail { padding: 0.625rem; }
     .actions button { flex: 1 1 100%; }
+    .mcp-line button { flex: 1 1 auto; }
   }
 </style>
