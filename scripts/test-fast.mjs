@@ -54,7 +54,7 @@ const SUFFIXES = [
 const CONTAINER_MUTATORS =
   "push|pop|shift|unshift|splice|sort|reverse|set|add|delete|clear|fill|copyWithin";
 
-const escapeName = (name) => name.replace(/\$/g, "\\$");
+const escapeName = (name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const isComment = (line) => /^\s*(?:\/\/|\*|\/\*)/.test(line);
 
 function resolveLocal(spec, fromFile) {
