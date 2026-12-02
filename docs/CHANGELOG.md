@@ -14,11 +14,11 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Faster**
 
-- `ci` parallelize Verify into 3 jobs and path-gate native-host PRs
+- `ci` parallelize Verify into 3 jobs and record speed lanes 03-06 (#443)
 
 **Docs**
 
-- `perf` complete speed lanes 03-06 test and CI timing audits
+- `prd` measure the five rejected claims instead of restating them
 - `ux` parity gate, gap inventory and performance measurements from six verification lanes (#441)
 
 ## 2026-12-01
