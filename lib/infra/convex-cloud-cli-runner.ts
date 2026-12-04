@@ -92,8 +92,27 @@ export async function convexProjectContext(projectPath: unknown) {
   if (typeof process.getuid === "function" && stat.uid !== process.getuid())
     throw new IntegrationError("invalid_project_path");
 
-  const convexDir = path.join(project, "convex");
-  if (!(await fs.stat(convexDir).catch(() => null))?.isDirectory())
+  let functions = "convex";
+  const configPath = path.join(project, "convex.json");
+  const configStat = await fs.lstat(configPath).catch(() => null);
+  if (configStat) {
+    if (!configStat.isFile() || configStat.isSymbolicLink() || configStat.size > 64 * 1024)
+      throw new IntegrationError("invalid_convex_project_config", 409);
+    try {
+      const config = JSON.parse(await fs.readFile(configPath, "utf8"));
+      if (config.functions !== undefined) {
+        if (typeof config.functions !== "string" || !config.functions.trim() || path.isAbsolute(config.functions))
+          throw new Error("invalid functions");
+        functions = config.functions;
+      }
+    } catch {
+      throw new IntegrationError("invalid_convex_project_config", 409);
+    }
+  }
+  const convexDir = await fs.realpath(path.resolve(project, functions)).catch(() => null);
+  const relative = convexDir && path.relative(project, convexDir);
+  if (!convexDir || !relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative) ||
+      !(await fs.stat(convexDir).catch(() => null))?.isDirectory())
     throw new IntegrationError("convex_project_required", 409);
 
   const executable = path.join(project, "node_modules", ".bin", "convex");
