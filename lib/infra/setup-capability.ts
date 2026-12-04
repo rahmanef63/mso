@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
-import { getInfraProviderDefinition, isInfraProviderId, normalizeInfraValues } from "./catalog";
+import { canonicalProviderId, getInfraProviderDefinition, isInfraProviderId, normalizeInfraValues } from "./catalog";
 import { doctorInfraProvider } from "./clients";
 import { INFRA_STORE_PATH } from "./connection-storage";
 import { credentialSnapshot, saveConnectionValues } from "./connection-service";
@@ -62,7 +62,7 @@ async function schema(g: Grant) {
     user:g.user,connection:c.id,label:c.label,source:c.source,authMethod:c.authMethod,scope:c.scope,
     provider:g.provider,title:getInfraProviderDefinition(g.provider).title,method:g.method,
     ...(redirectUri?{redirectUri}:{}),expiresAt:g.expiresAt,store:"MSO named connection · owner-only permissions (0600)",
-    fields:method.fields.map(f=>({...f,stored:Boolean(c.values[f.key]), ...((g.provider==="convex"||g.provider==="convex-cloud") && g.method==="deployment" && f.key==="deploymentName" ? {required:false,description:"Derived from a standard deployment-scoped key. Enter the deployment name only for an older key or to confirm the target."}: {})})),guidance:method.guidance,
+    fields:method.fields.map(f=>({...f,stored:Boolean(c.values[f.key]), ...(canonicalProviderId(g.provider)==="convex" && g.method==="deployment" && f.key==="deploymentName" ? {required:false,description:"Derived from a standard deployment-scoped key. Enter the deployment name only for an older key or to confirm the target."}: {})})),guidance:method.guidance,
   };
 }
 export async function openIntegrationSetup(provider: string, principal: string, method?: string, selection:ConnectionSelector={}) {
@@ -109,7 +109,7 @@ export async function consumeIntegrationSetup(token: string, raw: unknown) {
     catch { throw new SetupError("invalid_credential_format", 400); }
     if (!Object.keys(updates).length) throw new SetupError("enter_at_least_one_value", 400);
     const stored = (await target(grant)).values;
-    if ((grant.provider==="convex"||grant.provider==="convex-cloud") && grant.method==="deployment") {
+    if (canonicalProviderId(grant.provider)==="convex" && grant.method==="deployment") {
       const key = updates.deployKey ?? stored.deployKey;
       const inferred = key && deploymentNameFromConvexKey(key);
       const expectedName = updates.deploymentName ?? stored.deploymentName;

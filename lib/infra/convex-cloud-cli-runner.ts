@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { promises as fs } from "node:fs";
+import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 import { childEnv } from "@/lib/host/child-env";
 import { resolveReadable } from "@/lib/host/paths";
@@ -94,12 +94,33 @@ export async function convexProjectContext(projectPath: unknown) {
 
   let functions = "convex";
   const configPath = path.join(project, "convex.json");
-  const configStat = await fs.lstat(configPath).catch(() => null);
-  if (configStat) {
-    if (!configStat.isFile() || configStat.isSymbolicLink() || configStat.size > 64 * 1024)
+  // Open once, reject symlinks and special files, and validate/read the same
+  // descriptor. A path-based lstat followed by readFile is vulnerable to swaps.
+  let configHandle;
+  try {
+    configHandle = await fs.open(configPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT")
       throw new IntegrationError("invalid_convex_project_config", 409);
+  }
+  if (configHandle) {
     try {
-      const config = JSON.parse(await fs.readFile(configPath, "utf8"));
+      const configStat = await configHandle.stat();
+      const limit = 64 * 1024;
+      if (!configStat.isFile() || configStat.size > limit ||
+          (typeof process.getuid === "function" && configStat.uid !== process.getuid()))
+        throw new Error("invalid config");
+      const buffer = Buffer.alloc(limit + 1);
+      let length = 0;
+      while (length < buffer.length) {
+        const { bytesRead } = await configHandle.read(buffer, length, buffer.length - length, length);
+        if (!bytesRead) break;
+        length += bytesRead;
+      }
+      if (length > limit) throw new Error("config too large");
+      const config = JSON.parse(buffer.subarray(0, length).toString("utf8"));
+      if (!config || typeof config !== "object" || Array.isArray(config))
+        throw new Error("invalid config");
       if (config.functions !== undefined) {
         if (typeof config.functions !== "string" || !config.functions.trim() || path.isAbsolute(config.functions))
           throw new Error("invalid functions");
@@ -107,6 +128,8 @@ export async function convexProjectContext(projectPath: unknown) {
       }
     } catch {
       throw new IntegrationError("invalid_convex_project_config", 409);
+    } finally {
+      await configHandle.close();
     }
   }
   const convexDir = await fs.realpath(path.resolve(project, functions)).catch(() => null);

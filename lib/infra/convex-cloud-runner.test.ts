@@ -241,3 +241,22 @@ it("deploys from a custom functions directory with a stored deployment key, neve
   await expect(call("happy-otter-123")).resolves.toMatchObject({deployed:true});
   expect(fetchImpl).toHaveBeenCalledTimes(1);
 });
+
+it("rejects symlinked or oversized Convex configuration and functions outside the project", async () => {
+  const { convexProjectContext } = await import("./convex-cloud-cli-runner");
+  const config = path.join(project,"convex.json");
+  const outside = path.join(root,"outside");
+  await fs.mkdir(outside);
+  const externalConfig = path.join(outside,"convex.json");
+  await fs.writeFile(externalConfig,JSON.stringify({functions:"convex"}));
+  await fs.symlink(externalConfig,config);
+  await expect(convexProjectContext(project)).rejects.toMatchObject({code:"invalid_convex_project_config"});
+  await fs.unlink(config);
+  await fs.writeFile(config," ".repeat(64*1024+1));
+  await expect(convexProjectContext(project)).rejects.toMatchObject({code:"invalid_convex_project_config"});
+  await fs.writeFile(config,JSON.stringify({functions:"../outside"}));
+  await expect(convexProjectContext(project)).rejects.toMatchObject({code:"convex_project_required"});
+  await fs.symlink(outside,path.join(project,"linked-functions"));
+  await fs.writeFile(config,JSON.stringify({functions:"linked-functions"}));
+  await expect(convexProjectContext(project)).rejects.toMatchObject({code:"convex_project_required"});
+});
