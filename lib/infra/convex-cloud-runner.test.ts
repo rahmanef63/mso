@@ -217,3 +217,27 @@ it("rejects non-zip snapshots before minting a write key", async () => {
   ).rejects.toMatchObject({ code: "convex_snapshot_zip_required" });
   expect(fetchImpl).not.toHaveBeenCalled();
 });
+
+it("deploys from a custom functions directory with a stored deployment key, never minting or deleting it", async () => {
+  const withSelection = await seeded();
+  const { integrationManage } = await import("./connection-manage");
+  const { setInfraProvider } = await import("./store");
+  await integrationManage({action:"connection.create",confirm:true,user:"alice",provider:"convex",connection:"direct-prod",source:"direct",authMethod:"deployment"});
+  await withSelection({user:"alice",connection:"direct-prod"},()=>setInfraProvider("convex",{deployKey:DEPLOY_KEY,deploymentName:"happy-otter-123"}));
+  await fs.rm(path.join(project,"convex"),{recursive:true});
+  await fs.mkdir(path.join(project,"src","convex"),{recursive:true});
+  await fs.writeFile(path.join(project,"convex.json"),JSON.stringify({functions:"src/convex/"}));
+  const fetchImpl = vi.fn(async () => json("https://happy-otter-123.convex.cloud"));
+  const runCli: import("./convex-cloud-cli-runner").RunConvexCli = vi.fn(async (_exe,args,options)=>{
+    expect(args).toEqual(["deploy","--yes"]);
+    expect(options.env.CONVEX_DEPLOY_KEY).toBe(DEPLOY_KEY);
+    return {code:0,stdout:"",stderr:"",durationMs:2};
+  });
+  const { deployConvexCloudProject } = await import("./convex-cloud-runner");
+  const call = (deploymentName: string) => withSelection({user:"alice",connection:"direct-prod"},()=>deployConvexCloudProject({deploymentName,projectPath:project},{fetchImpl,runCli}));
+  await expect(call("other-deployment")).rejects.toMatchObject({code:"convex_deploy_key_target_mismatch"});
+  expect(fetchImpl).not.toHaveBeenCalled();
+  expect(runCli).not.toHaveBeenCalled();
+  await expect(call("happy-otter-123")).resolves.toMatchObject({deployed:true});
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
