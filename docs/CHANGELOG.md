@@ -4,6 +4,22 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-05
+
+**Fixed**
+
+- `convex` eliminate config read race and canonicalize provider comparisons
+- `convex` extract deployment key target
+- `convex` convex-cloud-runner.test.ts
+- `convex` setup-capability.test.ts
+- `convex` convex-cloud-cli-runner.ts
+- `convex` convex-cloud-runner.ts
+- `convex` setup-capability.ts
+
+**Tests**
+
+- `convex` split deploy-key regression suite to honor max-lines
+
 ## 2026-12-03
 
 **Added**
@@ -1220,23 +1236,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `memory` preserve non-destructive backup worker checkpoint
 - `memory` preserve bounded discovery worker checkpoint
-
-## 2026-09-24
-
-**Added**
-
-- `memory-graph` add an owner knowledge graph
-- `integrations` add JEV variables and AI providers tab
-- `workflows` add Jev flow optimizer
-
-**Changed**
-
-- `workflows` remove optimizer type cycle
-
-**Docs**
-
-- `integrations` record release verification
-
-**Chores**
-
-- `workflows` finalize Jev flow optimizer release

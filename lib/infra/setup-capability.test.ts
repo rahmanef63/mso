@@ -87,3 +87,28 @@ describe("native integration setup capabilities", () => {
     expect(result.html).not.toContain(KEY); expect(result.html).not.toContain("si-coder");
   });
 });
+
+it("infers the Convex deployment name from a deployment key and validates before saving", async () => {
+  const api = await import("./setup-capability");
+  const { integrationManage } = await import("./connection-manage");
+  const { credentialSnapshot } = await import("./connection-service");
+  await integrationManage({action:"user.create",confirm:true,user:"convex-test"});
+  await integrationManage({action:"connection.create",confirm:true,user:"convex-test",provider:"convex",connection:"prod",authMethod:"deployment",source:"direct"});
+  const key = "prod:happy-otter-123|synthetic_deploy_key_1234567890";
+  const mock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/url_for_key")) return new Response(JSON.stringify("https://happy-otter-123.convex.cloud"));
+    if (url.endsWith("/deployment_info")) return new Response(JSON.stringify({kind:"cloud"}));
+    return new Response(null,{status:404});
+  });
+  vi.stubGlobal("fetch",mock);
+  const grant = await api.openIntegrationSetup("convex","test-owner","deployment",{user:"convex-test",connection:"prod"});
+  expect(grant.setup.fields.find(field=>field.key==="deploymentName")?.required).toBe(false);
+  await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key,deploymentName:"wrong-deployment"})).rejects.toMatchObject({code:"convex_deployment_key_target_mismatch"});
+  expect(mock).not.toHaveBeenCalled();
+  const result = await api.consumeIntegrationSetup(grant.token,{deployKey:key});
+  expect(result.verified).toBe(true);
+  expect(JSON.stringify(result)).not.toContain(key);
+  const stored = await credentialSnapshot("convex",{user:"convex-test",connection:"prod"});
+  expect(stored.connection.values.deploymentName).toBe("happy-otter-123");
+});
