@@ -6,19 +6,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-05
 
-**Fixed**
+**Other**
 
-- `convex` eliminate config read race and canonicalize provider comparisons
-- `convex` extract deployment key target
-- `convex` convex-cloud-runner.test.ts
-- `convex` setup-capability.test.ts
-- `convex` convex-cloud-cli-runner.ts
-- `convex` convex-cloud-runner.ts
-- `convex` setup-capability.ts
-
-**Tests**
-
-- `convex` split deploy-key regression suite to honor max-lines
+- Fix Convex deploy-key onboarding and deployment execution (#447)
 
 ## 2026-12-03
 
