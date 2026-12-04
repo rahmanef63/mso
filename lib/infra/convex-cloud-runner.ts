@@ -1,4 +1,6 @@
-import { convexDeploymentName, type FetchLike } from "./convex-cloud-core";
+import { convexDeploymentName, resolveConvexDeploymentOrigin, type FetchLike } from "./convex-cloud-core";
+import { readInfraProvider } from "./store";
+import { deploymentNameFromConvexKey } from "./convex-deployment-key";
 import {
   convexCliEnv,
   convexProjectContext,
@@ -26,16 +28,15 @@ export async function deployConvexCloudProject(
   deps: RunnerDeps = {},
 ) {
   const deployment = convexDeploymentName(input.deploymentName);
-  const token = await convexCloudManagementToken();
+  const values = await readInfraProvider("convex-cloud");
+  const directKey = values.deployKey;
+  if (directKey && (values.deploymentName !== deployment || (deploymentNameFromConvexKey(directKey) && deploymentNameFromConvexKey(directKey) !== deployment)))
+    throw new IntegrationError("convex_deploy_key_target_mismatch", 409);
   const { project, executable } = await convexProjectContext(input.projectPath);
   const fetchImpl = deps.fetchImpl ?? fetch;
   const execute = deps.runCli ?? runConvexCli;
 
-  return withConvexEphemeralDeployKey(
-    deployment,
-    token,
-    ["deployment:deploy"],
-    async (deployKey) => {
+  const deploy = async (deployKey: string) => {
       const result = await execute(executable, ["deploy", "--yes"], {
         cwd: project,
         env: convexCliEnv(deployKey),
@@ -48,9 +49,15 @@ export async function deployConvexCloudProject(
         deployed: true,
         durationMs: result.durationMs,
       };
-    },
-    fetchImpl,
-  );
+    };
+  if (directKey) {
+    // Resolve and pin the target before using the stored credential. Never mint,
+    // revoke or fall back to another connection for a deployment-scoped key.
+    await resolveConvexDeploymentOrigin(deployment, directKey, fetchImpl);
+    return deploy(directKey);
+  }
+  const token = await convexCloudManagementToken();
+  return withConvexEphemeralDeployKey(deployment, token, ["deployment:deploy"], deploy, fetchImpl);
 }
 
 export async function importConvexCloudSnapshot(
