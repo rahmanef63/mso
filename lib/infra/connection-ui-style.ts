@@ -1,4 +1,4 @@
-import { CONNECTION_MANAGER_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
+import { CONNECTION_CARD_COMPACT_MAX, CONNECTION_MANAGER_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
 // Shared by the browser route and the MCP Page; all visual values come from widget/shell semantic tokens.
 export const CONNECTION_MANAGER_STYLE = String.raw`
 .integration{container:integration / inline-size;color:var(--foreground);font:var(--type-small)/var(--line-body) var(--font-body)}
@@ -92,7 +92,7 @@ export const CONNECTION_MANAGER_STYLE = String.raw`
  .integration .connection-address{grid-template-columns:minmax(0,1fr) auto}.integration .connection-address-label{display:none}
  .integration .identity-fields{grid-template-columns:1fr}.integration .identity-tools[open] .identity-actions{position:static;box-shadow:none;min-width:0}
 }
-@container connection (max-width:32rem){
+@container connection (max-width:${CONNECTION_CARD_COMPACT_MAX}){
  .integration .connection-heading{flex-wrap:wrap;gap:var(--space-2)}
  .integration .connection-heading-main{flex-basis:100%}
  .integration .connection-heading-actions{min-width:0;flex-wrap:wrap}

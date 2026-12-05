@@ -169,7 +169,7 @@ try {
     assert(await component.locator("html").evaluate(el=>el.scrollWidth<=innerWidth+1),"no horizontal overflow at "+width);assertions++;
     assert.equal(Math.round(await surface.evaluate(el=>el.getBoundingClientRect().height)),680);assertions++;
   }
-  await checkIntegrationLayout(page,component);assertions+=5;
+  await checkIntegrationLayout(page,component);assertions+=6;
   await page.setViewportSize({width:736,height:900});
   await component.getByRole("button",{name:"Fullscreen",exact:true}).click();
   await component.getByRole("button",{name:"Exit fullscreen",exact:true}).waitFor();

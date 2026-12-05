@@ -7,6 +7,7 @@ export async function checkIntegrationLayout(page, component) {
     await page.setViewportSize({width,height:900});
     assert.equal(await sections.isVisible(), width === 660, "provider navigation fits the inline card");
     if (width === 660) {
+      assert.equal(await component.locator(".integration-settings-sidebar").evaluate(el=>el.inert),true);
       await sections.click();
       await providerNav.getByRole("button",{name:"Convex",exact:true}).click();
       await component.getByRole("heading",{name:"Convex",exact:true}).waitFor();
