@@ -25,7 +25,7 @@ the enclosing frame and may impose a smaller fixed height. Fullscreen/PiP requir
 explicit click and are hidden when the host declares them unsupported.
 
 Standard host context controls theme, display mode, dimensions and safe-area insets.
-Standard `styles.variables` supplies host colors, type, font family and corners; removing an override restores the shared defaults. Legacy OpenAI globals and the browser color-scheme remain compatible fallbacks. Layout responds to the container, including a 320 × 200 viewport; narrow Integrations uses a native service selector instead of a nested scrolling rail.
+Standard `styles.variables` supplies host colors, type, font family and corners; removing an override restores the shared defaults. Legacy OpenAI globals and the browser color-scheme remain compatible fallbacks. Layout responds to the container, including a 320 × 200 viewport; Integrations uses a collapsible provider drawer at widths up to 45rem. Credential fields and their actions reflow based on the width of each connection card.
 The compact header, readable controls, flat navigation and shared integration styles
 follow the existing MSO workbench. List, Block, Page and native Integrations embed the existing
 `public/icon.svg` mark without an image request; the shell uses that same public asset.

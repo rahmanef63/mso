@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
+import { checkIntegrationLayout } from "./mcp-page-integrations-layout.mjs";
 
 const registry = [{
   id: "play-together",
@@ -122,7 +123,12 @@ try {
   }
   // Reproduce a small initial host frame with legacy maxHeight=200. Standard
   // containerDimensions must win and resize it to the complete work area.
-  const snapshot={user:"studio",users:[{id:"studio",label:"Studio",isDefault:true}],connections:[],bindings:[]};
+  const github = {
+    user: "studio", id: "personal-github", label: "Personal GitHub account", provider: "github",
+    source: "direct", authMethod: "pat", isDefault: true, state: "verified",
+    fields: [{key:"token",label:"Personal access token (manual fallback)",secret:true,stored:true}],
+  };
+  const snapshot={user:"studio",users:[{id:"studio",label:"Studio",isDefault:true}],connections:[github],bindings:[]};
   const integrationOutput={route:"/integrations",kind:"integrations",title:"Integrations",openPath:"/integrations",integrations:snapshot};
   const context=await browser.newContext({viewport:{width:768,height:900}});
   const page=await context.newPage();
@@ -163,6 +169,7 @@ try {
     assert(await component.locator("html").evaluate(el=>el.scrollWidth<=innerWidth+1),"no horizontal overflow at "+width);assertions++;
     assert.equal(Math.round(await surface.evaluate(el=>el.getBoundingClientRect().height)),680);assertions++;
   }
+  await checkIntegrationLayout(page,component);assertions+=6;
   await page.setViewportSize({width:736,height:900});
   await component.getByRole("button",{name:"Fullscreen",exact:true}).click();
   await component.getByRole("button",{name:"Exit fullscreen",exact:true}).waitFor();

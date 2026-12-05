@@ -1,4 +1,4 @@
-import { SETTINGS_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
+import { CONNECTION_CARD_COMPACT_MAX, CONNECTION_MANAGER_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
 // Shared by the browser route and the MCP Page; all visual values come from widget/shell semantic tokens.
 export const CONNECTION_MANAGER_STYLE = String.raw`
 .integration{container:integration / inline-size;color:var(--foreground);font:var(--type-small)/var(--line-body) var(--font-body)}
@@ -20,6 +20,7 @@ export const CONNECTION_MANAGER_STYLE = String.raw`
 .integration .identity-icon-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--control-size);min-width:var(--control-size);min-height:var(--control-size);padding:0}
 .integration .identity-tools summary.identity-icon-action{padding:0}.integration .identity-tools summary::-webkit-details-marker{display:none}
 .integration .identity-label-action{display:flex;align-items:center;gap:var(--space-2);text-align:left}
+.integration .identity-secret-actions{display:flex;flex:none;align-items:center;gap:var(--space-2)}
 .integration .identity-secret>.identity-muted{flex-basis:100%}.integration .identity-secret>.identity-muted:empty{display:none}
 .integration .owner-picker-trigger>span,.integration .owner-picker-option>span{min-width:0;overflow-wrap:anywhere}
 .integration .owner-picker-copy{display:flex;flex-direction:column;gap:var(--space-1);min-width:0;text-align:left}
@@ -44,7 +45,7 @@ export const CONNECTION_MANAGER_STYLE = String.raw`
 .integration .provider-title{display:flex;align-items:flex-start;gap:var(--space-3);min-width:0}.integration .provider-heading .provider-mark{width:var(--settings-section-icon-size);height:var(--settings-section-icon-size);border-radius:var(--radius-panel)}
 .integration .provider-title h2,.integration .integration-settings-detail>h2{font:var(--weight-strong) var(--type-title)/var(--line-title) var(--font-display);margin:0}.integration .provider-title p{max-width:var(--measure-copy);margin:var(--space-1) 0 0;color:var(--muted-foreground);font-size:var(--type-small)}
 .integration .identity-summary-line{margin:var(--space-4) 0;padding-bottom:var(--space-3);border-bottom:var(--stroke) solid var(--border);font-size:var(--type-small);color:var(--muted-foreground)}
-.integration .connection-card{border:var(--stroke) solid var(--border);border-radius:var(--radius-panel);padding:var(--space-4);margin:var(--space-4) 0 0;background:var(--settings-card)}
+.integration .connection-card{container:connection / inline-size;border:var(--stroke) solid var(--border);border-radius:var(--radius-panel);padding:var(--space-4);margin:var(--space-4) 0 0;background:var(--settings-card)}
 .integration .connection-card h3{margin:0;font-size:var(--type-section);font-weight:var(--weight-strong);overflow-wrap:anywhere}.integration .connection-heading small{display:block;margin-top:var(--space-1);color:var(--muted-foreground)}
 .integration .connection-state{display:inline-block;max-width:100%;font-size:var(--type-caption);line-height:var(--line-body);border:var(--stroke) solid var(--border);border-radius:var(--radius-pill);padding:var(--space-1) var(--space-2);overflow-wrap:anywhere}.integration .connection-state[data-ready=true]{color:var(--success-text);background:var(--settings-success-fill)}
 .integration .connection-address{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-2);margin:var(--space-3) 0 0;padding:var(--space-2);border:var(--stroke) solid var(--border);border-radius:var(--radius-control);background:var(--muted)}
@@ -76,7 +77,7 @@ export const CONNECTION_MANAGER_STYLE = String.raw`
 .integration .integration-sidebar-footer{position:sticky;bottom:0;background:var(--surface);flex:none;border-top:var(--stroke) solid var(--border);padding:var(--space-3)}.integration .integration-sidebar-footer button{width:100%;justify-content:center;border-color:transparent;background:transparent;color:var(--muted-foreground)}
 .integration .integration-settings-content{min-width:0;min-height:0;overflow-y:auto;background:var(--settings-canvas)}.integration .integration-heading,.integration .integration-settings-detail,.integration .identity-feedback{width:min(100%,var(--settings-content-width));margin-inline:auto}.integration .integration-heading{margin:0 auto;padding:var(--space-5) var(--space-5) 0;font:var(--weight-strong) var(--type-title)/var(--line-title) var(--font-display)}.integration .integration-settings-detail{padding:var(--feature-padding,var(--space-5));padding-bottom:max(var(--space-5),env(safe-area-inset-bottom))}.integration .identity-feedback{padding:0 var(--space-5) var(--space-5)}
 .integration .integration-mobile-toolbar{display:none}.integration .integration-sidebar-backdrop{display:none}.integration .integration-sidebar-toggle{min-height:var(--control-size)}
-@container integration (max-width:${SETTINGS_COMPACT_MAX}){
+@container integration (max-width:${CONNECTION_MANAGER_COMPACT_MAX}){
  .integration .integration-settings-shell{display:block;position:relative;min-height:100%}
  .integration .integration-settings-sidebar{position:absolute;inset:0 auto 0 0;z-index:var(--settings-layer-drawer);width:min(100%,var(--settings-sidebar-sheet-width));transform:translateX(-100%);transition:transform var(--settings-transition);box-shadow:var(--shadow-pop)}
  .integration .integration-settings-sidebar:not([data-open=true]){visibility:hidden;pointer-events:none}
@@ -88,8 +89,15 @@ export const CONNECTION_MANAGER_STYLE = String.raw`
  .integration .integration-heading{padding:var(--space-4) var(--space-4) 0}
  .integration .integration-settings-detail{padding:var(--space-4)}.integration .identity-feedback{padding:0 var(--space-4) var(--space-4)}
  .integration .provider-heading{gap:var(--space-3);flex-wrap:wrap}.integration .provider-heading>.primary{width:100%}
- .integration .connection-heading{flex-wrap:wrap;gap:var(--space-2)}.integration .connection-heading-main{flex-basis:100%}
  .integration .connection-address{grid-template-columns:minmax(0,1fr) auto}.integration .connection-address-label{display:none}
- .integration .identity-fields{grid-template-columns:1fr}.integration .identity-tools[open] .identity-actions{position:static;box-shadow:none;min-width:0}.integration .identity-credential-status>div{grid-template-columns:minmax(0,1fr) auto}.integration .identity-credential-status>div>button{grid-column:1/-1;justify-self:start}.integration .identity-secret{width:100%}.integration .identity-credential-status>div>.identity-secret{grid-column:1/-1}
+ .integration .identity-fields{grid-template-columns:1fr}.integration .identity-tools[open] .identity-actions{position:static;box-shadow:none;min-width:0}
+}
+@container connection (max-width:${CONNECTION_CARD_COMPACT_MAX}){
+ .integration .connection-heading{flex-wrap:wrap;gap:var(--space-2)}
+ .integration .connection-heading-main{flex-basis:100%}
+ .integration .connection-heading-actions{min-width:0;flex-wrap:wrap}
+ .integration .identity-credential-status>div{grid-template-columns:minmax(0,1fr) auto}
+ .integration .identity-credential-status>div>button{grid-column:1/-1;justify-self:start}
+ .integration .identity-credential-status>div>.identity-secret{grid-column:1/-1}
 }
 `;

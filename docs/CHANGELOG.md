@@ -6,6 +6,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-05
 
+**Fixed**
+
+- `mcp` reflow Integrations in ChatGPT embeds
+
+**Tests**
+
+- `mcp` verify responsive tokens and drawer focus
+
 **Other**
 
 - Fix Convex deploy-key onboarding and deployment execution (#447)

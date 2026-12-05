@@ -32,7 +32,7 @@ describe("integrations sidebar keyboard behaviour", () => {
   const src = CONNECTION_MANAGER_SCRIPT;
 
   it("makes the closed drawer inert so its items leave the tab order", () => {
-    expect(src, "a translated-off-screen drawer is still focusable").toContain("sidebarPanel.inert=!sidebarOpen");
+    expect(src, "a translated-off-screen drawer is still focusable").toContain("sidebarPanel.inert=compact&&!sidebarOpen");
   });
 
   it("lets the backdrop answer Escape, not just the panel", () => {

@@ -32,4 +32,12 @@ function connectionAction(label,icon,handler,cls,iconOnly=false){
   const button=integrationNode("button");button.type="button";if(cls)button.className=cls;
   button.addEventListener("click",handler);return decorateConnectionAction(button,label,icon,iconOnly);
 }
+function connectionSecretControl({n,reveal,status,textError},body,label,remove){
+  const wrap=n("span",undefined,"identity-secret"),shown=n("code","••••••••","identity-secret-value"),note=n("small","","identity-muted");let value=null,visible=false,timer,pending=false;
+  const clear=()=>{value=null;visible=false;shown.textContent="••••••••";decorateConnectionAction(eye,"Reveal "+label,"eye",true);eye.setAttribute("aria-pressed","false");note.textContent="";clearTimeout(timer)};
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(clear,30000)},fetchValue=async()=>{if(value!==null)return value;const data=await reveal(body);if(typeof data.value!=="string")throw new Error("reveal_failed");value=data.value;return value},run=async fn=>{if(pending)return;pending=true;eye.disabled=copy.disabled=true;try{await fn()}catch(e){clear();status.textContent=textError(e)}finally{pending=false;eye.disabled=copy.disabled=false}};
+  const eye=connectionAction("Reveal "+label,"eye",()=>run(async()=>{if(visible){clear();return}shown.textContent=await fetchValue();visible=true;decorateConnectionAction(eye,"Hide "+label,"eye-off",true);eye.setAttribute("aria-pressed","true");note.textContent="Revealed. This read is logged.";arm()}),"identity-secret-toggle",true);
+  const copy=connectionAction("Copy "+label,"copy",()=>run(async()=>{await navigator.clipboard.writeText(await fetchValue());note.textContent="Copied. This read is logged.";arm()}),"identity-secret-copy",true);
+  note.setAttribute("aria-live","polite");eye.setAttribute("aria-pressed","false");const actions=n("span",undefined,"identity-secret-actions");actions.append(eye,copy);if(remove)actions.append(remove);wrap.append(shown,actions,note);return wrap;
+}
 `;
