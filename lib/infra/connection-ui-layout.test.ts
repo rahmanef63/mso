@@ -16,7 +16,7 @@ it("uses the Settings master/detail navigation contract", () => {
   expect(CONNECTION_MANAGER_SCRIPT).toContain('["project-mcp","Add project MCP",showProjectMcp]');
   expect(CONNECTION_MANAGER_STYLE).toContain('grid-template-columns:var(--feature-sidebar-width,var(--settings-sidebar-width)) minmax(0,1fr)');
   expect(CONNECTION_MANAGER_STYLE).toContain('width:min(100%,var(--settings-content-width))');
-  expect(CONNECTION_MANAGER_STYLE).toContain('@container integration (max-width:37.5rem)');
+  expect(CONNECTION_MANAGER_STYLE).toContain('@container integration (max-width:45rem)');
   expect(CONNECTION_MANAGER_STYLE).toContain('integration-sidebar-toggle');
 });
 
@@ -115,26 +115,22 @@ it("supports bidirectional sidebar toggle, panel focus, inert content trap, and 
 
   // 2. Focuses panel with tabindex="-1" instead of first input
   expect(CONNECTION_MANAGER_SCRIPT).toContain('sidebarPanel.tabIndex=-1');
-  expect(CONNECTION_MANAGER_SCRIPT).toContain('if(sidebarOpen)setTimeout(()=>sidebarPanel?.focus(),0)');
+  expect(CONNECTION_MANAGER_SCRIPT).toContain('if(sidebarOpen&&!wasOpen)setTimeout(()=>sidebarPanel?.focus({preventScroll:true}),0)');
   expect(CONNECTION_MANAGER_SCRIPT).not.toContain('sidebarPanel?.querySelector("input,button")?.focus()');
 
   // 3. Inert content and Tab trap
   expect(CONNECTION_MANAGER_SCRIPT).toContain('content.inert=sidebarOpen');
-  expect(CONNECTION_MANAGER_SCRIPT).toContain('content.setAttribute("inert","")');
   expect(CONNECTION_MANAGER_SCRIPT).toContain('event.key==="Tab"&&sidebarOpen');
 
-  // 4. Reset aria-expanded when container width exceeds 37.5rem
+  // 4. Reset the drawer when the CSS switches back to the sidebar
   expect(CONNECTION_MANAGER_SCRIPT).toContain('ResizeObserver');
-  expect(CONNECTION_MANAGER_SCRIPT).toContain('if(width>37.5*rem)');
+  expect(CONNECTION_MANAGER_SCRIPT).toContain('getComputedStyle(sidebarToggle.parentElement).display');
+  expect(CONNECTION_MANAGER_SCRIPT).toContain('sidebarOpen=Boolean(open&&compact)');
   expect(CONNECTION_MANAGER_SCRIPT).toContain('sidebarToggle.setAttribute("aria-expanded","false")');
 
   // 5. One sidebar scroll keeps the owner picker reachable on short panes.
   expect(CONNECTION_MANAGER_STYLE).toContain('.integration .integration-sidebar-header{display:grid;flex:none;');
   expect(CONNECTION_MANAGER_STYLE).toContain('.integration .integration-settings-nav{min-height:calc(var(--control-size) * 2);flex:1 0 auto;');
-
-  // Layout width excludes window-entry transforms, matching CSS container queries.
-  expect(CONNECTION_MANAGER_SCRIPT).toContain("root.clientWidth<=37.5");
-  expect(CONNECTION_MANAGER_SCRIPT).not.toContain("root.getBoundingClientRect().width");
 
   // 6. Search filters all nav items, including Manage utilities
   expect(CONNECTION_MANAGER_SCRIPT).toContain('navButtons.push({mode,provider:null,button:item,label})');
