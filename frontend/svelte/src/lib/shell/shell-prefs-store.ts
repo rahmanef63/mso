@@ -57,8 +57,8 @@ export const DEFAULT_SHELL_PREFS: Readonly<ShellPrefs> = Object.freeze({
   dockPosition: "bottom",
   dockVisibility: "always",
   dockGrouped: false,
-  menuBarStats: false,
-  menuBarAiUsage: false,
+  menuBarStats: true,
+  menuBarAiUsage: true,
 });
 
 export function isDesktopShell(value: unknown): value is DesktopShellId {

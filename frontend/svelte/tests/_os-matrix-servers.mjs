@@ -197,8 +197,10 @@ export function createFixtureBackend() {
       res.end(JSON.stringify({ ok: true }));
       return;
     }
-    if (url.pathname === "/api/v1/sys/stats") {
-      res.end(JSON.stringify(stats));
+    if (url.pathname === "/api/v1/sys/stats") { res.end(JSON.stringify(stats)); return; }
+    if (url.pathname === "/api/v1/sys/ai-usage") {
+      res.statusCode = state.role === "owner" ? 200 : 403;
+      res.end(JSON.stringify(state.role === "owner" ? { enabled: true, checkedAt: "2026-12-06T10:00:00.000Z", cacheTtlMs: 300_000, cached: false, providers: [] } : { error: "owner_required" }));
       return;
     }
     if (url.pathname === "/api/v1/sys/update") {
