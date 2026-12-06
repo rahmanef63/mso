@@ -8,11 +8,11 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `workflows` add MSO task apps and completion-gated agent handoffs
+- `workflows` add MSO task apps and completion-gated agent handoffs (#452)
 
 **Fixed**
 
-- `ci` avoid conflicts in frontend browser suite registration
+- `settings` verify build SHA readback before grading update success
 
 ## 2026-12-06
 
