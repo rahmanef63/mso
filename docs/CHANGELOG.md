@@ -8,7 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `shell` add Muelle-inspired dock physics, grouping, smart-hide, and menu bar monitors
+- `settings` expose Dock and Menu Bar controls in Settings Appearance and enable menu bar monitors by default
+- `shell` add Muelle-inspired dock physics, grouping, smart-hide, and menu bar monitors (#450)
 
 ## 2026-12-05
 

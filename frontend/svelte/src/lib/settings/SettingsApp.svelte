@@ -40,6 +40,8 @@
     buildShellTweaksPatch,
     DEFAULT_SHELL_PREFS,
     isDesktopShell,
+    isDockPosition,
+    isDockVisibility,
     isIosStyleVariant,
     isMobileShell,
     type ShellPrefs,
@@ -196,6 +198,24 @@
     if (isIosStyleVariant(val)) updateShell({ ...shellPrefs, iosStyle: val });
   }
 
+  function handleDockPosition(event: Event) {
+    const val = (event.currentTarget as HTMLSelectElement).value;
+    if (isDockPosition(val)) updateShell({ ...shellPrefs, dockPosition: val });
+  }
+
+  function handleDockVisibility(event: Event) {
+    const val = (event.currentTarget as HTMLSelectElement).value;
+    if (isDockVisibility(val)) updateShell({ ...shellPrefs, dockVisibility: val });
+  }
+
+  function handleShellToggle(
+    key: "dockGrouped" | "menuBarStats" | "menuBarAiUsage",
+    checked: boolean,
+  ) {
+    if (key === "menuBarAiUsage" && !isOwner) return;
+    updateShell({ ...shellPrefs, [key]: checked });
+  }
+
   function handlePresetSelect(presetName: string | null) {
     applyThemePresetToDom(presetName);
     void savePatch({ preset: presetName });
@@ -347,6 +367,60 @@
                   <option value="classic">iOS Classic</option>
                   <option value="modern">iOS Modern</option>
                 </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h3 class="card-heading">Dock &amp; Menu Bar</h3>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="settings-dock-position">Dock position</label>
+                <select id="settings-dock-position" value={shellPrefs.dockPosition} disabled={view.saving} onchange={handleDockPosition}>
+                  <option value="bottom">Bottom</option>
+                  <option value="left">Left edge</option>
+                  <option value="right">Right edge</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="settings-dock-visibility">Dock visibility</label>
+                <select id="settings-dock-visibility" value={shellPrefs.dockVisibility} disabled={view.saving} onchange={handleDockVisibility}>
+                  <option value="always">Always visible</option>
+                  <option value="auto">Auto-hide</option>
+                  <option value="smart">Smart-hide (hide on window overlap)</option>
+                </select>
+              </div>
+            </div>
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <span>Group secondary dock apps into folders</span>
+                <AppleSwitch
+                  id="settings-dock-grouped"
+                  checked={shellPrefs.dockGrouped}
+                  disabled={view.saving}
+                  ariaLabel="Group secondary dock apps into folders"
+                  onChange={(next) => handleShellToggle("dockGrouped", next)}
+                />
+              </div>
+              <div class="toggle-row">
+                <span>Show compact host monitor (CPU, RAM, network) in menu bar</span>
+                <AppleSwitch
+                  id="settings-menubar-stats"
+                  checked={shellPrefs.menuBarStats}
+                  disabled={view.saving}
+                  ariaLabel="Show compact host monitor in menu bar"
+                  onChange={(next) => handleShellToggle("menuBarStats", next)}
+                />
+              </div>
+              <div class="toggle-row">
+                <span>Show AI provider quota monitor in menu bar (Owner only)</span>
+                <AppleSwitch
+                  id="settings-menubar-ai-usage"
+                  checked={shellPrefs.menuBarAiUsage}
+                  disabled={!isOwner || view.saving}
+                  ariaLabel="Show AI provider quota monitor in menu bar"
+                  onChange={(next) => handleShellToggle("menuBarAiUsage", next)}
+                />
               </div>
             </div>
           </div>

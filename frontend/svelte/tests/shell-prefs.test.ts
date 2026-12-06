@@ -54,8 +54,8 @@ test("readLocalShellPrefs handles empty, legacy React sv:shell, corrupt JSON, an
       dockPosition: "left",
       dockVisibility: "smart",
       dockGrouped: true,
-      menuBarStats: true,
-      menuBarAiUsage: true,
+      menuBarStats: false,
+      menuBarAiUsage: false,
     }),
   }));
   assert.deepEqual(unknown.prefs, {
@@ -67,8 +67,8 @@ test("readLocalShellPrefs handles empty, legacy React sv:shell, corrupt JSON, an
     dockPosition: "left",
     dockVisibility: "smart",
     dockGrouped: true,
-    menuBarStats: true,
-    menuBarAiUsage: true,
+    menuBarStats: false,
+    menuBarAiUsage: false,
   });
 
   // Failing storage (e.g. QuotaExceededError / private browsing) returns false without throwing.
