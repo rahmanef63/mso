@@ -4,15 +4,17 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-06
+
+**Added**
+
+- `shell` add Muelle-inspired dock physics, grouping, smart-hide, and menu bar monitors
+
 ## 2026-12-05
 
 **Fixed**
 
-- `mcp` reflow Integrations in ChatGPT embeds
-
-**Tests**
-
-- `mcp` verify responsive tokens and drawer focus
+- `mcp` reflow Integrations in ChatGPT embeds (#449)
 
 **Other**
 
@@ -1212,25 +1214,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - refresh changelog for Windows taskbar fidelity
 - `launch` focus demo on one verifiable agent journey
 - `launch` define measurable MSO readiness contract
-
-## 2026-09-25
-
-**Added**
-
-- `memory` preserve session sources and expose owner second brain
-- `integrations` add native Google OAuth and read-only APIs
-
-**Fixed**
-
-- `memory` exclude guarded runtime backup paths from build tracing
-- `integrations` expose native Google through MCP schemas
-
-**Docs**
-
-- `integrations` finalize native Google MCP verification
-- `integrations` record native Google verification
-
-**Other**
-
-- `memory` preserve non-destructive backup worker checkpoint
-- `memory` preserve bounded discovery worker checkpoint

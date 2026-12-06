@@ -33,10 +33,9 @@ test("readLocalShellPrefs handles empty, legacy React sv:shell, corrupt JSON, an
     [SHELL_STORAGE_KEY]: JSON.stringify({ desktop: "windows", mobile: "android" }),
   }));
   assert.deepEqual(legacy.prefs, {
+    ...DEFAULT_SHELL_PREFS,
     desktop: "windows",
     mobile: "android",
-    override: "auto",
-    iosStyle: "classic",
   });
   assert.equal(legacy.hadStored, true);
   assert.equal(legacy.corrupt, false);
@@ -46,15 +45,30 @@ test("readLocalShellPrefs handles empty, legacy React sv:shell, corrupt JSON, an
   assert.deepEqual(corrupt.prefs, DEFAULT_SHELL_PREFS);
   assert.equal(corrupt.corrupt, true);
 
-  // Unknown shell IDs in storage degrade per-field.
+  // Unknown shell IDs in storage degrade per-field while valid dock/menubar fields survive.
   const unknown = readLocalShellPrefs(memoryStorage({
-    [SHELL_STORAGE_KEY]: JSON.stringify({ desktop: "linux", mobile: "android", iosStyle: "modern" }),
+    [SHELL_STORAGE_KEY]: JSON.stringify({
+      desktop: "linux",
+      mobile: "android",
+      iosStyle: "modern",
+      dockPosition: "left",
+      dockVisibility: "smart",
+      dockGrouped: true,
+      menuBarStats: true,
+      menuBarAiUsage: true,
+    }),
   }));
   assert.deepEqual(unknown.prefs, {
+    ...DEFAULT_SHELL_PREFS,
     desktop: "macos",
     mobile: "android",
     override: "auto",
     iosStyle: "modern",
+    dockPosition: "left",
+    dockVisibility: "smart",
+    dockGrouped: true,
+    menuBarStats: true,
+    menuBarAiUsage: true,
   });
 
   // Failing storage (e.g. QuotaExceededError / private browsing) returns false without throwing.

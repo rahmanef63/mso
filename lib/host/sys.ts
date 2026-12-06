@@ -39,28 +39,65 @@ async function cpuSample(): Promise<{ idle: number; total: number }> {
 // being "now" — a sample from ten minutes ago would report the ten-minute average
 // as the current load. Outside the window we fall back to the honest two-sample
 // read, so correctness never depends on how often someone happens to be polling.
+async function netSample(): Promise<{ rx: number; tx: number } | null> {
+  if (process.platform !== "linux") return null;
+  try {
+    const raw = await fs.readFile("/proc/net/dev", "utf8");
+    let rx = 0;
+    let tx = 0;
+    for (const line of raw.split("\n").slice(2)) {
+      const colon = line.indexOf(":");
+      if (colon < 0) continue;
+      const iface = line.slice(0, colon).trim();
+      if (!iface || iface === "lo") continue;
+      const cols = line.slice(colon + 1).trim().split(/\s+/);
+      if (cols.length < 9) continue;
+      const r = Number(cols[0]);
+      const t = Number(cols[8]);
+      if (Number.isFinite(r) && r >= 0) rx += r;
+      if (Number.isFinite(t) && t >= 0) tx += t;
+    }
+    return { rx, tx };
+  } catch {
+    return null;
+  }
+}
+
 const REUSE_MIN_MS = 200;
 const REUSE_MAX_MS = 10_000;
-let lastSample: { at: number; idle: number; total: number } | null = null;
+let lastSample: { at: number; idle: number; total: number; net: { rx: number; tx: number } | null } | null = null;
 
 export async function stats(): Promise<SysStats> {
   const now = Date.now();
   const prev = lastSample;
   const reusable = prev && now - prev.at >= REUSE_MIN_MS && now - prev.at <= REUSE_MAX_MS;
 
-  let a: { idle: number; total: number };
+  let a: { at: number; idle: number; total: number; net: { rx: number; tx: number } | null };
   if (reusable) {
     a = prev;
   } else {
-    a = await cpuSample();
+    const [cpuA, netA] = await Promise.all([cpuSample(), netSample()]);
+    a = { at: Date.now(), ...cpuA, net: netA };
     await new Promise((r) => setTimeout(r, 120));
   }
-  const b = await cpuSample();
-  lastSample = { at: Date.now(), idle: b.idle, total: b.total };
+  const [b, netB] = await Promise.all([cpuSample(), netSample()]);
+  const endAt = Date.now();
+  lastSample = { at: endAt, idle: b.idle, total: b.total, net: netB };
 
   const dt = b.total - a.total;
   const di = b.idle - a.idle;
   const pct = dt > 0 ? Math.max(0, Math.min(100, Math.round((1 - di / dt) * 100))) : 0;
+
+  let net = { rx: 0, tx: 0 };
+  const elapsedSec = (endAt - a.at) / 1000;
+  if (a.net && netB && elapsedSec > 0) {
+    const drx = netB.rx - a.net.rx;
+    const dtx = netB.tx - a.net.tx;
+    net = {
+      rx: drx > 0 ? Math.round(drx / elapsedSec) : 0,
+      tx: dtx > 0 ? Math.round(dtx / elapsedSec) : 0,
+    };
+  }
 
   let disk = { used: 0, total: 0 };
   try {
@@ -75,7 +112,7 @@ export async function stats(): Promise<SysStats> {
     cpu: { pct, cores: os.cpus().length },
     mem: { used: os.totalmem() - os.freemem(), total: os.totalmem() },
     disk,
-    net: { rx: 0, tx: 0 },
+    net,
     uptime: os.uptime() * 1000,
   };
 }

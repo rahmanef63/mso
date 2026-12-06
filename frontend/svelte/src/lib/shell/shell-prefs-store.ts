@@ -5,9 +5,17 @@ import {
   type ChromeChoice,
   type ChromeProfile,
 } from "./chrome-profile.ts";
+import {
+  isDockPosition,
+  isDockVisibility,
+  type DockPosition,
+  type DockVisibility,
+} from "./dock-physics.ts";
 import { isWallpaperId, type WallpaperId } from "./wallpaper-store.ts";
 import { clampFontScale, DEFAULT_FONT_SCALE } from "./desktop-icons-data.ts";
 import type { PrefTweaks, ThemeMode } from "../settings/prefs-api.ts";
+
+export { isDockPosition, isDockVisibility, type DockPosition, type DockVisibility };
 
 export type DesktopShellId = "macos" | "windows" | "dashboard";
 export type MobileShellId = "ios" | "android";
@@ -19,6 +27,11 @@ export type ShellPrefs = {
   mobile: MobileShellId;
   override: ChromeChoice;
   iosStyle: IosStyleVariant;
+  dockPosition: DockPosition;
+  dockVisibility: DockVisibility;
+  dockGrouped: boolean;
+  menuBarStats: boolean;
+  menuBarAiUsage: boolean;
 };
 
 export type AppearanceRuntime = {
@@ -41,6 +54,11 @@ export const DEFAULT_SHELL_PREFS: Readonly<ShellPrefs> = Object.freeze({
   mobile: "ios",
   override: "auto",
   iosStyle: "classic",
+  dockPosition: "bottom",
+  dockVisibility: "always",
+  dockGrouped: false,
+  menuBarStats: false,
+  menuBarAiUsage: false,
 });
 
 export function isDesktopShell(value: unknown): value is DesktopShellId {
@@ -53,6 +71,18 @@ export function isMobileShell(value: unknown): value is MobileShellId {
 
 export function isIosStyleVariant(value: unknown): value is IosStyleVariant {
   return value === "classic" || value === "modern";
+}
+
+export function hasValidShellPrefField(rec: Record<string, unknown>): boolean {
+  return isDesktopShell(rec.desktop)
+    || isMobileShell(rec.mobile)
+    || isChromeChoice(rec.override)
+    || isIosStyleVariant(rec.iosStyle)
+    || isDockPosition(rec.dockPosition)
+    || isDockVisibility(rec.dockVisibility)
+    || typeof rec.dockGrouped === "boolean"
+    || typeof rec.menuBarStats === "boolean"
+    || typeof rec.menuBarAiUsage === "boolean";
 }
 
 export function surfaceOfShell(id: ChromeProfile): ShellSurface {
@@ -74,12 +104,18 @@ export function normalizeShellPrefs(raw: unknown, fallback: ShellPrefs = DEFAULT
     mobile: isMobileShell(rec.mobile) ? rec.mobile : fallback.mobile,
     override: isChromeChoice(rec.override) ? rec.override : fallback.override,
     iosStyle: isIosStyleVariant(rec.iosStyle) ? rec.iosStyle : fallback.iosStyle,
+    dockPosition: isDockPosition(rec.dockPosition) ? rec.dockPosition : fallback.dockPosition,
+    dockVisibility: isDockVisibility(rec.dockVisibility) ? rec.dockVisibility : fallback.dockVisibility,
+    dockGrouped: typeof rec.dockGrouped === "boolean" ? rec.dockGrouped : fallback.dockGrouped,
+    menuBarStats: typeof rec.menuBarStats === "boolean" ? rec.menuBarStats : fallback.menuBarStats,
+    menuBarAiUsage: typeof rec.menuBarAiUsage === "boolean" ? rec.menuBarAiUsage : fallback.menuBarAiUsage,
   };
 }
 
 /**
  * Reads and migrates local `sv:shell` safely. Supports legacy React `{ desktop, mobile }`,
- * new `{ desktop, mobile, override, iosStyle }`, and gracefully recovers from corrupt JSON.
+ * `{ desktop, mobile, override, iosStyle }`, and extended dock/menu bar preferences,
+ * gracefully recovering from corrupt JSON.
  */
 export function readLocalShellPrefs(storage?: StorageLike | null): {
   prefs: ShellPrefs;
@@ -96,11 +132,7 @@ export function readLocalShellPrefs(storage?: StorageLike | null): {
       return { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: true };
     }
     const rec = parsed as Record<string, unknown>;
-    const hasValidField =
-      isDesktopShell(rec.desktop)
-      || isMobileShell(rec.mobile)
-      || isChromeChoice(rec.override)
-      || isIosStyleVariant(rec.iosStyle);
+    const hasValidField = hasValidShellPrefField(rec);
     return {
       prefs: normalizeShellPrefs(parsed),
       hadStored: hasValidField,

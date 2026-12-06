@@ -9,9 +9,13 @@
     DEFAULT_SHELL_PREFS,
     extractShellPrefsFromTweaks,
     isDesktopShell,
+    isDockPosition,
+    isDockVisibility,
     isIosStyleVariant,
     isMobileShell,
     type DesktopShellId,
+    type DockPosition,
+    type DockVisibility,
     type IosStyleVariant,
     type MobileShellId,
     type ShellPrefs,
@@ -52,6 +56,11 @@
   let selectedMobile = $derived<MobileShellId>(shellPrefs.mobile);
   let selectedOverride = $derived<ChromeChoice>(shellPrefs.override ?? chromeChoice);
   let selectedIosStyle = $derived<IosStyleVariant>(shellPrefs.iosStyle);
+  let selectedDockPosition = $derived<DockPosition>(shellPrefs.dockPosition);
+  let selectedDockVisibility = $derived<DockVisibility>(shellPrefs.dockVisibility);
+  let dockGrouped = $derived<boolean>(shellPrefs.dockGrouped);
+  let menuBarStats = $derived<boolean>(shellPrefs.menuBarStats);
+  let menuBarAiUsage = $derived<boolean>(shellPrefs.menuBarAiUsage);
   let activeWallpaper = $derived<WallpaperId>(
     isWallpaperId(tweaks.wallpaper) ? tweaks.wallpaper : wallpaper,
   );
@@ -111,6 +120,26 @@
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (!isIosStyleVariant(value)) return;
     updateShellPrefs({ ...shellPrefs, iosStyle: value });
+  }
+
+  function handleDockPositionSelect(event: Event) {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!isDockPosition(value)) return;
+    updateShellPrefs({ ...shellPrefs, dockPosition: value });
+  }
+
+  function handleDockVisibilitySelect(event: Event) {
+    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!isDockVisibility(value)) return;
+    updateShellPrefs({ ...shellPrefs, dockVisibility: value });
+  }
+
+  function handleShellBoolToggle(
+    key: "dockGrouped" | "menuBarStats" | "menuBarAiUsage",
+    checked: boolean,
+  ) {
+    if (key === "menuBarAiUsage" && !isOwner) return;
+    updateShellPrefs({ ...shellPrefs, [key]: checked });
   }
 
   function handleThemeSelect(event: Event) {
@@ -241,7 +270,39 @@
             {/each}
           </select>
         </div>
+        <div class="field">
+          <label for="ss-dock-position">Dock position</label>
+          <select id="ss-dock-position" value={selectedDockPosition} disabled={view.saving} onchange={handleDockPositionSelect}>
+            <option value="bottom">Bottom</option>
+            <option value="left">Left edge</option>
+            <option value="right">Right edge</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ss-dock-visibility">Dock visibility</label>
+          <select id="ss-dock-visibility" value={selectedDockVisibility} disabled={view.saving} onchange={handleDockVisibilitySelect}>
+            <option value="always">Always visible</option>
+            <option value="auto">Auto-hide</option>
+            <option value="smart">Smart-hide (hide on window overlap)</option>
+          </select>
+        </div>
       </div>
+
+      <fieldset class="ss-toggles">
+        <legend>Dock and menu bar</legend>
+        <label class="ss-toggle" for="ss-dock-grouped">
+          <input id="ss-dock-grouped" type="checkbox" checked={dockGrouped} disabled={view.saving} onchange={(e) => handleShellBoolToggle("dockGrouped", (e.currentTarget as HTMLInputElement).checked)} />
+          <span>Group secondary dock apps into folders</span>
+        </label>
+        <label class="ss-toggle" for="ss-menubar-stats">
+          <input id="ss-menubar-stats" type="checkbox" checked={menuBarStats} disabled={view.saving} onchange={(e) => handleShellBoolToggle("menuBarStats", (e.currentTarget as HTMLInputElement).checked)} />
+          <span>Show compact host monitor (CPU, RAM, network) in menu bar</span>
+        </label>
+        <label class="ss-toggle" for="ss-menubar-ai-usage">
+          <input id="ss-menubar-ai-usage" type="checkbox" checked={menuBarAiUsage} disabled={!isOwner || view.saving} onchange={(e) => handleShellBoolToggle("menuBarAiUsage", (e.currentTarget as HTMLInputElement).checked)} />
+          <span>Show AI provider quota monitor in menu bar (Owner only)</span>
+        </label>
+      </fieldset>
 
       <div class="ss-scale">
         <div class="ss-scale-head">

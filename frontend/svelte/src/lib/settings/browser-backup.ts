@@ -5,7 +5,12 @@
 // export keys nothing reads and would import `mso.device.id`, the second auth
 // factor. So: explicit allowlist, every key validated in both directions.
 
-import { normalizeShellPrefs, SHELL_STORAGE_KEY, type StorageLike as ShellStorage } from "../shell/shell-prefs-store.ts";
+import {
+  hasValidShellPrefField,
+  normalizeShellPrefs,
+  SHELL_STORAGE_KEY,
+  type StorageLike as ShellStorage,
+} from "../shell/shell-prefs-store.ts";
 
 export const BROWSER_PREFS_KIND = "mso.browser-prefs";
 export const BROWSER_PREFS_SCHEMA = 1;
@@ -61,12 +66,7 @@ export function validateStoredValue(key: string, raw: unknown): string | null {
     const normalized = normalizeShellPrefs(rec);
     // A row whose every known field was unusable normalizes to the defaults;
     // writing that would read back as "this build ignored your backup".
-    const anyValid =
-      normalized.desktop === rec.desktop ||
-      normalized.mobile === rec.mobile ||
-      normalized.override === rec.override ||
-      normalized.iosStyle === rec.iosStyle;
-    return anyValid ? JSON.stringify(normalized) : null;
+    return hasValidShellPrefField(rec) ? JSON.stringify(normalized) : null;
   }
   if (key === ACCENT_KEY) return HEX.test(raw) ? raw.toLowerCase() : null;
   if (key === BOLD_TEXT_KEY) return raw === "true" || raw === "false" ? raw : null;
