@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `settings` merge a partial sv:shell backup over the stored row
 - `settings` verify build SHA readback before grading update success
 
 ## 2026-12-06
