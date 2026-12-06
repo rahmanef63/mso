@@ -19,6 +19,7 @@ const OWNER_PREFIXES = [
   "/api/v1/exec/",
   "/api/v1/editor/",
   "/api/v1/term/",
+  "/api/v1/sys/ai-usage",
   "/api/v1/sys/audit",
   "/api/v1/sys/cleanup",
   "/api/v1/sys/update",

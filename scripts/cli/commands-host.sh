@@ -70,6 +70,7 @@ case "$cmd" in
     esac ;;
   packages) jget "/api/v1/sys/packages" ;;
   slice-resources) jget "/api/v1/sys/slice-resources" ;;
+  ai-usage) if [ "${1-}" = "--refresh" ]; then jget "/api/v1/sys/ai-usage?refresh=1"; else jget "/api/v1/sys/ai-usage"; fi ;;
   cleanup) if [ "${1-}" = "--run" ]; then jpost "/api/v1/sys/cleanup"; else jget "/api/v1/sys/cleanup"; fi ;;
   status) jget "/api/status" ;;
   health) jget "/api/auth/me" ;;

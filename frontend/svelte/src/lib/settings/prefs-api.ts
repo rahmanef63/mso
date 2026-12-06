@@ -8,7 +8,17 @@ export type ThemeMode = "system" | "light" | "dark";
 export type UpdateChannel = "stable" | "main";
 export type Quicklink = { id: string; title: string; url: string };
 export type PrefUpdates = { auto: boolean; channel: UpdateChannel };
-export type PrefShellSelection = { desktop?: string; mobile?: string; override?: string; iosStyle?: string };
+export type PrefShellSelection = {
+  desktop?: string;
+  mobile?: string;
+  override?: string;
+  iosStyle?: string;
+  dockPosition?: string;
+  dockVisibility?: string;
+  dockGrouped?: boolean;
+  menuBarStats?: boolean;
+  menuBarAiUsage?: boolean;
+};
 export type PrefTweaks = { theme?: ThemeMode; reducedMotion?: boolean; reduceGlass?: boolean; highContrast?: boolean; fontScale?: number; preset?: string | null; shell?: PrefShellSelection; wallpaper?: string; device?: "auto" | "desktop" | "phone"; autoLockMinutes?: AutoLockMinutes; [key: string]: unknown };
 export type OsPrefs = { tweaks?: PrefTweaks; quicklinks?: Quicklink[]; updates?: PrefUpdates; updatedAt?: number };
 export type PrefsPatch = { tweaks?: PrefTweaks; quicklinks?: Quicklink[] };

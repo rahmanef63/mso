@@ -115,7 +115,20 @@ function buildStaticGetMap(): Record<string, unknown> {
   return {
     "/api/auth/me": { authenticated: true, deviceId: "demo-visitor", deviceLabel: "MSO Interactive Demo", role: "owner" },
     "/api/auth/devices": { approved: { "demo-visitor": { label: "MSO Interactive Demo", approvedAt: EPOCH, lastSeen: EPOCH, role: "owner" } }, pending: {} },
-    "/api/v1/sys/stats": { cpu: { pct: 18, cores: 4 }, mem: { used: 2_450_000_000, total: 8_589_934_592 }, disk: { used: 28_400_000_000, total: 85_899_345_920 }, uptime: 412_380 },
+    "/api/v1/sys/stats": { cpu: { pct: 18, cores: 4 }, mem: { used: 2_450_000_000, total: 8_589_934_592 }, disk: { used: 28_400_000_000, total: 85_899_345_920 }, net: { rx: 42_000, tx: 18_500 }, uptime: 412_380 },
+    "/api/v1/sys/ai-usage": {
+      enabled: true,
+      checkedAt: TS,
+      cacheTtlMs: 300_000,
+      cached: false,
+      providers: [
+        { id: "claude", label: "Claude Code", status: "ok", plan: "Pro (Demo)", checkedAt: TS, windows: [{ label: "5h", usedPct: 34, remainingPct: 66, resetsAt: TS }] },
+        { id: "codex", label: "Codex", status: "ok", plan: "Plus (Demo)", checkedAt: TS, windows: [], note: "Synthetic demo session." },
+        { id: "gemini", label: "Gemini CLI", status: "sign-in", plan: null, checkedAt: TS, windows: [] },
+        { id: "opencode", label: "OpenCode", status: "sign-in", plan: null, checkedAt: TS, windows: [] },
+        { id: "zai", label: "Z.ai GLM", status: "sign-in", plan: null, checkedAt: TS, windows: [] },
+      ],
+    },
     "/api/v1/sys/processes": [{ pid: 101, name: "mso-shell-host", status: "running", cpu: 1.2, mem: 0.4 }, { pid: 204, name: "node", status: "running", cpu: 2.8, mem: 3.1 }],
     "/api/v1/sys/packages": { manager: "apt", available: true, updates: [{ name: "openssl", current: "3.0.13", candidate: "3.0.15", architecture: "amd64" }], truncated: false, checkedAt: TS, source: "local-cache" },
     "/api/v1/sys/audit": { entries: [{ ts: TS, action: "auth.session", actor: "demo-visitor", ip: "127.0.0.1", target: "cockpit", ok: true, detail: "Offline demo session" }] },

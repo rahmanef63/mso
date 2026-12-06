@@ -217,7 +217,12 @@
   let isDesktopFloating = $derived(isDesktopShell && effectiveViewportWidth >= 720 && Boolean(activeSession?.authenticated));
   let desktopBounds = $derived<DesktopBounds>({
     width: Math.max(360, effectiveViewportWidth),
-    height: Math.max(320, viewportHeight - (resolvedChrome === "macos" ? 106 : 48)),
+    height: Math.max(
+      320,
+      viewportHeight - (resolvedChrome === "macos"
+        ? (shellPrefs.dockPosition === "bottom" && shellPrefs.dockVisibility === "always" ? 106 : 36)
+        : 48),
+    ),
     top: 0,
     bottom: 0,
   });
@@ -822,6 +827,8 @@
         {resolvedChrome}
         {themeMode}
         {signingOut}
+        showSystemMonitor={shellPrefs.menuBarStats}
+        showAiUsage={shellPrefs.menuBarAiUsage}
         onOpenApp={openApp}
         onCommandPalette={() => { paletteOpen = true; }}
         onControlCenter={() => { controlOpen = true; }}
@@ -875,9 +882,15 @@
       <MacosDock
         dockApps={pinnedDockApps}
         {openAppSet}
+        {openWindows}
         {minimizedWindows}
+        dockPosition={shellPrefs.dockPosition}
+        dockVisibility={shellPrefs.dockVisibility}
+        dockGrouped={shellPrefs.dockGrouped}
         onOpenApp={openApp}
         onFocusOrOpenApp={focusOrOpenApp}
+        onFocusWindow={(id) => winStore.restoreWindow(id)}
+        onCloseWindow={closeWindowSafely}
         onLaunchpad={() => { launchpadOpen = !launchpadOpen; missionOpen = false; }}
         onMissionControl={() => { missionOpen = !missionOpen; launchpadOpen = false; }}
         onRestoreWindow={(id) => winStore.restoreWindow(id)}

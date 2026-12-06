@@ -4,7 +4,7 @@ import { createBrowserBackupFlow } from "../src/lib/settings/browser-backup-flow
 import {
   ACCENT_KEY, BOLD_TEXT_KEY, BROWSER_PREFS_KIND, BROWSER_PREFS_SCHEMA, TEXT_SIZE_KEY,
 } from "../src/lib/settings/browser-backup.ts";
-import { SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
+import { DEFAULT_SHELL_PREFS, SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
 
 const NOW = new Date("2026-11-28T09:00:00.000Z");
 
@@ -71,7 +71,7 @@ test("confirm writes the staged values and reloads once", () => {
   assert.equal(storage.map.get(BOLD_TEXT_KEY), "true");
   assert.equal(storage.map.get(TEXT_SIZE_KEY), "70");
   assert.deepEqual(JSON.parse(storage.map.get(SHELL_STORAGE_KEY)!), {
-    desktop: "windows", mobile: "ios", override: "auto", iosStyle: "classic",
+    ...DEFAULT_SHELL_PREFS, desktop: "windows",
   });
   assert.equal(reloads(), 1);
   assert.equal(flow.snapshot().pending, null);

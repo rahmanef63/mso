@@ -21,11 +21,12 @@ describe("host API role policy", () => {
     expect(requiredRoleForRequest(req("DELETE", "/api/v1/fs/delete"))).toBe("owner");
   });
 
-  it("keeps shells, audit, cleanup and self-update owner-only on every verb", () => {
+  it("keeps shells, ai-usage, audit, cleanup and self-update owner-only on every verb", () => {
     for (const path of [
       "/api/v1/exec/run",
       "/api/v1/editor/exec",
       "/api/v1/term/stream",
+      "/api/v1/sys/ai-usage",
       "/api/v1/sys/audit",
       "/api/v1/sys/cleanup",
       "/api/v1/sys/update",

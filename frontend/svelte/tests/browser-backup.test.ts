@@ -5,7 +5,7 @@ import {
   collectBrowserPrefs, describeSkipped, isKnownKey, parseBrowserBackup, restoreBrowserPrefs,
   TEXT_SIZE_KEY, validateStoredValue, type BrowserPrefsBlob, type StorageLike,
 } from "../src/lib/settings/browser-backup.ts";
-import { SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
+import { DEFAULT_SHELL_PREFS, SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & { dump(): Record<string, string> } {
   const map = new Map(Object.entries(initial));
@@ -33,12 +33,12 @@ test("allowlist is exact: no prefix wildcard, no key without a reader", () => {
 test("sv:shell is normalized and strictly validated per field", () => {
   assert.deepEqual(
     JSON.parse(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ desktop: "windows", mobile: "android" }))!),
-    { desktop: "windows", mobile: "android", override: "auto", iosStyle: "classic" },
+    { ...DEFAULT_SHELL_PREFS, desktop: "windows", mobile: "android" },
   );
   // Unknown members are dropped, not carried through.
   assert.deepEqual(
     JSON.parse(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ desktop: "dashboard", junk: 1 }))!),
-    { desktop: "dashboard", mobile: "ios", override: "auto", iosStyle: "classic" },
+    { ...DEFAULT_SHELL_PREFS, desktop: "dashboard" },
   );
   assert.equal(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ desktop: "amiga" })), null);
   assert.equal(validateStoredValue(SHELL_STORAGE_KEY, "not json"), null);

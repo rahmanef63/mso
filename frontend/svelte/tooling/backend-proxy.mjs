@@ -60,6 +60,7 @@ const ROUTES = {
   "/api/v1/shell-apps/": ["GET", "POST"],
   "/api/v1/stock/search": ["GET"],
   "/api/v1/workflows": ["GET", "POST"],
+  "/api/v1/sys/ai-usage": ["GET"],
   "/api/v1/sys/audit": ["GET"],
   "/api/v1/sys/stats": ["GET"],
   "/api/v1/sys/processes": ["GET"],
