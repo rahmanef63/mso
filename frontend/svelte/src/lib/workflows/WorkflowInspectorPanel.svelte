@@ -122,7 +122,7 @@
         {:else if field.kind === "textarea"}
           <div class="field">
             <label for={`wf-cfg-${field.key}`}>{field.label}</label>
-            <textarea id={`wf-cfg-${field.key}`} rows="3" placeholder={field.placeholder} value={String(selectedNode.config[field.key] ?? "")} oninput={(e) => setNodeConfig(field.key, (e.currentTarget as HTMLTextAreaElement).value)}></textarea>
+            <textarea id={`wf-cfg-${field.key}`} rows="3" placeholder={field.placeholder} value={String(selectedNode.config[field.key] ?? (field.key === "message" ? selectedNode.config.prompt : "") ?? "")} oninput={(e) => setNodeConfig(field.key, (e.currentTarget as HTMLTextAreaElement).value)}></textarea>
           </div>
         {:else if field.kind === "number"}
           <div class="field">

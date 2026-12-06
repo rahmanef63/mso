@@ -30,7 +30,7 @@ function assertRuntimeInput(value: unknown, depth = 0): void {
   }
 }
 function inputObject(raw: unknown): Record<string, unknown> { if (!graphObject(raw) || Buffer.byteLength(JSON.stringify(raw)) > 64 * 1024) throw new Error("workflow graph input must be an object up to 64 KiB"); assertRuntimeInput(raw); return structuredClone(raw); }
-function retryPolicy(node: WorkflowGraph["nodes"][number]) { const raw = graphObject(node.config.retry) ? node.config.retry : {}; return { maxAttempts: Math.max(1, Math.min(5, Math.trunc(Number(raw.maxAttempts) || 1))), backoffMs: Math.max(0, Math.min(30_000, Math.trunc(Number(raw.backoffMs) || 0))) }; }
+function retryPolicy(node: WorkflowGraph["nodes"][number]) { if (node.type === "agent" && node.config.requireCompletion) return { maxAttempts: 1, backoffMs: 0 }; const raw = graphObject(node.config.retry) ? node.config.retry : {}; return { maxAttempts: Math.max(1, Math.min(5, Math.trunc(Number(raw.maxAttempts) || 1))), backoffMs: Math.max(0, Math.min(30_000, Math.trunc(Number(raw.backoffMs) || 0))) }; }
 function sleep(ms:number){return ms?new Promise((resolve)=>setTimeout(resolve,ms)):Promise.resolve();}
 
 async function execute(run: WorkflowGraphRun, graph: WorkflowGraph, input: Record<string, unknown>, context: CapabilityRunContext, resolve: Resolver): Promise<void> {
@@ -61,7 +61,8 @@ async function execute(run: WorkflowGraphRun, graph: WorkflowGraph, input: Recor
       }
       if(!progressed&&remaining.size)throw new Error("workflow graph could not make progress; inspect dependencies/branches");
     }
-    run.state=handledErrors?"completed_with_errors":"completed";
+    if (cancelled.has(run.id)) { run.state = "interrupted"; run.error = "Stopped by user."; }
+    else run.state=handledErrors?"completed_with_errors":"completed";
   } catch(error){if(run.state!=="failed"&&run.state!=="interrupted"){run.state="failed";run.error=redactor.text(redactText(error instanceof Error?error.message:"workflow graph failed",800));}}
   run.finishedAt=run.updatedAt=new Date().toISOString();await writeWorkflowGraphRun(run);await sessionEvent(run.state,graph.name);
 }

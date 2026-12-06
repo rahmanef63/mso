@@ -5,6 +5,7 @@ import { artifactLocation } from "@/lib/agent/artifact-paths";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { resolveHistoricalSessionArtifactForOwner } from "@/lib/agent/session-artifact-resolver";
 import { jevPreservationStatus } from "@/lib/agent/session-jev-preservation";
+import { handleOwnerResources } from "./handler-resources";
 import {
   ownerSessionSummaries,
   resolveAgentSessionOwnerRef,
@@ -35,6 +36,7 @@ export async function handleGetAgentSessions(req: NextRequest) {
   if (!principal)
     return NextResponse.json({ error: "owner_role_required" }, { status: 403 });
   const view = req.nextUrl.searchParams.get("view");
+  if (view === "resources") return handleOwnerResources(req.nextUrl.searchParams, principal);
   if (view === "artifact") {
     try {
       const ref = String(req.nextUrl.searchParams.get("id") || req.nextUrl.searchParams.get("ref") || "").trim();

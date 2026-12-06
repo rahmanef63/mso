@@ -13,6 +13,7 @@ export type DockAppDef = {
 
 export const APP_SLUGS: AppSlugMap = {
   assistant: "assistant", files: "files", editor: "editor", docs: "docs", workflows: "workflows",
+  explorer: "explorer", "task-scheduler": "task-scheduler", "task-manager": "task-manager",
   organization: "organization", memory: "memory", store: "store", extensions: "extensions", infra: "infra",
   integrations: "integrations", channels: "channels", processes: "processes", services: "services",
   packages: "packages", apps: "apps", settings: "settings", "shell-settings": "shell-settings",
@@ -35,6 +36,9 @@ export const DOCK_APPS: readonly DockAppDef[] = [
   { app: "editor", label: "Open Editor", title: "Code Editor", multi: true },
   { app: "docs", label: "Docs", title: "Docs" },
   { app: "workflows", label: "Workflows", title: "Workflows" },
+  { app: "explorer", label: "Explorer", title: "Explorer", ownerOnly: true },
+  { app: "task-scheduler", label: "Task Scheduler", title: "Task Scheduler", operatorOrOwner: true },
+  { app: "task-manager", label: "Task Manager", title: "Task Manager" },
   { app: "n8n", label: "n8n", title: "n8n" },
   { app: "t3", label: "T3 Code", title: "T3 Code", operatorOrOwner: true },
   { app: "organization", label: "Organization", title: "Organization" },

@@ -39,6 +39,7 @@ export async function runWorkflowGraphChild(
   context: CapabilityRunContext,
   resolve: Resolver,
   deadlineAt?: number,
+  manualEntry = false,
 ) {
   const principal = context.principal ?? context.actor;
   if (!principal) throw new Error("workflow child requires principal");
@@ -46,6 +47,8 @@ export async function runWorkflowGraphChild(
   const { startWorkflowGraph, workflowGraphRunStatus } = await import("./graph-engine");
   const child = await getWorkflowGraph(principal, workflowId);
   if (!child) throw new Error("workflow child graph not found");
+  const entry = manualEntry ? child.nodes.find(node => node.type === "manual" && !node.disabled) : undefined;
+  if (manualEntry && !entry) throw new Error("scheduled workflow needs an enabled manual trigger");
   const started = await startWorkflowGraph(
     child,
     input,
@@ -53,7 +56,7 @@ export async function runWorkflowGraphChild(
     context,
     resolve,
     principal,
-    { type: "system", receivedAt: new Date().toISOString() },
+    { type: "system", receivedAt: new Date().toISOString(), ...(entry ? { nodeId: entry.id } : {}) },
     run.ancestry ?? [graph.id],
   );
   let latest = started;

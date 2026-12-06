@@ -122,9 +122,10 @@ export async function readWorkflowGraphs(
 }
 
 export async function readWorkflowRuns(
-  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(), offset = 0,
 ): Promise<WorkflowRunsPage> {
-  const payload = await fetchJson("/api/v1/workflows?runs=1", "Workflow runs", signal, fetcher, bridge);
+  const path = offset ? `/api/v1/workflows?runs=1&offset=${offset}` : "/api/v1/workflows?runs=1";
+  const payload = await fetchJson(path, "Workflow runs", signal, fetcher, bridge);
   if (Array.isArray(payload)) {
     const runs = payload.map(validateRun);
     return { runs, total: runs.length };

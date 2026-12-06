@@ -3,7 +3,7 @@ import { createAgentSession } from "@/lib/agent/session-store";
 import type { WorkflowGraphNode } from "@/lib/contracts/workflow-graph";
 import type { CapabilityTool } from "@/lib/capabilities/tool";
 import type { CapabilityRuntime } from "@/lib/capabilities/runtime";
-import { listWorkflowGraphTriggerSources } from "./graph-store";
+import { getWorkflowGraph, listWorkflowGraphTriggerSources } from "./graph-store";
 import { scheduleBucket } from "./schedule";
 import { startWorkflowGraph, workflowGraphRunId } from "./graph-engine";
 import { readWorkflowGraphRun, readWorkflowGraphScheduleClaim } from "./graph-run-store";
@@ -22,6 +22,7 @@ async function runScheduled(principal: string, owner: string, graph: Awaited<Ret
   const scheduledAt = mode === "runAt" ? bucket.slice("runAt:".length) : new Date(Math.floor(now.getTime() / 60000) * 60000).toISOString();
   const session = await createAgentSession(principal, "cli", { title: `Schedule: ${graph.name}`, titleSource: "auto" });
   const context = { principal, actor: principal, sessionId: session.id, scope: "exec" as const, ...(capabilities ? { capabilities } : {}) };
+  if ((await getWorkflowGraph(principal, graph.id))?.revision !== graph.revision) return false;
   await startWorkflowGraph(graph, { trigger: { type: "schedule", nodeId: node.id, bucket, at: scheduledAt } }, idempotency, context, resolve, principal, { type: "schedule", nodeId: node.id, receivedAt: now.toISOString(), scheduleMode: mode, scheduledAt });
   return true;
 }
