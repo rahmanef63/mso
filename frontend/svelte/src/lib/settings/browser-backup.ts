@@ -5,12 +5,8 @@
 // export keys nothing reads and would import `mso.device.id`, the second auth
 // factor. So: explicit allowlist, every key validated in both directions.
 
-import {
-  hasValidShellPrefField,
-  normalizeShellPrefs,
-  SHELL_STORAGE_KEY,
-  type StorageLike as ShellStorage,
-} from "../shell/shell-prefs-store.ts";
+import { SHELL_STORAGE_KEY, type StorageLike as ShellStorage } from "../shell/shell-prefs-store.ts";
+import { mergeShellRow, shellPrefPatch } from "./backup-shell-row.ts";
 
 export const BROWSER_PREFS_KIND = "mso.browser-prefs";
 export const BROWSER_PREFS_SCHEMA = 1;
@@ -62,11 +58,10 @@ export function validateStoredValue(key: string, raw: unknown): string | null {
       return null;
     }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const rec = parsed as Record<string, unknown>;
-    const normalized = normalizeShellPrefs(rec);
-    // A row whose every known field was unusable normalizes to the defaults;
-    // writing that would read back as "this build ignored your backup".
-    return hasValidShellPrefField(rec) ? JSON.stringify(normalized) : null;
+    const patch = shellPrefPatch(parsed as Record<string, unknown>);
+    // A row whose every known field was unusable yields an empty patch; writing
+    // that would read back as "this build ignored your backup".
+    return Object.keys(patch).length > 0 ? JSON.stringify(patch) : null;
   }
   if (key === ACCENT_KEY) return HEX.test(raw) ? raw.toLowerCase() : null;
   if (key === BOLD_TEXT_KEY) return raw === "true" || raw === "false" ? raw : null;
@@ -165,6 +160,10 @@ export function parseBrowserBackup(text: string): ParseResult {
  * before the first write, so a quota failure halfway through puts storage back
  * exactly as it was; anything else leaves two half-applied appearance sets with
  * no way to tell which is which. Keys absent from the blob are never deleted.
+ *
+ * A `sv:shell` row is merged over the stored row rather than written whole: the
+ * patch only holds the fields the file carried, so an old backup that never knew
+ * about dock or menu-bar preferences cannot reset them.
  */
 export function restoreBrowserPrefs(blob: BrowserPrefsBlob, storage: StorageLike | null): RestoreResult {
   if (!storage) return { ok: false, error: "This browser does not allow local storage.", rolledBack: false };
@@ -179,7 +178,7 @@ export function restoreBrowserPrefs(blob: BrowserPrefsBlob, storage: StorageLike
   const restored: string[] = [];
   for (const [key, value] of entries) {
     try {
-      storage.setItem(key, value);
+      storage.setItem(key, key === SHELL_STORAGE_KEY ? mergeShellRow(value, storage) : value);
       restored.push(key);
     } catch {
       let rolledBack = true;
