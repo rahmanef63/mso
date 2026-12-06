@@ -17,6 +17,8 @@
     selectedRun: WorkflowRunDetail | null;
     loadingDetail: boolean;
     busy: boolean;
+    readOnly?: boolean;
+    confirmRetries?: boolean;
     onFilterChange: (value: string) => void;
     onStateFilterChange: (next: RunStateFilter) => void;
     onInspectRun: (runId: string) => void;
@@ -33,6 +35,8 @@
     selectedRun,
     loadingDetail,
     busy,
+    readOnly = false,
+    confirmRetries = false,
     onFilterChange,
     onStateFilterChange,
     onInspectRun,
@@ -41,16 +45,18 @@
     onDeleteRun,
   }: Props = $props();
 
+  const filterId = $props.id();
   let confirmDeleteId = $state<string | null>(null);
+  let confirmRetryId = $state<string | null>(null);
   const filters: readonly RunStateFilter[] = ["all", "running", "completed", "failed"];
 </script>
 
 <div class="wf-runs-shell">
   <div class="wf-runs-toolbar">
     <div class="wf-search-wrap">
-      <label class="sr-only" for="workflows-runs-filter">Filter runs</label>
+      <label class="sr-only" for={filterId}>Filter runs</label>
       <input
-        id="workflows-runs-filter"
+        id={filterId}
         type="search"
         value={filterQuery}
         placeholder="Workflow name, run state, or trigger"
@@ -123,19 +129,28 @@
             </div>
           {/if}
 
-          <div class="wf-detail-actions">
-            {#if selectedRun.state === "running"}
-              <button type="button" class="wf-xs-btn danger" disabled={busy} onclick={() => onStopRun(selectedRun.id)}>Stop run</button>
-            {:else}
-              <button type="button" class="wf-xs-btn" disabled={busy} onclick={() => onRetryRun(selectedRun.id)}>Retry run</button>
-              {#if confirmDeleteId === selectedRun.id}
-                <button type="button" class="wf-xs-btn danger" disabled={busy} onclick={() => { confirmDeleteId = null; onDeleteRun(selectedRun.id); }}>Confirm delete</button>
-                <button type="button" class="wf-xs-btn" onclick={() => { confirmDeleteId = null; }}>Cancel</button>
+          {#if !readOnly}
+            <div class="wf-detail-actions">
+              {#if selectedRun.state === "running"}
+                <button type="button" class="wf-xs-btn danger" disabled={busy} onclick={() => onStopRun(selectedRun.id)}>Stop run</button>
+              {:else if confirmRetryId === selectedRun.id}
+                <p>Start a new run from the first step?</p>
+                <button type="button" class="wf-xs-btn" disabled={busy} onclick={() => { confirmRetryId = null; onRetryRun(selectedRun.id); }}>Start new run</button>
+                <button type="button" class="wf-xs-btn" onclick={() => { confirmRetryId = null; }}>Cancel</button>
               {:else}
-                <button type="button" class="wf-xs-btn danger" disabled={busy} onclick={() => { confirmDeleteId = selectedRun.id; }}>Delete receipt</button>
+                <button type="button" class="wf-xs-btn" disabled={busy} onclick={() => {
+                  confirmDeleteId = null;
+                  if (confirmRetries) confirmRetryId = selectedRun.id; else onRetryRun(selectedRun.id);
+                }}>Retry run</button>
+                {#if confirmDeleteId === selectedRun.id}
+                  <button type="button" class="wf-xs-btn danger" disabled={busy} onclick={() => { confirmDeleteId = null; onDeleteRun(selectedRun.id); }}>Confirm delete</button>
+                  <button type="button" class="wf-xs-btn" onclick={() => { confirmDeleteId = null; }}>Cancel</button>
+                {:else}
+                  <button type="button" class="wf-xs-btn danger" disabled={busy} onclick={() => { confirmDeleteId = selectedRun.id; }}>Delete receipt</button>
+                {/if}
               {/if}
-            {/if}
-          </div>
+            </div>
+          {/if}
 
           {#if selectedRun.nodes.length === 0}
             <p class="wf-empty">No per-node step details were returned for this run receipt.</p>

@@ -4,11 +4,21 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-07
+
+**Added**
+
+- `workflows` add MSO task apps and completion-gated agent handoffs
+
+**Fixed**
+
+- `ci` avoid conflicts in frontend browser suite registration
+
 ## 2026-12-06
 
 **Added**
 
-- `settings` expose Dock and Menu Bar controls in Settings Appearance and enable menu bar monitors by default
+- `settings` expose Dock and Menu Bar controls in Settings Appearance and enable menu bar monitors by default (#451)
 - `shell` add Muelle-inspired dock physics, grouping, smart-hide, and menu bar monitors (#450)
 
 ## 2026-12-05
@@ -1175,43 +1185,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `features` define modular external feature contract
 - `release` record Windows taskbar fidelity
-
-## 2026-09-26
-
-**Added**
-
-- `jev` productionize decision plane
-- `settings` add an Account section for profile, password, devices, and about
-- `jev` add policy-bound MCP actions
-- `workflows` isolate source-changing agents
-- `agent` recover interrupted sessions automatically
-- connect OpenRouter for JEV without switching model
-- route JEV through OpenRouter and preserve sessions
-- `integrations` clarify DOKU credential fields
-- `memory` expose backup history and checksum-bound verification receipts
-
-**Fixed**
-
-- `jev` close release contract gaps
-- `auth` rebuild the account profile before writing it
-- `windows` match native taskbar proportions
-- `worktrees` keep runtime paths out of build tracing
-- `memory` keep runtime backup paths out of build tracing
-- `tests` make recovery fixtures portable
-- `workflows` close source isolation bypasses
-- `config` document agent worktree root
-- tolerate bounded session name contention
-
-**Changed**
-
-- `mcp` preserve architecture line ratchet
-
-**Tests**
-
-- `memory` isolate backup panel accessibility and preserve failure evidence
-
-**Docs**
-
-- refresh changelog for Windows taskbar fidelity
-- `launch` focus demo on one verifiable agent journey
-- `launch` define measurable MSO readiness contract

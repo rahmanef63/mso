@@ -112,6 +112,12 @@ export const REGISTRY: readonly SliceBudgetEntry[] = [
     "Owner-private organization chart mutations at 40/min.",
   ),
   limited(
+    "resource-explorer",
+    STATIC,
+    { max: 90, file: "app/api/v1/agent-sessions/handler-resources.ts", line: 7, note: "owner-resources limiter: 90 per 60 s per device" },
+    "Lists, previews, and downloads private session artifacts through the Owner API.",
+  ),
+  limited(
     "runtime-apps",
     STATIC,
     { max: 12, file: "lib/camoufox/http.ts", line: 36, note: "camoufox limiter: 12 per 60 s; desktop lifecycle 12/min" },

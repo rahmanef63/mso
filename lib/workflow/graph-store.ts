@@ -107,17 +107,43 @@ export async function createWorkflowGraph(principal: string, raw: unknown, reaso
 }
 
 export async function updateWorkflowGraph(principal: string, id: string, expectedRevision: string, raw: unknown, reason: WorkflowGraphVersionReason = "update", options: { remember?: boolean } = {}): Promise<WorkflowGraph> {
-  const owner = workflowGraphOwner(principal), definition = await bindOrganizationTargets(parseWorkflowGraphDefinition(raw));
-  const graph = await withGraphLock(owner, async () => {
-    const store = await readWorkflowGraphStore(owner, principal), index = store.graphs.findIndex((graph) => graph.id === id);
+  const definition = await bindOrganizationTargets(parseWorkflowGraphDefinition(raw));
+  if (definition.id && definition.id !== id) throw new Error("workflow graph id mismatch");
+  const graph = await reviseGraph(principal, id, expectedRevision, reason, () => definition);
+  if (options.remember) await rememberWorkflowGraphSave(principal, graph, reason).catch(() => false);
+  return graph;
+}
+
+async function reviseGraph(
+  principal: string, id: string, expectedRevision: string, reason: WorkflowGraphVersionReason,
+  revise: (current: WorkflowGraph) => WorkflowGraphDefinition,
+): Promise<WorkflowGraph> {
+  const owner = workflowGraphOwner(principal);
+  return withGraphLock(owner, async () => {
+    const store = await readWorkflowGraphStore(owner, principal);
+    const index = store.graphs.findIndex((graph) => graph.id === id);
     if (index < 0) throw new Error("workflow graph not found");
     const current = store.graphs[index];
     if (current.revision !== expectedRevision) throw new Error("workflow graph revision changed; refresh before editing");
-    if (definition.id && definition.id !== id) throw new Error("workflow graph id mismatch");
-    const graph = materialize({ ...definition, id }, current); store.principal = principal; store.graphs[index] = graph; await writeStore(store); await saveWorkflowGraphVersion(owner, graph, reason); return graph;
+    const graph = materialize({ ...revise(current), id }, current);
+    store.principal = principal;
+    store.graphs[index] = graph;
+    await writeStore(store);
+    await saveWorkflowGraphVersion(owner, graph, reason);
+    return graph;
   });
-  if (options.remember) await rememberWorkflowGraphSave(principal, graph, reason).catch(() => false);
-  return graph;
+}
+
+export function setWorkflowScheduleDisabled(principal: string, id: string, revision: string, nodeId: string, disabled: boolean) {
+  return reviseGraph(principal, id, revision, "update", (current) => {
+    if (current.status !== "active") throw new Error("workflow must be active to change its schedule");
+    if (!current.nodes.some(node => node.id === nodeId && node.type === "schedule")) throw new Error("schedule node not found");
+    // Keep the saved execution bindings pinned. Pausing does not review an agent target.
+    const nodes = current.nodes.map(node => node.id !== nodeId ? node : {
+      id: node.id, name: node.name, type: node.type, config: node.config, position: node.position, ...(disabled ? { disabled } : {}),
+    });
+    return { ...current, nodes };
+  });
 }
 
 export async function deleteWorkflowGraph(principal: string, id: string, expectedRevision: string): Promise<{ id: string; deleted: true }> {

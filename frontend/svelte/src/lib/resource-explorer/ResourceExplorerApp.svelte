@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { readReportPreview, readResources, resourceUrl, type Resource, type ResourceKind } from "./resources-api.ts";
+
+  let q = $state(""), kind = $state<"" | ResourceKind>("");
+  let filters = $state({ q: "", kind: "" as "" | ResourceKind });
+  let resources = $state<Resource[]>([]), nextBefore = $state<string>();
+  let selected = $state<Resource | null>(null), report = $state<{ text: string; truncated: boolean } | null>(null);
+  let error = $state(""), previewError = $state(""), unavailable = $state(0), loading = $state(false);
+  let listRequest: AbortController | undefined, previewRequest: AbortController | undefined;
+  const message = (cause: unknown) => cause instanceof Error ? cause.message : "Explorer is unavailable.";
+
+  async function load(before?: string) {
+    listRequest?.abort();
+    const request = listRequest = new AbortController();
+    if (!before) { filters = { q, kind }; nextBefore = undefined; resources = []; closePreview(); }
+    loading = true; error = "";
+    try {
+      const page = await readResources({ ...filters, before }, request.signal);
+      if (request.signal.aborted) return;
+      resources = before ? [...new Map([...resources, ...page.resources].map(row => [row.id, row])).values()] : page.resources;
+      unavailable = (before ? unavailable : 0) + page.unavailableSources;
+      nextBefore = page.nextBefore;
+    } catch (cause) { if (!request.signal.aborted) error = message(cause); }
+    finally { if (!request.signal.aborted) loading = false; }
+  }
+
+  function closePreview() {
+    previewRequest?.abort();
+    selected = null; report = null; previewError = "";
+  }
+
+  async function open(row: Resource) {
+    closePreview();
+    selected = row;
+    if (row.kind !== "report") return;
+    const request = previewRequest = new AbortController();
+    try {
+      const next = await readReportPreview(row, request.signal);
+      if (!request.signal.aborted) report = next;
+    } catch (cause) { if (!request.signal.aborted) previewError = message(cause); }
+  }
+
+  onMount(() => { void load(); return () => { listRequest?.abort(); previewRequest?.abort(); }; });
+</script>
+
+<section class="explorer" aria-label="Explorer">
+  <header class="feature-header">
+    <h2>Explorer</h2>
+    <button type="button" disabled={loading} onclick={() => void load()}>Refresh</button>
+  </header>
+  <div class="explorer-content">
+    <form class="resource-search" onsubmit={event => { event.preventDefault(); void load(); }}>
+      <label>Search resources <input type="search" bind:value={q} maxlength="160" placeholder="Project, file, or session" /></label>
+      <label>Resource type
+        <select bind:value={kind}>
+          <option value="">All resources</option><option value="report">Reports</option><option value="screenshot">Screenshots</option>
+        </select>
+      </label>
+      <button type="submit">Search</button>
+    </form>
+    {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+    {#if unavailable && !error}<p role="status">Some sessions could not be read ({unavailable}).</p>{/if}
+    {#if loading}<p role="status">Loading resources…</p>
+    {:else if !error && !resources.length}
+      <p>{nextBefore ? "No matching resources in these sessions. Search older sessions below." : filters.q || filters.kind ? "No matching resources." : "No resources yet. Save a workflow report or register a session artifact to see it here."}</p>
+    {/if}
+    <div class="resource-grid">
+      {#if resources.length}
+        <ul aria-label="Resources">
+          {#each resources as row (row.id)}
+            <li>
+              <button type="button" class="resource" aria-pressed={selected?.id === row.id} onclick={() => void open(row)}>
+                <strong>{row.feature}</strong>
+                <span>{row.project} · {row.kind === "report" ? "Report" : "Screenshot"} · {row.source.toUpperCase()}</span>
+                <small>{row.sessionTitle} · {new Date(row.createdAt).toLocaleString()}</small>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if selected}
+        {@const row = selected}
+        <aside aria-label="Resource preview" class="resource-preview">
+          <div class="preview-heading">
+            <h3>{row.feature}</h3>
+            <button type="button" onclick={closePreview}>Close preview</button>
+          </div>
+          <p>{row.filename}</p>
+          <p>{row.sessionTitle} · {Math.max(1, Math.round(row.bytes / 1024))} KB</p>
+          <a href={resourceUrl(row, false)} download={row.filename}>Download</a>
+          {#if previewError}<p class="feedback error" role="alert">{previewError}</p>
+          {:else if row.kind === "screenshot"}
+            {#key row.id}
+              <img src={resourceUrl(row, true)} alt={`Screenshot from ${row.sessionTitle}`} onerror={() => { previewError = "Screenshot preview is unavailable."; }} />
+            {/key}
+          {:else if report}
+            <pre>{report.text}</pre>
+            {#if report.truncated}<p>Download the report to read the complete result.</p>{/if}
+          {:else}<p role="status">Loading preview…</p>{/if}
+        </aside>
+      {/if}
+    </div>
+    {#if nextBefore}<button type="button" disabled={loading} onclick={() => void load(nextBefore)}>Search older sessions</button>{/if}
+  </div>
+</section>
+
+<style>
+  .explorer { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  .explorer-content { overflow: auto; padding: 0.85rem; }
+  .resource-search { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.85rem; }
+  label { display: grid; min-width: 0; gap: 0.35rem; }
+  label:first-child { flex: 1 1 12rem; }
+  input, select { width: 100%; min-width: 0; }
+  .resource-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }
+  ul { display: grid; align-content: start; gap: 0.4rem; list-style: none; margin: 0; padding: 0; min-width: 0; }
+  .resource { width: 100%; display: grid; gap: 0.25rem; text-align: start; white-space: normal; padding: 0.6rem; overflow-wrap: anywhere; }
+  .resource[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+  small, span, p { color: var(--muted); }
+  .resource-preview { border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; min-width: 0; overflow-wrap: anywhere; }
+  .preview-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+  h3 { margin: 0; }
+  img { display: block; max-width: 100%; max-height: 55vh; object-fit: contain; margin-top: 0.65rem; }
+  pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; }
+</style>

@@ -23,7 +23,7 @@ export const DEFAULT_DOCK_GROUPS: readonly DockGroupSpec[] = [
   {
     id: "group-agents",
     label: "Agents",
-    apps: ["workflows", "n8n", "organization", "agent-group", "agent-vault", "memory", "bot-desktops"],
+    apps: ["workflows", "explorer", "task-scheduler", "task-manager", "n8n", "organization", "agent-group", "agent-vault", "memory", "bot-desktops"],
   },
   {
     id: "group-media",

@@ -13,6 +13,7 @@ import {
   createWorkflowGraph,
   deleteWorkflowGraph,
   getWorkflowGraph,
+  setWorkflowScheduleDisabled,
   updateWorkflowGraph,
   workflowGraphOwner,
 } from "@/lib/workflow/graph-store";
@@ -77,6 +78,16 @@ export async function handlePostWorkflow(req: NextRequest): Promise<Response> {
       return NextResponse.json({
         graph: await updateWorkflowGraph(session.principal, String(body.graph_id ?? ""), String(body.expected_revision ?? ""), body.graph, "update", { remember: true }),
       }, { headers });
+    }
+    if (action === "schedule_toggle") {
+      if (typeof body.disabled !== "boolean") return failCode("schedule disabled flag is required");
+      try {
+        const graph = await setWorkflowScheduleDisabled(session.principal, String(body.graph_id ?? ""),
+          String(body.expected_revision ?? ""), String(body.node_id ?? ""), body.disabled);
+        return NextResponse.json({ graph }, { headers });
+      } catch (error) {
+        return fail(error, error instanceof Error && error.message.includes("revision changed") ? 409 : 400);
+      }
     }
     if (action === "delete") {
       return NextResponse.json(await deleteWorkflowGraph(session.principal, String(body.graph_id ?? ""), String(body.expected_revision ?? "")), { headers });

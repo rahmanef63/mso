@@ -49,6 +49,9 @@
     editor: () => import("../editor/CodeEditorApp.svelte"),
     docs: () => import("../docs/DocsApp.svelte"),
     workflows: () => import("../workflows/WorkflowsApp.svelte"),
+    explorer: () => import("../resource-explorer/ResourceExplorerApp.svelte"),
+    "task-scheduler": () => import("../workflows/TaskSchedulerApp.svelte"),
+    "task-manager": () => import("../workflows/TaskManagerApp.svelte"),
     integrations: () => import("../integrations/IntegrationsView.svelte"),
     channels: () => import("../integrations/ChannelsView.svelte"),
     organization: () => import("../organization/OrganizationApp.svelte"),
@@ -73,7 +76,7 @@
   };
 
   const cache = new Map<string, Promise<AnySliceComponent>>();
-  const ROLE_PROPS = new Set(["integrations", "channels", "store", "extensions", "infra", "agent-vault", "agent-group", "create-app", "camoufox", "bot-desktops"]);
+  const ROLE_PROPS = new Set(["task-manager", "task-scheduler", "integrations", "channels", "store", "extensions", "infra", "agent-vault", "agent-group", "create-app", "camoufox", "bot-desktops"]);
 
   function getSlice(app: string): Promise<AnySliceComponent> | null {
     const loader = LOADERS[app];
@@ -140,8 +143,8 @@
   }
 
   let promise = $derived(
-    ((win.app === "devices" || win.app === "terminal") && session.role !== "owner")
-    || (win.app === "t3" && !hasOperatorAccess(session.role)) ? null : getSlice(win.app),
+    (["devices", "terminal", "explorer"].includes(win.app) && session.role !== "owner")
+    || (["t3", "task-scheduler"].includes(win.app) && !hasOperatorAccess(session.role)) ? null : getSlice(win.app),
   );
 </script>
 

@@ -17,9 +17,9 @@ export const WORKFLOW_PALETTE_ITEMS: readonly WorkflowPaletteItem[] = [
     defaultName: "Cron Schedule", defaults: { mode: "cron", cron: "*/15 * * * *", timezone: "UTC" },
   },
   {
-    id: "action-http", type: "integration", title: "HTTP Request", category: "Actions", badge: "HTTP",
-    description: "Call an external endpoint or verified integration route.",
-    defaultName: "HTTP Request", defaults: { kind: "http", method: "POST", url: "https://api.example.com/events", timeoutMs: 10000 },
+    id: "action-http", type: "integration", title: "Integration", category: "Actions", badge: "HTTP",
+    description: "Run a registered operation using a saved MSO connection.",
+    defaultName: "Integration", defaults: { user: "", provider: "", connection: "", operation: "" },
   },
   {
     id: "action-host", type: "tool", title: "Shell / Host Action", category: "Actions", badge: "Host",
@@ -29,7 +29,7 @@ export const WORKFLOW_PALETTE_ITEMS: readonly WorkflowPaletteItem[] = [
   {
     id: "ai-agent", type: "agent", title: "AI Agent", category: "AI", badge: "AI Agent",
     description: "Run an MSO agent step with a scoped prompt and tool budget.",
-    defaultName: "AI Agent", defaults: { prompt: "Summarize the input and produce structured output.", max_scope: "write", wait: true },
+    defaultName: "AI Agent", defaults: { message: "Summarize the input and produce structured output.", max_scope: "write", wait: true },
   },
   {
     id: "flow-condition", type: "condition", title: "Condition / Branch", category: "Flow", badge: "Branch",
@@ -62,6 +62,7 @@ export function configFieldsForNode(type: WorkflowNodeType): NodeConfigFieldSpec
   if (type === "webhook") {
     return [
       { key: "path", label: "Webhook path", kind: "text", placeholder: "/hook/incoming" },
+      { key: "authVariable", label: "Secret variable name", kind: "text", placeholder: "INBOUND_REPORT" },
       { key: "responseMode", label: "Response mode", kind: "select", options: ["onReceived", "lastNode"] },
     ];
   }
@@ -75,9 +76,11 @@ export function configFieldsForNode(type: WorkflowNodeType): NodeConfigFieldSpec
   }
   if (type === "integration") {
     return [
-      { key: "method", label: "HTTP method", kind: "select", options: ["GET", "POST", "PUT", "PATCH", "DELETE"] },
-      { key: "url", label: "Endpoint URL", kind: "text", placeholder: "https://api.example.com/hook" },
-      { key: "timeoutMs", label: "Timeout (ms)", kind: "number", placeholder: "10000" },
+      { key: "user", label: "Integration user", kind: "text" },
+      { key: "provider", label: "Provider", kind: "text" },
+      { key: "connection", label: "Saved connection", kind: "text" },
+      { key: "operation", label: "Registered operation", kind: "text" },
+      { key: "tool", label: "Tool name (if required)", kind: "text" },
     ];
   }
   if (type === "tool" || type === "script") {
@@ -90,7 +93,9 @@ export function configFieldsForNode(type: WorkflowNodeType): NodeConfigFieldSpec
   }
   if (type === "agent") {
     return [
-      { key: "prompt", label: "Agent prompt", kind: "textarea", placeholder: "Describe what the agent should do..." },
+      { key: "message", label: "Agent prompt", kind: "textarea", placeholder: "Describe what the agent should do..." },
+      { key: "orgSeatId", label: "Organization seat ID", kind: "text" },
+      { key: "requireCompletion", label: "Require local or A2A completion before continuing", kind: "checkbox" },
       { key: "max_scope", label: "Max scope", kind: "select", options: ["read", "write", "exec"] },
       { key: "wait", label: "Wait for completion", kind: "checkbox" },
     ];
@@ -117,7 +122,11 @@ export function configFieldsForNode(type: WorkflowNodeType): NodeConfigFieldSpec
     ];
   }
   if (type === "output") {
-    return [{ key: "format", label: "Output format", kind: "select", options: ["json", "text", "markdown"] }];
+    return [
+      { key: "format", label: "Output format", kind: "select", options: ["json", "text", "markdown"] },
+      { key: "saveReport", label: "Save JSON report to Explorer", kind: "checkbox" },
+      { key: "reportFrom", label: "Report value path", kind: "text", placeholder: "input.body or nodes.step-id.output" },
+    ];
   }
   return [];
 }
