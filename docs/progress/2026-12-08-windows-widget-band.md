@@ -99,5 +99,5 @@ The regression sweep in `tests/first-open-window.browser.mjs` was retargeted to 
 shapes as well: 768x1024 and 1024x768 (tablet), 1366x768 (16:9 laptop), 1440x900 (16:10
 laptop), with the 1280x800 and 390x844 cases already asserted elsewhere in the journey.
 
-Artifacts: `/tmp/opencode/qa-aspect/`, curated copy under
-`/home/antinrml/.cache/mso-qa-20261208/aspect/`.
+Artifacts: `qa-aspect/` in the operator QA scratch directory, one PNG per shape named in
+the table above.
