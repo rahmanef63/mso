@@ -74,7 +74,7 @@
   {#if busy}<p role="status">Loading or saving snapshot data. Completed work remains available after reopening this panel.</p>{/if}
   {#if error}<p class="snapshot-error" role="alert">{error}</p>{/if}
   {#if notice}<p role="status">{notice}</p>{/if}
-  {#if !busy && !connections.length}
+  {#if !busy && !error && !connections.length}
     {#if deployKeyOnly.length}
       <div class="snapshot-empty" role="status">
         <p><strong>Convex snapshots need a management credential.</strong> This owner has
