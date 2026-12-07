@@ -20,8 +20,7 @@
   import AndroidShell from "./AndroidShell.svelte";
   import DashboardShell from "./DashboardShell.svelte";
   import AppleIcons from "./AppleIcons.svelte";
-  import AppleDeviceSwitcher from "./AppleDeviceSwitcher.svelte";
-  import { resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
+  import type { AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, type PreviewDevice } from "../demo/demo-adapter";
@@ -182,26 +181,9 @@
   let pinnedDockApps = $derived(dockApps.filter((item) => PINNED_DOCK_APPS.has(item.app) || openAppSet.has(item.app)));
   let isDesktopShell = $derived(resolvedChrome === "macos" || resolvedChrome === "windows");
   let isMobileShell = $derived(resolvedChrome === "ios" || resolvedChrome === "android");
-  let resolvedAppleDevice = $derived<AppleDeviceId>(resolveAppleDevice(effectiveViewportWidth));
-  let effectiveAppleDeviceMode = $derived<"auto" | AppleDeviceId>(
-    appleDeviceOverride === "ipad" && resolvedChrome === "ios"
-      ? "ipad"
-      : chromeChoice === "auto"
-        ? "auto"
-        : resolvedChrome === "ios"
-          ? "ios"
-          : resolvedChrome === "macos"
-            ? "mac"
-            : "auto",
-  );
   let isPadPreview = $derived(resolvedChrome === "ios" && appleDeviceOverride === "ipad");
   let workspaceFilter = $derived(
     brightness !== 74 || nightShift ? appleWallpaperFilter(brightness, nightShift) : undefined,
-  );
-  let showAppleSwitcher = $derived(
-    (resolvedChrome === "macos" || resolvedChrome === "ios")
-      && Boolean(activeSession?.authenticated)
-      && !DEMO_ACTIVE,
   );
   let activeDesign = $derived(designProfileFor(resolvedChrome));
   let activeMobileNav = $derived.by<MobileNavSpec | null>(() => {
@@ -251,19 +233,6 @@
     setShellPrefs(applyQuickShellChoice(shellPrefs, next, effectiveViewportWidth), true);
   }
 
-  function handleAppleDeviceSelect(id: "auto" | AppleDeviceId) {
-    appleDeviceOverride = id;
-    if (id === "auto") {
-      setShellPrefs(applyQuickShellChoice(shellPrefs, "auto", effectiveViewportWidth), true);
-      return;
-    }
-    if (id === "mac") {
-      setShellPrefs(applyQuickShellChoice(shellPrefs, "macos", effectiveViewportWidth), true);
-      return;
-    }
-    setShellPrefs({ ...shellPrefs, override: "ios" }, true);
-  }
-
   function setWallpaper(next: WallpaperId) {
     wallpaper = next;
   }
@@ -297,7 +266,7 @@
     const id = winStore.openWindow(app, title, { w, h }, payload, multi ? { multi: true } : undefined);
     const next = winStore.getState();
     if (!isMac || next.order.length === before) return;
-    // Window-store new windows cascade from the top-left and collide with the Apple device switcher.
+    // Window-store new windows cascade from the top-left, so center them and keep a margin.
     winStore.moveWindow(
       id,
       Math.max(88, Math.round((viewW - w) / 2)),
@@ -945,14 +914,6 @@
   onClose={() => { startMenuOpen = false; }}
 />
 <WindowsRunDialog open={runDialogOpen} {dockApps} onOpenApp={openApp} onClose={() => { runDialogOpen = false; }} />
-<AppleDeviceSwitcher
-  visible={showAppleSwitcher}
-  modeOverride={effectiveAppleDeviceMode}
-  resolvedDevice={resolvedAppleDevice}
-  {isDark}
-  onSelectDevice={handleAppleDeviceSelect}
-  onSelectTheme={(mode) => applyTheme(mode)}
-/>
 <ContextMenu state={ctxState} onClose={() => ctxStore.close()} />
 <LazyModals
   {paletteOpen} {controlOpen} {forceQuitOpen} {shortcutsOpen} {locked}
