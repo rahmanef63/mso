@@ -35,10 +35,10 @@
     applyQuickShellChoice,
     DEFAULT_SHELL_PREFS,
     extractAppearanceFromTweaks,
-    extractShellPrefsFromTweaks,
     getShellStorage,
     readLocalShellPrefs,
     resolveActiveShell,
+    resolveBootstrapShellPrefs,
     writeLocalShellPrefs,
     type ShellPrefs,
   } from "./shell-prefs-store";
@@ -280,12 +280,7 @@
       themeMode = appearance.theme;
       wallpaper = appearance.wallpaper;
       applyAppearanceToDom(appearance);
-      if (!hadLocalShellChoice) {
-        const extracted = extractShellPrefsFromTweaks(prefs.tweaks, shellPrefs);
-        if (prefs.tweaks?.shell || extracted.migratedFromLegacyPreset) {
-          shellPrefs = extracted.prefs;
-        }
-      }
+      shellPrefs = resolveBootstrapShellPrefs(shellPrefs, prefs.tweaks, hadLocalShellChoice);
     } catch {
       // Offline or unavailable prefs must not block the workspace; local prefs stay active.
     }
@@ -687,6 +682,7 @@
               onWallpaperChange={setWallpaper}
               onEditorDirtyChange={handleEditorDirtyChange}
               onOpenInEditor={(p) => openApp("editor", "Code Editor", p, true)}
+              onOpenInMediaViewer={(p) => openApp("media", "Media Viewer", p)}
               onMobileNavChange={handleMobileNavChange}
             />
           </WindowFrame>

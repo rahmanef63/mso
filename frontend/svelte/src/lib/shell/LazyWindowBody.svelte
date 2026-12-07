@@ -7,12 +7,13 @@
   import type { ShellPrefs } from "./shell-prefs-store";
   import type { WallpaperId } from "./wallpaper-store";
   import type { ShellLayoutState, WindowState } from "./window-store";
+  import { extractPathPayload } from "./window-store";
 
   let {
     win, session, layout, chromeChoice, resolvedChrome, viewportWidth,
     shellPrefs, wallpaper,
     onFilesPathChange, onThemeChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
-    onEditorDirtyChange, onOpenInEditor, onMobileNavChange,
+    onEditorDirtyChange, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
   }: {
     win: WindowState;
     session: Session;
@@ -29,6 +30,7 @@
     onWallpaperChange?: (w: WallpaperId) => void;
     onEditorDirtyChange: (winId: string, dirty: boolean) => void;
     onOpenInEditor: (path: string) => void;
+    onOpenInMediaViewer?: (path: string) => void;
     onMobileNavChange?: (winId: string, nav: MobileNavSpec | null) => void;
   } = $props();
 
@@ -97,6 +99,7 @@
         resolvedChrome,
         onPathChange: (path: string) => onFilesPathChange(win.id, path),
         onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty),
+        onOpenInMediaViewer,
         onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
       };
     }
@@ -107,7 +110,7 @@
         onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty),
       };
     }
-    if (win.app === "media" || win.app === "image-editor") return { initialPath: typeof win.payload === "string" ? win.payload : undefined };
+    if (win.app === "media" || win.app === "image-editor") return { initialPath: extractPathPayload(win.payload) ?? undefined };
     if (win.app === "settings") {
       return {
         winId: win.id,

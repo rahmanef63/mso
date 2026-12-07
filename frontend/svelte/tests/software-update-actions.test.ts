@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { ApiError, requestSoftwareUpdate, type SoftwareUpdateStatus } from "../src/lib/settings/host-ops-api.ts";
-import { finishedSoftwareUpdate } from "../src/lib/settings/update-outcome.ts";
+import { finishedSoftwareUpdate, hasAvailableUpdate } from "../src/lib/settings/update-outcome.ts";
 
 const signal = new AbortController().signal;
 const jsonOf = (body: unknown, status = 200): typeof fetch => async () => Response.json(body, { status });
@@ -40,4 +42,22 @@ test("a stale success log or stale running build cannot grade a fresh update", (
   assert.equal(finishedSoftwareUpdate({ ...accepted, pendingBuild: true }, initial), false);
   assert.equal(finishedSoftwareUpdate({ ...accepted, running: true }, initial), false);
   assert.equal(finishedSoftwareUpdate(accepted, initial), true);
+});
+
+test("the update tag needs a real remote check, matching v1 hasAvailableUpdate", () => {
+  // v1: behind 3 + remoteChecked false -> no badge (update-refusal.test.ts).
+  assert.equal(hasAvailableUpdate({ behind: 3, pendingBuild: false, remoteChecked: false }), false);
+  assert.equal(hasAvailableUpdate({ behind: 0, pendingBuild: true, remoteChecked: false }), true);
+  assert.equal(hasAvailableUpdate({ behind: 3, pendingBuild: false, remoteChecked: true }), true);
+  assert.equal(hasAvailableUpdate({ behind: 0, pendingBuild: false, remoteChecked: true }), false);
+  assert.equal(hasAvailableUpdate({ behind: 0, pendingBuild: false, remoteChecked: false }), false);
+});
+
+test("the update card routes its tag through that guard instead of inlining the rule", () => {
+  const card = readFileSync(
+    fileURLToPath(new URL("../src/lib/settings/SoftwareUpdateCard.svelte", import.meta.url)),
+    "utf8",
+  );
+  assert.match(card, /if \(hasAvailableUpdate\(view\.status\)\) return "update-available";/);
+  assert.doesNotMatch(card, /view\.status\.behind > 0 \|\| view\.status\.pendingBuild/);
 });

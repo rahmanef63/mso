@@ -188,7 +188,8 @@ export function extractShellPrefsFromTweaks(
   const presetIsShellId = isChromeProfile(rawPreset);
   const preservedPalettePreset = rawPreset && !presetIsShellId ? rawPreset : null;
 
-  if (tweaks.shell && typeof tweaks.shell === "object" && !Array.isArray(tweaks.shell)) {
+  if (tweaks.shell && typeof tweaks.shell === "object" && !Array.isArray(tweaks.shell)
+    && hasValidShellPrefField(tweaks.shell as Record<string, unknown>)) {
     return {
       prefs: normalizeShellPrefs(tweaks.shell, base),
       migratedFromLegacyPreset: false,
@@ -208,6 +209,22 @@ export function extractShellPrefsFromTweaks(
   }
 
   return { prefs: { ...base }, migratedFromLegacyPreset: false, preservedPalettePreset };
+}
+
+/**
+ * Bootstrap policy for the workspace shell: the server may only change the shell
+ * when this device has no deliberate local choice. A valid modern `tweaks.shell`
+ * wins, legacy `tweaks.preset` migrates, and an empty/invalid shell object falls
+ * through (extractShellPrefsFromTweaks handles that guard).
+ */
+export function resolveBootstrapShellPrefs(
+  base: ShellPrefs,
+  tweaks: PrefTweaks | undefined,
+  hadLocalShellChoice: boolean,
+): ShellPrefs {
+  if (hadLocalShellChoice) return { ...base };
+  const extracted = extractShellPrefsFromTweaks(tweaks, base);
+  return tweaks?.shell || extracted.migratedFromLegacyPreset ? extracted.prefs : { ...base };
 }
 
 /**

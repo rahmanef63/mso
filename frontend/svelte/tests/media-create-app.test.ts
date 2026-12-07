@@ -34,11 +34,13 @@ const sampleSnapshot: ShellAppSnapshot = {
   ],
 };
 
-test("classifyMediaKind classifies image, audio, video, text, and unsupported paths", () => {
+test("classifyMediaKind classifies image, audio, video, document, text, and unsupported paths", () => {
   assert.equal(classifyMediaKind("/assets/photo.PNG"), "image");
   assert.equal(classifyMediaKind("~/clips/song.mp3?v=1"), "audio");
   assert.equal(classifyMediaKind("demo/movie.webm#t=5"), "video");
-  assert.equal(classifyMediaKind("/docs/readme.md"), "text");
+  assert.equal(classifyMediaKind("/docs/readme.md"), "markdown");
+  assert.equal(classifyMediaKind("/docs/notes.txt"), "text");
+  assert.equal(classifyMediaKind("/docs/report.pdf"), "pdf");
   assert.equal(classifyMediaKind("/bin/archive.tar.gz"), "unsupported");
   assert.equal(classifyMediaKind(""), "unsupported");
   assert.equal(classifyMediaKind(".hidden"), "unsupported");

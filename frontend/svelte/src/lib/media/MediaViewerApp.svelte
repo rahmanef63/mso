@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { classifyMediaKind, resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
+  import { classifyMediaKind, mediaDownloadHref, resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
   import { clampZoom, fileNameOf, ZOOM_STEP } from "./media-format.ts";
   import { parentDirectory, readMediaSiblings, siblingIndex, stepSibling, type MediaSibling } from "./media-siblings.ts";
+  import { mediaPageDelta } from "./media-keys.ts";
   import MediaStage from "./MediaStage.svelte";
   import MediaToolbar from "./MediaToolbar.svelte";
   import MediaInspector from "./MediaInspector.svelte";
@@ -21,11 +22,12 @@
   let lastInitial = "";
   let siblingController: AbortController | undefined;
   let generation = 0;
+  let viewerEl: HTMLElement | undefined;
 
   let mediaKind = $derived<MediaKind>(activePath ? classifyMediaKind(activePath) : "unsupported");
   let mediaUrl = $derived.by<string | null>(() => {
     if (!activePath) return null;
-    if (mediaKind !== "image" && mediaKind !== "audio" && mediaKind !== "video") return null;
+    if (mediaKind !== "image" && mediaKind !== "audio" && mediaKind !== "video" && mediaKind !== "pdf") return null;
     try {
       return resolveRawMediaUrl(activePath);
     } catch {
@@ -33,6 +35,7 @@
     }
   });
   let parentDir = $derived(activePath ? parentDirectory(activePath) : "");
+  let downloadHref = $derived(activePath ? mediaDownloadHref(activePath) : null);
   let currentIndex = $derived(activePath ? siblingIndex(siblings, activePath, fileNameOf(activePath)) : -1);
   let hasSiblings = $derived(siblings.length > 1 && currentIndex >= 0);
 
@@ -85,11 +88,20 @@
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
-    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-    if (event.key === "ArrowLeft") step(-1);
-    if (event.key === "ArrowRight") step(1);
+    const frame = viewerEl?.closest<HTMLElement>(".win-frame") ?? null;
+    const delta = mediaPageDelta({
+      key: event.key,
+      modified: event.metaKey || event.ctrlKey || event.altKey,
+      targetTag: target?.tagName,
+      targetEditable: target?.isContentEditable === true,
+      frameFocused: frame?.dataset.focused,
+    });
+    if (delta === 0) return;
+    // v1 swallowed the arrows through useFocusedHotkey's default preventDefault;
+    // without this the browser also scrolls the stage on the same keypress.
+    event.preventDefault();
+    step(delta);
   }
 
   $effect(() => {
@@ -108,7 +120,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<section aria-labelledby="media-viewer-title" data-media-kind={activePath ? mediaKind : "idle"}>
+<section bind:this={viewerEl} aria-labelledby="media-viewer-title" data-media-kind={activePath ? mediaKind : "idle"}>
   <header class="feature-header mv-header">
     <div class="mv-title-group">
       <h2 id="media-viewer-title">Media Viewer</h2>
@@ -119,6 +131,7 @@
       {zoom} {rotation} {mediaKind} {hasSiblings}
       canReset={Boolean(activePath)}
       inspectorOpen={showInspector}
+      {downloadHref}
       onZoomOut={() => { zoom = clampZoom(zoom - ZOOM_STEP); }}
       onZoomIn={() => { zoom = clampZoom(zoom + ZOOM_STEP); }}
       onFit={() => { zoom = 1; }}

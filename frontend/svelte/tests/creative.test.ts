@@ -91,8 +91,11 @@ test("createStudioAsset classifies media kinds, derives labels, normalizes durat
   assert.equal(audio.durationSec, 10);
 
   const doc = createStudioAsset("/docs/notes.md", -5);
-  assert.equal(doc.kind, "text");
+  assert.equal(doc.kind, "markdown");
   assert.equal(doc.durationSec, 0);
+
+  const txt = createStudioAsset("/docs/notes.txt", 0);
+  assert.equal(txt.kind, "text");
 
   assert.notEqual(img.id, vid.id);
   assert.throws(() => createStudioAsset("   "), /required/);

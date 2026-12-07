@@ -1,0 +1,27 @@
+<script lang="ts">
+  import ShellSettingsApp from "../../src/lib/shell/ShellSettingsApp.svelte";
+  import {
+    DEFAULT_SHELL_PREFS,
+    readLocalShellPrefs,
+    writeLocalShellPrefs,
+    type ShellPrefs,
+  } from "../../src/lib/shell/shell-prefs-store.ts";
+
+  // Test harness for the real shell Settings surface. The parent mirrors
+  // WorkspaceRoot's local persistence: a chosen shell is written to the fixture
+  // origin's storage, and a reload reads it back before the component fetches
+  // the synthetic server prefs.
+  const storage = typeof localStorage === "undefined" ? null : localStorage;
+  let shellPrefs = $state<ShellPrefs>(
+    storage ? readLocalShellPrefs(storage).prefs : { ...DEFAULT_SHELL_PREFS },
+  );
+
+  function onChange(next: ShellPrefs) {
+    shellPrefs = next;
+    if (storage) writeLocalShellPrefs(next, storage);
+  }
+</script>
+
+<div class="win-frame" data-testid="settings-frame">
+  <ShellSettingsApp role="owner" chromeChoice="auto" {shellPrefs} onShellPrefsChange={onChange} />
+</div>

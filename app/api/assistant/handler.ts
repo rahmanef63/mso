@@ -5,6 +5,7 @@ import {
   SelectedModelConfigError,
   streamPreparedSelectedModel,
 } from "@/lib/ai/selected-model-stream";
+import { InvalidModelBindingError, parseModelBinding } from "@/lib/ai/model-binding";
 import type { OaMsg as InMsg, OaTool as Tool } from "@/lib/ai/openai-stream";
 import { recall } from "@/lib/agent/legacy-owner-memory";
 import { rateLimited } from "@/lib/host/rate-limit";
@@ -79,7 +80,7 @@ export async function handlePostAssistant(req: Request): Promise<Response> {
     );
   }
 
-  let body: { messages?: InMsg[]; tools?: Tool[]; system?: string };
+  let body: { messages?: InMsg[]; tools?: Tool[]; system?: string; model?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -101,9 +102,18 @@ export async function handlePostAssistant(req: Request): Promise<Response> {
       ? body.system.slice(0, 4000)
       : SYSTEM;
 
+  let binding: ReturnType<typeof parseModelBinding>;
+  try {
+    binding = parseModelBinding(body.model);
+  } catch (error) {
+    if (error instanceof InvalidModelBindingError)
+      return Response.json({ error: "invalid_model_binding" }, { status: 400 });
+    throw error;
+  }
+
   let prepared: Awaited<ReturnType<typeof prepareSelectedModel>>;
   try {
-    prepared = await prepareSelectedModel();
+    prepared = await prepareSelectedModel(binding);
   } catch (error) {
     if (error instanceof SelectedModelConfigError)
       return Response.json({ error: error.code }, { status: error.status });
