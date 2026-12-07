@@ -284,6 +284,13 @@
     max-width: 34rem;
     justify-self: end;
   }
+  /* The widget stack is an absolutely positioned column on the wallpaper layer, so a
+     right-aligned icon grid used to run underneath it (12 icon/card overlaps at 1280).
+     Reserve the stack's own width only while it actually renders cards. */
+  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
+    max-width: min(34rem, calc(100% - 18.75rem));
+    margin-right: 18.75rem;
+  }
 }
 
 .workspace[data-chrome="macos"] .win-frame {

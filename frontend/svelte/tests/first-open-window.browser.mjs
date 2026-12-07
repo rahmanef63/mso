@@ -90,6 +90,27 @@ try {
     assert.equal(await page.locator("[data-devices-state]").count(), 0, "Devices content mounted without being opened");
     console.log("PASS first-open desktop: zero windows after owner sign-in");
 
+    // The desktop widget stack is absolutely positioned on the wallpaper layer, so the icon
+    // grid has to stop before it. Measured as real intersections, not as a CSS claim.
+    const overlap = await page.evaluate(() => {
+      const rects = (sel) => [...document.querySelectorAll(sel)].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+      });
+      const icons = rects(".desktop-icon-cell");
+      const cards = rects(".desktop-widget-layer .widget-card");
+      const hits = [];
+      for (const i of icons) for (const c of cards) {
+        const w = Math.min(i.right, c.right) - Math.max(i.left, c.left);
+        const h = Math.min(i.bottom, c.bottom) - Math.max(i.top, c.top);
+        if (w > 0.5 && h > 0.5) hits.push(Math.round(w * h));
+      }
+      return { icons: icons.length, cards: cards.length, hits };
+    });
+    assert.ok(overlap.icons > 0 && overlap.cards > 0, `widget stack and icons must both render, got ${JSON.stringify(overlap)}`);
+    assert.deepEqual(overlap.hits, [], `desktop icons must not sit under widget cards, got areas ${overlap.hits.join(",")}`);
+    console.log(`PASS desktop widgets clear the icon grid (${overlap.icons} icons, ${overlap.cards} cards)`);
+
     // 2) Explicit entry still opens exactly one shell, and it closes.
     await page.locator('button[aria-label="Open Devices"]').first().click();
     await page.locator("[data-devices-state='ready']").waitFor({ state: "visible", timeout: 10_000 });
