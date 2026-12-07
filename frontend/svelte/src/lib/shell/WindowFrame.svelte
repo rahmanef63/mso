@@ -637,6 +637,13 @@
     backdrop-filter: none;
   }
 
+  /* An author display value beats the UA [hidden] rule, so a minimized frame
+     would stay painted. Restate the hide for the attribute, after the display
+     rules above and with matching specificity so it wins without !important. */
+  .win-frame[hidden] {
+    display: none;
+  }
+
   .win-body.edge-to-edge {
     padding: 0;
   }
