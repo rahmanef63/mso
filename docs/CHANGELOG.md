@@ -4,6 +4,19 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-08
+
+**Fixed**
+
+- `shell` fit the macOS menu bar instead of overlapping it
+- `shell` reserve the widget band on the windows desktop too
+- `shell` keep the widget stack off the icon grid below 1150px
+
+**Tests**
+
+- `browser` open Devices explicitly after sign-in
+- `shell` sweep device shapes instead of square windows
+
 ## 2026-12-07
 
 **Added**
@@ -15,10 +28,19 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `settings` detach fetcher from options to avoid Illegal invocation
+- `shell` stop the desktop widget stack covering the icon grid
+- `settings` stop repeating the iOS app title in the root pane
+- `devices` keep the self marker spaced from the device label
+- `shell` stop opening Devices on owner sign-in
 - `shell` honor legacy widget on/off flag and add parity audit record (#467)
 - `shell` keep legacy widget positions when v2 saves settings (#455)
 - `settings` preserve shell preferences when restoring legacy backups (#454)
 - `settings` verify build SHA readback before grading update success
+
+**Docs**
+
+- `progress` record the widget overlap measurement and fix
+- `progress` record the device first-open slice and its evidence
 
 ## 2026-12-06
 
