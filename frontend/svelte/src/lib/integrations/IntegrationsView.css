@@ -58,6 +58,7 @@
 }
 .int-avatar-all { color: var(--muted); background: color-mix(in srgb, var(--muted) 16%, transparent); border-color: var(--border); }
 .int-avatar-all svg { width: 1rem; height: 1rem; }
+.int-scope-note { margin: 0; font-size: 0.75rem; color: var(--muted); }
 .int-user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .int-user-tag { font-size: 0.625rem; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; padding: 0 0.3125rem; }
 .int-count {

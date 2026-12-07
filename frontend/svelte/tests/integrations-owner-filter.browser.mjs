@@ -18,11 +18,17 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { expect } from "@playwright/test";
 import { launchChromium } from "./_browser-launch.mjs";
 import { mkdirSync } from "node:fs";
 
 const OUT = "/tmp/opencode/shots";
 mkdirSync(OUT, { recursive: true });
+
+// Lets a test hold one owner's response open to exercise the late-response guard.
+const stateHold = { bob: false };
+let releaseHeld = () => {};
+let held = null;
 
 const reservation = createServer();
 reservation.listen(0, "127.0.0.1");
@@ -85,11 +91,16 @@ try {
       if (url.searchParams.get("view") === "catalog") return send(catalog);
       const user = url.searchParams.get("user") ?? "alice";
       requests.push(`${width}:${url.pathname}${url.search}`);
-      return send({
+      const body = {
         version: 2, user, resolution: url.searchParams.get("user") ? "explicit" : "default",
         users: OWNERS, bindings: {}, variables: {},
         connections: ROWS[user] ? [ROWS[user]] : [],
-      });
+      };
+      if (user === "bob" && stateHold.bob) {
+        // Hold Bob's response until the test releases it, then answer late.
+        await new Promise((resolve) => { held = () => { held = null; resolve(); }; });
+      }
+      return send(body);
     });
 
     const page = await context.newPage();
@@ -102,20 +113,23 @@ try {
     const grid = page.getByRole("list", { name: "Integration providers" });
     await grid.waitFor();
 
-    // 1. every owner is offered.
-    for (const owner of ["All users", "Alice", "Bob"]) {
+    // 1. Every owner is offered; no cross-owner "All users" claim is made.
+    for (const owner of ["Alice", "Bob"]) {
       await page.getByRole("button", { name: new RegExp("^" + owner) }).waitFor();
     }
+    assert.equal(await page.getByRole("button", { name: /^All users/ }).count(), 0, "the console must not claim an all-owner total");
+    await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
 
     await page.screenshot({ path: `${OUT}/integrations-${width}-all.png`, fullPage: true });
 
-    // 2. Bob is selectable and Bob's provider must read as connected.
+    // 2. Bob is loaded on demand and Bob's provider must read as connected.
     await page.getByRole("button", { name: /^Bob/ }).click();
     await grid.waitFor();
     const bobCard = page.locator("li.int-card", { hasText: "Stripe" });
     await bobCard.waitFor();
     const bobText = await bobCard.innerText();
     assert.match(bobText, /1 connected/, `Bob filter should show Stripe connected, got: ${bobText}`);
+    await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
 
     // 3. No provider may read "not connected" while the owner chip claims a row.
     const cards = await page.locator("li.int-card").allInnerTexts();
@@ -125,11 +139,18 @@ try {
 
     await page.screenshot({ path: `${OUT}/integrations-${width}-bob.png`, fullPage: true });
 
+    // 4. Fast switch: Bob then Alice before Bob's response lands. A late Bob
+    //    response must never paint over Alice.
+    stateHold.bob = true;
+    await page.getByRole("button", { name: /^Bob/ }).click();
     await page.getByRole("button", { name: /^Alice/ }).click();
-    await page.locator("li.int-card", { hasText: "GitHub" }).getByText(/1 connected/).waitFor();
-    await page.screenshot({ path: `${OUT}/integrations-${width}-alice.png`, fullPage: true });
+    stateHold.bob = false;
+    const release = () => { const fn = held; if (fn) fn(); };
+    release();
+    await page.locator("li.int-card", { hasText: "GitHub" }).getByText(/1 connected/).waitFor();    await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
+    assert.match(await page.locator("li.int-card", { hasText: "Stripe" }).innerText(), /not connected/, "a late Bob response must not repaint Alice's grid");
 
-    // 4. Search still narrows inside the selected owner.
+    // 5. Search still narrows inside the selected owner.
     await page.getByLabel("Search integrations").fill("github");
     await page.getByRole("button", { name: "Search" }).click();
     await page.waitForTimeout(150);
@@ -137,7 +158,7 @@ try {
 
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
     await context.close();
-    console.log(`PASS width=${width} owner filter, counts and search`);
+    console.log(`PASS width=${width} on-demand owner load, truthful scope, late-response guard, search`);
   }
   console.log("requests:", requests.join("  "));
 } finally {
