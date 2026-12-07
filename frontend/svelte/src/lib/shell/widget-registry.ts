@@ -48,6 +48,8 @@ const KNOWN = new Set<string>(WIDGET_META.map((w) => w.id));
 
 /** Same key the React shell wrote. Renaming it would silently drop every existing layout. */
 export const WIDGET_STORAGE_KEY = "mso:desktop-widgets";
+/** Pre-registry on/off flag ("1"/"0"). v1 read it when the registry key was absent. */
+export const LEGACY_WIDGET_FLAG_KEY = "sv:desktop-widgets";
 export const DEFAULT_ENABLED: readonly WidgetId[] = ["cpu", "mem", "disk"];
 export const DEFAULT_SIZES: Readonly<Partial<Record<WidgetId, WidgetSize>>> = { cpu: "m", mem: "m", disk: "m" };
 
@@ -109,7 +111,9 @@ export function readWidgetState(storage: StorageLike | null = getShellStorage())
   if (!storage) return { ...DEFAULT_WIDGET_STATE };
   try {
     const raw = storage.getItem(WIDGET_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_WIDGET_STATE };
+    // No registry key yet: honour the pre-registry flag, so a browser that had the
+    // widgets turned off does not get them back at the cutover.
+    if (!raw) return { ...DEFAULT_WIDGET_STATE, on: storage.getItem(LEGACY_WIDGET_FLAG_KEY) !== "0" };
     return normalizeWidgetState(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_WIDGET_STATE };
