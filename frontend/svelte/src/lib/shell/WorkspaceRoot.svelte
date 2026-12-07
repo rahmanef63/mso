@@ -20,7 +20,7 @@
   import AndroidShell from "./AndroidShell.svelte";
   import DashboardShell from "./DashboardShell.svelte";
   import AppleIcons from "./AppleIcons.svelte";
-  import type { AppleDeviceId } from "./apple-devices";
+  import { resolveAppleDevice } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, type PreviewDevice } from "../demo/demo-adapter";
@@ -135,7 +135,6 @@
     if (!appearanceReady || DEMO_ACTIVE) return;
     writeStored(TEXT_SIZE_KEY, String(clampTextSize(textSize)));
   });
-  let appleDeviceOverride = $state<"auto" | AppleDeviceId>("auto");
   let shellPrefs = $state<ShellPrefs>({ ...DEFAULT_SHELL_PREFS });
   let hadLocalShellChoice = $state(false);
   let demoPreviewDevice = $state<PreviewDevice>("desktop");
@@ -181,7 +180,11 @@
   let pinnedDockApps = $derived(dockApps.filter((item) => PINNED_DOCK_APPS.has(item.app) || openAppSet.has(item.app)));
   let isDesktopShell = $derived(resolvedChrome === "macos" || resolvedChrome === "windows");
   let isMobileShell = $derived(resolvedChrome === "ios" || resolvedChrome === "android");
-  let isPadPreview = $derived(resolvedChrome === "ios" && appleDeviceOverride === "ipad");
+  // The iPad split is the iOS shell at tablet width. It is derived from the resolved
+  // shell rather than remembered from the removed floating device switcher.
+  let isPadPreview = $derived(
+    resolvedChrome === "ios" && resolveAppleDevice(effectiveViewportWidth) === "ipad",
+  );
   let workspaceFilter = $derived(
     brightness !== 74 || nightShift ? appleWallpaperFilter(brightness, nightShift) : undefined,
   );
@@ -228,8 +231,6 @@
   }
 
   function setChrome(next: ChromeChoice) {
-    appleDeviceOverride =
-      next === "auto" ? "auto" : next === "macos" ? "mac" : next === "ios" ? "ios" : "auto";
     setShellPrefs(applyQuickShellChoice(shellPrefs, next, effectiveViewportWidth), true);
   }
 
