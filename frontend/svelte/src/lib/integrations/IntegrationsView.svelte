@@ -118,11 +118,16 @@
     selectedId = null;
   }
 
-  function onChanged(message: string) {
+  function onChanged(message: string, owner?: string) {
     notice = message;
-    // Re-query the owner being viewed. A bare refresh would fall back to the
-    // resolved default owner and silently move the operator to another account.
-    void controller?.refresh(userFilter ?? undefined);
+    // Never let a late result repaint a different owner. If the operator switched
+    // while the write was in flight, the notice names what changed and where, but
+    // no cross-owner fetch is issued.
+    if (owner && showingOwner && owner !== showingOwner) {
+      notice = `${message} It belongs to ${owner}; the console is showing ${activeUserLabel}.`;
+      return;
+    }
+    void controller?.refresh(owner ?? userFilter ?? undefined);
   }
 
   $effect(() => {

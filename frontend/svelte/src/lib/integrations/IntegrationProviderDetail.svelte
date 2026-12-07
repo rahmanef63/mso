@@ -24,7 +24,7 @@
     /** Credential owner currently being viewed; the create form must target it. */
     owner?: string | null;
     onClose: () => void;
-    onChanged: (message: string) => void;
+    onChanged: (message: string, owner?: string) => void;
   } = $props();
 
   let methodId = $state(untrack(() => provider.sources[0]?.methods[0]?.id ?? "direct"));
@@ -64,14 +64,22 @@
     if (busy || !selected) return;
     error = "";
     busy = true;
+    // Capture everything this submission needs. The detail can be torn down while
+    // the request is in flight (an owner switch closes it), and reading reactive
+    // props after teardown yields null instead of the submitted shape.
+    const owner = profile;
+    const method = selected.id;
+    const connection = connectionId.trim();
+    const providerId = provider.id;
+    const providerTitle = provider.title;
     try {
       await createIntegrationConnection({
-        user: profile, provider: provider.id,
-        connection: connectionId.trim(), label: label.trim() || connectionId.trim(),
-        authMethod: selected.id, makeDefault: connections.length === 0,
+        user: owner, provider: providerId,
+        connection, label: label.trim() || connection,
+        authMethod: method, makeDefault: connections.length === 0,
       }, new AbortController().signal);
-      await beginSetup(connectionId.trim(), selected.id);
-      onChanged(`Connection ${connectionId.trim()} created for ${provider.title}.`);
+      await beginSetup(connection, method, owner, providerId);
+      onChanged(`Connection ${connection} created for ${providerTitle}.`, owner);
     } catch (cause) {
       error = cause instanceof ApiError ? cause.message : "Could not create the connection.";
     } finally {
@@ -79,10 +87,11 @@
     }
   }
 
-  async function beginSetup(connection: string, method: string) {
-    const owner = connections.find((row) => row.id === connection)?.user ?? profile;
+  async function beginSetup(connection: string, method: string, owner: string, providerId: string) {
+    // The setup grant targets the owner that was selected for this operation, never
+    // one re-derived from a refreshed connection list.
     grant = await openIntegrationSetup(
-      { provider: provider.id, method, user: owner, connection }, new AbortController().signal,
+      { provider: providerId, method, user: owner, connection }, new AbortController().signal,
     );
   }
 
@@ -91,7 +100,9 @@
     error = "";
     busy = true;
     try {
-      await beginSetup(row.id, row.authMethod);
+      // An edit targets the row's own owner: it is the account that saved this
+      // credential, regardless of which owner the console is showing.
+      await beginSetup(row.id, row.authMethod, row.user, provider.id);
     } catch (cause) {
       error = cause instanceof ApiError ? cause.message : "Could not open the secure setup session.";
     } finally {
@@ -133,7 +144,7 @@
     <IntegrationSetupForm
       {grant}
       onCancel={() => { grant = null; }}
-      onSaved={(message) => { grant = null; onChanged(message); }}
+      onSaved={(message) => { const owner = grant?.schema.user ?? profile; grant = null; onChanged(message, owner); }}
     />
   {:else}
     <h4 class="detail-sub">Existing connections</h4>
