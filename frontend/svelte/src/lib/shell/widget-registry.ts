@@ -116,10 +116,43 @@ export function readWidgetState(storage: StorageLike | null = getShellStorage())
   }
 }
 
+/** v1 free-positioned its widgets and kept the arrangement next to the registry
+ *  fields. v2 neither renders nor edits it, but it must not erase it either: a v1
+ *  browser that toggles a widget in v2 would otherwise lose the arrangement for
+ *  good. Only entries a v1 build could have written survive: a known widget id
+ *  with finite, non-negative x and y. Nothing else is carried, so unknown-field
+ *  handling stays exactly as it was. */
+type PreservedPosition = { x: number; y: number };
+
+function preservedPositions(raw: unknown): Record<string, PreservedPosition> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const source = (raw as Record<string, unknown>).positions;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return {};
+  const out: Record<string, PreservedPosition> = {};
+  for (const [id, value] of Object.entries(source as Record<string, unknown>)) {
+    if (!isWidgetId(id) || !value || typeof value !== "object" || Array.isArray(value)) continue;
+    const { x, y } = value as { x?: unknown; y?: unknown };
+    if (typeof x !== "number" || typeof y !== "number") continue;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) continue;
+    out[id] = { x, y };
+  }
+  return out;
+}
+
 export function writeWidgetState(state: WidgetState, storage: StorageLike | null = getShellStorage()): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(WIDGET_STORAGE_KEY, JSON.stringify(state));
+    let existing: unknown = null;
+    try {
+      const raw = storage.getItem(WIDGET_STORAGE_KEY);
+      existing = raw ? JSON.parse(raw) : null;
+    } catch {
+      // Corrupt blob: the write replaces it exactly as it did before.
+      existing = null;
+    }
+    const positions = preservedPositions(existing);
+    const next = Object.keys(positions).length > 0 ? { ...state, positions } : state;
+    storage.setItem(WIDGET_STORAGE_KEY, JSON.stringify(next));
     return true;
   } catch {
     // Full quota or blocked storage: the desktop falls back to defaults next load
