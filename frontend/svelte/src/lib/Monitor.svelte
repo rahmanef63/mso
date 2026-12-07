@@ -40,7 +40,7 @@
   let view = $derived<"signed-out" | "loading" | "error" | "ready">(
     monitorState.kind === "signed-out" ? "signed-out"
       : snapshot ? "ready"
-      : monitorState.kind === "error" ? "error"
+      : monitorState.kind === "error" || monitorState.kind === "degraded" ? "error"
       : "loading",
   );
   let memPct = $derived(snapshot ? pct(snapshot.stats.mem.used, snapshot.stats.mem.total) : 0);
@@ -72,6 +72,11 @@
         cpuSeries = pushSample(cpuSeries, next.stats.cpu.pct);
         memSeries = pushSample(memSeries, pct(next.stats.mem.used, next.stats.mem.total));
         lastUpdated = Date.now();
+        onSessionChange?.(next.session);
+      } else if (next.kind === "degraded") {
+        // The session is valid; only telemetry failed. Unlock the cockpit and let the
+        // card explain the missing numbers instead of showing the sign-in surface.
+        snapshot = null;
         onSessionChange?.(next.session);
       } else if (next.kind === "signed-out") {
         snapshot = null;
@@ -152,7 +157,7 @@
         <p class="monitor-note">Checking device session and host metrics...</p>
       {:else if !snapshot}
         <h3>System metrics unavailable</h3>
-        <p class="monitor-note">{monitorState.kind === "error" ? monitorState.message : "No telemetry sample yet."}</p>
+        <p class="monitor-note">{monitorState.kind === "error" || monitorState.kind === "degraded" ? monitorState.message : "No telemetry sample yet."}</p>
       {:else}
         <div class="kpi-grid">
           <article class="kpi" data-tone="cpu">

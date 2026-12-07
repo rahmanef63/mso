@@ -4,6 +4,10 @@ export type MonitorState =
   | { kind: "loading" }
   | { kind: "signed-out" }
   | { kind: "ready"; session: Session; stats: SysStats }
+  // Signed in, but telemetry failed. The session still unlocks the cockpit; only the
+  // monitor card degrades. Before this state existed, a stats outage left the whole
+  // desktop on the sign-in surface because no session was ever reported.
+  | { kind: "degraded"; session: Session; message: string }
   | { kind: "error"; message: string };
 
 // One owner per mounted monitor. Restart/dispose invalidates every older request,
@@ -23,7 +27,15 @@ export function createMonitor(update: (state: MonitorState) => void, fetcher = f
         const session = await readSession(controller.signal, fetcher);
         if (disposed || run !== generation) return;
         if (!session.authenticated) { update({ kind: "signed-out" }); return; }
-        const stats = await readStats(controller.signal, fetcher);
+        let stats: SysStats;
+        try {
+          stats = await readStats(controller.signal, fetcher);
+        } catch (statsError) {
+          if (disposed || run !== generation || controller.signal.aborted) return;
+          update({ kind: "degraded", session, message: statsError instanceof ApiError
+            ? statsError.message : "Host metrics are unavailable. Retry, or check the backend." });
+          return;
+        }
         if (disposed || run !== generation) return;
         update({ kind: "ready", session, stats });
       } catch (error) {

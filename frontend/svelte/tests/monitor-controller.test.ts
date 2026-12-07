@@ -67,7 +67,7 @@ test("dispose prevents late data and all subsequent requests", async () => {
   assert.deepEqual(states, [{ kind: "loading" }]);
 });
 
-test("revoked session clears metrics and retry can recover", async () => {
+test("a metrics outage keeps the session and retry recovers", async () => {
   const states: MonitorState[] = [];
   let refuse = true;
   const monitor = createMonitor((s) => states.push(s), async (path) => {
@@ -75,7 +75,11 @@ test("revoked session clears metrics and retry can recover", async () => {
     return refuse ? Response.json({}, { status: 401 }) : Response.json(stats);
   });
   await monitor.refresh();
-  assert.equal(states.at(-1)?.kind, "error");
+  const degraded = states.at(-1);
+  assert.equal(degraded?.kind, "degraded");
+  if (degraded?.kind === "degraded") {
+    assert.equal(degraded.session.authenticated, true, "the valid session must not be dropped by a stats outage");
+  }
   refuse = false;
   await monitor.refresh();
   assert.equal(states.at(-1)?.kind, "ready");
