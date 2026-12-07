@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- record the merged shell and device slice in the changelog
+- `shell` device first-open, phone title, and desktop widget band (macOS + Windows)
 - `shell` fit the macOS menu bar instead of overlapping it
 - `shell` reserve the widget band on the windows desktop too
 - `shell` keep the widget stack off the icon grid below 1150px
