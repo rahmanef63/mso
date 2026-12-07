@@ -569,7 +569,8 @@
       {#key activeSection}
         {#if activeSection === null}
           <div class="ios-root-pane" in:fly={{ x: -24, duration: 220 }}>
-            <h1 class="ios-large-title">Settings</h1>
+            <!-- The shell MobileAppBar owns the title; a second large title here shipped as
+                 "Settings" twice on a phone. -->
             <div class="ios-search-wrap">
               <label class="sr-only" for="ios-settings-search">Search settings</label>
               <input id="ios-settings-search" class="ios-search-input" type="search" bind:value={query} placeholder="Search" />

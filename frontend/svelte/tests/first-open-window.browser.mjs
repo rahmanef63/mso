@@ -129,7 +129,7 @@ try {
     await page.close();
   }
 
-  // 5) Phone sign-in stays clear too.
+  // 5) Phone sign-in stays clear too, and the iOS app bar is the only place the app is named.
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await seed(page);
@@ -139,6 +139,15 @@ try {
     assert.deepEqual(await windowTitles(page), [], "phone sign-in must not open an app");
     assert.equal(await page.locator("[data-devices-state]").count(), 0, "Devices mounted on phone sign-in");
     console.log("PASS first-open phone 390: zero windows after owner sign-in");
+
+    await page.goto(`${base}/settings`);
+    await page.locator("[data-settings-state='ready']").waitFor({ state: "visible", timeout: 15_000 });
+    const titles = await page.evaluate(() =>
+      [...document.querySelectorAll("h1")].map((el) => el.textContent?.trim()).filter((t) => t === "Settings"));
+    assert.equal(titles.length, 1, `settings must be named once on a phone, got ${titles.length}`);
+    const inBar = await page.locator(".mobile-app-bar h1", { hasText: "Settings" }).count();
+    assert.equal(inBar, 1, "the app bar must own the phone title");
+    console.log("PASS phone settings: one title, owned by the app bar");
     await page.close();
   }
 } finally {
