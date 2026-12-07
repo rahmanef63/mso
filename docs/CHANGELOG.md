@@ -8,16 +8,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- record the merged shell and device slice in the changelog
-- `shell` device first-open, phone title, and desktop widget band (macOS + Windows)
-- `shell` fit the macOS menu bar instead of overlapping it
-- `shell` reserve the widget band on the windows desktop too
-- `shell` keep the widget stack off the icon grid below 1150px
+- `shell` keep the cockpit unlocked when host telemetry fails
+- `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
 **Tests**
 
-- `browser` open Devices explicitly after sign-in
-- `shell` sweep device shapes instead of square windows
+- `shell` pin cockpit unlock when host telemetry is unavailable
+
+**Docs**
+
+- record the merged shell and device slice in the changelog
 
 ## 2026-12-07
 
@@ -29,20 +29,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `settings` detach fetcher from options to avoid Illegal invocation
-- `shell` stop the desktop widget stack covering the icon grid
-- `settings` stop repeating the iOS app title in the root pane
-- `devices` keep the self marker spaced from the device label
-- `shell` stop opening Devices on owner sign-in
 - `shell` honor legacy widget on/off flag and add parity audit record (#467)
 - `shell` keep legacy widget positions when v2 saves settings (#455)
 - `settings` preserve shell preferences when restoring legacy backups (#454)
 - `settings` verify build SHA readback before grading update success
-
-**Docs**
-
-- `progress` record the widget overlap measurement and fix
-- `progress` record the device first-open slice and its evidence
 
 ## 2026-12-06
 
@@ -1192,26 +1182,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `host` exercise native macOS and Windows candidate build
 - `projects` isolate count and deadline continuation budgets
-
-## 2026-09-27
-
-**Added**
-
-- `shell` persist and embed external app connections
-- `managed-apps` preflight install backend on host
-- `jev` persist reusable session capsules
-- `settings` nest version and updates under About
-
-**Fixed**
-
-- `settings` keep action labels readable on dark cards
-- `install` preserve portable host commits and validate WSL2
-- `jev` validate decision release contract
-- `jev` open responsive session details in release journey
-- `settings` align MCP release journey with breadcrumbs
-- `settings` scroll MCP pages without reading a ref during render
-
-**Docs**
-
-- `features` define modular external feature contract
-- `release` record Windows taskbar fidelity
