@@ -14,6 +14,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromium } from "./_browser-launch.mjs";
+import { measureDesktop, windowTitles } from "./_window-geometry.mjs";
 
 const ownerSession = { authenticated: true, deviceId: "fixture-owner-0001", deviceLabel: "Owner fixture", role: "owner" };
 const stats = { cpu: { pct: 12, cores: 4 }, mem: { used: 1, total: 2 }, disk: { used: 1, total: 2 }, uptime: 1 };
@@ -48,9 +49,6 @@ const seed = (page) => page.addInitScript(() => {
   localStorage.setItem("mso:onboarding:v1", "done");
   localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" }));
 });
-
-const windowTitles = (page) => page.evaluate(() =>
-  [...document.querySelectorAll("[aria-label$=' title bar']")].map((el) => el.getAttribute("aria-label")));
 
 let browser;
 let preview;
@@ -170,6 +168,34 @@ try {
     assert.equal(inBar, 1, "the app bar must own the phone title");
     console.log("PASS phone settings: one title, owned by the app bar");
     await page.close();
+  }
+
+  // 6) Intermediate desktop widths: the widget stack must clear the icon grid and the grid
+  //    must keep a usable floor while the stack is present (measured at 900 and 1024; 1280
+  //    is asserted above, so this is not a repeat of that case).
+  for (const [width, height] of [[768, 800], [900, 800], [1024, 768], [1440, 900]]) {
+    for (const widgetsOn of [true, false]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.addInitScript((on) => {
+        localStorage.setItem("mso:onboarding:v1", "done");
+        localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" }));
+        localStorage.setItem("mso:desktop-widgets", JSON.stringify({ on, enabled: ["cpu", "mem", "disk"], sizes: {} }));
+      }, widgetsOn);
+      await page.goto(base);
+      await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
+      await delay(700);
+      const m = await measureDesktop(page);
+      assert.deepEqual(m.hits, [], `${width} widgets:${widgetsOn} icon/card overlaps ${m.hits.join(",")}`);
+      assert.equal(m.overflowX, false, `${width} widgets:${widgetsOn} horizontal overflow`);
+      if (widgetsOn) {
+        assert.ok(m.cards > 0, `${width} expected widget cards`);
+        assert.ok(m.columns >= 3, `${width} icon grid floor collapsed to ${m.columns} column(s)`);
+      } else {
+        assert.ok(m.usableRight - m.gridRight <= 2, `${width} widgets off leaves a ${m.usableRight - m.gridRight}px band`);
+      }
+      console.log(`PASS ${width} widgets:${widgetsOn} no overlap, ${m.columns} icon columns`);
+      await page.close();
+    }
   }
 } finally {
   await browser?.close();

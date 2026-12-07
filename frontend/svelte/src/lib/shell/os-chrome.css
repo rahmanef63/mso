@@ -293,6 +293,33 @@
   }
 }
 
+/* Below 1150px the reserved band leaves the icon grid 116px at 900 (one column), so the
+   stack drops under the icons instead of standing beside them. */
+@media (min-width: 56rem) and (max-width: 71.875rem) {
+  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-widget-layer {
+    position: static;
+    grid-column: 2;
+    width: 100%;
+    max-width: 34rem;
+    justify-self: end;
+    margin-top: 0.75rem;
+  }
+  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
+    max-width: 34rem;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 55.9375rem) {
+  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-widget-layer {
+    position: static;
+    width: 100%;
+    max-width: 34rem;
+    justify-self: end;
+    margin-top: 0.75rem;
+  }
+}
+
 .workspace[data-chrome="macos"] .win-frame {
   border-radius: 12px;
   border: 0.5px solid var(--sep);

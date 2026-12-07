@@ -80,3 +80,44 @@ with 21 icons and 3 cards.
   reserving it; it is small and does not cover an icon at 1280, but that case is not
   asserted.
 - Verified in Chromium only; no WebKit or Firefox run for this slice.
+
+## Breakpoint follow-up (2026-12-08)
+
+The 1280 rule sat inside `@media (min-width: 56rem)` and reserved a fixed 18.75rem band.
+A sweep at 768/900/1024/1440, macOS and Windows chrome, widgets on and off, measured with
+icon-cell vs card-rect intersections and the icon column count:
+
+| Viewport | macOS before | macOS after | Windows (unchanged) |
+|---|---|---|---|
+| 768 | 12 overlaps | 0, 8 columns | 12 overlaps |
+| 900 | 0 overlaps, **1 column** | 0, 4 columns | 12 overlaps |
+| 1024 | 0 overlaps, **2 columns** | 0, 6 columns | 10 overlaps |
+| 1440 | 0, 6 columns | 0, 6 columns | 6 overlaps |
+
+Two real defects behind those numbers:
+
+1. Below 896px the rule never applied, so a 768 desktop still had twelve icons under the
+   cards.
+2. Reserving 18.75rem at 900–1150 left 116/240px for the icons, i.e. a one or two column
+   strip that scrolls instead of a desktop.
+
+Fix: below 1150px the stack leaves the wallpaper band and becomes a normal grid item under
+the icons (`position: static`, `grid-column: 2` between 896 and 1150, plain flow below 896).
+The reserved band stays only where it still leaves a full 34rem icon area, which is the
+1440 case. Widgets off is unchanged at every width: no band, icons flush right.
+
+Windows chrome keeps its previous geometry exactly (same intersection counts before and
+after); the fix is scoped to `[data-chrome="macos"]`, so Windows needs its own decision.
+iOS at 390 renders neither icons nor cards in this layer and is unchanged.
+
+Regression guard: `tests/first-open-window.browser.mjs` now sweeps 768/900/1024/1440 with
+widgets on and off, asserting zero intersections, no horizontal overflow, at least three
+icon columns while cards render, and no leftover band when widgets are off. Parent CSS
+fails at 768 with the exact twelve areas; this branch passes all eight cases. Geometry
+probes moved to `tests/_window-geometry.mjs` to keep the journey under the 220-line
+architecture ratchet.
+
+Artifacts: `/tmp/opencode/qa-widget-breakpoints/{before,after,final}-<width>-<state>-<chrome>.png`.
+
+Known, not fixed: the macOS menu bar overflows into itself at 768 ("Window" / "Help"
+colliding with the CPU readout). Separate defect, needs its own slice.
