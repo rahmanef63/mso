@@ -14,18 +14,23 @@
     provider,
     connections,
     users,
+    owner,
     onClose,
     onChanged,
   }: {
     provider: IntegrationCatalogProvider;
     connections: IntegrationConnectionSummary[];
     users: string[];
+    /** Credential owner currently being viewed; the create form must target it. */
+    owner?: string | null;
     onClose: () => void;
     onChanged: (message: string) => void;
   } = $props();
 
   let methodId = $state(untrack(() => provider.sources[0]?.methods[0]?.id ?? "direct"));
-  let profile = $state(untrack(() => users[0] ?? "default"));
+  // Default to the owner the console is showing: users[0] is the default owner,
+  // which is the wrong target when the operator is viewing a different account.
+  let profile = $state(untrack(() => (owner && (users.length === 0 || users.includes(owner)) ? owner : users[0]) ?? "default"));
   let connectionId = $state("");
   let label = $state("");
   let grant = $state<IntegrationSetupGrant | null>(null);

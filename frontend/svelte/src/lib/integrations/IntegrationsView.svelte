@@ -120,7 +120,9 @@
 
   function onChanged(message: string) {
     notice = message;
-    void controller?.refresh();
+    // Re-query the owner being viewed. A bare refresh would fall back to the
+    // resolved default owner and silently move the operator to another account.
+    void controller?.refresh(userFilter ?? undefined);
   }
 
   $effect(() => {
@@ -310,6 +312,7 @@
         provider={selectedProvider}
         connections={connectionsFor(selectedProvider.id, scopedConnections)}
         users={profileNames}
+        owner={showingOwner}
         onClose={closeDetail}
         {onChanged}
       />
