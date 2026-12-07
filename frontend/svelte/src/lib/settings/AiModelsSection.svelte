@@ -18,6 +18,7 @@
     type TokenSaverMode,
   } from "./settings-extra-api.ts";
   import OAuthConnectCard from "./OAuthConnectCard.svelte";
+  import { draftModelForProvider } from "./ai-model-draft.ts";
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -164,13 +165,7 @@
     testResult = null;
     notice = null;
     actionError = null;
-    if (cfg && cfg.provider === nextProvider) {
-      selectedModel = cfg.model;
-    } else {
-      const custom = (cfg?.providers ?? []).find((p) => p.id === nextProvider);
-      const summary = providerCatalog.find((p) => p.id === nextProvider);
-      selectedModel = custom?.models?.[0] ?? summary?.recommendedFreeModel ?? "";
-    }
+    selectedModel = draftModelForProvider(cfg, cfg?.providers ?? [], providerCatalog, nextProvider);
   }
 
   async function handleSaveMain(event: SubmitEvent) {
