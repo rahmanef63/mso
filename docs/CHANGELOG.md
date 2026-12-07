@@ -8,11 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `shell` restore legacy dock size and magnification preferences
 - `workflows` add MSO task apps and completion-gated agent handoffs (#452)
 
 **Fixed**
 
-- `settings` merge a partial sv:shell backup over the stored row
+- `settings` preserve shell preferences when restoring legacy backups (#454)
 - `settings` verify build SHA readback before grading update success
 
 ## 2026-12-06

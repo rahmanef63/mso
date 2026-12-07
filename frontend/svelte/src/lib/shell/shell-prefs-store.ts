@@ -22,6 +22,14 @@ export type MobileShellId = "ios" | "android";
 export type ShellSurface = "desktop" | "mobile";
 export type IosStyleVariant = "classic" | "modern";
 
+/** v1's dock size names plus "auto", the value that keeps the viewport-derived size. */
+export const DOCK_SIZE_CHOICES = ["auto", "small", "medium", "large"] as const;
+export type DockSizeChoice = (typeof DOCK_SIZE_CHOICES)[number];
+
+export function isDockSizeChoice(value: unknown): value is DockSizeChoice {
+  return typeof value === "string" && (DOCK_SIZE_CHOICES as readonly string[]).includes(value);
+}
+
 export type ShellPrefs = {
   desktop: DesktopShellId;
   mobile: MobileShellId;
@@ -30,6 +38,10 @@ export type ShellPrefs = {
   dockPosition: DockPosition;
   dockVisibility: DockVisibility;
   dockGrouped: boolean;
+  /** v1 dock appearance: "auto" keeps the viewport-derived icon size. */
+  dockSize: DockSizeChoice;
+  /** v1 had an on/off magnification flag; v2 always magnified until this field. */
+  dockMagnify: boolean;
   menuBarStats: boolean;
   menuBarAiUsage: boolean;
 };
@@ -57,6 +69,8 @@ export const DEFAULT_SHELL_PREFS: Readonly<ShellPrefs> = Object.freeze({
   dockPosition: "bottom",
   dockVisibility: "always",
   dockGrouped: false,
+  dockSize: "auto",
+  dockMagnify: true,
   menuBarStats: true,
   menuBarAiUsage: true,
 });
@@ -76,6 +90,8 @@ export function isIosStyleVariant(value: unknown): value is IosStyleVariant {
 export function hasValidShellPrefField(rec: Record<string, unknown>): boolean {
   return isDesktopShell(rec.desktop)
     || isMobileShell(rec.mobile)
+    || isDockSizeChoice(rec.dockSize)
+    || typeof rec.dockMagnify === "boolean"
     || isChromeChoice(rec.override)
     || isIosStyleVariant(rec.iosStyle)
     || isDockPosition(rec.dockPosition)
@@ -107,6 +123,8 @@ export function normalizeShellPrefs(raw: unknown, fallback: ShellPrefs = DEFAULT
     dockPosition: isDockPosition(rec.dockPosition) ? rec.dockPosition : fallback.dockPosition,
     dockVisibility: isDockVisibility(rec.dockVisibility) ? rec.dockVisibility : fallback.dockVisibility,
     dockGrouped: typeof rec.dockGrouped === "boolean" ? rec.dockGrouped : fallback.dockGrouped,
+    dockSize: isDockSizeChoice(rec.dockSize) ? rec.dockSize : fallback.dockSize,
+    dockMagnify: typeof rec.dockMagnify === "boolean" ? rec.dockMagnify : fallback.dockMagnify,
     menuBarStats: typeof rec.menuBarStats === "boolean" ? rec.menuBarStats : fallback.menuBarStats,
     menuBarAiUsage: typeof rec.menuBarAiUsage === "boolean" ? rec.menuBarAiUsage : fallback.menuBarAiUsage,
   };
