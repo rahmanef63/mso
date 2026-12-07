@@ -11,10 +11,6 @@ export type DesktopIconDef = {
   readonly payload?: unknown;
 };
 
-export const MIN_FONT_SCALE = 0.9;
-export const MAX_FONT_SCALE = 1.2;
-export const DEFAULT_FONT_SCALE = 1;
-
 export const DESKTOP_ICONS: readonly DesktopIconDef[] = [
   { app: "assistant", title: "Alfa Assistant", badge: "AI" },
   { app: "files", title: "Files", badge: "FS", multi: true, payload: "~" },
@@ -127,12 +123,4 @@ export function moveDesktopIcon(
   const targetIndex = next.indexOf(targetApp);
   next.splice(targetIndex, 0, app);
   return next.every((id, index) => id === order[index]) ? order : next;
-}
-
-export function clampFontScale(value: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return DEFAULT_FONT_SCALE;
-  }
-  const bounded = Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, value));
-  return Math.round(bounded * 100) / 100;
 }

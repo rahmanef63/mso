@@ -12,7 +12,7 @@ import {
   type DockVisibility,
 } from "./dock-physics.ts";
 import { isWallpaperId, type WallpaperId } from "./wallpaper-store.ts";
-import { clampFontScale, DEFAULT_FONT_SCALE } from "./desktop-icons-data.ts";
+import { clampFontScale, DEFAULT_FONT_SCALE } from "./desktop-font-scale.ts";
 import type { PrefTweaks, ThemeMode } from "../settings/prefs-api.ts";
 
 export { isDockPosition, isDockVisibility, type DockPosition, type DockVisibility };
