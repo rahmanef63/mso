@@ -172,8 +172,10 @@ try {
 
   // 6) Breakpoint sweep for both desktop shells: the widget stack must clear the icon
   //    grid and the monitor card, the grid must keep a usable floor while cards render, and
-  //    widgets-off must leave no reserved band. 1280 is asserted above, not repeated here.
-  const sweepWidths = [[768, 800], [900, 800], [1024, 768], [1440, 900]];
+  //    widgets-off must leave no reserved band. Widths are real device shapes: 768x1024 and
+  //    1024x768 tablet, 1366x768 laptop 16:9, 1440x900 laptop 16:10. The 1280x800 16:10 case
+  //    is asserted above and the 390x844 phone case below, so neither is repeated here.
+  const sweepWidths = [[768, 1024], [1024, 768], [1366, 768], [1440, 900]];
   await runDesktopSweep({ browser, base, chrome: "macos", widths: sweepWidths });
   await runDesktopSweep({ browser, base, chrome: "windows", widths: sweepWidths });
 } finally {

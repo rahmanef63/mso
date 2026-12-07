@@ -70,3 +70,34 @@ cards render, and no leftover band when widgets are off. On the parent CSS the r
 - At 768 windows the monitor card narrows to 428px and its metrics wrap onto more lines.
   Legible in the captures, but not pixel-tuned.
 - No Windows-specific menu/taskbar changes; unrelated defects stay out of this slice.
+
+## Aspect-ratio evidence (2026-12-08, laptop and phone shapes)
+
+The earlier captures used square-ish windows (768x800, 900x800). They are the right widths
+for the bug, but they are not device shapes, so the delivered images read as crops rather
+than a laptop or a phone. The captures below use real ratios, synthetic owner session only,
+one Playwright context per shape, all against build `d69c442d`:
+
+| Shape | Shell | Theme | Widgets | Icons | Columns | Overlaps | PNG |
+|---|---|---|---|---|---|---|---|
+| 1920x1080 (16:9 laptop) | macOS | light | on | 21 | 6 | 0 | `laptop-1920x1080-macos-light.png` |
+| 1366x768 (16:9 laptop) | macOS | dark | on | 21 | 6 | 0 | `laptop-1366x768-macos-dark.png` |
+| 1280x800 (16:10 laptop) | macOS | light | off | 21 | 6 | 0 | `laptop-1280x800-macos-light-widgetsoff.png` |
+| 1440x900 (16:10 laptop) | Windows | light | on | 21 | 12 | 0 | `laptop-1440x900-windows-light.png` |
+| 1366x768 (16:9 laptop) | Windows | dark | off | 21 | 14 | 0 | `laptop-1366x768-windows-dark-widgetsoff.png` |
+| 390x844 (19.5:9 phone) | iOS | light | on | 0 | 0 | 0 | `phone-390x844-ios-light.png` |
+| 393x852 (19.5:9 phone) | iOS | dark | on | 0 | 0 | 0 | `phone-393x852-ios-dark.png` |
+| 375x667 (16:9 phone, SE) | iOS | light | on | 0 | 0 | 0 | `phone-375x667-ios-light.png` |
+| 360x800 (20:9 phone) | Android | light | on | 0 | 0 | 0 | `phone-360x800-android-light.png` |
+| 390x844 (19.5:9 phone) | Android | dark | on | 0 | 0 | 0 | `phone-390x844-android-dark.png` |
+
+Phone shells render neither `.desktop-icon-cell` nor the desktop widget layer, so the icon
+and card counters are 0 there by construction; the assertion that matters on a phone is no
+horizontal overflow and a rendered home surface, which the captures show.
+
+The regression sweep in `tests/first-open-window.browser.mjs` was retargeted to device
+shapes as well: 768x1024 and 1024x768 (tablet), 1366x768 (16:9 laptop), 1440x900 (16:10
+laptop), with the 1280x800 and 390x844 cases already asserted elsewhere in the journey.
+
+Artifacts: `/tmp/opencode/qa-aspect/`, curated copy under
+`/home/antinrml/.cache/mso-qa-20261208/aspect/`.
