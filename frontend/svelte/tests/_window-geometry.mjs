@@ -1,21 +1,28 @@
-// Geometry probes for the first-open browser journey. Kept in a module so the journey file
-// stays inside the architecture ratchet while the assertions stay readable.
+// Geometry probes and the breakpoint sweep for the first-open browser journey.
+// Kept in a module so the journey file stays inside the architecture ratchet.
+
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 
 export const windowTitles = (page) => page.evaluate(() =>
   [...document.querySelectorAll("[aria-label$=' title bar']")].map((el) => el.getAttribute("aria-label")));
 
-/** Icon cells vs widget cards, icon column count, and the gap between the icon grid and the
- *  usable right edge (non-zero means a reserved band is still in force). */
+/** Icon cells and monitor card vs widget cards, icon column count, and the gap between the
+ *  icon grid and the usable right edge (non-zero means a reserved band is still in force). */
 export const measureDesktop = (page) => page.evaluate(() => {
   const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+  const intersect = (a, b) => {
+    const w = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+    const h = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+    return w > 0.5 && h > 0.5 ? Math.round(w * h) : 0;
+  };
   const icons = [...document.querySelectorAll(".desktop-icon-cell")].map(box);
+  const monitor = [...document.querySelectorAll(".desktop-top-widgets")].map(box);
   const cards = [...document.querySelectorAll(".desktop-widget-layer .widget-card")].map(box);
   const hits = [];
-  for (const i of icons) for (const c of cards) {
-    const w = Math.min(i.r, c.r) - Math.max(i.l, c.l);
-    const h = Math.min(i.b, c.b) - Math.max(i.t, c.t);
-    if (w > 0.5 && h > 0.5) hits.push(Math.round(w * h));
-  }
+  for (const i of icons) for (const c of cards) { const area = intersect(i, c); if (area) hits.push(area); }
+  const monitorHits = [];
+  for (const m of monitor) for (const c of cards) { const area = intersect(m, c); if (area) monitorHits.push(area); }
   const grid = document.querySelector(".desktop-icons");
   const layer = document.querySelector(".desktop-backdrop-layer");
   const paddingRight = layer ? parseFloat(getComputedStyle(layer).paddingRight) : 0;
@@ -24,8 +31,41 @@ export const measureDesktop = (page) => page.evaluate(() => {
     cards: cards.length,
     columns: new Set(icons.map((i) => Math.round(i.l))).size,
     hits,
+    monitorHits,
     gridRight: grid ? Math.round(grid.getBoundingClientRect().right) : 0,
     usableRight: layer ? Math.round(layer.getBoundingClientRect().right - paddingRight) : 0,
     overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
 });
+
+/** Desktop breakpoint sweep: widgets on and off at each width, asserting that the widget
+ *  stack never covers icons or the monitor card, that the icon grid keeps a usable floor
+ *  while cards render, and that widgets-off leaves no reserved band. */
+export async function runDesktopSweep({ browser, base, chrome, widths }) {
+  for (const [width, height] of widths) {
+    for (const widgetsOn of [true, false]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.addInitScript(([on, shell]) => {
+        localStorage.setItem("mso:onboarding:v1", "done");
+        localStorage.setItem("sv:shell", JSON.stringify({ desktop: shell, mobile: "ios" }));
+        localStorage.setItem("mso:desktop-widgets", JSON.stringify({ on, enabled: ["cpu", "mem", "disk"], sizes: {} }));
+      }, [widgetsOn, chrome]);
+      await page.goto(base);
+      await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
+      await delay(700);
+      const m = await measureDesktop(page);
+      const tag = `${chrome} ${width} widgets:${widgetsOn}`;
+      assert.deepEqual(m.hits, [], `${tag} icon/card overlaps ${m.hits.join(",")}`);
+      assert.deepEqual(m.monitorHits, [], `${tag} monitor/card overlaps ${m.monitorHits.join(",")}`);
+      assert.equal(m.overflowX, false, `${tag} horizontal overflow`);
+      if (widgetsOn) {
+        assert.ok(m.cards > 0, `${tag} expected widget cards`);
+        assert.ok(m.columns >= 3, `${tag} icon grid floor collapsed to ${m.columns} column(s)`);
+      } else {
+        assert.ok(m.usableRight - m.gridRight <= 2, `${tag} leaves a ${m.usableRight - m.gridRight}px band`);
+      }
+      console.log(`PASS ${tag} no overlap, ${m.columns} icon columns`);
+      await page.close();
+    }
+  }
+}

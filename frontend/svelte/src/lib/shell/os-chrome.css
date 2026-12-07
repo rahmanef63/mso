@@ -726,3 +726,11 @@
 }
 .desktop-widget-layer::-webkit-scrollbar { display: none; }
 .desktop-widget-layer > * { pointer-events: auto; }
+
+/* Windows desktop: icons start top-left and the monitor card is left-aligned, so the
+   widget column only needs the same right band macOS reserves, not a relocated stack.
+   The band is claimed while a card renders and released when the stack is off. */
+.workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons,
+.workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-top-widgets {
+  max-width: calc(100% - 18.75rem);
+}
