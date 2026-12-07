@@ -27,10 +27,10 @@
   import "./files-chrome.css";
 
   type SavedDraft = { editing: boolean; editPath: string | null; draft: string };
-  let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onMobileNavChange }: {
+  let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: {
     winId?: string; initialPath?: string; resolvedChrome?: ChromeProfile;
     onPathChange?: (path: string) => void; onDirtyChange?: (dirty: boolean) => void;
-    onMobileNavChange?: (nav: MobileNavSpec | null) => void;
+    onOpenInMediaViewer?: (path: string) => void; onMobileNavChange?: (nav: MobileNavSpec | null) => void;
   } = $props();
 
   const uid = $props.id();
@@ -200,7 +200,7 @@
             {uid} preview={ready.preview} busy={ready.busy} {editing} {editPath}
             bind:draft bind:editorEl onCopyPath={(p) => void copyPathText(p)} onClose={closePreview}
             onStartEdit={(p, c) => void startEdit(p, c)} onSaveEdit={(p) => void saveEdit(p)}
-            onCancelEdit={() => { editing = false; editPath = null; draft = ""; }}
+            onCancelEdit={() => { editing = false; editPath = null; draft = ""; }} onOpenViewer={(p) => onOpenInMediaViewer?.(p)}
           />
         {/if}
       </div>

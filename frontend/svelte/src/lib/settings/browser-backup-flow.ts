@@ -89,7 +89,9 @@ export function createBrowserBackupFlow(deps: {
     const res = restoreBrowserPrefs(pending.blob, deps.storage());
     pending = null;
     if (!res.ok) {
-      const outcome = { ok: false as const, error: res.error + (res.rolledBack ? "" : " Some values may not have been restored.") };
+      // restoreBrowserPrefs already states which promise holds; repeating it here
+      // is how the contradictory sentence crept in.
+      const outcome = { ok: false as const, error: res.error };
       error = outcome.error;
       return outcome;
     }

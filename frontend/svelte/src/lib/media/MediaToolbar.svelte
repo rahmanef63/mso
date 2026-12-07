@@ -2,7 +2,7 @@
   import { ZOOM_STEP } from "./media-format.ts";
 
   let {
-    zoom, rotation, mediaKind, hasSiblings, canReset, inspectorOpen,
+    zoom, rotation, mediaKind, hasSiblings, canReset, inspectorOpen, downloadHref,
     onZoomOut, onZoomIn, onFit, onReset, onRotate, onPrev, onNext, onToggleInspector,
   }: {
     zoom: number;
@@ -11,6 +11,7 @@
     hasSiblings: boolean;
     canReset: boolean;
     inspectorOpen: boolean;
+    downloadHref: string | null;
     onZoomOut: () => void;
     onZoomIn: () => void;
     onFit: () => void;
@@ -23,6 +24,9 @@
 </script>
 
 <div class="mv-toolbar" role="toolbar" aria-label="Viewer controls">
+  {#if downloadHref}
+    <a class="mv-download-btn" href={downloadHref} download>Download</a>
+  {/if}
   <button type="button" disabled={!canReset} onclick={onZoomOut} aria-label={`Zoom out by ${ZOOM_STEP * 100} percent`}>Zoom out</button>
   <span class="mv-zoom">{Math.round(zoom * 100)}%</span>
   <button type="button" disabled={!canReset} onclick={onZoomIn} aria-label={`Zoom in by ${ZOOM_STEP * 100} percent`}>Zoom in</button>
@@ -37,6 +41,14 @@
 <style>
   .mv-toolbar { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .mv-toolbar button { font-size: 0.8125rem; padding: 0.25rem 0.5rem; }
+  .mv-toolbar .mv-download-btn {
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    color: var(--text);
+    text-decoration: none;
+  }
   .mv-zoom { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); min-width: 2.5rem; text-align: center; }
   @media (max-width: 400px) {
     .mv-toolbar button { flex: 1 1 calc(50% - 0.375rem); }

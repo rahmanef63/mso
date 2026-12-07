@@ -84,8 +84,21 @@ export function createAssistantController(
     try {
       const models = await readModels(ctrl.signal, fetcher, getBridge());
       if (disposed || run !== modelsGen) return;
-      const keep = state.selectedModel && models.some((m) => m.ref === state.selectedModel || m.id === state.selectedModel);
-      emit({ models, selectedModel: keep ? state.selectedModel : (models[0]?.ref ?? ""), modelsLoading: false });
+      // A saved ref survives a catalog refresh even when the new list (another
+      // provider, a custom endpoint that changed) no longer offers it: v1 kept the
+      // owner's choice and showed it, and it is now the model the route actually
+      // streams, so rewriting it here would switch providers behind their back.
+      // A bare id from an older snapshot is upgraded to its canonical ref, because
+      // the route requires `provider/model` and would answer 400 to the bare form.
+      // When two providers expose the same bare id there is no evidence which one
+      // the owner meant, so nothing is upgraded: the stale value stays and the
+      // route answers an explicit error instead of redirecting to an arbitrary one.
+      const saved = state.selectedModel.trim();
+      const exact = saved ? models.find((m) => m.ref === saved) : undefined;
+      const byId = saved && !exact ? models.filter((m) => m.id === saved) : [];
+      const unambiguous = byId.length === 1 ? byId[0] : undefined;
+      const selectedModel = exact?.ref ?? unambiguous?.ref ?? (saved || models[0]?.ref || "");
+      emit({ models, selectedModel, modelsLoading: false, error: null });
     } catch (error) {
       if (disposed || run !== modelsGen || ctrl.signal.aborted) return;
       emit({

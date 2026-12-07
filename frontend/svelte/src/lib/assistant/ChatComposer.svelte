@@ -60,6 +60,9 @@
         {:else if models.length === 0}
           <option value="">Default host model</option>
         {:else}
+          {#if selectedModel && !models.some((model) => model.ref === selectedModel)}
+            <option value={selectedModel}>{selectedModel} (current)</option>
+          {/if}
           {#each models as model (model.ref)}
             <option value={model.ref}>{model.name}</option>
           {/each}

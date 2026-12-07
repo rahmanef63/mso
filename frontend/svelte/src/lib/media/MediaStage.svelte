@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
+  import { isTextualKind, resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
   import { fileNameOf } from "./media-format.ts";
   import MediaPlayback from "./MediaPlayback.svelte";
+  import MediaText from "./MediaText.svelte";
 
   let {
     path, mediaKind, mediaUrl, zoom, rotation, onDimensions, onError,
@@ -50,8 +51,13 @@
   {#key path}
     <MediaPlayback src={mediaUrl} name={fileNameOf(path)} kind={mediaKind} {onError} />
   {/key}
-{:else if mediaKind === "text"}
-  <p class="feedback pending"><code>{path}</code> is a text file. Open it in Code Editor for syntax-aware reading and editing.</p>
+{:else if mediaKind === "pdf" && mediaUrl}
+  <iframe class="mv-frame" src={mediaUrl} title={fileNameOf(path)}></iframe>
+  <p class="mv-caption"><code>{path}</code></p>
+{:else if isTextualKind(mediaKind)}
+  {#key path}
+    <MediaText {path} kind={mediaKind} />
+  {/key}
 {:else}
   <div class="mv-fallback">
     <strong>{fileNameOf(path)}</strong>
@@ -67,6 +73,7 @@
   .mv-figure img { max-width: 100%; max-height: 26rem; object-fit: contain; border-radius: 0.375rem; transition: transform 160ms ease; }
   .mv-figure figcaption, .mv-caption { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .mv-caption { color: #d6d8e0; }
+  .mv-frame { width: 100%; min-height: 32rem; border: 0; border-radius: 0.375rem; background: #ffffff; }
   .mv-fallback { display: grid; gap: 0.5rem; justify-items: center; text-align: center; padding: 1.5rem 1rem; max-width: 30rem; }
   .mv-fallback p { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .mv-download {

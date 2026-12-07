@@ -32,3 +32,15 @@ export function finishedSoftwareUpdate(status: SoftwareUpdateStatusLike, initial
   const lastMarker = newLog.match(/(?:^|\n)[^\n]*UPDATE (OK|FAILED)[^\n]*/g)?.at(-1);
   return buildMatches && !status.running && !status.pendingBuild && lastMarker?.includes("UPDATE OK") === true;
 }
+
+/**
+ * v1's nav badge required a REAL remote check (`hasAvailableUpdate` in
+ * update-status-client): a `behind` count left over from a failed `git fetch`
+ * must not advertise an update. A pending build is local knowledge, so it still
+ * counts on its own.
+ */
+export function hasAvailableUpdate(
+  status: { behind: number; pendingBuild: boolean; remoteChecked: boolean },
+): boolean {
+  return status.pendingBuild || (status.behind > 0 && status.remoteChecked);
+}

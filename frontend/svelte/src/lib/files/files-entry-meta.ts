@@ -27,6 +27,17 @@ export function mediaKindFor(entry: Pick<FsEntryMeta, "name" | "ext" | "mime"> |
   return "text";
 }
 
+/** Kinds the canonical viewer can read; code stays in the editor and binary/archive
+ *  stays download-only, so the handoff never promises a preview it cannot render.
+ *  CSV/TSV map to "text"; HTML is the files layer's "code" kind but the viewer
+ *  shows its source, so only that extension is admitted from code. */
+const VIEWER_CODE_EXTS = new Set(["html", "htm"]);
+
+export function canOpenInMediaViewer(kind: MediaKind, name = ""): boolean {
+  if (kind === "image" || kind === "audio" || kind === "video" || kind === "markdown" || kind === "text") return true;
+  return kind === "code" && VIEWER_CODE_EXTS.has(entryExt({ name }));
+}
+
 export function entryKindLabel(entry: Pick<FsEntryMeta, "name" | "kind" | "ext" | "mime">): string {
   if (entry.kind === "dir") return "Folder";
   const ext = entryExt(entry);

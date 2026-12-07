@@ -8,12 +8,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `media` restore v1 media viewer parity, assistant model binding, and settings fixes
 - `shell` restore legacy dock size and magnification preferences (#462)
 - `workflows` add MSO task apps and completion-gated agent handoffs (#452)
 
 **Fixed**
 
-- `shell` keep legacy widget positions when v2 saves settings
+- `shell` keep legacy widget positions when v2 saves settings (#455)
 - `settings` preserve shell preferences when restoring legacy backups (#454)
 - `settings` verify build SHA readback before grading update success
 

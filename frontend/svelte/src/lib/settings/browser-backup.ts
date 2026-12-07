@@ -193,11 +193,10 @@ export function restoreBrowserPrefs(blob: BrowserPrefsBlob, storage: StorageLike
           rolledBack = false;
         }
       }
-      return {
-        ok: false,
-        error: "This browser refused the write (storage is full or blocked). Your current preferences were kept.",
-        rolledBack,
-      };
+      const outcome = rolledBack
+        ? "No changes were made; your current preferences were kept."
+        : "Some values may not have been restored. Review your settings.";
+      return { ok: false, error: `This browser refused the write (storage is full or blocked). ${outcome}`, rolledBack };
     }
   }
   return { ok: true, restored };

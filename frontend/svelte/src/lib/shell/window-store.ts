@@ -301,7 +301,7 @@ export function createWindowStore(initial?: ShellLayoutState) {
   };
 }
 
-function extractPathPayload(payload: unknown): string | null {
+export function extractPathPayload(payload: unknown): string | null {
   if (typeof payload === "string" && payload.trim()) return payload;
   return isRecord(payload) && typeof payload.path === "string" && payload.path.trim() ? payload.path : null;
 }

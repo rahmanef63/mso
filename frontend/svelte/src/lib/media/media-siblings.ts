@@ -1,5 +1,5 @@
 import { listDirectory, type ShellBridge } from "../files/files-api.ts";
-import { classifyMediaKind, type MediaKind } from "./media-api.ts";
+import { classifyMediaKind, isTextualKind, type MediaKind } from "./media-api.ts";
 
 export type MediaSibling = { path: string; name: string; kind: MediaKind };
 
@@ -17,9 +17,11 @@ export function joinPath(dir: string, name: string): string {
 }
 
 /** Files the viewer can actually render. Paging onto an archive would put a
- *  download card between two photos, so unsupported entries stay out. */
+ *  download card between two photos, so unsupported entries stay out. PDF and the
+ *  textual kinds page with the rest: v1 paged them too, and leaving them out
+ *  skipped previewable documents in the same folder. */
 export function isPreviewable(kind: MediaKind): boolean {
-  return kind === "image" || kind === "audio" || kind === "video" || kind === "text";
+  return kind === "image" || kind === "audio" || kind === "video" || kind === "pdf" || isTextualKind(kind);
 }
 
 export async function readMediaSiblings(

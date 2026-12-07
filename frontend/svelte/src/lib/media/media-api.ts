@@ -1,10 +1,14 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
+export {
+  classifyMediaKind,
+  isTextualKind,
+  mediaExtensions,
+  type MediaKind,
+} from "./media-formats.ts";
 
 export { ApiError };
 export type { ShellBridge };
-
-export type MediaKind = "image" | "audio" | "video" | "text" | "unsupported";
 
 export type StockImageItem = {
   id: string;
@@ -25,15 +29,6 @@ export type IconDefinition = {
   category: string;
   glyph: string;
 };
-
-const IMAGE_EXT = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp", "ico"]);
-const AUDIO_EXT = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus"]);
-const VIDEO_EXT = new Set(["mp4", "webm", "mov", "mkv", "ogv", "m4v"]);
-const TEXT_EXT = new Set([
-  "txt", "md", "markdown", "json", "yaml", "yml", "toml", "xml", "csv", "log",
-  "ts", "tsx", "js", "jsx", "mjs", "cjs", "svelte", "html", "css", "rs", "py",
-  "go", "sh", "sql", "ini", "conf",
-]);
 
 export const ICON_CATALOG: readonly IconDefinition[] = [
   { id: "home", label: "Home", category: "navigation", glyph: "\u2302" },
@@ -70,23 +65,22 @@ export function filterIcons(query: string): IconDefinition[] {
   );
 }
 
-export function classifyMediaKind(path: string): MediaKind {
-  const clean = path.trim().split(/[?#]/, 1)[0] ?? "";
-  const base = clean.split(/[\\/]/).pop() ?? "";
-  const dot = base.lastIndexOf(".");
-  if (dot <= 0 || dot === base.length - 1) return "unsupported";
-  const ext = base.slice(dot + 1).toLowerCase();
-  if (IMAGE_EXT.has(ext)) return "image";
-  if (AUDIO_EXT.has(ext)) return "audio";
-  if (VIDEO_EXT.has(ext)) return "video";
-  if (TEXT_EXT.has(ext)) return "text";
-  return "unsupported";
-}
-
 export function resolveRawMediaUrl(path: string, bridge: ShellBridge = detectShellBridge()): string {
   const trimmed = path.trim();
   if (!trimmed) throw new Error("Media path is required.");
   return resolveApiUrl(`/api/v1/fs/raw?path=${encodeURIComponent(trimmed)}`, bridge);
+}
+
+/** Download href for the file currently shown. v1's viewer header offered
+ *  Download for every opened file, not only for formats the preview cannot
+ *  render; this keeps that action available to the toolbar. */
+export function mediaDownloadHref(path: string, bridge: ShellBridge = detectShellBridge()): string | null {
+  if (!path.trim()) return null;
+  try {
+    return resolveRawMediaUrl(path, bridge);
+  } catch {
+    return null;
+  }
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
