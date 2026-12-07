@@ -430,6 +430,37 @@
 }
 
 /* 2. Windows 11 File Explorer */
+/* The Explorer window body is edge-to-edge, so the shell must fill it instead of
+   growing with the directory. The command bars and the status bar are pinned flex
+   children; `.files-main` is the single vertical scroll owner. Without this the
+   shell grew to the full entry list and pushed the status bar out of the window. */
+.files-shell.is-explorer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.files-shell.is-explorer > :not(.files-body) { flex: 0 0 auto; }
+.files-shell.is-explorer .files-body.has-sidebar {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.files-shell.is-explorer .files-sidebar {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+}
+.files-shell.is-explorer .files-main {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  align-self: stretch;
+}
 .files-shell .explorer-chrome { display: grid; gap: 0.5rem; }
 .files-shell .explorer-cmdbar {
   display: flex;
