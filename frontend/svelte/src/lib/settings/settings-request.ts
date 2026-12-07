@@ -47,7 +47,9 @@ export async function requestJson(
   },
 ): Promise<unknown> {
   const method = options.method ?? "GET";
-  const res = await options.fetcher(resolveApiUrl(path, options.bridge), {
+  // Detach from `options` so Window.prototype.fetch is never invoked with `this === options`.
+  const fetcher = options.fetcher;
+  const res = await fetcher(resolveApiUrl(path, options.bridge), {
     method,
     credentials: options.bridge.apiBaseOrigin ? "include" : "same-origin",
     cache: "no-store",
