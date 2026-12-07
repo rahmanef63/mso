@@ -179,6 +179,9 @@ async function runFullSuite(base, previewPort) {
   await page.goto(base);
   await page.getByLabel("Cockpit password").fill("owner-pass");
   await page.getByRole("button", { name: "Sign in" }).click();
+  // Signing in no longer opens Devices by itself (regression fixed in the shell), so open it
+  // the way an operator does and keep asserting the panel renders.
+  await page.locator('button[aria-label="Open Devices"]').first().click();
   await page.getByRole("heading", { name: "Devices & Approvals" }).waitFor();
 
   // Verify Files Search + Copy/Move UI (FilesOpsPanel)
