@@ -96,6 +96,14 @@ try {
     const opened = await windowTitles(page);
     assert.deepEqual(opened, ["Devices title bar"], `explicit open should create one window, got ${JSON.stringify(opened)}`);
     assert.equal(await page.locator("[data-devices-state]").count(), 1, "Devices must render one panel, not a nested copy");
+    // The self marker needs a separating space; Svelte collapses a lone leading space inside an
+    // {#if} block, which shipped as "Owner fixture(This device)".
+    await page.locator("[data-devices-state] strong", { hasText: "Owner fixture" }).first().waitFor({ timeout: 5_000 });
+    assert.match(
+      await page.locator("[data-devices-state] strong", { hasText: "Owner fixture" }).first().innerText(),
+      /^Owner fixture \(This device\)$/,
+      "self marker must be spaced from the device label",
+    );
     await page.getByRole("button", { name: "Close Devices" }).click();
     await page.locator("[data-devices-state]").waitFor({ state: "detached", timeout: 10_000 });
     assert.deepEqual(await windowTitles(page), [], "closing Devices must leave no window behind");

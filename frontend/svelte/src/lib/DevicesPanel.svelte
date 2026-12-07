@@ -98,7 +98,7 @@
               {@const isSelf = id === currentDeviceId}
               <li class="device-row">
                 <div class="device-info">
-                  <strong>{item.label}{#if isSelf} (This device){/if}</strong>
+                  <strong>{item.label}{#if isSelf}{" (This device)"}{/if}</strong>
                   <span><code>{id.slice(0, 12)}</code> · approved {formatTime(item.approvedAt)}</span>
                 </div>
                 <div class="device-controls">
