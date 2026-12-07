@@ -40,6 +40,11 @@ import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 
 const buildMeta = JSON.parse(readFileSync("build/build-meta.json", "utf8"));
+// Two producers write this file: public-assets.mjs writes sha/buildSha/buildId, and the
+// install/deploy scripts write buildSha/buildId only. Accept both spellings.
+const buildSha = typeof buildMeta.sha === "string" && buildMeta.sha
+  ? buildMeta.sha
+  : buildMeta.buildSha;
 // The deploy helper verifies an out-of-tree copy without .git. In that case the build meta
 // is the only SHA available, so the guard must not assume a repository is present.
 let headSha = null;
@@ -53,9 +58,9 @@ try {
 }
 if (headSha) {
   assert.equal(
-    buildMeta.sha,
+    buildSha,
     headSha.slice(0, 12),
-    `stale build ${buildMeta.sha} for HEAD ${headSha.slice(0, 12)}; run bun run build before test:window-shell`,
+    `stale build ${buildSha} for HEAD ${headSha.slice(0, 12)}; run bun run build before test:window-shell`,
   );
 }
 
