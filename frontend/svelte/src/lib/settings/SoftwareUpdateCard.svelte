@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { finishedSoftwareUpdate } from "./update-outcome.ts";
+  import { finishedSoftwareUpdate, hasAvailableUpdate } from "./update-outcome.ts";
   import { isDemoMode } from "../demo/demo-adapter.ts";
   import {
     createSoftwareUpdateController,
@@ -84,12 +84,19 @@
   function statusSummary(info: SoftwareUpdateStatus): { label: string; detail: string; tone: "ok" | "warn" | "neutral" } {
     if (info.running) return { label: "Updating", detail: "An update job is currently running on the host.", tone: "warn" };
     if (!info.supported) return { label: "Unavailable", detail: info.reason ?? "This deployment cannot update itself.", tone: "neutral" };
-    if (info.behind > 0) {
+    if (info.behind > 0 && info.remoteChecked) {
       const target = info.latest ? `${info.target ?? "remote"} (${info.latest.slice(0, 8)})` : (info.target ?? "remote");
       return {
         label: "Update available",
         detail: `${info.behind} commit(s) behind ${target}.`,
         tone: "warn",
+      };
+    }
+    if (info.behind > 0) {
+      return {
+        label: "Update status unknown",
+        detail: `${info.behind} commit(s) behind the last known target; the remote check has not run.`,
+        tone: "neutral",
       };
     }
     if (info.pendingBuild) {
@@ -114,7 +121,7 @@
     if (!isOwner) return "owner-only";
     if (view.kind !== "ready") return view.kind;
     if (view.status.running) return "running";
-    if (view.status.behind > 0 || view.status.pendingBuild) return "update-available";
+    if (hasAvailableUpdate(view.status)) return "update-available";
     return view.status.supported ? "up-to-date" : "unsupported";
   });
 
