@@ -77,7 +77,7 @@ made at the shell layer, not another fallback string.
 
 `EDGE_APPS` (`shell-design.ts:38`) is shared by all five profiles and lists the surfaces
 that render without window padding: `terminal`, `editor`, `workflows`, `memory`,
-`image-editor`, `media-studio`, `reel-editor`, `camoufox`, `n8n`, `t3`.
+`image-editor`, `media-studio`, `reel-editor`, `camoufox`, `n8n`, `t3`, `files`.
 
 The mobile surface is chosen by `resolveActiveShell` in `shell-prefs-store.ts`, with
 `MOBILE_VIEWPORT_MAX_PX = 640` (`chrome-profile.ts:11`) as the boundary. Defaults are
