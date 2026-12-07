@@ -40,12 +40,24 @@ import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 
 const buildMeta = JSON.parse(readFileSync("build/build-meta.json", "utf8"));
-const headSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-assert.equal(
-  buildMeta.sha,
-  headSha.slice(0, 12),
-  `stale build ${buildMeta.sha} for HEAD ${headSha.slice(0, 12)}; run bun run build before test:window-shell`,
-);
+// The deploy helper verifies an out-of-tree copy without .git. In that case the build meta
+// is the only SHA available, so the guard must not assume a repository is present.
+let headSha = null;
+try {
+  headSha = execFileSync("git", ["rev-parse", "HEAD"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }).trim();
+} catch {
+  headSha = null;
+}
+if (headSha) {
+  assert.equal(
+    buildMeta.sha,
+    headSha.slice(0, 12),
+    `stale build ${buildMeta.sha} for HEAD ${headSha.slice(0, 12)}; run bun run build before test:window-shell`,
+  );
+}
 
 const results = [];
 const pageErrors = [];
