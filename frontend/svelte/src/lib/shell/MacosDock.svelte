@@ -12,17 +12,21 @@
     type DockVisibility,
     type SpringState,
   } from "./dock-physics.ts";
+  import {
+    dockCursorForMagnify,
+    dockFit,
+    dockIconPx,
+    type DockSizeChoice,
+    DOCK_GAP_PX as GAP,
+    DOCK_MAG_MAX_SCALE as MAG_MAX_SCALE,
+    DOCK_MAG_RANGE as MAG_RANGE,
+    DOCK_MENUBAR_PX as MENUBAR_H,
+    DOCK_SEPARATOR_PX as SEP_W,
+  } from "./dock-appearance.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
 
-  const SEP_W = 9;
-  const GAP = 8;
-  const MAG_RANGE = 138;
-  const MAG_MAX_SCALE = 1.42;
-  const MIN_ICON = 38;
-  const MAX_ICON = 52;
   const BOUNCE_MS = 520;
-  const MENUBAR_H = 26;
 
   type DockSlot =
     | { kind: "app"; item: DockAppDef }
@@ -38,6 +42,8 @@
     dockPosition = "bottom",
     dockVisibility = "always",
     dockGrouped = false,
+    dockSize = "auto",
+    dockMagnify = true,
     onOpenApp,
     onFocusOrOpenApp,
     onFocusWindow,
@@ -55,6 +61,8 @@
     dockPosition?: DockPosition;
     dockVisibility?: DockVisibility;
     dockGrouped?: boolean;
+    dockSize?: DockSizeChoice;
+    dockMagnify?: boolean;
     onOpenApp: (app: string, title: string, payload?: unknown, multi?: boolean) => void;
     onFocusOrOpenApp?: (item: DockAppDef) => void;
     onFocusWindow?: (id: string) => void;
@@ -112,25 +120,23 @@
     const count = slots.length;
     const seps = slots.filter((s) => s.kind === "sep").length;
     const chipReserve = !isVertical && minimizedWindows.length > 0 ? Math.min(260, minimizedWindows.length * 116) : 0;
-    const reserve = Math.round(MAX_ICON * 2.05);
-    const axisSpan = isVertical ? Math.max(240, viewportHeight - MENUBAR_H - 36) : viewportWidth - 36;
-    const room = axisSpan - chipReserve - GAP * Math.max(0, count - 1) - SEP_W * seps - reserve;
-    const rawFit = Math.floor(room / Math.max(1, count - seps));
-    const cramped = rawFit < MIN_ICON || viewportWidth < 768;
-    const base = Math.max(MIN_ICON, Math.min(MAX_ICON, rawFit));
-    return { base, cramped };
+    return dockFit({ viewportWidth, viewportHeight, isVertical, count, seps, chipReserve });
   });
+
+  // A named v1 size can only lower the fitted base; "auto" is exactly the fit, so the
+  // responsive behaviour and the viewport band are untouched.
+  let base = $derived(dockIconPx(dockSize, fit.base));
 
   let dockOccluded = $derived.by(() => {
     if (dockVisibility !== "smart") return false;
     const seps = slots.filter((s) => s.kind === "sep").length;
-    const dockLength = (slots.length - seps) * fit.base + seps * SEP_W + GAP * Math.max(0, slots.length - 1) + 20;
+    const dockLength = (slots.length - seps) * base + seps * SEP_W + GAP * Math.max(0, slots.length - 1) + 20;
     const footprint = computeDockFootprint({
       position: dockPosition,
       stageWidth: viewportWidth,
       stageHeight: Math.max(200, viewportHeight - MENUBAR_H),
       dockLength,
-      dockThickness: fit.base + 22,
+      dockThickness: base + 22,
     });
     return isDockOccludedByWindows(openWindows, footprint);
   });
@@ -145,12 +151,12 @@
     for (let i = 0; i < slots.length; i += 1) {
       const slot = slots[i];
       if (!slot || slot.kind === "sep") continue;
-      const dim = sizes[i]?.size ?? fit.base;
+      const dim = sizes[i]?.size ?? base;
       const slotNode = slotEls[i];
       const zoneNode = zoneEls[i];
       if (isVertical) {
         if (slotNode) {
-          slotNode.style.width = `${fit.base}px`;
+          slotNode.style.width = `${base}px`;
           slotNode.style.height = `${dim}px`;
         }
         if (zoneNode) {
@@ -160,7 +166,7 @@
       } else {
         if (slotNode) {
           slotNode.style.width = `${dim}px`;
-          slotNode.style.height = `${fit.base}px`;
+          slotNode.style.height = `${base}px`;
         }
         if (zoneNode) {
           zoneNode.style.width = "";
@@ -179,8 +185,13 @@
 
     const rect = rowEl.getBoundingClientRect();
     const localCursor = pointerAxis === null ? null : pointerAxis - (isVertical ? rect.top : rect.left);
-    const slotInputs = slots.map((s) => ({ isSeparator: s.kind === "sep", restSize: s.kind === "sep" ? SEP_W : fit.base }));
-    const computed = magnifySlots(slotInputs, fit.cramped ? null : localCursor, {
+    const slotInputs = slots.map((s) => ({ isSeparator: s.kind === "sep", restSize: s.kind === "sep" ? SEP_W : base }));
+    const computed = magnifySlots(slotInputs, dockCursorForMagnify({
+      enabled: dockMagnify,
+      reducedMotion: prefersReducedMotion(),
+      cramped: fit.cramped,
+      cursor: localCursor,
+    }), {
       gap: GAP,
       range: MAG_RANGE,
       maxScale: MAG_MAX_SCALE,
@@ -203,6 +214,8 @@
 
   function handlePointerMove(event: PointerEvent) {
     if (event.pointerType !== "mouse" || fit.cramped) return;
+    // No magnification work at all when the user turned it off or asked for less motion.
+    if (!dockMagnify || prefersReducedMotion()) return;
     if (prefersReducedMotion()) return;
     pointerAxis = isVertical ? event.clientY : event.clientX;
     magSpring = { ...magSpring, target: 1 };
@@ -381,6 +394,7 @@
 
   $effect(() => {
     void slots.length;
+    void base;
     void fit.base;
     void fit.cramped;
     void isVertical;
@@ -432,7 +446,7 @@
         {#if slot.kind === "sep"}
           <div
             class="dock-sep"
-            style:width={isVertical ? `${fit.base}px` : `${SEP_W}px`}
+            style:width={isVertical ? `${base}px` : `${SEP_W}px`}
             style:height={isVertical ? `${SEP_W}px` : undefined}
             aria-hidden="true"
           >
@@ -443,13 +457,13 @@
           <div
             class="dock-slot"
             bind:this={slotEls[i]}
-            style:width={`${fit.base}px`}
-            style:height={`${fit.base}px`}
+            style:width={`${base}px`}
+            style:height={`${base}px`}
           >
             <div
               class="dock-zone"
               bind:this={zoneEls[i]}
-              style:height={`${fit.base}px`}
+              style:height={`${base}px`}
             >
               {#if !groupOpen}
                 <span class="dock-tooltip" aria-hidden="true">{slot.label} ({slot.items.length})</span>
@@ -537,15 +551,15 @@
           <div
             class="dock-slot"
             bind:this={slotEls[i]}
-            style:width={`${fit.base}px`}
-            style:height={`${fit.base}px`}
+            style:width={`${base}px`}
+            style:height={`${base}px`}
           >
             <div
               class="dock-zone"
               class:bouncing={bounceKey === slot.item.app}
               data-bounce={bounceKey === slot.item.app ? bounceSeq : undefined}
               bind:this={zoneEls[i]}
-              style:height={`${fit.base}px`}
+              style:height={`${base}px`}
             >
               {#if !showPreview}
                 <span class="dock-tooltip" aria-hidden="true">{slot.item.title}</span>
@@ -641,14 +655,14 @@
           <div
             class="dock-slot"
             bind:this={slotEls[i]}
-            style:width={`${fit.base}px`}
-            style:height={`${fit.base}px`}
+            style:width={`${base}px`}
+            style:height={`${base}px`}
           >
             <div
               class="dock-zone"
               class:bouncing={bounceKey === slot.id}
               bind:this={zoneEls[i]}
-              style:height={`${fit.base}px`}
+              style:height={`${base}px`}
             >
               <span class="dock-tooltip" aria-hidden="true">{slot.label}</span>
               <button

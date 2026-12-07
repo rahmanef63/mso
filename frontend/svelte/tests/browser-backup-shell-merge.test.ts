@@ -14,7 +14,7 @@ import {
 } from "../src/lib/settings/browser-backup.ts";
 import { SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
 
-// A v1 `sv:shell` row carried { desktop, mobile }; this build stores nine fields
+// A v1 `sv:shell` row carried { desktop, mobile }; this build stores eleven fields
 // in that key. Importing the old row must change only the two fields it
 // describes, keep every dock and menu-bar preference the user already has, and
 // still honour a value the file states explicitly (including one equal to the
@@ -28,6 +28,8 @@ const CURRENT_ROW = {
   dockPosition: "left",
   dockVisibility: "auto",
   dockGrouped: true,
+  dockSize: "small",
+  dockMagnify: false,
   menuBarStats: false,
   menuBarAiUsage: false,
 };

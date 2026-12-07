@@ -36,11 +36,13 @@
     DEFAULT_SHELL_PREFS,
     extractAppearanceFromTweaks,
     extractShellPrefsFromTweaks,
+    getShellStorage,
     readLocalShellPrefs,
     resolveActiveShell,
     writeLocalShellPrefs,
     type ShellPrefs,
   } from "./shell-prefs-store";
+  import { applyDockMigration } from "./dock-appearance";
   import { readPrefs } from "../settings/prefs-api";
   import { APP_SLUGS, DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, type DockAppDef } from "./shell-registry";
   import { nextWallpaper, resolveWallpaperBackground, resolveWallpaperUrl, type WallpaperId } from "./wallpaper-store";
@@ -528,6 +530,10 @@
     }
     appearanceReady = true;
 
+    // One-shot legacy seed: adds v1's dock size/magnify only for fields this row does
+    // not already carry. Idempotent, so a second boot writes nothing.
+    if (!DEMO_ACTIVE) applyDockMigration(getShellStorage());
+
     const local = DEMO_ACTIVE
       ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: false }
       : readLocalShellPrefs();
@@ -887,6 +893,8 @@
         dockPosition={shellPrefs.dockPosition}
         dockVisibility={shellPrefs.dockVisibility}
         dockGrouped={shellPrefs.dockGrouped}
+        dockSize={shellPrefs.dockSize}
+        dockMagnify={shellPrefs.dockMagnify}
         onOpenApp={openApp}
         onFocusOrOpenApp={focusOrOpenApp}
         onFocusWindow={(id) => winStore.restoreWindow(id)}
