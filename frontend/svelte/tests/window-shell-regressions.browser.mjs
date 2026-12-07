@@ -57,9 +57,9 @@ try {
   headSha = null;
 }
 if (headSha) {
-  assert.equal(
-    buildSha,
-    headSha.slice(0, 12),
+  // Deploy producers write 8 hex chars and public-assets writes 12; both are prefixes.
+  assert.ok(
+    headSha.startsWith(buildSha),
     `stale build ${buildSha} for HEAD ${headSha.slice(0, 12)}; run bun run build before test:window-shell`,
   );
 }
