@@ -5,7 +5,7 @@ import {
   collectBrowserPrefs, describeSkipped, isKnownKey, parseBrowserBackup, restoreBrowserPrefs,
   TEXT_SIZE_KEY, validateStoredValue, type BrowserPrefsBlob, type StorageLike,
 } from "../src/lib/settings/browser-backup.ts";
-import { DEFAULT_SHELL_PREFS, SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
+import { SHELL_STORAGE_KEY } from "../src/lib/shell/shell-prefs-store.ts";
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & { dump(): Record<string, string> } {
   const map = new Map(Object.entries(initial));
@@ -30,15 +30,22 @@ test("allowlist is exact: no prefix wildcard, no key without a reader", () => {
   }
 });
 
-test("sv:shell is normalized and strictly validated per field", () => {
+test("sv:shell keeps only the fields the file carried and validates each one", () => {
+  // A patch, not a whole row: the rest of the stored row is merged at restore so
+  // an old backup cannot reset a field it never described.
   assert.deepEqual(
     JSON.parse(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ desktop: "windows", mobile: "android" }))!),
-    { ...DEFAULT_SHELL_PREFS, desktop: "windows", mobile: "android" },
+    { desktop: "windows", mobile: "android" },
   );
   // Unknown members are dropped, not carried through.
   assert.deepEqual(
     JSON.parse(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ desktop: "dashboard", junk: 1 }))!),
-    { ...DEFAULT_SHELL_PREFS, desktop: "dashboard" },
+    { desktop: "dashboard" },
+  );
+  // An explicit default is still a value the file carried.
+  assert.deepEqual(
+    JSON.parse(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ dockGrouped: false, menuBarStats: true }))!),
+    { dockGrouped: false, menuBarStats: true },
   );
   assert.equal(validateStoredValue(SHELL_STORAGE_KEY, JSON.stringify({ desktop: "amiga" })), null);
   assert.equal(validateStoredValue(SHELL_STORAGE_KEY, "not json"), null);
