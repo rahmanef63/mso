@@ -115,6 +115,15 @@
     dropIndex = null;
   }
 
+  /** The card lands in the hovered slot: dragging down lands after it, dragging up
+   *  lands before it. Mirrors moveWidget's original-index insertion. */
+  function dropInsertionEdge(index: number): "before" | "after" | null {
+    if (!dragId || dropIndex !== index) return null;
+    const from = config.enabled.indexOf(dragId);
+    if (from === -1 || from === index) return null;
+    return from < index ? "after" : "before";
+  }
+
   function showAll() {
     persist(setWidgetsOn(config, true));
   }
@@ -137,6 +146,7 @@
           {stats}
           dragging={dragId === id}
           dropTarget={dropIndex === index && dragId !== null && dragId !== id}
+          dropEdge={dropInsertionEdge(index)}
           onRemove={handleRemove}
           onResize={handleResize}
           onReorder={reorderable ? reorderWidget : undefined}

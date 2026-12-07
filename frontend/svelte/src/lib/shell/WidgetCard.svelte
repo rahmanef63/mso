@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./WidgetCard.css";
+  import { tick } from "svelte";
   import { readWidget, widgetTitle } from "./widget-data.ts";
   import type { SysStats } from "../host-api.ts";
   import type { WidgetId, WidgetSize } from "./widget-registry.ts";
@@ -14,6 +15,7 @@
     count = 1,
     dragging = false,
     dropTarget = false,
+    dropEdge = null,
     onRemove,
     onResize,
     onReorder,
@@ -27,6 +29,8 @@
     count?: number;
     dragging?: boolean;
     dropTarget?: boolean;
+    /** Which edge of the hovered card the dragged one will land on. */
+    dropEdge?: "before" | "after" | null;
     onRemove?: (id: WidgetId) => void;
     onResize?: (id: WidgetId, size: WidgetSize) => void;
     onReorder?: (id: WidgetId, toIndex: number) => void;
@@ -40,15 +44,23 @@
   let hasMeter = $derived(reading?.pct !== null && reading?.pct !== undefined);
   // Reordering is keyboard-first: the live region announces the slot the widget landed in.
   let moveStatus = $state("");
+  let gripEl = $state<HTMLButtonElement | null>(null);
 
-  function handleGripKeydown(event: KeyboardEvent) {
+  async function handleGripKeydown(event: KeyboardEvent) {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
     const step = event.key === "ArrowUp" ? -1 : 1;
     const target = Math.max(0, Math.min(count - 1, index + step));
-    if (target === index) return;
+    if (target === index) {
+      moveStatus = event.key === "ArrowUp" ? "Already first." : "Already last.";
+      return;
+    }
     onReorder?.(id, target);
     moveStatus = `Moved ${title} to position ${target + 1} of ${count}.`;
+    // The keyed card keeps its DOM node, but the parent still reorders the list. Put
+    // focus back explicitly so a second keypress continues from the same grip.
+    await tick();
+    gripEl?.focus();
   }
 
   function handleGripDragStart(event: DragEvent) {
@@ -68,14 +80,16 @@
   data-has-data={reading ? "true" : "false"}
   data-dragging={dragging ? "true" : "false"}
   data-drop-target={dropTarget ? "true" : "false"}
+  data-drop-edge={dropTarget ? dropEdge ?? undefined : undefined}
   aria-label={title}
 >
   <header class="widget-head">
-    {#if onReorder}
+    {#if onReorder && count >= 2}
       <button
         type="button"
         class="widget-grip"
         draggable="true"
+        bind:this={gripEl}
         aria-label={`Reorder ${title}. Position ${index + 1} of ${count}. Use Arrow Up or Arrow Down to move.`}
         onkeydown={handleGripKeydown}
         ondragstart={handleGripDragStart}

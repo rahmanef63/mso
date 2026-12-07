@@ -81,6 +81,46 @@ test("brand artwork does not vary by platform", () => {
   }
 });
 
+test("Windows OS artwork scales its visible glyph to fill the art", () => {
+  // The Windows files draw the mark inside a 55-76% alpha bbox while the macOS set is
+  // 96-97%. The stored scale is 95 / bbox, so the visible width fills about 95% of 48px.
+  const cases = [
+    ["assistant", 65.3],
+    ["files", 75.0],
+    ["editor", 63.2],
+    ["docs", 61.8],
+    ["media", 68.8],
+    ["image-editor", 68.1],
+    ["reel-editor", 68.8],
+    ["create-app", 66.7],
+    ["processes", 75.7],
+    ["settings", 62.5],
+    ["store", 63.2],
+    ["terminal", 75.0],
+    ["channels", 54.9],
+    ["agent-vault", 59.7],
+  ] as const;
+  for (const [app, bbox] of cases) {
+    const windows = resolveAppIcon(app, "windows");
+    assert.ok(windows.markScale, `${app} windows icon needs a mark scale`);
+    const filled = Number(windows.markScale) * bbox;
+    assert.ok(
+      filled >= 94 && filled <= 96,
+      `${app} mark scale ${windows.markScale} fills ${filled.toFixed(1)}% of the art, expected 94-96%`,
+    );
+    assert.equal(resolveAppIcon(app, "macos").markScale, undefined, `${app} macOS icon must stay unscaled`);
+  }
+});
+
+test("brand tiles use brandScale, never the Windows mark scale", () => {
+  // A brand mark sits on a painted tile; scaling it again would push it past the plate.
+  for (const app of ["integrations", "agent-group", "apps", "infra"]) {
+    const windows = resolveAppIcon(app, "windows");
+    assert.equal(windows.markScale, undefined, `${app} brand tile must not get markScale`);
+    assert.match(windows.image ?? "", /^\/brand\/official\//, `${app} must use the brand set`);
+  }
+});
+
 test("apps without brand artwork still resolve through the icon set", () => {
   // Guard against the brand branch swallowing everything: 'files' has a per-platform
   // file and no brand tile, and must keep coming from /app-icons/.

@@ -54,10 +54,16 @@ test("role filtering skips a hidden owner-only icon without losing the saved ord
 
 test("moveDesktopIcon moves the first icon onto the last and the last onto the first", () => {
   const base = ["a", "b", "c", "d"];
-  // Dropping on a tile inserts directly before that tile, so the first icon lands
-  // beside the last one rather than after it.
-  assert.deepEqual(moveDesktopIcon(base, "a", "d"), ["b", "c", "a", "d"]);
+  // The item lands in the target's original slot: the last slot is reachable from the
+  // first position, and dropping upward lands before the target.
+  assert.deepEqual(moveDesktopIcon(base, "a", "d"), ["b", "c", "d", "a"]);
   assert.deepEqual(moveDesktopIcon(base, "d", "a"), ["d", "a", "b", "c"]);
+});
+
+test("moveDesktopIcon moves one slot down onto an adjacent icon", () => {
+  const base = ["a", "b", "c", "d"];
+  assert.deepEqual(moveDesktopIcon(base, "a", "b"), ["b", "a", "c", "d"]);
+  assert.deepEqual(moveDesktopIcon(base, "a", "c"), ["b", "c", "a", "d"]);
 });
 
 test("unknown, equal and no-op moves return the same array", () => {
@@ -65,9 +71,6 @@ test("unknown, equal and no-op moves return the same array", () => {
   assert.equal(moveDesktopIcon(base, "missing", "a"), base);
   assert.equal(moveDesktopIcon(base, "a", "missing"), base);
   assert.equal(moveDesktopIcon(base, "a", "a"), base);
-  // Already immediately before the target: rewriting the array would cause a save
-  // with no visible change.
-  assert.equal(moveDesktopIcon(base, "a", "b"), base);
 });
 
 test("a written order round-trips through the same storage", () => {

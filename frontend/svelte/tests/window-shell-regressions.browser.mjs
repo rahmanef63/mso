@@ -11,12 +11,19 @@
 //      edge-to-edge apps such as Workflows and Memory Graph keep their root padding.
 //   3. Minimize really hides the window frame and the dock/taskbar chip restores it.
 //   4. Desktop icon art is a transparent frame filled by its image.
+//   4b. Brand-backed art keeps its rounded plate and shadow.
+//   4c. Windows artwork scales its visible glyph to fill the art.
 //   5. Dragging a desktop widget persists the enabled order and survives a reload.
+//   5b. The widget drop indicator names the insertion edge.
 //   6. Dragging a desktop icon persists the icon order and survives a reload.
+//   7. Dropping the first icon on the last reaches the final slot.
+//   8. Widget ArrowDown moves twice and keeps focus on the same grip.
+//   9. Keyboard icon reorder persists, restores focus and reports a blocked store.
+//   10. A single widget hides the reorder grip.
 //
-// Helpers live in window-shell-fixtures.mjs and window-shell-drag.mjs, and the checks in
-// window-shell-checks-flat.mjs and window-shell-checks-drag.mjs so each file stays under the
-// architecture line ratchets.
+// Helpers live in window-shell-fixtures.mjs and window-shell-drag.mjs, and the checks are
+// split across window-shell-checks-{flat,drag,icons,keyboard}.mjs so each file stays under
+// the architecture line ratchets.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -26,6 +33,8 @@ import { launchChromium } from "./_browser-launch.mjs";
 import { createFixtureBackend, freeLoopbackPort, seed } from "./window-shell-fixtures.mjs";
 import { runFlatChecks } from "./window-shell-checks-flat.mjs";
 import { runDragChecks } from "./window-shell-checks-drag.mjs";
+import { runIconChecks } from "./window-shell-checks-icons.mjs";
+import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 
 const results = [];
 async function check(label, fn) {
@@ -65,9 +74,9 @@ try {
   assert.ok(listening, output);
   browser = await launchChromium();
 
-  async function openSeededPage({ expectWidgets = false, path = "/" } = {}) {
+  async function openSeededPage({ expectWidgets = false, path = "/", desktop = "macos" } = {}) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await seed(page);
+    await seed(page, { desktop });
     await page.goto(`${base}${path}`);
     await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
     await page.getByRole("navigation", { name: "Workspace apps" }).waitFor({ timeout: 20_000 });
@@ -80,6 +89,8 @@ try {
 
   await runFlatChecks({ check, openSeededPage });
   await runDragChecks({ check, openSeededPage });
+  await runIconChecks({ check, openSeededPage });
+  await runKeyboardChecks({ check, openSeededPage });
 } finally {
   await browser?.close();
   if (preview && preview.exitCode === null) {

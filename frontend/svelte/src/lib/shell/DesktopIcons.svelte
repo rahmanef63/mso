@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy, tick } from "svelte";
   import {
     DESKTOP_ICONS,
     moveDesktopIcon,
@@ -26,21 +27,66 @@
   let order = $state<readonly string[]>(readDesktopIconOrder());
   let draggingApp = $state<string | null>(null);
   let dropTargetApp = $state<string | null>(null);
-  let suppressOpenUntil = 0;
+  let status = $state("");
+  let storageBlocked = $state(false);
+  let gridEl = $state<HTMLUListElement | null>(null);
+
+  // A drop leaves a click behind in some browsers. Suppress only the apps involved in
+  // that drop, and only for a moment: every other icon stays clickable.
+  const SUPPRESS_OPEN_MS = 250;
+  const suppressedApps = new Set<string>();
+  let suppressTimer: ReturnType<typeof setTimeout> | undefined;
 
   let icons = $derived<DesktopIconDef[]>(orderDesktopIcons(visibleDesktopIcons(role), order));
 
   function openIcon(icon: DesktopIconDef) {
-    // A drop is not a click even in browsers that synthesise one; do not open the
-    // app the user just finished reordering.
-    if (Date.now() < suppressOpenUntil) return;
+    if (suppressedApps.has(icon.app)) return;
     onOpenApp(icon.app, icon.title, icon.payload, icon.multi);
   }
+
+  function suppressOpen(...apps: readonly string[]) {
+    for (const app of apps) suppressedApps.add(app);
+    if (suppressTimer) clearTimeout(suppressTimer);
+    suppressTimer = setTimeout(() => {
+      suppressedApps.clear();
+      suppressTimer = undefined;
+    }, SUPPRESS_OPEN_MS);
+  }
+
+  function clearOpenSuppression() {
+    if (suppressedApps.size === 0) return;
+    suppressedApps.clear();
+    if (suppressTimer) clearTimeout(suppressTimer);
+    suppressTimer = undefined;
+  }
+
+  onDestroy(() => {
+    if (suppressTimer) clearTimeout(suppressTimer);
+  });
 
   /** The arrangement of every known icon, including owner-only icons hidden by the
    *  current role. Moving a visible icon here keeps those hidden slots in place. */
   function fullOrder(): readonly string[] {
     return orderDesktopIcons(DESKTOP_ICONS, order).map((icon) => icon.app);
+  }
+
+  /** Persists a reorder and announces the outcome. A blocked store only costs
+   *  durability, so the live region says the move lasts for this session. */
+  function persistOrder(next: readonly string[], message: string) {
+    order = next;
+    storageBlocked = !writeDesktopIconOrder(next);
+    status = storageBlocked ? `${message} Order saved for this session only.` : message;
+  }
+
+  function focusTile(app: string) {
+    const tiles = gridEl?.querySelectorAll<HTMLButtonElement>(".desktop-icon-tile");
+    if (!tiles) return;
+    for (const tile of tiles) {
+      if (tile.dataset.app === app) {
+        tile.focus();
+        return;
+      }
+    }
   }
 
   function startDrag(event: DragEvent, icon: DesktopIconDef) {
@@ -70,10 +116,36 @@
     const next = moveDesktopIcon(current, source, target.app);
     draggingApp = null;
     dropTargetApp = null;
+    // Even a no-op drop can synthesise a click, so suppress both tiles involved.
+    suppressOpen(source, target.app);
     if (next === current) return;
-    order = next;
-    suppressOpenUntil = Date.now() + 250;
-    writeDesktopIconOrder(next);
+    persistOrder(next, "Desktop order updated.");
+  }
+
+  /** Shift plus the arrow keys is the keyboard alternative to dragging. Alt is not
+   *  used because Alt plus Left is the browser Back shortcut. */
+  async function handleTileKeydown(event: KeyboardEvent, icon: DesktopIconDef) {
+    clearOpenSuppression();
+    if (!event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    event.preventDefault();
+    const visible = icons.map((item) => item.app);
+    const from = visible.indexOf(icon.app);
+    if (from === -1) return;
+    const to = event.key === "ArrowLeft" ? from - 1 : from + 1;
+    if (to < 0) {
+      status = "Already first.";
+      return;
+    }
+    if (to >= visible.length) {
+      status = "Already last.";
+      return;
+    }
+    const current = fullOrder();
+    const next = moveDesktopIcon(current, icon.app, visible[to]);
+    if (next === current) return;
+    persistOrder(next, `Moved ${icon.title} to position ${to + 1} of ${visible.length}.`);
+    await tick();
+    focusTile(icon.app);
   }
 
   function endDrag() {
@@ -90,11 +162,15 @@
   data-icon-count={icons.length}
 >
   <p id="desktop-icons-reorder-hint" class="sr-only">
-    Drag an icon onto another icon to reorder the desktop. The order is saved on this device.
+    Drag an icon onto another icon to reorder the desktop, or press Shift plus Arrow Left or
+    Arrow Right to move the focused icon.
+    {storageBlocked ? "The order is saved for this session only." : "The order is saved on this device."}
   </p>
-  <ul class="desktop-icons-grid" role="list" data-dragging-app={draggingApp ?? undefined}>
+  <p class="sr-only" role="status" aria-live="polite">{status}</p>
+  <ul bind:this={gridEl} class="desktop-icons-grid" role="list" data-dragging-app={draggingApp ?? undefined}>
     {#each icons as icon (icon.app)}
       {@const visual = resolveAppIcon(icon.app, chrome)}
+      {@const artKind = !visual.image ? "monogram" : visual.brandBg ? "brand" : "image"}
       <li class="desktop-icon-cell">
         <button
           type="button"
@@ -105,6 +181,8 @@
           data-dragging={draggingApp === icon.app ? "true" : undefined}
           aria-label={`Open ${icon.title}`}
           draggable="true"
+          onpointerdown={clearOpenSuppression}
+          onkeydown={(event) => handleTileKeydown(event, icon)}
           ondragstart={(event) => startDrag(event, icon)}
           ondragover={(event) => dragOver(event, icon)}
           ondrop={(event) => dropIcon(event, icon)}
@@ -113,7 +191,7 @@
         >
           <span
             class="desktop-icon-art"
-            data-art-kind={visual.image ? "image" : "monogram"}
+            data-art-kind={artKind}
             style:background={visual.image ? visual.brandBg ?? "transparent" : visual.gradient}
             aria-hidden="true"
           >
@@ -128,6 +206,7 @@
                 draggable="false"
                 style:width={visual.brandScale ?? "100%"}
                 style:height={visual.brandScale ?? "100%"}
+                style:transform={visual.markScale ? `scale(${visual.markScale})` : undefined}
               />
             {:else}
               <span class="desktop-icon-badge">{icon.badge}</span>
@@ -211,13 +290,15 @@
     flex-shrink: 0;
   }
 
-  /* Image artwork already carries its own silhouette. A plate behind a WebP with a
-     transparent margin shows as a coloured ring, so only a monogram gets one. */
+  /* OS image artwork already carries its own silhouette, so a plate behind it would
+     show as a coloured ring. A brand mark is a transparent logo on a painted plate,
+     which needs the same rounded tile and shadow as a monogram. */
   .desktop-icon-cell .desktop-icon-art[data-art-kind="image"] {
     border-radius: 0;
     box-shadow: none;
   }
 
+  .desktop-icon-cell .desktop-icon-art[data-art-kind="brand"],
   .desktop-icon-cell .desktop-icon-art[data-art-kind="monogram"] {
     border-radius: 22%;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
@@ -227,6 +308,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transform-origin: center;
     display: block;
   }
 

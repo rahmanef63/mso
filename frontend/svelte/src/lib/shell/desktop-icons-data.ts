@@ -110,8 +110,10 @@ export function orderDesktopIcons<T extends { readonly app: string }>(
   return arranged;
 }
 
-/** Moves `app` directly before `targetApp`. Unknown ids, equal ids and a move that
- *  changes nothing return the original array so callers can skip a storage write. */
+/** Moves `app` into the slot `targetApp` occupied before the move. That is what a drop
+ *  on a tile means: dragging down lands after the target and dragging up lands before
+ *  it, matching `moveWidget` and making the last slot reachable. Unknown ids and equal
+ *  ids return the original array so callers can skip a storage write. */
 export function moveDesktopIcon(
   order: readonly string[],
   app: string,
@@ -119,8 +121,8 @@ export function moveDesktopIcon(
 ): readonly string[] {
   if (app === targetApp) return order;
   if (!order.includes(app) || !order.includes(targetApp)) return order;
+  const targetIndex = order.indexOf(targetApp);
   const next = order.filter((id) => id !== app);
-  const targetIndex = next.indexOf(targetApp);
   next.splice(targetIndex, 0, app);
   return next.every((id, index) => id === order[index]) ? order : next;
 }

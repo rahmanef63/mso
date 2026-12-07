@@ -45,10 +45,10 @@ export function createFixtureBackend() {
   });
 }
 
-export const seed = (page) => page.addInitScript(() => {
+export const seed = (page, { desktop = "macos" } = {}) => page.addInitScript((profile) => {
   localStorage.setItem("mso:onboarding:v1", "done");
-  localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" }));
-});
+  localStorage.setItem("sv:shell", JSON.stringify({ desktop: profile, mobile: "ios" }));
+}, desktop);
 
 export const WIDGET_STORAGE_KEY = "mso:desktop-widgets";
 export const ICON_ORDER_STORAGE_KEY = "mso:desktop-icon-order";
