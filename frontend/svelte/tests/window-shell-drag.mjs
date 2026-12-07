@@ -45,28 +45,8 @@ export async function dragUntilChanged(page, source, target, readOrder, beforeOr
   return readOrder();
 }
 
-export async function widgetDragHandle(card) {
-  const candidates = [
-    "[data-widget-drag-handle]",
-    "[data-widget-drag]",
-    "[data-drag-handle]",
-    "[data-drag]",
-    ".widget-drag-handle",
-    ".widget-drag",
-    ".widget-grip",
-    ".widget-handle",
-    '[aria-label^="Drag "]',
-    '[aria-label*="drag" i]',
-    '[aria-label*="move" i]',
-    '[title^="Drag "]',
-    '[title*="drag" i]',
-    '[title*="move" i]',
-  ];
-  for (const selector of candidates) {
-    const candidate = card.locator(selector).first();
-    if ((await candidate.count()) > 0 && (await candidate.isVisible())) return candidate;
-  }
-  // Before the fix lands there is no handle to find; the head is the natural drag
-  // origin, so the failure reports "order did not persist" instead of "no selector".
-  return card.locator(".widget-head").first();
+/** The widget fix owns one explicit handle; pin it so a renamed or missing grip fails
+ *  loudly instead of silently dragging the card header. */
+export function widgetDragHandle(card) {
+  return card.locator(".widget-grip").first();
 }

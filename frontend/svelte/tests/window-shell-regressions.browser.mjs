@@ -1,8 +1,9 @@
 // Window shell regressions: independent checks for shell bugs that users see at
-// 1280x800 with a real owner session.
+// 1280x800 with a synthetic owner fixture.
 //
 // Each check owns its own page, so one broken behaviour does not hide the next one.
 // The suite fails closed and reports every check, then exits non-zero if any failed.
+// It also refuses to run against a build that does not match HEAD.
 //
 // Contract covered here:
 //   1. The floating Apple device switcher is gone from the desktop shell.
@@ -26,6 +27,8 @@
 // the architecture line ratchets.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -36,7 +39,16 @@ import { runDragChecks } from "./window-shell-checks-drag.mjs";
 import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 
+const buildMeta = JSON.parse(readFileSync("build/build-meta.json", "utf8"));
+const headSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+assert.equal(
+  buildMeta.sha,
+  headSha.slice(0, 12),
+  `stale build ${buildMeta.sha} for HEAD ${headSha.slice(0, 12)}; run bun run build before test:window-shell`,
+);
+
 const results = [];
+const pageErrors = [];
 async function check(label, fn) {
   try {
     await fn();
@@ -76,6 +88,7 @@ try {
 
   async function openSeededPage({ expectWidgets = false, path = "/", desktop = "macos" } = {}) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.on("pageerror", (error) => pageErrors.push(`${path}: ${error.message}`));
     await seed(page, { desktop });
     await page.goto(`${base}${path}`);
     await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
@@ -91,6 +104,7 @@ try {
   await runDragChecks({ check, openSeededPage });
   await runIconChecks({ check, openSeededPage });
   await runKeyboardChecks({ check, openSeededPage });
+  assert.deepEqual(pageErrors, [], `uncaught page errors: ${pageErrors.join(" | ")}`);
 } finally {
   await browser?.close();
   if (preview && preview.exitCode === null) {

@@ -104,6 +104,16 @@ export async function runDragChecks({ check, openSeededPage }) {
           + "(bug: widget reorder persistence)",
       );
 
+      const renderedImmediate = await page.locator(".widget-card").evaluateAll((cards) =>
+        cards.map((card) => card.getAttribute("data-widget")).filter(Boolean));
+      assert.deepEqual(
+        renderedImmediate,
+        afterOrder,
+        `widget cards must reorder immediately after the drop, before any reload; rendered `
+          + `${JSON.stringify(renderedImmediate)} vs saved ${JSON.stringify(afterOrder)} `
+          + "(bug: widget reorder only applies after reload)",
+      );
+
       await page.reload();
       await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
       await page.locator(".widget-card").nth(1).waitFor({ state: "visible", timeout: 20_000 });
@@ -156,6 +166,16 @@ export async function runDragChecks({ check, openSeededPage }) {
         beforeOrder,
         `icon drag did not change the persisted order; both are ${JSON.stringify(beforeOrder)} `
           + "(bug: icon reorder persistence)",
+      );
+
+      const renderedImmediate = await page.locator(".desktop-icon-tile").evaluateAll((tiles) =>
+        tiles.map((tile) => tile.getAttribute("data-app")).filter(Boolean));
+      assert.deepEqual(
+        renderedImmediate,
+        afterOrder,
+        `desktop icons must reorder immediately after the drop, before any reload; rendered `
+          + `${JSON.stringify(renderedImmediate)} vs saved ${JSON.stringify(afterOrder)} `
+          + "(bug: icon reorder only applies after reload)",
       );
 
       await page.reload();

@@ -57,37 +57,24 @@ export function parseWidgetOrder(raw) {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed.filter((id) => typeof id === "string");
-    if (parsed && Array.isArray(parsed.enabled)) return parsed.enabled.filter((id) => typeof id === "string");
+    return parsed && Array.isArray(parsed.enabled)
+      ? parsed.enabled.filter((id) => typeof id === "string")
+      : null;
   } catch {
     // A corrupt blob is the bug under test, not a parse crash in the test.
+    return null;
   }
-  return null;
 }
 
-// The icon order storage shape is still being fixed in parallel, so accept a bare
-// array or a small set of object wrappers, and accept string ids or {app} records.
+/** The icon order is a bare array of app ids; anything else is a contract break. */
 export function parseIconOrder(raw) {
   if (!raw) return null;
-  let parsed;
   try {
-    parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : null;
   } catch {
-    parsed = raw.split(",").map((part) => part.trim()).filter(Boolean);
+    return null;
   }
-  const list = Array.isArray(parsed)
-    ? parsed
-    : ["order", "icons", "apps", "enabled", "items"]
-        .map((key) => (parsed && typeof parsed === "object" ? parsed[key] : undefined))
-        .find((value) => Array.isArray(value));
-  if (!Array.isArray(list)) return null;
-  return list
-    .map((entry) => {
-      if (typeof entry === "string") return entry;
-      if (entry && typeof entry === "object" && typeof entry.app === "string") return entry.app;
-      return null;
-    })
-    .filter(Boolean);
 }
 
 export const readStorage = (page, key) => page.evaluate((storageKey) => localStorage.getItem(storageKey), key);
