@@ -147,7 +147,6 @@
       ? (demoPreviewDevice === "phone" ? 390 : demoPreviewDevice === "tablet" ? 820 : viewportWidth)
       : viewportWidth,
   );
-  let ownerDevicesOpened = $state(false);
   let clockNow = $state(new Date());
   let mobileNavByWin = $state<Record<string, { title: string; backLabel: string } | null>>({});
   const mobileNavHandlers = new Map<string, () => void>();
@@ -591,20 +590,11 @@
         }
         return;
       }
-      if (
-        next.role === "owner"
-        && !ownerDevicesOpened
-        && !deepLinkApplied
-        && !DEMO_ACTIVE
-        && resolvedChrome !== "ios"
-        && resolvedChrome !== "android"
-      ) {
-        ownerDevicesOpened = true;
-        openApp("devices", "Devices");
-      }
+      // Signing in never opens an app on its own. Devices stays reachable from the dock, the
+      // desktop icon, the app launcher and the /devices deep link. A device that needs approval
+      // is announced by the host CLI, not by a surprise window over the first signed-in desktop.
       return;
     }
-    ownerDevicesOpened = false;
     locked = false;
     closeShellOverlays();
     forceCloseAll();
