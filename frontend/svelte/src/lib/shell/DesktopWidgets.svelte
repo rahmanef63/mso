@@ -4,6 +4,7 @@
   import WidgetCard from "./WidgetCard.svelte";
   import { readStats, type SysStats } from "../host-api.ts";
   import {
+    moveWidget,
     readWidgetState,
     setWidgetSize,
     setWidgetsOn,
@@ -31,6 +32,11 @@
   let config = $state<WidgetState>({ on: true, enabled: [], sizes: {} });
   let stats = $state<SysStats | null>(null);
   let ready = $state(false);
+  let dragId = $state<WidgetId | null>(null);
+  let dropIndex = $state<number | null>(null);
+  // Drag reordering is a desktop affordance; iOS and Android keep their own horizontal row
+  // without a sub-44px grip, so only desktop shells get the handle.
+  let reorderable = $derived(chrome !== "ios" && chrome !== "android");
 
   onMount(() => {
     config = readWidgetState();
@@ -77,6 +83,38 @@
     persist(toggleWidget(config, id));
   }
 
+  function reorderWidget(id: WidgetId, toIndex: number) {
+    const next = moveWidget(config, id, toIndex);
+    if (next !== config) persist(next);
+  }
+
+  function handleDragStart(id: WidgetId) {
+    dragId = id;
+    dropIndex = null;
+  }
+
+  function handleDragOver(event: DragEvent, index: number) {
+    if (!dragId) return;
+    // preventDefault marks the slot as a valid drop target; without it the browser
+    // refuses the drop and the card snaps back.
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    if (dropIndex !== index) dropIndex = index;
+  }
+
+  function handleDrop(event: DragEvent, index: number) {
+    if (!dragId) return;
+    event.preventDefault();
+    const id = dragId;
+    handleDragEnd();
+    reorderWidget(id, index);
+  }
+
+  function handleDragEnd() {
+    dragId = null;
+    dropIndex = null;
+  }
+
   function showAll() {
     persist(setWidgetsOn(config, true));
   }
@@ -84,14 +122,28 @@
 
 {#if ready && config.on && config.enabled.length > 0}
   <div class="desktop-widgets" data-chrome={chrome} data-mode="stack" aria-label="Desktop widgets">
-    {#each config.enabled as id (id)}
-      <WidgetCard
-        {id}
-        size={sizeOf(config, id)}
-        {stats}
-        onRemove={handleRemove}
-        onResize={handleResize}
-      />
+    {#each config.enabled as id, index (id)}
+      <!-- svelte-ignore a11y_no_static_element_interactions: the grip button owns keyboard reordering; this wrapper is only the drop target. -->
+      <div
+        class="desktop-widget-slot"
+        ondragover={(event) => handleDragOver(event, index)}
+        ondrop={(event) => handleDrop(event, index)}
+      >
+        <WidgetCard
+          {id}
+          {index}
+          count={config.enabled.length}
+          size={sizeOf(config, id)}
+          {stats}
+          dragging={dragId === id}
+          dropTarget={dropIndex === index && dragId !== null && dragId !== id}
+          onRemove={handleRemove}
+          onResize={handleResize}
+          onReorder={reorderable ? reorderWidget : undefined}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        />
+      </div>
     {/each}
   </div>
 {:else if ready && config.on && config.enabled.length === 0}

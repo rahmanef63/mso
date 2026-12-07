@@ -19,6 +19,13 @@
   }
   .desktop-widgets[data-mode="stack"]::-webkit-scrollbar { display: none; }
 
+  /* The slot owns the drop target so the card itself stays one clean drag handle owner.
+     It must not shrink: widget widths are part of the persisted size contract. */
+  .desktop-widget-slot {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
   /* iOS and Android: one scrollable row instead of a column, because a phone home
      screen is read horizontally. Applies in both flow and floating mode. */
   .desktop-widgets[data-chrome="ios"],
