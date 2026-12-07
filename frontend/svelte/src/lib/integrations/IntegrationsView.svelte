@@ -64,7 +64,8 @@
 
   let summary = $derived.by(() => {
     const users = facets.length;
-    return `${providers.length} providers · ${connectedTotal} connections · ${users} ${users === 1 ? "credential user" : "credential users"}`;
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    return `${plural(providers.length, "provider", "providers")} · ${plural(connectedTotal, "connection", "connections")} · ${plural(users, "credential user", "credential users")}`;
   });
 
   export function refresh() {

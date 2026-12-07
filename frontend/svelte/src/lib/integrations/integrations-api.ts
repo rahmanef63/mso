@@ -61,11 +61,49 @@ async function requestJson(
 }
 
 export async function readIntegrations(
+  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(), user?: string,
+): Promise<IntegrationsSnapshot> {
+  // The snapshot view resolves ONE credential user (the default, or an explicit
+  // `user`). It never unions owners, by design: `integration_query` uses the same
+  // handler and an agent must resolve the owner it acts for. The console needs the
+  // other owners too, so it asks per owner and merges here instead of widening the
+  // server contract.
+  const query = user ? `?user=${encodeURIComponent(user)}` : "";
+  return validateIntegrationsSnapshot(
+    await requestJson(`/api/v1/integrations${query}`, { method: "GET", label: "Integrations" }, signal, fetcher, bridge),
+  );
+}
+
+const MAX_MERGED_OWNERS = 25;
+const rowKey = (row: IntegrationConnectionSummary) => `${row.user}\u0000${row.provider}\u0000${row.id}`;
+
+/**
+ * Read the console snapshot for every credential owner.
+ *
+ * `users` already lists each owner with a server-computed `connectionCount`, so the
+ * console advertised owners it could never filter to before this merge: selecting a
+ * second owner produced an empty list and every provider read "not connected".
+ */
+export async function readIntegrationsConsole(
   signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
 ): Promise<IntegrationsSnapshot> {
-  return validateIntegrationsSnapshot(
-    await requestJson("/api/v1/integrations", { method: "GET", label: "Integrations" }, signal, fetcher, bridge),
-  );
+  const base = await readIntegrations(signal, fetcher, bridge);
+  const others = base.users.map((profile) => profile.id)
+    .filter((id) => id !== base.user)
+    .slice(0, MAX_MERGED_OWNERS);
+  if (others.length === 0) return base;
+  const extra = await Promise.all(others.map((id) => readIntegrations(signal, fetcher, bridge, id)));
+  const seen = new Set(base.connections.map(rowKey));
+  const connections = [...base.connections];
+  for (const snapshot of extra) {
+    for (const row of snapshot.connections) {
+      const key = rowKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      connections.push(row);
+    }
+  }
+  return { ...base, connections };
 }
 
 export async function readChannels(
@@ -98,7 +136,7 @@ export function createIntegrationsController(
       const controller = (active = new AbortController());
       update({ kind: "loading" });
       try {
-        const snapshot = await readIntegrations(controller.signal, fetcher, bridge);
+        const snapshot = await readIntegrationsConsole(controller.signal, fetcher, bridge);
         if (!disposed && run === generation) update({ kind: "ready", snapshot });
       } catch (error) {
         if (!disposed && run === generation && !controller.signal.aborted) {

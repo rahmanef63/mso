@@ -6,7 +6,7 @@ import {
 } from "../src/lib/workflows/workflows-api.ts";
 import {
   ApiError as IntegrationsApiError, canonicalProviderId, createChannelsController, createIntegrationsController,
-  readChannels, readIntegrations, testChannel,
+  readChannels, readIntegrations, readIntegrationsConsole, testChannel,
   type ChannelsState, type IntegrationsState,
 } from "../src/lib/integrations/integrations-api.ts";
 
@@ -113,6 +113,34 @@ test("readIntegrations canonicalizes convex-cloud to convex and drops secret fie
   for (const bad of [null, {}, { ...sampleIntegrations, version: 1 }, { ...sampleIntegrations, connections: [{ ...sampleIntegrations.connections[0], source: "ftp" }] }]) {
     await assert.rejects(readIntegrations(signal, jsonOf(bad)), /integrations response is invalid/);
   }
+});
+
+test("readIntegrationsConsole merges every credential owner so the owner filter can select them", async () => {
+  const owners = ["alice", "bob"];
+  const page = (user: string) => ({
+    version: 2, user, resolution: "default", bindings: {}, variables: {},
+    users: [
+      { id: "alice", label: "Alice", isDefault: true, connectionCount: 1 },
+      { id: "bob", label: "Bob", isDefault: false, connectionCount: 1 },
+    ],
+    connections: [{
+      user, id: user + "-conn", label: user + " connection", provider: user === "alice" ? "github" : "stripe",
+      source: "direct", authMethod: "direct", scope: "account", revision: 1, isDefault: true,
+      missing: [], state: "verified", verifiedAt: 1, lastCheck: null,
+    }],
+  });
+  const seen: string[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const url = new URL(String(input), "http://127.0.0.1");
+    const user = url.searchParams.get("user") ?? "alice";
+    seen.push(user);
+    return { ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => page(user) } as Response;
+  };
+  const merged = await readIntegrationsConsole(signal, fetcher);
+  assert.deepEqual(seen, ["alice", "bob"], "the console asks for each owner exactly once");
+  assert.deepEqual(merged.connections.map((c) => c.user), ["alice", "bob"]);
+  assert.equal(merged.connections.length, owners.length);
+  assert.equal(merged.user, "alice", "the resolved default owner is preserved");
 });
 
 test("readChannels parses channelsSnapshot and testChannel posts non-destructive test action", async () => {
