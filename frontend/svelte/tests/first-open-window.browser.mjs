@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromium } from "./_browser-launch.mjs";
-import { runDesktopSweep, windowTitles } from "./_window-geometry.mjs";
+import { measureMenubar, runDesktopSweep, windowTitles } from "./_window-geometry.mjs";
 
 const ownerSession = { authenticated: true, deviceId: "fixture-owner-0001", deviceLabel: "Owner fixture", role: "owner" };
 const stats = { cpu: { pct: 12, cores: 4 }, mem: { used: 1, total: 2 }, disk: { used: 1, total: 2 }, uptime: 1 };
@@ -178,6 +178,30 @@ try {
   const sweepWidths = [[768, 1024], [1024, 768], [1366, 768], [1440, 900]];
   await runDesktopSweep({ browser, base, chrome: "macos", widths: sweepWidths });
   await runDesktopSweep({ browser, base, chrome: "windows", widths: sweepWidths });
+
+  // 7) macOS menu bar: trailing menus and the telemetry readout drop out instead of painting
+  //    over the status cluster. 768 and 1024 were the reported collisions; 1440 keeps all.
+  for (const [width, height] of [[768, 1024], [1024, 768], [1440, 900]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
+    await seed(page);
+    await page.goto(base);
+    await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
+    await page.locator(".macos-menubar").waitFor({ state: "visible", timeout: 15_000 });
+    await delay(700);
+    const m = await measureMenubar(page);
+    assert.ok(m, `${width} menubar missing`);
+    assert.deepEqual(m.collisions, [], `${width} menu items overlap the status cluster: ${m.collisions.join(",")}`);
+    assert.equal(m.overflowX, false, `${width} menubar overflows horizontally`);
+    assert.ok(m.menus.length >= 4, `${width} kept only ${m.menus.length} menus: ${m.menus.join(",")}`);
+    if (width >= 1440) {
+      assert.equal(m.menus.length, 7, `wide bar must keep every menu, got ${m.menus.join(",")}`);
+      assert.equal(m.telemetryVisible, true, "wide bar must keep the telemetry readout");
+    } else {
+      assert.equal(m.telemetryVisible, false, `${width} should drop telemetry before menus`);
+    }
+    console.log(`PASS menubar ${width}: ${m.menus.length} menus, ${m.clusterItems} status items, no overlap`);
+    await page.close();
+  }
 } finally {
   await browser?.close();
   if (preview && preview.exitCode === null) {

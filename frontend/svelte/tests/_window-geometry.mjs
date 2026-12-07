@@ -69,3 +69,28 @@ export async function runDesktopSweep({ browser, base, chrome, widths }) {
     }
   }
 }
+
+/** macOS menu bar: which menu groups are visible, whether any of them overlaps the status
+ *  cluster, and whether the telemetry readout is still shown. */
+export const measureMenubar = (page) => page.evaluate(() => {
+  const bar = document.querySelector(".macos-menubar");
+  if (!bar) return null;
+  const right = bar.querySelector(".menubar-right");
+  const rb = right.getBoundingClientRect();
+  const groups = [...bar.querySelectorAll(".menubar-left .menu-group")]
+    .filter((g) => getComputedStyle(g).visibility !== "hidden")
+    .map((g) => g.querySelector(".menu-trigger"))
+    .filter((b) => b && b.getBoundingClientRect().width > 0);
+  const collisions = groups
+    .filter((b) => b.getBoundingClientRect().right - rb.left > 1)
+    .map((b) => b.textContent.trim());
+  const telemetry = bar.querySelector('[data-status="telemetry"]');
+  const cluster = [...right.children].filter((el) => getComputedStyle(el).visibility !== "hidden");
+  return {
+    menus: groups.map((b) => b.textContent.trim()),
+    collisions,
+    telemetryVisible: telemetry ? getComputedStyle(telemetry).visibility !== "hidden" : false,
+    clusterItems: cluster.length,
+    overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  };
+});

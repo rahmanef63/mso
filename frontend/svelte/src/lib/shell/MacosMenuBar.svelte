@@ -107,6 +107,72 @@
 
   let openMenu = $state<MenuId | null>(null);
   let barEl = $state<HTMLElement | null>(null);
+  // Trailing menus drop out when the bar cannot hold them next to the status cluster, the way
+  // macOS does. The order is lowest value first; a hidden group stays in the DOM with its real
+  // width so the calculation does not depend on the previous result (no flapping).
+  const MENU_HIDE_ORDER = ["help", "window", "view", "edit", "file", "app"] as const;
+  let hiddenMenus = $state<string[]>([]);
+
+  const menuWidthCache = new Map<string, number>();
+
+  // Hiding order when the bar is too narrow, lowest value first. Status extras drop before
+  // menus, the way macOS drops status items instead of painting over them.
+  const FIT_HIDE_ORDER = ["telemetry", "shell", "help", "window", "view", "edit", "file", "app"] as const;
+
+  function fitMenus(bar: HTMLElement) {
+    const left = Array.from(bar.querySelectorAll<HTMLElement>(".menubar-left .menu-group"));
+    const status = Array.from(bar.querySelectorAll<HTMLElement>(".menubar-right > *"));
+    const parts = [
+      ...left.map((el) => ({ key: el.dataset.menu ?? "", el })),
+      ...status.map((el, index) => ({ key: el.dataset.status ?? `status-${index}`, el })),
+    ];
+    const widths = new Map<string, number>();
+    let needed = 0;
+    for (const part of parts) {
+      if (!part.key) continue;
+      const laidOut = getComputedStyle(part.el).visibility !== "hidden";
+      const measured = part.el.getBoundingClientRect().width;
+      if (laidOut && measured > 0) menuWidthCache.set(part.key, measured);
+      const width = laidOut ? measured : (menuWidthCache.get(part.key) ?? measured);
+      widths.set(part.key, width);
+      needed += width;
+    }
+    // Child widths exclude the 1px menu gaps and the 10px status gaps.
+    needed += left.length + status.length * 10;
+    const available = bar.clientWidth - 24;
+    const next: string[] = [];
+    for (const key of FIT_HIDE_ORDER) {
+      if (needed <= available) break;
+      const width = widths.get(key);
+      if (!width) continue;
+      next.push(key);
+      needed -= width;
+    }
+    bar.dataset.menuFit = JSON.stringify({ needed: Math.round(needed), available: Math.round(available), hidden: next });
+    if (next.length !== hiddenMenus.length || next.some((key, index) => key !== hiddenMenus[index])) {
+      hiddenMenus = next;
+    }
+  }
+
+  $effect(() => {
+    const bar = barEl;
+    if (!bar) return;
+    const right = bar.querySelector<HTMLElement>(".menubar-right");
+    if (!right) return;
+    let frame = 0;
+    const run = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fitMenus(bar));
+    };
+    const observer = new ResizeObserver(run);
+    observer.observe(bar);
+    observer.observe(right);
+    run();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
   let aiTriggerEl = $state<HTMLButtonElement | null>(null);
   let aiPopoverOpen = $state(false);
   let clockNow = $state(new Date());
@@ -364,7 +430,7 @@
       {/if}
     </div>
 
-    <div class="menu-group">
+    <div class="menu-group" data-menu="app" class:is-hidden={hiddenMenus.includes("app")}>
       <button
         type="button"
         role="menuitem"
@@ -401,7 +467,7 @@
       {/if}
     </div>
 
-    <div class="menu-group">
+    <div class="menu-group" data-menu="file" class:is-hidden={hiddenMenus.includes("file")}>
       <button
         type="button"
         role="menuitem"
@@ -448,7 +514,7 @@
       {/if}
     </div>
 
-    <div class="menu-group">
+    <div class="menu-group" data-menu="edit" class:is-hidden={hiddenMenus.includes("edit")}>
       <button
         type="button"
         role="menuitem"
@@ -494,7 +560,7 @@
       {/if}
     </div>
 
-    <div class="menu-group">
+    <div class="menu-group" data-menu="view" class:is-hidden={hiddenMenus.includes("view")}>
       <button
         type="button"
         role="menuitem"
@@ -544,7 +610,7 @@
       {/if}
     </div>
 
-    <div class="menu-group">
+    <div class="menu-group" data-menu="window" class:is-hidden={hiddenMenus.includes("window")}>
       <button
         type="button"
         role="menuitem"
@@ -592,7 +658,7 @@
       {/if}
     </div>
 
-    <div class="menu-group">
+    <div class="menu-group" data-menu="help" class:is-hidden={hiddenMenus.includes("help")}>
       <button
         type="button"
         role="menuitem"
@@ -630,6 +696,8 @@
       <button
         type="button"
         class="status-telemetry-btn"
+        data-status="telemetry"
+        class:is-hidden={hiddenMenus.includes("telemetry")}
         aria-label="Host telemetry, open System Monitor"
         title={statsState.kind === "error" ? statsState.message : "Open System Monitor"}
         onclick={() => onOpenApp("processes", "Processes")}
@@ -733,6 +801,8 @@
     <select
       aria-label="Shell chrome"
       class="status-select"
+      data-status="shell"
+      class:is-hidden={hiddenMenus.includes("shell")}
       value={chromeChoice}
       onchange={handleChromeSelect}
     >
@@ -879,6 +949,15 @@
     position: relative;
     display: flex;
     align-items: center;
+  }
+
+  /* A menu that does not fit is taken out of the flow but keeps its measured width, so the
+     next measurement reaches the same verdict. display:none would report 0 and the group
+     would come back on the following frame. */
+  .macos-menubar .is-hidden {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .macos-menubar .menu-trigger {
