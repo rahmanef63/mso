@@ -85,9 +85,9 @@
     "svelte:audit:strict": "node scripts/audit.mjs --dir=frontend/svelte --strict"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.8.0",
+    "@anthropic-ai/sdk": "^1.14.0",
     "node-pty": "^1.1.0",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "yaml": "^2.9.1"
   },
   "trustedDependencies": [
