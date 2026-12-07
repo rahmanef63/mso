@@ -3,6 +3,7 @@
   import { isDemoMode } from "../demo/demo-adapter.ts";
   import { getShellStorage } from "../shell/shell-prefs-store.ts";
   import { describeSkipped } from "./browser-backup.ts";
+  import { IMPORT_PREVIEW_PROMISE, IMPORT_PREVIEW_SCOPE } from "./browser-backup-copy.ts";
   import { createBrowserBackupFlow } from "./browser-backup-flow.ts";
 
   // Informational only: the import never gates on the version that wrote a file,
@@ -121,8 +122,7 @@
           {view.pending.file} holds {view.pending.accepted.length}
           {view.pending.accepted.length === 1 ? "preference" : "preferences"} from MSO {view.pending.blob.appVersion},
           saved {new Date(view.pending.blob.exportedAt).toLocaleString()}.
-          Your current browser preferences are REPLACED, and MSO reloads. Files on disk and server
-          settings are untouched.
+          {IMPORT_PREVIEW_PROMISE} {IMPORT_PREVIEW_SCOPE}
         </p>
         {#if summary.total > 0}
           <p class="meta-line">
