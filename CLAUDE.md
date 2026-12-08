@@ -265,7 +265,7 @@ creation; a local green run cannot supersede them. Never bypass branch rules.
   running `svelte:install`/`svelte:check`/`svelte:build`/`svelte:e2e` locally),
   `gen-changelog.mjs --check`, strict high/critical audit, and `scripts/verify-build.sh`
   (out-of-tree, `--reflink=auto`, optional `MSO_E2E_JOBS` parallelism, and atomic bundle
-  promotion in `scripts/self-update.sh` via `scripts/lib/promote-next-build.sh`). Hook
+  promotion in `scripts/self-update.sh` via `scripts/lib/promote-build.sh`). Hook
   installation resolves Git's hook path, including linked worktrees. Build verification stays
   out-of-tree; never bypass gates.
 - **Modular feature packages (`~/.mso/features/`):** standalone features that should ship/update

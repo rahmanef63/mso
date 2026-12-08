@@ -28,7 +28,7 @@ describe("mso update without a running web API", () => {
     const f = fixture(); const out = execFileSync(SCRIPT, [], { env: f.env, encoding: "utf8" });
     expect(out).toContain("No system service was active; run: mso web");
     expect(git(f.repo, "rev-parse", "HEAD")).toBe(f.newer);
-    const calls = fs.readFileSync(f.capture, "utf8"); expect(calls).toContain("bun install");
+    const calls = fs.readFileSync(f.capture, "utf8"); expect(calls).toContain("bun install --frozen-lockfile");
     expect(calls).toContain("bun run svelte:build");
     expect(calls).toContain("gateway runtime-stop");
     expect(calls).toContain("gateway local-start");

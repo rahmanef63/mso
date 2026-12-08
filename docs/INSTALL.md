@@ -408,11 +408,12 @@ OS_FS_READ_ROOTS=/path/to/project:~/projects
 OS_FS_WRITE_ROOTS=~:~/projects
 ```
 
-`OS_FS_READ_ROOTS=/` permits broad **read** browsing subject to the process user's Unix
-permissions, but write roots should stay narrow. The credential denylist still blocks MSO's
-private state, `.env*`, SSH/GPG, Terraform/PyPI/Poetry/doctl/Azure and browser credential
-stores. Raw project `.mcp.json`, `.npmrc`, `.pypirc` and `.netrc` are denied; use the redacted
-MCP integration inventory for project connection metadata.
+Avoid setting `OS_FS_READ_ROOTS=/`: pointing read roots at `/` exposes host system trees such as
+`/proc/self/environ` (subject to the process user's Unix permissions). Keep both read and write
+roots scoped to specific directories (for example `/path/to/project:~/projects`). The credential
+denylist still blocks MSO's private state, `.env*`, SSH/GPG, Terraform/PyPI/Poetry/doctl/Azure and
+browser credential stores. Raw project `.mcp.json`, `.npmrc`, `.pypirc` and `.netrc` are denied;
+use the redacted MCP integration inventory for project connection metadata.
 
 ## 5. Service model
 

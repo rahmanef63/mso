@@ -149,4 +149,11 @@ describe(".env.example documents every knob", () => {
     const stale = Object.keys(NOT_A_KNOB).filter((n) => !used.has(n));
     expect(stale, "these are exempted but no longer read — drop them").toEqual([]);
   });
+
+  it("does not recommend '/' for OS_FS_READ_ROOTS and keeps MCP disabled with read scope by default", () => {
+    expect(example).not.toMatch(/^#?\s*OS_FS_READ_ROOTS=\/\s*$/m);
+    expect(example).toMatch(/^#?\s*OS_FS_READ_ROOTS=~:~\/projects\s*$/m);
+    expect(example).toMatch(/^OS_MCP_ENABLED=0\s*$/m);
+    expect(example).toMatch(/^OS_MCP_MAX_SCOPE=read\s*$/m);
+  });
 });
