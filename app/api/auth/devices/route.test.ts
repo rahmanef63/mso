@@ -21,14 +21,18 @@ vi.mock("@/lib/auth/require-session", () => ({
     role: session.current,
   }) : null),
 }));
-vi.mock("@/lib/auth/device-store", () => ({
-  approveDevice: mocks.approveDevice,
-  setDeviceRole: mocks.setDeviceRole,
-  isApproved: mocks.isApproved,
-  revokeDevice: mocks.revokeDevice,
-  listDevices: mocks.listDevices,
-  isValidDeviceId: (value: unknown) => typeof value === "string" && /^[a-f0-9-]{16,128}$/i.test(value),
-}));
+vi.mock("@/lib/auth/device-store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/auth/device-store")>();
+  return {
+    approveDevice: mocks.approveDevice,
+    setDeviceRole: mocks.setDeviceRole,
+    isApproved: mocks.isApproved,
+    revokeDevice: mocks.revokeDevice,
+    listDevices: mocks.listDevices,
+    publicDeviceStore: actual.publicDeviceStore,
+    isValidDeviceId: actual.isValidDeviceId,
+  };
+});
 vi.mock("@/lib/camoufox/service", () => ({ terminateCamoufoxSessions: mocks.terminate }));
 vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 
@@ -76,6 +80,21 @@ describe("device access roles", () => {
       target: DEVICE,
       detail: "role=operator",
     }));
+  });
+
+  it("strips internal secretHash fields from GET and POST responses", async () => {
+    const hash = "f".repeat(64);
+    mocks.listDevices.mockResolvedValue({
+      approved: { [CURRENT]: { label: "owner", approvedAt: 1, role: "owner", secretHash: hash } },
+      pending: { [DEVICE]: { label: "phone", firstSeen: 1, lastSeen: 2, ip: "1.2.3.4", attempts: 1, secretHash: hash } },
+    });
+    const { GET, POST } = await import("./route");
+    const getBody = await (await GET()).json();
+    expect(getBody.approved[CURRENT].secretHash).toBeUndefined();
+    expect(getBody.pending[DEVICE].secretHash).toBeUndefined();
+    const postBody = await (await POST(post({ action: "approve", deviceId: DEVICE, label: "phone" }))).json();
+    expect(postBody.approved[CURRENT].secretHash).toBeUndefined();
+    expect(postBody.pending[DEVICE].secretHash).toBeUndefined();
   });
 
   it("refuses to demote or revoke the device making the request", async () => {

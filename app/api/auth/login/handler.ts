@@ -1,23 +1,43 @@
 import { readRequestJson, RequestBodyError } from "@/lib/security/request-body";
 import { NextRequest, NextResponse } from "next/server";
 import { constantTimeEq, MAX_COMPARE_BYTES, MIN_SECRET_LEN, signSession, type SessionPayload } from "@/lib/auth/session";
-import { SESSION_COOKIE } from "@/lib/auth/require-session";
-import { configuredSessionCookieScope, sessionCookieAttrs } from "@/lib/auth/session-cookie";
-import { currentSessionPolicy, isApproved, isValidDeviceId, recordPending, touchApproved } from "@/lib/auth/device-store";
+import {
+  configuredSessionCookieScope,
+  isSecureRequest,
+  sessionCookieAttrs,
+  sessionCookieName,
+} from "@/lib/auth/session-cookie";
+import {
+  bindApprovedDeviceSecret,
+  currentSessionPolicy,
+  getApprovedDevice,
+  isValidDeviceId,
+  recordPending,
+  touchApproved,
+} from "@/lib/auth/device-store";
+import {
+  deviceSecretCookieAttrs,
+  deviceSecretCookieName,
+  generateDeviceSecret,
+  hashDeviceSecret,
+  HOST_DEVICE_SECRET_COOKIE,
+  isBrowserDeviceClient,
+  readCookieHeaderValues,
+  readDeviceSecretCandidates,
+  sanitizeDeviceLabel,
+  verifyDeviceSecret,
+} from "@/lib/auth/device-secret";
 import { audit } from "@/lib/host/audit-api";
 import { IS_DEMO } from "@/lib/demo";
 import { clientIp } from "@/lib/host/request-ip";
 
 
-// Password + device-approval login, implemented for the VPS control plane.
+// Password + device-approval + per-device HttpOnly secret login for the VPS control plane.
 //   gate 1 = shared password (OS_LOGIN_PASSWORD)
 //   gate 2 = device id pre-approved in the device store
-// Correct password on an un-approved device → recorded pending, 403, NO cookie.
-
-// Per-IP rejection never charges the global budget. Admission is reserved before
-// body reads/password comparison so distributed requests cannot keep testing guesses.
-// Exhaustion temporarily rejects all unauthenticated attempts; an already-approved
-// session or the local CLI remains the recovery path, not a password oracle.
+//   gate 3 = per-device cryptographic secret bound via HttpOnly cookie (prevents
+//            deviceId + shared-password impersonation of an Owner/Operator device)
+// Correct password on an un-approved device -> recorded pending, 403, NO session cookie.
 
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60_000;
@@ -95,7 +115,7 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
   if (!isValidDeviceId(deviceId)) {
     return NextResponse.json({ error: "Missing or invalid device id" }, { status: 400 });
   }
-  const label = typeof body.deviceLabel === "string" ? body.deviceLabel.slice(0, 80) : "unknown device";
+  const label = sanitizeDeviceLabel(body.deviceLabel, "unknown device");
 
   // Length-safe fixed-width comparison; no reusable password hash is created.
   if (!constantTimeEq(password, provided)) {
@@ -103,11 +123,64 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     return NextResponse.json({ error: "bad_password" }, { status: 401 });
   }
 
-  if (!(await isApproved(deviceId))) {
-    await recordPending(deviceId, label, ip);
+  const browserClient = isBrowserDeviceClient(req);
+  const cookieSecrets = readDeviceSecretCandidates(req);
+  const bodySecret =
+    typeof body.deviceSecret === "string" && body.deviceSecret.length >= 24 && body.deviceSecret.length <= 256
+      ? body.deviceSecret
+      : null;
+  const presentedSecrets = bodySecret ? [...cookieSecrets, bodySecret] : cookieSecrets;
+
+  const approved = await getApprovedDevice(deviceId);
+  if (!approved) {
+    const enrollSecret = bodySecret ?? (browserClient ? generateDeviceSecret() : null);
+    const secretHash = enrollSecret ? hashDeviceSecret(enrollSecret) : undefined;
+    const bound = await recordPending(deviceId, label, ip, secretHash);
     audit({ action: "auth.pending", actor: deviceId, ip, ok: false, detail: label });
-    return NextResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
+    const pendingRes = NextResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
+    if (bound === true && browserClient && enrollSecret) {
+      pendingRes.cookies.set(deviceSecretCookieName(req), enrollSecret, deviceSecretCookieAttrs(req));
+    }
+    return pendingRes;
   }
+
+  let cookieSecretToSet: string | null = null;
+  if (approved.secretHash) {
+    const matched = presentedSecrets.find((candidate) => verifyDeviceSecret(candidate, approved.secretHash!));
+    if (!matched) {
+      audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "device secret mismatch" });
+      return NextResponse.json({ error: "device_secret_mismatch" }, { status: 403 });
+    }
+    // Upgrade legacy non-__Host- device secret cookie on Secure origins.
+    if (browserClient && isSecureRequest(req)) {
+      const hostSecrets = readCookieHeaderValues(req, [HOST_DEVICE_SECRET_COOKIE]);
+      if (!hostSecrets.some((candidate) => verifyDeviceSecret(candidate, approved.secretHash!))) {
+        cookieSecretToSet = matched;
+      }
+    }
+  } else if (browserClient || bodySecret) {
+    // Legacy approved device without a stored secret hash: bind on first verified
+    // browser (or opt-in bodySecret) login so knowing deviceId + password alone
+    // can no longer impersonate this device afterward.
+    const freshSecret = bodySecret ?? generateDeviceSecret();
+    const freshHash = hashDeviceSecret(freshSecret);
+    const bound = await bindApprovedDeviceSecret(deviceId, freshHash);
+    if (bound) {
+      if (browserClient) cookieSecretToSet = freshSecret;
+    } else {
+      // Another login bound a secret or revoked the device concurrently; fail closed.
+      const latest = await getApprovedDevice(deviceId);
+      if (!latest) {
+        audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "device revoked" });
+        return NextResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
+      }
+      if (latest.secretHash && !presentedSecrets.some((c) => verifyDeviceSecret(c, latest.secretHash!))) {
+        audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "device secret mismatch" });
+        return NextResponse.json({ error: "device_secret_mismatch" }, { status: 403 });
+      }
+    }
+  }
+
   await touchApproved(deviceId);
   audit({ action: "auth.login", actor: deviceId, ip, ok: true });
 
@@ -125,9 +198,11 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     cookie_epoch: policy.epoch,
   };
   const res = NextResponse.json({ success: true });
-  // Attributes (incl. the optional Domain for the split-origin app hosts) come
-  // from one helper shared with logout, so a cookie can't be set with a Domain
-  // the clear path then misses.
-  res.cookies.set(SESSION_COOKIE, signSession(payload, sessionSecret), sessionCookieAttrs(req, hours * 3600));
+  // Attributes and cookie name (`__Host-session` over Secure/HTTPS, `session` on
+  // plain HTTP loopback) come from one helper shared with logout.
+  res.cookies.set(sessionCookieName(req), signSession(payload, sessionSecret), sessionCookieAttrs(req, hours * 3600));
+  if (cookieSecretToSet) {
+    res.cookies.set(deviceSecretCookieName(req), cookieSecretToSet, deviceSecretCookieAttrs(req));
+  }
   return res;
 }

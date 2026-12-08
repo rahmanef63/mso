@@ -10,8 +10,10 @@ vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/auth/device-store", () => ({
   currentSessionPolicy: async (scope: string) => ({ scope, epoch: "epoch-0000000000000000", changedAt: 1 }),
   isValidDeviceId: (id: unknown) => typeof id === "string" && /^[a-f0-9-]{16,128}$/i.test(id),
+  getApprovedDevice: async () => ({ label: "test", approvedAt: 1, role: "owner" as const }),
+  bindApprovedDeviceSecret: async () => true,
   isApproved: async () => true,
-  recordPending: async () => {},
+  recordPending: async () => false,
   touchApproved: async () => {},
 }));
 // require-session itself stays REAL so the asserted cookie name is the shipped
@@ -56,10 +58,10 @@ beforeEach(() => {
 // Registration must happen AFTER vi.resetModules(), which is why it lives here and not at
 // module scope, and it exercises the same seam production uses.
 async function registerCookieReader(): Promise<void> {
-  const { registerSessionCookieReader } = await import("@/lib/auth/require-session");
+  const { registerSessionCookieReader, readSessionCookiesFromStore } = await import("@/lib/auth/require-session");
   registerSessionCookieReader(async () => {
     const { cookies } = await import("next/headers");
-    return (await cookies()).getAll("session");
+    return readSessionCookiesFromStore(await cookies());
   });
 }
 
@@ -68,10 +70,10 @@ afterEach(() => {
 });
 
 describe("session cookie on the wire — host-only (default)", () => {
-  it("login sets no Domain", async () => {
+  it("login sets __Host-session with Secure, Path=/, and no Domain on HTTPS/public hosts", async () => {
     const [cookie, ...rest] = await login();
     expect(rest).toEqual([]);
-    expect(cookie).toMatch(/^session=[\w-]+\.[\w-]+;/);
+    expect(cookie).toMatch(/^__Host-session=[\w-]+\.[\w-]+;/);
     expect(cookie).toContain("Path=/");
     expect(cookie).toContain("Max-Age=86400");
     expect(cookie).toContain("HttpOnly");
@@ -80,12 +82,16 @@ describe("session cookie on the wire — host-only (default)", () => {
     expect(cookie.toLowerCase()).not.toContain("domain=");
   });
 
-  it("logout clears with exactly the same scope and no extra header", async () => {
+  it("logout clears both __Host-session and legacy host-only session without Domain", async () => {
     const cookies = await logout();
-    expect(cookies).toHaveLength(1);
-    expect(cookies[0]).toContain("session=;");
-    expect(cookies[0]).toContain("Max-Age=0");
-    expect(cookies[0].toLowerCase()).not.toContain("domain=");
+    expect(cookies).toHaveLength(2);
+    expect(cookies.find((c) => c.startsWith("__Host-session=;"))).toContain("Max-Age=0");
+    expect(cookies.find((c) => c.startsWith("session=;"))).toContain("Max-Age=0");
+    for (const cookie of cookies) {
+      expect(cookie.toLowerCase()).not.toContain("domain=");
+      expect(cookie).toContain("HttpOnly");
+      expect(cookie).toContain("Secure");
+    }
   });
 });
 
@@ -94,34 +100,39 @@ describe("session cookie on the wire — OS_SESSION_COOKIE_DOMAIN set", () => {
     process.env.OS_SESSION_COOKIE_DOMAIN = "mso.example.com";
   });
 
-  it("login stays host-only even with a legacy Domain configured", async () => {
+  it("login stays host-only __Host-session even with a legacy Domain configured", async () => {
     const [cookie] = await login();
+    expect(cookie).toMatch(/^__Host-session=[\w-]+\.[\w-]+;/);
     expect(cookie.toLowerCase()).not.toContain("domain=");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
     expect(cookie.toLowerCase()).toContain("samesite=strict");
   });
 
-  it("logout clears BOTH the domain cookie and the pre-widening host-only one", async () => {
+  it("logout clears __Host-session, host-only session, and legacy domain cookie", async () => {
     const cookies = await logout();
-    expect(cookies).toHaveLength(2);
+    expect(cookies).toHaveLength(3);
+    const hostPrefixed = cookies.find((c) => c.startsWith("__Host-session=;"));
     const withDomain = cookies.find((c) => c.includes("Domain=mso.example.com"));
-    const hostOnly = cookies.find((c) => !c.toLowerCase().includes("domain="));
+    const hostOnly = cookies.find((c) => c.startsWith("session=;") && !c.toLowerCase().includes("domain="));
+    expect(hostPrefixed).toContain("Max-Age=0");
     expect(withDomain).toContain("Max-Age=0");
     expect(hostOnly).toContain("Max-Age=0");
-    // Both must stay HttpOnly+Secure: a non-Secure clear is refused over https
-    // by browsers that reject downgrades, leaving the cookie alive.
+    // All must stay HttpOnly+Secure over HTTPS so browsers never refuse the clear.
     for (const cookie of cookies) {
       expect(cookie).toContain("HttpOnly");
       expect(cookie).toContain("Secure");
     }
   });
 
-  it("falls back to host-only when the request host is outside the domain", async () => {
-    // Reaching the app directly on :4005 must not produce a Set-Cookie the
-    // browser silently drops — that is a login that 200s with no session.
+  it("falls back to non-Secure host-only session on plain HTTP loopback", async () => {
+    // Direct loopback HTTP cannot accept `__Host-` cookies without Secure.
     const [cookie] = await login("127.0.0.1");
+    expect(cookie).toMatch(/^session=[\w-]+\.[\w-]+;/);
     expect(cookie.toLowerCase()).not.toContain("domain=");
-    expect(await logout("127.0.0.1")).toHaveLength(1);
+    expect(cookie).not.toContain("Secure");
+    const cleared = await logout("127.0.0.1");
+    expect(cleared).toHaveLength(2);
+    expect(cleared.every((c) => !c.toLowerCase().includes("domain="))).toBe(true);
   });
 });

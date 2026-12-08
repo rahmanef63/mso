@@ -93,8 +93,10 @@ describe("login admission budgets", () => {
     vi.doMock("@/lib/auth/device-store", async (orig) => ({
       ...(await orig<Record<string, unknown>>()),
       currentSessionPolicy: async (scope: string) => ({ scope, epoch: "epoch-0000000000000000", changedAt: 1 }),
+      getApprovedDevice: async () => null,
+      bindApprovedDeviceSecret: async () => false,
       isApproved: async () => false,
-      recordPending: async () => {},
+      recordPending: async () => false,
       touchApproved: async () => {},
     }));
     vi.doMock("@/lib/host/audit", () => ({ audit: () => {} }));
