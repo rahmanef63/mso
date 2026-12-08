@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `security` build journal fixtures at runtime and allowlist the merged squash
 - `audit` close the December shell-execution paths and performance ceilings (#473)
 
 **CI**

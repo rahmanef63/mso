@@ -86,3 +86,8 @@ b2442b3272d5fdda2cc6d9a1d07aac107a67b0cf:rust-shell/crates/mso-shell-core/src/se
 96bd781bafba66df24cd9018302242fc113a5ff6:lib/host/services.test.ts:generic-api-key:71
 7613567124821ba47c347ecf9ece685dc9f1edf1:lib/host/services.test.ts:generic-api-key:55
 7613567124821ba47c347ecf9ece685dc9f1edf1:lib/host/services.test.ts:generic-api-key:71
+
+# The #473 squash commit carried the same reviewed journal fixtures onto main under a new
+# SHA. Exact squash fingerprints only; the fixture itself now builds its strings at runtime.
+020e11cd87ccaf25026edbe020e3b8d72eaf33b9:lib/host/services.test.ts:generic-api-key:55
+020e11cd87ccaf25026edbe020e3b8d72eaf33b9:lib/host/services.test.ts:generic-api-key:71
