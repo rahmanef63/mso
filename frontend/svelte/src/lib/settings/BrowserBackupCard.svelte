@@ -66,7 +66,7 @@
     try {
       flow.openFile(file.name, await file.text());
     } catch {
-      flow.setError("That file could not be read.");
+      flow.readFailed("That file could not be read.");
     } finally {
       busy = false;
       bump();

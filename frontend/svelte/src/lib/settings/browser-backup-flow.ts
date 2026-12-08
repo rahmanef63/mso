@@ -60,23 +60,37 @@ export function createBrowserBackupFlow(deps: {
     };
   }
 
+  /** A refused or unreadable file changes nothing, so it must not throw away an
+   *  import that is already staged: v1 left its pending drawer alone, and the
+   *  confirm box names the file it would write, so the earlier pick stays both
+   *  visible and unambiguous. The suffix is what tells the user it survived. */
+  function refusal(message: string): string {
+    return pending ? `${message} ${pending.file} is still waiting to be imported.` : message;
+  }
+
   /** Stages a file for confirmation. Nothing is written here, so a file the user
    *  then walks away from leaves their preferences untouched. */
   function openFile(name: string, text: string): { ok: boolean; error?: string } {
-    pending = null;
     error = null;
     notice = null;
     const res = parseBrowserBackup(text);
     if (!res.ok) {
-      error = res.error;
-      return { ok: false, error: res.error };
+      error = refusal(res.error);
+      return { ok: false, error };
     }
     if (res.accepted.length === 0) {
-      error = "Nothing in that file can be restored by this build.";
+      error = refusal("Nothing in that file can be restored by this build.");
       return { ok: false, error };
     }
     pending = { file: name, blob: res.blob, accepted: res.accepted, skipped: res.skipped };
     return { ok: true };
+  }
+
+  /** The picker handed back something the card could not even read (a directory,
+   *  a revoked handle, a browser read error). Same promise as a refused file. */
+  function readFailed(message: string): void {
+    notice = null;
+    error = refusal(message);
   }
 
   function cancel(): void {
@@ -110,5 +124,5 @@ export function createBrowserBackupFlow(deps: {
     error = message;
   }
 
-  return { snapshot, exportBackup, openFile, confirm, cancel, setNotice, setError };
+  return { snapshot, exportBackup, openFile, readFailed, confirm, cancel, setNotice, setError };
 }

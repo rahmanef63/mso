@@ -88,3 +88,12 @@ test("a partial file changes its two fields and leaves the rest, as the promise 
   assert.equal(restoreBrowserPrefs(blobOf({ [SHELL_STORAGE_KEY]: JSON.stringify(partial) }), storage).ok, true);
   assert.deepEqual(JSON.parse(storage.dump()[SHELL_STORAGE_KEY]!), { ...STORED, ...partial });
 });
+
+test("an unreadable pick goes through the flow refusal, so a staged file survives", () => {
+  // A read failure is not a reason to drop an import the user already staged:
+  // the card must route it through the refusal that names the surviving file.
+  assert.match(CARD, /flow\.readFailed\("That file could not be read\."\)/);
+  assert.doesNotMatch(CARD, /flow\.setError\("That file could not be read\."\)/);
+  // Which file would be written is still printed in the confirm box.
+  assert.match(CARD, /\{view\.pending\.file\} holds/);
+});
