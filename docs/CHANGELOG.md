@@ -8,10 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `svelte/scheduler` keep cadence previews accurate and preserve edits on conflict (#471)
 - `audit` close the December shell-execution paths and performance ceilings (#473)
 
 **CI**
 
+- `security` allowlist the branch merge fixture fingerprints
 - `security` scan the PR head instead of the synthetic merge ref
 
 **Other**
