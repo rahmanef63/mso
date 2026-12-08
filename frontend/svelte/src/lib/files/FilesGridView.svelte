@@ -1,10 +1,29 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
-  import { buildRawFileUrl } from "./files-extended-api.ts";
+  import {
+    DEFAULT_THUMB_WIDTH,
+    buildRawFileUrl,
+    buildThumbnailUrl,
+  } from "./files-extended-api.ts";
   import { entryBadgeText, mediaKindFor } from "./files-meta.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
+  import {
+    isScrolledToBottom,
+    rebaseToPitch,
+    scrollMetrics,
+    scrollToBottom,
+    watchScroll,
+    type ScrollMetrics,
+  } from "./files-window.ts";
+  import {
+    GRID_WINDOW_THRESHOLD,
+    measureGridColumns,
+    measureGridRowPitch,
+    visibleGridRange,
+  } from "./files-grid-window.ts";
 
   let {
     entries,
@@ -54,18 +73,90 @@
     onCancelDelete: () => void;
   } = $props();
 
+  const ROW_H_FALLBACK = 148;
+  const COLS_FALLBACK = 4;
+
+  let gridEl = $state<HTMLUListElement | undefined>(undefined);
+  let rowH = $state(ROW_H_FALLBACK);
+  let columns = $state(COLS_FALLBACK);
+  let metrics = $state<ScrollMetrics>({ scrollTop: 0, viewportH: 0 });
+  // Per-entry image load fallback: thumbnail -> raw file -> icon badge.
+  let thumbFallback = $state<Record<string, "raw" | "broken">>({});
+
+  let windowed = $derived(entries.length > GRID_WINDOW_THRESHOLD);
+  let range = $derived(
+    windowed
+      ? visibleGridRange({
+          scrollTop: metrics.scrollTop,
+          viewportH: metrics.viewportH,
+          rowH,
+          columns,
+          count: entries.length,
+        })
+      : { start: 0, end: entries.length, startRow: 0, endRow: 0, totalRows: 0, padTop: 0, padBottom: 0, totalHeight: 0 },
+  );
+  let mounted = $derived(
+    range.start === 0 && range.end === entries.length
+      ? entries
+      : entries.slice(range.start, range.end),
+  );
+  let padTop = $derived(windowed ? range.padTop : 0);
+  let padBottom = $derived(windowed ? range.padBottom : 0);
+
+  $effect(() => {
+    void dirPath;
+    thumbFallback = {};
+  });
+
+  function sync() {
+    const el = gridEl;
+    if (!el) return;
+    const pinnedToBottom = isScrolledToBottom(el);
+    const nextCols = measureGridColumns(el, columns);
+    if (nextCols !== columns) columns = nextCols;
+    const measured = measureGridRowPitch(el, nextCols, rowH);
+    if (measured > 0 && Math.abs(measured - rowH) > 0.5) {
+      rebaseToPitch(el, rowH, measured);
+      rowH = measured;
+    }
+    metrics = scrollMetrics(el);
+    if (pinnedToBottom) scrollToBottom(el);
+  }
+
+  $effect(() => {
+    void entries;
+    if (!windowed || !gridEl) return;
+    return watchScroll(gridEl, () => untrack(sync));
+  });
+
   function thumbUrl(entry: FsEntryMeta): string {
     if (entry.kind !== "file" || mediaKindFor(entry) !== "image") return "";
+    const stage = thumbFallback[entry.name];
+    if (stage === "broken") return "";
     try {
-      return buildRawFileUrl(joinFsPath(dirPath, entry.name));
+      const fullPath = joinFsPath(dirPath, entry.name);
+      return stage === "raw" ? buildRawFileUrl(fullPath) : buildThumbnailUrl(fullPath, DEFAULT_THUMB_WIDTH);
     } catch {
       return "";
     }
   }
+
+  function handleThumbError(name: string) {
+    const current = thumbFallback[name];
+    if (current === "broken") return;
+    thumbFallback = { ...thumbFallback, [name]: current === "raw" ? "broken" : "raw" };
+  }
 </script>
 
-<ul class="icon-grid" data-view-mode="grid">
-  {#each entries as entry (entry.name)}
+<ul
+  class="icon-grid"
+  data-view-mode="grid"
+  data-windowed={windowed ? "true" : "false"}
+  bind:this={gridEl}
+  style:padding-top={`${padTop}px`}
+  style:padding-bottom={`${padBottom}px`}
+>
+  {#each mounted as entry (entry.name)}
     {@const checked = selectedNames.has(entry.name)}
     {@const thumb = thumbUrl(entry)}
     <li class="icon-cell" class:selected={checked || previewName === entry.name}>
@@ -123,7 +214,14 @@
           onclick={(e) => onActivate(entry, e)}
         >
           {#if thumb}
-            <img class="icon-thumb" src={thumb} alt="" loading="lazy" />
+            <img
+              class="icon-thumb"
+              src={thumb}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onerror={() => handleThumbError(entry.name)}
+            />
           {:else if entry.kind === "dir"}
             <svg class="icon-folder" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
           {:else}

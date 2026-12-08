@@ -6,9 +6,13 @@
   import { readWorkflowRunDetailApi, stopWorkflowRunApi, retryWorkflowRunApi, deleteWorkflowRunApi } from "./workflow-runs-api.ts";
   import { filterRunSummaries, type RunStateFilter } from "./workflow-studio-helpers.ts";
   import type { WorkflowRunDetail } from "./workflow-types.ts";
+  import { createVisibilityPoller, getWindowVisibilityContext } from "../window-visibility.ts";
   import "./WorkflowsApp.css";
 
+  const winVisibility = getWindowVisibilityContext();
+
   let { role }: { role?: string } = $props();
+  let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
   let tab = $state<"runs" | "inbox">("runs");
   let runs = $state<WorkflowRunSummary[]>([]), totalRuns = $state(0), nextOffset = $state<number>();
   let selectedRun = $state<WorkflowRunDetail | null>(null), selectedId = $state("");
@@ -67,13 +71,24 @@
 
   onMount(() => {
     void refresh();
-    const timer = setInterval(() => {
-      if (tab !== "runs" || document.hidden || busy || loadingDetail || refreshing) return;
-      if (selectedRun?.state === "running" && selectedId) void inspect(selectedId, true);
-      // Preserve older pages while someone is browsing them.
-      if (runs.length <= 30) void refresh(0, true);
-    }, 4000);
-    return () => { clearInterval(timer); detail?.abort(); lifetime.abort(); };
+    return () => { detail?.abort(); lifetime.abort(); };
+  });
+
+  $effect(() => {
+    if (tab !== "runs" || !windowVisible) return;
+    const poller = createVisibilityPoller({
+      intervalMs: 4000,
+      onTick: () => {
+        if (busy || loadingDetail || refreshing) return;
+        if (selectedRun?.state === "running" && selectedId) void inspect(selectedId, true);
+        // Preserve older pages while someone is browsing them.
+        if (runs.length <= 30) void refresh(0, true);
+      },
+      isWindowVisible: () => windowVisible,
+      tickOnResume: true,
+    });
+    poller.start();
+    return () => poller.stop();
   });
 </script>
 

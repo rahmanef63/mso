@@ -1,13 +1,20 @@
 /**
  * Opt-in compact host telemetry controller for the desktop menu bar.
  *
- * Polls `/api/v1/sys/stats` via `readStats` only while enabled, authenticated, and
- * visible. Aborts superseded/unmounted requests and stops polling immediately when
- * turned off or backgrounded.
+ * Subscribes to the shared ref-counted `/api/v1/sys/stats` store so the menu bar,
+ * desktop widgets, and System Monitor share one poller and stop polling immediately
+ * when turned off or hidden.
  */
 
-import { ApiError, readStats, type SysStats } from "../host-api.ts";
-import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
+import type { SysStats } from "../host-api.ts";
+import type { ShellBridge } from "../shell-bridge.ts";
+import {
+  createSysStatsStore,
+  sharedSysStatsStore,
+  type SysStatsSnapshot,
+  type SysStatsStore,
+  type SysStatsSubscription,
+} from "../sys-stats-store.ts";
 
 export type MenuBarStatsState =
   | { kind: "idle" }
@@ -55,45 +62,44 @@ export function createMenuBarStatsController(
     pollMs?: number;
     isVisible?: () => boolean;
     now?: () => number;
+    store?: SysStatsStore;
   },
 ) {
-  const fetcher = options?.fetcher ?? fetch;
-  const bridge = options?.bridge ?? detectShellBridge();
   const pollMs = Math.max(1_000, options?.pollMs ?? MENUBAR_STATS_POLL_MS);
-  const isVisible = options?.isVisible ?? (() => typeof document === "undefined" || document.visibilityState !== "hidden");
   const now = options?.now ?? (() => Date.now());
+  const ownsStore =
+    !options?.store &&
+    Boolean(options?.fetcher || options?.bridge || options?.isVisible || options?.now);
+  const store: SysStatsStore =
+    options?.store ??
+    (ownsStore
+      ? createSysStatsStore({
+          fetcher: options?.fetcher,
+          bridge: options?.bridge,
+          defaultPollMs: pollMs,
+          isVisible: options?.isVisible,
+          now,
+        })
+      : sharedSysStatsStore);
 
-  let generation = 0;
-  let active: AbortController | undefined;
-  let timer: ReturnType<typeof setInterval> | null = null;
+  let subscription: SysStatsSubscription | null = null;
   let disposed = false;
   let running = false;
   let hasReady = false;
 
-  function clearTimer() {
-    if (timer !== null) {
-      clearInterval(timer);
-      timer = null;
+  function handleSnapshot(snap: SysStatsSnapshot) {
+    if (disposed || !running) return;
+    if (snap.error && !snap.loading) {
+      update({ kind: "error", message: snap.error });
+      return;
     }
-  }
-
-  async function pollOnce() {
-    if (disposed || !running || !isVisible()) return;
-    const run = ++generation;
-    active?.abort();
-    const ctrl = (active = new AbortController());
-    if (!hasReady) update({ kind: "loading" });
-    try {
-      const stats = await readStats(ctrl.signal, fetcher, bridge);
-      if (disposed || !running || run !== generation || ctrl.signal.aborted) return;
+    if (snap.stats) {
       hasReady = true;
-      update({ kind: "ready", stats, updatedAt: now() });
-    } catch (error) {
-      if (disposed || !running || run !== generation || ctrl.signal.aborted) return;
-      update({
-        kind: "error",
-        message: error instanceof ApiError ? error.message : "Host metrics unavailable.",
-      });
+      update({ kind: "ready", stats: snap.stats, updatedAt: snap.updatedAt ?? now() });
+      return;
+    }
+    if (snap.loading && !hasReady) {
+      update({ kind: "loading" });
     }
   }
 
@@ -101,32 +107,26 @@ export function createMenuBarStatsController(
     start() {
       if (disposed || running) return;
       running = true;
-      void pollOnce();
-      timer = setInterval(() => {
-        void pollOnce();
-      }, pollMs);
+      subscription = store.subscribe(handleSnapshot, { pollMs, active: true });
     },
     stop() {
       if (!running) return;
       running = false;
       hasReady = false;
-      generation += 1;
-      active?.abort();
-      active = undefined;
-      clearTimer();
+      subscription?.unsubscribe();
+      subscription = null;
       update({ kind: "idle" });
     },
     refresh() {
-      if (!disposed && running) void pollOnce();
+      if (!disposed && running) void subscription?.refresh(false);
     },
     dispose() {
       disposed = true;
       running = false;
       hasReady = false;
-      generation += 1;
-      active?.abort();
-      active = undefined;
-      clearTimer();
+      subscription?.unsubscribe();
+      subscription = null;
+      if (ownsStore) store.dispose();
     },
   };
 }

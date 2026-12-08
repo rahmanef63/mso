@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { setWindowVisibilityContext } from "../window-visibility.ts";
   import {
     computeSnapRect,
     type DesktopBounds,
@@ -78,10 +79,13 @@
   let snapCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   let zIndex = $derived(win.pinned ? 200 + win.z : 10 + win.z);
+  let frameHidden = $derived(win.minimized || (framelessMobile && !focused));
   let displayX = $derived(liveRect ? liveRect.x : win.x);
   let displayY = $derived(liveRect ? liveRect.y : win.y);
   let displayW = $derived(liveRect ? liveRect.w : win.w);
   let displayH = $derived(liveRect ? liveRect.h : win.h);
+
+  setWindowVisibilityContext(() => !frameHidden);
 
   let frameStyle = $derived.by(() => {
     if (!floating) return "";
@@ -418,13 +422,14 @@
   class:maximized={win.maximized}
   class:pinned={Boolean(win.pinned)}
   class:interacting
-  hidden={win.minimized || (framelessMobile && !focused)}
+  hidden={frameHidden}
   data-win-id={win.id}
   data-win-app={win.app}
   data-chrome={chrome}
   data-floating={floating}
   data-frameless-mobile={framelessMobile}
   data-focused={focused ? "true" : "false"}
+  data-minimized={win.minimized ? "true" : "false"}
   data-maximized={win.maximized}
   data-pinned={Boolean(win.pinned)}
   aria-label={win.title}

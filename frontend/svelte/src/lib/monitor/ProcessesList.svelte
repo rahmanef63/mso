@@ -1,6 +1,7 @@
 <script lang="ts">
   import "./ProcessesList.css";
   import { onMount } from "svelte";
+  import { createVisibilityPoller, getWindowVisibilityContext } from "../window-visibility.ts";
   import { createProcessesController, type Process, type ProcessesState } from "./processes-api";
   import {
     defaultDirection,
@@ -13,6 +14,7 @@
 
   const INTERVAL_MS = 5_000;
   const DETAIL_ROWS = 6;
+  const winVisibility = getWindowVisibilityContext();
 
   let view = $state<ProcessesState>({ kind: "loading" });
   let filterQuery = $state("");
@@ -21,7 +23,7 @@
   let autoRefresh = $state(true);
   let selected = $state<Process | null>(null);
   let controller: ReturnType<typeof createProcessesController> | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
   let summary = $derived.by(() => summarize(view.kind === "ready" ? view.processes : []));
   let visibleProcesses = $derived.by<Process[]>(() => {
@@ -49,29 +51,29 @@
     return direction === "asc" ? "ascending" : "descending";
   }
 
-  function schedule() {
-    if (timer !== undefined) { clearInterval(timer); timer = undefined; }
-    if (!autoRefresh) return;
-    timer = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      void controller?.refresh();
-    }, INTERVAL_MS);
-  }
-
   function toggleAutoRefresh() {
     autoRefresh = !autoRefresh;
-    schedule();
-    if (autoRefresh) void controller?.refresh();
+    if (autoRefresh && windowVisible) void controller?.refresh();
   }
 
   onMount(() => {
     controller = createProcessesController((next) => { view = next; });
     void controller.refresh();
-    schedule();
     return () => {
-      if (timer !== undefined) clearInterval(timer);
       controller?.dispose();
     };
+  });
+
+  $effect(() => {
+    if (!autoRefresh || !windowVisible) return;
+    const poller = createVisibilityPoller({
+      intervalMs: INTERVAL_MS,
+      onTick: () => { void controller?.refresh(); },
+      isWindowVisible: () => windowVisible,
+      tickOnResume: true,
+    });
+    poller.start();
+    return () => poller.stop();
   });
 </script>
 
