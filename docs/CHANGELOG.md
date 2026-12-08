@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` hand PDFs off to Media Viewer
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
