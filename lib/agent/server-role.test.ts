@@ -51,6 +51,17 @@ describe("host API role policy", () => {
     expect(requiredRoleForRequest(req("DELETE", "/api/v1/managed-apps/openclaw/jobs/not-a-job-id"))).toBe("operator");
     expect(requiredRoleForRequest(req("POST", "/api/v1/managed-apps/openclaw/update"))).toBe("owner");
     expect(requiredRoleForRequest(req("POST", "/api/v1/managed-apps/openclaw/install"))).toBe("owner");
+    // Terminal/shell-bearing managed apps require owner for dashboard tickets and proxy routes.
+    for (const app of ["t3", "hermes", "orca", "openclaw", "unknown-app"]) {
+      expect(requiredRoleForRequest(req("GET", `/api/v1/managed-apps/${app}/session`)), app).toBe("owner");
+      expect(requiredRoleForRequest(req("GET", `/api/v1/managed-apps/${app}/proxy`)), app).toBe("owner");
+      expect(requiredRoleForRequest(req("GET", `/api/v1/managed-apps/${app}/proxy/terminal`)), app).toBe("owner");
+    }
+    // Non-terminal managed apps stay accessible to operators.
+    for (const app of ["9router", "n8n"]) {
+      expect(requiredRoleForRequest(req("GET", `/api/v1/managed-apps/${app}/session`)), app).toBe("operator");
+      expect(requiredRoleForRequest(req("GET", `/api/v1/managed-apps/${app}/proxy/workflows`)), app).toBe("operator");
+    }
   });
 
   it("treats service inventory and package visibility as reads, actions/logs as operator", () => {

@@ -4,11 +4,12 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { SshTunnelRecord, SshTunnelSnapshot, SshTunnelView } from "@/lib/contracts/remote-connect";
+import { childEnv } from "@/lib/host/child-env";
 import { redact } from "./redact";
 import { commandExists } from "./runner";
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const SAFE_USER = /^[a-zA-Z0-9._-]{1,64}$/;
+const SAFE_USER = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const SAFE_HOST = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,252}$/;
 const MAX_TUNNELS = 16;
 
@@ -46,6 +47,9 @@ function resolveSshKey(raw: string | undefined): string | undefined {
 }
 
 export function buildSshTunnelArgv(record: SshTunnelRecord): string[] {
+  if (!SAFE_USER.test(record.sshUser) || !SAFE_HOST.test(record.sshHost)) {
+    throw new Error("Invalid SSH user or host");
+  }
   const resolvedKey = resolveSshKey(record.identityFile);
   return [
     "-N",
@@ -58,6 +62,7 @@ export function buildSshTunnelArgv(record: SshTunnelRecord): string[] {
     "-L", `127.0.0.1:${record.localPort}:127.0.0.1:${record.remotePort}`,
     "-p", String(record.sshPort),
     ...(resolvedKey ? ["-i", resolvedKey] : []),
+    "--",
     `${record.sshUser}@${record.sshHost}`,
   ];
 }
@@ -162,7 +167,10 @@ export async function startSshTunnel(id: string): Promise<SshTunnelView> {
   await stopSshTunnel(id);
 
   const argv = buildSshTunnelArgv(record);
-  const child = spawn("ssh", argv, { stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawn("ssh", argv, {
+    stdio: ["ignore", "ignore", "pipe"],
+    env: childEnv() as NodeJS.ProcessEnv,
+  });
   const entry: RunningTunnel = { child, pid: child.pid ?? 0, error: null };
   activeTunnels.set(id, entry);
   child.stderr?.on("data", (chunk: Buffer) => {

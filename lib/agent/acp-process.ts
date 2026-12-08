@@ -2,6 +2,7 @@
 // GROUP, bounded stderr ring, group kill (SIGTERM then SIGKILL after a grace period)
 // and stream teardown. Knows nothing about JSON-RPC ids or permission policy.
 import { spawn, type ChildProcess } from "node:child_process";
+import { childEnv } from "@/lib/host/child-env";
 import { AcpError } from "./acp-errors";
 import { writeAcpLine } from "./acp-framing";
 
@@ -24,7 +25,7 @@ export class AcpProcess {
     // Explicit argv, no shell string, and a new process GROUP so abort kills what the
     // agent started, not only the direct pid.
     this.child = spawn(options.command, options.args ?? [], { cwd: options.cwd,
-      env: options.env, shell: false, detached: true, stdio: ["pipe", "pipe", "pipe"] });
+      env: options.env ?? (childEnv() as NodeJS.ProcessEnv), shell: false, detached: true, stdio: ["pipe", "pipe", "pipe"] });
     // EPIPE on a child that already died must reject the request, not crash the process.
     this.child.stdin?.on("error", (error: Error) => options.onFailure(new AcpError(`acp_stdin_closed:${error.message}`)));
     this.child.stdout?.on("data", (chunk: Buffer) => options.onStdout(chunk));

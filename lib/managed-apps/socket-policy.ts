@@ -7,7 +7,7 @@ import { roleAtLeast } from "@/lib/auth/roles";
 import { isCamoufoxViewerHost } from "@/lib/camoufox/origin";
 import { camoufoxViewerUpstreamPath } from "@/lib/camoufox/viewer-gate";
 import { managedAppIdForHost, managedAppOrigin } from "./origin";
-import { getManagedAppDefinition } from "./catalog";
+import { getManagedAppDefinition, managedAppMinRole } from "./catalog";
 import { managedAppUpstream } from "./upstream-target";
 import { upstreamSocketHeaders } from "./proxy-headers";
 import { IS_DEMO } from "@/lib/demo";
@@ -67,7 +67,7 @@ export async function socketPolicy(request: Request, deps: SocketPolicyDeps = {}
     if (viewer) {
       const device = await getApprovedDevice(session.device_id);
       if (!deviceSessionValid(session, device) || !roleAtLeast(device.role, "operator")) continue;
-    } else if (!await liveSessionAuthorized(session, "operator")) continue;
+    } else if (!await liveSessionAuthorized(session, managedAppMinRole(app!))) continue;
     identity = session.device_id; break;
   }
   if (!identity) return null;
