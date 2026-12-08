@@ -38,6 +38,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `security` allowlist the reviewed journal-redaction fixtures
 - `bundle` re-baseline the entry ceiling to the measured Svelte 5.59 runtime floor
 
+**CI**
+
+- `security` scan the PR head instead of the synthetic merge ref
+
 ## 2026-12-08
 
 **Added**
