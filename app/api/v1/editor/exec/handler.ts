@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/agent/server";
-import { apiError } from "@/lib/host/request-api";
+import { getSessionActor } from "@/lib/auth/require-session";
+import { audit } from "@/lib/host/audit-api";
 import { fileStream, statReadable, readFile, writeFile } from "@/lib/host/fs-api";
+import { rateLimited } from "@/lib/host/limits-api";
+import { apiError, HostError } from "@/lib/host/request-api";
 import {
-
-// In-place file edit, atomic server-side. If the file EXISTS it must be a
-// valid doc (never clobber a non-doc file); only a MISSING file is seeded.
-
   blankDoc,
   buildDocFromImage,
   imageSize,
@@ -16,6 +15,12 @@ import {
   type Doc,
   type Invocation,
 } from "@/lib/image-editor/server";
+
+// In-place file edit, atomic server-side. If the file EXISTS it must be a
+// valid doc (never clobber a non-doc file); only a MISSING file (ENOENT) is seeded.
+
+const EDITOR_EXEC_MAX = 60;
+const EDITOR_EXEC_WINDOW_MS = 60_000;
 
 type Body = {
   doc?: Doc;
@@ -47,12 +52,22 @@ export async function handleGetEditorExec(req: Request): Promise<Response> {
 export async function handlePostEditorExec(req: Request): Promise<Response> {
   if (!(await verifyAuth(req))) return bad("unauthorized", 401);
 
+  const actor = await getSessionActor();
+  if (rateLimited(`editor.exec:${actor ?? "anon"}`, EDITOR_EXEC_MAX, EDITOR_EXEC_WINDOW_MS)) {
+    audit({ action: "fs.write", actor, ok: false, detail: "editor.exec: rate-limited" });
+    return NextResponse.json({ error: "Too many editor requests, slow down" }, { status: 429 });
+  }
+
   let body: Body;
   try {
-    body = (await req.json()) as Body;
+    const raw: unknown = await req.json();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return bad("invalid json");
+    body = raw as Body;
   } catch {
     return bad("invalid json");
   }
+  if (body.path !== undefined && typeof body.path !== "string") return bad("invalid path");
+  if (body.commands !== undefined && !Array.isArray(body.commands)) return bad("commands must be an array");
 
   try {
     let doc: Doc;
@@ -62,7 +77,10 @@ export async function handlePostEditorExec(req: Request): Promise<Response> {
       let existing: string | null = null;
       try {
         existing = await readFile(body.path);
-      } catch {
+      } catch (err) {
+        if (err instanceof HostError || (err as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          throw err;
+        }
         existing = null;
       }
       if (existing !== null) {
@@ -70,9 +88,13 @@ export async function handlePostEditorExec(req: Request): Promise<Response> {
         try {
           parsed = JSON.parse(existing);
         } catch {
-          return bad(`"${body.path}" exists but is not JSON — refusing to overwrite`);
+          audit({ action: "fs.write", actor, target: body.path, ok: false, detail: "editor.exec: non-JSON target" });
+          return bad(`"${body.path}" exists but is not JSON: refusing to overwrite`);
         }
-        if (!isDoc(parsed)) return bad(`"${body.path}" is not an editor document — refusing to overwrite`);
+        if (!isDoc(parsed)) {
+          audit({ action: "fs.write", actor, target: body.path, ok: false, detail: "editor.exec: non-doc target" });
+          return bad(`"${body.path}" is not an editor document: refusing to overwrite`);
+        }
         doc = parsed;
       } else {
         ({ doc, fallback } = body.imagePath
@@ -90,8 +112,18 @@ export async function handlePostEditorExec(req: Request): Promise<Response> {
       doc = blankDoc();
     }
 
-    const { doc: out, results } = await runCommands(doc, body.commands ?? []);
+    const commands = body.commands ?? [];
+    const { doc: out, results } = await runCommands(doc, commands);
     if (body.path) await writeFile(body.path, JSON.stringify(out));
+
+    audit({
+      action: "fs.write",
+      actor,
+      target: body.path,
+      ok: true,
+      detail: body.path ? "editor.exec.write" : "editor.exec",
+      meta: { commands: commands.length, written: Boolean(body.path) },
+    });
 
     return NextResponse.json({
       doc: out,
@@ -100,6 +132,7 @@ export async function handlePostEditorExec(req: Request): Promise<Response> {
       ...(fallback ? { dimsFallback: true } : {}),
     });
   } catch (e) {
+    audit({ action: "fs.write", actor, target: body.path, ok: false, detail: `editor.exec: ${String(e)}` });
     return apiError("editor/exec", e);
   }
 }
