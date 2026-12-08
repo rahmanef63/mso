@@ -19,6 +19,7 @@ Type=simple
 User=$(id -un)
 WorkingDirectory=$DIR
 EnvironmentFile=$DIR/.env.local
+Environment=NODE_ENV=production
 Environment=PORT=$PORT
 Environment=HOSTNAME=$BIND
 # Fresh on every installer-driven restart. /api/health echoes this non-secret nonce

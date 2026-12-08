@@ -105,10 +105,14 @@ describe("one-line installer contract", () => {
     const preserve = src.indexOf('.env.local exists — left untouched (existing secrets preserved)');
     expect(create).toBeGreaterThan(0);
     expect(preserve).toBeGreaterThan(create);
+    expect(src).toContain('NODE_ENV=production');
+    expect(src).toContain('Environment=NODE_ENV=production');
     expect(src).toContain('OS_LOGIN_PASSWORD=$GEN_PW');
     expect(src).toContain('OS_SESSION_SECRET=$SECRET');
-    expect(src).toContain('OS_MCP_ENABLED=1');
-    expect(src).toContain('OS_MCP_MAX_SCOPE=exec');
+    expect(src).toContain('OS_MCP_ENABLED=0');
+    expect(src).toContain('OS_MCP_MAX_SCOPE=read');
+    expect(src).not.toMatch(/^OS_MCP_ENABLED=1$/m);
+    expect(src).not.toMatch(/^OS_MCP_MAX_SCOPE=exec$/m);
     expect(src).toContain('( umask 077');
     expect(src).toContain('chmod 600 .env.local');
   });
@@ -165,7 +169,8 @@ describe("one-line installer contract", () => {
     expect(src).toContain("build-meta.json");
     expect(src).not.toMatch(/^\s*bun run build\s*$/m);
     expect(src).not.toContain("node_modules/next/dist/bin/next");
-    expect(src.indexOf("bun run svelte:build")).toBeGreaterThan(src.indexOf("bun install --frozen-lockfile || bun install"));
+    expect(src).not.toContain("|| bun install");
+    expect(src.indexOf("bun run svelte:build")).toBeGreaterThan(src.indexOf("bun install --frozen-lockfile"));
   });
 
   it("requires systemd as PID 1 before service setup and gates onboarding on verified health", () => {

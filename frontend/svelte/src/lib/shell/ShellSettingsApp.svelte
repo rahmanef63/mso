@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { createPrefsController, type PrefTweaks, type PrefsState, type ThemeMode } from "../settings/prefs-api.ts";
   import { CHROME_PROFILES, isChromeChoice, type ChromeChoice } from "./chrome-profile.ts";
-  import { clampFontScale, DEFAULT_FONT_SCALE, MAX_FONT_SCALE, MIN_FONT_SCALE } from "./desktop-icons-data.ts";
+  import { clampFontScale, DEFAULT_FONT_SCALE, MAX_FONT_SCALE, MIN_FONT_SCALE } from "./desktop-font-scale.ts";
   import {
     applyAppearanceToDom,
     buildShellTweaksPatch,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -7,8 +7,12 @@ import { runCutoverDrill } from "../../../scripts/cutover-drill.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DRILL_SCRIPT = path.join(REPO_ROOT, "scripts/cutover-drill.mjs");
+// The drill builds the Rust shell host. Hosts without a Rust toolchain skip it with
+// a reason instead of failing; CI installs cargo and runs the real assertion.
+const CARGO_MISSING = spawnSync("cargo", ["--version"], { stdio: "ignore" }).status !== 0;
+const skipWithoutCargo = CARGO_MISSING ? "cargo is not installed on this host" : false;
 
-test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-safe, and state immutability", async () => {
+test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-safe, and state immutability", { skip: skipWithoutCargo }, async () => {
   const result = await runCutoverDrill({ repoRoot: REPO_ROOT });
 
   assert.equal(result.pass, true);
@@ -36,7 +40,7 @@ test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-
   assert.deepEqual(result.stateFiles, ["devices.json", "prefs.json", "sessions.json"]);
 });
 
-test("scripts/cutover-drill.mjs CLI prints structured JSON passing report", () => {
+test("scripts/cutover-drill.mjs CLI prints structured JSON passing report", { skip: skipWithoutCargo }, () => {
   const raw = execFileSync(process.execPath, [DRILL_SCRIPT], { cwd: REPO_ROOT, encoding: "utf8" });
   const parsed = JSON.parse(raw);
 

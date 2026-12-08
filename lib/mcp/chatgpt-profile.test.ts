@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const { dispatch } = await import("./dispatch");
-const { CHATGPT_APP_ONLY_TOOL_NAMES } = await import("./tool-contract");
+const { CHATGPT_APP_ONLY_TOOL_NAMES, toolAllowedForProfile } = await import("./tool-contract");
 const { TOOLS } = await import("./tools");
 const { MSO_NATIVE_UI_PROBE_URI } = await import("./ui-native-probe");
 
@@ -12,7 +12,7 @@ describe("ChatGPT full generic MCP profile", () => {
   it("advertises every MSO-owned generic model tool with complete OpenAI metadata and bounded scanner size", async () => {
     const response = await dispatch({ id: 1, method: "tools/list" }, "exec", "test", context);
     const tools = (response.result as { tools: Array<Record<string, unknown>> }).tools;
-    const expected = TOOLS.map((tool) => tool.name).sort();
+    const expected = TOOLS.filter((tool) => !CHATGPT_APP_ONLY_TOOL_NAMES.has(tool.name as never)).map((tool) => tool.name).sort();
     expect(tools.map((tool) => tool.name).sort()).toEqual(expected);
     expect(tools).toHaveLength(expected.length);
 
@@ -58,8 +58,7 @@ describe("ChatGPT full generic MCP profile", () => {
     expect(probeCall.error).toBeUndefined();
     expect(JSON.stringify(probeCall.result)).toContain("MSO NATIVE UI WORKS");
     for (const name of CHATGPT_APP_ONLY_TOOL_NAMES) {
-      const tool = tools.find((entry) => entry.name === name) as { _meta?: { ui?: { visibility?: string[] } } } | undefined;
-      expect(tool?._meta?.ui?.visibility, name).toEqual(["app"]);
+      expect(tools.some((entry) => entry.name === name), name).toBe(false);
     }
     const pipeline = tools.find((tool) => tool.name === "read_pipeline") as { inputSchema?: { properties?: { calls?: { items?: { properties?: { transform?: { properties?: { where?: { items?: { properties?: { value?: unknown } } } } } } } } } } } | undefined;
     expect(pipeline?.inputSchema?.properties?.calls?.items?.properties?.transform?.properties?.where?.items?.properties?.value).toEqual({
@@ -68,10 +67,22 @@ describe("ChatGPT full generic MCP profile", () => {
     expect(tools.some((tool) => String(tool.name) === "private_echo" || String(tool.name).startsWith("project_fixture_"))).toBe(false);
   });
 
-  it("keeps unknown/project-owned global names out while app-only bridges remain callable by the app", async () => {
-    for (const name of ["private_echo", "project_fixture_secret_tool"]) {
+  it("rejects hidden ChatGPT-profile tools and unknown names at call time while full profile retains app-only bridges", async () => {
+    for (const name of [...CHATGPT_APP_ONLY_TOOL_NAMES, "private_echo", "project_fixture_secret_tool"]) {
       const result = await dispatch({ id: 2, method: "tools/call", params: { name, arguments: {} } }, "exec", "test", context);
       expect(result.error, name).toMatchObject({ code: -32602 });
+    }
+    for (const name of CHATGPT_APP_ONLY_TOOL_NAMES) {
+      expect(toolAllowedForProfile(name, "chatgpt")).toBe(false);
+      expect(toolAllowedForProfile(name, "full")).toBe(true);
+    }
+    expect(toolAllowedForProfile("sys_stats", "chatgpt")).toBe(true);
+    expect(toolAllowedForProfile("sys_stats", "unknown" as never)).toBe(false);
+
+    const fullList = await dispatch({ id: 4, method: "tools/list" }, "exec", "test", { ...context, toolProfile: "full" });
+    const fullTools = (fullList.result as { tools: Array<{ name: string; _meta?: { ui?: { visibility?: string[] } } }> }).tools;
+    for (const name of CHATGPT_APP_ONLY_TOOL_NAMES) {
+      expect(fullTools.find((entry) => entry.name === name)?._meta?.ui?.visibility, name).toEqual(["app"]);
     }
   });
 });

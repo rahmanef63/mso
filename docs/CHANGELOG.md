@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-09
 
+**Fixed**
+
+- `audit` close the December shell-execution paths and performance ceilings (#473)
+
 **CI**
 
 - `security` scan the PR head instead of the synthetic merge ref

@@ -1,5 +1,5 @@
 // One runtime process owns this in-memory store; active checkpoints avoid rewriting recipes.
-import { promises as fs } from "node:fs";
+import { promises as fs, mkdtempSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -10,9 +10,19 @@ let cache: WorkflowStoreState | null = null, cachePath = "", baseSnapshot = "";
 let needsMigration = false;
 const loadInFlight = new Map<string, Promise<WorkflowStoreState>>();
 let writeChain: Promise<unknown> = Promise.resolve();
+let testStoreDir: string | undefined;
+
+// Tests share the host temp root, so a predictable file name there is both a
+// cross-run collision and an insecure-temp-file sink. A private 0700 directory
+// created with mkdtemp keeps every vitest store (and its sidecar) unguessable.
+function vitestStorePath(): string {
+  if (!testStoreDir) testStoreDir = mkdtempSync(path.join(os.tmpdir(), "mso-skill-memory-test-"));
+  return path.join(testStoreDir, "skill-memory.json");
+}
+
 export function workflowStorePath(): string {
   const env = process.env.OS_SKILL_MEMORY_STORE?.trim();
-  if (process.env.VITEST && !env) return path.join(os.tmpdir(), `mso-skill-memory-test-${process.pid}.json`);
+  if (process.env.VITEST && !env) return vitestStorePath();
   return (env || path.join(os.homedir(), ".mso", "skill-memory.json")).replace(/^~(?=$|\/)/, os.homedir());
 }
 function legacySnapshot(raw: string) { return "legacy:" + createHash("sha256").update(raw).digest("hex"); }

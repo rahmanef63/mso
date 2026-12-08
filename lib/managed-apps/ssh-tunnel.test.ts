@@ -77,6 +77,34 @@ describe("ssh-tunnel store and fixed-argv builder", () => {
     expect(argv).toContain("-N");
     expect(argv).toContain("BatchMode=yes");
     expect(argv).toContain("127.0.0.1:15678:127.0.0.1:5678");
+    expect(argv.at(-2)).toBe("--");
     expect(argv.at(-1)).toBe("rahman@10.0.0.5");
+  });
+
+  it("rejects SSH usernames starting with a dash or non-alphanumeric character", async () => {
+    for (const badUser of ["-oProxyCommand=evil", "-root", ".hidden", "_svc"]) {
+      await expect(saveSshTunnel({
+        id: "bad-user",
+        appId: "n8n",
+        title: "Bad User",
+        sshUser: badUser,
+        sshHost: "192.168.1.50",
+        remotePort: 5678,
+        localPort: 15680,
+      })).rejects.toThrow(/Invalid SSH user or host/);
+
+      expect(() => buildSshTunnelArgv({
+        id: "bad-user",
+        appId: "n8n",
+        title: "Bad User",
+        sshUser: badUser,
+        sshHost: "10.0.0.5",
+        sshPort: 22,
+        remotePort: 5678,
+        localPort: 15680,
+        createdAt: "",
+        updatedAt: "",
+      })).toThrow(/Invalid SSH user or host/);
+    }
   });
 });

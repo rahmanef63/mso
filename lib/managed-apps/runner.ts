@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { childEnv } from "@/lib/host/child-env";
 
 const MAX_OUTPUT = 128 * 1024;
 /** Screenshots and other binary captures; larger than the text cap on purpose. */
@@ -27,10 +28,22 @@ export interface ProgramResult {
   stderr: string;
 }
 
+function programEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+  // Build from the scrubbed allowlist env (`childEnv()`) so third-party CLIs
+  // (hermes, openclaw, docker, ssh, systemctl) never inherit OS_SESSION_SECRET
+  // or provider API keys. Preserve the caller's exact PATH without prepending
+  // user-writable bin dirs so systemctl/docker/which cannot be shadowed and
+  // PATH-narrowing in tests stays intact.
+  const base = childEnv();
+  if (process.env.PATH !== undefined) base.PATH = process.env.PATH;
+  else delete base.PATH;
+  return (extra ? { ...base, ...extra } : base) as NodeJS.ProcessEnv;
+}
+
 /**
- * @param env extra variables merged over this process's environment. Used to hand
+ * @param env extra variables merged over the scrubbed child environment. Used to hand
  *   a child the user-bus address a systemd system unit never inherits
- *   (see `user-bus.ts`); `undefined` leaves the environment untouched.
+ *   (see `user-bus.ts`).
  */
 export function runProgram(
   command: string,
@@ -47,12 +60,7 @@ export function runProgram(
         maxBuffer: MAX_OUTPUT,
         windowsHide: true,
         shell: false,
-        // Merge, never replace: the child still needs PATH, HOME and the locale.
-        // NOT widened globally: `runProgram` also spawns systemctl/docker, and
-        // silently adding a user-writable dir to every child's PATH would both
-        // create a shadowing hazard and defeat the PATH-narrowing that
-        // update.test.ts relies on to keep tests off the real CLIs.
-        ...(env ? { env: { ...process.env, ...env } } : {}),
+        env: programEnv(env),
       },
       (error, stdout, stderr) => {
         const code = typeof error?.code === "number" ? error.code : error ? 1 : 0;
@@ -86,7 +94,7 @@ export function runProgramBytes(
     execFile(
       command,
       [...args],
-      { timeout, maxBuffer: maxBytes, windowsHide: true, shell: false, encoding: "buffer" },
+      { timeout, maxBuffer: maxBytes, windowsHide: true, shell: false, encoding: "buffer", env: programEnv() },
       (error, stdout, stderr) => {
         const code = typeof error?.code === "number" ? error.code : error ? 1 : 0;
         resolve({

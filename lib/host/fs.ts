@@ -14,10 +14,12 @@ import {
   assertNoCredentialDescendants,
   assertNoSensitiveDescendants,
   assertNotRoot,
+  homeDir,
   readRootList,
   resolveReadable,
   safeMkdirPath,
   safeWritePath,
+  writeRootList,
 } from "./paths";
 
 export { listDir, searchFs } from "./fs-enumeration";
@@ -58,30 +60,53 @@ export async function makeDir(requested: string): Promise<void> {
   await dir.handle.close();
 }
 
+async function resolveWritableEntry(requested: string): Promise<string> {
+  const h = homeDir();
+  const absolute = !requested || requested === "~" || requested === "/"
+    ? h
+    : requested.startsWith("~/") ? path.join(h, requested.slice(2)) : path.resolve(requested);
+  const normalized = path.resolve(absolute);
+  if (writeRootList().some((root) => path.resolve(root) === normalized)) {
+    throw new HostError("Refusing to modify a root directory");
+  }
+  await assertNotRoot(normalized);
+  const entry = await safeWritePath(requested, false);
+  await assertNotRoot(entry);
+  return entry;
+}
+
 export async function remove(requested: string): Promise<void> {
-  const p = await safeWritePath(requested, true);
-  await assertNotRoot(p);
-  await assertNoCredentialDescendants(p);
+  const p = await resolveWritableEntry(requested);
   const parent = await pinDirectory(path.dirname(p), true);
-  try { await removePinned(await parent.child(path.basename(p))); }
-  finally { await parent.handle.close(); }
+  try {
+    const target = await parent.child(path.basename(p));
+    const stat = await fs.lstat(target);
+    if (!stat.isDirectory()) { await fs.unlink(target); return; }
+    await assertNoCredentialDescendants(p);
+    await removePinned(target);
+  } finally { await parent.handle.close(); }
 }
 
 export async function move(from: string, to: string): Promise<void> {
-  const src = await safeWritePath(from, true);
-  await assertNotRoot(src);
-  assertNoSensitiveDescendants(src); // fixed sensitive locations under a parent
-  assertNoAppSecretDescendants(src); // the cockpit's own .env* under a parent
-  await assertNoCredentialDescendants(src); // loose id_* / *.pem anywhere below
+  const src = await resolveWritableEntry(from);
   const dest = await safeWritePath(to, false);
+  await assertNotRoot(dest);
   const sourceParent = await pinDirectory(path.dirname(src), true);
   let destParent;
   try {
+    const source = await sourceParent.child(path.basename(src));
+    const stat = await fs.lstat(source);
+    if (!stat.isSymbolicLink()) {
+      assertNoSensitiveDescendants(src); // fixed sensitive locations under a parent
+      assertNoAppSecretDescendants(src); // the cockpit's own .env* under a parent
+      await assertNoCredentialDescendants(src); // loose id_* / *.pem anywhere below
+    }
     destParent = await pinDirectory(path.dirname(dest), true);
-    const source = await sourceParent.child(path.basename(src)), target = await destParent.child(path.basename(dest));
+    const target = await destParent.child(path.basename(dest));
     try { await fs.rename(source, target); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+      if (stat.isSymbolicLink() && !(await fs.lstat(source)).isSymbolicLink()) throw new HostError("Entry changed during move");
       await copyPinned(source, target);
       await removePinned(await sourceParent.child(path.basename(src)));
     }

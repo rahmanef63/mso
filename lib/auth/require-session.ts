@@ -1,11 +1,33 @@
 import { deviceSessionValid } from "./live-session";
-import { configuredSessionCookieScope } from "./session-cookie";
-import { verifySession, type SessionPayload } from "./session";
+import { isActiveEphemeralViewerSession } from "./ephemeral-viewer";
+import {
+  configuredSessionCookieScope,
+  HOST_SESSION_COOKIE,
+  LEGACY_SESSION_COOKIE,
+  SESSION_COOKIE_NAMES,
+} from "./session-cookie";
+import {
+  isEphemeralViewerDeviceId,
+  MAX_EPHEMERAL_VIEWER_TTL_MS,
+  verifySession,
+  type SessionPayload,
+} from "./session";
 import { currentSessionPolicy, getApprovedDevice, type ApprovedDevice } from "./device-store";
 import { roleAtLeast, type DeviceRole } from "./roles";
 import { IS_DEMO } from "@/lib/demo";
 
-export const SESSION_COOKIE = "session";
+export const SESSION_COOKIE = HOST_SESSION_COOKIE;
+export { HOST_SESSION_COOKIE, LEGACY_SESSION_COOKIE, SESSION_COOKIE_NAMES };
+
+export function readSessionCookiesFromStore(
+  store: { getAll(name: string): Iterable<{ value: string }> },
+): { value: string }[] {
+  const out: { value: string }[] = [];
+  for (const name of SESSION_COOKIE_NAMES) {
+    for (const cookie of store.getAll(name)) out.push(cookie);
+  }
+  return out;
+}
 
 function secret(): string {
   return process.env.OS_SESSION_SECRET ?? "";
@@ -59,6 +81,23 @@ export async function getSessionContext(
   for (const { value } of candidates) {
     const session = verifySession(value, secret());
     if (!session?.device_id || session.cookie_scope !== policy.scope || session.cookie_epoch !== policy.epoch) continue;
+    if (session.ephemeral_viewer === true) {
+      const ttl = session.expires_at - session.issued_at;
+      if (
+        !isEphemeralViewerDeviceId(session.device_id) ||
+        ttl <= 0 ||
+        ttl > MAX_EPHEMERAL_VIEWER_TTL_MS ||
+        !isActiveEphemeralViewerSession(session.device_id)
+      ) {
+        continue;
+      }
+      const syntheticDevice: ApprovedDevice = {
+        label: "Screen Capture",
+        approvedAt: session.issued_at,
+        role: "viewer",
+      };
+      return { session, device: syntheticDevice, role: "viewer" };
+    }
     const device = await getApprovedDevice(session.device_id);
     if (!deviceSessionValid(session, device)) continue;
     return { session, device, role: device.role };

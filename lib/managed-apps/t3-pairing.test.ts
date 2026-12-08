@@ -1,3 +1,6 @@
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -60,5 +63,26 @@ describe("createT3PairingClientUrl", () => {
     await expect(createT3PairingClientUrl(ORIGIN, {
       run: async () => JSON.stringify({ pairUrl: "https://evil.example.com/pair#token=t3_pair_token_abcdef12" }),
     })).resolves.toBeNull();
+  });
+
+  it("scrubs OS_SESSION_SECRET and API keys when spawning the real T3 binary", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "mso-t3-env-"));
+    const fakeBin = path.join(dir, "t3");
+    const envDump = path.join(dir, "env.txt");
+    await fs.writeFile(
+      fakeBin,
+      `#!/bin/sh\nprintf 'S=%s|A=%s\\n' "$OS_SESSION_SECRET" "$ANTHROPIC_API_KEY" > ${JSON.stringify(envDump)}\nprintf '{"pairUrl":"${ORIGIN}/pair#token=t3_pair_token_abcdef12"}\\n'\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv("OS_SESSION_SECRET", "super-secret-session-value-1234567890");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-secret-value");
+    try {
+      const url = await createT3PairingClientUrl(ORIGIN, { binary: fakeBin, baseDir: dir });
+      expect(url).toBe(`${ORIGIN}/pair#token=t3_pair_token_abcdef12`);
+      expect((await fs.readFile(envDump, "utf8")).trim()).toBe("S=|A=");
+    } finally {
+      vi.unstubAllEnvs();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });

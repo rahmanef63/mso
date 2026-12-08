@@ -20,7 +20,7 @@ function cookieHeader() {
     if (line.startsWith("#HttpOnly_")) line = line.slice("#HttpOnly_".length);
     else if (!line || line.startsWith("#")) continue;
     const cols = line.split("\t");
-    if (cols.length >= 7 && cols[5] === "session") pairs.push(`session=${cols[6] ?? ""}`);
+    if (cols.length >= 7 && (cols[5] === "__Host-session" || cols[5] === "session")) pairs.push(`${cols[5]}=${cols[6] ?? ""}`);
   }
   return pairs.join("; ");
 }

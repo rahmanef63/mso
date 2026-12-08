@@ -2,8 +2,8 @@
 
 export async function registerServerBootstrap(): Promise<void> {
   const { cookies } = await import("next/headers");
-  const { registerSessionCookieReader, SESSION_COOKIE } = await import("../auth/require-session");
-  registerSessionCookieReader(async () => (await cookies()).getAll(SESSION_COOKIE));
+  const { registerSessionCookieReader, readSessionCookiesFromStore } = await import("../auth/require-session");
+  registerSessionCookieReader(async () => readSessionCookiesFromStore(await cookies()));
 
   await Promise.all([
     import("../agent/session-files")

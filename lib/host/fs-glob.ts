@@ -1,11 +1,15 @@
 import { promises as fs } from "node:fs";
 import type { Dirent } from "node:fs";
 import path from "node:path";
+import { descriptorPath, openReadableHandle, pinDirectory, type PinnedDirectory } from "./fs-descriptors";
 import { HostError } from "./host-error";
+import { credentialRoots } from "./path-credentials";
 import { isCredentialPath, resolveReadable } from "./paths";
 
 const DEFAULT_MAX_RESULTS = 200;
 const HARD_CAP_MAX_RESULTS = 1000;
+const MAX_GLOB_PATTERN_LENGTH = 512;
+const MAX_GLOB_WILDCARDS = 16;
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "coverage"]);
 
 export interface GlobResult {
@@ -37,11 +41,21 @@ export interface GlobInput {
  * - Escaped backslash literals
  */
 export function globToRegExp(pattern: string): RegExp {
-  const p = pattern.replace(/\\/g, "/").replace(/^\.\//, "");
-  let s = "^", i = 0;
+  if (pattern.length > MAX_GLOB_PATTERN_LENGTH) {
+    throw new HostError("Glob pattern too long");
+  }
+  const p = pattern
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "")
+    .replace(/\*{3,}/g, "**")
+    .replace(/(?:\*\*\/)+/g, "**/");
+  let s = "^", i = 0, wildcards = 0;
   while (i < p.length) {
     const c = p[i];
     if (c === "*") {
+      if (++wildcards > MAX_GLOB_WILDCARDS) {
+        throw new HostError("Glob pattern too complex");
+      }
       if (p[i + 1] === "*") {
         i += 2;
         if (p[i] === "/") { s += "(?:.*\\/)?"; i++; }
@@ -61,35 +75,92 @@ export function globToRegExp(pattern: string): RegExp {
   return new RegExp(s + "$");
 }
 
-export async function walkFiles(root: string, onFile: (filePath: string) => Promise<boolean>): Promise<void> {
-  async function walk(dir: string): Promise<boolean> {
+async function isReadableRegularFile(openTarget: string): Promise<boolean> {
+  let handle;
+  try {
+    handle = await openReadableHandle(openTarget, false);
+    return (await handle.stat()).isFile();
+  } catch {
+    return false;
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+}
+
+export async function walkFiles(
+  root: string,
+  onFile: (filePath: string, openTarget: string) => Promise<boolean>,
+): Promise<void> {
+  const credRoots = credentialRoots();
+
+  async function walk(held: PinnedDirectory, realDir: string): Promise<boolean> {
     let entries: Dirent[];
     try {
-      entries = await fs.readdir(dir, { withFileTypes: true });
+      entries = await fs.readdir(`/proc/self/fd/${held.handle.fd}`, { withFileTypes: true });
     } catch {
       return true;
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      const child = path.join(dir, entry.name);
-      if (isCredentialPath(child)) continue;
+      if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
+      const childReal = path.join(realDir, entry.name);
+      if (isCredentialPath(childReal, credRoots)) continue;
+      let pinnedChild: string;
+      try {
+        pinnedChild = await held.child(entry.name);
+      } catch {
+        continue;
+      }
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !(await walk(child))) return false;
+        let childHeld: PinnedDirectory | null = null;
+        try {
+          childHeld = await pinDirectory(pinnedChild, false);
+        } catch {
+          continue;
+        }
+        try {
+          const childDir = await descriptorPath(childHeld.handle, false);
+          if (!(await walk(childHeld, childDir))) return false;
+        } finally {
+          await childHeld.handle.close().catch(() => undefined);
+        }
       } else if (entry.isFile()) {
-        if (!(await onFile(child))) return false;
+        if (!(await onFile(childReal, pinnedChild))) return false;
       } else if (entry.isSymbolicLink()) {
-        const stat = await fs.stat(child).catch(() => null);
-        if (stat?.isFile()) {
-          const readable = await resolveReadable(child).catch(() => null);
-          if (readable && !isCredentialPath(readable) && !(await onFile(child))) return false;
+        const readable = await resolveReadable(childReal).catch(() => null);
+        if (!readable || isCredentialPath(readable, credRoots)) continue;
+        if (await isReadableRegularFile(readable)) {
+          if (!(await onFile(childReal, readable))) return false;
         }
       }
     }
     return true;
   }
-  const stat = await fs.stat(root);
-  if (stat.isFile()) await onFile(root);
-  else if (stat.isDirectory()) await walk(root);
+
+  let rootDir: PinnedDirectory | null = null;
+  try {
+    rootDir = await pinDirectory(root, false);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOTDIR" && code !== "ELOOP") throw error;
+  }
+
+  if (rootDir) {
+    try {
+      const realRoot = await descriptorPath(rootDir.handle, false);
+      await walk(rootDir, realRoot);
+    } finally {
+      await rootDir.handle.close().catch(() => undefined);
+    }
+    return;
+  }
+
+  const handle = await openReadableHandle(root, false);
+  try {
+    if ((await handle.stat()).isFile()) await onFile(root, root);
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
 }
 
 export async function globFs(input: GlobInput): Promise<GlobResult> {
@@ -109,9 +180,10 @@ export async function globFs(input: GlobInput): Promise<GlobResult> {
   let truncated = false;
   let reason: string | undefined;
 
-  await walkFiles(resolvedRoot, async (filePath) => {
+  await walkFiles(resolvedRoot, async (filePath, openTarget) => {
     const relPath = path.relative(resolvedRoot, filePath).replace(/\\/g, "/");
     if (regex.test(relPath)) {
+      if (!(await isReadableRegularFile(openTarget))) return true;
       paths.push(filePath);
       if (paths.length >= maxResults) {
         truncated = true;

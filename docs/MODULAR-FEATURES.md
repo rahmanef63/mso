@@ -13,7 +13,7 @@ feature** under owner-private `~/.mso/features/<id>/` (override via `MSO_FEATURE
 
 ```text
 <package>/
-  manifest.json   # schemaVersion: 1, id, version, title, minRole, entry, integrity
+  manifest.json   # schemaVersion: 1, id, version, title, minRole, entry, integrity, files
   dist/
     index.html    # entry file + any local JS/CSS/media assets
 ```
@@ -26,7 +26,7 @@ bun run feature:pack init ~/my-features/ops-board ops-board "Ops Board"
 
 # 2. Edit dist/index.html (or build your bundle into dist/) and bump manifest.json version
 
-# 3. Validate, compute SHA-256 entry integrity, and atomically swap into ~/.mso/features/ops-board
+# 3. Validate, compute full-package SHA-256 file hashes, and atomically swap into ~/.mso/features/ops-board
 bun run feature:pack deploy ~/my-features/ops-board
 
 # 4. Inspect or uninstall
@@ -39,9 +39,14 @@ assets from `GET /api/v1/features/<id>/asset/<...path>` with:
 
 - Live device-role authorization (`roleAtLeast(role, manifest.minRole)` on both listing and asset reads).
 - Canonical `realpath` containment inside `dist/` (symlinks escaping the package are refused).
-- SHA-256 integrity verification on the entry file (`manifest.integrity`).
-- Same-origin sandboxed iframe framing (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`,
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store, private`).
+- Full-package SHA-256 integrity verification across all packaged files under `dist/` (`manifest.integrity`
+  for the entry plus per-file hashes in `manifest.files`, verified on every served asset so any tampered
+  JS/CSS/HTML/media file fails closed).
+- Opaque-origin sandboxed iframe framing: responses send `Content-Security-Policy` with
+  `sandbox allow-scripts` and `frame-ancestors 'self'` alongside `X-Frame-Options: SAMEORIGIN`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store, private`,
+  paired with `<iframe sandbox="allow-scripts">` (never `allow-same-origin`) so framed feature scripts
+  run in an opaque unique origin and cannot access cockpit cookies or invoke `/api/v1/*`.
 
 Reloading the feature window (or refocusing the shell) loads the updated version immediately
 without rebuilding the Svelte 5 / Rust core or restarting `mso.service`.

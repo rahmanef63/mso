@@ -1,8 +1,17 @@
-// Cockpit sessions are always host-only. The legacy Domain is retained only
-// for logout cleanup; policy scope changes invalidate previously widened tokens.
+// Cockpit sessions are always host-only. Over Secure/HTTPS contexts the cookie
+// uses the `__Host-` prefix so sibling subdomains or plain HTTP origins cannot
+// overwrite it. Plain HTTP loopback dev/e2e falls back to `session` because
+// browsers reject `__Host-` cookies without `Secure`.
+// The legacy Domain is retained only for logout cleanup; policy scope changes
+// invalidate previously widened tokens.
+
+export const HOST_SESSION_COOKIE = "__Host-session";
+export const LEGACY_SESSION_COOKIE = "session";
+export const SESSION_COOKIE_NAMES = [HOST_SESSION_COOKIE, LEGACY_SESSION_COOKIE] as const;
 
 /** One DNS label: 1-63 chars, alphanumeric, inner hyphens allowed. */
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 // A malformed value must fail closed to host-only rather than reach the header:
 // junk in Domain either forges extra attributes (`; Path=/` smuggled in) or, far
@@ -29,7 +38,12 @@ function requestHostname(req: Request): string {
   // the spoofer's own cookie host-only or unusable; it cannot widen the domain
   // beyond the validated env value.
   const raw = req.headers.get("host") ?? req.headers.get("x-forwarded-host") ?? "";
-  return raw.split(",")[0].trim().split(":")[0].replace(/\.$/, "").toLowerCase();
+  const first = raw.split(",")[0].trim().toLowerCase();
+  if (first.startsWith("[")) {
+    const end = first.indexOf("]");
+    return end > 0 ? first.slice(0, end + 1) : first;
+  }
+  return first.split(":")[0].replace(/\.$/, "");
 }
 
 /** Stable signature scope for every browser session minted under this config.
@@ -55,9 +69,40 @@ export function sessionCookieDomain(req: Request): string | undefined {
   return host && domainMatches(host, domain) ? domain : undefined;
 }
 
+/**
+ * True when the browser reached MSO over a Secure/HTTPS context.
+ * Behind TLS-terminating reverse proxies/tunnels the internal hop is plain HTTP
+ * with a non-loopback Host header; direct local dev/e2e hits loopback HTTP.
+ */
+export function isSecureRequest(req: Request): boolean {
+  let urlProto = "";
+  let urlHost = "";
+  try {
+    const parsed = new URL(req.url);
+    urlProto = parsed.protocol;
+    urlHost = parsed.hostname.toLowerCase();
+  } catch {
+    /* ignore malformed url */
+  }
+  if (urlProto === "https:") return true;
+  const forwardedProto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase();
+  if (forwardedProto === "https") return true;
+  if (forwardedProto === "http") return false;
+  const host = requestHostname(req) || urlHost;
+  if (host && LOOPBACK_HOSTS.has(host)) return false;
+  const publicOrigin = process.env.OS_PUBLIC_ORIGIN?.trim().toLowerCase() ?? "";
+  if (publicOrigin.startsWith("https://")) return true;
+  return Boolean(host && !LOOPBACK_HOSTS.has(host));
+}
+
+/** Session cookie name for this request (`__Host-session` when Secure, `session` on plain HTTP loopback). */
+export function sessionCookieName(req: Request): string {
+  return isSecureRequest(req) ? HOST_SESSION_COOKIE : LEGACY_SESSION_COOKIE;
+}
+
 export type SessionCookieAttrs = {
   httpOnly: true;
-  secure: true;
+  secure: boolean;
   sameSite: "strict";
   path: "/";
   maxAge: number;
@@ -69,7 +114,7 @@ export function sessionCookieAttrs(req: Request, maxAge: number): SessionCookieA
   const domain = maxAge === 0 ? sessionCookieDomain(req) : undefined;
   return {
     httpOnly: true,
-    secure: true,
+    secure: isSecureRequest(req),
     sameSite: "strict",
     path: "/",
     maxAge,
@@ -78,13 +123,28 @@ export function sessionCookieAttrs(req: Request, maxAge: number): SessionCookieA
 }
 
 /**
- * A second, host-only clear for logout. A host-only cookie and a Domain cookie
+ * A host-only clear header for logout. A host-only cookie and a Domain cookie
  * of the same name are DISTINCT jar entries (RFC 6265 §5.3 keys on name +
  * domain + host-only-flag + path), so clearing with Domain misses every session
  * issued before the domain was configured. Handed back as a raw header because
- * Next's ResponseCookies is keyed by name alone: a second `.set()` replaces the
+ * ResponseCookies is keyed by name alone: a second `.set()` replaces the
  * first instead of emitting a second Set-Cookie.
  */
-export function hostOnlyClearHeader(name: string): string {
-  return `${name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+export function hostOnlyClearHeader(name: string, secure = true): string {
+  const mustBeSecure = name.startsWith("__Host-") || secure;
+  return `${name}=; Path=/; Max-Age=0; HttpOnly${mustBeSecure ? "; Secure" : ""}; SameSite=Strict`;
+}
+
+/** Clear headers for logout: always clears `__Host-session`, host-only `session`, and any legacy Domain `session`. */
+export function sessionClearHeaders(req: Request): string[] {
+  const secure = isSecureRequest(req);
+  const headers = [
+    hostOnlyClearHeader(HOST_SESSION_COOKIE, true),
+    hostOnlyClearHeader(LEGACY_SESSION_COOKIE, secure),
+  ];
+  const domain = sessionCookieDomain(req);
+  if (domain) {
+    headers.push(`${LEGACY_SESSION_COOKIE}=; Path=/; Max-Age=0; Domain=${domain}; HttpOnly; Secure; SameSite=Strict`);
+  }
+  return headers;
 }

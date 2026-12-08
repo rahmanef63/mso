@@ -68,8 +68,27 @@ describe("managed-app session route authorization", () => {
     expect(viewer.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("denies any app when no split origin is configured", async () => {
+  it("denies Operator sessions for terminal-capable apps (t3, hermes, orca, openclaw) without leaking tickets", async () => {
     session("operator");
+    for (const appId of ["t3", "hermes", "orca", "openclaw"]) {
+      const res = await get(appId);
+      expect(res.status, appId).toBe(401);
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      const body = await res.text();
+      expect(body).not.toContain("ticket");
+      expect(body).not.toContain("pairing");
+    }
+    // Non-terminal managed apps remain accessible to operators.
+    for (const appId of ["9router", "n8n"]) {
+      const res = await get(appId);
+      expect(res.status, appId).toBe(200);
+      const body = await res.json();
+      expect(Object.keys(body).sort()).toEqual(["origin", "ticket"]);
+    }
+  });
+
+  it("denies any app when no split origin is configured", async () => {
+    session("owner");
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE", "");
     const fresh = await import("./route");
@@ -80,7 +99,7 @@ describe("managed-app session route authorization", () => {
   });
 
   it("returns 503 with no-store and no pairing or ticket when readiness is unavailable", async () => {
-    session("operator");
+    session("owner");
     orca.fake = { available: false, reason: "runtime_identity_missing" } as never;
     const res = await get();
     expect(res.status).toBe(503);
@@ -93,7 +112,7 @@ describe("managed-app session route authorization", () => {
   });
 
   it("enforces a real missing identity through the route (not a mocked success)", async () => {
-    session("operator");
+    session("owner");
     orca.mode = "real";
     const root = await mkdtemp(path.join(os.tmpdir(), "mso-orca-session-"));
     try {
@@ -118,7 +137,7 @@ describe("managed-app session route authorization", () => {
   });
 
   it("returns 200 no-store with only intended fields for an authorized Orca session", async () => {
-    session("operator");
+    session("owner");
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
@@ -129,8 +148,8 @@ describe("managed-app session route authorization", () => {
     expect(typeof body.ticket).toBe("string");
   });
 
-  it("still serves a non-Orca app with origin and ticket only", async () => {
-    session("operator");
+  it("still serves a non-Orca owner app with origin and ticket only", async () => {
+    session("owner");
     const res = await get("hermes");
     expect(res.status).toBe(200);
     const body = await res.json();

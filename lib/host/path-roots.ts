@@ -32,6 +32,6 @@ export function writeRootList(): string[] {
 
 export function isUnderRoot(target: string, root: string): boolean {
   const rel = path.relative(root, target);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel));
 }
 

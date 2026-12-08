@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_ENABLED, DEFAULT_WIDGET_STATE, WIDGET_META, WIDGET_STORAGE_KEY,
-  normalizeWidgetState, readWidgetState, setWidgetSize, setWidgetsOn, sizeOf,
-  toggleWidget, writeWidgetState, type WidgetId,
+  moveWidget, normalizeWidgetState, readWidgetState, setWidgetSize, setWidgetsOn, sizeOf,
+  toggleWidget, writeWidgetState, type WidgetId, type WidgetState,
 } from "../src/lib/shell/widget-registry.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -85,6 +85,53 @@ test("toggle, size and on/off are pure and reversible", () => {
 
   assert.equal(setWidgetsOn(base, false).on, false);
   assert.equal(base.on, true);
+});
+
+const reorderBase: WidgetState = {
+  on: true,
+  enabled: ["cpu", "mem", "disk", "net"],
+  sizes: { cpu: "l", net: "s" },
+};
+
+test("moveWidget moves a widget to the first and last slot", () => {
+  assert.deepEqual(moveWidget(reorderBase, "cpu", 3).enabled, ["mem", "disk", "net", "cpu"]);
+  assert.deepEqual(moveWidget(reorderBase, "net", 0).enabled, ["net", "cpu", "mem", "disk"]);
+});
+
+test("moveWidget moves a middle widget by the requested number of slots", () => {
+  // Target indices are positions in the original array, which is what a hovered card gives.
+  assert.deepEqual(moveWidget(reorderBase, "mem", 2).enabled, ["cpu", "disk", "mem", "net"]);
+  assert.deepEqual(moveWidget(reorderBase, "disk", 1).enabled, ["cpu", "disk", "mem", "net"]);
+});
+
+test("moveWidget clamps targets outside the enabled range", () => {
+  assert.deepEqual(moveWidget(reorderBase, "cpu", 99).enabled, ["mem", "disk", "net", "cpu"]);
+  assert.deepEqual(moveWidget(reorderBase, "net", -99).enabled, ["net", "cpu", "mem", "disk"]);
+  assert.deepEqual(moveWidget(reorderBase, "mem", -1).enabled, ["mem", "cpu", "disk", "net"]);
+  assert.deepEqual(moveWidget(reorderBase, "net", 99).enabled, ["cpu", "mem", "disk", "net"]);
+});
+
+test("moveWidget returns the same state for an unknown id or a no-op move", () => {
+  assert.equal(moveWidget(reorderBase, "not-a-widget" as unknown as WidgetId, 1), reorderBase);
+  assert.equal(moveWidget(reorderBase, "mem", 1), reorderBase, "same index is a no-op");
+  assert.equal(moveWidget(reorderBase, "cpu", -4), reorderBase, "a clamp to the same slot is a no-op");
+});
+
+test("moveWidget never mutates the input state or its nested values", () => {
+  const snapshot = structuredClone(reorderBase);
+  const moved = moveWidget(reorderBase, "mem", 3);
+  assert.deepEqual(reorderBase, snapshot);
+  assert.notEqual(moved, reorderBase, "an actual move returns a new state object");
+  assert.deepEqual(moved.sizes, reorderBase.sizes, "size preferences survive a reorder");
+  assert.equal(moved.on, reorderBase.on);
+});
+
+test("a reordered layout round-trips through storage in the new order", () => {
+  const storage = memoryStorage();
+  const moved = moveWidget(DEFAULT_WIDGET_STATE, "cpu", 2);
+  assert.deepEqual(moved.enabled, ["mem", "disk", "cpu"]);
+  assert.equal(writeWidgetState(moved, storage), true);
+  assert.deepEqual(readWidgetState(storage).enabled, ["mem", "disk", "cpu"]);
 });
 
 test("corrupt JSON and blocked storage fall back to the default desktop", () => {

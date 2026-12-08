@@ -8,7 +8,7 @@
     type ChromeProfile,
   } from "./chrome-profile.ts";
   import { applyAppearanceToDom } from "./shell-prefs-store.ts";
-  import { readStats } from "../host-api.ts";
+  import { sharedSysStatsStore } from "../sys-stats-store.ts";
 
   type ThemeChoice = "system" | "light" | "dark";
   type Tone = "info" | "ok" | "warn";
@@ -165,9 +165,13 @@
   function refreshHost() {
     if (refreshBusy) return;
     refreshBusy = true;
-    const ctrl = new AbortController();
-    readStats(ctrl.signal)
+    sharedSysStatsStore
+      .refresh(true)
       .then((stats) => {
+        if (!stats) {
+          notify("Host status unavailable", "The host did not answer the stats request.", "warn");
+          return;
+        }
         const pct = Math.round(stats.cpu.pct);
         notify(
           "Host status refreshed",

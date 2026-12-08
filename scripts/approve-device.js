@@ -10,7 +10,19 @@ const os = require("os");
 const path = require("path");
 const { randomUUID } = require("crypto");
 const { spawnSync } = require("child_process");
-const { approvedExitCode, DEVICE_ROLES, normalizeApproved, parseApprovalArgs, roleOf, setRoleResult } = require("./lib/device-role-cli");
+const {
+  approvedExitCode,
+  DEVICE_ROLES,
+  formatSafeId,
+  normalizeApproved,
+  parseApprovalArgs,
+  posixSingleQuote,
+  roleOf,
+  sanitizeDisplayLabel,
+  SECRET_HASH_RE,
+  setRoleResult,
+  stripControlChars,
+} = require("./lib/device-role-cli");
 
 const STORE =
   expandOwnerStorePath(process.env.OS_DEVICE_STORE || path.join(os.homedir(), ".mso", "auth-devices.json"));
@@ -51,10 +63,12 @@ function withMutation(fn) {
 const ts = (t) => (t ? new Date(t).toISOString() : "—");
 
 // Two ways to act on a device: copy the bare id (compose your own command), or
-// copy the whole line below it and paste it. JSON.stringify does the quoting, so
-// a label containing a quote or a space still pastes as ONE argument.
-const approveCmd = (id, label) => `    mso device approve ${id} ${JSON.stringify(label || "my device")} --role viewer`;
-const revokeCmd = (id) => `    mso device revoke ${id}`;
+// copy the whole line below it and paste it. POSIX single-quoting prevents shell
+// command substitution ($(...) / backticks) even if a stale store holds an unsafe label.
+const safeId = (id) => formatSafeId(id, DEVICE_ID_RE);
+const approveCmd = (id, label) =>
+  `    mso device approve ${safeId(id)} ${posixSingleQuote(sanitizeDisplayLabel(label, "my device"))} --role viewer`;
+const revokeCmd = (id) => `    mso device revoke ${safeId(id)}`;
 
 // A live VNC WebSocket has already passed its session check, so changing the
 // allowlist alone cannot evict it. The local CLI applies the same kill switch as
@@ -75,14 +89,14 @@ function terminateCamoufoxSessions() {
 const listApproved = (ap) => {
   if (!ap.length) return void console.log("  (none)");
   for (const [id, d] of ap) {
-    console.log(`  ${id}  "${d.label}"  role=${roleOf(d)} approved=${ts(d.approvedAt)} lastSeen=${ts(d.lastSeen)}`);
+    console.log(`  ${safeId(id)}  "${sanitizeDisplayLabel(d.label, "approved device")}"  role=${roleOf(d)} approved=${ts(d.approvedAt)} lastSeen=${ts(d.lastSeen)}`);
     console.log(revokeCmd(id));
   }
 };
 const listPending = (pd) => {
   if (!pd.length) return void console.log("  (none)");
   for (const [id, d] of pd) {
-    console.log(`  ${id}  "${d.label}"  ip=${d.ip} attempts=${d.attempts} last=${ts(d.lastSeen)}`);
+    console.log(`  ${safeId(id)}  "${sanitizeDisplayLabel(d.label, "unknown device")}"  ip=${stripControlChars(d.ip || "unknown")} attempts=${d.attempts} last=${ts(d.lastSeen)}`);
     console.log(approveCmd(id, d.label));
   }
 };
@@ -181,8 +195,14 @@ const result = withMutation(() => {
   if (existing && roleOf(existing) !== role) throw new Error(`device is already approved as role=${roleOf(existing)}; use --set-role to change privileges`);
   if (existing) return { entry: existing, already: true };
   const pending = store.pending[id];
+  const rawLabel = label !== "seeded device" ? label : (pending && pending.label) || label;
   store.approved[id] = {
-    label: label !== "seeded device" ? label : (pending && pending.label) || label, approvedAt: Date.now(), role,
+    label: sanitizeDisplayLabel(rawLabel, "seeded device"),
+    approvedAt: Date.now(),
+    role,
+    ...(pending && typeof pending.secretHash === "string" && SECRET_HASH_RE.test(pending.secretHash)
+      ? { secretHash: pending.secretHash }
+      : {}),
   };
   delete store.pending[id]; write(store);
   return { entry: store.approved[id], already: false };

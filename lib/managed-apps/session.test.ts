@@ -25,7 +25,16 @@ it("exchanges a fresh ticket for a host-only cookie and rechecks revocation and 
   const cookie = exchange!.headers.getSetCookie()[0]; expect(cookie).toContain("__Host-mso-managed-app="); expect(cookie).not.toMatch(/Domain=/i); expect(cookie).toContain("Secure"); expect(cookie).toContain("HttpOnly");
   const request = new Request("https://hermes.mso.example.com/", { headers: { cookie: cookie.split(";")[0] } });
   expect(await auth.managedAppSession(request, "hermes")).not.toBeNull();
+  device.role = "operator"; expect(await auth.managedAppSession(request, "hermes")).toBeNull();
+  expect((await auth.gateManagedApp(new NextRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://hermes.mso.example.com", authorization: "Bearer " + ticket } }), "hermes"))?.status).toBe(401);
+  // Operator remains allowed on non-terminal managed apps (e.g. n8n).
+  const n8nTicket = auth.createManagedAppTicket("n8n", payload(), secret);
+  const n8nExchange = await auth.gateManagedApp(new NextRequest("https://n8n.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://n8n.mso.example.com", authorization: "Bearer " + n8nTicket } }), "n8n");
+  expect(n8nExchange?.status).toBe(204);
+  const n8nCookie = n8nExchange!.headers.getSetCookie()[0].split(";")[0];
+  expect(await auth.managedAppSession(new Request("https://n8n.mso.example.com/", { headers: { cookie: n8nCookie } }), "n8n")).not.toBeNull();
   device.role = "viewer"; expect(await auth.managedAppSession(request, "hermes")).toBeNull();
+  expect(await auth.managedAppSession(new Request("https://n8n.mso.example.com/", { headers: { cookie: n8nCookie } }), "n8n")).toBeNull();
   device.role = "owner"; device.approved = false; expect(await auth.managedAppSession(request, "hermes")).toBeNull();
 });
 it("refuses cockpit cookies, wrong-origin exchange and unauthenticated subresources", async () => {

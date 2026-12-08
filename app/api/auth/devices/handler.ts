@@ -4,6 +4,7 @@ import {
   isApproved,
   isValidDeviceId,
   listDevices,
+  publicDeviceStore,
   revokeDevice,
   setDeviceRole,
 } from "@/lib/auth/device-store";
@@ -22,7 +23,7 @@ export async function handleGetDevices(): Promise<Response> {
   if (!(await ownerContext())) {
     return NextResponse.json({ error: "Owner role required" }, { status: 403 });
   }
-  return NextResponse.json(await listDevices(), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(publicDeviceStore(await listDevices()), { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function handlePostDevices(req: NextRequest): Promise<Response> {
@@ -101,7 +102,7 @@ export async function handlePostDevices(req: NextRequest): Promise<Response> {
   }
 
   return NextResponse.json(
-    { ok: true, ...(await listDevices()) },
+    { ok: true, ...publicDeviceStore(await listDevices()) },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

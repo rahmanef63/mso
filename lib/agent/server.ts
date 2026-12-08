@@ -3,6 +3,7 @@
 import { requireSession } from "@/lib/auth/require-session";
 import type { DeviceRole } from "@/lib/auth/roles";
 import { IS_DEMO } from "@/lib/demo";
+import { isManagedAppId, managedAppMinRole } from "@/lib/managed-apps/catalog";
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const VIEWER_READ_PATHS = new Set([
@@ -55,6 +56,14 @@ export function requiredRoleForRequest(req?: Request): DeviceRole {
     // A job may be an install/update/rollback/uninstall started by Owner. Reading
     // its progress is operational; terminating it changes an Owner-authorized flow.
     if (method === "DELETE" && /\/jobs\/[a-f0-9]{24}$/.test(pathname)) return "owner";
+    // Dashboard session tickets and proxied UI/socket routes inherit the app's minRole
+    // (defaulting to owner for terminal-capable apps like t3, hermes, orca, openclaw)
+    // so an Operator cannot bypass Owner-only exec/term boundaries through an app UI.
+    const dashboardMatch = /^\/api\/v1\/managed-apps\/([^/]+)\/(?:session|proxy)(?:\/|$)/.exec(pathname);
+    if (dashboardMatch) {
+      const appId = dashboardMatch[1];
+      return isManagedAppId(appId) ? managedAppMinRole(appId) : "owner";
+    }
     return "operator";
   }
   if (pathname === "/api/v1/managed-apps") return "operator";

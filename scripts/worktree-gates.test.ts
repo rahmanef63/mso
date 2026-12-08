@@ -53,8 +53,11 @@ function fixture(script: string) {
     path.join(repo, "scripts/e2e/shell-status.mjs"),
     "import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe status fixture'); console.log('isolated shell status fixture passed');",
   );
+  writeFileSync(
+    path.join(repo, "scripts/check-bundle.mjs"),
+    "import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe bundle fixture'); if (process.env.MSO_BUNDLE_BUILD_IS_CURRENT !== '1') throw Error('missing authoritative build marker'); console.log('isolated bundle budget fixture passed');",
+  );
   for (const [file, label] of [
-    ["scripts/check-bundle.mjs", "bundle budget"],
     ["scripts/e2e/google-integrations.mjs", "native Google UI"],
     ["scripts/e2e/integrations.mjs", "credential actions"],
     ["scripts/e2e/assistant-chat-ux.mjs", "Assistant chat UX"],
@@ -71,6 +74,7 @@ function fixture(script: string) {
       scripts: {
         "svelte:check": "node -e \"const fs=require('node:fs'); if(fs.lstatSync('node_modules').isSymbolicLink()) throw Error('outside-root symlink'); if(fs.existsSync('.env.local')) throw Error('secret copied'); console.log('isolated check fixture passed');\"",
         "svelte:build": "node -e \"const fs=require('node:fs'); fs.writeFileSync('.build-verified','ok'); console.log('isolated build fixture passed');\"",
+        "bundle:check": "node scripts/check-bundle.mjs",
         "svelte:e2e": "node -e \"const fs=require('node:fs'); if(!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe E2E fixture'); console.log('isolated E2E fixture passed');\"",
       },
     }),
@@ -142,6 +146,7 @@ describe("isolated worktree release guards", () => {
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain("isolated check fixture passed");
     expect(run.stdout).toContain("isolated build fixture passed");
+    expect(run.stdout).toContain("isolated bundle budget fixture passed");
     expect(run.stdout).toContain("Playwright Chromium ready");
     expect(run.stdout).toContain("isolated E2E fixture passed");
     expect(readFileSync(path.join(repo, ".next/keep"), "utf8")).toBe(

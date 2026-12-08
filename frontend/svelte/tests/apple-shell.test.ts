@@ -28,7 +28,6 @@ const OWNED_FILES = [
   resolve(SHELL_DIR, "apple-theme.ts"),
   resolve(SHELL_DIR, "apple-utils.ts"),
   resolve(SHELL_DIR, "AppleIcons.svelte"),
-  resolve(SHELL_DIR, "AppleDeviceSwitcher.svelte"),
   resolve(import.meta.dirname, "apple-shell.test.ts"),
 ];
 
@@ -132,7 +131,7 @@ test("apple-utils formats clocks without em dashes and shades hex colors", () =>
   assert.equal(eqAppleColor("#0A84FF", "#0a84ff"), true);
 });
 
-test("static guardrails: line lengths, file lengths, zero em dashes, icons, switcher", () => {
+test("static guardrails: line lengths, file lengths, zero em dashes, icons", () => {
   const emDash = String.fromCharCode(0x2014);
   for (const file of OWNED_FILES) {
     const text = readFileSync(file, "utf8");
@@ -164,12 +163,4 @@ test("static guardrails: line lengths, file lengths, zero em dashes, icons, swit
   for (const id of requiredSymbols) {
     assert.ok(icons.includes(`id="${id}"`), `AppleIcons.svelte missing symbol #${id}`);
   }
-
-  const switcher = readFileSync(resolve(SHELL_DIR, "AppleDeviceSwitcher.svelte"), "utf8");
-  assert.ok(switcher.includes('type="button"'));
-  assert.ok(switcher.includes("aria-label="));
-  assert.ok(switcher.includes("aria-pressed="));
-  assert.ok(switcher.includes("@media (max-width: 767px)"));
-  assert.ok(switcher.includes('data-reduced-motion="true"'));
-  assert.ok(switcher.includes('data-reduce-glass="true"'));
 });

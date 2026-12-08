@@ -30,6 +30,10 @@ if ! nice -n 15 ionice -c2 -n7 bun run svelte:build 2>&1 | tee -a "$MSO_VERIFY_B
   echo "verification failed during isolated Svelte build" >&2
   exit 40
 fi
+if ! MSO_BUNDLE_BUILD_IS_CURRENT=1 bun run bundle:check 2>&1 | tee -a "$MSO_VERIFY_BUILD_LOG"; then
+  echo "verification failed during Svelte bundle budget check" >&2
+  exit 41
+fi
 
 if [ "$E2E_FILTER" = "none" ]; then
   echo "== verify 2/3 & 3/3: E2E skipped by MSO_VERIFY_E2E_FILTER=none"

@@ -1,20 +1,14 @@
 import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
-import { ApiError, readModels, streamAssistant, type AssistantWireMessage } from "./assistant-api.ts";
-import { runSavedProfile } from "./assistant-cockpit-api.ts";
+import { ApiError, readModels, type AssistantWireMessage } from "./assistant-api.ts";
 import { findPlaybook } from "./assistant-presets.ts";
-import type { AssistantMessage, AssistantState, AssistantToolCall } from "./assistant-types.ts";
+import type { AssistantMessage, AssistantState } from "./assistant-types.ts";
 import { createWorkspaceActions } from "./assistant-workspace.ts";
 import { sendAssistantMessage, type SendContext } from "./assistant-send.ts";
-
+import { applyDeltaToMessage, createStreamDeltaBatcher, replaceMessageById, type FrameScheduler } from "./stream-batcher.ts";
 export type { AssistantMessage, AssistantState };
 export { initialAssistantState } from "./assistant-initial-state.ts";
 import { initialAssistantState } from "./assistant-initial-state.ts";
-export type AssistantControllerOptions = {
-  fetcher?: typeof fetch;
-  bridge?: ShellBridge;
-  initialModel?: string;
-  system?: string;
-};
+export type AssistantControllerOptions = FrameScheduler & { fetcher?: typeof fetch; bridge?: ShellBridge; initialModel?: string; system?: string };
 
 export function createAssistantController(
   update: (state: AssistantState) => void,
@@ -31,12 +25,37 @@ export function createAssistantController(
     state = { ...state, ...patch };
     if (!disposed) update(state);
   };
-  const patchMessage = (id: string, fn: (msg: AssistantMessage) => AssistantMessage, extra?: Partial<AssistantState>) =>
-    emit({ ...extra, messages: state.messages.map((msg) => (msg.id === id ? fn(msg) : msg)) });
+  const batcher = createStreamDeltaBatcher((delta) => {
+    if (disposed) return;
+    emit({ messages: replaceMessageById(state.messages, delta.id, (msg) => applyDeltaToMessage(msg, delta)) });
+  }, options);
+
+  const flushStream = (extra?: Partial<AssistantState>) => {
+    const delta = batcher.take();
+    if (delta) {
+      const messages = replaceMessageById(state.messages, delta.id, (msg) => applyDeltaToMessage(msg, delta));
+      emit({ ...extra, messages });
+    } else if (extra) {
+      emit(extra);
+    }
+  };
+
+  const patchMessage = (id: string, fn: (msg: AssistantMessage) => AssistantMessage, extra?: Partial<AssistantState>) => {
+    const delta = batcher.take();
+    let messages = state.messages;
+    if (delta && delta.id !== id) {
+      messages = replaceMessageById(messages, delta.id, (msg) => applyDeltaToMessage(msg, delta));
+    }
+    messages = replaceMessageById(messages, id, (msg) =>
+      fn(delta && delta.id === id ? applyDeltaToMessage(msg, delta) : msg),
+    );
+    emit({ ...extra, messages });
+  };
   const toWireHistory = (messages: AssistantMessage[]): AssistantWireMessage[] =>
     messages.filter((msg) => !msg.error && msg.text.trim().length > 0).map((msg) => ({ role: msg.role, text: msg.text }));
 
   const abortActiveStream = () => {
+    batcher.cancel();
     chatGen++;
     streamGen++;
     streamAbort?.abort();
@@ -64,6 +83,8 @@ export function createAssistantController(
     nextId,
     emit,
     patchMessage,
+    queueStreamDelta: (id, delta) => { if (!disposed) batcher.push(id, delta); },
+    flushStream,
     toWireHistory,
     buildSystemPrompt: () => buildSystemPrompt(),
     beginStream: () => {
@@ -133,11 +154,15 @@ export function createAssistantController(
 
   function stopStreaming(): void {
     if (disposed || !state.streaming) return;
+    const pending = batcher.take();
+    const baseMessages = pending
+      ? replaceMessageById(state.messages, pending.id, (msg) => applyDeltaToMessage(msg, pending))
+      : state.messages;
     streamGen++;
     streamAbort?.abort();
     streamAbort = undefined;
-    const cleaned = state.messages.filter((m, idx) =>
-      !(idx === state.messages.length - 1 && m.role === "assistant" && !m.text && !m.reasoning && !m.error),
+    const cleaned = baseMessages.filter((m, idx) =>
+      !(idx === baseMessages.length - 1 && m.role === "assistant" && !m.text && !m.reasoning && !m.error),
     );
     emit({ messages: cleaned, streaming: false, liveActivity: null });
   }
@@ -166,6 +191,7 @@ export function createAssistantController(
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    batcher.cancel();
     chatGen++;
     streamGen++;
     modelsGen++;

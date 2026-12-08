@@ -1,7 +1,8 @@
 import http from "node:http";
 
 /** Keep authority attached to both socket directions for their entire lifetime. */
-export function attachSocketProxy(server, authorize) {
+export function attachSocketProxy(server, authorize, options = {}) {
+  const intervalMs = typeof options.intervalMs === "number" && options.intervalMs > 0 ? options.intervalMs : 1000;
   const connections = new Set();
   let active = 0;
   server.on("upgrade", async (request, client, head) => {
@@ -9,10 +10,10 @@ export function attachSocketProxy(server, authorize) {
     if (active >= 32 || (request.url?.length ?? 0) > 8192) { client.destroy(); return; }
     active += 1;
     client.pause();
-    let upstream, poll, ended = false;
+    let upstream, poll, ended = false, authorized = false;
     const close = () => {
       if (ended) return;
-      ended = true; active -= 1;
+      ended = true; authorized = false; active -= 1;
       connections.delete(close);
       clearInterval(poll); client.destroy(); upstream?.destroy();
     };
@@ -26,6 +27,7 @@ export function attachSocketProxy(server, authorize) {
       const valid = async () => {
         const fresh = await authorize(request).catch(() => null);
         const ok = !ended && fresh?.identity === policy.identity && fresh?.target === policy.target;
+        authorized = ok;
         if (!ok) close();
         return ok;
       };
@@ -43,23 +45,29 @@ export function attachSocketProxy(server, authorize) {
         if (upstreamHead.length) client.write(upstreamHead);
         if (head.length) socket.write(head);
         const forward = (source, destination) => {
+          let paused = false;
           source.on("data", (chunk) => {
-            source.pause();
-            void valid().then((ok) => {
-              if (ok) destination.write(chunk, () => { if (!ended) source.resume(); });
-            }).catch(close);
+            if (!authorized || ended) { close(); return; }
+            if (!destination.write(chunk) && !paused) {
+              paused = true;
+              source.pause();
+              destination.once("drain", () => {
+                paused = false;
+                if (!ended && authorized) source.resume();
+              });
+            }
           });
           source.once("end", close);
           source.resume();
         };
         forward(client, socket); forward(socket, client);
-        // Idle connections are checked too; traffic is checked before every delivery.
+        // Refresh authorization in-process on an interval timer; chunks use the cached flag.
         let checking = false;
         poll = setInterval(() => {
           if (checking) return;
           checking = true;
           void valid().finally(() => { checking = false; });
-        }, 1000);
+        }, intervalMs);
         poll.unref();
       });
       pending.end();

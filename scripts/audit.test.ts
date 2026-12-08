@@ -84,18 +84,31 @@ describe("dependency audit evidence boundary", () => {
     expect(result.stderr).not.toContain("advisories");
     expect(result.stdout).not.toContain("clean");
   });
-  it("reuses only a fresh lockfile-matched clean audit when the registry stays silent", () => {
-    const shared = path.join(tmpdir(), `mso-audit-receipt-${process.pid}-${Math.random().toString(16).slice(2)}.json`);
+  it("ignores cached receipts in --strict mode when the registry is unreachable", () => {
+    const shared = path.join(tmpdir(), `mso-audit-receipt-strict-${process.pid}-${Math.random().toString(16).slice(2)}.json`);
     const clean = audit("{}", 0, true, "1.3.14", 0, shared);
     expect(clean.status).toBe(0);
-    const silent = audit("", 0, true, "1.3.14", 9, shared);
+    // Even with a fresh lockfile-matched receipt on disk, --strict must fail closed.
+    const silentStrict = audit("", 0, true, "1.3.14", 9, shared);
+    expect(silentStrict.status).toBe(2);
+    expect(silentStrict.stderr).toContain("registry unreachable");
+    expect(silentStrict.stderr).toContain("INCOMPLETE");
+    expect(silentStrict.stdout).not.toContain("reusing clean lockfile audit");
+    rmSync(shared, { force: true });
+  });
+  it("reuses only a fresh lockfile-matched clean audit in non-strict local mode", () => {
+    const shared = path.join(tmpdir(), `mso-audit-receipt-${process.pid}-${Math.random().toString(16).slice(2)}.json`);
+    const clean = audit("{}", 0, false, "1.3.14", 0, shared);
+    expect(clean.status).toBe(0);
+    const silent = audit("", 0, false, "1.3.14", 9, shared);
     expect(silent.status).toBe(0);
     expect(silent.stdout).toContain("reusing clean lockfile audit");
-    // A stale receipt (older than the window) must fail closed again.
+    // A stale receipt (older than the window) is not reused; local mode reports SKIPPED.
     writeFileSync(shared, JSON.stringify({ lockfile: JSON.parse(readFileSync(shared, "utf8")).lockfile, at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString() }), { mode: 0o600 });
-    const stale = audit("", 0, true, "1.3.14", 9, shared);
-    expect(stale.status).toBe(2);
-    expect(stale.stderr).toContain("registry unreachable");
+    const stale = audit("", 0, false, "1.3.14", 9, shared);
+    expect(stale.status).toBe(0);
+    expect(stale.stdout).not.toContain("reusing clean lockfile audit");
+    expect(stale.stderr).toContain("SKIPPED (not a security pass)");
     rmSync(shared, { force: true });
   });
   it("applies the documented high/critical threshold to a valid lower-severity report", () => {

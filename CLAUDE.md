@@ -265,13 +265,14 @@ creation; a local green run cannot supersede them. Never bypass branch rules.
   running `svelte:install`/`svelte:check`/`svelte:build`/`svelte:e2e` locally),
   `gen-changelog.mjs --check`, strict high/critical audit, and `scripts/verify-build.sh`
   (out-of-tree, `--reflink=auto`, optional `MSO_E2E_JOBS` parallelism, and atomic bundle
-  promotion in `scripts/self-update.sh` via `scripts/lib/promote-next-build.sh`). Hook
+  promotion in `scripts/self-update.sh` via `scripts/lib/promote-build.sh`). Hook
   installation resolves Git's hook path, including linked worktrees. Build verification stays
   out-of-tree; never bypass gates.
 - **Modular feature packages (`~/.mso/features/`):** standalone features that should ship/update
   without rebuilding the Svelte core bundle or restarting `mso.service` are packaged via
   `bun run feature:pack` and served through `/api/v1/features` with `O_NOFOLLOW` fd reads, live
-  `minRole` checks, SHA-256 entry integrity, and sandboxed same-origin framing. See
+  `minRole` checks, full-package SHA-256 file integrity, and opaque-origin sandboxed framing
+  (`sandbox allow-scripts` CSP + `sandbox="allow-scripts"` iframe). See
   [`docs/MODULAR-FEATURES.md`](./docs/MODULAR-FEATURES.md).
 - **`bun run audit` ≠ `bun audit`.** The script is `scripts/audit.mjs`, which wraps
   `bun audit --json` because raw `bun audit` fails CLOSED — offline it exits 1, the
@@ -302,9 +303,12 @@ the real runtime and working analogue before changing a tool or skill contract.
   CSP. `/oauth/authorize` is NOT exempt — it is a real HTML page and needs its nonce.
 - **Tool execution is transport-neutral.** `lib/capabilities/*` owns scope, required-argument validation, workflow correlation, rate limits, audit/activity and execution semantics. MCP/A2A/agent surfaces are adapters over that kernel. Host operations flow through narrow `lib/host/*-api.ts` facades, which preserve `OS_FS_*_ROOTS`, the credential denylist (including `~/.mso`) and destructive-command guards. Do not reimplement a guarded host operation inside an adapter.
 - Scope ladder `read < write < exec`, picked per token on the consent page, capped by
-  `OS_MCP_MAX_SCOPE`. The default ceiling is `exec`, and consent preselects the highest
-  permitted tier; set the env to `read` or `write` to opt down. `tools/list` filters by
-  it AND `tools/call` re-checks it — a client can call a name it was never shown.
+  `OS_MCP_MAX_SCOPE`. Fresh installs write `OS_MCP_ENABLED=0` and `OS_MCP_MAX_SCOPE=read`
+  (explicitly set `OS_MCP_ENABLED=1` and raise `OS_MCP_MAX_SCOPE` to `write` or `exec` only
+  when required; if `OS_MCP_MAX_SCOPE` is omitted from the environment, the runtime ceiling
+  defaults to `exec`). On `/oauth/authorize`, consent always preselects `read` regardless of
+  the configured ceiling. `tools/list` filters by granted scope AND `tools/call` re-checks it —
+  a client can call a name it was never shown.
 - **Tool names are an MSO public API contract.** Keep global names MSO-owned and generic.
   Project-owned MCP names are data behind `project_mcp_tools` / `project_mcp_call`; never copy them into the global catalog.
   The exact full MSO catalog **and** compact ChatGPT profile are source-generated in [`docs/generated/MCP-CATALOG.md`](./docs/generated/MCP-CATALOG.md); `GET /mcp` remains the live version/hash authority. Hidden ChatGPT-profile names are rejected at call time, not merely omitted from `tools/list`.
@@ -370,10 +374,12 @@ and `lib/http/router.ts` run under plain Node as well as Bun.
   `bun install` inside `frontend/svelte` from CI. Its unit suite is `node --experimental-strip-types
   --test tests/*.test.ts`, and `svelte:check` runs `svelte-kit sync` + `svelte-check` first.
 - **`node-pty` must stay in `trustedDependencies`.** No Linux prebuild → it compiles at
-  install; bun skips lifecycle scripts for untrusted packages. It loads eagerly through
-  `lib/host/pty.ts` → `lib/host/index.ts`, which every `/api/v1` route imports, so a
-  skipped build breaks the whole host API, not just Terminal. After ANY dependency
-  change: `node -e "require('node-pty')"` before building.
+  install; bun skips lifecycle scripts for untrusted packages. `lib/host/pty.ts` (re-exported
+  through `lib/host/terminal-api.ts`) is imported by the `/api/v1/term/*` services
+  (`lib/host/term-service.ts`, `lib/host/term-stream-service.ts`) and MCP PTY tools
+  (`lib/mcp/tools-pty.ts`), so a skipped build breaks Terminal, MCP PTY tools, and the
+  native-module gate (it is no longer eagerly loaded by every `/api/v1` route). After ANY
+  dependency change: `node -e "require('node-pty')"` before building.
 - **Never `bunx`/`bun x` in a deploy or CI script** — unlike `pnpm exec` it downloads a
   missing package and runs it. Call `node_modules/.bin/<tool>` directly.
 - `unrs-resolver`/`protobufjs` postinstalls stay blocked (both work from prebuilt

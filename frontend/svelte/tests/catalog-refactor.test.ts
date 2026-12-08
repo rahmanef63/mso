@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   buildCatalogCards,
   CATALOG_CATEGORIES,
@@ -197,4 +198,14 @@ test("category pill list keeps stable labels so the toolbar cannot drift from fi
     ["all", "managed", "connected", "ai-agents", "automation", "productivity"]);
   assert.deepEqual(CATALOG_CATEGORIES.map((entry) => entry.label),
     ["All", "Managed Apps", "Connected Apps", "AI & Agents", "Automation", "Productivity"]);
+});
+
+test("modular feature catalog views enforce opaque iframe sandbox and zero em dashes", () => {
+  const card = readFileSync(new URL("../src/lib/catalog/FeatureCard.svelte", import.meta.url), "utf8");
+  const inspector = readFileSync(new URL("../src/lib/catalog/FeatureInspector.svelte", import.meta.url), "utf8");
+  assert.equal(card.includes('sandbox="allow-scripts"'), true);
+  assert.equal(card.includes("allow-same-origin"), false);
+  assert.equal(card.includes('referrerpolicy="no-referrer"'), true);
+  assert.equal(card.includes("\u2014"), false);
+  assert.equal(inspector.includes("\u2014"), false);
 });
