@@ -1,7 +1,7 @@
 export type SortField = "name" | "size" | "mtime" | "kind";
 export type SortDir = "asc" | "desc";
 export type SortSpec = { field: SortField; dir: SortDir };
-export type MediaKind = "image" | "audio" | "video" | "markdown" | "code" | "text" | "binary";
+export type MediaKind = "image" | "audio" | "video" | "pdf" | "markdown" | "code" | "text" | "binary";
 export type UploadItem = { relPath: string; file: File };
 
 export type MarkdownBlock =

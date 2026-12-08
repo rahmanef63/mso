@@ -43,6 +43,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - re-trigger the native host matrix after a cancelled macOS run
 - `security` scan the PR head instead of the synthetic merge ref
 
+**Other**
+
+- Fix opening PDFs from Files (#470)
+
 ## 2026-12-08
 
 **Added**

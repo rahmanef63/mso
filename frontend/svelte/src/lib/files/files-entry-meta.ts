@@ -17,11 +17,15 @@ export function mediaKindFor(entry: Pick<FsEntryMeta, "name" | "ext" | "mime"> |
   if (mime.startsWith("audio/")) return "audio";
   if (mime.startsWith("video/")) return "video";
   if (mime === "text/markdown") return "markdown";
+  // The canonical viewer renders PDFs in a frame, so Files must not classify them as
+  // download-only binary: that mismatch made a PDF row read as text and never hand off.
+  if (mime === "application/pdf") return "pdf";
   const ext = entryExt(item);
   if (IMAGE_EXTS.has(ext)) return "image";
   if (AUDIO_EXTS.has(ext)) return "audio";
   if (VIDEO_EXTS.has(ext)) return "video";
   if (MD_EXTS.has(ext)) return "markdown";
+  if (ext === "pdf") return "pdf";
   if (CODE_EXTS.has(ext)) return "code";
   if (ARCHIVE_EXTS.has(ext) || BINARY_EXTS.has(ext)) return "binary";
   return "text";
@@ -34,7 +38,7 @@ export function mediaKindFor(entry: Pick<FsEntryMeta, "name" | "ext" | "mime"> |
 const VIEWER_CODE_EXTS = new Set(["html", "htm"]);
 
 export function canOpenInMediaViewer(kind: MediaKind, name = ""): boolean {
-  if (kind === "image" || kind === "audio" || kind === "video" || kind === "markdown" || kind === "text") return true;
+  if (kind === "image" || kind === "audio" || kind === "video" || kind === "pdf" || kind === "markdown" || kind === "text") return true;
   return kind === "code" && VIEWER_CODE_EXTS.has(entryExt({ name }));
 }
 
