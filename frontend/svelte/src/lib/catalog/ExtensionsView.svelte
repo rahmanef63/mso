@@ -88,6 +88,41 @@
     void controller.refresh();
     return () => controller?.dispose();
   });
+
+  // Roving tabindex: only one tab is in the tab order, so keyboard users need explicit
+  // key handling. Arrow keys/Home/End move the focused tab only (manual activation);
+  // Enter/Space are left to the native button so activation semantics do not change.
+  // Manual activation: arrow keys move a *focused* tab only. Activation stays with the
+  // native button click (Enter/Space), so moving through the list never fetches a panel.
+  let focusedTab = $state<string | null>(null);
+
+  function onTablistKeydown(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const list = (event.currentTarget as HTMLElement).parentElement;
+    if (!list) return;
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const current = buttons.indexOf(event.target as HTMLButtonElement);
+    if (current < 0 || buttons.length === 0) return;
+    let next = current;
+    if (event.key === "ArrowLeft") next = (current - 1 + buttons.length) % buttons.length;
+    else if (event.key === "ArrowRight") next = (current + 1) % buttons.length;
+    else if (event.key === "Home") next = 0;
+    else next = buttons.length - 1;
+    event.preventDefault();
+    buttons[next].focus();
+  }
+
+  // Leaving the tablist for real restores the roving index to the active tab. This does
+  // not move document focus: stealing focus back would trap the user in the list.
+  function onTablistFocusout(event: FocusEvent) {
+    const list = (event.currentTarget as HTMLElement).parentElement;
+    if (!list) return;
+    const next = event.relatedTarget as Node | null;
+    if (next && list.contains(next)) return;
+    focusedTab = null;
+  }
+
 </script>
 
 <section
@@ -115,9 +150,12 @@
         id={`ext-tab-${tab.id}`}
         aria-selected={view.tab === tab.id}
         aria-controls="ext-panel"
-        tabindex={view.tab === tab.id ? 0 : -1}
+        tabindex={(focusedTab ?? view.tab) === tab.id ? 0 : -1}
         class:primary={view.tab === tab.id}
-        onclick={() => switchTab(tab.id)}
+        onkeydown={onTablistKeydown}
+        onfocusout={onTablistFocusout}
+        onfocus={() => { focusedTab = tab.id; }}
+        onclick={() => { focusedTab = tab.id; switchTab(tab.id); }}
       >{tab.label}</button>
     {/each}
   </div>
