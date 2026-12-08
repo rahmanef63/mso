@@ -53,7 +53,7 @@ describe("POST /api/auth/logout — device session teardown and cookie clearing"
     expect(cleared).toContain("Max-Age=0");
   });
 
-  it("invalidates device sessions when an authenticated session exists", async () => {
+  it("clears __Host-session and host-only session without clearing device secret", async () => {
     mocks.getSessionActor.mockResolvedValue("device-abc-123");
     const res = await post();
 
@@ -63,13 +63,18 @@ describe("POST /api/auth/logout — device session teardown and cookie clearing"
     expect(mocks.audit).toHaveBeenCalledWith({ action: "auth.logout", actor: "device-abc-123", ok: true });
 
     const cookies = res.headers.getSetCookie();
-    const cleared = cookies.find((c) => c.startsWith("session="));
-    expect(cleared).toBeDefined();
-    expect(cleared).toContain("Max-Age=0");
-    expect(cleared).toContain("HttpOnly");
+    expect(cookies).toHaveLength(2);
+    const hostCookie = cookies.find((c) => c.startsWith("__Host-session="));
+    const legacyCookie = cookies.find((c) => c.startsWith("session="));
+    expect(hostCookie).toContain("Max-Age=0");
+    expect(hostCookie).toContain("HttpOnly");
+    expect(hostCookie).toContain("Secure");
+    expect(legacyCookie).toContain("Max-Age=0");
+    expect(legacyCookie).toContain("HttpOnly");
+    expect(cookies.some((c) => c.includes("mso-device-secret"))).toBe(false);
   });
 
-  it("clears both domain and pre-existing host-only cookies when domain cookie is active", async () => {
+  it("clears __Host-session, host-only session, and legacy domain cookie when domain is configured", async () => {
     process.env.OS_SESSION_COOKIE_DOMAIN = "mso.example.com";
     mocks.getSessionActor.mockResolvedValue("device-xyz");
 
@@ -77,14 +82,15 @@ describe("POST /api/auth/logout — device session teardown and cookie clearing"
     expect(res.status).toBe(200);
 
     const cookies = res.headers.getSetCookie();
-    expect(cookies).toHaveLength(2);
+    expect(cookies).toHaveLength(3);
 
+    const hostPrefixed = cookies.find((c) => c.startsWith("__Host-session="));
     const domainCookie = cookies.find((c) => c.includes("Domain=mso.example.com"));
-    const hostOnlyCookie = cookies.find((c) => !c.toLowerCase().includes("domain="));
+    const legacyHostOnly = cookies.find((c) => c.startsWith("session=") && !c.toLowerCase().includes("domain="));
 
-    expect(domainCookie).toBeDefined();
+    expect(hostPrefixed).toContain("Max-Age=0");
+    expect(hostPrefixed?.toLowerCase()).not.toContain("domain=");
     expect(domainCookie).toContain("Max-Age=0");
-    expect(hostOnlyCookie).toBeDefined();
-    expect(hostOnlyCookie).toContain("Max-Age=0");
+    expect(legacyHostOnly).toContain("Max-Age=0");
   });
 });

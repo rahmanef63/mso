@@ -5,38 +5,57 @@ import { liveSessionAuthorized } from "@/lib/auth/live-authorization";
 import { attachPty, closePty, hasPty } from "@/lib/host/terminal-api";
 
 const HEARTBEAT_MS = 15_000;
+const AUTHORITY_CHECK_MS = 1_000;
 
-export async function handleTermStream(req: Request): Promise<Response> {
+export interface TermStreamOptions {
+  authorityIntervalMs?: number;
+}
+
+export async function handleTermStream(
+  req: Request,
+  options: TermStreamOptions = {},
+): Promise<Response> {
   if (!(await verifyAuth(req)))
     return json({ error: "unauthorized" }, 401);
 
   const context = await getSessionContext();
   const actor = context?.session.device_id;
   if (!actor) return json({ error: "unauthorized" }, 401);
+  if (!(await liveSessionAuthorized(context.session, "owner").catch(() => false)))
+    return json({ error: "forbidden" }, 403);
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (!id || !hasPty(id, actor))
     return json({ error: "Unknown terminal session" }, 400);
   const last = req.headers.get("last-event-id");
   const from = last ? parseInt(last, 10) || 0 : 0;
+  const authorityIntervalMs =
+    typeof options.authorityIntervalMs === "number" && options.authorityIntervalMs > 0
+      ? options.authorityIntervalMs
+      : AUTHORITY_CHECK_MS;
 
   const enc = new TextEncoder();
   let detach: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
   let authorityTimer: ReturnType<typeof setInterval> | null = null;
   let closed = false;
-  let pendingBytes = 0;
-  let delivery = Promise.resolve();
+  let authorized = true;
+  let checkingAuthority = false;
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const cleanup = () => {
         closed = true;
+        authorized = false;
         if (heartbeat) clearInterval(heartbeat);
         if (authorityTimer) clearInterval(authorityTimer);
         detach?.();
       };
       const send = (s: string) => {
         if (closed) return;
+        if (controller.desiredSize !== null && controller.desiredSize <= 0) {
+          end();
+          return;
+        }
         try {
           controller.enqueue(enc.encode(s));
         } catch {
@@ -52,20 +71,24 @@ export async function handleTermStream(req: Request): Promise<Response> {
           /* already closed */
         }
       };
-      const authorized = async () => {
-        const valid = await liveSessionAuthorized(context!.session, "owner").catch(() => false);
-        if (!valid && !closed) {
-          end();
-          try { closePty(id, actor); } catch { /* Already reaped. */ }
+      const recheckAuthority = async () => {
+        if (checkingAuthority || closed) return;
+        checkingAuthority = true;
+        try {
+          const valid = await liveSessionAuthorized(context.session, "owner").catch(() => false);
+          if (!valid && !closed) {
+            authorized = false;
+            end();
+            try { closePty(id, actor); } catch { /* Already reaped. */ }
+          }
+        } finally {
+          checkingAuthority = false;
         }
-        return valid && !closed;
       };
       const deliver = (frame: string, finish = false) => {
-        pendingBytes += Buffer.byteLength(frame);
-        if (pendingBytes > 256 * 1024) { end(); return; }
-        delivery = delivery.then(async () => {
-          if (await authorized()) { send(frame); if (finish) end(); }
-        }).finally(() => { pendingBytes -= Buffer.byteLength(frame); });
+        if (!authorized || closed) return;
+        send(frame);
+        if (finish) end();
       };
       try {
         detach = attachPty(id, actor, from, {
@@ -80,17 +103,24 @@ export async function handleTermStream(req: Request): Promise<Response> {
         end();
         return;
       }
-      if (!closed) heartbeat = setInterval(() => send(`: ping\n\n`), HEARTBEAT_MS);
-      if (!closed) authorityTimer = setInterval(() => { void authorized(); }, 1000);
+      if (!closed) {
+        heartbeat = setInterval(() => send(`: ping\n\n`), HEARTBEAT_MS);
+        heartbeat.unref?.();
+      }
+      if (!closed) {
+        authorityTimer = setInterval(() => { void recheckAuthority(); }, authorityIntervalMs);
+        authorityTimer.unref?.();
+      }
       req.signal.addEventListener("abort", cleanup, { once: true });
     },
     cancel() {
       closed = true;
+      authorized = false;
       if (heartbeat) clearInterval(heartbeat);
       if (authorityTimer) clearInterval(authorityTimer);
       detach?.();
     },
-  });
+  }, new ByteLengthQueuingStrategy({ highWaterMark: 256 * 1024 }));
 
   return new Response(stream, {
     headers: {

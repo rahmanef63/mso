@@ -175,6 +175,22 @@ export function toggleWidget(state: WidgetState, id: WidgetId): WidgetState {
   };
 }
 
+/** Reorders the desktop. The `enabled` array is the persisted order, so a move is one
+ *  splice: clamp the requested slot, remove the widget, insert it at the target.
+ *  Unknown ids and moves that would not change the order return the same state object,
+ *  which lets the desktop skip a redundant write. */
+export function moveWidget(state: WidgetState, id: WidgetId, toIndex: number): WidgetState {
+  const from = state.enabled.indexOf(id);
+  if (from === -1) return state;
+  const last = state.enabled.length - 1;
+  const target = Number.isNaN(toIndex) ? from : Math.min(last, Math.max(0, Math.trunc(toIndex)));
+  if (target === from) return state;
+  const enabled = [...state.enabled];
+  enabled.splice(from, 1);
+  enabled.splice(target, 0, id);
+  return { ...state, enabled };
+}
+
 export function setWidgetSize(state: WidgetState, id: WidgetId, size: WidgetSize): WidgetState {
   return { ...state, sizes: { ...state.sizes, [id]: size } };
 }

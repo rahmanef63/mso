@@ -20,4 +20,4 @@ export function maxScope(): Scope {
   return configuredCapabilityCeiling();
 }
 
-export function defaultConsentScope(ceiling: Scope): Scope { return ceiling; }
+export function defaultConsentScope(_ceiling: Scope): Scope { return "read"; }

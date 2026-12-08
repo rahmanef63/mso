@@ -13,7 +13,7 @@ vi.mock("server-only", () => ({}));
 let home: string;
 const realHome = process.env.HOME;
 
-const { resolveCommand, commandExists } = await import("./runner");
+const { resolveCommand, commandExists, runProgram, runProgramBytes } = await import("./runner");
 
 /** A name no real PATH can satisfy, so only the fallback can find it. */
 const CLI = "mso-fixture-cli";
@@ -81,5 +81,32 @@ describe("resolveCommand looks where these CLIs actually install themselves", ()
     const file = await install(".local/bin", "direct");
     expect(await resolveCommand(file)).toBe(file);
     expect(await resolveCommand(path.join(home, "nope", "missing"))).toBeNull();
+  });
+
+  it("scrubs OS_SESSION_SECRET and provider API keys from child environments", async () => {
+    const script = path.join(home, "dump-env.sh");
+    await fs.writeFile(
+      script,
+      "#!/bin/sh\nprintf 'S=%s|A=%s|O=%s|X=%s\\n' \"$OS_SESSION_SECRET\" \"$ANTHROPIC_API_KEY\" \"$OPENAI_API_KEY\" \"$EXTRA_SAFE\"\n",
+      { mode: 0o755 },
+    );
+    vi.stubEnv("OS_SESSION_SECRET", "top-secret-session-value-1234567890");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-test-secret");
+    vi.stubEnv("OPENAI_API_KEY", "sk-openai-test-secret");
+    try {
+      const textRes = await runProgram(script, [], 5_000);
+      expect(textRes.code).toBe(0);
+      expect(textRes.stdout.trim()).toBe("S=|A=|O=|X=");
+
+      const extraRes = await runProgram(script, [], 5_000, { EXTRA_SAFE: "ok" });
+      expect(extraRes.code).toBe(0);
+      expect(extraRes.stdout.trim()).toBe("S=|A=|O=|X=ok");
+
+      const bytesRes = await runProgramBytes(script, [], 5_000);
+      expect(bytesRes.code).toBe(0);
+      expect(bytesRes.stdout.toString("utf8").trim()).toBe("S=|A=|O=|X=");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

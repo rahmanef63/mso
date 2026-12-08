@@ -66,14 +66,14 @@ try {
   const { client, handshake } = await open(); assert.match(handshake, /101 Switching Protocols/);
   const echo = once(client, "data"); client.write("permitted"); assert.equal((await echo)[0].toString(), "permitted");
   let delivered = ""; client.on("data", (chunk) => { delivered += chunk.toString(); });
-  const closed = once(client, "close"); await fixture.setRole("viewer"); remote.write("private-after-demotion"); await closed;
+  const closed = once(client, "close"); await fixture.setRole("viewer"); await closed; remote.write("private-after-demotion");
   assert.equal(delivered, "");
   await fixture.setRole("owner");
   const idle = await open(); assert.match(idle.handshake, /101 Switching Protocols/);
   const nativeOpen = () => open(new URL(native.origin).host, native.origin, nativeCookie);
   const nativeActive = await nativeOpen(); assert.match(nativeActive.handshake, /101 Switching Protocols/);
   let nativeDelivered = ""; nativeActive.client.on("data", chunk => { nativeDelivered += chunk.toString(); });
-  const nativeClosed = once(nativeActive.client, "close"); await fixture.setRole("operator"); remote.write("private-after-owner-demotion"); await nativeClosed;
+  const nativeClosed = once(nativeActive.client, "close"); await fixture.setRole("operator"); await nativeClosed; remote.write("private-after-owner-demotion");
   assert.equal(nativeDelivered, ""); assert.doesNotMatch((await nativeOpen()).handshake, /101/);
   await fixture.setRole("owner");
   const nativeIdle = await nativeOpen(); assert.match(nativeIdle.handshake, /101 Switching Protocols/);

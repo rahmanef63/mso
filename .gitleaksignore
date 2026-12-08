@@ -75,3 +75,14 @@ b2442b3272d5fdda2cc6d9a1d07aac107a67b0cf:rust-shell/crates/mso-shell-core/src/se
 b2442b3272d5fdda2cc6d9a1d07aac107a67b0cf:rust-shell/crates/mso-shell-core/src/server.rs:generic-api-key:513
 918e78fcb8d45d1c97ef14f794d2e9378aa9c83c:rust-shell/crates/mso-shell-core/src/server.rs:generic-api-key:1083
 918e78fcb8d45d1c97ef14f794d2e9378aa9c83c:rust-shell/crates/mso-shell-core/src/server.rs:generic-api-key:1094
+
+# Reviewed synthetic journal-redaction fixtures in lib/host/services.test.ts (December audit
+# lane 05). The literals are fake credential shapes that exist only to prove serviceLogs and
+# its diagnostic are redacted; every journalctl call is a mocked shell script. Fingerprints
+# cover the seed commit, the lane commit, and the integration merge that carried them.
+65a4b7865b094bbbf9bc3cfa0efdb3076de6b3a3:lib/host/services.test.ts:generic-api-key:55
+65a4b7865b094bbbf9bc3cfa0efdb3076de6b3a3:lib/host/services.test.ts:generic-api-key:71
+96bd781bafba66df24cd9018302242fc113a5ff6:lib/host/services.test.ts:generic-api-key:55
+96bd781bafba66df24cd9018302242fc113a5ff6:lib/host/services.test.ts:generic-api-key:71
+7613567124821ba47c347ecf9ece685dc9f1edf1:lib/host/services.test.ts:generic-api-key:55
+7613567124821ba47c347ecf9ece685dc9f1edf1:lib/host/services.test.ts:generic-api-key:71

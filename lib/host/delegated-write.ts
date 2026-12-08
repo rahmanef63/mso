@@ -29,30 +29,64 @@ async function canonicalProspective(raw: string): Promise<string> {
   }
 }
 
-function containsGitControl(target: string): boolean {
-  return target.split(path.sep).filter(Boolean).includes(".git");
+const BLOCKED_SEGMENTS = new Set([".git", ".husky", ".githooks", ".git-hooks", ".direnv"]);
+const BLOCKED_FILES = new Set([".envrc", ".npmrc", ".yarnrc", ".yarnrc.yml", ".bunfig.toml", ".mcp.json"]);
+const HOME_CONTROLS = [
+  ".config/systemd",
+  ".local/share/systemd",
+  ".local/bin",
+  ".bun/bin",
+  ".hermes",
+  ".openclaw",
+  ".claude",
+  ".claude.json",
+  ".ssh",
+  ".gitconfig",
+  ".config/git",
+  ".config/autostart",
+  ".config/direnv",
+  ".config/fish",
+  ".bashrc",
+  ".bash_profile",
+  ".bash_login",
+  ".bash_aliases",
+  ".profile",
+  ".zshrc",
+  ".zprofile",
+  ".zshenv",
+  ".zlogin",
+  ".kshrc",
+  ".login",
+];
+
+function containsExecutableControl(target: string): boolean {
+  const segments = target.split(path.sep).filter(Boolean);
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    const next = segments[i + 1];
+    if (BLOCKED_SEGMENTS.has(seg) || BLOCKED_FILES.has(seg)) return true;
+    if (seg === ".claude" && (!next || next === "hooks" || /^settings(\.[^/]+)?\.json$/i.test(next))) return true;
+    if (seg === ".vscode" && (!next || next === "tasks.json" || next === "settings.json")) return true;
+    if (seg === ".mso" && (!next || next === "functions.json")) return true;
+    if (seg === "systemd" && (!next || next === "user" || next.startsWith("user.") || next.startsWith("user-"))) return true;
+  }
+  return false;
 }
 
 export async function assertDelegatedWritePath(raw: string): Promise<void> {
   const requested = absolute(raw);
   const target = await canonicalProspective(raw);
-  // Git's OWN config is executable control plane, not user data: `core.fsmonitor`,
-  // `core.pager`, `core.sshCommand`, `diff.external` and `alias.*` all name a
-  // command git will run, and MSO itself spawns git (project-experience.ts). A
-  // write-scoped bearer that could rewrite ~/.gitconfig therefore had command
-  // execution on every later git call without ever touching the exec scope.
-  // Blocking the whole file is the honest guard: nothing legitimate writes a
-  // global git config through the FS API, and ~/.config/git/config is the same
-  // file by another path (git reads $XDG_CONFIG_HOME/git/config too).
+  // Executable control-plane inputs (git config/hooks, husky, direnv, Claude
+  // settings/hooks, user systemd units/control drop-ins, shell startup scripts,
+  // and CLI launcher dirs) turn write scope into command execution without exec.
   const controls = [
     appDir(),
-    ...[".config/systemd/user", ".local/bin", ".bun/bin", ".hermes", ".openclaw", ".gitconfig", ".config/git"]
-      .map(dir => path.join(/* turbopackIgnore: true */ os.homedir(), dir)),
+    ...HOME_CONTROLS.map(dir => path.join(/* turbopackIgnore: true */ os.homedir(), dir)),
   ];
   const canonical = await Promise.all(controls.map(canonicalProspective));
   if (
-    containsGitControl(target) ||
-    containsGitControl(requested) ||
+    containsExecutableControl(target) ||
+    containsExecutableControl(requested) ||
     [...controls, ...canonical].some(control =>
       [requested, target].some(candidate => isUnderRoot(candidate, control) || isUnderRoot(control, candidate)))
   ) {

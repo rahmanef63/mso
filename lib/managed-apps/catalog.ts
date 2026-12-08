@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, sep } from "node:path";
+import type { DeviceRole } from "@/lib/auth/roles";
 import { MANAGED_APP_IDS, type ManagedAppDefinition, type ManagedAppId } from "./types";
 
 /** Env overrides are hand-written, so a leading `~` is expected — `join()` alone would
@@ -46,6 +47,7 @@ const definitions = {
     stateDirName: ".hermes",
     homeDir: expandHome(process.env.HERMES_HOME),
     gradient: "linear-gradient(160deg,#8b5cf6,#4f46e5)",
+    minRole: "owner",
   },
   openclaw: {
     id: "openclaw",
@@ -59,6 +61,7 @@ const definitions = {
     dashboardUrl: process.env.OPENCLAW_DASHBOARD_URL ?? "http://127.0.0.1:18789",
     stateDirName: ".openclaw",
     gradient: "linear-gradient(160deg,#f97316,#dc2626)",
+    minRole: "owner",
   },
   "9router": {
     id: "9router",
@@ -82,6 +85,7 @@ const definitions = {
     publicUrl: process.env.NINE_ROUTER_PUBLIC_URL,
     stateDirName: ".9router",
     gradient: "linear-gradient(160deg,#0ea5e9,#2563eb)",
+    minRole: "operator",
   },
   orca: {
     id: "orca",
@@ -101,6 +105,7 @@ const definitions = {
     stateDirName: "orca",
     homeDir: orcaManagedRoot(),
     gradient: "linear-gradient(160deg,#0284c7,#1e3a8a)",
+    minRole: "owner",
   },
   t3: {
     id: "t3",
@@ -118,6 +123,7 @@ const definitions = {
     stateDirName: ".t3",
     homeDir: expandHome(process.env.T3CODE_HOME),
     gradient: "linear-gradient(160deg,#18181b,#4f46e5)",
+    minRole: "owner",
   },
   n8n: {
     id: "n8n",
@@ -135,6 +141,7 @@ const definitions = {
     stateDirName: ".n8n",
     homeDir: expandHome(process.env.N8N_DATA),
     gradient: "linear-gradient(160deg,#ea4b71,#ff6d5a)",
+    minRole: "operator",
   },
 } as const satisfies Record<ManagedAppId, ManagedAppDefinition>;
 
@@ -144,6 +151,10 @@ export function isManagedAppId(value: string): value is ManagedAppId {
 
 export function getManagedAppDefinition(id: ManagedAppId): ManagedAppDefinition {
   return definitions[id];
+}
+
+export function managedAppMinRole(id: ManagedAppId): DeviceRole {
+  return (definitions[id] as ManagedAppDefinition).minRole ?? "owner";
 }
 
 export function listManagedAppDefinitions(): ManagedAppDefinition[] {

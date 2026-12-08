@@ -55,17 +55,17 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   const unauthorized = (msg: string) => Response.json(rpcError(null, UNAUTHORIZED, msg), { status: 401, headers: responseHeaders(req, { "WWW-Authenticate": challenge }) });
   if (!mcpEnabled()) return new Response("Not Found", { status: 404 });
   if (!mcpRequestOriginAllowed(req)) return Response.json({ error: "forbidden_origin" }, { status: 403, headers: { "Cache-Control": "no-store" } });
-  if (rateLimitedUntrusted(`mcp:ip:${clientIp(req)}`, PREAUTH_PER_MIN, 60_000)) {
-    return Response.json(rpcError(null, RATE_LIMITED, "rate limited"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60" }) });
-  }
-
   const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  if (!bearer) return unauthorized("missing bearer token");
-  const token = await validateToken(bearer);
-  if (!token) return unauthorized("invalid, revoked or expired MCP token");
+  const token = bearer && bearer.length <= 512 ? await validateToken(bearer) : null;
+  if (!token) {
+    if (rateLimitedUntrusted(`mcp:ip:${clientIp(req)}`, PREAUTH_PER_MIN, 60_000)) {
+      return Response.json(rpcError(null, RATE_LIMITED, "rate limited"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60" }) });
+    }
+    return unauthorized(bearer ? "invalid, revoked or expired MCP token" : "missing bearer token");
+  }
   const effectiveScope = clampScope(token.scope);
   if (rateLimited(`mcp:tok:${token.hash}`, CALLS_PER_MIN, 60_000)) {
-    return Response.json(rpcError(null, RATE_LIMITED, "rate limited — retry in 60s"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60" }) });
+    return Response.json(rpcError(null, RATE_LIMITED, "rate limited; retry in 60s"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60" }) });
   }
   if (rateLimited(`mcp:day:${token.hash}`, CALLS_PER_DAY, 86_400_000)) {
     return Response.json(rpcError(null, RATE_LIMITED, "daily call limit reached for this token"), { status: 429, headers: responseHeaders(req, { "Retry-After": "3600" }) });

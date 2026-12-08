@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./WidgetCard.css";
+  import { tick } from "svelte";
   import { readWidget, widgetTitle } from "./widget-data.ts";
   import type { SysStats } from "../host-api.ts";
   import type { WidgetId, WidgetSize } from "./widget-registry.ts";
@@ -10,20 +11,66 @@
     id,
     size = "m",
     stats = null,
+    index = 0,
+    count = 1,
+    dragging = false,
+    dropTarget = false,
+    dropEdge = null,
     onRemove,
     onResize,
+    onReorder,
+    onDragStart,
+    onDragEnd,
   }: {
     id: WidgetId;
     size?: WidgetSize;
     stats?: SysStats | null;
+    index?: number;
+    count?: number;
+    dragging?: boolean;
+    dropTarget?: boolean;
+    /** Which edge of the hovered card the dragged one will land on. */
+    dropEdge?: "before" | "after" | null;
     onRemove?: (id: WidgetId) => void;
     onResize?: (id: WidgetId, size: WidgetSize) => void;
+    onReorder?: (id: WidgetId, toIndex: number) => void;
+    onDragStart?: (id: WidgetId) => void;
+    onDragEnd?: () => void;
   } = $props();
 
   let title = $derived(widgetTitle(id));
   let reading = $derived(readWidget(id, stats));
   // A widget with no data yet shows its title and an empty body, not a fake zero.
   let hasMeter = $derived(reading?.pct !== null && reading?.pct !== undefined);
+  // Reordering is keyboard-first: the live region announces the slot the widget landed in.
+  let moveStatus = $state("");
+  let gripEl = $state<HTMLButtonElement | null>(null);
+
+  async function handleGripKeydown(event: KeyboardEvent) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    const step = event.key === "ArrowUp" ? -1 : 1;
+    const target = Math.max(0, Math.min(count - 1, index + step));
+    if (target === index) {
+      moveStatus = event.key === "ArrowUp" ? "Already first." : "Already last.";
+      return;
+    }
+    onReorder?.(id, target);
+    moveStatus = `Moved ${title} to position ${target + 1} of ${count}.`;
+    // The keyed card keeps its DOM node, but the parent still reorders the list. Put
+    // focus back explicitly so a second keypress continues from the same grip.
+    await tick();
+    gripEl?.focus();
+  }
+
+  function handleGripDragStart(event: DragEvent) {
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      // Firefox needs payload before a drag starts; the parent keeps the authoritative id.
+      event.dataTransfer.setData("text/plain", id);
+    }
+    onDragStart?.(id);
+  }
 </script>
 
 <article
@@ -31,9 +78,33 @@
   data-size={size}
   data-widget={id}
   data-has-data={reading ? "true" : "false"}
+  data-dragging={dragging ? "true" : "false"}
+  data-drop-target={dropTarget ? "true" : "false"}
+  data-drop-edge={dropTarget ? dropEdge ?? undefined : undefined}
   aria-label={title}
 >
   <header class="widget-head">
+    {#if onReorder && count >= 2}
+      <button
+        type="button"
+        class="widget-grip"
+        draggable="true"
+        bind:this={gripEl}
+        aria-label={`Reorder ${title}. Position ${index + 1} of ${count}. Use Arrow Up or Arrow Down to move.`}
+        onkeydown={handleGripKeydown}
+        ondragstart={handleGripDragStart}
+        ondragend={() => onDragEnd?.()}
+      >
+        <svg viewBox="0 0 10 16" aria-hidden="true" focusable="false">
+          <circle cx="3" cy="3" r="1.1" />
+          <circle cx="7" cy="3" r="1.1" />
+          <circle cx="3" cy="8" r="1.1" />
+          <circle cx="7" cy="8" r="1.1" />
+          <circle cx="3" cy="13" r="1.1" />
+          <circle cx="7" cy="13" r="1.1" />
+        </svg>
+      </button>
+    {/if}
     <h3 class="widget-title">{title}</h3>
     {#if onResize}
       <div class="widget-actions">
@@ -54,6 +125,10 @@
       </div>
     {/if}
   </header>
+
+  {#if onReorder}
+    <p class="widget-drag-status" role="status" aria-live="polite">{moveStatus}</p>
+  {/if}
 
   {#if reading}
     <p class="widget-value">{reading.value}</p>

@@ -12,8 +12,18 @@ export async function dispatchToolCall(req: RpcRequest, scope: Scope, actor?: st
   const tool = TOOLS_BY_NAME.get(name);
   const profile = context?.toolProfile ?? "full";
   const allowedTools = context?.allowedTools;
-  if (!tool || !toolAllowedForProfile(name, profile) || (allowedTools && !allowedTools.includes(name))) {
-    if (tool && allowedTools && !allowedTools.includes(name)) void audit({ action: "mcp.denied", actor, target: name, ok: false, detail: "token tool allowlist" });
+  const profileAllowed = toolAllowedForProfile(name, profile);
+  const tokenAllowed = !allowedTools || allowedTools.includes(name);
+  if (!tool || !profileAllowed || !tokenAllowed) {
+    if (tool && (!profileAllowed || !tokenAllowed)) {
+      void audit({
+        action: "mcp.denied",
+        actor,
+        target: name,
+        ok: false,
+        detail: !profileAllowed ? `profile ${profile}` : "token tool allowlist",
+      });
+    }
     return rpcFail(id, -32602, `unknown tool: ${name}`);
   }
   const constraints = context?.toolArgumentConstraints?.[name];

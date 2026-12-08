@@ -3,6 +3,8 @@
   import { createMonitor, type MonitorState } from "./monitor-controller";
   import { bytes, uptime } from "./format";
   import type { Session, SysStats } from "./host-api";
+  import { sharedSysStatsStore } from "./sys-stats-store";
+  import { getWindowVisibilityContext } from "./window-visibility";
   import Sparkline from "./monitor/Sparkline.svelte";
   import { clampPct, pct, pushSample } from "./monitor/history";
   import LoginForm from "./LoginForm.svelte";
@@ -19,8 +21,11 @@
     { id: "10s", label: "10s", ms: 10_000 },
   ] as const;
 
+  const winVisibility = getWindowVisibilityContext();
+
   let monitorState = $state<MonitorState>({ kind: "loading" });
   let snapshot = $state<Ready | null>(null);
+  let activeSession = $state<Session | null>(null);
   let cpuSeries = $state<number[]>([]);
   let memSeries = $state<number[]>([]);
   let interval = $state<(typeof INTERVALS)[number]["id"]>("10s");
@@ -28,14 +33,14 @@
   // Compact shells start collapsed; expanding restores every metric and control in place.
   let expanded = $state(false);
   let monitor: ReturnType<typeof createMonitor> | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let lastAppliedSampleAt = 0;
 
   export function refresh() {
     void monitor?.refresh();
   }
 
   let collapsed = $derived(compact && !expanded);
-
+  let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
   let intervalMs = $derived(INTERVALS.find((item) => item.id === interval)?.ms ?? 0);
   let view = $derived<"signed-out" | "loading" | "error" | "ready">(
     monitorState.kind === "signed-out" ? "signed-out"
@@ -47,56 +52,67 @@
   let diskPct = $derived(snapshot ? pct(snapshot.stats.disk.used, snapshot.stats.disk.total) : 0);
   let cpuPct = $derived(snapshot ? clampPct(snapshot.stats.cpu.pct) : 0);
 
-  function clearTimer() {
-    if (timer !== undefined) { clearInterval(timer); timer = undefined; }
-  }
-
-  function schedule() {
-    clearTimer();
-    if (intervalMs <= 0) return;
-    timer = setInterval(() => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      void monitor?.refresh();
-    }, intervalMs);
-  }
-
-  function onVisibility() {
-    if (typeof document !== "undefined" && !document.hidden) void monitor?.refresh();
+  function recordStats(session: Session, stats: SysStats, sampledAt: number) {
+    snapshot = { session, stats };
+    cpuSeries = pushSample(cpuSeries, stats.cpu.pct);
+    memSeries = pushSample(memSeries, pct(stats.mem.used, stats.mem.total));
+    lastUpdated = sampledAt;
+    lastAppliedSampleAt = sampledAt;
   }
 
   onMount(() => {
     monitor = createMonitor((next) => {
       monitorState = next;
       if (next.kind === "ready") {
-        snapshot = { session: next.session, stats: next.stats };
-        cpuSeries = pushSample(cpuSeries, next.stats.cpu.pct);
-        memSeries = pushSample(memSeries, pct(next.stats.mem.used, next.stats.mem.total));
-        lastUpdated = Date.now();
+        activeSession = next.session;
+        const sampledAt = Date.now();
+        recordStats(next.session, next.stats, sampledAt);
+        sharedSysStatsStore.publish(next.stats);
         onSessionChange?.(next.session);
       } else if (next.kind === "degraded") {
         // The session is valid; only telemetry failed. Unlock the cockpit and let the
         // card explain the missing numbers instead of showing the sign-in surface.
+        activeSession = next.session;
         snapshot = null;
         onSessionChange?.(next.session);
       } else if (next.kind === "signed-out") {
+        activeSession = null;
         snapshot = null;
         onSessionChange?.(null);
       }
     });
     void monitor.refresh();
-    schedule();
-    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      clearTimer();
       monitor?.dispose();
     };
   });
 
+  // Subscribe to the shared ref-counted `/api/v1/sys/stats` poller instead of running a
+  // separate interval timer. Automatically stops when paused, signed out, minimized, or hidden.
+  $effect(() => {
+    const session = activeSession;
+    if (!session?.authenticated || intervalMs <= 0 || !windowVisible) return;
+    const sub = sharedSysStatsStore.subscribe(
+      (snap) => {
+        if (snap.errorStatus === 401) {
+          void monitor?.refresh();
+          return;
+        }
+        if (snap.stats && snap.updatedAt && snap.updatedAt > lastAppliedSampleAt) {
+          monitorState = { kind: "ready", session, stats: snap.stats };
+          recordStats(session, snap.stats, snap.updatedAt);
+        }
+      },
+      { pollMs: intervalMs, active: true },
+    );
+    return () => sub.unsubscribe();
+  });
+
   function chooseInterval(id: (typeof INTERVALS)[number]["id"]) {
     interval = id;
-    schedule();
-    if (intervalMs > 0) void monitor?.refresh();
+    if (INTERVALS.find((item) => item.id === id)?.ms) {
+      void sharedSysStatsStore.refresh(false);
+    }
   }
 </script>
 

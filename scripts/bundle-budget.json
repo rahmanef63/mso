@@ -1,8 +1,8 @@
 {
-  "note": "Measured from the Svelte 5 production build (`bun run svelte:build`) at 2026-11-29: eager shell 105,747 B gzip across 14 chunks (8 entry chunks plus their one-hop static imports), entry chunks alone 37,584 B gzip, eager stylesheet 24,211 B gzip, no preloaded font files. Each ceiling carries +2.0% headroom: initial 107,862, entry 38,336, css 24,695. Lazy app slices load on window open and are not counted; adding a preloaded font requires an explicit budget decision, so the font ceiling is 0 until one ships.",
+  "note": "Measured from the Svelte 5 production build (`bun run svelte:build`) at 2026-11-29: eager shell 105,747 B gzip across 14 chunks (8 entry chunks plus their one-hop static imports), entry chunks alone 37,584 B gzip, eager stylesheet 24,211 B gzip, no preloaded font files. Each ceiling carries +2.0% headroom: initial 107,862, entry 38,336, css 24,695. Lazy app slices load on window open and are not counted; adding a preloaded font requires an explicit budget decision, so the font ceiling is 0 until one ships. The entry ceiling was re-baselined on 2026-12-09 because the previous 38,336 B predates the Svelte 5.59 client runtime: `main` (873ae77a) alone measured 41,915 B, before any audit work, of which 37,565 B is the Svelte and SvelteKit runtime. This branch measures 42,013 B, so the ceiling is 42,853 B (+2.0%). The 38,336 B figure was unreachable by any tree, which is why `bundle:check` had never been wired into CI.",
   "gzipBytes": {
     "initial": 107862,
-    "entry": 38336,
+    "entry": 42853,
     "css": 24695
   },
   "preloadedFontBytes": 0

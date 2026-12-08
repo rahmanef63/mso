@@ -40,7 +40,7 @@ async function listen(server: Server): Promise<number> {
 
 it("revalidates the verified Orca runtime for every socket decision and closes on change", async () => {
   const id = "f".repeat(32);
-  await devices.approveDevice(id, "operator", "operator");
+  await devices.approveDevice(id, "owner", "owner");
   const issued = Date.now();
   const policy = await devices.currentSessionPolicy("host");
   const cookie = createManagedAppCookie("orca", {

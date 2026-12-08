@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { childEnv } from "@/lib/host/child-env";
 import { AgentGroupError } from "./errors";
 
 const TIMEOUT_MS = 90_000;
@@ -55,7 +56,7 @@ export async function runHermesTurn(input: HermesTurnInput): Promise<HermesTurnR
 
   const captured = await new Promise<{ out: string; err: string }>((resolve, reject) => {
     const child = spawn("hermes", args, {
-      env: process.env,
+      env: childEnv() as NodeJS.ProcessEnv,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

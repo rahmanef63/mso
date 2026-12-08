@@ -11,6 +11,30 @@
   overflow: hidden;
 }
 
+/* Feature roots mount as the first child of `.win-body`, and the window frame is already
+   the window surface. `styles.css` paints every bare <section> as a glass panel with 1rem
+   padding, which turned each feature root into a second card nested in the window body.
+   The first shell-scoped selector neutralises the card paint for every direct feature root.
+   The padding reset is limited to non-edge-to-edge window bodies, so ordinary features rely
+   on the window body's own 1rem padding while edge-to-edge features keep their own root
+   padding; stripping it there would push Workflows, Memory Graph and similar roots against
+   the window edge. Specificity (0,2,1) beats the bare `section` rule (0,0,1) without
+   `!important`; the triple-scoped iPhone Files variant in `files-ios.css` (0,4,0) still wins
+   where it intentionally paints its own grouped surface. Files keeps its own inset because
+   `.files-shell` owns its padding and gap. */
+.workspace .win-body > section {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.workspace .win-body:not(.edge-to-edge) > section:not(.files-shell) {
+  padding: 0;
+}
+
 .os-desktop-stage {
   position: relative;
   flex: 1 1 auto;

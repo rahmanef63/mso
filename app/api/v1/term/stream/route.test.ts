@@ -30,15 +30,19 @@ vi.mock("@/lib/host/terminal-api", () => ({
 const root = await mkdtemp(path.join(os.tmpdir(), "mso-term-live-"));
 process.env.OS_DEVICE_STORE = path.join(root, "devices.json");
 const devices = await import("@/lib/auth/device-store");
+const liveAuth = await import("@/lib/auth/live-authorization");
 const { GET } = await import("./route");
+const { handleTermStream } = await import("@/lib/host/term-stream-service");
 const id = "a".repeat(32);
 await devices.approveDevice(id); await devices.approveDevice("b".repeat(32));
-afterEach(() => {
+afterEach(async () => {
+  await devices.setDeviceRole(id, "owner");
   mocks.close.mockClear();
   mocks.detach.mockClear();
   mocks.attach.mockClear();
   mocks.verifyAuth.mockResolvedValue(true);
   mocks.hasPty.mockReturnValue(true);
+  vi.restoreAllMocks();
 });
 afterAll(async () => { delete process.env.OS_DEVICE_STORE; await rm(root, { recursive: true, force: true }); });
 
@@ -59,6 +63,15 @@ it("refuses the stream without an authenticated session instead of opening and c
   expect(mocks.attach).not.toHaveBeenCalled();
 });
 
+it("refuses initial connect with 403 when device was already demoted before opening the stream", async () => {
+  const policy = await devices.currentSessionPolicy("host");
+  await devices.setDeviceRole(id, "viewer");
+  mocks.session = { device_id: id, issued_at: Date.now(), expires_at: Date.now() + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch };
+  const res = await GET(new Request("https://host.test/api/v1/term/stream?id=pty"));
+  expect(res.status).toBe(403);
+  expect(mocks.attach).not.toHaveBeenCalled();
+});
+
 it("refuses with 400 without opening the stream when pty does not exist", async () => {
   const policy = await devices.currentSessionPolicy("host");
   mocks.session = { device_id: id, issued_at: Date.now(), expires_at: Date.now() + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch };
@@ -68,15 +81,31 @@ it("refuses with 400 without opening the stream when pty does not exist", async 
   expect(mocks.attach).not.toHaveBeenCalled();
 });
 
-it("rechecks live Owner authority before data delivery and kills the PTY after demotion", async () => {
+it("checks Owner authority on connect and on an interval timer (not per PTY chunk) and kills the PTY after demotion", async () => {
+  const authSpy = vi.spyOn(liveAuth, "liveSessionAuthorized");
   const policy = await devices.currentSessionPolicy("host");
   mocks.session = { device_id: id, issued_at: Date.now(), expires_at: Date.now() + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch };
-  const response = await GET(new Request("https://host.test/api/v1/term/stream?id=pty"));
+  const response = await handleTermStream(new Request("https://host.test/api/v1/term/stream?id=pty"), { authorityIntervalMs: 50 });
+  expect(response.status).toBe(200);
+  expect(authSpy).toHaveBeenCalledTimes(1);
+
   const reader = response.body!.getReader();
-  mocks.data!("permitted", 9);
-  expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: data");
+  for (let i = 0; i < 20; i += 1) {
+    mocks.data!(`chunk-${i}`, i * 10);
+  }
+  const firstChunk = await reader.read();
+  expect(new TextDecoder().decode(firstChunk.value)).toContain("event: data");
+  // Streaming 20 chunks must not trigger per-chunk auth-devices.json reads.
+  expect(authSpy.mock.calls.length).toBeLessThanOrEqual(2);
+
   await devices.setDeviceRole(id, "viewer");
-  mocks.data!("private-output-after-demotion", 30);
-  expect((await reader.read()).done).toBe(true);
-  expect(mocks.detach).toHaveBeenCalled(); expect(mocks.close).toHaveBeenCalledWith("pty", id);
+  // Drain any queued frames already enqueued before the interval tick; the timer closes the stream.
+  let closed = false;
+  for (let i = 0; i < 30; i += 1) {
+    const next = await reader.read();
+    if (next.done) { closed = true; break; }
+  }
+  expect(closed).toBe(true);
+  expect(mocks.detach).toHaveBeenCalled();
+  expect(mocks.close).toHaveBeenCalledWith("pty", id);
 });

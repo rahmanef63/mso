@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -95,5 +96,60 @@ describe("modular feature registry", () => {
     symlinkSync(path.join(store, "secure-app", "manifest.json"), path.join(symlinkPkg, "manifest.json"));
     expect(listModularFeatures("owner", store).features.map((f) => f.id)).not.toContain("symlink-manifest");
     expect(() => readModularFeatureAsset("symlink-manifest", "index.html", "owner", store)).toThrow(/feature_not_found/);
+  });
+
+  it("hashes every packaged dist file and rejects tampered, unlisted, or unverified secondary assets", () => {
+    const work = tempDir("mso-mod-all-");
+    const store = tempDir("mso-mod-store-all-");
+    const pkg = makePackage(work, { id: "multi-asset", minRole: "viewer" }, "<script src=\"app.js\"></script>");
+    mkdirSync(path.join(pkg, "dist", "assets"), { recursive: true });
+    writeFileSync(path.join(pkg, "dist", "app.js"), "console.log('ok');");
+    writeFileSync(path.join(pkg, "dist", "assets", "theme.css"), "body{color:black}");
+
+    const installed = installModularFeaturePackage(pkg, store);
+    expect(installed.files).toBeDefined();
+    expect(Object.keys(installed.files ?? {})).toEqual(["app.js", "assets/theme.css", "index.html"]);
+    expect(installed.files?.["index.html"]).toBe(installed.integrity);
+
+    // Untampered secondary assets serve cleanly.
+    expect(readModularFeatureAsset("multi-asset", "app.js", "viewer", store).bytes.toString("utf8")).toBe("console.log('ok');");
+    expect(readModularFeatureAsset("multi-asset", "assets/theme.css", "viewer", store).bytes.toString("utf8")).toBe("body{color:black}");
+
+    // Tampering with any secondary asset fails closed.
+    writeFileSync(path.join(store, "multi-asset", "dist", "app.js"), "fetch('/api/v1/exec')");
+    expect(() => readModularFeatureAsset("multi-asset", "app.js", "viewer", store)).toThrow(/asset_integrity_mismatch/);
+
+    // Dropping an unlisted file into dist/ after install is refused.
+    writeFileSync(path.join(store, "multi-asset", "dist", "dropped.js"), "alert(1)");
+    expect(() => readModularFeatureAsset("multi-asset", "dropped.js", "viewer", store)).toThrow(/asset_not_in_manifest/);
+
+    // Legacy manifest without `files` fails closed for secondary assets.
+    const manifestPath = path.join(store, "multi-asset", "manifest.json");
+    const legacy = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+    delete legacy.files;
+    writeFileSync(manifestPath, JSON.stringify(legacy));
+    expect(() => readModularFeatureAsset("multi-asset", "assets/theme.css", "viewer", store)).toThrow(/asset_integrity_unverified/);
+    expect(readModularFeatureAsset("multi-asset", "index.html", "viewer", store).bytes.toString("utf8")).toContain("app.js");
+  });
+
+  it("feature-pack CLI hashes all dist files into manifest.files on deploy", () => {
+    const work = tempDir("mso-pack-work-");
+    const store = tempDir("mso-pack-store-");
+    const pkg = makePackage(work, { id: "cli-pack", minRole: "viewer" }, "<h1>cli</h1>");
+    mkdirSync(path.join(pkg, "dist", "js"), { recursive: true });
+    writeFileSync(path.join(pkg, "dist", "js", "widget.js"), "export const x = 1;");
+
+    execFileSync(process.execPath, [path.resolve("scripts/feature-pack.mjs"), "deploy", pkg], {
+      env: { ...process.env, MSO_FEATURES_DIR: store },
+      stdio: "pipe",
+    });
+
+    const deployedManifest = JSON.parse(readFileSync(path.join(store, "cli-pack", "manifest.json"), "utf8")) as {
+      integrity: string;
+      files?: Record<string, string>;
+    };
+    expect(Object.keys(deployedManifest.files ?? {})).toEqual(["index.html", "js/widget.js"]);
+    expect(deployedManifest.files?.["index.html"]).toBe(deployedManifest.integrity);
+    expect(readModularFeatureAsset("cli-pack", "js/widget.js", "viewer", store).bytes.toString("utf8")).toBe("export const x = 1;");
   });
 });

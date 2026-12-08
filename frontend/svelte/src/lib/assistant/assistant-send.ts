@@ -13,6 +13,8 @@ export type SendContext = {
   readonly nextId: () => string;
   readonly emit: (patch: Partial<AssistantState>) => void;
   readonly patchMessage: (id: string, fn: (msg: AssistantMessage) => AssistantMessage, extra?: Partial<AssistantState>) => void;
+  readonly queueStreamDelta: (id: string, delta: { text?: string; reasoning?: string }) => void;
+  readonly flushStream: (extra?: Partial<AssistantState>) => void;
   readonly toWireHistory: (messages: AssistantMessage[]) => AssistantWireMessage[];
   readonly buildSystemPrompt: () => string | undefined;
   readonly beginStream: () => { run: number; chatGen: number; chat: number };
@@ -83,8 +85,8 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
         ...(system ? { system } : {}),
       },
       {
-        onText(chunk) { if (!stale()) ctx.patchMessage(assistantId, (m) => ({ ...m, text: m.text + chunk })); },
-        onReasoning(chunk) { if (!stale()) ctx.patchMessage(assistantId, (m) => ({ ...m, reasoning: (m.reasoning ?? "") + chunk })); },
+        onText(chunk) { if (!stale()) ctx.queueStreamDelta(assistantId, { text: chunk }); },
+        onReasoning(chunk) { if (!stale()) ctx.queueStreamDelta(assistantId, { reasoning: chunk }); },
         onToolUse(tool) {
           if (stale()) return;
           toolCount++;
@@ -102,7 +104,7 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
         },
         onDone() {
           if (stale()) return;
-          ctx.emit({
+          ctx.flushStream({
             streaming: false,
             liveActivity: { label: toolCount > 0 ? `Completed (${toolCount} tool calls)` : "Response complete", state: "done", toolCount },
           });
@@ -119,6 +121,6 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
     });
   } finally {
     ctx.setStreamAbort(undefined);
-    if (!stale() && ctx.state.streaming) ctx.emit({ streaming: false });
+    if (!stale() && ctx.state.streaming) ctx.flushStream({ streaming: false });
   }
 }

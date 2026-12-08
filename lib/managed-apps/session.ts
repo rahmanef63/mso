@@ -1,5 +1,6 @@
 import { MIN_SECRET_LEN, signSession, verifySession, type SessionPayload } from "@/lib/auth/session";
 import { liveSessionAuthorized } from "@/lib/auth/live-authorization";
+import { managedAppMinRole } from "./catalog";
 import { managedAppOrigin, cockpitOrigin } from "./origin";
 import type { ManagedAppId } from "./types";
 
@@ -30,12 +31,13 @@ export function verifyManagedAppSession(id: ManagedAppId, token: string, secret:
 }
 export async function managedAppSession(request: Request, id: ManagedAppId): Promise<SessionPayload | null> {
   const secret = process.env.OS_SESSION_SECRET ?? "";
+  const minRole = managedAppMinRole(id);
   const candidates = (request.headers.get("cookie") ?? "").split(";");
   for (const candidate of candidates) {
     const [name, ...parts] = candidate.trim().split("=");
     if (name !== MANAGED_APP_SESSION_COOKIE) continue;
     const session = verifyManagedAppSession(id, parts.join("="), secret);
-    if (session && await liveSessionAuthorized(session, "operator")) return session;
+    if (session && await liveSessionAuthorized(session, minRole)) return session;
   }
   return null;
 }
@@ -59,7 +61,7 @@ export async function gateManagedApp(request: Request, id: ManagedAppId): Promis
     const token = /^Bearer ([A-Za-z0-9._-]{20,4096})$/.exec(request.headers.get("authorization") ?? "")?.[1];
     const secret = process.env.OS_SESSION_SECRET ?? "";
     const session = token ? verifyManagedAppSession(id, token, secret, "ticket") : null;
-    if (!session || !await liveSessionAuthorized(session, "operator")) return response(id, null, 401);
+    if (!session || !await liveSessionAuthorized(session, managedAppMinRole(id))) return response(id, null, 401);
     const result = response(id, null, 204);
     const maxAge = Math.max(0, Math.floor((Math.min(session.parent_expires_at, Date.now() + COOKIE_TTL) - Date.now()) / 1000));
     result.headers.set("set-cookie", `${MANAGED_APP_SESSION_COOKIE}=${createManagedAppCookie(id, session, secret)}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`);
