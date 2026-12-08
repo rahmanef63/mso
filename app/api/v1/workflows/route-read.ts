@@ -8,6 +8,7 @@ import { msoCapabilityRuntime } from "@/lib/mcp/capability-runtime";
 import { listProjects, resolveProjectHint } from "@/lib/host/projects-api";
 import { catalogSkillsDetailed } from "@/lib/skills/catalog";
 import { getWorkflowGraph, listWorkflowGraphs, workflowGraphOwner } from "@/lib/workflow/graph-store";
+import { nextScheduleRun } from "@/lib/workflow/schedule";
 import { workflowGraphRunStatus } from "@/lib/workflow/graph-engine";
 import { listWorkflowGraphRuns } from "@/lib/workflow/graph-run-store";
 import { listWorkflowGraphVersions } from "@/lib/workflow/graph-version-store";
@@ -156,6 +157,21 @@ export async function handleGetWorkflow(req: NextRequest): Promise<Response> {
       const graph = await getWorkflowGraph(session.principal, q.get("graph_id")!);
       if (!graph) return failCode("workflow graph not found", 404);
       return NextResponse.json({ graph }, { headers });
+    }
+    if (q.get("schedule_next") === "1") {
+      // Preview of the saved cadence: same decision function the scheduler ticks with, so a shown
+      // instant is one the scheduler would actually fire on.
+      const graphRows = await listWorkflowGraphs(session.principal), next: Record<string, Record<string, string | null>> = {};
+      for (const graph of graphRows) {
+        for (const node of graph.nodes) {
+          if (node.type !== "schedule") continue;
+          const key = graph.id, row: Record<string, string | null> = next[key] ?? {};
+          try { row[node.id] = node.disabled ? null : nextScheduleRun(node, new Date(), graph.metadata.timezone || "UTC"); }
+          catch { row[node.id] = null; }
+          next[key] = row;
+        }
+      }
+      return NextResponse.json({ next }, { headers });
     }
     const graphs = await listWorkflowGraphs(session.principal);
     const query = q.get("q") ?? "";

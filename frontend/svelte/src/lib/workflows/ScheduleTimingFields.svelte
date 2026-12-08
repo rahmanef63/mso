@@ -1,0 +1,28 @@
+<script lang="ts">
+  import type { ScheduleTiming } from "./task-schedule.ts";
+
+  // Cadence fields shared by "New schedule" and the saved-row editor so both write the exact same
+  // config shape.
+  let { kind = $bindable(), dateTime = $bindable(), time = $bindable(), minutes = $bindable(), timezone = $bindable(), deviceTimezone, disabled = false }: {
+    kind: ScheduleTiming["kind"]; dateTime: string; time: string; minutes: number; timezone: string;
+    deviceTimezone: string; disabled?: boolean;
+  } = $props();
+</script>
+
+<label>Frequency
+  <select bind:value={kind} {disabled} aria-label="Frequency">
+    <option value="daily">Every day</option><option value="once">Once</option><option value="interval">At regular intervals</option>
+  </select>
+</label>
+{#if kind === "once"}
+  <label>Date and time ({deviceTimezone}) <input type="datetime-local" bind:value={dateTime} required {disabled} /></label>
+{:else if kind === "daily"}
+  <label>Time of day <input type="time" bind:value={time} required {disabled} /></label>
+  <label>Time zone <input bind:value={timezone} required placeholder="Asia/Jakarta" {disabled} /></label>
+{:else}
+  <label>Minutes between runs <input type="number" bind:value={minutes} min="1" max="10080" required {disabled} /></label>
+{/if}
+
+<style>
+  label { display: grid; gap: 0.45rem; min-width: 0; font-size: 0.875rem; }
+</style>

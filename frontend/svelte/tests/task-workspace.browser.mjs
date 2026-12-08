@@ -50,6 +50,16 @@ async function installFixture(context, role = "owner") {
           schedule = { ...schedule, revision: "new-r2", nodes: schedule.nodes.map(node => node.id === body.node_id ? { ...node, disabled: body.disabled } : node) };
           return respond({ graph: schedule });
         }
+        if (body.action === "schedule_update") {
+          assert.equal(body.expected_revision, schedule.revision);
+          assert.equal(body.node_id, "when");
+          // Cadence-only edit: the action node must arrive untouched.
+          schedule = { ...schedule, revision: "new-r3", nodes: schedule.nodes.map(node => node.id === body.node_id ? { ...node, config: body.config } : node) };
+          return respond({ graph: schedule });
+        }
+      }
+      if (query.get("schedule_next") === "1") {
+        return respond({ next: schedule ? { scheduled: { when: schedule.nodes[0].disabled ? null : "2026-12-08T01:00:00.000Z" } } : {} });
       }
       if (query.has("run_id")) return respond({ ...saved, error: "The peer needs more input.", nodes: [
         { id: "research", name: "Research", type: "agent", state: "failed", logs: ["Peer requested input."] },
@@ -98,10 +108,23 @@ try {
     await expect(scheduler.getByText("Schedule activated.")).toBeVisible();
     await scheduler.getByRole("button", { name: "Pause", exact: true }).click();
     await expect(scheduler.getByText("Paused", { exact: true })).toBeVisible();
+    // A paused schedule must not advertise an upcoming run.
+    await expect(scheduler.getByText("Paused, so nothing is scheduled.")).toBeVisible();
     await page.reload();
     await expect(scheduler.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
     await scheduler.getByRole("button", { name: "Resume", exact: true }).click();
     await expect(scheduler.getByText("Enabled", { exact: true })).toBeVisible();
+    // Honest next-run preview comes from the same decision function the scheduler ticks with.
+    await expect(scheduler.getByText(/^Next run /)).toBeVisible();
+    // Cadence edit is a new capability: change only "when", keep the action and revision check.
+    await scheduler.getByRole("button", { name: "Edit cadence" }).click();
+    const cadence = scheduler.locator("form.cadence-form");
+    await cadence.getByLabel("Frequency").selectOption("interval");
+    await cadence.getByLabel("Minutes between runs").fill("45");
+    await cadence.getByRole("button", { name: "Save cadence" }).click();
+    await expect(scheduler.getByText("Schedule cadence updated.")).toBeVisible();
+    await expect(scheduler.getByText("Every 45 minutes", { exact: true })).toBeVisible();
+    await expect(scheduler.locator("form.cadence-form")).toHaveCount(0);
 
     await page.goto(base + "/task-manager");
     const manager = page.getByRole("region", { name: "Task Manager" });

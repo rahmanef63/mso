@@ -1,5 +1,6 @@
 <script lang="ts">
   import { buildScheduledWorkflow, type ScheduleTiming } from "./task-schedule.ts";
+  import ScheduleTimingFields from "./ScheduleTimingFields.svelte";
   import type { WorkflowGraphDetail, WorkflowGraphDraft } from "./workflow-types.ts";
 
   type Agent = { id: string; title: string; kind: string };
@@ -35,19 +36,7 @@
   <label>Schedule name <input bind:value={name} required maxlength={160} /></label>
   <fieldset>
     <legend>When</legend>
-    <label>Frequency
-      <select bind:value={kind}>
-        <option value="daily">Every day</option><option value="once">Once</option><option value="interval">At regular intervals</option>
-      </select>
-    </label>
-    {#if kind === "once"}
-      <label>Date and time ({deviceTimezone}) <input type="datetime-local" bind:value={dateTime} required /></label>
-    {:else if kind === "daily"}
-      <label>Time of day <input type="time" bind:value={time} required /></label>
-      <label>Time zone <input bind:value={timezone} required placeholder="Asia/Jakarta" /></label>
-    {:else}
-      <label>Minutes between runs <input type="number" bind:value={minutes} min="1" max="10080" required /></label>
-    {/if}
+    <ScheduleTimingFields bind:kind bind:dateTime bind:time bind:minutes bind:timezone {deviceTimezone} disabled={busy} />
   </fieldset>
   <fieldset>
     <legend>Then</legend>
