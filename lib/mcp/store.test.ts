@@ -114,6 +114,7 @@ describe("tokens", () => {
     ];
     const results = await Promise.all(operations);
     expect(results.at(-1)).toBe(true);
+    await store.flushTokenTouches();
     expect(await store.validateToken("tok-race")).toBeNull();
   });
 

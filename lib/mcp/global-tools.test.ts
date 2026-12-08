@@ -65,10 +65,10 @@ describe("the scope ladder is the ONLY thing that narrows the catalog", () => {
     vi.unstubAllEnvs();
   });
 
-  it("still defaults consent to exec on a deployment that set no ceiling", () => {
+  it("defaults OAuth consent to least-privilege read even when ceiling allows exec", () => {
     vi.stubEnv("OS_MCP_MAX_SCOPE", "");
     expect(maxScope()).toBe("exec");
-    expect(defaultConsentScope(maxScope())).toBe("exec");
+    expect(defaultConsentScope(maxScope())).toBe("read");
     expect(parseScope(undefined), "an absent request is still least-privilege").toBe("read");
     vi.unstubAllEnvs();
   });

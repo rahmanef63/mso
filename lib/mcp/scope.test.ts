@@ -61,9 +61,9 @@ describe("maxScope / clampScope", () => {
     expect(clampScope("exec")).toBe("exec");
   });
 
-  it("preselects the highest tier the deployment permits on OAuth consent", () => {
-    expect(defaultConsentScope("exec")).toBe("exec");
-    expect(defaultConsentScope("write")).toBe("write");
+  it("always preselects least-privilege read on OAuth consent regardless of ceiling", () => {
+    expect(defaultConsentScope("exec")).toBe("read");
+    expect(defaultConsentScope("write")).toBe("read");
     expect(defaultConsentScope("read")).toBe("read");
   });
 
