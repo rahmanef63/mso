@@ -26,8 +26,47 @@ function usage() {
   ].join("\n"));
 }
 
+const MAX_ASSET_BYTES = 5 * 1024 * 1024;
+const MAX_PACKAGE_FILES = 500;
+
+function isValidRelativeEntry(entry) {
+  if (!entry || entry.startsWith("/") || entry.includes("\\") || entry.includes("\0")) return false;
+  return entry.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
+}
+
 function sha256(bytes) {
   return `sha256-${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+function hashDistFiles(distDir) {
+  const entries = [];
+  const walk = (dir, prefix) => {
+    for (const item of readdirSync(dir, { withFileTypes: true })) {
+      if (item.isSymbolicLink()) {
+        throw new Error(`symlinks are not allowed in dist/: ${prefix ? `${prefix}/${item.name}` : item.name}`);
+      }
+      const rel = prefix ? `${prefix}/${item.name}` : item.name;
+      const full = path.join(dir, item.name);
+      if (item.isDirectory()) {
+        walk(full, rel);
+        continue;
+      }
+      if (!item.isFile()) {
+        throw new Error(`non-regular file in dist/: ${rel}`);
+      }
+      if (entries.length >= MAX_PACKAGE_FILES) {
+        throw new Error(`package exceeds ${MAX_PACKAGE_FILES} file limit`);
+      }
+      const bytes = readFileSync(full);
+      if (bytes.length > MAX_ASSET_BYTES) {
+        throw new Error(`dist/${rel} exceeds ${MAX_ASSET_BYTES} byte limit`);
+      }
+      entries.push([rel, sha256(bytes)]);
+    }
+  };
+  walk(distDir, "");
+  entries.sort(([a], [b]) => a.localeCompare(b));
+  return Object.fromEntries(entries);
 }
 
 function cmdInit(dir, id, title) {
@@ -86,16 +125,20 @@ function cmdDeploy(dir) {
   const minRole = raw.minRole ?? "owner";
   if (!ROLES.has(minRole)) throw new Error("manifest.minRole must be viewer, operator, or owner");
   const entry = String(raw.entry ?? "index.html");
-  if (!entry || entry.startsWith("/") || entry.includes("..")) throw new Error("invalid manifest.entry");
+  if (!isValidRelativeEntry(entry)) throw new Error("invalid manifest.entry");
   const entryFile = path.join(distDir, entry);
   if (!existsSync(entryFile)) throw new Error(`missing entry file dist/${entry}`);
+  const files = hashDistFiles(distDir);
+  const entryDigest = files[entry];
+  if (!entryDigest) throw new Error(`missing entry digest for dist/${entry}`);
 
   const manifest = {
     ...raw,
     schemaVersion: 1,
     minRole,
     entry,
-    integrity: sha256(readFileSync(entryFile)),
+    integrity: entryDigest,
+    files,
     updatedAt: new Date().toISOString(),
   };
 
