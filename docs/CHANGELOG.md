@@ -24,6 +24,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `auth` keep the device-store mock inside the Semgrep parser's subset
 - `svelte` skip the Rust cutover drill when cargo is absent
 - `audit` align deadline, CLI quoting, role, and env expectations with the hardened behaviour
 
@@ -33,6 +34,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Chores**
 
+- `security` allowlist the reviewed journal-redaction fixtures
 - `bundle` re-baseline the entry ceiling to the measured Svelte 5.59 runtime floor
 
 ## 2026-12-08
