@@ -130,11 +130,17 @@ describe("session-files per-owner cache [PH6]", () => {
     const localCache = new SessionFilesCache(50);
     const readFromDisk = async (sessionId: string): Promise<AgentSession | null> => {
       const target = path.join(root, `${sessionId}.json`);
-      const st = await fs.lstat(target).catch(() => null);
-      if (!st?.isFile()) return null;
-      const parsed = JSON.parse(await fs.readFile(target, "utf8")) as AgentSession;
-      localCache.recordRead(parsed, statMeta(st), localCache.currentEpoch());
-      return parsed;
+      const handle = await fs.open(target, "r").catch(() => null);
+      if (!handle) return null;
+      try {
+        const st = await handle.stat();
+        if (!st.isFile()) return null;
+        const parsed = JSON.parse(await handle.readFile("utf8")) as AgentSession;
+        localCache.recordRead(parsed, statMeta(st), localCache.currentEpoch());
+        return parsed;
+      } finally {
+        await handle.close().catch(() => undefined);
+      }
     };
 
     const t0 = 1_000_000;
@@ -166,8 +172,15 @@ describe("session-files per-owner cache [PH6]", () => {
     const slowRead = async (id: string): Promise<AgentSession | null> => {
       const readEpoch = localCache.currentEpoch();
       const target = path.join(root, `${id}.json`);
-      const st = await fs.lstat(target);
-      const parsed = JSON.parse(await fs.readFile(target, "utf8")) as AgentSession;
+      const handle = await fs.open(target, "r");
+      let st;
+      let parsed: AgentSession;
+      try {
+        st = await handle.stat();
+        parsed = JSON.parse(await handle.readFile("utf8")) as AgentSession;
+      } finally {
+        await handle.close().catch(() => undefined);
+      }
       readStarted();
       await readPaused;
       localCache.recordRead(parsed, statMeta(st), readEpoch);

@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `security` remove the CodeQL TOCTOU, ReDoS fixture, and temp-file findings
 - `auth` bind per-device secrets, isolate capture sessions, and harden the session cookie
 - `features` sandbox modular packages, lazy-load shell chrome, and add thumbnails
 - `mcp` harden OAuth consent, delegated writes, rate limits, store touches, activity rotation, and profile filtering

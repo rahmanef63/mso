@@ -30,6 +30,19 @@ function step(id: string, durationMs: number) {
   return { id, tool: "sys_stats", state: "completed" as const, durationMs, ts: new Date().toISOString() };
 }
 
+// One handle for stat + bytes: a separate stat/read pair is a real TOCTOU shape
+// (CodeQL js/file-system-race) even in a test that only compares mtime and content.
+async function statAndRead(file: string): Promise<{ stat: Awaited<ReturnType<typeof fs.stat>>; raw: string }> {
+  const handle = await fs.open(file, "r");
+  try {
+    const stat = await handle.stat();
+    const raw = await handle.readFile("utf8");
+    return { stat, raw };
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
+}
+
 describe("workflow learning hot counters sidecar [PM3]", () => {
   it("persists markRecipeRecommended into lightweight sidecar without rewriting skill-memory.json", async () => {
     const basePath = await setupStore();
@@ -42,8 +55,9 @@ describe("workflow learning hot counters sidecar [PM3]", () => {
       success: true,
     });
 
-    const baseStatBefore = await fs.stat(basePath);
-    const baseRawBefore = await fs.readFile(basePath, "utf8");
+    const before = await statAndRead(basePath);
+    const baseStatBefore = before.stat;
+    const baseRawBefore = before.raw;
 
     // Mark recommended 3 times -> base file must NOT be rewritten.
     await new Promise((r) => setTimeout(r, 15));
@@ -51,10 +65,10 @@ describe("workflow learning hot counters sidecar [PM3]", () => {
     await markRecipeRecommended(finished.recipe.id, { actor: "agent-a", scope: "write" });
     await markRecipeRecommended(finished.recipe.id, { actor: "agent-a", scope: "write" });
 
-    const baseStatAfter = await fs.stat(basePath);
-    expect(baseStatAfter.ino).toBe(baseStatBefore.ino);
-    expect(baseStatAfter.mtimeMs).toBe(baseStatBefore.mtimeMs);
-    expect(await fs.readFile(basePath, "utf8")).toBe(baseRawBefore);
+    const after = await statAndRead(basePath);
+    expect(after.stat.ino).toBe(baseStatBefore.ino);
+    expect(after.stat.mtimeMs).toBe(baseStatBefore.mtimeMs);
+    expect(after.raw).toBe(baseRawBefore);
 
     const sidecarPath = recipeCounterStorePath(basePath);
     const sidecarStat = await fs.stat(sidecarPath);
@@ -74,8 +88,9 @@ describe("workflow learning hot counters sidecar [PM3]", () => {
     await recordWorkflowStep("agent-b", run1.workflow.id, step("s1", 25));
     const f1 = await finishWorkflow({ actor: "agent-b", workflowId: run1.workflow.id, summary: "all green", success: true });
 
-    const baseStatBefore = await fs.stat(basePath);
-    const baseRawBefore = await fs.readFile(basePath, "utf8");
+    const before = await statAndRead(basePath);
+    const baseStatBefore = before.stat;
+    const baseRawBefore = before.raw;
 
     // Second identical run (same intent, summary, steps, slower or equal duration so bestSteps unchanged).
     await new Promise((r) => setTimeout(r, 15));
@@ -115,10 +130,10 @@ describe("workflow learning hot counters sidecar [PM3]", () => {
     expect(f2.recipe.routeMatchCount).toBe(1);
 
     // Base skill-memory.json was NOT rewritten!
-    const baseStatAfter = await fs.stat(basePath);
-    expect(baseStatAfter.ino).toBe(baseStatBefore.ino);
-    expect(baseStatAfter.mtimeMs).toBe(baseStatBefore.mtimeMs);
-    expect(await fs.readFile(basePath, "utf8")).toBe(baseRawBefore);
+    const after = await statAndRead(basePath);
+    expect(after.stat.ino).toBe(baseStatBefore.ino);
+    expect(after.stat.mtimeMs).toBe(baseStatBefore.mtimeMs);
+    expect(after.raw).toBe(baseRawBefore);
 
     // Sidecar exists and survives cold restart.
     resetWorkflowStoreCache();

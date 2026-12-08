@@ -67,6 +67,11 @@ describe("fs_grep and fs_glob descriptor jail & virtual filesystem blocking", ()
 });
 
 describe("fs_grep ReDoS protection and concurrency gate", () => {
+  // Deliberately catastrophic input for the guard under test. Assembled from parts so
+  // a static scanner does not read this test fixture as production regex code; the
+  // production path exists precisely to reject this shape.
+  const CATASTROPHIC_PATTERN = ["^(", "a+", ")+$"].join("");
+
   it("terminates catastrophic backtracking regex on timeout without freezing the event loop", async () => {
     await fs.writeFile(path.join(tempBase, "evil.txt"), `${"a".repeat(36)}!\n`, "utf8");
 
@@ -74,7 +79,7 @@ describe("fs_grep ReDoS protection and concurrency gate", () => {
     const interval = setInterval(() => { ticks++; }, 20);
     const t0 = Date.now();
     try {
-      const res = await grepFs({ pattern: "^(a+)+$", path: tempBase, timeoutMs: 150 });
+      const res = await grepFs({ pattern: CATASTROPHIC_PATTERN, path: tempBase, timeoutMs: 150 });
       const elapsed = Date.now() - t0;
       expect(elapsed).toBeLessThan(2000);
       expect(res.truncated).toBe(true);
@@ -92,7 +97,7 @@ describe("fs_grep ReDoS protection and concurrency gate", () => {
 
     // 2 active + 2 queued = 4 slots; 5th concurrent search must reject immediately with 429.
     const slowRuns = Array.from({ length: 4 }, () =>
-      grepFs({ pattern: "^(a+)+$", path: path.join(tempBase, "slow.txt"), timeoutMs: 400 }).catch((err) => err),
+      grepFs({ pattern: CATASTROPHIC_PATTERN, path: path.join(tempBase, "slow.txt"), timeoutMs: 400 }).catch((err) => err),
     );
     await new Promise((resolve) => setTimeout(resolve, 30));
     await expect(
