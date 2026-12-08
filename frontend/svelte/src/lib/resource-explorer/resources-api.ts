@@ -64,3 +64,40 @@ export async function readReportPreview(resource: Resource, signal: AbortSignal)
     throw new ApiError("Invalid report preview.", 502);
   return { text: data.text, truncated: data.truncated };
 }
+
+/**
+ * Fetch the artifact bytes so a removed artifact reports an error instead of being saved as a file.
+ *
+ * A plain `<a download>` cannot see the status: a 404 body (or the SPA's HTML fallback) is written
+ * to disk under the artifact's filename with no error. The caller saves the returned blob itself.
+ */
+/**
+ * Download time budget for one artifact. Artifacts are capped at 12 MiB
+ * (`ARTIFACT_LIMITS.fileBytes`); a flat 30 s cap would abort a legitimate large artifact on a slow
+ * link, which the previous plain anchor never did, so the budget scales with the recorded size.
+ * `~64 KiB/s` plus the 30 s floor keeps the ordinary case unchanged.
+ */
+export function resourceDownloadTimeoutMs(bytes: number): number {
+  const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+  return Math.max(30_000, Math.ceil(size / 65536) * 1_000);
+}
+
+export async function readResourceFile(
+  resource: Resource, signal: AbortSignal,
+  bridge = detectShellBridge(), fetcher = fetch,
+) {
+  const reply = await fetcher(resolveApiUrl(pathFor(resource, false), bridge), {
+    headers: { Accept: "*/*" }, cache: "no-store",
+    credentials: bridge.apiBaseOrigin ? "include" : "same-origin",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(resourceDownloadTimeoutMs(resource.bytes))]),
+  });
+  if (reply.status === 401 || reply.status === 403) throw new ApiError("Explorer requires an Owner session.", reply.status);
+  if (reply.status === 404) throw new ApiError("This resource has expired or is unavailable.", 404);
+  if (!reply.ok) throw new ApiError("The download failed. Refresh and try again.", reply.status || 502);
+  const type = reply.headers.get("content-type") ?? "";
+  // The artifact store only persists PNG/JPEG/WebP or JSON (artifact-policy), and the route echoes
+  // the manifest mimeType, so an artifact can never be text/html. Any text/html here is the SPA's
+  // fallback page for a path with no artifact behind it, and must not be saved as the artifact.
+  if (type.includes("text/html")) throw new ApiError("This resource has expired or is unavailable.", 404);
+  return reply.blob();
+}
