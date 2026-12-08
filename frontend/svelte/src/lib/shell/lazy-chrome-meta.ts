@@ -13,7 +13,6 @@ export const LAZY_CHROME_KEYS = [
   "missionControl",
   "windowsStartMenu",
   "windowsRunDialog",
-  "appleDeviceSwitcher",
 ] as const;
 
 export type LazyChromeKey = (typeof LAZY_CHROME_KEYS)[number];

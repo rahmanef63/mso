@@ -7,7 +7,7 @@ import {
   type LazyChromeKey,
 } from "../src/lib/shell/lazy-chrome-meta.ts";
 
-test("LAZY_CHROME_KEYS exposes all five shell chromes and five overlays with no duplicates", () => {
+test("LAZY_CHROME_KEYS exposes six shell chromes and four overlays with no duplicates", () => {
   assert.deepEqual(LAZY_CHROME_KEYS, [
     "macosMenuBar",
     "macosDock",
@@ -19,9 +19,8 @@ test("LAZY_CHROME_KEYS exposes all five shell chromes and five overlays with no 
     "missionControl",
     "windowsStartMenu",
     "windowsRunDialog",
-    "appleDeviceSwitcher",
   ]);
-  assert.equal(new Set(LAZY_CHROME_KEYS).size, 11);
+  assert.equal(new Set(LAZY_CHROME_KEYS).size, 10);
 });
 
 test("createChromeLoaderCache deduplicates concurrent and cached loads per key", async () => {
@@ -117,7 +116,6 @@ test("WorkspaceRoot.svelte dynamically imports all five shell chromes and overla
     "MissionControl.svelte",
     "WindowsStartMenu.svelte",
     "WindowsRunDialog.svelte",
-    "AppleDeviceSwitcher.svelte",
   ];
   for (const file of lazyFiles) {
     assert.doesNotMatch(

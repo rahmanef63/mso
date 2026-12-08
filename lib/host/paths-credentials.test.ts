@@ -161,7 +161,7 @@ describe("recursive credential guard", () => {
     vi.stubEnv("HOME", fakeHome);
     clearCredentialRootsCache();
     let fakeNow = 1_000_000;
-    vi.spyOn(Date, "now").mockImplementation(() => fakeNow);
+    vi.spyOn(performance, "now").mockImplementation(() => fakeNow);
     const spy = vi.spyOn(fs.realpathSync, "native");
 
     expect(isCredentialPath(path.join(fakeHome, "safe", "file-0.txt"))).toBe(false);

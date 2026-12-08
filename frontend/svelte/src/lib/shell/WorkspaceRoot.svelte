@@ -72,7 +72,6 @@
     missionControl: typeof import("./MissionControl.svelte").default;
     windowsStartMenu: typeof import("./WindowsStartMenu.svelte").default;
     windowsRunDialog: typeof import("./WindowsRunDialog.svelte").default;
-    appleDeviceSwitcher: typeof import("./AppleDeviceSwitcher.svelte").default;
   };
 
   const CHROME_LOADERS: { [K in LazyChromeKey]: () => Promise<ChromeComponentMap[K]> } = {
@@ -86,7 +85,6 @@
     missionControl: () => import("./MissionControl.svelte").then((mod) => mod.default),
     windowsStartMenu: () => import("./WindowsStartMenu.svelte").then((mod) => mod.default),
     windowsRunDialog: () => import("./WindowsRunDialog.svelte").then((mod) => mod.default),
-    appleDeviceSwitcher: () => import("./AppleDeviceSwitcher.svelte").then((mod) => mod.default),
   };
 
   const chromeCache = createChromeLoaderCache<ChromeComponentMap[LazyChromeKey]>();

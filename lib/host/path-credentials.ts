@@ -72,6 +72,14 @@ const PRIVATE_KEY_NAMES = new Set<string>(PRIVATE_KEY_BASENAMES);
 
 const CREDENTIAL_ROOTS_TTL_MS = 5_000;
 
+// Monotonic clock for the cache TTL. Using Date.now() here means every path check
+// advances any fake clock a test installed for a scan deadline, which silently
+// rewrote the project-scan deadline contracts. performance.now is monotonic and
+// independent of the wall clock.
+function monotonicMs(): number {
+  return performance.now();
+}
+
 interface CredentialRootsCache {
   key: string;
   expiresAt: number;
@@ -104,7 +112,7 @@ function getCachedRoots(): CredentialRootsCache {
   const profilesKey = process.env.OS_AGENT_PROFILES_DIR === undefined ? "\x01" : process.env.OS_AGENT_PROFILES_DIR;
   const infraKey = process.env.OS_INFRA_STORE === undefined ? "\x01" : process.env.OS_INFRA_STORE;
   const key = `${h}\0${allowSensitive}\0${profilesKey}\0${infraKey}`;
-  const now = Date.now();
+  const now = monotonicMs();
   if (rootsCache && rootsCache.key === key && now < rootsCache.expiresAt) {
     return rootsCache;
   }
