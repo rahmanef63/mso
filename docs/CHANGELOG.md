@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-09
 
+**CI**
+
+- `security` scan the PR head instead of the synthetic merge ref
+
 **Other**
 
 - Fix opening PDFs from Files (#470)
