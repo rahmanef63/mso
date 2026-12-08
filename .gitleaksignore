@@ -97,3 +97,9 @@ b2442b3272d5fdda2cc6d9a1d07aac107a67b0cf:rust-shell/crates/mso-shell-core/src/se
 # historical fingerprints remain.
 beb07140e13def400d08c6f60a478afa539ca1ed:lib/host/services.test.ts:generic-api-key:55
 beb07140e13def400d08c6f60a478afa539ca1ed:lib/host/services.test.ts:generic-api-key:71
+
+# This branch's earlier main merge (e2fe4e34) carried the pre-runtime journal fixture.
+# The fixture is runtime-assembled after f015fe3f, so only these exact historical
+# fingerprints remain.
+e2fe4e340a3612f027c03ffc03f3827d6626f84f:lib/host/services.test.ts:generic-api-key:55
+e2fe4e340a3612f027c03ffc03f3827d6626f84f:lib/host/services.test.ts:generic-api-key:71

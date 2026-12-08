@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { readReportPreview, readResources, resourceUrl, type Resource, type ResourceKind } from "./resources-api.ts";
+  import { ApiError } from "../host-api.ts";
+  import { readReportPreview, readResourceFile, readResources, resourceUrl, type Resource, type ResourceKind } from "./resources-api.ts";
 
   let q = $state(""), kind = $state<"" | ResourceKind>("");
   let filters = $state({ q: "", kind: "" as "" | ResourceKind });
   let resources = $state<Resource[]>([]), nextBefore = $state<string>();
   let selected = $state<Resource | null>(null), report = $state<{ text: string; truncated: boolean } | null>(null);
   let error = $state(""), previewError = $state(""), unavailable = $state(0), loading = $state(false);
+  let downloading = $state(false), missing = $state(false);
   let listRequest: AbortController | undefined, previewRequest: AbortController | undefined;
   const message = (cause: unknown) => cause instanceof Error ? cause.message : "Explorer is unavailable.";
 
@@ -27,7 +29,14 @@
 
   function closePreview() {
     previewRequest?.abort();
-    selected = null; report = null; previewError = "";
+    selected = null; report = null; previewError = ""; missing = false;
+  }
+
+  // A removed artifact answers 404; keep that distinguishable so the preview can offer recovery
+  // instead of presenting the entry as if it still existed.
+  function fail(cause: unknown) {
+    previewError = message(cause);
+    missing = cause instanceof ApiError && (cause.status === 404);
   }
 
   async function open(row: Resource) {
@@ -38,7 +47,21 @@
     try {
       const next = await readReportPreview(row, request.signal);
       if (!request.signal.aborted) report = next;
-    } catch (cause) { if (!request.signal.aborted) previewError = message(cause); }
+    } catch (cause) { if (!request.signal.aborted) fail(cause); }
+  }
+
+  async function download(row: Resource) {
+    if (downloading) return;
+    downloading = true; previewError = "";
+    const request = previewRequest = new AbortController();
+    try {
+      const blob = await readResourceFile(row, request.signal);
+      if (request.signal.aborted) return;
+      const url = URL.createObjectURL(blob), anchor = document.createElement("a");
+      anchor.href = url; anchor.download = row.filename; anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) { if (!request.signal.aborted) fail(cause); }
+    finally { if (!request.signal.aborted) downloading = false; }
   }
 
   onMount(() => { void load(); return () => { listRequest?.abort(); previewRequest?.abort(); }; });
@@ -88,8 +111,14 @@
           </div>
           <p>{row.filename}</p>
           <p>{row.sessionTitle} · {Math.max(1, Math.round(row.bytes / 1024))} KB</p>
-          <a href={resourceUrl(row, false)} download={row.filename}>Download</a>
-          {#if previewError}<p class="feedback error" role="alert">{previewError}</p>
+          <a class="download" href={resourceUrl(row, false)} download={row.filename} aria-disabled={downloading}
+            onclick={(event) => { event.preventDefault(); void download(row); }}>
+            {downloading ? "Downloading…" : "Download"}
+          </a>
+          {#if previewError}
+            <p class="feedback error" role="alert">{previewError}</p>
+            {#if missing}<p class="recover">This entry is stale. Refresh the list to drop it, or search again.</p>{/if}
+            <button type="button" onclick={() => { closePreview(); void load(); }}>Refresh list</button>
           {:else if row.kind === "screenshot"}
             {#key row.id}
               <img src={resourceUrl(row, true)} alt={`Screenshot from ${row.sessionTitle}`} onerror={() => { previewError = "Screenshot preview is unavailable."; }} />
@@ -122,4 +151,7 @@
   h3 { margin: 0; }
   img { display: block; max-width: 100%; max-height: 55vh; object-fit: contain; margin-top: 0.65rem; }
   pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; }
+  .download { justify-self: start; }
+  .recover { margin: 0.35rem 0; }
+  .resource-preview .feedback { margin: 0.5rem 0; }
 </style>

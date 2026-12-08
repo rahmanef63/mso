@@ -100,3 +100,12 @@ describe("bounded artifact retention",()=>{
   const report=await cleanupSessionArtifacts({principal:other,dryRun:false});expect(report.results.some(r=>r.sessionId===one.id)).toBe(false);
  });
 });
+ it("refuses an html document as an artifact, so a real artifact can never be served as text/html",async()=>{
+  // Explorer's download guard treats text/html as the SPA fallback, not an artifact. That is only
+  // sound while the store cannot persist HTML: format is decided by content, not by extension.
+  for (const html of ["<!doctype html><html><body>report</body></html>", "<html><body>x</body></html>"])
+    await expect(saveSessionArtifact(one,Buffer.from(html),meta)).rejects.toThrow(/only PNG\/JPEG\/WebP images or JSON reports/);
+  await expect(registerIncomingArtifact(one,"report.html",meta)).rejects.toThrow(/inside MSO_SCREENSHOT_DIR/);
+  const artifact=await saveSessionArtifact(one,Buffer.from(JSON.stringify({html:"<html><body>x</body></html>"})),meta);
+  expect(artifact.mimeType).toBe("application/json");
+ });
