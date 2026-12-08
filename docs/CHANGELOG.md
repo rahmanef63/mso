@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `settings` keep the staged browser backup and stop claiming an unverified update (#474)
 - `svelte/explorer` reject HTML fallbacks and recover expired downloads (#472)
 - `svelte/scheduler` keep cadence previews accurate and preserve edits on conflict (#471)
 - `audit` close the December shell-execution paths and performance ceilings (#473)
@@ -20,10 +21,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `settings` never claim Up to date without a running build commit
-- `settings` keep a staged browser backup when the next file is refused
+- `integrations` stop reporting a failed Convex connection read as an empty vault
+- `integrations` keep a create bound to its submitting owner and finish it after the panel closes
+- `integrations` keep the viewed owner when a detail changes, and default new connections to it
+- `integrations` make the console owner filter reach every credential owner
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
+
+**Changed**
+
+- `integrations` load the chosen owner on demand, and explain deploy-key-only snapshots
 
 **Tests**
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { executeSnapshot, readSnapshotConnections, validateSnapshot, validateSnapshotJob, validateSnapshotList } from "../src/lib/integrations/convex-snapshots-api.ts";
+import { executeSnapshot, readSnapshotConnections, readSnapshotSources, validateSnapshot, validateSnapshotJob, validateSnapshotList } from "../src/lib/integrations/convex-snapshots-api.ts";
 
 const digest = "a".repeat(64), signal = () => new AbortController().signal;
 const archive = { id: "snapshot-fixture", connection: "source", deploymentName: "source-fixture", createdAt: "2026-12-01T00:00:00Z", bytes: 42, sha256: digest,
@@ -43,4 +43,18 @@ test("connection choices stay within the exact owner and require direct cloud ma
       { ...row, user: "bob", id: "other-owner" }, { ...row, id: "self-hosted", authMethod: "admin" }, { ...row, id: "external", source: "native-mcp" }] });
   });
   assert.deepEqual(rows.map(item => item.id), ["source"]);
+});
+
+test("snapshot sources separate a deploy-key-only owner from a management-capable one", async () => {
+  const row = { user: "alice", id: "source", label: "Source", provider: "convex", source: "direct", authMethod: "team", scope: "account", isDefault: false, missing: [], state: "verified" };
+  const deployKey = { ...row, id: "deploy", label: "Prod deployment key", authMethod: "deployment", scope: "deployment" };
+  const payload = Response.json({ version: 2, user: "alice", resolution: "explicit", users: [], connections: [row, deployKey,
+    { ...row, user: "bob", id: "other-owner" }, { ...row, id: "self-hosted", authMethod: "admin" }, { ...row, id: "external", source: "native-mcp" }] });
+  const sources = await readSnapshotSources("alice", signal(), async () => payload);
+  assert.deepEqual(sources.eligible.map((item) => item.id), ["source"]);
+  assert.deepEqual(sources.deployKeyOnly.map((item) => item.id), ["deploy"], "a deploy key is reported separately, never as an eligible source");
+  const onlyKey = await readSnapshotSources("alice", signal(), async () => Response.json({
+    version: 2, user: "alice", resolution: "explicit", users: [], connections: [deployKey] }));
+  assert.deepEqual(onlyKey.eligible, [], "a deploy-key-only owner has no snapshot source");
+  assert.deepEqual(onlyKey.deployKeyOnly.map((item) => item.id), ["deploy"]);
 });
