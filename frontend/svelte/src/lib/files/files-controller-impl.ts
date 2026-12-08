@@ -72,7 +72,9 @@ export function createFilesController(
     const run = ++previewGen, boundDir = dirGen;
     previewAbort?.abort();
 
-    if (mediaKind === "image" || mediaKind === "audio" || mediaKind === "video" || mediaKind === "binary") {
+    // PDF belongs with the media kinds: it is a binary document, not text. Reading it
+    // with readTextFile produced mojibake and never reached the viewer's frame branch.
+    if (mediaKind === "image" || mediaKind === "audio" || mediaKind === "video" || mediaKind === "binary" || mediaKind === "pdf") {
       emitReady({
         preview: { kind: "ready", path, name, content: "", mediaKind, entry: meta },
         notice: null,
