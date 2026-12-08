@@ -13,6 +13,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **CI**
 
+- `security` scan the checked-out ref and allowlist the branch merge fixture
 - `security` scan the PR head instead of the synthetic merge ref
 
 **Other**

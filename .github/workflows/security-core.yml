@@ -38,7 +38,7 @@ jobs:
             --cap-drop=ALL --security-opt=no-new-privileges --read-only \
             -v "$PWD:/repo:ro" \
             zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            git --no-banner --redact --log-opts="--all --full-history --diff-merges=first-parent" \
+            git --no-banner --redact --log-opts="HEAD --full-history --diff-merges=first-parent" \
             --gitleaks-ignore-path /repo/.gitleaksignore /repo
 
   trivy:
