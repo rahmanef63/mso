@@ -131,8 +131,8 @@ if [ "$REBUILD_ONLY" -eq 0 ]; then
   step "installing dependencies"
   # Cheap when nothing changed (~250ms), and a pulled commit may have moved a
   # dependency. node-pty is in trustedDependencies, so its native build runs here.
-  bun install || die "bun install failed"
-  node -e "require('node-pty')" || die "node-pty did not load after install — every /api/v1 route imports it"
+  bun install --frozen-lockfile || die "bun install --frozen-lockfile failed"
+  node -e "require('node-pty')" || die "node-pty did not load after install — terminal/PTY routes require it"
 fi
 
 STAGED_SVELTE="$ROOT/frontend/svelte/.build-staged"

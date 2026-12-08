@@ -299,7 +299,7 @@ offline_build_locked() {
   service_is_active && fail "mso.service became active before the offline build; rerun mso update"
   update_gateway_assert_offline_selected_origin_safe
   update_gateway_quiesce_all
-  (cd "$ROOT" && bun install) || fail "dependency install failed"
+  (cd "$ROOT" && bun install --frozen-lockfile) || fail "dependency install failed"
   (cd "$ROOT" && bash scripts/verify-build.sh) || fail "candidate build verification failed"
   (cd "$ROOT" && bun run svelte:build) || fail "production build failed"
   if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/rust-shell/Cargo.toml" ]; then
