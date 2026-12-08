@@ -103,7 +103,24 @@ try {
   assert.equal((await text(".update-pill")).trim(), "Up to date");
   passed.push("fresh: clean verified checkout stays up to date");
 
-  // 4b. Owner-only surface: a non-owner gets the notice, never the actions.
+  // 4a. No build SHA: the served version cannot be confirmed against the
+  // checkout, so the card must not claim it matches. Controls stay usable.
+  await load("noBuild");
+  assert.equal(await state(), "running-unverified");
+  assert.equal((await text(".update-pill")).trim(), "Running version not verified");
+  assert.match((await text(".update-metrics")) ?? "", /reports no commit SHA/);
+  assert.equal(await page.getByText("Up to date").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Rebuild and restart" }).count(), 1);
+  passed.push("noBuild: missing build SHA renders informational unverified, no up-to-date claim");
+
+  // 4b. A build naming a different commit keeps the higher priority pending state.
+  await load("pendingDiff");
+  assert.equal(await state(), "update-available");
+  assert.equal((await text(".update-pill")).trim(), "Rebuild pending");
+  assert.match((await text(".update-metrics")) ?? "", /99999999/);
+  passed.push("pendingDiff: different build commit keeps Rebuild pending over unverified");
+
+  // 4c. Owner-only surface: a non-owner gets the notice, never the actions.
   await page.goto(`${base}/index.html?scenario=verified&role=viewer`);
   await page.waitForFunction(
     () => document.querySelector('[data-testid="card"]')?.textContent?.includes("Owner role is required"),
@@ -116,7 +133,7 @@ try {
     assert.equal(await page.getByRole("button", { name }).count(), 0, `${name} must not render for a viewer`);
   passed.push("viewer: owner-only notice renders with zero update actions");
 
-  // 4c. Host read failure: the error is visible and no update action is offered.
+  // 4d. Host read failure: the error is visible and no update action is offered.
   await load("error");
   assert.equal(await state(), "error");
   assert.match(await text('[role="alert"]'), /Software update request failed \(500\)/);
@@ -134,7 +151,7 @@ try {
 
   assert.deepEqual(pageErrors, [], `page errors: ${pageErrors.join("; ")}`);
   for (const line of passed) console.log(`PASS ${line}`);
-  console.log(`PASS browser checks: ${passed.length}/8`);
+  console.log(`PASS browser checks: ${passed.length}/10`);
 } finally {
   await browser?.close().catch(() => {});
   server.kill("SIGTERM");

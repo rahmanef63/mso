@@ -89,6 +89,42 @@ test("a refused file never reaches the confirm step", () => {
   assert.equal(reloads(), 0);
 });
 
+test("a refused file keeps the import already staged and names it", () => {
+  const { flow, storage, reloads } = makeFlow({ [ACCENT_KEY]: "#111111" });
+  assert.equal(flow.openFile("good.json", backupJson({ [ACCENT_KEY]: "#222222" })).ok, true);
+  assert.equal(flow.openFile("broken.json", "{not json").ok, false);
+  // The bad pick changes nothing: the staged file, not the refused one, is what
+  // the confirm box still names.
+  assert.equal(flow.snapshot().pending?.file, "good.json");
+  assert.match(flow.snapshot().error ?? "", /Not valid JSON/);
+  assert.match(flow.snapshot().error ?? "", /good\.json is still waiting to be imported/);
+  assert.equal(storage.map.get(ACCENT_KEY), "#111111");
+  assert.equal(reloads(), 0);
+  // Confirming still writes only the file the box names.
+  assert.equal(flow.confirm().ok, true);
+  assert.equal(storage.map.get(ACCENT_KEY), "#222222");
+  assert.equal(reloads(), 1);
+});
+
+test("an unreadable file read keeps the staged import and says so", () => {
+  const { flow, storage, reloads } = makeFlow({ [ACCENT_KEY]: "#111111" });
+  flow.openFile("good.json", backupJson({ [ACCENT_KEY]: "#222222" }));
+  flow.readFailed("That file could not be read.");
+  assert.equal(flow.snapshot().pending?.file, "good.json");
+  assert.equal(flow.snapshot().error, "That file could not be read. good.json is still waiting to be imported.");
+  assert.equal(storage.map.get(ACCENT_KEY), "#111111");
+  assert.equal(reloads(), 0);
+});
+
+test("a refusal with nothing staged stays one sentence", () => {
+  const { flow } = makeFlow();
+  flow.openFile("x.json", "{not json");
+  assert.equal(flow.snapshot().error, "Not valid JSON.");
+  assert.doesNotMatch(flow.snapshot().error ?? "", /still waiting/);
+  flow.readFailed("That file could not be read.");
+  assert.equal(flow.snapshot().error, "That file could not be read.");
+});
+
 test("no reload when the write fails, and the previous values survive", () => {
   const storage = memoryStorage({ [ACCENT_KEY]: "#111111" });
   let reloads = 0;
