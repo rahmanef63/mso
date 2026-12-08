@@ -28,6 +28,11 @@ const STATUSES: Record<string, typeof BASE> = {
   pending: { ...BASE, behind: 0, pendingBuild: true, remoteChecked: true },
   pendingStale: { ...BASE, behind: 0, pendingBuild: true, remoteChecked: false },
   fresh: { ...BASE },
+  // A build with no commit SHA baked in (dev server, archive export) must not be
+  // reported as matching the checkout, even with a clean tree and no fetch.
+  noBuild: { ...BASE, buildSha: "" },
+  // A build that names a different commit is still a pending rebuild.
+  pendingDiff: { ...BASE, buildSha: "999999999999", pendingBuild: true },
 };
 
 const scenario = new URLSearchParams(location.search).get("scenario") ?? "stale";

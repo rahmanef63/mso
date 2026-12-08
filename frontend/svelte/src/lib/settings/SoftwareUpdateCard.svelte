@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { finishedSoftwareUpdate, hasAvailableUpdate } from "./update-outcome.ts";
+  import { finishedSoftwareUpdate, hasAvailableUpdate, sameCommit } from "./update-outcome.ts";
   import { isDemoMode } from "../demo/demo-adapter.ts";
   import {
     createSoftwareUpdateController,
@@ -108,6 +108,18 @@
     }
     if (info.dirty) return { label: "Checkout dirty", detail: "Uncommitted local changes are present in the checkout.", tone: "warn" };
     if (info.ahead > 0) return { label: "Local commits", detail: `Checkout is ahead by ${info.ahead} commit(s).`, tone: "neutral" };
+    // A clean checkout with nothing to fetch is not proof that the build the host
+    // is serving came from it. Without a build SHA both are the same commit only
+    // when they are comparable (see sameCommit), so stay informational here.
+    if (!sameCommit(info.buildSha, info.current)) {
+      return {
+        label: "Running version not verified",
+        detail: info.buildSha
+          ? `Running build ${info.buildSha.slice(0, 8)} cannot be compared with checkout ${info.current}; the served version is unconfirmed.`
+          : "This build reports no commit SHA, so the running version cannot be compared with the checkout.",
+        tone: "neutral",
+      };
+    }
     return {
       label: "Up to date",
       detail: info.remoteChecked ? "Checkout matches the configured update target." : "No local updates detected; remote check has not run.",
@@ -122,7 +134,8 @@
     if (view.kind !== "ready") return view.kind;
     if (view.status.running) return "running";
     if (hasAvailableUpdate(view.status)) return "update-available";
-    return view.status.supported ? "up-to-date" : "unsupported";
+    if (!view.status.supported) return "unsupported";
+    return sameCommit(view.status.buildSha, view.status.current) ? "up-to-date" : "running-unverified";
   });
 
   export function refresh() {
