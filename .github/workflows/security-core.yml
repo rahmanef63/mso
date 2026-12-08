@@ -25,6 +25,10 @@ jobs:
       - name: Checkout full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Scan the commits under review, not GitHub's synthetic refs/pull/<n>/merge
+          # commit. That merge commit is recreated on every push, so its fingerprint can
+          # never be allowlisted, and its content is already covered by the head commits.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
