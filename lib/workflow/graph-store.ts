@@ -111,7 +111,7 @@ export async function updateWorkflowGraph(principal: string, id: string, expecte
   return graph;
 }
 
-async function reviseGraph(
+export async function reviseGraph(
   principal: string, id: string, expectedRevision: string, reason: WorkflowGraphVersionReason,
   revise: (current: WorkflowGraph) => WorkflowGraphDefinition,
 ): Promise<WorkflowGraph> {

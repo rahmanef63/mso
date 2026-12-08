@@ -33,6 +33,29 @@ export async function changeScheduleApi(graph: WorkflowGraphDetail, nodeId: stri
   return normalizeGraphDetail(payload.graph);
 }
 
+export async function changeScheduleCadenceApi(graph: WorkflowGraphDetail, nodeId: string, config: Record<string, unknown>, signal: AbortSignal) {
+  const payload = await workflowRequestJson("/api/v1/workflows", {
+    method: "POST", body: {
+      action: "schedule_update", graph_id: graph.id, expected_revision: graph.revision, node_id: nodeId, config,
+    },
+  }, "Change schedule cadence", signal, fetch, detectShellBridge());
+  if (!isRecord(payload)) throw new ApiError("Schedule response is invalid.", 502);
+  return normalizeGraphDetail(payload.graph);
+}
+
+export async function readScheduleNextRuns(signal: AbortSignal): Promise<Record<string, Record<string, string | null>>> {
+  const data = await read("/api/v1/workflows?schedule_next=1", "Next scheduled runs", signal);
+  if (!isRecord(data) || !isRecord(data.next)) throw new ApiError("Next run response is invalid.", 502);
+  const rows: Record<string, Record<string, string | null>> = {};
+  for (const [graphId, value] of Object.entries(data.next)) {
+    if (!isRecord(value)) continue;
+    const row: Record<string, string | null> = {};
+    for (const [nodeId, at] of Object.entries(value)) if (at === null || typeof at === "string") row[nodeId] = at;
+    rows[graphId] = row;
+  }
+  return rows;
+}
+
 export async function readLocalAgentQueue(signal: AbortSignal): Promise<LocalAgentRow[]> {
   const data = await read("/api/v1/local-agents?includeOffline=1", "Local agents", signal);
   if (!isRecord(data) || !Array.isArray(data.agents)) throw new ApiError("Local agent response is invalid.", 502);
