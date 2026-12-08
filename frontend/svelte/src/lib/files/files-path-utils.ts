@@ -20,6 +20,13 @@ export function joinFsPath(dir: string, name: string): string {
   return normalizeFsPath(`${dir}/${name}`);
 }
 
+export function pathBaseName(raw: string): string {
+  const clean = normalizeFsPath(raw);
+  if (!clean || clean === "/" || clean === "~") return clean;
+  const idx = clean.lastIndexOf("/");
+  return idx === -1 ? clean : clean.slice(idx + 1);
+}
+
 export function validateEntryName(raw: string, label = "Folder"): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return `${label} name is required.`;

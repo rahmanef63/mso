@@ -4,7 +4,7 @@
   import type { PathCrumb } from "./FilesChromeHeader.svelte";
   import type { FsUsageInfo } from "./files-extended-api.ts";
 
-  const PLACE_GLYPHS = ["g-folder-fill", "g-disk", "g-share", "g-clock"] as const;
+  const PLACE_GLYPHS = ["g-folder", "g-disk", "g-share", "g-clock"] as const;
 
   let {
     mode,
@@ -13,6 +13,7 @@
     parent,
     parentTitle,
     sidebarOpen = false,
+    filterText = $bindable(""),
     pathSegments = [],
     roots = [],
     itemCount = 0,
@@ -20,6 +21,11 @@
     selectedName = null,
     diskUsage = null,
     usageLoading = false,
+    shelfCount = 0,
+    splitOpen = false,
+    onToggleShelf,
+    onToggleSplit,
+    onOpenQuickJump,
     onRefreshUsage,
     onNavigate,
     onGoParent,
@@ -30,6 +36,7 @@
     parent: string | null;
     parentTitle: string;
     sidebarOpen?: boolean;
+    filterText?: string;
     pathSegments?: readonly PathCrumb[];
     roots?: readonly { label: string; path: string }[];
     itemCount?: number;
@@ -37,13 +44,18 @@
     selectedName?: string | null;
     diskUsage?: FsUsageInfo | null;
     usageLoading?: boolean;
+    shelfCount?: number;
+    splitOpen?: boolean;
+    onToggleShelf?: () => void;
+    onToggleSplit?: () => void;
+    onOpenQuickJump?: () => void;
     onRefreshUsage?: () => void;
     onNavigate: (p: string) => void;
     onGoParent: () => void;
   } = $props();
 
   let usageLabel = $derived.by(() => {
-    if (!diskUsage) return "Not checked";
+    if (!diskUsage) return "Storage";
     if (diskUsage.kind === "disk") {
       return `${bytes(diskUsage.used)} / ${bytes(diskUsage.total)}`;
     }
@@ -59,9 +71,17 @@
   <aside
     class="files-sidebar"
     class:open={sidebarOpen}
-    aria-label={variant === "finder" ? "Finder Favorites" : "Quick access"}
+    aria-label={variant === "finder" ? "Finder Favourites" : "Quick access"}
   >
-    <p class="sidebar-group-title">{variant === "finder" ? "Favorites" : "Quick access"}</p>
+    {#if variant === "finder"}
+      <label class="sidebar-search">
+        <span class="sr-only">Filter current folder</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
+        <input type="search" bind:value={filterText} placeholder="Search" />
+      </label>
+    {/if}
+
+    <p class="sidebar-group-title">{variant === "finder" ? "Favourites" : "Quick access"}</p>
     {#each roots as place, i (place.path)}
       <button
         type="button"
@@ -72,7 +92,7 @@
         <span class="place-glyph" aria-hidden="true">
           <svg viewBox="0 0 24 24"><use href={`#${PLACE_GLYPHS[i % PLACE_GLYPHS.length]}`} /></svg>
         </span>
-        <span>{place.label}</span>
+        <span class="place-label">{place.label}</span>
       </button>
     {/each}
     {#if parent}
@@ -80,13 +100,39 @@
         <span class="place-glyph" aria-hidden="true">
           <svg viewBox="0 0 24 24"><use href="#g-chevron-left" /></svg>
         </span>
-        <span>Parent ({parentTitle})</span>
+        <span class="place-label">{parentTitle}</span>
       </button>
     {/if}
 
+    <p class="sidebar-group-title">Workspace</p>
+    {#if onOpenQuickJump}
+      <button type="button" class="place-item" onclick={onOpenQuickJump}>
+        <span class="sidebar-dot is-blue" aria-hidden="true"></span>
+        <span class="place-label">Quick Jump</span>
+        <span class="sidebar-kbd">Ctrl+K</span>
+      </button>
+    {/if}
+    {#if onToggleSplit}
+      <button type="button" class="place-item" class:active={splitOpen} onclick={onToggleSplit}>
+        <span class="sidebar-dot is-green" aria-hidden="true"></span>
+        <span class="place-label">Split View</span>
+      </button>
+    {/if}
+    {#if onToggleShelf}
+      <button type="button" class="place-item" onclick={onToggleShelf}>
+        <span class="sidebar-dot is-coral" aria-hidden="true"></span>
+        <span class="place-label">Drop Zone</span>
+        {#if shelfCount > 0}<span class="sidebar-pill">{shelfCount}</span>{/if}
+      </button>
+    {/if}
+
+    <p class="sidebar-group-title">Locations</p>
     <div class="sidebar-usage" data-disk-usage>
       <div class="usage-head">
-        <span class="sidebar-group-title">Storage</span>
+        <span class="usage-host">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-disk" /></svg>
+          <span>This VPS</span>
+        </span>
         {#if onRefreshUsage}
           <button
             type="button"
@@ -94,7 +140,7 @@
             disabled={usageLoading}
             onclick={onRefreshUsage}
           >
-            {usageLoading ? "..." : diskUsage ? "Refresh" : "Check"}
+            {usageLoading ? "..." : diskUsage ? "Sync" : "Check"}
           </button>
         {/if}
       </div>

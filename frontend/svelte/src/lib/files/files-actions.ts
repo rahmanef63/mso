@@ -119,7 +119,19 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   async function submitRename(fromName: string): Promise<void> {
-    if (await deps.controller?.renameEntry(fromName, deps.renameDraft)) deps.renamingName = null;
+    const view = deps.view;
+    const toName = deps.renameDraft.trim();
+    if (await deps.controller?.renameEntry(fromName, deps.renameDraft)) {
+      deps.renamingName = null;
+      if (view.kind === "ready" && toName && fromName.trim() !== toName) {
+        deps.onUndoEntry?.({
+          kind: "rename",
+          dir: view.path,
+          pairs: [{ from: fromName.trim(), to: toName }],
+          label: `Rename "${fromName.trim()}"`,
+        });
+      }
+    }
   }
 
   async function startEdit(path: string, content: string): Promise<void> {
@@ -158,7 +170,16 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   async function handleBatchTransfer(mode: "copy" | "move", dest: string): Promise<void> {
-    if (await deps.controller?.batchTransfer(mode, [...deps.selectedNames], dest) && mode === "move") {
+    const view = deps.view;
+    const names = [...deps.selectedNames];
+    if (await deps.controller?.batchTransfer(mode, names, dest) && mode === "move") {
+      if (view.kind === "ready" && names.length > 0) {
+        deps.onUndoEntry?.({
+          kind: "move",
+          pairs: names.map((n) => ({ from: joinFsPath(view.path, n), to: joinFsPath(dest.trim(), n) })),
+          label: `Move ${names.length} item(s)`,
+        });
+      }
       deps.selectedNames = new Set();
     }
   }

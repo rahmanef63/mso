@@ -1,6 +1,5 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
   import {
     DEFAULT_THUMB_WIDTH,
@@ -8,6 +7,7 @@
     buildThumbnailUrl,
   } from "./files-extended-api.ts";
   import { entryBadgeText, mediaKindFor } from "./files-meta.ts";
+  import { entryVisualFor } from "./files-icon-theme.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
@@ -159,7 +159,8 @@
   {#each mounted as entry (entry.name)}
     {@const checked = selectedNames.has(entry.name)}
     {@const thumb = thumbUrl(entry)}
-    <li class="icon-cell" class:selected={checked || previewName === entry.name}>
+    {@const visual = entryVisualFor(entry)}
+    <li class="icon-cell" class:selected={checked || previewName === entry.name} class:menu-open={openMenuName === entry.name}>
       <div class="icon-cell-top">
         <input
           type="checkbox"
@@ -213,24 +214,38 @@
           data-entry-open={entry.name}
           onclick={(e) => onActivate(entry, e)}
         >
-          {#if thumb}
-            <img
-              class="icon-thumb"
-              src={thumb}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              onerror={() => handleThumbError(entry.name)}
-            />
-          {:else if entry.kind === "dir"}
-            <svg class="icon-folder" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
-          {:else}
-            <span class="icon-art" aria-hidden="true">
-              <span class="icon-art-ext">{entryBadgeText(entry)}</span>
-            </span>
-          {/if}
-          <span class="icon-label">{entry.name}</span>
-          <span class="icon-sub">{entry.kind === "file" ? bytes(entry.size) : "Folder"}</span>
+          <span class="icon-stage" aria-hidden="true">
+            {#if visual.kind === "folder"}
+              <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
+            {:else if visual.kind === "image" && thumb}
+              <img
+                class="apple-img-thumb"
+                src={thumb}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onerror={() => handleThumbError(entry.name)}
+              />
+            {:else if visual.kind === "image"}
+              <span class="apple-media-tile" style:background={visual.gradient}>
+                <svg viewBox="0 0 24 24"><use href="#g-photo" /></svg>
+              </span>
+            {:else if visual.kind === "audio"}
+              <span class="apple-media-tile is-audio" style:background={visual.gradient}>
+                <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" /></svg>
+              </span>
+            {:else if visual.kind === "video"}
+              <span class="apple-media-tile is-video" style:background={visual.gradient}>
+                <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" stroke="none" /></svg>
+              </span>
+            {:else}
+              <span class="apple-doc-sheet">
+                <span class="apple-doc-fold"></span>
+                <span class="apple-doc-pill" style:background={visual.color}>{visual.badge || entryBadgeText(entry)}</span>
+              </span>
+            {/if}
+          </span>
+          <span class="icon-label" title={entry.name}>{entry.name}</span>
         </button>
       {/if}
 

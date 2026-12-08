@@ -171,7 +171,7 @@ export function createFilesController(
 
   return {
     openDir, openFile, closePreview, saveFile, mkdir, removeEntry,
-    renameEntry, uploadFiles, batchDelete, batchTransfer,
+    renameEntry, uploadFiles, batchDelete, batchTransfer, runMutation,
     goParent: () => (currentReady?.parent ? openDir(currentReady.parent) : Promise.resolve()),
     refresh: () => openDir(currentPath),
     setNotice: (notice: string) => { if (!disposed && currentReady) emitReady({ notice, actionError: null }); },
