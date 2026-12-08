@@ -7,7 +7,10 @@ import { getClient, isAutoRegisterableClientId } from "@/lib/mcp/store";
 import { isAllowedRedirect } from "@/lib/mcp/pkce";
 import { denyUrl, selfUrl } from "@/lib/mcp/redirect";
 import { defaultConsentScope, maxScope, mcpEnabled, type Scope } from "@/lib/mcp/scope";
+import { readRequestText, RequestBodyError } from "@/lib/security/request-body";
 import { approve } from "./actions";
+
+const AUTHORIZE_MAX_BODY_BYTES = 16 * 1024;
 
 const TIERS: { value: Scope; label: string; blurb: string }[] = [
   { value: "read", label: "Read only", blurb: "List and read files, disk usage, CPU/memory, processes, installed apps." },
@@ -117,7 +120,35 @@ export async function GET(req: Request): Promise<NextResponse> {
 }
 
 export async function POST(req: Request): Promise<NextResponse> {
-  const form = await req.formData();
+  const contentType = req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (contentType !== "application/x-www-form-urlencoded") {
+    return htmlPage(
+      "Authorization refused",
+      `<h1>Authorization refused</h1><p role="alert">Unsupported form content type.</p>`,
+      415,
+    );
+  }
+  let rawBody: string;
+  try {
+    rawBody = await readRequestText(req, AUTHORIZE_MAX_BODY_BYTES);
+  } catch (error) {
+    const status = error instanceof RequestBodyError ? error.status : 400;
+    const message =
+      status === 413
+        ? "Authorization request is too large."
+        : status === 408
+          ? "Authorization request timed out."
+          : "Invalid authorization form payload.";
+    return htmlPage(
+      "Authorization refused",
+      `<h1>Authorization refused</h1><p role="alert">${esc(message)}</p>`,
+      status,
+    );
+  }
+  const form = new FormData();
+  for (const [key, value] of new URLSearchParams(rawBody)) {
+    form.append(key, value);
+  }
   const result = await approve(form);
   if (!result.ok) {
     return htmlPage("Authorization refused", `<h1>Authorization refused</h1><p role="alert">${esc(result.error)}</p>`, 400);
