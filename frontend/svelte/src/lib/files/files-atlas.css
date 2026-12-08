@@ -1,0 +1,1089 @@
+/* Apple-OS-Shell Finder minimum visual spec + Atlas progressive-disclosure
+ * workspace layers (hairline tabs, flush split pane, floating overlays, shelf). */
+
+/* 1. Full-bleed edge-to-edge Finder shell (zero nested box padding/borders) */
+.files-shell.is-finder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.files-shell.is-finder .finder-toolbar {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  gap: 10px;
+  flex: none;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+  backdrop-filter: blur(var(--blur)) saturate(180%);
+  border-bottom: 0.5px solid var(--sep);
+}
+
+.files-shell .finder-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.files-shell .toolbar-pill-count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.files-shell.is-finder .finder-search {
+  width: 11.5rem;
+  flex: 0 1 11.5rem;
+  min-width: 6.5rem;
+  height: 27px;
+  border-radius: 8px;
+  background: var(--fill);
+  padding: 0 9px;
+}
+
+.files-shell.is-finder .files-body.has-sidebar {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+}
+
+.files-shell.is-finder .files-sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 8px 18px;
+  background: var(--sidebar);
+  border-right: 0.5px solid var(--sep);
+  gap: 1px;
+  overflow-x: hidden;
+}
+
+.files-shell .sidebar-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  margin: 0 2px 10px;
+  padding: 0 9px;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--label2);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.files-shell .sidebar-search svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  flex-shrink: 0;
+}
+
+.files-shell .sidebar-search input {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font-size: 13px;
+  padding: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.files-shell .sidebar-search input::placeholder { color: var(--label2); }
+
+.files-shell.is-finder .sidebar-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label2);
+  padding: 10px 10px 3px;
+  margin: 0;
+}
+
+.files-shell.is-finder .place-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 29px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--label);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.files-shell .place-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.files-shell .place-glyph {
+  display: inline-flex;
+  color: var(--tint);
+  flex-shrink: 0;
+}
+
+.files-shell .place-glyph svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.files-shell .sidebar-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin: 0 3px;
+}
+
+.files-shell .sidebar-dot.is-coral { background: #ff453a; }
+.files-shell .sidebar-dot.is-blue { background: #0a84ff; }
+.files-shell .sidebar-dot.is-green { background: #30d158; }
+
+.files-shell .sidebar-kbd {
+  font-size: 10px;
+  color: var(--label2);
+  font-family: var(--font-mono);
+  flex-shrink: 0;
+}
+
+.files-shell .sidebar-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--fill2);
+  color: var(--label);
+  flex-shrink: 0;
+}
+
+.files-shell.is-finder .place-item.active .sidebar-kbd,
+.files-shell.is-finder .place-item.active .sidebar-pill {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.files-shell .usage-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--label);
+  min-width: 0;
+}
+
+.files-shell .usage-host svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--label2);
+  stroke-width: 1.8;
+  flex-shrink: 0;
+}
+
+.files-shell.is-finder .sidebar-usage {
+  border-top: 0;
+  padding: 4px 8px 8px;
+  margin-top: 0;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.files-shell.is-finder .usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 2. Finder content canvas + apple-os-shell icons (Grid & List) */
+.files-shell.is-finder .files-main {
+  padding: 18px 22px 44px;
+  background: var(--bg);
+}
+
+.files-shell.is-finder .files-controls-wrap {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 0;
+  overflow: visible;
+  z-index: 18;
+}
+
+.files-shell.is-finder .files-controls-wrap.has-selection {
+  height: auto;
+  padding: 6px 14px;
+  border-bottom: 0.5px solid var(--sep);
+  background: var(--sidebar);
+  justify-content: space-between;
+}
+
+.files-shell.is-finder .finder-overflow {
+  position: absolute;
+  right: 92px;
+  bottom: 4px;
+  top: auto;
+  z-index: 20;
+}
+
+.files-shell.is-finder .finder-overflow .overflow-panel {
+  top: auto;
+  bottom: 30px;
+}
+
+.files-shell.is-finder .files-controls-wrap.has-selection .finder-overflow {
+  position: static;
+}
+
+.files-shell.is-finder .files-controls-wrap.has-selection .finder-overflow .overflow-panel {
+  top: 30px;
+  bottom: auto;
+}
+
+.files-shell.is-finder .batch-bar {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.files-shell .icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 22px 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.files-shell .icon-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 6px 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  transition: background var(--durF);
+}
+
+.files-shell .icon-cell:hover { background: var(--fill); }
+
+.files-shell .icon-cell.selected {
+  background: var(--tint);
+  color: #ffffff;
+}
+
+.files-shell .icon-cell-top {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--durF);
+  z-index: 4;
+}
+
+.files-shell .icon-cell:hover .icon-cell-top,
+.files-shell .icon-cell:focus-within .icon-cell-top,
+.files-shell .icon-cell.selected .icon-cell-top,
+.files-shell .icon-cell.menu-open .icon-cell-top {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.files-shell .icon-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  cursor: default;
+}
+
+.files-shell .icon-stage {
+  height: 64px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+}
+
+.files-shell .apple-folder-icon {
+  width: 62px;
+  height: 54px;
+  color: #57b3ff;
+  fill: #57b3ff;
+  stroke: none;
+  display: block;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.2));
+}
+
+.files-shell .folder-glyph {
+  color: #57b3ff;
+  fill: #57b3ff;
+}
+
+.files-shell .apple-img-thumb {
+  width: 58px;
+  height: 58px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+  display: block;
+}
+
+.files-shell .apple-media-tile {
+  width: 58px;
+  height: 58px;
+  border-radius: 11px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.files-shell .apple-media-tile svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+}
+
+.files-shell .apple-doc-sheet {
+  width: 46px;
+  height: 58px;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  position: relative;
+  overflow: hidden;
+  display: block;
+}
+
+.files-shell .apple-doc-fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 13px 13px;
+  border-color: transparent transparent #dfe0e4 #cfd0d5;
+}
+
+.files-shell .apple-doc-pill {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 8px;
+  height: 16px;
+  border-radius: 3.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.4px;
+}
+
+.files-shell .icon-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  color: var(--label);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.files-shell .icon-cell.selected .icon-label { color: #ffffff; }
+
+/* Clean apple-os-shell List view (no noisy row buttons at rest) */
+.files-shell.is-finder .entry-list {
+  border-radius: 8px;
+  border: 0.5px solid var(--sep);
+  background: transparent;
+  overflow: visible;
+}
+
+.files-shell.is-finder .entry-item {
+  padding: 2px 8px;
+  border-bottom: 0.5px solid var(--sep);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.files-shell.is-finder .entry-item:last-child { border-bottom: 0; }
+
+.files-shell.is-finder .entry-item .entry-actions {
+  opacity: 0;
+  transition: opacity var(--durF);
+}
+
+.files-shell.is-finder .entry-item:hover .entry-actions,
+.files-shell.is-finder .entry-item:focus-within .entry-actions,
+.files-shell.is-finder .entry-item.selected .entry-actions,
+.files-shell.is-finder .entry-item.menu-open .entry-actions {
+  opacity: 1;
+}
+
+.files-shell .list-media-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+.files-shell .doc-card {
+  width: auto;
+  min-width: 28px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: static;
+}
+
+.files-shell .doc-card-ext {
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.35px;
+  position: static;
+}
+
+.files-shell .kind-col-badge {
+  font-size: 12px;
+  color: var(--label2);
+  white-space: nowrap;
+}
+
+.files-shell .entry-row.selected .kind-col-badge {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+/* 3. Sleek hairline Tab Strip (visible only when >1 tab or closed tabs exist) */
+.files-shell .files-tabbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  height: 31px;
+  padding: 0 10px;
+  background: var(--sidebar);
+  border-bottom: 0.5px solid var(--sep);
+  flex: none;
+}
+
+.files-shell .files-tabs-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.files-shell .files-tab-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--label2);
+  flex-shrink: 0;
+  max-width: 11rem;
+  transition: background var(--durF), color var(--durF);
+}
+
+.files-shell .files-tab-chip:hover:not(.active) {
+  background: var(--fill);
+  color: var(--label);
+}
+
+.files-shell .files-tab-chip.active {
+  background: var(--elev);
+  color: var(--label);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.files-shell .files-tab-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 8px;
+  min-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 9rem;
+}
+
+.files-shell .files-tab-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  padding: 0 5px;
+  min-height: 20px;
+  opacity: 0.65;
+}
+
+.files-shell .files-tab-close:hover { opacity: 1; }
+
+.files-shell .files-tab-trailing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.files-shell .files-tab-action {
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--label2);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 7px;
+  min-height: 22px;
+}
+
+.files-shell .files-tab-action:hover {
+  background: var(--fill);
+  color: var(--label);
+}
+
+/* 4. Inline drawers & toast feedback (subtle, flush) */
+.files-shell .files-inline-drawer {
+  padding: 8px 14px;
+  border-bottom: 0.5px solid var(--sep);
+  background: var(--sidebar);
+}
+
+.files-shell.is-finder .files-toast-bar {
+  margin: 6px 14px 0;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  border-radius: 8px;
+}
+
+/* 5. Floating Glass Overlays (Quick Jump Ctrl+K & Batch Rename) */
+.files-shell .files-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 56px 16px 16px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.files-shell .files-overlay-card {
+  width: min(32rem, 100%);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 0.5px solid var(--glass-stroke, var(--sep));
+  background: var(--card, var(--panel-solid));
+  box-shadow: var(--shadow-pop);
+}
+
+.files-shell .files-overlay-card.is-wide {
+  width: min(38rem, 100%);
+}
+
+.files-shell .quick-jump-panel,
+.files-shell .batch-rename-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+}
+
+.files-shell .quick-jump-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.files-shell .quick-jump-bar input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.files-shell .quick-jump-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.files-shell .quick-jump-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--label);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.files-shell .quick-jump-item:hover,
+.files-shell .quick-jump-item.active {
+  background: var(--tint);
+  color: #ffffff;
+}
+
+.files-shell .quick-jump-item:hover .qj-path,
+.files-shell .quick-jump-item.active .qj-path,
+.files-shell .quick-jump-item:hover .badge-chip,
+.files-shell .quick-jump-item.active .badge-chip {
+  color: rgba(255, 255, 255, 0.85);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.files-shell .qj-label { font-weight: 500; white-space: nowrap; }
+
+.files-shell .qj-path {
+  color: var(--label2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.files-shell .qj-empty { color: var(--label2); font-size: 12.5px; padding: 6px 4px; }
+
+.files-shell .batch-rename-head,
+.files-shell .batch-rename-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.files-shell .batch-rename-modes { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.files-shell .batch-rename-fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  align-items: end;
+}
+
+.files-shell .batch-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-height: 30px;
+}
+
+.files-shell .batch-preview-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  display: grid;
+  gap: 4px;
+  max-height: 11rem;
+  overflow-y: auto;
+  border: 0.5px solid var(--sep);
+  border-radius: 8px;
+  background: var(--fill);
+}
+
+.files-shell .batch-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.files-shell .br-from,
+.files-shell .br-to {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.files-shell .br-arrow { color: var(--label2); flex-shrink: 0; }
+
+.files-shell .br-status {
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 0.5px solid var(--sep);
+  color: var(--label2);
+}
+
+.files-shell .br-status.is-ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+.files-shell .br-status.is-error { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+.files-shell .batch-summary { font-size: 12.5px; color: var(--label2); }
+
+/* 6. Floating Bottom Drop Zone Shelf Dock */
+.files-shell .files-shelf-dock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 34px;
+  z-index: 25;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+}
+
+.files-shell .files-shelf-bar {
+  pointer-events: auto;
+  width: min(44rem, 100%);
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 0.5px solid var(--glass-stroke, var(--sep));
+  background: var(--glass-bg, var(--card));
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+  backdrop-filter: blur(var(--blur)) saturate(180%);
+  box-shadow: var(--shadow-pop);
+}
+
+.files-shell .shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.files-shell .shelf-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.files-shell .shelf-sub { color: var(--label2); font-size: 12px; }
+.files-shell .shelf-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.files-shell .shelf-chip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.files-shell .shelf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 0.5px solid var(--sep);
+  border-radius: 999px;
+  background: var(--elev);
+  font-size: 12px;
+  max-width: 15rem;
+}
+
+.files-shell .shelf-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.files-shell .shelf-chip-remove {
+  border: 0;
+  background: transparent;
+  color: var(--label2);
+  padding: 0 3px;
+  min-height: 18px;
+}
+
+/* 7. Flush Edge-to-Edge Split Pane (hairline divider, no nested card box) */
+.files-shell .files-main.has-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+}
+
+.files-shell .files-main.has-split > .entry-pane {
+  padding: 16px 18px 44px;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.files-shell .split-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 44px;
+  border: 0;
+  border-left: 0.5px solid var(--sep);
+  border-radius: 0;
+  background: var(--bg);
+  min-width: 0;
+}
+
+.files-shell .split-pane.is-active {
+  box-shadow: inset 0 2px 0 0 var(--tint);
+}
+
+.files-shell .split-pane-head,
+.files-shell .split-pane-nav,
+.files-shell .split-pane-actions,
+.files-shell .split-pane-subbar,
+.files-shell .split-transfer-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.files-shell .split-pane-head { justify-content: space-between; }
+
+.files-shell .split-pane-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 11rem;
+}
+
+.files-shell .split-pane-path {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--label2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.files-shell .split-pane-filter {
+  flex: 0 1 9.5rem;
+  height: 26px;
+  min-height: 26px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.files-shell .split-entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  border: 0.5px solid var(--sep);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.files-shell .split-entry-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 0.5px solid var(--sep);
+  min-width: 0;
+}
+
+.files-shell .split-entry-row:last-child { border-bottom: 0; }
+.files-shell .split-entry-row:hover { background: var(--fill); }
+.files-shell .split-entry-row.selected { background: var(--tint); color: #ffffff; }
+
+.files-shell .split-entry-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: 13px;
+  padding: 2px 0;
+}
+
+.files-shell .split-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+.files-shell .split-entry-size { color: var(--label2); font-family: var(--font-mono); font-size: 11.5px; flex-shrink: 0; }
+.files-shell .split-entry-row.selected .split-entry-size { color: rgba(255, 255, 255, 0.85); }
+
+.files-shell .badge-chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border: 0.5px solid var(--sep);
+  border-radius: 4px;
+  color: var(--label2);
+  flex-shrink: 0;
+}
+
+/* 8. iOS Mobile clean search pill & stacked split */
+.files-shell .ios-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--label2);
+}
+
+.files-shell .ios-search-pill svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.files-shell .ios-search-pill input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font-size: 15px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+
+.files-shell .ios-search-pill input::placeholder { color: var(--label2); }
+
+.files-shell .finder-addr-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.files-shell .finder-addr-form input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+@container (max-width: 760px) {
+  .files-shell .files-main.has-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .files-shell .split-pane {
+    border-left: 0;
+    border-top: 0.5px solid var(--sep);
+  }
+}
+
+.files-shell.is-ios-files .files-shelf-dock,
+.files-shell.is-android-files .files-shelf-dock {
+  position: static;
+  margin-top: 6px;
+}
+
+.files-shell.is-ios-files .files-tabbar,
+.files-shell.is-android-files .files-tabbar {
+  height: auto;
+  padding: 4px 0;
+  background: transparent;
+  border-bottom: 0;
+}

@@ -6,8 +6,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-09
 
+**Added**
+
+- `files` adopt apple-os-shell Finder UI and Atlas workspace features
+
 **Fixed**
 
+- `integrations` keep the Convex console bound to the viewed owner and honest about failures (#476)
 - `settings` keep the staged browser backup and stop claiming an unverified update (#474)
 - `svelte/explorer` reject HTML fallbacks and recover expired downloads (#472)
 - `svelte/scheduler` keep cadence previews accurate and preserve edits on conflict (#471)
@@ -21,16 +26,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `integrations` stop reporting a failed Convex connection read as an empty vault
-- `integrations` keep a create bound to its submitting owner and finish it after the panel closes
-- `integrations` keep the viewed owner when a detail changes, and default new connections to it
-- `integrations` make the console owner filter reach every credential owner
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
-
-**Changed**
-
-- `integrations` load the chosen owner on demand, and explain deploy-key-only snapshots
 
 **Tests**
 

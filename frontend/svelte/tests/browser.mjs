@@ -184,8 +184,9 @@ async function runFullSuite(base, previewPort) {
   await page.locator('button[aria-label="Open Devices"]').first().click();
   await page.getByRole("heading", { name: "Devices & Approvals" }).waitFor();
 
-  // Verify Files Search + Copy/Move UI (FilesOpsPanel)
+  // Verify Files Search + Copy/Move UI (FilesOpsPanel opens on demand from the toolbar)
   await page.locator(".app-dock").getByRole("button", { name: "Open Files" }).click();
+  await page.getByRole("button", { name: "Host search and transfer" }).click();
   await page.getByLabel(/Search files in/).fill("notes");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByText("/home/demo/notes.txt").waitFor();
