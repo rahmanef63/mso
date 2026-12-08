@@ -9,18 +9,9 @@
   import WidgetsBar from "./WidgetsBar.svelte";
   import DesktopWidgets from "./DesktopWidgets.svelte";
   import ContextMenu from "./ContextMenu.svelte";
-  import MacosMenuBar from "./MacosMenuBar.svelte";
-  import MacosDock from "./MacosDock.svelte";
-  import LaunchpadModal from "./LaunchpadModal.svelte";
-  import MissionControl from "./MissionControl.svelte";
-  import WindowsTaskbar from "./WindowsTaskbar.svelte";
-  import WindowsStartMenu from "./WindowsStartMenu.svelte";
-  import WindowsRunDialog from "./WindowsRunDialog.svelte";
-  import IosHomeScreen from "./IosHomeScreen.svelte";
-  import AndroidShell from "./AndroidShell.svelte";
-  import DashboardShell from "./DashboardShell.svelte";
   import AppleIcons from "./AppleIcons.svelte";
-  import { resolveAppleDevice } from "./apple-devices";
+  import { createChromeLoaderCache, type LazyChromeKey } from "./lazy-chrome-meta";
+  import { resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, type PreviewDevice } from "../demo/demo-adapter";
@@ -69,6 +60,58 @@
   const ctxStore = createContextMenuStore();
   const dirtyEditors = new Set<string>();
   const forceCloseOnce = new Set<string>();
+
+  type ChromeComponentMap = {
+    macosMenuBar: typeof import("./MacosMenuBar.svelte").default;
+    macosDock: typeof import("./MacosDock.svelte").default;
+    windowsTaskbar: typeof import("./WindowsTaskbar.svelte").default;
+    iosShell: typeof import("./IosHomeScreen.svelte").default;
+    androidShell: typeof import("./AndroidShell.svelte").default;
+    dashboardShell: typeof import("./DashboardShell.svelte").default;
+    launchpad: typeof import("./LaunchpadModal.svelte").default;
+    missionControl: typeof import("./MissionControl.svelte").default;
+    windowsStartMenu: typeof import("./WindowsStartMenu.svelte").default;
+    windowsRunDialog: typeof import("./WindowsRunDialog.svelte").default;
+    appleDeviceSwitcher: typeof import("./AppleDeviceSwitcher.svelte").default;
+  };
+
+  const CHROME_LOADERS: { [K in LazyChromeKey]: () => Promise<ChromeComponentMap[K]> } = {
+    macosMenuBar: () => import("./MacosMenuBar.svelte").then((mod) => mod.default),
+    macosDock: () => import("./MacosDock.svelte").then((mod) => mod.default),
+    windowsTaskbar: () => import("./WindowsTaskbar.svelte").then((mod) => mod.default),
+    iosShell: () => import("./IosHomeScreen.svelte").then((mod) => mod.default),
+    androidShell: () => import("./AndroidShell.svelte").then((mod) => mod.default),
+    dashboardShell: () => import("./DashboardShell.svelte").then((mod) => mod.default),
+    launchpad: () => import("./LaunchpadModal.svelte").then((mod) => mod.default),
+    missionControl: () => import("./MissionControl.svelte").then((mod) => mod.default),
+    windowsStartMenu: () => import("./WindowsStartMenu.svelte").then((mod) => mod.default),
+    windowsRunDialog: () => import("./WindowsRunDialog.svelte").then((mod) => mod.default),
+    appleDeviceSwitcher: () => import("./AppleDeviceSwitcher.svelte").then((mod) => mod.default),
+  };
+
+  const chromeCache = createChromeLoaderCache<ChromeComponentMap[LazyChromeKey]>();
+  let chromeView = $state<{
+    loaded: Partial<ChromeComponentMap>;
+    failed: Partial<Record<LazyChromeKey, boolean>>;
+  }>({ loaded: {}, failed: {} });
+
+  function ensureChromeLoaded<K extends LazyChromeKey>(key: K) {
+    const cached = chromeCache.getResolved(key);
+    if (cached) {
+      if (!chromeView.loaded[key]) chromeView.loaded[key] = cached as ChromeComponentMap[K];
+      chromeView.failed[key] = false;
+      return;
+    }
+    chromeView.failed[key] = false;
+    void chromeCache
+      .load(key, CHROME_LOADERS[key])
+      .then((comp) => {
+        chromeView.loaded[key] = comp as ChromeComponentMap[K];
+      })
+      .catch(() => {
+        chromeView.failed[key] = true;
+      });
+  }
 
   let layout = $state<ShellLayoutState>(winStore.getState());
   let toasts = $state<readonly NotificationItem[]>(notifStore.getItems());
@@ -211,6 +254,24 @@
     ),
     top: 0,
     bottom: 0,
+  });
+
+  $effect(() => {
+    if (resolvedChrome === "ios") ensureChromeLoaded("iosShell");
+    else if (resolvedChrome === "android") ensureChromeLoaded("androidShell");
+    else if (resolvedChrome === "dashboard") ensureChromeLoaded("dashboardShell");
+    else if (resolvedChrome === "windows") ensureChromeLoaded("windowsTaskbar");
+    else if (resolvedChrome === "macos") {
+      ensureChromeLoaded("macosMenuBar");
+      if (activeSession?.authenticated) ensureChromeLoaded("macosDock");
+    }
+  });
+
+  $effect(() => {
+    if (launchpadOpen) ensureChromeLoaded("launchpad");
+    if (missionOpen) ensureChromeLoaded("missionControl");
+    if (startMenuOpen) ensureChromeLoaded("windowsStartMenu");
+    if (runDialogOpen) ensureChromeLoaded("windowsRunDialog");
   });
 
   function closeShellOverlays() {
@@ -691,94 +752,119 @@
     style:filter={workspaceFilter}
   ></div>
   {#if resolvedChrome === "ios"}
-    <IosHomeScreen
-      authenticated={Boolean(activeSession?.authenticated)}
-      role={activeSession?.role ?? null}
-      {focusedTitle}
-      focusedWinId={layout.focused}
-      mobileNav={activeMobileNav}
-      {chromeChoice}
-      {resolvedChrome}
-      {dockApps}
-      {openWindows}
-      {clockNow}
-      {signingOut}
-      {wallpaperUrl}
-      viewportWidth={effectiveViewportWidth}
-      {isPadPreview}
-      onOpenApp={openApp}
-      onRestoreWindow={(id) => winStore.restoreWindow(id)}
-      onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
-      onMinimizeAll={() => winStore.minimizeAll()}
-      onCloseWindow={closeWindowSafely}
-      onFocusWindow={(id) => winStore.restoreWindow(id)}
-      onOpenPalette={() => { paletteOpen = true; }}
-      onOpenControl={() => { controlOpen = true; }}
-      onOpenShortcuts={() => { shortcutsOpen = true; }}
-      onOpenAppSwitcher={() => { missionOpen = !missionOpen; }}
-      onChromeChange={setChrome}
-      onSignOut={() => void handleSignOut()}
-      monitorSlot={monitorSnippet}
-      windowsSlot={stackedWindowsSnippet}
-      widgetsSlot={widgetsSnippet}
-    />
+    {#if chromeView.loaded.iosShell}
+      {@const IosHomeScreen = chromeView.loaded.iosShell}
+      <IosHomeScreen
+        authenticated={Boolean(activeSession?.authenticated)}
+        role={activeSession?.role ?? null}
+        {focusedTitle}
+        focusedWinId={layout.focused}
+        mobileNav={activeMobileNav}
+        {chromeChoice}
+        {resolvedChrome}
+        {dockApps}
+        {openWindows}
+        {clockNow}
+        {signingOut}
+        {wallpaperUrl}
+        viewportWidth={effectiveViewportWidth}
+        {isPadPreview}
+        onOpenApp={openApp}
+        onRestoreWindow={(id) => winStore.restoreWindow(id)}
+        onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
+        onMinimizeAll={() => winStore.minimizeAll()}
+        onCloseWindow={closeWindowSafely}
+        onFocusWindow={(id) => winStore.restoreWindow(id)}
+        onOpenPalette={() => { paletteOpen = true; }}
+        onOpenControl={() => { controlOpen = true; }}
+        onOpenShortcuts={() => { shortcutsOpen = true; }}
+        onOpenAppSwitcher={() => { missionOpen = !missionOpen; }}
+        onChromeChange={setChrome}
+        onSignOut={() => void handleSignOut()}
+        monitorSlot={monitorSnippet}
+        windowsSlot={stackedWindowsSnippet}
+        widgetsSlot={widgetsSnippet}
+      />
+    {:else if chromeView.failed.iosShell}
+      <main id="main-content" class="os-desktop-stage" role="alert">
+        <p>Could not load iOS shell.</p>
+        <button type="button" onclick={() => ensureChromeLoaded("iosShell")}>Retry</button>
+      </main>
+    {/if}
   {:else if resolvedChrome === "android"}
-    <AndroidShell
-      authenticated={Boolean(activeSession?.authenticated)}
-      role={activeSession?.role ?? null}
-      {focusedTitle}
-      focusedWinId={layout.focused}
-      mobileNav={activeMobileNav}
-      {chromeChoice}
-      {resolvedChrome}
-      {dockApps}
-      {openWindows}
-      {clockNow}
-      {signingOut}
-      {wallpaperUrl}
-      onOpenApp={openApp}
-      onRestoreWindow={(id) => winStore.restoreWindow(id)}
-      onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
-      onMinimizeAll={() => winStore.minimizeAll()}
-      onCloseWindow={closeWindowSafely}
-      onFocusWindow={(id) => winStore.restoreWindow(id)}
-      onOpenPalette={() => { paletteOpen = true; }}
-      onOpenControl={() => { controlOpen = true; }}
-      onOpenShortcuts={() => { shortcutsOpen = true; }}
-      onChromeChange={setChrome}
-      onSignOut={() => void handleSignOut()}
-      onCycleWallpaper={cycleWallpaper}
-      monitorSlot={monitorSnippet}
-      windowsSlot={stackedWindowsSnippet}
-      widgetsSlot={widgetsSnippet}
-    />
+    {#if chromeView.loaded.androidShell}
+      {@const AndroidShell = chromeView.loaded.androidShell}
+      <AndroidShell
+        authenticated={Boolean(activeSession?.authenticated)}
+        role={activeSession?.role ?? null}
+        {focusedTitle}
+        focusedWinId={layout.focused}
+        mobileNav={activeMobileNav}
+        {chromeChoice}
+        {resolvedChrome}
+        {dockApps}
+        {openWindows}
+        {clockNow}
+        {signingOut}
+        {wallpaperUrl}
+        onOpenApp={openApp}
+        onRestoreWindow={(id) => winStore.restoreWindow(id)}
+        onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
+        onMinimizeAll={() => winStore.minimizeAll()}
+        onCloseWindow={closeWindowSafely}
+        onFocusWindow={(id) => winStore.restoreWindow(id)}
+        onOpenPalette={() => { paletteOpen = true; }}
+        onOpenControl={() => { controlOpen = true; }}
+        onOpenShortcuts={() => { shortcutsOpen = true; }}
+        onChromeChange={setChrome}
+        onSignOut={() => void handleSignOut()}
+        onCycleWallpaper={cycleWallpaper}
+        monitorSlot={monitorSnippet}
+        windowsSlot={stackedWindowsSnippet}
+        widgetsSlot={widgetsSnippet}
+      />
+    {:else if chromeView.failed.androidShell}
+      <main id="main-content" class="os-desktop-stage" role="alert">
+        <p>Could not load Android shell.</p>
+        <button type="button" onclick={() => ensureChromeLoaded("androidShell")}>Retry</button>
+      </main>
+    {/if}
   {:else if resolvedChrome === "dashboard"}
-    <DashboardShell
-      authenticated={Boolean(activeSession?.authenticated)}
-      role={activeSession?.role ?? null}
-      {focusedTitle}
-      {chromeChoice}
-      {resolvedChrome}
-      {dockApps}
-      {openWindows}
-      {clockNow}
-      {signingOut}
-      onOpenApp={openApp}
-      onRestoreWindow={(id) => winStore.restoreWindow(id)}
-      onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
-      onMinimizeAll={() => winStore.minimizeAll()}
-      onCloseWindow={(id) => winStore.closeWindow(id)}
-      onOpenPalette={() => { paletteOpen = true; }}
-      onOpenControl={() => { controlOpen = true; }}
-      onOpenShortcuts={() => { shortcutsOpen = true; }}
-      onChromeChange={setChrome}
-      onSignOut={() => void handleSignOut()}
-      monitorSlot={monitorSnippet}
-      widgetsSlot={widgetsSnippet}
-      windowsSlot={stackedWindowsSnippet}
-    />
+    {#if chromeView.loaded.dashboardShell}
+      {@const DashboardShell = chromeView.loaded.dashboardShell}
+      <DashboardShell
+        authenticated={Boolean(activeSession?.authenticated)}
+        role={activeSession?.role ?? null}
+        {focusedTitle}
+        {chromeChoice}
+        {resolvedChrome}
+        {dockApps}
+        {openWindows}
+        {clockNow}
+        {signingOut}
+        onOpenApp={openApp}
+        onRestoreWindow={(id) => winStore.restoreWindow(id)}
+        onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
+        onMinimizeAll={() => winStore.minimizeAll()}
+        onCloseWindow={(id) => winStore.closeWindow(id)}
+        onOpenPalette={() => { paletteOpen = true; }}
+        onOpenControl={() => { controlOpen = true; }}
+        onOpenShortcuts={() => { shortcutsOpen = true; }}
+        onChromeChange={setChrome}
+        onSignOut={() => void handleSignOut()}
+        monitorSlot={monitorSnippet}
+        widgetsSlot={widgetsSnippet}
+        windowsSlot={stackedWindowsSnippet}
+      />
+    {:else if chromeView.failed.dashboardShell}
+      <main id="main-content" class="os-desktop-stage" role="alert">
+        <p>Could not load Dashboard shell.</p>
+        <button type="button" onclick={() => ensureChromeLoaded("dashboardShell")}>Retry</button>
+      </main>
+    {/if}
   {:else}
-    {#if resolvedChrome === "macos"}
+    {#if resolvedChrome === "macos" && chromeView.loaded.macosMenuBar}
+      {@const MacosMenuBar = chromeView.loaded.macosMenuBar}
       <MacosMenuBar
         authenticated={Boolean(activeSession?.authenticated)}
         role={activeSession?.role ?? null}
@@ -840,7 +926,8 @@
       {/if}
     </main>
 
-    {#if resolvedChrome === "macos" && activeSession?.authenticated}
+    {#if resolvedChrome === "macos" && activeSession?.authenticated && chromeView.loaded.macosDock}
+      {@const MacosDock = chromeView.loaded.macosDock}
       <MacosDock
         dockApps={pinnedDockApps}
         {openAppSet}
@@ -860,7 +947,8 @@
         onRestoreWindow={(id) => winStore.restoreWindow(id)}
         onAppContextMenu={openDockAppContextMenu}
       />
-    {:else if resolvedChrome === "windows"}
+    {:else if resolvedChrome === "windows" && chromeView.loaded.windowsTaskbar}
+      {@const WindowsTaskbar = chromeView.loaded.windowsTaskbar}
       <WindowsTaskbar
         authenticated={Boolean(activeSession?.authenticated)}
         role={activeSession?.role ?? null}
@@ -889,32 +977,44 @@
   {/if}
 </div>
 
-<LaunchpadModal open={launchpadOpen} {dockApps} chrome={resolvedChrome} onOpenApp={openApp} onClose={() => { launchpadOpen = false; }} />
-<MissionControl
-  open={missionOpen}
-  windows={openWindows}
-  focusedWinId={layout.focused}
-  chrome={resolvedChrome}
-  label={resolvedChrome === "windows" ? "Task View" : "Mission Control"}
-  onFocusWindow={(id) => { winStore.restoreWindow(id); missionOpen = false; }}
-  onCloseWindow={(id) => winStore.closeWindow(id)}
-  onMinimizeAll={() => { winStore.minimizeAll(); missionOpen = false; }}
-  onTileWindows={() => { winStore.tileWindows(desktopBounds); missionOpen = false; }}
-  onClose={() => { missionOpen = false; }}
-/>
-<WindowsStartMenu
-  open={startMenuOpen}
-  {dockApps}
-  role={activeSession?.role ?? null}
-  authenticated={Boolean(activeSession?.authenticated)}
-  {signingOut}
-  onOpenApp={openApp}
-  onOpenRun={() => { startMenuOpen = false; runDialogOpen = true; }}
-  onLock={() => { startMenuOpen = false; locked = true; }}
-  onSignOut={() => { startMenuOpen = false; void handleSignOut(); }}
-  onClose={() => { startMenuOpen = false; }}
-/>
-<WindowsRunDialog open={runDialogOpen} {dockApps} onOpenApp={openApp} onClose={() => { runDialogOpen = false; }} />
+{#if launchpadOpen && chromeView.loaded.launchpad}
+  {@const LaunchpadModal = chromeView.loaded.launchpad}
+  <LaunchpadModal open={launchpadOpen} {dockApps} chrome={resolvedChrome} onOpenApp={openApp} onClose={() => { launchpadOpen = false; }} />
+{/if}
+{#if missionOpen && chromeView.loaded.missionControl}
+  {@const MissionControl = chromeView.loaded.missionControl}
+  <MissionControl
+    open={missionOpen}
+    windows={openWindows}
+    focusedWinId={layout.focused}
+    chrome={resolvedChrome}
+    label={resolvedChrome === "windows" ? "Task View" : "Mission Control"}
+    onFocusWindow={(id) => { winStore.restoreWindow(id); missionOpen = false; }}
+    onCloseWindow={(id) => winStore.closeWindow(id)}
+    onMinimizeAll={() => { winStore.minimizeAll(); missionOpen = false; }}
+    onTileWindows={() => { winStore.tileWindows(desktopBounds); missionOpen = false; }}
+    onClose={() => { missionOpen = false; }}
+  />
+{/if}
+{#if startMenuOpen && chromeView.loaded.windowsStartMenu}
+  {@const WindowsStartMenu = chromeView.loaded.windowsStartMenu}
+  <WindowsStartMenu
+    open={startMenuOpen}
+    {dockApps}
+    role={activeSession?.role ?? null}
+    authenticated={Boolean(activeSession?.authenticated)}
+    {signingOut}
+    onOpenApp={openApp}
+    onOpenRun={() => { startMenuOpen = false; runDialogOpen = true; }}
+    onLock={() => { startMenuOpen = false; locked = true; }}
+    onSignOut={() => { startMenuOpen = false; void handleSignOut(); }}
+    onClose={() => { startMenuOpen = false; }}
+  />
+{/if}
+{#if runDialogOpen && chromeView.loaded.windowsRunDialog}
+  {@const WindowsRunDialog = chromeView.loaded.windowsRunDialog}
+  <WindowsRunDialog open={runDialogOpen} {dockApps} onOpenApp={openApp} onClose={() => { runDialogOpen = false; }} />
+{/if}
 <ContextMenu state={ctxState} onClose={() => ctxStore.close()} />
 <LazyModals
   {paletteOpen} {controlOpen} {forceQuitOpen} {shortcutsOpen} {locked}

@@ -1,17 +1,10 @@
 // Owner-private registry & asset loader for modular features installed under
 // ~/.mso/features/<id>/. Enables independent feature updates without rebuilding
 // or restarting the core MSO Next.js runtime.
-import { createHash } from "node:crypto";
 import {
-  closeSync,
-  constants,
   cpSync,
-  fstatSync,
   mkdirSync,
-  openSync,
   readdirSync,
-  readSync,
-  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -26,9 +19,16 @@ import {
   type ModularFeatureManifest,
   type ModularFeatureSnapshot,
 } from "@/lib/contracts/modular-feature";
+import {
+  assertContained,
+  hashPackageDistFiles,
+  MAX_ASSET_BYTES,
+  MAX_MANIFEST_BYTES,
+  readRegularFileNoFollow,
+  sha256Integrity,
+} from "./package-fs";
+import { ModularFeatureError } from "./modular-error";
 
-const MAX_MANIFEST_BYTES = 64 * 1024;
-const MAX_ASSET_BYTES = 5 * 1024 * 1024;
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -44,66 +44,12 @@ const MIME_TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-export class ModularFeatureError extends Error {
-  readonly status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = "ModularFeatureError";
-    this.status = status;
-  }
-}
+export { ModularFeatureError } from "./modular-error";
 
 export function resolveFeaturesRoot(override?: string): string {
   const configured = override ?? process.env.MSO_FEATURES_DIR;
   if (configured && configured.trim()) return path.resolve(/* turbopackIgnore: true */ configured.trim());
   return path.join(/* turbopackIgnore: true */ os.homedir(), ".mso", "features");
-}
-
-function sha256Integrity(bytes: Buffer): string {
-  return `sha256-${createHash("sha256").update(bytes).digest("hex")}`;
-}
-
-function assertContained(baseDir: string, targetPath: string): string {
-  const baseReal = realpathSync(/* turbopackIgnore: true */ baseDir);
-  const targetReal = realpathSync(/* turbopackIgnore: true */ targetPath);
-  const rel = path.relative(baseReal, targetReal);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) {
-    throw new ModularFeatureError("asset_path_outside_package", 403);
-  }
-  return targetReal;
-}
-
-/**
- * Race-free file read: opens once with O_NOFOLLOW, validates type/size on the
- * open file descriptor via fstatSync, and reads directly from that descriptor.
- */
-function readRegularFileNoFollow(filePath: string, maxBytes: number): Buffer {
-  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
-  let fd: number;
-  try {
-    fd = openSync(/* turbopackIgnore: true */ filePath, flags);
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException)?.code;
-    if (code === "ENOENT" || code === "ENOTDIR") throw new ModularFeatureError("asset_not_found", 404);
-    if (code === "ELOOP") throw new ModularFeatureError("asset_path_outside_package", 403);
-    throw new ModularFeatureError("asset_unreadable", 400);
-  }
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size > maxBytes) {
-      throw new ModularFeatureError("asset_unreadable", 413);
-    }
-    const buf = Buffer.allocUnsafe(stat.size);
-    let offset = 0;
-    while (offset < stat.size) {
-      const n = readSync(fd, buf, offset, stat.size - offset, offset);
-      if (n <= 0) break;
-      offset += n;
-    }
-    return offset === stat.size ? buf : buf.subarray(0, offset);
-  } finally {
-    closeSync(fd);
-  }
 }
 
 function readManifestForDir(featureDir: string, expectedId: string): ModularFeatureManifest | null {
@@ -150,6 +96,7 @@ export function listModularFeatures(role: DeviceRole, rootOverride?: string): Mo
         minRole: manifest.minRole,
         entry: manifest.entry,
         defaultSize: manifest.defaultSize,
+        integrity: manifest.integrity,
         updatedAt: manifest.updatedAt,
       });
     } catch {
@@ -178,8 +125,22 @@ export function readModularFeatureAsset(
   const candidate = path.join(/* turbopackIgnore: true */ distDir, relPath);
   const bytes = readRegularFileNoFollow(candidate, MAX_ASSET_BYTES);
   const realAsset = assertContained(distDir, candidate);
-  if (relPath === manifest.entry && sha256Integrity(bytes) !== manifest.integrity) {
-    throw new ModularFeatureError("entry_integrity_mismatch", 500);
+  const actualDigest = sha256Integrity(bytes);
+  if (relPath === manifest.entry) {
+    const expectedEntry = manifest.files ? manifest.files[relPath] : manifest.integrity;
+    if (!expectedEntry || expectedEntry !== manifest.integrity || actualDigest !== expectedEntry) {
+      throw new ModularFeatureError("entry_integrity_mismatch", 500);
+    }
+  } else {
+    if (!manifest.files) {
+      throw new ModularFeatureError("asset_integrity_unverified", 500);
+    }
+    if (!Object.prototype.hasOwnProperty.call(manifest.files, relPath)) {
+      throw new ModularFeatureError("asset_not_in_manifest", 403);
+    }
+    if (actualDigest !== manifest.files[relPath]) {
+      throw new ModularFeatureError("asset_integrity_mismatch", 500);
+    }
   }
   const ext = path.extname(realAsset).toLowerCase();
   return {
@@ -198,15 +159,16 @@ export function installModularFeaturePackage(
   const raw = JSON.parse(readRegularFileNoFollow(srcManifestPath, MAX_MANIFEST_BYTES).toString("utf8")) as Record<string, unknown>;
   const entry = typeof raw.entry === "string" ? raw.entry : "index.html";
   if (!isValidRelativeEntry(entry)) throw new ModularFeatureError("invalid entry path", 400);
-  const entryPath = path.join(/* turbopackIgnore: true */ srcDist, entry);
-  const entryBytes = readRegularFileNoFollow(entryPath, MAX_ASSET_BYTES);
-  assertContained(srcDist, entryPath);
+  const files = hashPackageDistFiles(srcDist);
+  const entryDigest = files[entry];
+  if (!entryDigest) throw new ModularFeatureError("asset_not_found", 404);
 
   const manifest = validateModularManifest({
     ...raw,
     schemaVersion: 1,
     entry,
-    integrity: sha256Integrity(entryBytes),
+    integrity: entryDigest,
+    files,
     updatedAt: new Date().toISOString(),
   });
 

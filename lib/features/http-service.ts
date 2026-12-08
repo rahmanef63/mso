@@ -4,13 +4,17 @@ import { IS_DEMO } from "@/lib/demo";
 import { listModularFeatures, ModularFeatureError, readModularFeatureAsset } from "./registry";
 
 const JSON_HEADERS = { "Cache-Control": "no-store, private" };
+// `sandbox allow-scripts` forces an opaque unique origin (no `allow-same-origin`),
+// so packaged scripts cannot read cockpit cookies, storage, or invoke /api/v1/* on
+// the cockpit origin even if opened directly in a top-level tab.
 const ASSET_CSP = [
+  "sandbox allow-scripts",
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'self'",

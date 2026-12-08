@@ -14,12 +14,13 @@ export type ModularFeatureManifest = {
   entry: string;
   defaultSize?: { w: number; h: number };
   integrity: string;
+  files?: Record<string, string>;
   updatedAt: string;
 };
 
 export type ModularFeatureSummary = Pick<
   ModularFeatureManifest,
-  "id" | "version" | "title" | "description" | "slug" | "minRole" | "entry" | "defaultSize" | "updatedAt"
+  "id" | "version" | "title" | "description" | "slug" | "minRole" | "entry" | "defaultSize" | "integrity" | "updatedAt"
 >;
 
 export type ModularFeatureSnapshot = {
@@ -30,6 +31,7 @@ export type ModularFeatureSnapshot = {
 const ID_RE = /^[a-z][a-z0-9-]{1,40}$/;
 const SEMVER_RE = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/;
 const SHA256_RE = /^sha256-[a-f0-9]{64}$/;
+const MAX_MANIFEST_FILES = 500;
 const ROLES = new Set<DeviceRole>(["viewer", "operator", "owner"]);
 
 export const modularFeatureAppId = (id: string) => `mod-${id}`;
@@ -59,6 +61,35 @@ export function validateModularManifest(raw: unknown): ModularFeatureManifest {
   if (typeof m.integrity !== "string" || !SHA256_RE.test(m.integrity)) {
     throw new Error("integrity must be sha256-<64 lowercase hex>");
   }
+  let files: Record<string, string> | undefined;
+  if (m.files !== undefined) {
+    if (!m.files || typeof m.files !== "object" || Array.isArray(m.files)) {
+      throw new Error("files must be a map of relative path to sha256 digest");
+    }
+    const entries = Object.entries(m.files as Record<string, unknown>);
+    if (entries.length > MAX_MANIFEST_FILES) {
+      throw new Error(`files manifest exceeds ${MAX_MANIFEST_FILES} entry limit`);
+    }
+    const validated: Record<string, string> = {};
+    for (const [relPath, digest] of entries) {
+      if (
+        relPath === "__proto__" ||
+        relPath === "constructor" ||
+        relPath === "prototype" ||
+        !isValidRelativeEntry(relPath)
+      ) {
+        throw new Error(`invalid files manifest path: ${relPath}`);
+      }
+      if (typeof digest !== "string" || !SHA256_RE.test(digest)) {
+        throw new Error(`invalid files manifest digest for ${relPath}`);
+      }
+      validated[relPath] = digest;
+    }
+    if (!Object.prototype.hasOwnProperty.call(validated, m.entry) || validated[m.entry] !== m.integrity) {
+      throw new Error("files manifest entry digest must match manifest.integrity");
+    }
+    files = validated;
+  }
   const slug = typeof m.slug === "string" && isValidFeatureId(m.slug) ? m.slug : undefined;
   const description = typeof m.description === "string" ? m.description.slice(0, 240) : undefined;
   const updatedAt = typeof m.updatedAt === "string" && m.updatedAt ? m.updatedAt : new Date().toISOString();
@@ -80,6 +111,7 @@ export function validateModularManifest(raw: unknown): ModularFeatureManifest {
     entry: m.entry,
     defaultSize,
     integrity: m.integrity,
+    ...(files ? { files } : {}),
     updatedAt,
   };
 }

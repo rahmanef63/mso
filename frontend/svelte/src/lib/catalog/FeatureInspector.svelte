@@ -38,10 +38,10 @@
           <dd>
             {#if digest}
               <span class="pill" data-tone={integrityTone(feature.integrity)}>{digest}</span>
-              <span class="digest-note">The host re-checks this digest before serving the entry file, so a tampered package stops loading instead of running.</span>
+              <span class="digest-note">The host verifies the SHA-256 digest of every packaged file before serving it, so any tampered or unlisted asset stops loading instead of running.</span>
             {:else}
               <span class="pill" data-tone="warn">not published</span>
-              <span class="digest-note">This snapshot carries no digest. The host still verifies the entry file before it serves it.</span>
+              <span class="digest-note">This snapshot carries no digest. The host still verifies packaged file digests before serving them.</span>
             {/if}
           </dd>
         </div>
