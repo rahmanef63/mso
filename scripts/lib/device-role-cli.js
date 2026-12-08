@@ -1,6 +1,33 @@
 "use strict";
 
 const DEVICE_ROLES = new Set(["viewer", "operator", "owner"]);
+const SECRET_HASH_RE = /^[a-f0-9]{64}$/;
+
+function stripControlChars(value) {
+  const text = String(value ?? "");
+  let out = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    out += code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? " " : text[i];
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function sanitizeDisplayLabel(value, fallback) {
+  const clean = stripControlChars(value).replace(/^-+/, "").trim().slice(0, 80).trim();
+  return clean || fallback;
+}
+
+// POSIX single-quote escaping: inside single quotes no expansion happens in sh/bash/zsh
+// (not $(), not backticks, not $VAR, not !, not backslashes). Embedded single quotes
+// close, emit an escaped quote, and reopen: ' -> '\''.
+function posixSingleQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
+}
+
+function formatSafeId(id, deviceIdRe) {
+  return deviceIdRe.test(id) ? id : posixSingleQuote(stripControlChars(id));
+}
 
 function roleOf(entry) {
   if (!entry || typeof entry !== "object") return "viewer";
@@ -58,4 +85,16 @@ function setRoleResult({ args, deviceIdRe, withMutation, read, write }) {
     : { code: 1, error: true, lines: [`not approved: ${id}`] };
 }
 
-module.exports = { approvedExitCode, DEVICE_ROLES, normalizeApproved, parseApprovalArgs, roleOf, setRoleResult };
+module.exports = {
+  approvedExitCode,
+  DEVICE_ROLES,
+  formatSafeId,
+  normalizeApproved,
+  parseApprovalArgs,
+  posixSingleQuote,
+  roleOf,
+  sanitizeDisplayLabel,
+  SECRET_HASH_RE,
+  setRoleResult,
+  stripControlChars,
+};

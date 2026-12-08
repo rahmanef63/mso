@@ -1,6 +1,6 @@
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { homeDir, parseRootEnv, readRootList } from "./path-roots";
+import { homeDir, isUnderRoot, parseRootEnv, readRootList } from "./path-roots";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("native filesystem root configuration", () => {
@@ -17,5 +17,13 @@ describe("native filesystem root configuration", () => {
 
   it("keeps the Linux/macOS colon-separated contract", () => {
     expect(parseRootEnv("/home/a:/srv/project", path.posix.delimiter)).toEqual(["/home/a", "/srv/project"]);
+  });
+
+  it("treats filenames starting with '..' (like ..x) as inside the root while rejecting '..' escapes", () => {
+    expect(isUnderRoot("/home/u/.ssh/..x", "/home/u/.ssh")).toBe(true);
+    expect(isUnderRoot("/home/u/.ssh/..hidden/id_rsa", "/home/u/.ssh")).toBe(true);
+    expect(isUnderRoot("/home/u/.ssh/..", "/home/u/.ssh")).toBe(false);
+    expect(isUnderRoot("/home/u/.ssh/../safe", "/home/u/.ssh")).toBe(false);
+    expect(isUnderRoot("/home/u/..ssh", "/home/u/.ssh")).toBe(false);
   });
 });

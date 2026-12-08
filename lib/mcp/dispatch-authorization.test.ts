@@ -160,15 +160,17 @@ describe("catalog hygiene", () => {
 });
 
 describe("audit trail", () => {
-  beforeEach(() => {
-    audited.length = 0;
-  });
+  beforeEach(() => { audited.length = 0; });
 
   it("records a scope refusal — a read token reaching for exec IS the injection signal", async () => {
     await dispatch(call("exec_run", { command: "id" }), "read", "mcp:abc123");
-    expect(audited).toEqual([
-      expect.objectContaining({ action: "mcp.denied", actor: "mcp:abc123", target: "exec_run", ok: false }),
-    ]);
+    expect(audited).toEqual([expect.objectContaining({ action: "mcp.denied", actor: "mcp:abc123", target: "exec_run", ok: false })]);
+  });
+
+  it("rejects and audits hidden ChatGPT-profile tools at call time", async () => {
+    const res = await dispatch(call("workflow_status", {}), "exec", "mcp:chatgpt123", { principal: "mcp-client:chatgpt", toolProfile: "chatgpt" });
+    expect(res.error).toMatchObject({ code: -32602 });
+    expect(audited).toEqual([expect.objectContaining({ action: "mcp.denied", actor: "mcp:chatgpt123", target: "workflow_status", ok: false, detail: "profile chatgpt" })]);
   });
 
   it("records a failed write with its target, so a blocked path is visible", async () => {

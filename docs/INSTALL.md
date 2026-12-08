@@ -64,9 +64,9 @@ The installer core:
    self-update, validates every owned gateway fallback, quiesces an active service only when it belongs to
    this checkout, then quiesces gateway-owned fallback runtimes while preserving their public tunnels;
 5. installs Bun/dependencies as needed;
-6. creates private owner auth configuration when missing; a fresh `.env.local` also enables the
-   OAuth-protected MCP surface with `OS_MCP_ENABLED=1` and an `exec` consent ceiling, while an
-   existing `.env.local` is never rewritten during update;
+6. creates private owner auth configuration when missing; a fresh `.env.local` sets
+   `NODE_ENV=production` and keeps MCP disabled by default (`OS_MCP_ENABLED=0`, `OS_MCP_MAX_SCOPE=read`)
+   until explicitly opted in, while an existing `.env.local` is never rewritten during update;
 7. builds the Svelte 5 static bundle (`frontend/svelte/build`) and optional Rust shell host (`mso-shell-host`)
    via `scripts/build-safe.sh`;
 8. installs the `mso.service` system unit only when systemd is really PID 1 (not merely when a
@@ -408,11 +408,12 @@ OS_FS_READ_ROOTS=/path/to/project:~/projects
 OS_FS_WRITE_ROOTS=~:~/projects
 ```
 
-`OS_FS_READ_ROOTS=/` permits broad **read** browsing subject to the process user's Unix
-permissions, but write roots should stay narrow. The credential denylist still blocks MSO's
-private state, `.env*`, SSH/GPG, Terraform/PyPI/Poetry/doctl/Azure and browser credential
-stores. Raw project `.mcp.json`, `.npmrc`, `.pypirc` and `.netrc` are denied; use the redacted
-MCP integration inventory for project connection metadata.
+Avoid setting `OS_FS_READ_ROOTS=/`: pointing read roots at `/` exposes host system trees such as
+`/proc/self/environ` (subject to the process user's Unix permissions). Keep both read and write
+roots scoped to specific directories (for example `/path/to/project:~/projects`). The credential
+denylist still blocks MSO's private state, `.env*`, SSH/GPG, Terraform/PyPI/Poetry/doctl/Azure and
+browser credential stores. Raw project `.mcp.json`, `.npmrc`, `.pypirc` and `.netrc` are denied;
+use the redacted MCP integration inventory for project connection metadata.
 
 ## 5. Service model
 
@@ -548,19 +549,19 @@ explicit request for system installation/hooks.
 
 ## 9. MCP / ChatGPT custom app
 
-Fresh installs enable the OAuth-protected MCP surface and permit consent up to `exec`:
+Fresh installs keep MCP disabled by default and cap scope at `read`:
 
 ```dotenv
-OS_MCP_ENABLED=1
-OS_MCP_MAX_SCOPE=exec   # lower to write/read when full host execution is not required
+OS_MCP_ENABLED=0
+OS_MCP_MAX_SCOPE=read   # raise to write or exec only when explicitly required
 ```
 
-This does not create an open endpoint: `/mcp` and OAuth discovery are live, but operational calls
-still require OAuth consent and a bearer. The advertised scopes are `read`, `write`, `exec`, and
-`offline_access`. **Security default change:** compromise of an `exec` bearer permits remote command
-execution as the MSO service user. Existing installs keep their current `.env.local` unchanged on
-update, so administrators who previously disabled or capped MCP remain opted down until they choose
-otherwise.
+To opt in to the OAuth-protected MCP surface (`/mcp` and OAuth discovery), set `OS_MCP_ENABLED=1`
+in `.env.local` and raise `OS_MCP_MAX_SCOPE` only as high as needed (`read`, `write`, or `exec`).
+Operational calls still require OAuth consent (which preselects `read` by default) and a bearer.
+The advertised scopes are `read`, `write`, `exec`, and `offline_access`. **Security warning:**
+compromise of an `exec` bearer permits remote command execution as the MSO service user. Existing
+installs keep their current `.env.local` unchanged on update.
 
 Use `docs/CHATGPT-PLUGIN.md` for ChatGPT setup and diagrams, and `docs/MCP.md` for the complete
 protocol/security model. After changing `OS_MCP_MAX_SCOPE`, rebuild/restart the runtime and repeat the

@@ -24,10 +24,10 @@ const AUDIT_TIMEOUT_MS = num(process.env.MSO_AUDIT_TIMEOUT_MS, 30_000);
 const AUDIT_ATTEMPTS = num(process.env.MSO_AUDIT_ATTEMPTS, 3); // first try + 2 retries
 const AUDIT_BACKOFF_MS = num(process.env.MSO_AUDIT_BACKOFF_MS, 2_000); // doubles per retry
 const AUDIT_BUDGET_MS = num(process.env.MSO_AUDIT_BUDGET_MS, 90_000);
-// A clean run leaves a lockfile-addressed receipt. Registry silence may reuse that
-// evidence ONLY while bun.lock is byte-identical and the receipt is still fresh;
-// otherwise the gate fails closed. This is the "no new advisories in the window we
-// could reach" case, never a substitute for an audit that never ran.
+// A clean run leaves a lockfile-addressed receipt. In non-strict local mode, registry
+// silence may reuse that evidence ONLY while bun.lock is byte-identical and the receipt
+// is still fresh. Strict mode (--strict) ignores cached receipts and always fails closed
+// whenever live advisory verification cannot complete.
 const RECEIPT_PATH = process.env.MSO_AUDIT_RECEIPT
   ?? path.join(os.homedir(), ".cache", "mso", "audit-receipt.json");
 const RECEIPT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -138,17 +138,20 @@ const elapsedMs = Date.now() - started;
 const raw = (res?.stdout ?? "").trim();
 if (inconclusive(res ?? {})) {
   const detail = `${attempts} attempt(s) in ${(elapsedMs / 1000).toFixed(1)}s (per attempt ${AUDIT_TIMEOUT_MS / 1000}s, budget ${AUDIT_BUDGET_MS / 1000}s)`;
-  // Registry silence is NOT "no advisories". It may only be reported as such when a
-  // prior successful audit of this exact lockfile is on disk and still fresh.
-  const digest = lockfileDigest();
-  const receipt = cleanReceipt(digest, Date.now());
-  if (receipt) {
-    console.log(`audit: registry unreachable (${detail}); reusing clean lockfile audit from ${receipt.at} for this exact bun.lock.${STRICT ? " (strict)" : ""}`);
-    process.exit(0);
+  // Registry silence is NOT "no advisories". Non-strict local dev may reuse a fresh
+  // lockfile-matched receipt; --strict ignores cached receipts and always fails closed.
+  if (!STRICT) {
+    const digest = lockfileDigest();
+    const receipt = cleanReceipt(digest, Date.now());
+    if (receipt) {
+      console.log(`audit: registry unreachable (${detail}); reusing clean lockfile audit from ${receipt.at} for this exact bun.lock.`);
+      process.exit(0);
+    }
   }
+  const basis = STRICT ? "strict mode ignores cached receipts" : "no lockfile-clean evidence";
   unavailable(sawTimeout
-    ? `registry unreachable (no lockfile-clean evidence): timed out after ${detail}`
-    : `registry unreachable (no lockfile-clean evidence): no audit report after ${detail}`);
+    ? `registry unreachable (${basis}): timed out after ${detail}`
+    : `registry unreachable (${basis}): no audit report after ${detail}`);
 }
 if (res.error || res.signal) unavailable("audit process did not complete");
 let report;

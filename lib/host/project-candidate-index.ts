@@ -5,6 +5,16 @@ import { readBoundedRegularFile } from "./bounded-read";
 import { isCredentialPath } from "./path-credentials";
 import { redactText } from "@/lib/security/redact-text";
 import { candidateEntriesFromSeed, loadCandidateIndex, type CandidateEntry } from "./project-candidate-index-cache";
+import {
+  DEFAULT_MAX_CACHE_BYTES,
+  DEFAULT_MAX_CACHE_ENTRIES,
+  pruneCandidateIndexCache,
+  touchCandidateIndexCacheEntry,
+  type CandidateCachePruneResult,
+} from "./project-candidate-index-prune";
+
+export { DEFAULT_MAX_CACHE_BYTES, DEFAULT_MAX_CACHE_ENTRIES, pruneCandidateIndexCache };
+export type { CandidateCachePruneResult };
 
 const MAX_CONTENT_BYTES = 128 * 1024;
 const MAX_MATCHES = 16;
@@ -12,13 +22,21 @@ const MAX_MATCHES = 16;
 export type ProjectCandidate = CandidateEntry & { score: number };
 export type ProjectCandidateMatch = { path: string; line: number; preview: string };
 
-export function projectCandidateRevision(repository: {
-  git?: { head?: { sha?: string }; branch?: string; changes?: unknown[] };
-} | undefined): string {
+export function projectCandidateRevision(
+  repository: {
+    git?: { head?: { sha?: string }; branch?: string; changes?: unknown[] };
+  } | undefined,
+  options?: { mtimes?: Record<string, number> },
+): string {
+  const mtimes = options?.mtimes
+    ? Object.entries(options.mtimes)
+        .filter(([, value]) => Number.isFinite(value))
+        .sort(([a], [b]) => a.localeCompare(b))
+    : undefined;
   return createHash("sha256").update(JSON.stringify({
     head: repository?.git?.head?.sha ?? null,
     branch: repository?.git?.branch ?? null,
-    changes: repository?.git?.changes ?? [],
+    ...(mtimes && mtimes.length ? { mtimes } : {}),
   })).digest("hex");
 }
 function queryTokens(query: string): string[] {
@@ -113,6 +131,10 @@ export async function searchProjectCandidateIndex(input: {
   const loaded = reuseOnly
     ? { index: { version: 2 as const, projectRoot: await fs.realpath(input.projectPath), revision: input.revision, entries: seeded, directories: [], truncated: false, truncationReasons: [], createdAt: new Date().toISOString() }, rebuilt: false }
     : await loadCandidateIndex(input.projectPath, input.revision);
+  if (!reuseOnly) {
+    if (loaded.rebuilt) await pruneCandidateIndexCache({ keepProjectPath: input.projectPath }).catch(() => undefined);
+    else await touchCandidateIndexCacheEntry(input.projectPath);
+  }
   const source = reuseOnly ? seeded : loaded.index.entries;
   const tokens = queryTokens(query);
   const ranked = source

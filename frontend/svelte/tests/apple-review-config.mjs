@@ -12,7 +12,7 @@ export const VIEWPORTS = [
 
 export const THEMES = ["dark", "light"];
 
-// iPad split is reached through the device switcher, not through the viewport alone.
+// iPad split is the iOS shell at tablet width, not the removed floating device switcher.
 export const IPAD_VIEWPORTS = [
   { name: "1024x768", width: 1024, height: 768 },
   { name: "768x1024", width: 768, height: 1024 },

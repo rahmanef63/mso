@@ -11,6 +11,9 @@
   import AgentGroupEditorDrawer from "./AgentGroupEditorDrawer.svelte";
   import AgentGroupRoom from "./AgentGroupRoom.svelte";
   import AgentGroupSidebar from "./AgentGroupSidebar.svelte";
+  import { createVisibilityPoller, getWindowVisibilityContext } from "../window-visibility.ts";
+
+  const winVisibility = getWindowVisibilityContext();
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -118,11 +121,19 @@
     return () => { next.dispose(); if (controller === next) controller = undefined; };
   });
 
-  // Live transcript: poll only while a run is in flight.
+  let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
+
+  // Live transcript: poll only while a run is in flight and the window/tab is visible.
   $effect(() => {
-    if (!isOwner || !running) return;
-    const timer = setInterval(() => { void controller?.poll(); }, 4000);
-    return () => clearInterval(timer);
+    if (!isOwner || !running || !windowVisible) return;
+    const poller = createVisibilityPoller({
+      intervalMs: 4000,
+      onTick: () => { void controller?.poll(); },
+      isWindowVisible: () => windowVisible,
+      tickOnResume: true,
+    });
+    poller.start();
+    return () => poller.stop();
   });
 </script>
 

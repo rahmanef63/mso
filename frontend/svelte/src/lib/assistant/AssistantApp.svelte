@@ -15,7 +15,7 @@
 
   let { autoLoadModels = true }: { autoLoadModels?: boolean } = $props();
 
-  let view = $state<AssistantState>(initialAssistantState());
+  let view = $state.raw<AssistantState>(initialAssistantState());
   let draft = $state("");
   let showThreads = $state(false);
   let showInspector = $state(false);

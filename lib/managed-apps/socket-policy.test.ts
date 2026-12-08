@@ -33,6 +33,25 @@ it("enforces session generation and live role/revocation for managed and viewer 
   await devices.revokeDevice(id); expect(await socketPolicy(managed)).toBeNull();
 });
 
+it("denies operator role on terminal-capable managed-app sockets while permitting operator on n8n", async () => {
+  const id = "d".repeat(32);
+  await devices.approveDevice(id, "operator", "operator");
+  const now = Date.now(), policy = await devices.currentSessionPolicy("host");
+  const basePayload = { device_id: id, issued_at: now, expires_at: now + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch };
+  for (const app of ["hermes", "t3", "openclaw"] as const) {
+    const cookie = createManagedAppCookie(app, basePayload, process.env.OS_SESSION_SECRET!);
+    const req = new NextRequest(`https://${app}.mso.example.com/socket`, {
+      headers: { host: `${app}.mso.example.com`, origin: `https://${app}.mso.example.com`, upgrade: "websocket", cookie: `__Host-mso-managed-app=${cookie}` },
+    });
+    expect(await socketPolicy(req), app).toBeNull();
+  }
+  const n8nCookie = createManagedAppCookie("n8n", basePayload, process.env.OS_SESSION_SECRET!);
+  const n8nReq = new NextRequest("https://n8n.mso.example.com/socket", {
+    headers: { host: "n8n.mso.example.com", origin: "https://n8n.mso.example.com", upgrade: "websocket", cookie: `__Host-mso-managed-app=${n8nCookie}` },
+  });
+  expect((await socketPolicy(n8nReq))?.identity).toBe(id);
+});
+
 it("rejects managed-app and Camoufox WebSocket upgrades after their parent deadline", async () => {
   const id="c".repeat(32); await devices.approveDevice(id);
   const now=Date.now(), policy=await devices.currentSessionPolicy("host");

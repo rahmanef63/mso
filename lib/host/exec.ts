@@ -3,7 +3,7 @@
 // to the WRITE roots (explicit invalid paths fail closed). The command itself is the
 // session-authenticated owner's responsibility (this is a VPS-control OS — RCE
 // for the owner is the point; the gate is the signed-cookie + approved device).
-import { exec } from "child_process";
+import { spawn, type ChildProcess } from "child_process";
 import path from "path";
 import { promises as fs } from "fs";
 import type { ExecResult } from "@/lib/contracts/os-api";
@@ -14,6 +14,7 @@ import { matchDestructive } from "./destructive-patterns";
 import { isolatedCwd } from "./fs-isolation";
 
 const TIMEOUT_MS = 30_000;
+const KILL_GRACE_MS = 150;
 const MAX_OUTPUT = 1_000_000; // 1 MiB per stream
 
 // Live exec runs on whatever host serves MSO: bash on the Linux VPS (or
@@ -51,7 +52,36 @@ export async function resolveCwd(requested?: string): Promise<string> {
   return isolatedCwd(real);
 }
 
-export async function runCommand(cmd: string, cwd?: string, artifactEnv: Record<string, string> = {}): Promise<ExecResult> {
+function killProcessGroup(child: ChildProcess, signal: NodeJS.Signals): void {
+  const pid = child.pid;
+  if (!pid) return;
+  if (process.platform !== "win32") {
+    try {
+      process.kill(-pid, signal);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ESRCH") return;
+    }
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    /* process already exited */
+  }
+}
+
+export interface RunCommandOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export async function runCommand(
+  cmd: string,
+  cwd?: string,
+  artifactEnv: Record<string, string> = {},
+  options: RunCommandOptions = {},
+): Promise<ExecResult> {
   if (typeof cmd !== "string" || !cmd.trim()) throw new HostError("Empty command");
   const blocked = destructiveReason(cmd);
   if (blocked) {
@@ -62,22 +92,107 @@ export async function runCommand(cmd: string, cwd?: string, artifactEnv: Record<
     };
   }
   const dir = await resolveCwd(cwd);
+  if (options.signal?.aborted) {
+    return { stdout: "", stderr: "\n[aborted]", code: 1, cwd: dir };
+  }
+  const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
+  const detached = process.platform !== "win32";
+  const shellArgs = process.platform === "win32" ? ["/d", "/s", "/c", cmd] : ["-c", cmd];
   return new Promise<ExecResult>((resolve) => {
-    exec(
-      cmd,
-      // childEnv preserves NODE_ENV (only the app's secrets are stripped), so the
-      // ProcessEnv cast is sound — the typed shape just demands NODE_ENV present.
-      { cwd: dir, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT, env: { ...childEnv(), ...artifactEnv } as NodeJS.ProcessEnv, shell: SHELL },
-      (err: Error | null, stdout: string, stderr: string) => {
-        const e = err as (Error & { code?: number; killed?: boolean }) | null;
-        const code = e && typeof e.code === "number" ? e.code : e ? 1 : 0;
-        resolve({
-          stdout: String(stdout ?? ""),
-          stderr: String(stderr ?? "") + (e && e.killed ? "\n[timed out after 30s]" : ""),
-          code,
-          cwd: dir,
-        });
-      },
-    );
+    // childEnv preserves NODE_ENV (only the app's secrets are stripped), so the
+    // ProcessEnv cast is sound — the typed shape just demands NODE_ENV present.
+    const child = spawn(SHELL, shellArgs, {
+      cwd: dir,
+      env: { ...childEnv(), ...artifactEnv } as NodeJS.ProcessEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+      detached,
+      windowsHide: true,
+    });
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let settled = false;
+    let reason: "timeout" | "abort" | "overflow" | null = null;
+    let killTimer: NodeJS.Timeout | undefined;
+    let reapTimer: NodeJS.Timeout | undefined;
+
+    const finish = (code: number | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(killTimer);
+      clearTimeout(reapTimer);
+      options.signal?.removeEventListener("abort", onAbort);
+      // Ensure no trapped grandchildren survive in the detached group after termination.
+      if (reason) killProcessGroup(child, "SIGKILL");
+      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+      const rawStderr = Buffer.concat(stderrChunks).toString("utf8");
+      const suffix =
+        reason === "timeout"
+          ? `\n[timed out after ${Math.round(timeoutMs / 1000)}s]`
+          : reason === "abort"
+            ? "\n[aborted]"
+            : reason === "overflow"
+              ? "\n[output limit exceeded]"
+              : "";
+      const exitCode = reason ? (code && code !== 0 ? code : 1) : (typeof code === "number" ? code : 1);
+      resolve({ stdout, stderr: rawStderr + suffix, code: exitCode, cwd: dir });
+    };
+
+    const terminate = (why: "timeout" | "abort" | "overflow") => {
+      if (reason) return;
+      reason = why;
+      killProcessGroup(child, "SIGTERM");
+      killTimer = setTimeout(() => {
+        killProcessGroup(child, "SIGKILL");
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        finish(1);
+      }, KILL_GRACE_MS);
+      killTimer.unref?.();
+    };
+
+    const onAbort = () => terminate("abort");
+    if (options.signal?.aborted) {
+      terminate("abort");
+    } else {
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+    }
+
+    const timer = setTimeout(() => terminate("timeout"), timeoutMs);
+    timer.unref?.();
+
+    const collect = (chunks: Buffer[], chunk: Buffer, isStderr: boolean) => {
+      const next = (isStderr ? stderrBytes : stdoutBytes) + chunk.byteLength;
+      if (next > MAX_OUTPUT) {
+        terminate("overflow");
+        return;
+      }
+      if (isStderr) stderrBytes = next;
+      else stdoutBytes = next;
+      chunks.push(chunk);
+    };
+
+    child.stdout?.on("data", (chunk: Buffer) => collect(stdoutChunks, chunk, false));
+    child.stderr?.on("data", (chunk: Buffer) => collect(stderrChunks, chunk, true));
+
+    child.once("error", () => {
+      clearTimeout(killTimer);
+      finish(1);
+    });
+    child.once("exit", (code) => {
+      // Bound waiting on pipes in case a background process kept stdout/stderr open.
+      reapTimer = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        finish(code);
+      }, KILL_GRACE_MS);
+      reapTimer.unref?.();
+    });
+    child.once("close", (code) => {
+      clearTimeout(killTimer);
+      finish(code);
+    });
   });
 }

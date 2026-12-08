@@ -1,4 +1,5 @@
 import type { ChromeProfile } from "./chrome-profile.ts";
+import { WINDOWS_MARK_SCALE } from "./app-icon-windows-scale.ts";
 
 export type AppIconVisual = {
   readonly image: string | null;
@@ -8,6 +9,8 @@ export type AppIconVisual = {
   readonly brandBg?: string;
   /** How large the mark sits inside that tile; defaults to filling it. */
   readonly brandScale?: string;
+  /** Scale for OS art whose transparent margin would otherwise shrink the visible glyph. */
+  readonly markScale?: string;
 };
 
 type IconStyle = {
@@ -206,5 +209,6 @@ export function resolveAppIcon(app: string, chrome: ChromeProfile): AppIconVisua
   }
   if (!file) return { image: squircleIconDataUri(app), monogram: style.monogram, gradient };
   const dir = chrome === "windows" ? "windows" : "macos";
-  return { image: `/app-icons/${dir}/${file}`, monogram: style.monogram, gradient };
+  const markScale = dir === "windows" ? WINDOWS_MARK_SCALE[file] : undefined;
+  return { image: `/app-icons/${dir}/${file}`, monogram: style.monogram, gradient, ...(markScale ? { markScale } : {}) };
 }

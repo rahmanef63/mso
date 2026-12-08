@@ -2,14 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CHROME_PROFILES } from "../src/lib/shell/chrome-profile.ts";
+import { DESKTOP_ICONS, visibleDesktopIcons } from "../src/lib/shell/desktop-icons-data.ts";
 import {
   clampFontScale,
   DEFAULT_FONT_SCALE,
-  DESKTOP_ICONS,
   MAX_FONT_SCALE,
   MIN_FONT_SCALE,
-  visibleDesktopIcons,
-} from "../src/lib/shell/desktop-icons-data.ts";
+} from "../src/lib/shell/desktop-font-scale.ts";
 
 test("DESKTOP_ICONS enforces unique app ids, unique badges, and clean titles", () => {
   assert.ok(DESKTOP_ICONS.length >= 15, "expected core MSO apps in DESKTOP_ICONS");

@@ -91,7 +91,7 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
 - Use semantic spacing, type and colour tokens. New literal values need a
   feature-specific reason; do not add another global scale, and do not scatter OS checks
   through feature components.
-- Edge-to-edge features (terminal, editors, canvases) are declared in `EDGE_APPS`
+- Edge-to-edge features (terminal, editors, canvases, Files) are declared in `EDGE_APPS`
   (`shell-design.ts:38`). Everything else renders inside the padded window body.
 - Adapt to the **feature container**, including a narrow desktop window. `MOBILE_VIEWPORT_MAX_PX`
   (`chrome-profile.ts:11`, `640`) decides the shell surface, not the feature layout.
@@ -141,10 +141,12 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   preference synchronisation.
 - Persisted preferences go through a dedicated store module, not a raw key. The shell
   preference store owns `sv:shell` (`shell-prefs-store.ts:35`) with validation, legacy-shape
-  recovery and a guarded accessor; appearance preferences use `mso.shell.accent`,
-  `mso.shell.boldText` and `mso.shell.textSize` through the try/catch helpers in
-  `WorkspaceRoot.svelte`. The ratchet `rawLocalStorageSlices` currently allows 12 and
-  measures 1; do not raise it.
+  recovery and a guarded accessor; the desktop icon arrangement uses
+  `mso:desktop-icon-order` through `desktop-icons-data.ts`, normalized to a deduplicated
+  array of known app ids and treated as device-local, never synced; appearance preferences
+  use `mso.shell.accent`, `mso.shell.boldText` and `mso.shell.textSize` through the try/catch
+  helpers in `WorkspaceRoot.svelte`. The ratchet `rawLocalStorageSlices` currently allows 12
+  and measures 1; do not raise it.
 - Layout persistence uses `serializeLayout` / `hydrateLayout` (version 1 in
   `window-store.ts:334-338`). Invalid geometry, duplicate IDs and unsafe keys
   (`__proto__`, `constructor`, `prototype`) are discarded per entry. Storage quota and

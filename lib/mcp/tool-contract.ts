@@ -96,8 +96,10 @@ export function actionContractForTool(tool: McpTool): Record<string, unknown> | 
   return { version: 1, ...tool.actionContract };
 }
 
-export function toolAllowedForProfile(_name: string, _profile: McpToolProfile = "full"): boolean {
-  return true;
+export function toolAllowedForProfile(name: string, profile: McpToolProfile = "full"): boolean {
+  if (profile === "full") return true;
+  if (profile === "chatgpt") return !CHATGPT_APP_ONLY_TOOL_NAMES.has(name as never);
+  return false;
 }
 
 function compactText(value: string, max = 80): string {

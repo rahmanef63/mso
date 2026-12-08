@@ -248,7 +248,8 @@ describe("bin/mso", () => {
     const pendingId = "c".repeat(32);
     const approvedId = "d".repeat(32);
     // A label with a quote AND a space is the case that breaks naive `"${label}"`
-    // interpolation — the pasted line would split into several arguments.
+    // interpolation: the pasted line would split into several arguments. The CLI
+    // single-quotes it so `$(...)` in a stale label can never run as shell.
     const nasty = 'Chrome "work" laptop';
     fs.writeFileSync(
       store,
@@ -264,13 +265,13 @@ describe("bin/mso", () => {
       });
 
     const list = withStore("device", "list");
-    expect(list).toContain(`mso device approve ${pendingId} ${JSON.stringify(nasty)} --role viewer`);
+    expect(list).toContain(`mso device approve ${pendingId} 'Chrome "work" laptop' --role viewer`);
     expect(list).toContain(`mso device revoke ${approvedId}`);
     // The bare id stays on its own line — way (1) still works.
     expect(list).toMatch(new RegExp(`^ {2}${pendingId} `, "m"));
 
     expect(withStore("device", "pending")).toContain(
-      `mso device approve ${pendingId} ${JSON.stringify(nasty)} --role viewer`,
+      `mso device approve ${pendingId} 'Chrome "work" laptop' --role viewer`,
     );
   });
 

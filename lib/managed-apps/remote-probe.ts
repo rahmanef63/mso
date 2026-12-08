@@ -3,21 +3,19 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { RemoteProbeCheck, RemoteProbeRequest, RemoteProbeResult } from "@/lib/contracts/remote-connect";
+import { resolveSafeProviderEndpoint, type PinnedEndpoint } from "@/lib/host/ssrf";
 import { externalSurfaceSharesSession } from "@/lib/surfaces/cookie-policy";
+import { pinnedHttpsHead } from "./pinned-https-head";
 import { redact } from "./redact";
 import { commandExists, runProgram } from "./runner";
 
-const SAFE_USER = /^[a-zA-Z0-9._-]{1,64}$/;
+const SAFE_USER = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const SAFE_HOST = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,252}$/;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
-function isPrivateLiteralIp(hostname: string): boolean {
-  const bare = hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (bare === "localhost" || bare === "::1" || bare.startsWith("fe80:") || bare.startsWith("fc") || bare.startsWith("fd")) return true;
-  const parts = bare.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
-  const [a, b] = parts;
-  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+export interface RemoteProbeDeps {
+  resolver?: Parameters<typeof resolveSafeProviderEndpoint>[1];
+  headRequest?: (endpoint: PinnedEndpoint, signal: AbortSignal) => Promise<{ status: number; headers: Headers }>;
 }
 
 function validPort(value: unknown, min = 1, max = 65535): number | null {
@@ -44,7 +42,7 @@ function framingBlocked(headers: Headers): string | null {
   return null;
 }
 
-async function probeHttpsUrl(rawUrl: string, cockpitOrigins: string[]): Promise<RemoteProbeResult> {
+async function probeHttpsUrl(rawUrl: string, cockpitOrigins: string[], deps: RemoteProbeDeps = {}): Promise<RemoteProbeResult> {
   const checks: RemoteProbeCheck[] = [];
   let parsed: URL;
   try {
@@ -55,15 +53,22 @@ async function probeHttpsUrl(rawUrl: string, cockpitOrigins: string[]): Promise<
   if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
     return { ok: false, mode: "https-url", summary: "Use a plain HTTPS URL without passwords or query strings.", checks: [{ label: "HTTPS policy", status: "error", detail: "Only plain https:// URLs are allowed for remote embeds." }] };
   }
-  if (isPrivateLiteralIp(parsed.hostname)) {
-    return { ok: false, mode: "https-url", summary: "Private/loopback IP addresses belong in Local or SSH mode, not public HTTPS mode.", checks: [{ label: "Origin boundary", status: "error", detail: "Private IP literals are blocked on remote HTTPS probes." }] };
-  }
   if (cockpitOrigins.includes(parsed.origin) || externalSurfaceSharesSession(parsed.origin, cockpitOrigins)) {
     return { ok: false, mode: "https-url", summary: "This address shares MSO login cookies. Use a separate subdomain or host.", checks: [{ label: "Cookie isolation", status: "error", detail: "Origin overlaps MSO cockpit session cookie scope." }] };
   }
+  let pinned: PinnedEndpoint;
+  try {
+    pinned = await resolveSafeProviderEndpoint(parsed.href, deps.resolver);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (/private|loopback|link-local|metadata|not allowed/i.test(msg)) {
+      return { ok: false, mode: "https-url", summary: "Private/loopback IP addresses belong in Local or SSH mode, not public HTTPS mode.", checks: [{ label: "Origin boundary", status: "error", detail: "Private, loopback, link-local, or metadata addresses are blocked on remote HTTPS probes." }] };
+    }
+    return { ok: false, mode: "https-url", summary: "Could not resolve that HTTPS hostname.", checks: [{ label: "DNS resolution", status: "error", detail: "Hostname did not resolve to a public address. Check DNS and try again." }] };
+  }
   checks.push({ label: "Address & cookie isolation", status: "ok", detail: `${parsed.origin} is isolated from MSO cookies.` });
   try {
-    const response = await fetch(parsed.href, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(4_000) });
+    const response = await (deps.headRequest ?? pinnedHttpsHead)(pinned, AbortSignal.timeout(4_000));
     const statusOk = response.status >= 200 && response.status < 405;
     checks.push({ label: "Server reachability", status: statusOk ? "ok" : "warn", detail: `Server responded with HTTP ${response.status}.` });
     const blocked = framingBlocked(response.headers);
@@ -173,7 +178,7 @@ export async function probeSshConnection(input: Extract<RemoteProbeRequest, { mo
   const tunnelCommand = `ssh -N -L 127.0.0.1:${localPort}:127.0.0.1:${remotePort} -p ${sshPort}${keyFlag} ${user}@${host}`;
   const hasError = checks.some((c) => c.status === "error");
   if (!hasError && input.testSsh) {
-    const argv = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new", "-p", String(sshPort), ...(keyPath ? ["-i", keyPath] : []), `${user}@${host}`, "true"];
+    const argv = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new", "-p", String(sshPort), ...(keyPath ? ["-i", keyPath] : []), "--", `${user}@${host}`, "true"];
     const result = await runProgram("ssh", argv, 7_000);
     if (result.code === 0) {
       checks.push({ label: "SSH login test", status: "ok", detail: `Connected to ${user}@${host} over port ${sshPort}.` });
@@ -192,11 +197,11 @@ export async function probeSshConnection(input: Extract<RemoteProbeRequest, { mo
   };
 }
 
-export async function runRemoteProbe(input: RemoteProbeRequest, requestOrigin: string): Promise<RemoteProbeResult> {
+export async function runRemoteProbe(input: RemoteProbeRequest, requestOrigin: string, deps: RemoteProbeDeps = {}): Promise<RemoteProbeResult> {
   const origins = [requestOrigin, process.env.OS_PUBLIC_ORIGIN, process.env.OS_MCP_UI_ORIGIN].flatMap((v) => {
     try { return v ? [new URL(v).origin] : []; } catch { return []; }
   });
-  if (input.mode === "https-url") return probeHttpsUrl(input.url, origins);
+  if (input.mode === "https-url") return probeHttpsUrl(input.url, origins, deps);
   if (input.mode === "local-existing") return probeLocalExisting(input.endpoint, input.dataDir);
   return probeSshConnection(input);
 }

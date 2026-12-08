@@ -2,11 +2,11 @@
 //
 // Evaluated inside the browser. An open app window hides `.ios-home-stage`, which makes
 // every iPad metric read 0x0 and pass, so entering the split state is part of the probe
-// contract: reload until no window remains, then select the iPad device segment.
+// contract: reload until no window remains, then seed the iOS shell override.
 
-// iPad split (chrome=ios + device=ipad) renders Settings beside Files in one pane each.
-// Everything here is measured inside a pane, never at document level: the panes are the
-// only real layout unit on this surface.
+// iPad split (the iOS shell at tablet width) renders Settings beside Files in one pane
+// each. Everything here is measured inside a pane, never at document level: the panes are
+// the only real layout unit on this surface.
 export function probeIpadSplit() {
   const box = (el) => {
     if (!el) return null;
@@ -138,25 +138,50 @@ export function scrollIpadPanesToEnd() {
 
 // Enter the iPad split state: the route restores an open app window, and while any window
 // is open .ios-home-stage is hidden so every iPad metric measures 0x0. Reload until no
-// window remains, then pick the iPad device segment.
+// window remains, then persist the iOS shell override and reload into it.
 export async function enterIpadSplit(page, origin, reloadUntilNoWindows, waitWorkspaceReady) {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
   await waitWorkspaceReady(page);
   const cleared = await reloadUntilNoWindows(page);
-  const button = page.locator('[data-device-btn="ipad"]').first();
-  const hasButton = (await button.count()) > 0;
-  if (!hasButton) return { entered: false, reason: "iPad device button not rendered", cleared };
-  await button.click();
-  await page.waitForTimeout(1000);
+  if (!cleared.cleared) return { entered: false, reason: "open app windows remain after reload", cleared };
+  // The floating device switcher is gone; the split preview is the iOS shell at tablet
+  // width. Merge the override into sv:shell so other stored preferences survive.
+  await page.evaluate(() => {
+    const KEY = "sv:shell";
+    let current = {};
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) current = parsed;
+    } catch {
+      // Corrupt preferences are replaced below; the override is the only seeded field.
+    }
+    localStorage.setItem(KEY, JSON.stringify({ ...current, override: "ios" }));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator(".workspace").waitFor({ state: "visible", timeout: 10_000 });
+  // The iPad split replaces the home surface, so the System Monitor marker that
+  // waitWorkspaceReady requires is absent here. Wait for the split and its async panes.
+  await page.locator(".ios-pad-split").waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  await page.waitForFunction(() => {
+    const settings = document.querySelector(".ios-pad-pane.is-settings");
+    const files = document.querySelector(".ios-pad-pane.is-files");
+    return Boolean(settings?.children.length && files?.children.length);
+  }, undefined, { timeout: 10_000 }).catch(() => {});
+  await page.waitForTimeout(300);
   const state = await page.evaluate(probeIpadSplit);
   const laidOut = state.deviceForm === "ipad"
     && Boolean(state.split)
     && state.split.width > 300
     && state.split.height > 200;
+  const reason = laidOut
+    ? null
+    : state.chrome !== "ios"
+      ? "iOS shell override did not stick"
+      : "iPad split not laid out";
   return {
     entered: laidOut,
     cleared,
-    reason: laidOut ? null : "iPad split not laid out",
+    reason,
     state,
   };
 }

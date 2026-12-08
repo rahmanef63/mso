@@ -5,9 +5,11 @@
     type DesktopContainerItem, type DesktopLifecycleAction,
   } from "./runtime-apps-api.ts";
   import DesktopCard from "./DesktopCard.svelte";
+  import { createVisibilityPoller, getWindowVisibilityContext } from "../window-visibility.ts";
 
   type DesktopView = { kind: "loading" } | { kind: "ready"; containers: DesktopContainerItem[] } | { kind: "error"; message: string };
   const INTERVALS_COPY = [0, 5, 15, 30] as const;
+  const winVisibility = getWindowVisibilityContext();
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -23,9 +25,9 @@
   let notice = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let refreshSeconds = $state<number>(0);
-  let timer: ReturnType<typeof setInterval> | undefined;
   let activeController: AbortController | undefined;
   let generation = 0;
+  let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
   let canControl = $derived(role === "operator" || role === "owner");
   let runningCount = $derived(view.kind === "ready" ? view.containers.filter((c) => c.state.toLowerCase() === "running").length : 0);
@@ -90,16 +92,25 @@
 
   function setRefresh(seconds: number) {
     refreshSeconds = seconds;
-    if (timer) clearInterval(timer);
-    timer = undefined;
-    if (seconds > 0) timer = setInterval(() => { tick += 1; void loadContainers(true); }, seconds * 1000);
   }
 
   export function refresh() { void loadContainers(); }
 
   onMount(() => {
     void loadContainers();
-    return () => { generation++; activeController?.abort(); if (timer) clearInterval(timer); };
+    return () => { generation++; activeController?.abort(); };
+  });
+
+  $effect(() => {
+    if (refreshSeconds <= 0 || !windowVisible) return;
+    const poller = createVisibilityPoller({
+      intervalMs: refreshSeconds * 1000,
+      onTick: () => { tick += 1; void loadContainers(true); },
+      isWindowVisible: () => windowVisible,
+      tickOnResume: true,
+    });
+    poller.start();
+    return () => poller.stop();
   });
 </script>
 

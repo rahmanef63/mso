@@ -26,9 +26,22 @@ function uploadStatusMessage(status: number): string {
   return `Upload request failed (${status}).`;
 }
 
+export const DEFAULT_THUMB_WIDTH = 256;
+
 export function buildRawFileUrl(path: string, bridge: ShellBridge = detectShellBridge()): string {
   const clean = validateFsPath(path, "File path");
   const query = new URLSearchParams({ path: clean }).toString();
+  return resolveApiUrl(`/api/v1/fs/raw?${query}`, bridge);
+}
+
+export function buildThumbnailUrl(
+  path: string,
+  width = DEFAULT_THUMB_WIDTH,
+  bridge: ShellBridge = detectShellBridge(),
+): string {
+  const clean = validateFsPath(path, "File path");
+  const w = Number.isFinite(width) ? Math.max(32, Math.min(1024, Math.round(width))) : DEFAULT_THUMB_WIDTH;
+  const query = new URLSearchParams({ path: clean, thumb: "1", w: String(w) }).toString();
   return resolveApiUrl(`/api/v1/fs/raw?${query}`, bridge);
 }
 

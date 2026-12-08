@@ -39,14 +39,11 @@ run "architecture"       node scripts/check-architecture.mjs
 run "docs"               node scripts/check-docs.mjs
 run "changelog"          node scripts/gen-changelog.mjs --check
 run "contrast"           node scripts/check-contrast.mjs
-# Fast mode has no build of its own: `.next` belongs to whatever was built last, so it
-# can only REPORT bytes (`--report-only`) here. Enforcement happens against a build of
-# this tree — `verify-build.sh` in full mode, and `bundle:check` in CI right after the
-# production build step.
 # Byte budgets only mean something against a build of THIS tree. Fast mode has no build
-# of its own — `.next` belongs to whatever was built last — so it can only REPORT bytes
-# here. Full mode enforces them inside `verify-build.sh`, against the out-of-tree build
-# it just made; CI does the same with `bundle:check` right after `bun run build`.
+# of its own — `frontend/svelte/build` belongs to whatever was built last — so it can only
+# REPORT bytes (`--report-only`) here. Full mode enforces `bundle:check` inside
+# `verify-build.sh` against the out-of-tree Svelte build it just made; CI enforces
+# `bun run bundle:check` right after the `bun run build` step.
 if [ "$MODE" = "fast" ]; then
   run "bundle bytes (report)" node scripts/check-bundle.mjs --report-only
 else
@@ -70,7 +67,7 @@ fi
 # ── Build and browser journeys. CI does all of this on a fresh runner.
 if [ "$MODE" = "full" ]; then
   run "forge sandbox"    bash scripts/provision-forge-sandbox.sh
-  # Out-of-tree: an in-place build deletes .next/static and takes down the live :4005.
+  # Out-of-tree: an in-place build mutates frontend/svelte/build underneath live :4005.
   run "production build" bash scripts/verify-build.sh
   run "perf gate"        node scripts/check-perf.mjs
 else

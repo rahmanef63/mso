@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { childEnv } from "@/lib/host/child-env";
 
 const execFileAsync = promisify(execFile);
 const PAIRING_TOKEN_PATTERN = /^[A-Za-z0-9._~+/=-]{8,512}$/;
@@ -74,7 +75,12 @@ export async function createT3PairingClientUrl(
   try {
     const stdout = deps.run
       ? await deps.run(binary, args)
-      : (await execFileAsync(binary, args, { timeout: PAIRING_TIMEOUT_MS, maxBuffer: 64 * 1024 })).stdout;
+      : (await execFileAsync(binary, args, {
+          timeout: PAIRING_TIMEOUT_MS,
+          maxBuffer: 64 * 1024,
+          windowsHide: true,
+          env: childEnv() as NodeJS.ProcessEnv,
+        })).stdout;
     const parsed = JSON.parse(stdout) as { pairUrl?: unknown };
     return validateT3PairUrl(parsed?.pairUrl, expectedOrigin);
   } catch {
