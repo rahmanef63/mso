@@ -1,6 +1,5 @@
 import { organizationTargetDigest, resolveOrganizationSeat } from "@/lib/agent/organization-runtime";
 import { createHash, randomUUID } from "node:crypto";
-import { promises as fs } from "node:fs";
 import path from "node:path";
 import { agentSessionsDir } from "@/lib/agent/session-paths";
 import type { LearnedRecipe } from "./types";
@@ -9,12 +8,14 @@ import { normalizeWorkflowIntent, parseWorkflowGraphDefinition, type WorkflowGra
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
 import { saveWorkflowGraphVersion, type WorkflowGraphVersionReason } from "./graph-version-store";
 import { rememberWorkflowGraphSave } from "@/lib/agent/domain-memory";
-
 import { readWorkflowJson, writeWorkflowFile } from "./private-file";
+import { WorkflowGraphStoreCache, type GraphStoreCacheStats, type WebhookTriggerMatch, type WorkflowGraphTriggerSource } from "./graph-store-cache";
 
+export type { GraphStoreCacheStats, WebhookTriggerMatch, WorkflowGraphTriggerSource } from "./graph-store-cache";
 const STORE_VERSION = 2;
 const MAX_STORE_BYTES = 4 * 1024 * 1024;
 const MAX_GRAPHS = 200;
+const graphStoreCache = new WorkflowGraphStoreCache();
 
 type WorkflowGraphStore = { version: 2; owner: string; principal: string; graphs: WorkflowGraph[] };
 
@@ -27,7 +28,6 @@ function file(owner: string): string {
 }
 function graphRevision(graph: Omit<WorkflowGraph, "revision">): string { return hash(JSON.stringify(graph)); }
 
-
 function parseStoredGraph(raw: unknown): WorkflowGraph {
   if (!raw || typeof raw !== "object") throw new Error("invalid stored workflow graph");
   const row = raw as Partial<WorkflowGraph>;
@@ -37,31 +37,32 @@ function parseStoredGraph(raw: unknown): WorkflowGraph {
 }
 
 export async function readWorkflowGraphStore(owner: string, principal = ""): Promise<WorkflowGraphStore> {
-  const target = file(owner);
-  try {
-    const parsed = await readWorkflowJson(target, MAX_STORE_BYTES, "workflow graph store");
-    if (!parsed || typeof parsed !== "object") throw new Error("invalid workflow graph store");
-    const row = parsed as { version?: unknown; owner?: unknown; principal?: unknown; graphs?: unknown };
-    if (row.owner !== owner || !Array.isArray(row.graphs) || row.graphs.length > MAX_GRAPHS) throw new Error("invalid workflow graph store");
-    if (row.version === 1) return { version: 2, owner, principal, graphs: row.graphs.map(parseStoredGraph) };
-    if (row.version !== STORE_VERSION || typeof row.principal !== "string") throw new Error("invalid workflow graph store");
-    return { version: 2, owner, principal: row.principal, graphs: row.graphs.map(parseStoredGraph) };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 2, owner, principal, graphs: [] };
-    throw error;
-  }
+  const rootDir = root(), target = file(owner);
+  return graphStoreCache.readStore(rootDir, owner, principal, target, MAX_STORE_BYTES, async () => {
+    try {
+      const parsed = await readWorkflowJson(target, MAX_STORE_BYTES, "workflow graph store");
+      if (!parsed || typeof parsed !== "object") throw new Error("invalid workflow graph store");
+      const row = parsed as { version?: unknown; owner?: unknown; principal?: unknown; graphs?: unknown };
+      if (row.owner !== owner || !Array.isArray(row.graphs) || row.graphs.length > MAX_GRAPHS) throw new Error("invalid workflow graph store");
+      if (row.version === 1) return { version: 2, owner, principal, graphs: row.graphs.map(parseStoredGraph) };
+      if (row.version !== STORE_VERSION || typeof row.principal !== "string") throw new Error("invalid workflow graph store");
+      return { version: 2, owner, principal: row.principal, graphs: row.graphs.map(parseStoredGraph) };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 2, owner, principal, graphs: [] };
+      throw error;
+    }
+  });
 }
 
 async function writeStore(store: WorkflowGraphStore): Promise<void> {
   const body = JSON.stringify(store, null, 2) + "\n";
   if (Buffer.byteLength(body) > MAX_STORE_BYTES) throw new Error("workflow graph store exceeds 4 MiB");
-  await writeWorkflowFile(file(store.owner), body);
+  const target = file(store.owner);
+  await writeWorkflowFile(target, body);
+  await graphStoreCache.recordWrite(root(), store, target, MAX_STORE_BYTES);
 }
 
-function withGraphLock<T>(owner: string, fn: () => Promise<T>): Promise<T> {
-  return withSecurityStoreLock(file(owner), fn);
-}
-
+function withGraphLock<T>(owner: string, fn: () => Promise<T>): Promise<T> { return withSecurityStoreLock(file(owner), fn); }
 function materialize(definition: WorkflowGraphDefinition, previous?: WorkflowGraph): WorkflowGraph {
   const now = new Date().toISOString(), id = definition.id ?? previous?.id ?? randomUUID();
   const base = {
@@ -71,23 +72,19 @@ function materialize(definition: WorkflowGraphDefinition, previous?: WorkflowGra
   };
   return { ...base, revision: graphRevision(base) };
 }
-
 export async function listWorkflowGraphs(principal: string): Promise<WorkflowGraph[]> {
   const owner = workflowGraphOwner(principal), store = await readWorkflowGraphStore(owner, principal);
   return store.graphs.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
-
 export async function getWorkflowGraph(principal: string, id: string): Promise<WorkflowGraph | null> {
   return (await listWorkflowGraphs(principal)).find((graph) => graph.id === id) ?? null;
 }
-
 async function bindOrganizationTargets(definition: WorkflowGraphDefinition): Promise<WorkflowGraphDefinition> {
   for (const node of definition.nodes) {
     delete node.config.orgTargetDigest;
     if (node.type === "agent" && typeof node.config.orgSeatId === "string" && node.config.orgSeatId) {
       const seat = await resolveOrganizationSeat(node.config.orgSeatId);
-      node.config.orgSeatId = seat.id;
-      node.config.orgTargetDigest = organizationTargetDigest(seat);
+      node.config.orgSeatId = seat.id; node.config.orgTargetDigest = organizationTargetDigest(seat);
     }
   }
   return definition;
@@ -126,10 +123,8 @@ async function reviseGraph(
     const current = store.graphs[index];
     if (current.revision !== expectedRevision) throw new Error("workflow graph revision changed; refresh before editing");
     const graph = materialize({ ...revise(current), id }, current);
-    store.principal = principal;
-    store.graphs[index] = graph;
-    await writeStore(store);
-    await saveWorkflowGraphVersion(owner, graph, reason);
+    store.principal = principal; store.graphs[index] = graph;
+    await writeStore(store); await saveWorkflowGraphVersion(owner, graph, reason);
     return graph;
   });
 }
@@ -209,12 +204,16 @@ export async function ensureLearnedWorkflowGraph(recipe: LearnedRecipe): Promise
   });
 }
 
-export async function listWorkflowGraphTriggerSources(): Promise<Array<{ owner: string; principal: string; graph: WorkflowGraph }>> {
-  let owners: string[]; try { owners = await fs.readdir(root()); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return []; throw error; }
-  const out: Array<{ owner: string; principal: string; graph: WorkflowGraph }> = [];
-  for (const owner of owners.filter((value) => /^[a-f0-9]{64}$/.test(value)).slice(0, 4096)) {
-    const store = await readWorkflowGraphStore(owner).catch(() => null); if (!store?.principal) continue;
-    for (const graph of store.graphs) if (graph.status === "active" && graph.nodes.some((node) => node.type === "schedule" || node.type === "webhook" || node.type === "channel_trigger")) out.push({ owner, principal: store.principal, graph });
-  }
-  return out;
+export async function listWorkflowGraphTriggerSources(): Promise<WorkflowGraphTriggerSource[]> {
+  return graphStoreCache.listTriggerSources(root(), MAX_STORE_BYTES, (owner) => readWorkflowGraphStore(owner));
 }
+export async function findCachedWebhookTriggerSource(graphId: string, nodeId: string): Promise<WebhookTriggerMatch | null> {
+  const rootDir = root(); await graphStoreCache.listTriggerSources(rootDir, MAX_STORE_BYTES, (owner) => readWorkflowGraphStore(owner));
+  return graphStoreCache.getIndexedWebhook(rootDir, graphId, nodeId);
+}
+export async function listCachedScheduleTriggerSources(): Promise<WorkflowGraphTriggerSource[]> {
+  const rootDir = root(); await graphStoreCache.listTriggerSources(rootDir, MAX_STORE_BYTES, (owner) => readWorkflowGraphStore(owner));
+  return graphStoreCache.getIndexedSchedules(rootDir);
+}
+export function resetWorkflowGraphStoreCache(): void { graphStoreCache.reset(); }
+export function getWorkflowGraphStoreCacheStats(): GraphStoreCacheStats { return graphStoreCache.getStats(); }
