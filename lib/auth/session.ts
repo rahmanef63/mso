@@ -31,6 +31,18 @@ export function constantTimeEq(a: string, b: string): boolean {
   return left.valid && right.valid && same;
 }
 
+/** Prefix for synthetic viewer-only capture sessions (cannot match real device ids). */
+export const EPHEMERAL_VIEWER_PREFIX = "ephemeral-viewer-";
+
+/** Hard ceiling for ephemeral synthetic viewer capture sessions. */
+export const MAX_EPHEMERAL_VIEWER_TTL_MS = 2 * 60_000;
+
+const EPHEMERAL_VIEWER_ID_RE = /^ephemeral-viewer-[a-f0-9]{16,64}$/;
+
+export function isEphemeralViewerDeviceId(value: unknown): value is string {
+  return typeof value === "string" && EPHEMERAL_VIEWER_ID_RE.test(value);
+}
+
 export interface SessionPayload {
   issued_at: number;
   expires_at: number;
@@ -40,6 +52,8 @@ export interface SessionPayload {
   cookie_scope: string;
   /** Durable generation for that policy. Scope changes rotate it permanently. */
   cookie_epoch: string;
+  /** When true, session is a synthetic in-process viewer-only capture token. */
+  ephemeral_viewer?: true;
 }
 
 function base64urlEncode(input: string | Buffer): string {
@@ -65,13 +79,22 @@ export function signSession(payload: SessionPayload, secret: string): string {
 function isSessionPayload(v: unknown): v is SessionPayload {
   if (typeof v !== "object" || v === null) return false;
   const o = v as Record<string, unknown>;
-  return (
+  const baseValid =
     typeof o.issued_at === "number" &&
+    Number.isFinite(o.issued_at) &&
     typeof o.expires_at === "number" &&
+    Number.isFinite(o.expires_at) &&
     (o.device_id === undefined || typeof o.device_id === "string") &&
     typeof o.cookie_scope === "string" && o.cookie_scope.length > 0 && o.cookie_scope.length <= 260 &&
-    typeof o.cookie_epoch === "string" && o.cookie_epoch.length >= 16 && o.cookie_epoch.length <= 128
-  );
+    typeof o.cookie_epoch === "string" && o.cookie_epoch.length >= 16 && o.cookie_epoch.length <= 128;
+  if (!baseValid) return false;
+  if (o.ephemeral_viewer !== undefined) {
+    if (o.ephemeral_viewer !== true) return false;
+    if (!isEphemeralViewerDeviceId(o.device_id)) return false;
+    const ttl = (o.expires_at as number) - (o.issued_at as number);
+    return ttl > 0 && ttl <= MAX_EPHEMERAL_VIEWER_TTL_MS;
+  }
+  return !isEphemeralViewerDeviceId(o.device_id);
 }
 
 export function verifySession(cookie: string, secret: string): SessionPayload | null {

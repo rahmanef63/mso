@@ -98,7 +98,7 @@ function crossOriginMutation(request: NextRequest): boolean {
       return true;
     }
   }
-  return !request.cookies.get("session");
+  return !request.cookies.get("__Host-session") && !request.cookies.get("session");
 }
 
 // Per-directive rationale (verified against real usage):

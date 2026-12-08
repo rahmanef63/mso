@@ -143,6 +143,12 @@ export async function loginWithPassword(
       label: typeof bodyRec?.label === "string" ? bodyRec.label : input.deviceLabel,
     };
   }
+  if (status === 403 && err === "device_secret_mismatch") {
+    return {
+      kind: "error",
+      message: "This browser does not hold the bound credential for this device. Sign in from the enrolled browser or approve a new device.",
+    };
+  }
   return { kind: "error", message: status === 403 ? "Request blocked by origin policy." : `Sign-in failed (${status}).` };
 }
 
