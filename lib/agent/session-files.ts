@@ -6,15 +6,18 @@ import { eventSequenceBase, retainSessionEvents } from "./session-sequence";
 import { normalizeSessionEventSemantics } from "./session-semantic";
 import type { AgentSession } from "./session-types";
 import { legacyAgentSessionName, normalizeAgentSessionName } from "./session-name";
-
 import { agentSessionsDir, SESSION_ID } from "./session-paths";
+import { SessionFilesCache, statMeta, type SessionFilesCacheStats } from "./session-files-cache";
+
 export { SESSION_ID } from "./session-paths";
+export type { SessionFilesCacheStats } from "./session-files-cache";
 const ROOT = agentSessionsDir();
 const LOCK_ROOT = path.join(ROOT, ".locks");
 const CONVERSATION_ROOT = path.join(ROOT, ".conversation-index");
 const CONVERSATION_READY = path.join(CONVERSATION_ROOT, ".ready-v1");
 const HASH64 = /^[a-f0-9]{64}$/;
 const MAX_SESSION_BYTES = 16 * 1024 * 1024;
+const sessionCache = new SessionFilesCache();
 
 export function principalHash(principal: string): string {
   if (!principal || principal.length > 512) throw new Error("invalid agent session principal");
@@ -75,11 +78,8 @@ export async function writeConversationRef(ownerHash: string, conversationHash: 
   await fs.chmod(path.dirname(file), 0o700).catch(() => undefined);
   const tmp = `${file}.${randomUUID()}.tmp`;
   await fs.writeFile(tmp, `${id}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
-  await fs.chmod(tmp, 0o600);
-  await fs.rename(tmp, file);
-  await fs.chmod(file, 0o600);
+  await fs.chmod(tmp, 0o600); await fs.rename(tmp, file); await fs.chmod(file, 0o600);
 }
-
 
 export async function conversationIndexReady(): Promise<boolean> {
   let handle: Awaited<ReturnType<typeof fs.open>> | null = null;
@@ -88,9 +88,8 @@ export async function conversationIndexReady(): Promise<boolean> {
     const stat = await handle.stat();
     return stat.isFile() && (stat.mode & 0o077) === 0 &&
       (typeof process.getuid !== "function" || stat.uid === process.getuid());
-  } catch {
-    return false;
-  } finally { await handle?.close().catch(() => undefined); }
+  } catch { return false; }
+  finally { await handle?.close().catch(() => undefined); }
 }
 
 async function markConversationIndexReady(): Promise<void> {
@@ -98,9 +97,7 @@ async function markConversationIndexReady(): Promise<void> {
   await fs.chmod(CONVERSATION_ROOT, 0o700).catch(() => undefined);
   const tmp = `${CONVERSATION_READY}.${randomUUID()}.tmp`;
   await fs.writeFile(tmp, `${new Date().toISOString()}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" });
-  await fs.chmod(tmp, 0o600);
-  await fs.rename(tmp, CONVERSATION_READY);
-  await fs.chmod(CONVERSATION_READY, 0o600);
+  await fs.chmod(tmp, 0o600); await fs.rename(tmp, CONVERSATION_READY); await fs.chmod(CONVERSATION_READY, 0o600);
 }
 
 function fileFor(id: string): string {
@@ -118,15 +115,11 @@ export function normalizeSession(raw: AgentSession): AgentSession {
   const base = {
     ...raw,
     name: normalizeAgentSessionName((raw as AgentSession & { name?: string }).name) || legacyAgentSessionName(raw.id),
-    title,
-    titleSource: inferredTitleSource(title, raw.titleSource),
+    title, titleSource: inferredTitleSource(title, raw.titleSource),
     history: Array.isArray(raw.history) ? raw.history.slice(-MAX_HISTORY) : [],
-    events: normalizeSessionEventSemantics(retained.events),
-    eventSeqBase: retained.eventSeqBase,
-    compactThresholdTokens: threshold,
-    compactionCount: Math.max(0, Number(raw.compactionCount) || 0),
-    archiveCount: Math.max(0, Number(raw.archiveCount) || 0),
-    lifetimeEstimatedTokens: Math.max(0, Number(raw.lifetimeEstimatedTokens) || 0),
+    events: normalizeSessionEventSemantics(retained.events), eventSeqBase: retained.eventSeqBase,
+    compactThresholdTokens: threshold, compactionCount: Math.max(0, Number(raw.compactionCount) || 0),
+    archiveCount: Math.max(0, Number(raw.archiveCount) || 0), lifetimeEstimatedTokens: Math.max(0, Number(raw.lifetimeEstimatedTokens) || 0),
   } as AgentSession;
   const estimatedTokens = sessionContextTokens(base);
   return { ...base, estimatedTokens, lifetimeEstimatedTokens: Math.max(base.lifetimeEstimatedTokens, estimatedTokens) };
@@ -155,24 +148,30 @@ export async function readSessionFile(id: string): Promise<AgentSession | null> 
     if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_SESSION_BYTES) throw new Error("agent session has an invalid file shape");
     if ((stat.mode & 0o077) !== 0) throw new Error("agent session permissions are too broad; expected 0600");
     if (typeof process.getuid === "function" && stat.uid !== process.getuid()) throw new Error("agent session is not owned by the MSO user");
+    const meta = statMeta(stat);
+    const cached = sessionCache.getCachedByStat(id, meta);
+    if (cached) return cached;
+    const readEpoch = sessionCache.currentEpoch();
     const raw = JSON.parse(await handle.readFile("utf8")) as AgentSession;
     if (!raw || raw.id !== id || !raw.principalHash || !raw.source) throw new Error("agent session has an invalid shape");
-    return normalizeSession(raw);
+    const normalized = normalizeSession(raw);
+    sessionCache.recordRead(normalized, meta, readEpoch);
+    return structuredClone(normalized);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") { sessionCache.remove(id); return null; }
     throw error;
   } finally { await handle?.close().catch(() => undefined); }
 }
 
 export async function writeSessionFile(record: AgentSession): Promise<void> {
-  await fs.mkdir(ROOT, { recursive: true, mode: 0o700 });
-  await fs.chmod(ROOT, 0o700).catch(() => undefined);
   const normalized = normalizeSession(record);
   const body = JSON.stringify(normalized, null, 2);
   if (Buffer.byteLength(body, "utf8") > MAX_SESSION_BYTES) throw new Error("agent session exceeds 16 MiB before compaction");
-  const file = fileFor(record.id), tmp = `${file}.${randomUUID()}.tmp`;
-  await fs.writeFile(tmp, body, { encoding: "utf8", mode: 0o600, flag: "wx" });
-  await fs.chmod(tmp, 0o600); await fs.rename(tmp, file); await fs.chmod(file, 0o600);
+  await sessionCache.writeAtomic(ROOT, fileFor(record.id), normalized, body);
+}
+
+export async function deleteSessionFile(id: string): Promise<boolean> {
+  return sessionCache.deleteAtomic(ROOT, id, fileFor(id));
 }
 
 export async function listSessionIds(): Promise<string[]> {
@@ -184,17 +183,19 @@ export async function listSessionIds(): Promise<string[]> {
   return names.filter(name => name.endsWith(".json") && SESSION_ID.test(name.slice(0, -5))).map(name => name.slice(0, -5)).sort();
 }
 
-export async function listSessionRecords(): Promise<AgentSession[]> {
-  const out: AgentSession[] = [];
-  const ids = await listSessionIds();
-  // Bounded concurrency, complete enumeration: never silently drop later sessions.
-  for (let start = 0; start < ids.length; start += 32) {
-    const rows = await Promise.all(ids.slice(start, start + 32).map(id => readSessionFile(id).catch(() => null)));
-    out.push(...rows.filter((row): row is AgentSession => row !== null));
-  }
-  return out;
+export async function listSessionRecords(options?: { ownerHash?: string }): Promise<AgentSession[]> {
+  await sessionCache.sync(ROOT, MAX_SESSION_BYTES, readSessionFile);
+  return sessionCache.list(options?.ownerHash);
 }
 
+export async function listOwnerSessionRecords(ownerHash: string): Promise<AgentSession[]> {
+  if (!HASH64.test(ownerHash)) throw new Error("invalid agent session owner hash");
+  return listSessionRecords({ ownerHash });
+}
+
+export function invalidateSessionFilesCache(): void { sessionCache.clear(); }
+export function getSessionFilesCacheStats(): SessionFilesCacheStats { return sessionCache.getStats(); }
+export function resetSessionFilesCacheStats(): void { sessionCache.resetStats(); }
 
 export async function backfillConversationIndex(): Promise<{ indexed: number; conversations: number }> {
   const rows = (await listSessionRecords())

@@ -5,7 +5,8 @@ import { compactRecipeSteps, elapsedMs, enrichBestSteps, mergeQuality, summarize
 import { closestRecipe, recipeText } from "./recipes";
 import { safeMemoryText } from "./sanitize";
 import { actorKey, removeActiveWorkflow, workflowFor } from "./state";
-import { loadWorkflowStore, persistWorkflowStore } from "./storage";
+import { persistWorkflowStore } from "./storage";
+import { clearRecipeCounters, loadHydratedWorkflowStore, persistFinishedWorkflow, persistRecipeCounters } from "./learning-counters";
 import type { FinishWorkflowResult, LearnedRecipe, RecipeAccess, WorkflowStepProvenance } from "./types";
 import { learnedGraphReceipt } from "./learning-graph-receipt";
 import { archiveLearnedRecipes, listArchivedLearnedRecipes } from "./recipe-archive";
@@ -13,6 +14,8 @@ import { mergeCandidatePools } from "./candidate-pool";
 import { rememberAgentMemory } from "@/lib/agent/memory-store";
 import { classifyMemoryAdmissionWithJev } from "./jev-services";
 import { mergeIntentAliases, recipeReuseScore } from "./recipe-reuse";
+
+export { recipeCounterStorePath } from "./learning-counters";
 
 export async function finishWorkflow(input: {
   actor?: string;
@@ -24,7 +27,7 @@ export async function finishWorkflow(input: {
 }): Promise<FinishWorkflowResult> {
   const actor = actorKey(input.actor);
   const recipeOwner = actorKey(input.recipeActor ?? input.actor);
-  const store = await loadWorkflowStore();
+  const store = await loadHydratedWorkflowStore();
   const workflow = workflowFor(store, actor, input.workflowId);
   if (!workflow) throw new Error("workflow_id was not found for this MSO session");
 
@@ -112,6 +115,7 @@ export async function finishWorkflow(input: {
   }
   removeActiveWorkflow(store, actor, input.workflowId);
   const recipes = Object.values(store.recipes);
+  let evictedAny = false;
   if (recipes.length > 200) {
     const evicted = recipes
       .sort((a, b) => {
@@ -121,9 +125,9 @@ export async function finishWorkflow(input: {
       })
       .slice(0, recipes.length - 200);
     // Archive before eviction. If archival cannot be proven, keep the recipe active rather than silently losing learned history.
-    try { await archiveLearnedRecipes(evicted); evicted.forEach((row) => delete store.recipes[row.id]); } catch { /* retain overflow until a later successful archival pass */ }
+    try { await archiveLearnedRecipes(evicted); evicted.forEach((row) => delete store.recipes[row.id]); evictedAny = evicted.length > 0; } catch { /* retain overflow until a later successful archival pass */ }
   }
-  await persistWorkflowStore(store);
+  await persistFinishedWorkflow(store, existing, recipe, evictedAny, recommendedRecipeId);
   // Successful sanitized session routes automatically become private graph drafts.
   // This is best-effort learning: graph persistence must never turn workflow_finish into a failure.
   const graphReceipt = input.success && process.env.NODE_ENV !== "test" ? await learnedGraphReceipt(recipe) : undefined;
@@ -166,7 +170,7 @@ export async function findReusableRecipe(input: {
   intent: string;
   project?: string;
 }): Promise<LearnedRecipe | undefined> {
-  const store = await loadWorkflowStore();
+  const store = await loadHydratedWorkflowStore();
   const prepared = recipeText(input.intent, input.project);
   let best: { recipe: LearnedRecipe; score: number } | undefined;
   for (const recipe of Object.values(store.recipes)) {
@@ -183,7 +187,7 @@ export async function findReusableRecipe(input: {
 }
 
 export async function listLearnedRecipes(access: RecipeAccess): Promise<LearnedRecipe[]> {
-  const store = await loadWorkflowStore();
+  const store = await loadHydratedWorkflowStore();
   const recipes = Object.values(store.recipes);
   const visible = access.ownerView ? recipes : recipes.filter((recipe) => recipe.actor === access.actor && allows(access.scope, recipe.scope));
   return visible.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
@@ -194,14 +198,17 @@ export async function listArchivedRecipes(access: RecipeAccess): Promise<Learned
 }
 
 export async function markRecipeRecommended(id: string, access: RecipeAccess): Promise<void> {
-  const store = await loadWorkflowStore();
+  const store = await loadHydratedWorkflowStore();
   const recipe = store.recipes[id];
   if (!recipe) return;
   if (!access.ownerView && (recipe.actor !== access.actor || !allows(access.scope, recipe.scope))) return;
   const at = new Date().toISOString();
   recipe.recommendationCount = (recipe.recommendationCount ?? 0) + 1;
   recipe.lastRecommendedAt = at;
-  await persistWorkflowStore(store);
+  if (!(await persistRecipeCounters(store, [id]))) {
+    await persistWorkflowStore(store);
+    await clearRecipeCounters(store);
+  }
 }
 
 /** @deprecated pre-v3 name; selection is a recommendation, not proof of recipe application. */
