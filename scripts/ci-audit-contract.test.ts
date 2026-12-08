@@ -1,8 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-type Step = { name?: string; run?: string; "continue-on-error"?: boolean };
+type Step = {
+  name?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+  "continue-on-error"?: boolean;
+};
 type Job = { name?: string; needs?: string[]; steps: Step[]; permissions?: Record<string, string>; "continue-on-error"?: boolean };
 const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8")) as {
   permissions: Record<string, string>;
@@ -65,5 +72,36 @@ describe("CI OS shell matrix wiring", () => {
   it("keeps the root script pointing at the isolated suite", () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { scripts: Record<string, string> };
     expect(pkg.scripts["svelte:shells"]).toBe("cd frontend/svelte && bun run test:shells");
+  });
+});
+
+describe("CI bundle gate and checkout hardening", () => {
+  it("runs bun run bundle:check right after the production build in verify-static", () => {
+    const steps = workflow.jobs["verify-static"].steps;
+    const buildIdx = steps.findIndex(step => step.run === "bun run build");
+    const bundleIdx = steps.findIndex(step => step.run === "bun run bundle:check");
+    expect(buildIdx).toBeGreaterThanOrEqual(0);
+    expect(bundleIdx).toBe(buildIdx + 1);
+    expect(steps[bundleIdx]["continue-on-error"]).toBeUndefined();
+    expect(steps[bundleIdx].env?.MSO_BUNDLE_BUILD_IS_CURRENT).toBe("1");
+  });
+
+  it("sets persist-credentials: false on every actions/checkout across all workflows", () => {
+    const dir = new URL("../.github/workflows/", import.meta.url);
+    const files = readdirSync(dir).filter(name => /\.ya?ml$/.test(name)).sort();
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const parsed = parse(readFileSync(new URL(file, dir), "utf8")) as { jobs?: Record<string, Job> };
+      for (const [jobId, job] of Object.entries(parsed.jobs ?? {})) {
+        for (const step of job.steps ?? []) {
+          if (step.uses?.startsWith("actions/checkout@")) {
+            expect(
+              step.with?.["persist-credentials"],
+              `${file} job ${jobId} checkout step must set persist-credentials: false`,
+            ).toBe(false);
+          }
+        }
+      }
+    }
   });
 });
