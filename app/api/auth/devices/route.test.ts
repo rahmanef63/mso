@@ -22,7 +22,7 @@ vi.mock("@/lib/auth/require-session", () => ({
   }) : null),
 }));
 vi.mock("@/lib/auth/device-store", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/auth/device-store")>();
+  const actual = (await importOriginal()) as typeof import("@/lib/auth/device-store");
   return {
     approveDevice: mocks.approveDevice,
     setDeviceRole: mocks.setDeviceRole,
