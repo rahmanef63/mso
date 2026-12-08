@@ -112,9 +112,17 @@ export async function runFlatChecks({ check, openSeededPage }) {
       });
       assert.deepEqual(
         shellPadding,
-        ["10px", "10px", "10px", "10px"],
-        `Files shell must keep its own 10px Finder inset, got ${JSON.stringify(shellPadding)} `
+        ["0px", "0px", "0px", "0px"],
+        `Files Finder shell must stay full-bleed inside .win-body, got ${JSON.stringify(shellPadding)} `
           + "(bug: files window padding)",
+      );
+      const mainPadding = await shell.locator(".files-main").first().evaluate((el) => {
+        const computed = getComputedStyle(el);
+        return parseFloat(computed.paddingLeft || "0");
+      });
+      assert.ok(
+        mainPadding >= 12,
+        `Files content canvas must keep its interior padding, got ${mainPadding}px (bug: files window padding)`,
       );
     } finally {
       await page.close();

@@ -2,7 +2,8 @@
   import { untrack } from "svelte";
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
-  import { entryBadgeText, formatMtime } from "./files-meta.ts";
+  import { entryVisualFor } from "./files-icon-theme.ts";
+  import { entryBadgeText, entryKindLabel, formatMtime } from "./files-meta.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
     LIST_WINDOW_THRESHOLD, isScrolledToBottom, rebaseToPitch, scrollMetrics, scrollToBottom,
@@ -135,7 +136,8 @@
   style:padding-bottom={`${padBottom}px`}
 >
   {#each mounted as entry (entry.name)}
-    <li class="entry-item">
+    {@const visual = entryVisualFor(entry)}
+    <li class="entry-item" class:selected={selectedNames.has(entry.name) || selectedName === entry.name || previewName === entry.name} class:menu-open={openMenuName === entry.name || confirmDeleteName === entry.name}>
       <input type="checkbox" class="entry-check" aria-label={`Select ${entry.name}`} checked={selectedNames.has(entry.name)} disabled={busy} onchange={() => onToggleSelect(entry.name)} />
       {#if renamingName === entry.name}
         <form class="rename-inline-row" onsubmit={(e) => { e.preventDefault(); onSubmitRename(entry.name); }}>
@@ -147,11 +149,13 @@
       {:else}
         <button type="button" class="entry-row" class:is-dir={entry.kind === "dir"} class:selected={selectedNames.has(entry.name) || selectedName === entry.name || previewName === entry.name} disabled={busy} data-entry-open={entry.name} onclick={(e) => onActivate(entry, e)}>
           <span class="entry-name">
-            {#if entry.kind === "dir"}
+            {#if visual.kind === "folder"}
               <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
+            {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
+              <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
             {:else}
               <span class="doc-card" aria-hidden="true">
-                <span class="doc-card-ext">{entryBadgeText(entry)}</span>
+                <span class="doc-card-ext" style:background={visual.color}>{visual.badge || entryBadgeText(entry)}</span>
               </span>
             {/if}
             <span class="entry-label">{entry.name}</span>
@@ -159,6 +163,7 @@
           <span class="entry-trailing">
             {#if entry.mtime}<span class="mtime-badge">{formatMtime(entry.mtime)}</span>{/if}
             {#if entry.kind === "file"}<span class="size-badge">{bytes(entry.size)}</span>{/if}
+            <span class="kind-col-badge">{entryKindLabel(entry)}</span>
             {#if variant === "ios-files" && entry.kind === "dir"}<span class="ios-chev" aria-hidden="true">&#8250;</span>{/if}
           </span>
         </button>

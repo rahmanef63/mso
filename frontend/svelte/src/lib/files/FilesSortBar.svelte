@@ -21,6 +21,8 @@
     onBatchTransfer,
     onBatchZip,
     onBatchDelete,
+    onParkSelected,
+    onOpenBatchRename,
   }: {
     uid: string;
     variant: FilesPresentation;
@@ -40,6 +42,8 @@
     onBatchTransfer: (mode: "copy" | "move", destDir: string) => void;
     onBatchZip: () => void;
     onBatchDelete: () => void;
+    onParkSelected?: () => void;
+    onOpenBatchRename?: () => void;
   } = $props();
 
   let batchMode = $state<"copy" | "move" | null>(null);
@@ -73,7 +77,7 @@
   }
 </script>
 
-<div class="files-controls-wrap">
+<div class="files-controls-wrap" class:has-selection={selectedCount > 0}>
   {#if variant === "finder"}
     <details class="finder-overflow">
       <summary aria-label="Sort and filter options" title="Sort and filter options">
@@ -114,7 +118,7 @@
         </button>
       </div>
     </details>
-  {:else}
+  {:else if variant !== "ios-files" || selectedCount > 0}
     <div class="files-sortbar" role="toolbar" aria-label="Sort and filter options">
       <div class="sort-group">
         <label class="sort-label" for={`${uid}-sort-field`}>Sort</label>
@@ -176,6 +180,12 @@
         <button type="button" class="compact-btn" class:primary={batchMode === "move"} disabled={busy} onclick={() => openBatchTransfer("move")}>
           Move
         </button>
+        {#if onParkSelected}
+          <button type="button" class="compact-btn" disabled={busy} onclick={onParkSelected}>Park</button>
+        {/if}
+        {#if onOpenBatchRename && selectedCount >= 2}
+          <button type="button" class="compact-btn" disabled={busy} onclick={onOpenBatchRename}>Batch rename</button>
+        {/if}
         <button type="button" class="compact-btn" disabled={busy} onclick={onBatchZip}>Zip</button>
         {#if confirmBatchDelete}
           <button

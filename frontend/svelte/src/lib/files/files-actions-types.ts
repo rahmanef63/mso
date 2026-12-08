@@ -37,4 +37,5 @@ export type FilesActionsDeps = {
   readonly controller: FilesController | undefined;
   readonly winId: string | undefined;
   navigateHref: (winId: string | undefined, key: string, value: unknown) => void;
+  onUndoEntry?: (entry: import("./files-undo.ts").FilesUndoEntry) => void;
 };

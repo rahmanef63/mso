@@ -6,8 +6,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-09
 
+**Added**
+
+- `files` adopt apple-os-shell Finder UI and Atlas workspace features
+
 **Fixed**
 
+- `settings` keep the staged browser backup and stop claiming an unverified update (#474)
 - `svelte/explorer` reject HTML fallbacks and recover expired downloads (#472)
 - `svelte/scheduler` keep cadence previews accurate and preserve edits on conflict (#471)
 - `audit` close the December shell-execution paths and performance ceilings (#473)
@@ -20,8 +25,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `settings` never claim Up to date without a running build commit
-- `settings` keep a staged browser backup when the next file is refused
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
