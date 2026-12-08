@@ -59,15 +59,45 @@ grep -qs "browser.startup.page" "$PROFILE/user.js" ||
 
 rm -f "/tmp/.X${DISPLAY_NUM}-lock"
 
+if ! command -v xauth >/dev/null 2>&1; then
+  echo "camoufox-vnc: refusing to start - xauth is required to isolate Xvfb" >&2
+  exit 1
+fi
+
+XAUTH_DIR="${CAMOUFOX_XAUTH_DIR:-${XDG_RUNTIME_DIR:-$HOME/.local/state/camoufox}/mso-camoufox}"
+mkdir -p "$XAUTH_DIR"
+chmod 700 "$XAUTH_DIR"
+if [ -n "${CAMOUFOX_XAUTHORITY:-}" ]; then
+  XAUTH_FILE="$CAMOUFOX_XAUTHORITY"
+  (umask 077 && : >"$XAUTH_FILE")
+else
+  XAUTH_FILE="$(umask 077 && mktemp "$XAUTH_DIR/Xauthority.XXXXXX")"
+fi
+chmod 600 "$XAUTH_FILE"
+
 cleanup() {
-  DISPLAY="$DISPLAY" x11vnc -remote stop >/dev/null 2>&1 || true
+  DISPLAY="$DISPLAY" XAUTHORITY="${XAUTH_FILE:-}" x11vnc -remote stop >/dev/null 2>&1 || true
   jobs -pr | xargs -r kill 2>/dev/null || true
+  if [ -n "${XAUTH_FILE:-}" ]; then
+    rm -f "$XAUTH_FILE"
+  fi
 }
 trap cleanup EXIT
 trap 'exit 0' TERM
 trap 'exit 130' INT
 
-Xvfb "$DISPLAY" -screen 0 "$GEOMETRY" -nolisten tcp &
+XAUTH_COOKIE="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+if [ "${#XAUTH_COOKIE}" -ne 32 ]; then
+  echo "camoufox-vnc: failed to generate Xauthority cookie" >&2
+  exit 1
+fi
+# Feed the cookie over stdin so it never appears in /proc/<pid>/cmdline.
+(umask 077 && printf 'add %s . %s\n' "$DISPLAY" "$XAUTH_COOKIE" | xauth -q -f "$XAUTH_FILE" source -)
+unset XAUTH_COOKIE
+chmod 600 "$XAUTH_FILE"
+export XAUTHORITY="$XAUTH_FILE"
+
+Xvfb "$DISPLAY" -auth "$XAUTH_FILE" -screen 0 "$GEOMETRY" -nolisten tcp &
 sleep 0.5
 
 # A window manager is REQUIRED, not cosmetic. noVNC's resize=remote asks x11vnc to
@@ -76,10 +106,10 @@ sleep 0.5
 # running, a top-level window is sized once at map time and never reflows on that
 # change, so the client gets a crisp but CROPPED top-left corner of a 1440px window.
 # matchbox keeps its single client maximized to the root across RANDR changes.
-DISPLAY="$DISPLAY" matchbox-window-manager -use_titlebar no &
+DISPLAY="$DISPLAY" XAUTHORITY="$XAUTH_FILE" matchbox-window-manager -use_titlebar no &
 sleep 0.5
 
-DISPLAY="$DISPLAY" "$BROWSER" --no-remote --profile "$PROFILE" ${URL:+"$URL"} &
+DISPLAY="$DISPLAY" XAUTHORITY="$XAUTH_FILE" "$BROWSER" --no-remote --profile "$PROFILE" ${URL:+"$URL"} &
 sleep 2
 
 # -rfbauth, never -nopw. The loopback bind is NOT the only barrier this deserves:
@@ -88,7 +118,7 @@ sleep 2
 #   x11vnc -storepasswd "$(head -c 18 /dev/urandom | base64 | tr -d /+= )" ~/.vnc/passwd
 VNC_PASSWD="${CAMOUFOX_VNC_PASSWD:-$HOME/.vnc/passwd}"
 if [ ! -s "$VNC_PASSWD" ]; then
-  echo "camoufox-vnc: refusing to start — no VNC password at $VNC_PASSWD" >&2
+  echo "camoufox-vnc: refusing to start - no VNC password at $VNC_PASSWD" >&2
   echo "camoufox-vnc: create one with: x11vnc -storepasswd <pass> $VNC_PASSWD" >&2
   exit 1
 fi
@@ -101,7 +131,7 @@ fi
 # has to be disabled by hand with -rfbportv6 -1 (verified against this build: with only
 # -noipv6, ss still showed [::1]:5900). websockify below dials the IPv4 literal, so
 # dropping both v6 listeners costs nothing.
-x11vnc -display "$DISPLAY" -localhost -noipv6 -rfbportv6 -1 -forever -shared -rfbauth "$VNC_PASSWD" -rfbport "$VNC_PORT" -quiet &
+x11vnc -display "$DISPLAY" -auth "$XAUTH_FILE" -localhost -noipv6 -rfbportv6 -1 -forever -shared -rfbauth "$VNC_PASSWD" -rfbport "$VNC_PORT" -quiet &
 
 # Debian's noVNC package intentionally installs the web app without its upstream
 # package.json, but app/ui.js fetches ./package.json on every full-client launch to

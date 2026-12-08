@@ -1,3 +1,4 @@
+import type { DeviceRole } from "@/lib/auth/roles";
 import type { ManagedDomainRecord } from "@/lib/contracts/managed-domains";
 
 export const MANAGED_APP_IDS = ["hermes", "openclaw", "9router", "orca", "t3", "n8n"] as const;
@@ -47,6 +48,10 @@ export interface ManagedAppDefinition {
    *  https://9-router.example.com. When valid, this is preferred over generated
    *  managed-app hosts and public-IP fallbacks. */
   publicUrl?: string;
+  /** Minimum live MSO device role required for dashboard session ticket minting,
+   *  HTTP proxying, and WebSocket upgrades. Defaults to "owner" when omitted so
+   *  terminal- or shell-capable apps fail closed and never bypass Owner-only exec/term rules. */
+  minRole?: DeviceRole;
 }
 
 export interface ManagedAppView {

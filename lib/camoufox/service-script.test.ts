@@ -15,4 +15,15 @@ describe("Camoufox noVNC webroot", () => {
     expect(script).not.toContain("exec websockify");
     expect(script).not.toContain("trap cleanup EXIT INT TERM");
   });
+
+  it("generates a private 0600 Xauthority MIT-MAGIC-COOKIE via xauth and passes -auth to Xvfb and x11vnc", () => {
+    const script = readFileSync(new URL("../../scripts/camoufox-vnc-service", import.meta.url), "utf8");
+    expect(script).toContain("command -v xauth");
+    expect(script).toContain('chmod 600 "$XAUTH_FILE"');
+    expect(script).toContain('xauth -q -f "$XAUTH_FILE" source -');
+    expect(script).toContain('export XAUTHORITY="$XAUTH_FILE"');
+    expect(script).toContain('Xvfb "$DISPLAY" -auth "$XAUTH_FILE"');
+    expect(script).toContain('x11vnc -display "$DISPLAY" -auth "$XAUTH_FILE"');
+    expect(script).toContain('rm -f "$XAUTH_FILE"');
+  });
 });

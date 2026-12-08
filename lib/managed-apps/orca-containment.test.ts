@@ -92,32 +92,31 @@ describe("Orca WebSocket upgrade Origin validation", () => {
     await rm(testDir, { recursive: true, force: true });
   });
 
-  it("permits Orca WS upgrade only with exact same-origin HTTPS Origin", async () => {
-    const ownerId = "o".repeat(32);
-    await devices.approveDevice(ownerId, "owner", "owner");
-    const id = "d".repeat(32);
-    await devices.approveDevice(id, "operator", "operator");
+  it("permits Orca WS upgrade only for owner with exact same-origin HTTPS Origin", async () => {
+    const id = "a".repeat(32);
+    await devices.approveDevice(id, "owner", "owner");
+    await devices.approveDevice("b".repeat(32), "backup-owner", "owner");
+    const opId = "d".repeat(32);
+    await devices.approveDevice(opId, "operator", "operator");
     const issued = Date.now();
     const policy = await devices.currentSessionPolicy("host");
-    const cookie = createManagedAppCookie("orca", {
-      device_id: id,
-      issued_at: issued,
-      expires_at: issued + 60_000,
-      cookie_scope: policy.scope,
-      cookie_epoch: policy.epoch,
-    }, process.env.OS_SESSION_SECRET!);
+    const makeCookie = (app: "orca" | "hermes", deviceId: string, now = issued, pol = policy) =>
+      createManagedAppCookie(app, {
+        device_id: deviceId,
+        issued_at: now,
+        expires_at: now + 60_000,
+        cookie_scope: pol.scope,
+        cookie_epoch: pol.epoch,
+      }, process.env.OS_SESSION_SECRET!);
+    const cookie = makeCookie("orca", id);
+    const opCookie = makeCookie("orca", opId);
+    const orcaWs = (headers: Record<string, string>) =>
+      new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
+        headers: { host: "orca.mso.example.com", upgrade: "websocket", connection: "Upgrade", cookie: `__Host-mso-managed-app=${cookie}`, ...headers },
+      });
 
     // Valid same-origin request
-    const valid = new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
-      headers: {
-        host: "orca.mso.example.com",
-        origin: "https://orca.mso.example.com",
-        upgrade: "websocket",
-        connection: "Upgrade",
-        cookie: `__Host-mso-managed-app=${cookie}`,
-        authorization: "bearer-token-should-be-stripped",
-      },
-    });
+    const valid = orcaWs({ origin: "https://orca.mso.example.com", authorization: "bearer-token-should-be-stripped" });
     const ready = {
       available: true as const,
       pairingUrl: "orca://pair?code=fixture",
@@ -138,72 +137,34 @@ describe("Orca WebSocket upgrade Origin validation", () => {
     expect(decision?.headers.cookie).toBeUndefined();
     expect(decision?.headers.authorization).toBeUndefined();
 
-    // Absent Origin -> denied
-    const missingOrigin = new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
-      headers: {
-        host: "orca.mso.example.com",
-        upgrade: "websocket",
-        connection: "Upgrade",
-        cookie: `__Host-mso-managed-app=${cookie}`,
-      },
-    });
-    expect(await socketPolicy(missingOrigin)).toBeNull();
+    // Absent Origin, sibling Origin, wrong scheme (wss://) -> denied
+    expect(await socketPolicy(orcaWs({}))).toBeNull();
+    expect(await socketPolicy(orcaWs({ origin: "https://hermes.mso.example.com" }))).toBeNull();
+    expect(await socketPolicy(orcaWs({ origin: "wss://orca.mso.example.com" }))).toBeNull();
 
-    // Sibling Origin -> denied
-    const siblingOrigin = new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
-      headers: {
-        host: "orca.mso.example.com",
-        origin: "https://hermes.mso.example.com",
-        upgrade: "websocket",
-        connection: "Upgrade",
-        cookie: `__Host-mso-managed-app=${cookie}`,
-      },
-    });
-    expect(await socketPolicy(siblingOrigin)).toBeNull();
-
-    // Wrong scheme (wss://) -> denied
-    const wrongScheme = new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
-      headers: {
-        host: "orca.mso.example.com",
-        origin: "wss://orca.mso.example.com",
-        upgrade: "websocket",
-        connection: "Upgrade",
-        cookie: `__Host-mso-managed-app=${cookie}`,
-      },
-    });
-    expect(await socketPolicy(wrongScheme)).toBeNull();
+    // Operator role -> denied for terminal-capable Orca
+    expect(await socketPolicy(orcaWs({ origin: "https://orca.mso.example.com", cookie: `__Host-mso-managed-app=${opCookie}` }), deps)).toBeNull();
 
     // Viewer role -> denied
     await devices.setDeviceRole(id, "viewer");
-    expect(await socketPolicy(valid)).toBeNull();
+    expect(await socketPolicy(valid, deps)).toBeNull();
 
     // Revoked / invalidated session -> denied even with valid-looking cookie
-    await devices.setDeviceRole(id, "operator");
+    await devices.setDeviceRole(id, "owner");
     await devices.invalidateDeviceSessions(id);
-    expect(await socketPolicy(valid)).toBeNull();
+    expect(await socketPolicy(valid, deps)).toBeNull();
 
-    // Generic non-Orca clients (e.g. hermes) do NOT require Origin header
+    // Generic non-Orca clients (e.g. hermes) do NOT require Origin header, still enforce owner
     const freshId = "e".repeat(32);
-    await devices.approveDevice(freshId, "operator", "operator");
-    const freshPolicy = await devices.currentSessionPolicy("host");
-    const now = Date.now();
-    const freshHermesCookie = createManagedAppCookie("hermes", {
-      device_id: freshId,
-      issued_at: now,
-      expires_at: now + 60_000,
-      cookie_scope: freshPolicy.scope,
-      cookie_epoch: freshPolicy.epoch,
-    }, process.env.OS_SESSION_SECRET!);
+    await devices.approveDevice(freshId, "owner", "owner");
+    const freshHermesCookie = makeCookie("hermes", freshId, Date.now(), await devices.currentSessionPolicy("host"));
     const freshHermesNoOrigin = new NextRequest("https://hermes.mso.example.com/socket", {
-      headers: {
-        host: "hermes.mso.example.com",
-        upgrade: "websocket",
-        connection: "Upgrade",
-        cookie: `__Host-mso-managed-app=${freshHermesCookie}`,
-      },
+      headers: { host: "hermes.mso.example.com", upgrade: "websocket", connection: "Upgrade", cookie: `__Host-mso-managed-app=${freshHermesCookie}` },
     });
     const hermesDecision = await socketPolicy(freshHermesNoOrigin);
     expect(hermesDecision).not.toBeNull();
     expect(hermesDecision?.identity).toBe(freshId);
+    await devices.setDeviceRole(freshId, "operator");
+    expect(await socketPolicy(freshHermesNoOrigin)).toBeNull();
   });
 });
