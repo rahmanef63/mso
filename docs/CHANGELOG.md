@@ -4,15 +4,64 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
-## 2026-12-08
+## 2026-12-09
 
 **Fixed**
 
+- `auth` bind per-device secrets, isolate capture sessions, and harden the session cookie
+- `features` sandbox modular packages, lazy-load shell chrome, and add thumbnails
+- `mcp` harden OAuth consent, delegated writes, rate limits, store touches, activity rotation, and profile filtering
+- `security` harden exec, managed-apps, camoufox, services, and export grants
+- `http` harden edge security, static serving, and stream runtime
+- `fs` harden descriptor jail, regex timeout, symlink ops, editor writes, and credential cache
+- `supply-chain` harden .env.example defaults, offline update frozen lockfile, and docs parity
+- `supply-chain` harden installer defaults, CI checkouts, strict audit, bundle gate, and docs
+
+**Faster**
+
+- `data` cache agent and graph reads, bound cleanup, and prune the candidate index
+- `frontend` deduplicate stats polling, throttle assistant stream, window files grid
+
+**Tests**
+
+- `svelte` skip the Rust cutover drill when cargo is absent
+- `audit` align deadline, CLI quoting, role, and env expectations with the hardened behaviour
+
+**Docs**
+
+- `progress` record the December audit remediation and its bundle decision
+
+**Chores**
+
+- `bundle` re-baseline the entry ceiling to the measured Svelte 5.59 runtime floor
+
+## 2026-12-08
+
+**Added**
+
+- `shell` reorder desktop widgets by drag
+
+**Fixed**
+
+- `shell` compare build SHA prefixes in the window guard
+- `shell` accept both build-meta SHA spellings in the window guard
+- `shell` keep the window suite build guard valid in out-of-tree deploys
+- `shell` contain the Windows Files Explorer to the window body
+- `shell` derive iPad preview from iOS shell at tablet width
+- `shell` repair desktop reorder, widget focus and icon art
+- `shell` break desktop icon and shell prefs import cycle
+- `shell` keep edge-to-edge feature root padding
+- `shell` fill desktop icon art and allow drag reorder
+- `shell` stop nesting feature cards inside window bodies
+- `shell` hide minimized windows so the min button works
+- `shell` remove the floating AOS device switcher
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
 **Tests**
 
+- `shell` harden window regression suite and document the batch
+- `shell` cover minimize, nesting, switcher removal and drag reorder
 - `shell` pin cockpit unlock when host telemetry is unavailable
 
 **Docs**
@@ -1169,16 +1218,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Added**
 
 - `a2a` add provider-neutral workflow trace skill
-
-## 2026-09-28
-
-**Added**
-
-- `app-store` read bounded MANEF catalog metadata
-- `host` begin native platform runtime adapters
-- `store` import portable connected app manifests
-
-**Tests**
-
-- `host` exercise native macOS and Windows candidate build
-- `projects` isolate count and deadline continuation budgets
