@@ -1,7 +1,8 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { clearCredentialRootsCache } from "./path-credentials";
 import {
 assertNoCredentialDescendants,
 assertNoSensitiveDescendants,
@@ -34,7 +35,11 @@ beforeAll(() => {
 });
 
 afterAll(() => rmSync(base, { recursive: true, force: true }));
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  clearCredentialRootsCache();
+});
 
 describe("recursive credential guard", () => {
   it("blocks optional provider/browser stores and secret-bearing project configs", () => {
@@ -142,5 +147,37 @@ describe("recursive credential guard", () => {
     expect(isCredentialPath(path.join(fakeHome, "safe", "id_rsa"))).toBe(false);
     expect(isCredentialPath(path.join(fakeHome, "safe", "deploy.pem"))).toBe(true);
     expect(() => assertNoSensitiveDescendants(parent)).not.toThrow();
+  });
+
+  it("blocks '..x' filenames inside sensitive/credential directories", () => {
+    vi.stubEnv("HOME", fakeHome);
+    expect(isCredentialPath(path.join(fakeHome, ".ssh", "..x"))).toBe(true);
+    expect(isSensitivePath(path.join(fakeHome, ".ssh", "..x"))).toBe(true);
+    expect(isCredentialPath(path.join(fakeHome, ".ssh", "..hidden", "key"))).toBe(true);
+    expect(isCredentialPath(path.join(fakeHome, ".mso", "..x"))).toBe(true);
+  });
+
+  it("caches resolved credential roots across checks and refreshes after TTL expiry", () => {
+    vi.stubEnv("HOME", fakeHome);
+    clearCredentialRootsCache();
+    let fakeNow = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => fakeNow);
+    const spy = vi.spyOn(fs.realpathSync, "native");
+
+    expect(isCredentialPath(path.join(fakeHome, "safe", "file-0.txt"))).toBe(false);
+    const firstBatchCalls = spy.mock.calls.length;
+    expect(firstBatchCalls).toBeGreaterThan(0);
+
+    for (let i = 1; i <= 50; i++) {
+      expect(isCredentialPath(path.join(fakeHome, "safe", `file-${i}.txt`))).toBe(false);
+    }
+    expect(isSensitivePath(path.join(fakeHome, ".ssh", "config"))).toBe(true);
+    // Zero additional realpathSync.native calls while inside TTL window.
+    expect(spy.mock.calls.length).toBe(firstBatchCalls);
+
+    // Advance past the 5s TTL and verify roots are re-resolved.
+    fakeNow += 6_000;
+    expect(isCredentialPath(path.join(fakeHome, "safe", "file-after-ttl.txt"))).toBe(false);
+    expect(spy.mock.calls.length).toBeGreaterThan(firstBatchCalls);
   });
 });

@@ -1,4 +1,4 @@
-import { realpathSync } from "fs";
+import fs from "node:fs";
 import path from "path";
 import { expandOwnerStorePath } from "@/lib/owner-store-path.js";
 import { homeDir, isUnderRoot } from "./path-roots";
@@ -11,7 +11,7 @@ import { homeDir, isUnderRoot } from "./path-roots";
 // have the same credential boundary, independent of the checkout running MSO.
 const APP_DIR = (() => {
   try {
-    return realpathSync(process.cwd());
+    return fs.realpathSync(process.cwd());
   } catch {
     return process.cwd();
   }
@@ -70,15 +70,73 @@ export const SENSITIVE_HOME = [
 const PRIVATE_KEY_BASENAMES = ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"] as const;
 const PRIVATE_KEY_NAMES = new Set<string>(PRIVATE_KEY_BASENAMES);
 
+const CREDENTIAL_ROOTS_TTL_MS = 5_000;
+
+interface CredentialRootsCache {
+  key: string;
+  expiresAt: number;
+  sensitive: readonly string[];
+  credentials: readonly string[];
+}
+
+let rootsCache: CredentialRootsCache | null = null;
+
+export function clearCredentialRootsCache(): void {
+  rootsCache = null;
+}
+
+function resolveCanonicalRoots(lexicalRoots: readonly string[]): string[] {
+  const unique = new Set<string>();
+  for (const lexical of lexicalRoots) {
+    unique.add(lexical);
+    try {
+      unique.add(fs.realpathSync.native(lexical));
+    } catch {
+      /* Missing sensitive root. */
+    }
+  }
+  return [...unique];
+}
+
+function getCachedRoots(): CredentialRootsCache {
+  const h = homeDir();
+  const allowSensitive = process.env.OS_FS_ALLOW_SENSITIVE === "1" ? "1" : "0";
+  const profilesKey = process.env.OS_AGENT_PROFILES_DIR === undefined ? "\x01" : process.env.OS_AGENT_PROFILES_DIR;
+  const infraKey = process.env.OS_INFRA_STORE === undefined ? "\x01" : process.env.OS_INFRA_STORE;
+  const key = `${h}\0${allowSensitive}\0${profilesKey}\0${infraKey}`;
+  const now = Date.now();
+  if (rootsCache && rootsCache.key === key && now < rootsCache.expiresAt) {
+    return rootsCache;
+  }
+
+  const sensitive = allowSensitive === "1"
+    ? []
+    : resolveCanonicalRoots(SENSITIVE_HOME.map((name) => path.join(h, name)));
+
+  const extraLexical = [path.join(h, ".mso")];
+  // Saved tool policy stays private even when its configured directory is outside ~/.mso.
+  if (process.env.OS_AGENT_PROFILES_DIR !== undefined) {
+    extraLexical.push(path.resolve(expandOwnerStorePath(process.env.OS_AGENT_PROFILES_DIR)));
+  }
+  // Snapshot archives contain complete user/auth data even when the integration store is relocated.
+  if (process.env.OS_INFRA_STORE !== undefined) {
+    extraLexical.push(path.resolve(path.dirname(expandOwnerStorePath(process.env.OS_INFRA_STORE)), "convex-snapshots"));
+  }
+  const extraResolved = resolveCanonicalRoots(extraLexical);
+  const credentials = sensitive.length ? [...new Set([...extraResolved, ...sensitive])] : extraResolved;
+
+  rootsCache = {
+    key,
+    expiresAt: now + CREDENTIAL_ROOTS_TTL_MS,
+    sensitive,
+    credentials,
+  };
+  return rootsCache;
+}
+
 export function isSensitivePath(real: string): boolean {
   if (process.env.OS_FS_ALLOW_SENSITIVE === "1") return false;
-  const h = homeDir();
-  return SENSITIVE_HOME.some((n) => {
-    const p = path.join(h, n);
-    let canonical = p;
-    try { canonical = realpathSync.native(p); } catch { /* Missing sensitive root. */ }
-    return isUnderRoot(real, p) || isUnderRoot(real, canonical);
-  });
+  return getCachedRoots().sensitive.some((root) => isUnderRoot(real, root));
 }
 
 /** The app's OWN `.env*` — `.env.local` holds OS_SESSION_SECRET, so a copy of one
@@ -92,18 +150,10 @@ export function isAppSecret(real: string): boolean {
  *  per-path resolvers never see, and must drop a credential directory themselves
  *  rather than discover it one `resolveReadable` too late. */
 export function credentialRoots(): string[] {
-  const names = process.env.OS_FS_ALLOW_SENSITIVE === "1" ? [".mso"] : [".mso", ...SENSITIVE_HOME];
-  const roots = names.map(name => path.join(homeDir(), name));
-  // Saved tool policy stays private even when its configured directory is outside ~/.mso.
-  if (process.env.OS_AGENT_PROFILES_DIR !== undefined) roots.push(path.resolve(expandOwnerStorePath(process.env.OS_AGENT_PROFILES_DIR)));
-  // Snapshot archives contain complete user/auth data even when the integration store is relocated.
-  if (process.env.OS_INFRA_STORE !== undefined) roots.push(path.resolve(path.dirname(expandOwnerStorePath(process.env.OS_INFRA_STORE)), "convex-snapshots"));
-  return roots.flatMap((lexical) => {
-    try { return [lexical, realpathSync.native(lexical)]; } catch { return [lexical]; }
-  });
+  return [...getCachedRoots().credentials];
 }
 
-export function isCredentialPath(real: string, roots = credentialRoots()): boolean {
+export function isCredentialPath(real: string, roots: readonly string[] = getCachedRoots().credentials): boolean {
   if (roots.some((root) => isUnderRoot(real, root))) return true;
   const names = path.resolve(real).split(path.sep);
   if (names.some((name) => name.startsWith(".env") && name !== ".env.example")) return true;
