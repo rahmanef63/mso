@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-09
+
+**Other**
+
+- Fix opening PDFs from Files (#470)
+
 ## 2026-12-08
 
 **Fixed**
@@ -1170,16 +1176,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Added**
 
 - `a2a` add provider-neutral workflow trace skill
-
-## 2026-09-28
-
-**Added**
-
-- `app-store` read bounded MANEF catalog metadata
-- `host` begin native platform runtime adapters
-- `store` import portable connected app manifests
-
-**Tests**
-
-- `host` exercise native macOS and Windows candidate build
-- `projects` isolate count and deadline continuation budgets
