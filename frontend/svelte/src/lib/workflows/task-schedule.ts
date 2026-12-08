@@ -75,3 +75,37 @@ export function scheduleLabel(config: Record<string, unknown>, fallback = "UTC")
   }
   return `Every ${config.everyMinutes ?? 60} minutes`;
 }
+
+export { scheduleConfig as scheduleConfigFor };
+
+/** Editor values for a saved cadence, or null when the saved cron has no daily/time-of-day form. */
+export function timingFromConfig(config: Record<string, unknown>): ScheduleTiming | null {
+  if (config.mode === "runAt" && typeof config.runAt === "string") {
+    const at = new Date(config.runAt);
+    if (!Number.isFinite(at.getTime())) return null;
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return { kind: "once", dateTime: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}` };
+  }
+  if (config.mode === "cron" && typeof config.cron === "string") {
+    const daily = /^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(config.cron);
+    if (!daily) return null;
+    return { kind: "daily", time: `${daily[2].padStart(2, "0")}:${daily[1].padStart(2, "0")}`, timezone: typeof config.timezone === "string" && config.timezone ? config.timezone : "UTC" };
+  }
+  const minutes = typeof config.everyMinutes === "number" ? config.everyMinutes : 60;
+  return { kind: "interval", minutes };
+}
+
+/**
+ * The row's next-run line. Kept pure so the wording for each state is testable: a failed preview
+ * must not read as "no further run", which would be a claim the data does not support.
+ */
+export function nextRunText(input: { status: string; disabled: boolean; previewFailed: boolean; at: string | null }): string {
+  if (input.status !== "active") return `Not scheduled while ${input.status}.`;
+  if (input.disabled) return "Paused, so nothing is scheduled.";
+  if (input.previewFailed) return "Next run preview is unavailable. Refresh to try again.";
+  if (!input.at) return "No further run for this cadence.";
+  return `Next run ${new Date(input.at).toLocaleString()} (preview of the saved cadence, not a scheduler claim).`;
+}
+
+/** True when the saved cadence is one this editor can round-trip without inventing a new one. */
+export const isEditableCadence = (config: Record<string, unknown>) => timingFromConfig(config) !== null;

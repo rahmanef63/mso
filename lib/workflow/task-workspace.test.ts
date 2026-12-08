@@ -126,6 +126,26 @@ describe("MSO task workspace", () => {
     expect(unrelated).not.toHaveBeenCalled();
   });
 
+  it("edits only the saved cadence and keeps the action graph and revision checks intact", async () => {
+    const { setWorkflowScheduleConfig } = await import("./schedule-store");
+    const when = node("when", "schedule", { mode: "cron", cron: "0 8 * * *", timezone: "Asia/Jakarta", dayMatch: "or" });
+    const then = node("then", "subflow", { workflowId: "fixture-child", manualEntry: true, input: { $ref: "input" } });
+    const graph = await createWorkflowGraph(principal, definitions("Cadence fixture", [when, then]));
+    await expect(setWorkflowScheduleConfig(principal, graph.id, graph.revision, "when", { mode: "cron", cron: "0 0 9 * * *" }))
+      .rejects.toThrow(/cron/);
+    const edited = await setWorkflowScheduleConfig(principal, graph.id, graph.revision, "when",
+      { mode: "interval", everyMinutes: 45 });
+    expect(edited.revision).not.toBe(graph.revision);
+    expect(edited.nodes[0].config).toEqual({ mode: "interval", everyMinutes: 45 });
+    // Action nodes, edges and positions are untouched by a cadence edit.
+    expect(edited.nodes[1]).toEqual(graph.nodes[1]);
+    expect(edited.edges).toEqual(graph.edges);
+    await expect(setWorkflowScheduleConfig(principal, graph.id, graph.revision, "when", { mode: "interval", everyMinutes: 30 }))
+      .rejects.toThrow(/revision changed/);
+    await expect(setWorkflowScheduleConfig(principal, graph.id, edited.revision, "then", { mode: "interval", everyMinutes: 30 }))
+      .rejects.toThrow(/schedule node not found/);
+  });
+
   it("turns an authenticated webhook report into a single Explorer artifact", async () => {
     const { handleWorkflowWebhook } = await import("@/app/api/v1/workflows/webhook/[...hook]/route-handler");
     const key = "INBOUND_REPORT";

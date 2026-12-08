@@ -18,6 +18,7 @@ import {
   workflowGraphOwner,
 } from "@/lib/workflow/graph-store";
 import { requestWorkflowGraphStop, startWorkflowGraph } from "@/lib/workflow/graph-engine";
+import { setWorkflowScheduleConfig } from "@/lib/workflow/schedule-store";
 import { deleteWorkflowGraphRun, readWorkflowGraphRun } from "@/lib/workflow/graph-run-store";
 import { readWorkflowGraphVersion } from "@/lib/workflow/graph-version-store";
 import { deleteWorkflowVariable, setWorkflowVariable } from "@/lib/workflow/variables";
@@ -79,11 +80,15 @@ export async function handlePostWorkflow(req: NextRequest): Promise<Response> {
         graph: await updateWorkflowGraph(session.principal, String(body.graph_id ?? ""), String(body.expected_revision ?? ""), body.graph, "update", { remember: true }),
       }, { headers });
     }
-    if (action === "schedule_toggle") {
-      if (typeof body.disabled !== "boolean") return failCode("schedule disabled flag is required");
+    if (action === "schedule_toggle" || action === "schedule_update") {
+      const edit = action === "schedule_update";
+      if (!edit && typeof body.disabled !== "boolean") return failCode("schedule disabled flag is required");
+      if (edit && (!body.config || typeof body.config !== "object" || Array.isArray(body.config))) return failCode("schedule config is required");
       try {
-        const graph = await setWorkflowScheduleDisabled(session.principal, String(body.graph_id ?? ""),
-          String(body.expected_revision ?? ""), String(body.node_id ?? ""), body.disabled);
+        const args = [session.principal, String(body.graph_id ?? ""), String(body.expected_revision ?? ""), String(body.node_id ?? "")] as const;
+        const graph = edit
+          ? await setWorkflowScheduleConfig(...args, body.config as Record<string, unknown>)
+          : await setWorkflowScheduleDisabled(...args, body.disabled as boolean);
         return NextResponse.json({ graph }, { headers });
       } catch (error) {
         return fail(error, error instanceof Error && error.message.includes("revision changed") ? 409 : 400);

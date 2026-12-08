@@ -8,39 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `security` remove the CodeQL TOCTOU, ReDoS fixture, and temp-file findings
-- `auth` bind per-device secrets, isolate capture sessions, and harden the session cookie
-- `features` sandbox modular packages, lazy-load shell chrome, and add thumbnails
-- `mcp` harden OAuth consent, delegated writes, rate limits, store touches, activity rotation, and profile filtering
-- `security` harden exec, managed-apps, camoufox, services, and export grants
-- `http` harden edge security, static serving, and stream runtime
-- `fs` harden descriptor jail, regex timeout, symlink ops, editor writes, and credential cache
-- `supply-chain` harden .env.example defaults, offline update frozen lockfile, and docs parity
-- `supply-chain` harden installer defaults, CI checkouts, strict audit, bundle gate, and docs
-
-**Faster**
-
-- `data` cache agent and graph reads, bound cleanup, and prune the candidate index
-- `frontend` deduplicate stats polling, throttle assistant stream, window files grid
-
-**Tests**
-
-- `auth` keep the device-store mock inside the Semgrep parser's subset
-- `svelte` skip the Rust cutover drill when cargo is absent
-- `audit` align deadline, CLI quoting, role, and env expectations with the hardened behaviour
-
-**Docs**
-
-- `progress` record the December audit remediation and its bundle decision
-
-**Chores**
-
-- `security` allowlist the reviewed journal-redaction fixtures
-- `bundle` re-baseline the entry ceiling to the measured Svelte 5.59 runtime floor
+- `security` build journal fixtures at runtime and allowlist the merged squash
+- `audit` close the December shell-execution paths and performance ceilings (#473)
 
 **CI**
 
-- re-trigger the native host matrix after a cancelled macOS run
+- `security` scan the checked-out ref and allowlist the branch merge fixture
 - `security` scan the PR head instead of the synthetic merge ref
 
 **Other**
@@ -49,31 +22,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-08
 
-**Added**
-
-- `shell` reorder desktop widgets by drag
-
 **Fixed**
 
-- `shell` compare build SHA prefixes in the window guard
-- `shell` accept both build-meta SHA spellings in the window guard
-- `shell` keep the window suite build guard valid in out-of-tree deploys
-- `shell` contain the Windows Files Explorer to the window body
-- `shell` derive iPad preview from iOS shell at tablet width
-- `shell` repair desktop reorder, widget focus and icon art
-- `shell` break desktop icon and shell prefs import cycle
-- `shell` keep edge-to-edge feature root padding
-- `shell` fill desktop icon art and allow drag reorder
-- `shell` stop nesting feature cards inside window bodies
-- `shell` hide minimized windows so the min button works
-- `shell` remove the floating AOS device switcher
+- `svelte/scheduler` keep cadence previews accurate and preserve edits on conflict
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
 **Tests**
 
-- `shell` harden window regression suite and document the batch
-- `shell` cover minimize, nesting, switcher removal and drag reorder
 - `shell` pin cockpit unlock when host telemetry is unavailable
 
 **Docs**
