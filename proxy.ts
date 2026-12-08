@@ -63,8 +63,9 @@ const CAMOUFOX_NOVNC_URL =
 // Paths the matcher used to exclude. A matcher cannot exclude by HOST and /_next/*
 // must be blockable on an app host, so they reach middleware now and are waved
 // through here instead — identical outcome on the cockpit (no nonce, no policy, no
-// per-asset work). Prefix semantics kept exactly as the old negative lookahead's.
-const MATCHER_EXCLUDED = /^\/(?:_app\/immutable|_next\/static|_next\/image|favicon\.ico)/;
+// per-asset work). Require explicit path boundaries so /_app/immutable-evil or
+// /favicon.icox can never bypass CSP and reach the SPA fallback.
+const MATCHER_EXCLUDED = /^\/(?:_app\/immutable\/.+|_next\/static\/.+|_next\/image(?:\/|$)|favicon\.ico$)/;
 
 function blocked() {
   return NextResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
@@ -112,28 +113,32 @@ function crossOriginMutation(request: NextRequest): boolean {
 //   are SERVER-side, so the browser only hits same-origin /api — the exfil gate.
 // - frame-src https:: media-viewer PDF + widget "Embed" + app-store runtime iframes
 //   load external URLs (each sandboxed). worker/child blob: = SW + onnx worker.
-// ponytail: dev-only 'unsafe-eval' for Turbopack HMR + React dev stack traces.
-// Production keeps the strict policy (no eval). If a future dev tool needs more,
-// widen here rather than dropping the whole CSP in development.
-const DEV_SCRIPT_SRC = process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
+// Production hardening is always the default when NODE_ENV is unset. Dev-only
+// relaxations ('unsafe-eval' and loopback framing) require explicit opt-in via
+// MSO_DEV=1 or NODE_ENV=development.
+function isExplicitDevMode(): boolean {
+  return process.env.MSO_DEV === "1" || process.env.NODE_ENV === "development";
+}
 
 // frame-ancestors 'none' exists to stop a public page from clickjacking exec/fs
 // buttons. But an agent's local preview panel renders this app inside an iframe, so
 // 'none' hides the app from the only person running it. The relaxation is deliberately
-// narrow: development only, and only when the request itself arrived on a loopback
-// host, so a dev server bound to 0.0.0.0 is not frameable from the LAN. Production
-// keeps 'none' and the static X-Frame-Options DENY untouched.
+// narrow: explicit development mode only, and only when the request itself arrived on
+// a loopback host, so a dev server bound to 0.0.0.0 is not frameable from the LAN.
+// Production (and unset NODE_ENV) keeps 'none' and X-Frame-Options: DENY.
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 function isLoopbackDevRequest(request: NextRequest): boolean {
-  if (process.env.NODE_ENV === "production") return false;
-  const host = request.headers.get("host")?.split(":")[0]?.toLowerCase() ?? "";
+  if (!isExplicitDevMode()) return false;
+  const rawHost = request.headers.get("host")?.trim().toLowerCase() ?? "";
+  const host = rawHost.startsWith("[") ? rawHost.slice(0, rawHost.indexOf("]") + 1) : rawHost.split(":")[0];
   return LOOPBACK_HOSTS.has(host);
 }
 
 function contentSecurityPolicy(nonce: string, frameable = false): string {
+  const devScriptSrc = isExplicitDevMode() ? " 'unsafe-eval'" : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${DEV_SCRIPT_SRC}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${devScriptSrc}`,
     // Appearance presets name families the app does not bundle; fonts.ts injects
     // one fonts.googleapis.com stylesheet and the files come from
     // fonts.gstatic.com. Allowing both is data-only (style/font), so script-src
@@ -310,12 +315,9 @@ export async function proxy(request: NextRequest) {
   // NOTE /oauth/authorize is NOT here on purpose — it is a real HTML consent page
   // and must keep the nonce + document CSP. Only machine protocol endpoints are listed.
   const isMcp =
-    pathname === "/mcp" ||
-    pathname.startsWith("/.well-known/oauth-") ||
-    pathname === "/oauth/token" ||
-    pathname === "/oauth/register";
-  const isA2A =
-    pathname === "/a2a/v1" || pathname === "/.well-known/agent-card.json";
+    pathname === "/mcp" || pathname.startsWith("/.well-known/oauth-") ||
+    pathname === "/oauth/token" || pathname === "/oauth/register";
+  const isA2A = pathname === "/a2a/v1" || pathname === "/.well-known/agent-card.json";
   const isMachineProtocol = isMcp || isA2A;
   // Workflow webhook triggers are intentionally inbound machine endpoints. Their
   // own route enforces method, rate, body bounds, idempotency and optional bearer
@@ -327,19 +329,17 @@ export async function proxy(request: NextRequest) {
   // third-party code and is served only from its reserved split-origin host above.
   if (pathname.startsWith("/camoufox-vnc/")) return notFound();
 
-  // CSRF depth-2 for mutating owner/browser APIs. Machine protocols are excluded:
-  // their explicit bearer authentication is authoritative, while same-origin proof
-  // would break legitimate remote MCP/A2A clients. /api/v1/a2a stays protected
-  // because it is the owner management API, not the A2A protocol endpoint.
-  if (
-    MUTATING.has(request.method) &&
-    isApi &&
-    !isMachineProtocol &&
-    pathname !== "/api/internal/socket-policy" &&
-    !isWorkflowWebhook &&
-    pathname !== "/api/integrations/setup" &&
-    crossOriginMutation(request)
-  )
+  // CSRF depth-2 for mutating owner/browser APIs and OAuth consent approval
+  // (POST /oauth/authorize). Machine protocols are excluded: their explicit bearer
+  // authentication is authoritative, while same-origin proof would break legitimate
+  // remote MCP/A2A clients. /api/v1/a2a stays protected because it is the owner
+  // management API, not the A2A protocol endpoint.
+  const isOAuthAuthorize = pathname.replace(/\/+$/, "") === "/oauth/authorize";
+  const needsCsrfGate =
+    isOAuthAuthorize ||
+    (isApi && !isMachineProtocol && !isWorkflowWebhook &&
+      pathname !== "/api/internal/socket-policy" && pathname !== "/api/integrations/setup");
+  if (MUTATING.has(request.method) && needsCsrfGate && crossOriginMutation(request))
     return blocked();
 
   // /api owns its own response headers (fs/raw sets `content-security-policy:
@@ -371,11 +371,11 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("Permissions-Policy", permissionsPolicy());
-  // The static next.config header says DENY. It cannot see NODE_ENV or the request host,
-  // and XFO has no "allow this specific parent" value, so for a loopback dev request the
-  // header is removed and CSP frame-ancestors is the only, explicit gate. Production
-  // keeps the DENY header untouched.
+  // Enforce clickjacking defense on cockpit documents in production (and any
+  // non-loopback host). Loopback explicit dev mode omits XFO so the local preview
+  // iframe can frame the app under CSP frame-ancestors *.
   if (frameable) response.headers.delete("X-Frame-Options");
+  else response.headers.set("X-Frame-Options", "DENY");
   applyPrivatePageCachePolicy(response, request);
   return response;
 }
