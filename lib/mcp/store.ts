@@ -7,8 +7,11 @@ import type { Scope } from "./scope";
 import type { McpToolProfile } from "./tool-contract";
 import {
   commitMcpStore as write,
+  flushTokenTouches,
+  getPendingLastUsed,
   mutateMcpStore as mutate,
   readMcpStore as read,
+  recordTokenTouch,
   sweepMcpStore as sweep,
 } from "./store-state";
 import type { McpCode, McpRefreshToken, McpToken } from "./store-types";
@@ -165,17 +168,15 @@ export async function validateToken(token: string): Promise<(McpToken & { hash: 
   const rec = (await read()).tokens[hash];
   if (!rec || rec.revokedAt) return null;
   if (rec.expiresAt > 0 && rec.expiresAt < Date.now()) return null;
-  try { return { ...rec, ...tenantCredentialFields(rec), hash }; } catch { return null; }
+  const pendingUsed = getPendingLastUsed(hash);
+  const lastUsedAt = pendingUsed ? Math.max(rec.lastUsedAt ?? 0, pendingUsed) : rec.lastUsedAt;
+  try { return { ...rec, ...(lastUsedAt !== undefined ? { lastUsedAt } : {}), ...tenantCredentialFields(rec), hash }; } catch { return null; }
 }
 
 export function touchToken(hash: string): Promise<void> {
-  return mutate(async () => {
-    const store = await read();
-    const rec = store.tokens[hash];
-    if (!rec) return;
-    rec.lastUsedAt = Date.now();
-    await write(store);
-  });
+  recordTokenTouch(hash);
+  return Promise.resolve();
 }
 
+export { flushTokenTouches };
 export { listTokens, mintPatToken, revokeAllTokens, revokeToken } from "./store-token-admin";

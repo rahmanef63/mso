@@ -1,30 +1,43 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { sha256hex } from "./pkce";
 import type { Scope } from "./scope";
-import { commitMcpStore as write, mutateMcpStore as mutate, readMcpStore as read, sweepMcpStore as sweep } from "./store-state";
+import { commitMcpStore as write, getPendingLastUsed, mutateMcpStore as mutate, readMcpStore as read, sweepMcpStore as sweep } from "./store-state";
 import type { McpToken, TokenView } from "./store-types";
 import { abortMcpTokenWaits } from "./token-waits";
+
+const EXACT_TOKEN_ID_RE = /^[a-f0-9]{16}$/;
+const EXACT_TOKEN_HASH_RE = /^[a-f0-9]{64}$/;
 
 export async function listTokens(): Promise<TokenView[]> {
   const store = await read();
   const now = Date.now();
   return Object.entries(store.tokens)
-    .map(([hash, token]) => ({
-      ...token,
-      id: hash.slice(0, 16),
-      status: token.revokedAt
-        ? ("revoked" as const)
-        : token.expiresAt > 0 && token.expiresAt < now
-          ? ("expired" as const)
-          : ("active" as const),
-    }))
+    .map(([hash, token]) => {
+      const pendingUsed = getPendingLastUsed(hash);
+      const lastUsedAt = pendingUsed ? Math.max(token.lastUsedAt ?? 0, pendingUsed) : token.lastUsedAt;
+      return {
+        ...token,
+        ...(lastUsedAt !== undefined ? { lastUsedAt } : {}),
+        id: hash.slice(0, 16),
+        status: token.revokedAt
+          ? ("revoked" as const)
+          : token.expiresAt > 0 && token.expiresAt < now
+            ? ("expired" as const)
+            : ("active" as const),
+      };
+    })
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function revokeToken(id: string): Promise<boolean> {
+  if (typeof id !== "string" || (!EXACT_TOKEN_ID_RE.test(id) && !EXACT_TOKEN_HASH_RE.test(id))) {
+    return Promise.resolve(false);
+  }
   return mutate(async () => {
     const store = await read();
-    const hit = Object.keys(store.tokens).find((hash) => hash.startsWith(id));
+    const hit = id.length === 64
+      ? (Object.hasOwn(store.tokens, id) ? id : undefined)
+      : Object.keys(store.tokens).find((hash) => hash.slice(0, 16) === id);
     if (!hit || store.tokens[hit].revokedAt) return false;
     const now = Date.now();
     const grantId = store.tokens[hit].grantId;

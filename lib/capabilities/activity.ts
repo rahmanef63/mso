@@ -1,4 +1,4 @@
-import { constants, promises as fs } from "node:fs";
+import { constants, promises as fs, type Stats } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -13,6 +13,7 @@ export interface CapabilityActivityEntry {
   durationMs?: number; detail?: string;
 }
 const STATES = new Set(["started", "completed", "failed", "denied", "rate_limited", "invalid_args"]);
+const ACTIVITY_MAX_BYTES = 8 * 1024 * 1024;
 const TAIL_BYTES = 4 * 1024 * 1024;
 function activityPath(): string {
   const env = process.env.OS_MCP_ACTIVITY_LOG;
@@ -54,17 +55,53 @@ export function activityTarget(args: Record<string, unknown>): string | undefine
   }
   return undefined;
 }
+async function copyHandle(
+  source: Awaited<ReturnType<typeof fs.open>>,
+  dest: Awaited<ReturnType<typeof fs.open>>,
+  bytes: number,
+): Promise<void> {
+  const buffer = Buffer.allocUnsafe(64 * 1024);
+  let position = 0;
+  while (position < bytes) {
+    const length = Math.min(buffer.length, bytes - position);
+    const { bytesRead } = await source.read(buffer, 0, length, position);
+    if (!bytesRead) break;
+    await dest.write(buffer, 0, bytesRead, position);
+    position += bytesRead;
+  }
+}
+
+function assertPrivateRegularFile(stat: Stats): void {
+  if (!stat.isFile() || stat.uid !== process.getuid?.() || stat.nlink !== 1 || (stat.mode & 0o077)) {
+    throw new Error("Unsafe activity log");
+  }
+}
+
 export function recordCapabilityActivity(entry: Omit<CapabilityActivityEntry, "ts"> & { ts?: string }): Promise<void> {
   if (process.env.VITEST && !process.env.OS_MCP_ACTIVITY_LOG) return Promise.resolve();
   const line = JSON.stringify(normalized(entry)) + "\n";
-  if (Buffer.byteLength(line) > 8192) return Promise.reject(new Error("Activity record exceeds limit"));
+  const lineBytes = Buffer.byteLength(line);
+  if (lineBytes > 8192) return Promise.reject(new Error("Activity record exceeds limit"));
   chain = chain.catch(() => undefined).then(async () => {
     const pinned = await pinSecurityStorePath(activityPath());
     let handle;
     try {
-      handle = await fs.open(pinned.file, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+      handle = await fs.open(pinned.file, constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
       const stat = await handle.stat();
-      if (!stat.isFile() || stat.uid !== process.getuid?.() || stat.nlink !== 1 || (stat.mode & 0o077)) throw new Error("Unsafe activity log");
+      assertPrivateRegularFile(stat);
+      if (stat.size + lineBytes > ACTIVITY_MAX_BYTES) {
+        let rotatedHandle: Awaited<ReturnType<typeof fs.open>> | undefined;
+        try {
+          rotatedHandle = await fs.open(`${pinned.file}.1`, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+          assertPrivateRegularFile(await rotatedHandle.stat());
+          await rotatedHandle.truncate(0);
+          await copyHandle(handle, rotatedHandle, stat.size);
+          await rotatedHandle.sync();
+        } finally {
+          await rotatedHandle?.close().catch(() => undefined);
+        }
+        await handle.truncate(0);
+      }
       await handle.writeFile(line, "utf8");
     } finally { await handle?.close(); await pinned.directory.close(); }
   });
@@ -78,7 +115,7 @@ export async function readCapabilityActivity(limit = 80): Promise<CapabilityActi
   try {
     handle = await fs.open(pinned.file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.uid !== process.getuid?.() || stat.nlink !== 1 || (stat.mode & 0o077)) throw new Error("Unsafe activity log");
+    assertPrivateRegularFile(stat);
     const start = Math.max(0, Number(stat.size) - TAIL_BYTES), buffer = Buffer.alloc(Math.min(Number(stat.size), TAIL_BYTES));
     let offset = 0;
     while (offset < buffer.length) {

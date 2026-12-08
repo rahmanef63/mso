@@ -8,7 +8,78 @@ import type { McpStore } from "./store-types";
 const STORE_PATH = expandOwnerStorePath(process.env.OS_MCP_STORE ?? path.join(os.homedir(), ".mso", "mcp.json"));
 const MAX_CLIENTS = 64;
 const MAX_STORE_BYTES = 4 * 1024 * 1024;
+const TOUCH_FLUSH_INTERVAL_MS = 60_000;
+const MAX_PENDING_TOUCHES = 2048;
 const empty = (): McpStore => ({ clients: {}, codes: {}, tokens: {}, refreshTokens: {}, spentRefreshTokens: {} });
+
+const pendingLastUsed = new Map<string, number>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let shutdownHooked = false;
+
+export function getPendingLastUsed(hash: string): number | undefined {
+  return pendingLastUsed.get(hash);
+}
+
+function applyPendingTouches(store: McpStore): { snapshot: [string, number][]; changed: boolean } {
+  const snapshot = [...pendingLastUsed.entries()];
+  let changed = false;
+  for (const [hash, ts] of snapshot) {
+    const rec = store.tokens[hash];
+    if (rec && (rec.lastUsedAt ?? 0) < ts) {
+      rec.lastUsedAt = ts;
+      changed = true;
+    }
+  }
+  return { snapshot, changed };
+}
+
+function commitPendingTouches(snapshot: [string, number][]): void {
+  for (const [hash, ts] of snapshot) {
+    if (pendingLastUsed.get(hash) === ts) pendingLastUsed.delete(hash);
+  }
+  if (pendingLastUsed.size === 0 && flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+}
+
+export function flushTokenTouches(): Promise<void> {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (pendingLastUsed.size === 0) return Promise.resolve();
+  return mutateMcpStore(async () => {
+    if (pendingLastUsed.size === 0) return;
+    const store = await readMcpStore();
+    const { snapshot, changed } = applyPendingTouches(store);
+    if (changed) await writeMcpStore(store, snapshot);
+    else commitPendingTouches(snapshot);
+  });
+}
+
+export function recordTokenTouch(hash: string, now = Date.now()): void {
+  if (!hash) return;
+  if (!pendingLastUsed.has(hash) && pendingLastUsed.size >= MAX_PENDING_TOUCHES) {
+    const oldest = pendingLastUsed.keys().next().value;
+    if (oldest !== undefined) pendingLastUsed.delete(oldest);
+  }
+  const prev = pendingLastUsed.get(hash) ?? 0;
+  if (now > prev) pendingLastUsed.set(hash, now);
+  if (!flushTimer) {
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      void flushTokenTouches().catch(() => undefined);
+    }, TOUCH_FLUSH_INTERVAL_MS);
+    flushTimer.unref?.();
+  }
+  if (!shutdownHooked) {
+    shutdownHooked = true;
+    process.once("beforeExit", () => {
+      if (pendingLastUsed.size > 0) void flushTokenTouches().catch(() => undefined);
+    });
+  }
+}
 
 export async function readMcpStore(): Promise<McpStore> {
   let raw: string;
@@ -41,7 +112,8 @@ export async function readMcpStore(): Promise<McpStore> {
   };
 }
 
-async function writeMcpStore(store: McpStore): Promise<void> {
+async function writeMcpStore(store: McpStore, preApplied?: [string, number][]): Promise<void> {
+  const snapshot = preApplied ?? applyPendingTouches(store).snapshot;
   sweepMcpStore(store);
   const limits = { clients: MAX_CLIENTS, codes: 256, tokens: 2048, refreshTokens: 256, spentRefreshTokens: 4096 };
   for (const [key, limit] of Object.entries(limits)) if (Object.keys(store[key as keyof McpStore]).length > limit) throw new Error("MCP credential store capacity reached");
@@ -54,6 +126,7 @@ async function writeMcpStore(store: McpStore): Promise<void> {
   const tmp = `${STORE_PATH}.${process.pid}.tmp`;
   await fs.writeFile(tmp, serialized, { encoding: "utf8", mode: 0o600 });
   await fs.rename(tmp, STORE_PATH);
+  commitPendingTouches(snapshot);
 }
 
 let mutationChain: Promise<unknown> = Promise.resolve();
