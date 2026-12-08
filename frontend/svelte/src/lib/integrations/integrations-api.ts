@@ -61,10 +61,15 @@ async function requestJson(
 }
 
 export async function readIntegrations(
-  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(), user?: string,
 ): Promise<IntegrationsSnapshot> {
+  // The snapshot view resolves ONE credential user (the default, or an explicit
+  // `user`), and `integration_query` shares that handler: an agent must resolve the
+  // owner it acts for. The console therefore loads the owner the operator picks, on
+  // demand, rather than unioning owners here.
+  const query = user ? `?user=${encodeURIComponent(user)}` : "";
   return validateIntegrationsSnapshot(
-    await requestJson("/api/v1/integrations", { method: "GET", label: "Integrations" }, signal, fetcher, bridge),
+    await requestJson(`/api/v1/integrations${query}`, { method: "GET", label: "Integrations" }, signal, fetcher, bridge),
   );
 }
 
@@ -91,15 +96,21 @@ export function createIntegrationsController(
 ) {
   let generation = 0; let active: AbortController | undefined; let disposed = false;
   return {
-    async refresh() {
+    /**
+     * Load one credential owner. `user` undefined asks the server for the resolved
+     * default. A newer call aborts the older one, and a late response from an
+     * aborted generation is dropped, so fast owner switching can never paint a
+     * previous owner's connections under the current chip.
+     */
+    async refresh(user?: string) {
       if (disposed) return;
       const run = ++generation;
       active?.abort();
       const controller = (active = new AbortController());
       update({ kind: "loading" });
       try {
-        const snapshot = await readIntegrations(controller.signal, fetcher, bridge);
-        if (!disposed && run === generation) update({ kind: "ready", snapshot });
+        const snapshot = await readIntegrations(controller.signal, fetcher, bridge, user);
+        if (!disposed && run === generation && !controller.signal.aborted) update({ kind: "ready", snapshot });
       } catch (error) {
         if (!disposed && run === generation && !controller.signal.aborted) {
           const forbidden = error instanceof ApiError && error.status === 403;

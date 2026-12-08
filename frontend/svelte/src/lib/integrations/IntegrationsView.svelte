@@ -3,6 +3,7 @@
   import {
     createIntegrationsController,
     type IntegrationConnectionSummary,
+    type IntegrationsSnapshot,
     type IntegrationsState,
   } from "./integrations-api.ts";
   import {
@@ -39,18 +40,33 @@
 
   let isOwner = $derived(role === "owner");
 
-  let connections = $derived.by<IntegrationConnectionSummary[]>(() => (view.kind === "ready" ? view.snapshot.connections : []));
-  let profiles = $derived.by(() => (view.kind === "ready" ? view.snapshot.users : []));
+  // Keep the owner list and its server-computed counts across a switch, so the
+  // chips stay mounted. Connection rows are only shown for a snapshot that has
+  // actually landed; a loading or failed owner never borrows another owner's rows.
+  let knownOwners = $state<{ users: IntegrationsSnapshot["users"]; user: string | null }>({ users: [], user: null });
+  $effect(() => {
+    if (view.kind === "ready") knownOwners = { users: view.snapshot.users, user: view.snapshot.user };
+  });
+  let connections = $derived<IntegrationConnectionSummary[]>(view.kind === "ready" ? view.snapshot.connections : []);
+  let profiles = $derived(knownOwners.users);
   let providers = $derived.by<IntegrationCatalogProvider[]>(() => (catalog.kind === "ready" ? catalog.providers : []));
 
   let facets = $derived.by(() => userFacets(profiles, connections));
-  let scopedConnections = $derived.by(() => scopeConnections(connections, userFilter));
+  let scopedConnections = $derived.by(() => scopeConnections(connections, null));
   let cards = $derived.by(() => filterProviderCards(buildProviderCards(providers, scopedConnections), category, appliedQuery));
   let selectedProvider = $derived.by<IntegrationCatalogProvider | null>(
     () => providers.find((provider) => provider.id === selectedId) ?? null,
   );
   let connectedTotal = $derived.by(() => scopedConnections.length);
-  let activeUserLabel = $derived.by(() => (userFilter ? (facets.find((facet) => facet.id === userFilter)?.label ?? userFilter) : "all users"));
+  // The server resolves exactly one credential owner per snapshot, so the console
+  // never claims a cross-owner total. `showingOwner` is the owner the visible rows
+  // belong to: the loaded owner, or the owner being requested while a load runs.
+  let showingOwner = $derived.by(() => (view.kind === "ready" ? view.snapshot.user : (userFilter ?? knownOwners.user)));
+  let activeUserLabel = $derived.by(() => {
+    const id = showingOwner;
+    if (!id) return "the resolved default owner";
+    return facets.find((facet) => facet.id === id)?.label ?? id;
+  });
   let composioConnections = $derived(scopedConnections.filter((row) => row.provider === "composio"));
   let convexConnections = $derived(scopedConnections.filter((row) => row.provider === "convex"));
   let profileNames = $derived.by<string[]>(() => facets.map((facet) => facet.id));
@@ -64,13 +80,15 @@
 
   let summary = $derived.by(() => {
     const users = facets.length;
-    return `${providers.length} providers · ${connectedTotal} connections · ${users} ${users === 1 ? "credential user" : "credential users"}`;
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    if (view.kind !== "ready") return `${plural(providers.length, "provider", "providers")} · ${plural(users, "credential user", "credential users")}`;
+    return `${plural(providers.length, "provider", "providers")} · ${plural(connectedTotal, "connection", "connections")} for ${activeUserLabel} · ${plural(users, "credential user", "credential users")}`;
   });
 
   export function refresh() {
     if (!isOwner) return;
     notice = "";
-    void controller?.refresh();
+    void controller?.refresh(userFilter ?? undefined);
     void catalogController?.refresh();
   }
 
@@ -87,6 +105,9 @@
   function pickUser(id: string | null) {
     userFilter = id;
     selectedId = null;
+    // Load that owner on demand. A null id asks the server for the resolved
+    // default owner, which is the only owner this snapshot view ever unions to.
+    void controller?.refresh(id ?? undefined);
   }
 
   function openProvider(id: string) {
@@ -97,9 +118,16 @@
     selectedId = null;
   }
 
-  function onChanged(message: string) {
+  function onChanged(message: string, owner?: string) {
     notice = message;
-    void controller?.refresh();
+    // Never let a late result repaint a different owner. If the operator switched
+    // while the write was in flight, the notice names what changed and where, but
+    // no cross-owner fetch is issued.
+    if (owner && showingOwner && owner !== showingOwner) {
+      notice = `${message} It belongs to ${owner}; the console is showing ${activeUserLabel}.`;
+      return;
+    }
+    void controller?.refresh(owner ?? userFilter ?? undefined);
   }
 
   $effect(() => {
@@ -198,28 +226,12 @@
       </p>
     {/if}
 
-    <div class="int-users" role="group" aria-label="Filter by credential user">
-      <button
-        type="button"
-        class="int-user"
-        aria-pressed={userFilter === null}
-        onclick={() => pickUser(null)}
-      >
-        <span class="int-avatar int-avatar-all" aria-hidden="true">
-          <svg viewBox="0 0 24 24" focusable="false">
-            <circle cx="9" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.8" />
-            <path d="M3.5 19a5.5 5.5 0 0 1 11 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            <path d="M15.5 6.5a3 3 0 0 1 0 5.6M16 13.6a5.5 5.5 0 0 1 4 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span class="int-user-name">All users</span>
-        <span class="int-count">{connections.length}</span>
-      </button>
+    <div class="int-users" role="group" aria-label="Credential owner">
       {#each facets as facet (facet.id)}
         <button
           type="button"
           class="int-user"
-          aria-pressed={userFilter === facet.id}
+          aria-pressed={showingOwner === facet.id}
           style={`--hue:${userHue(facet.id)}`}
           onclick={() => pickUser(facet.id)}
         >
@@ -230,6 +242,9 @@
         </button>
       {/each}
     </div>
+    <p class="int-scope-note" role="note">
+      Showing {activeUserLabel}. The console loads one credential owner at a time; switching reloads their connections.
+    </p>
 
     <div class="int-tabs" role="tablist" aria-label="Provider categories">
       {#each INTEGRATION_CATEGORIES as tab (tab.id)}
@@ -244,15 +259,22 @@
     </div>
 
     <div role="status" aria-live="polite">
-      {#if catalog.kind === "loading"}
+      {#if view.kind === "loading"}
+        <p>Loading {activeUserLabel === "the resolved default owner" ? "the resolved default owner" : activeUserLabel}'s connections...</p>
+      {:else if view.kind === "error"}
+        <p>Connections for {activeUserLabel} could not be loaded. The error above is not an empty result; retry before assuming this owner has no connections.</p>
+      {:else if catalog.kind === "loading"}
         <p>Loading the provider catalog...</p>
       {:else if providers.length === 0}
         <p>No integration providers are registered for this installation.</p>
       {:else if cards.length === 0}
         <p>
-          No providers match {appliedQuery ? `"${appliedQuery}"` : "this filter"}{userFilter ? ` for ${activeUserLabel}` : ""}.
+          No providers match {appliedQuery ? `"${appliedQuery}"` : "this filter"} for {activeUserLabel}.
         </p>
-      {:else}
+      {:else if connectedTotal === 0}
+        <p class="int-scope-note">No saved connections for {activeUserLabel} yet. Open a provider below to add one.</p>
+      {/if}
+      {#if view.kind === "ready" && catalog.kind === "ready" && providers.length > 0 && cards.length > 0}
         <ul class="int-grid" aria-label="Integration providers">
           {#each cards as card (card.id)}
             <li class="int-card" data-tone={providerTone(card)}>
@@ -295,6 +317,7 @@
         provider={selectedProvider}
         connections={connectionsFor(selectedProvider.id, scopedConnections)}
         users={profileNames}
+        owner={showingOwner}
         onClose={closeDetail}
         {onChanged}
       />

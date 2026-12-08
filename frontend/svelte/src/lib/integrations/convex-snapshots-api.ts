@@ -57,6 +57,32 @@ export async function readSnapshotConnections(user: string, signal: AbortSignal,
     && row.source === "direct" && ["team", "personal"].includes(row.authMethod));
 }
 
+export type SnapshotSources = {
+  /** Connections that can actually drive the snapshot management API. */
+  eligible: IntegrationConnectionSummary[];
+  /** Deploy-key-only connections: usable for deploys, not for export/import. */
+  deployKeyOnly: IntegrationConnectionSummary[];
+};
+
+/**
+ * Split one owner's Convex Cloud connections by whether they can manage snapshots.
+ *
+ * Snapshot export/import creates an ephemeral deploy key through the Convex
+ * management API, which needs a team access token (or a legacy personal token). A
+ * deployment key cannot call that API, so an owner who only saved a deploy key must
+ * be told the exact prerequisite instead of being shown an empty picker.
+ */
+export async function readSnapshotSources(user: string, signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge()): Promise<SnapshotSources> {
+  const result = await requestJson("/api/v1/integrations?view=snapshot&user=" + encodeURIComponent(user),
+    { method: "GET", label: "Snapshot connections" }, signal, fetcher, bridge);
+  const rows = validateIntegrationsSnapshot(result).connections.filter(row => row.user === user && row.provider === "convex"
+    && row.source === "direct");
+  return {
+    eligible: rows.filter(row => ["team", "personal"].includes(row.authMethod)),
+    deployKeyOnly: rows.filter(row => row.authMethod === "deployment"),
+  };
+}
+
 export async function executeSnapshot(selection: SnapshotSelection, operation: ConvexSnapshotOperation, args: Record<string, string>, signal: AbortSignal,
   fetcher = fetch, bridge: ShellBridge = detectShellBridge()): Promise<unknown> {
   const safeFetcher: typeof fetch = async (input, init) => {
