@@ -18,12 +18,14 @@ export type ClosedTabSnapshot = {
 };
 
 export type PaneId = "primary" | "secondary";
+export type SplitDirection = "horizontal" | "vertical";
 
 export type FilesWorkspaceState = {
   tabs: FilesTab[];
   activeTabId: string;
   closedTabs: ClosedTabSnapshot[];
   splitOpen: boolean;
+  splitDirection: SplitDirection;
   splitPath: string;
   activePane: PaneId;
   nextTabSeq: number;
@@ -54,6 +56,7 @@ export function createWorkspaceState(
     activeTabId: first.id,
     closedTabs: [],
     splitOpen: false,
+    splitDirection: "horizontal",
     splitPath: first.path,
     activePane: "primary",
     nextTabSeq: 2,
@@ -95,11 +98,12 @@ export function normalizeWorkspaceState(
       }))
     : [];
   const splitOpen = Boolean(rec.splitOpen);
+  const splitDirection: SplitDirection = rec.splitDirection === "vertical" ? "vertical" : "horizontal";
   const active = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const splitPath = typeof rec.splitPath === "string" && rec.splitPath.trim() ? rec.splitPath : active.path;
   const activePane: PaneId = splitOpen && rec.activePane === "secondary" ? "secondary" : "primary";
   const seq = typeof rec.nextTabSeq === "number" && rec.nextTabSeq > tabs.length ? Math.trunc(rec.nextTabSeq) : tabs.length + 1;
-  return { tabs, activeTabId, closedTabs, splitOpen, splitPath, activePane, nextTabSeq: seq };
+  return { tabs, activeTabId, closedTabs, splitOpen, splitDirection, splitPath, activePane, nextTabSeq: seq };
 }
 
 export const getActiveTab = (ws: FilesWorkspaceState): FilesTab =>
@@ -186,11 +190,17 @@ export function setTabViewMode(ws: FilesWorkspaceState, tabId: string, mode: Fil
   return { ...ws, tabs: ws.tabs.map((t) => (t.id === tabId ? { ...t, viewMode: normalized } : t)) };
 }
 
-export function toggleSplitPane(ws: FilesWorkspaceState, fallbackPath?: string): FilesWorkspaceState {
-  const nextOpen = !ws.splitOpen;
+export function toggleSplitPane(
+  ws: FilesWorkspaceState,
+  fallbackPath?: string,
+  direction?: SplitDirection,
+): FilesWorkspaceState {
+  const targetDir: SplitDirection = direction ?? ws.splitDirection ?? "horizontal";
+  const nextOpen = ws.splitOpen && (!direction || ws.splitDirection === direction) ? false : true;
   return {
     ...ws,
     splitOpen: nextOpen,
+    splitDirection: targetDir,
     splitPath: ws.splitPath || fallbackPath || getActiveTab(ws).path,
     activePane: nextOpen ? ws.activePane : "primary",
   };

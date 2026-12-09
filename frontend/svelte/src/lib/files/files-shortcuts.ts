@@ -8,12 +8,15 @@ export type FilesShortcutAction =
   | "quickLook"
   | "renameOrBatch"
   | "quickJump"
+  | "commandPalette"
   | "focusAddress"
   | "focusFilter"
   | "newTab"
   | "closeTab"
   | "reopenTab"
   | "toggleSplit"
+  | "toggleSplitVertical"
+  | "toggleHidden"
   | "switchPane"
   | "undo"
   | "redo"
@@ -33,6 +36,7 @@ export function matchFilesShortcut(ev: ShortcutKeyEvent): FilesShortcutAction | 
   const k = ev.key.toLowerCase();
 
   if (ev.key === "Escape") return "escape";
+  if (mod && ev.shiftKey && !ev.altKey && k === "p") return "commandPalette";
   if (mod && !ev.altKey && k === "k") return "quickJump";
   if (mod && !ev.altKey && k === "l") return "focusAddress";
 
@@ -40,6 +44,8 @@ export function matchFilesShortcut(ev: ShortcutKeyEvent): FilesShortcutAction | 
 
   if (mod && !ev.altKey && k === "f") return "focusFilter";
   if (mod && ev.shiftKey && !ev.altKey && k === "s") return "toggleSplit";
+  if (mod && ev.altKey && !ev.shiftKey && k === "s") return "toggleSplitVertical";
+  if (mod && !ev.altKey && !ev.shiftKey && ev.key === ".") return "toggleHidden";
   if (mod && !ev.altKey && k === "z") return ev.shiftKey ? "redo" : "undo";
   if (mod && !ev.altKey && !ev.shiftKey && k === "y") return "redo";
 

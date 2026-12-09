@@ -3,8 +3,10 @@
   import { bytes } from "../format.ts";
   import { createFilesController, joinFsPath, type FilesState } from "./files-controller.ts";
   import type { FsEntryMeta } from "./files-api.ts";
+  import { entryVisualFor } from "./files-icon-theme.ts";
   import { entryBadgeText, filterAndSortEntries } from "./files-meta.ts";
   import { pathBaseName } from "./files-path-utils.ts";
+  import type { SplitDirection } from "./files-workspace-state.ts";
 
   let {
     uid,
@@ -12,9 +14,11 @@
     primaryPath,
     primarySelectedNames,
     active = false,
+    splitDirection = "horizontal",
     refreshSignal = 0,
     onFocusPane,
     onPathChange,
+    onToggleDirection,
     onTransferFromPrimary,
     onTransferToPrimary,
     onParkEntries,
@@ -26,9 +30,11 @@
     primaryPath: string;
     primarySelectedNames: readonly string[];
     active?: boolean;
+    splitDirection?: SplitDirection;
     refreshSignal?: number;
     onFocusPane: () => void;
     onPathChange: (path: string) => void;
+    onToggleDirection?: () => void;
     onTransferFromPrimary: (mode: "copy" | "move", destDir: string) => void;
     onTransferToPrimary: (mode: "copy" | "move", fromDir: string, names: string[]) => void;
     onParkEntries: (dirPath: string, entries: FsEntryMeta[]) => void;
@@ -37,6 +43,7 @@
   } = $props();
 
   let paneView = $state<FilesState>({ kind: "loading", path: "~" });
+  let paneMode = $state<"list" | "grid">("list");
   let filterText = $state("");
   let selectedNames = $state<Set<string>>(new Set());
   let history = $state<string[]>([]);
@@ -132,24 +139,33 @@
 >
   <header class="split-pane-head">
     <div class="split-pane-nav">
-      <button type="button" class="compact-btn" disabled={!canBack} aria-label="Split back" onclick={() => stepHistory(-1)}>
-        Back
+      <button type="button" class="finder-icon-btn" disabled={!canBack} aria-label="Split back" title="Back" onclick={() => stepHistory(-1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
       </button>
-      <button type="button" class="compact-btn" disabled={!canForward} aria-label="Split forward" onclick={() => stepHistory(1)}>
-        Fwd
+      <button type="button" class="finder-icon-btn" disabled={!canForward} aria-label="Split forward" title="Forward" onclick={() => stepHistory(1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       <button
         type="button"
-        class="compact-btn"
+        class="finder-icon-btn"
         disabled={paneView.kind !== "ready" || !paneView.parent}
         aria-label="Split parent folder"
+        title="Parent folder"
         onclick={() => void ctrl?.goParent()}
       >
-        Up
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-arrowup" /></svg>
       </button>
       <strong class="split-pane-title" title={paneView.path}>{pathBaseName(paneView.path) || paneView.path}</strong>
     </div>
     <div class="split-pane-actions">
+      <button type="button" class="compact-btn" onclick={() => { paneMode = paneMode === "list" ? "grid" : "list"; }}>
+        {paneMode === "list" ? "Icons" : "List"}
+      </button>
+      {#if onToggleDirection}
+        <button type="button" class="compact-btn" title="Switch horizontal or vertical split" onclick={onToggleDirection}>
+          {splitDirection === "horizontal" ? "Stack" : "Side"}
+        </button>
+      {/if}
       <button type="button" class="compact-btn" onclick={() => void ctrl?.refresh()}>Refresh</button>
       <button type="button" class="compact-btn" aria-label="Close split pane" onclick={onClose}>Close</button>
     </div>
@@ -192,14 +208,14 @@
             class="compact-btn"
             onclick={() => onTransferToPrimary("move", paneView.path, visibleSelected)}
           >
-            Move {visibleSelected.length} to left
+            Move {visibleSelected.length} to primary
           </button>
           <button
             type="button"
             class="compact-btn"
             onclick={() => onTransferToPrimary("copy", paneView.path, visibleSelected)}
           >
-            Copy {visibleSelected.length} to left
+            Copy {visibleSelected.length} to primary
           </button>
         {/if}
         <button type="button" class="compact-btn" onclick={parkSelected}>Park ({visibleSelected.length})</button>
@@ -216,12 +232,37 @@
     </div>
   {:else if filteredEntries.length === 0}
     <p class="empty-msg">No matching entries in split pane.</p>
-  {:else}
-    <ul class="split-entry-list">
+  {:else if paneMode === "grid"}
+    <ul class="icon-grid split-icon-grid">
       {#each filteredEntries as entry (entry.name)}
+        {@const visual = entryVisualFor(entry)}
+        <li class="icon-cell" class:selected={selectedNames.has(entry.name)}>
+          <div class="icon-cell-top">
+            <input type="checkbox" class="entry-check" checked={selectedNames.has(entry.name)} aria-label={`Select ${entry.name} in split pane`} onchange={() => toggleItem(entry.name)} />
+          </div>
+          <button type="button" class="icon-open" onclick={() => activateItem(entry)}>
+            <span class="icon-stage" aria-hidden="true">
+              {#if visual.kind === "folder"}
+                <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
+              {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
+                <span class="apple-media-tile" style:background={visual.gradient}><svg viewBox="0 0 24 24"><use href="#g-photo" /></svg></span>
+              {:else}
+                <span class="apple-doc-sheet"><span class="apple-doc-fold"></span><span class="apple-doc-pill" style:background={visual.color}>{visual.badge || entryBadgeText(entry)}</span></span>
+              {/if}
+            </span>
+            <span class="icon-label" title={entry.name}>{entry.name}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <ul class="split-entry-list" class:has-selection={visibleSelected.length > 0}>
+      {#each filteredEntries as entry (entry.name)}
+        {@const visual = entryVisualFor(entry)}
         <li class="split-entry-row" class:selected={selectedNames.has(entry.name)}>
           <input
             type="checkbox"
+            class="entry-check split-check"
             checked={selectedNames.has(entry.name)}
             aria-label={`Select ${entry.name} in split pane`}
             onchange={() => toggleItem(entry.name)}
@@ -231,9 +272,15 @@
             class="split-entry-btn"
             onclick={() => activateItem(entry)}
           >
-            <span class="badge-chip">{entryBadgeText(entry)}</span>
+            {#if visual.kind === "folder"}
+              <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
+            {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
+              <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
+            {:else}
+              <span class="doc-card" aria-hidden="true"><span class="doc-card-ext" style:background={visual.color}>{visual.badge || entryBadgeText(entry)}</span></span>
+            {/if}
             <span class="split-entry-name">{entry.name}</span>
-            <span class="split-entry-size">{entry.kind === "dir" ? "" : bytes(entry.size)}</span>
+            <span class="split-entry-size">{entry.kind === "dir" ? "-" : bytes(entry.size)}</span>
           </button>
         </li>
       {/each}
