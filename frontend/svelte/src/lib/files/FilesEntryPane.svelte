@@ -4,6 +4,7 @@
   import FilesExplorerTable from "./FilesExplorerTable.svelte";
   import FilesGridView from "./FilesGridView.svelte";
   import FilesListView from "./FilesListView.svelte";
+  import FilesTreeView from "./FilesTreeView.svelte";
   import type { SortDir, SortField } from "./files-meta.ts";
 
   let {
@@ -13,6 +14,7 @@
     entries,
     dirPath,
     busy,
+    showHidden = true,
     selectedName,
     selectedNames,
     previewName,
@@ -26,6 +28,8 @@
     onToggleSelect,
     onToggleSelectAll,
     onActivate,
+    onNavigatePath,
+    onPreviewPath,
     onPreview,
     onToggleMenu,
     onCloseMenu,
@@ -38,9 +42,10 @@
     onConfirmDelete,
     onCancelDelete,
   }: {
-    mode: "grid" | "table" | "list";
+    mode: "grid" | "table" | "list" | "tree";
     variant?: string;
     uid?: string;
+    showHidden?: boolean;
     selectedName: string | null;
     entries: readonly FsEntryMeta[];
     dirPath: string;
@@ -57,6 +62,8 @@
     onToggleSelect: (name: string) => void;
     onToggleSelectAll: () => void;
     onActivate: (entry: FsEntryMeta, event?: MouseEvent) => void;
+    onNavigatePath?: (path: string) => void;
+    onPreviewPath?: (path: string) => void;
     onPreview: (entry: FsEntryMeta) => void;
     onToggleMenu: (name: string) => void;
     onCloseMenu: () => void;
@@ -83,11 +90,21 @@
     onZipEntry={onZipEntry} onStartDelete={onStartDelete}
     onConfirmDelete={onConfirmDelete} onCancelDelete={onCancelDelete}
   />
+{:else if mode === "tree"}
+  <FilesTreeView
+    {entries} {dirPath} {busy} {showHidden}
+    {selectedName} {selectedNames} {previewName} {sortField} {sortDir}
+    onSortColumn={onSortColumn}
+    onActivate={onActivate}
+    onNavigatePath={(p) => onNavigatePath?.(p)}
+    onPreviewPath={(p) => onPreviewPath?.(p)}
+  />
 {:else if mode === "list"}
   <FilesListView
     {entries} {dirPath} {busy} {variant} {uid}
     {selectedName} {selectedNames} {previewName} {openMenuName} {renamingName}
-    bind:renameDraft {confirmDeleteName}
+    bind:renameDraft {confirmDeleteName} {sortField} {sortDir}
+    onSortColumn={onSortColumn}
     onToggleSelect={onToggleSelect} onActivate={onActivate} onPreview={onPreview}
     onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onStartRename={onStartRename}
     onSubmitRename={onSubmitRename} onCancelRename={onCancelRename} onCopyPath={copy}

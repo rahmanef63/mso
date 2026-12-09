@@ -8,7 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `files` adopt apple-os-shell Finder UI and Atlas workspace features
+- `shell,files` restore macOS Liquid Glass vibrancy and add Atlas workspace features
+- `files` adopt apple-os-shell Finder UI and Atlas workspace features (#477)
 
 **Fixed**
 

@@ -1,10 +1,12 @@
+import { getWinState, setWinState } from "../shell/window-feature-state.ts";
+import type { FilesViewMode } from "./FilesChromeHeader.svelte";
 import type { FsEntryMeta } from "./files-api.ts";
 import type { FilesState } from "./files-controller-types.ts";
-import type { ShelfItem } from "./files-shelf.ts";
-import type { FilesUndoStack } from "./files-undo.ts";
-import type { FilesWorkspaceState } from "./files-workspace-state.ts";
-import { setActivePane, tabLabel } from "./files-workspace-state.ts";
+import { normalizeShelfItems, type ShelfItem } from "./files-shelf.ts";
+import { createUndoStack, normalizeUndoStack, type FilesUndoStack } from "./files-undo.ts";
+import { createWorkspaceState, normalizeWorkspaceState, setActivePane, tabLabel, type FilesWorkspaceState } from "./files-workspace-state.ts";
 import { joinFsPath } from "./files-path-utils.ts";
+import { normalizeBookmarks, type FolderBookmark } from "./files-bookmarks.ts";
 import {
   isEditableTarget,
   matchFilesShortcut,
@@ -15,18 +17,55 @@ export type AtlasUiBag = {
   workspace: FilesWorkspaceState;
   shelfItems: ShelfItem[];
   shelfOpen: boolean;
+  bookmarks: FolderBookmark[];
   opsOpen: boolean;
+  storageOpen: boolean;
+  commandPaletteOpen: boolean;
   undoStack: FilesUndoStack;
   batchRenameOpen: boolean;
   quickJumpOpen: boolean;
   splitRefreshSeq: number;
 };
 
+export function createInitialAtlasUi(path = "~", mode: FilesViewMode = "list"): AtlasUiBag {
+  return {
+    workspace: createWorkspaceState(path, mode),
+    shelfItems: [],
+    shelfOpen: false,
+    bookmarks: [],
+    opsOpen: false,
+    storageOpen: false,
+    commandPaletteOpen: false,
+    undoStack: createUndoStack(),
+    batchRenameOpen: false,
+    quickJumpOpen: false,
+    splitRefreshSeq: 0,
+  };
+}
+
+export function hydrateAtlasUi(ui: AtlasUiBag, winId: string | undefined, path: string, mode: FilesViewMode): void {
+  ui.workspace = normalizeWorkspaceState(getWinState(winId, "files.workspace", null), path, mode);
+  ui.shelfItems = normalizeShelfItems(getWinState(winId, "files.shelf", []));
+  ui.bookmarks = normalizeBookmarks(getWinState(winId, "files.bookmarks", []));
+  ui.undoStack = normalizeUndoStack(getWinState(winId, "files.undo", null));
+}
+
+export function persistAtlasUi(ui: AtlasUiBag, winId: string | undefined): void {
+  setWinState(winId, "files.workspace", ui.workspace);
+  setWinState(winId, "files.shelf", ui.shelfItems);
+  setWinState(winId, "files.bookmarks", ui.bookmarks);
+  setWinState(winId, "files.undo", ui.undoStack);
+}
+
 export function buildQuickJumpCandidates(
   view: FilesState,
   workspace: FilesWorkspaceState,
+  bookmarks: readonly FolderBookmark[] = [],
 ): QuickJumpCandidate[] {
   const out: QuickJumpCandidate[] = [];
+  for (const bm of bookmarks) {
+    out.push({ label: bm.label, path: bm.path, source: "favorite" });
+  }
   if (view.kind === "ready") {
     for (const entry of view.entries) {
       if (entry.kind === "dir") {
@@ -59,7 +98,8 @@ export type KeyHandlerCtx = {
   openNewTab: () => void;
   closeActiveTab: () => void;
   reopenTab: () => void;
-  toggleSplit: () => void;
+  toggleSplit: (direction?: "horizontal" | "vertical") => void;
+  toggleHidden?: () => void;
   runUndoOrRedo: (dir: "undo" | "redo") => void;
   closePreview: () => void;
   toggleQuickLook: () => void;
@@ -79,8 +119,10 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
   if (!action) return;
 
   if (action === "escape") {
+    if (ctx.ui.commandPaletteOpen) { ctx.ui.commandPaletteOpen = false; event.preventDefault(); return; }
     if (ctx.ui.quickJumpOpen) { ctx.ui.quickJumpOpen = false; event.preventDefault(); return; }
     if (ctx.ui.batchRenameOpen) { ctx.ui.batchRenameOpen = false; event.preventDefault(); return; }
+    if (ctx.ui.storageOpen) { ctx.ui.storageOpen = false; event.preventDefault(); return; }
     if (ctx.view.kind === "ready" && ctx.view.preview.kind !== "idle") {
       ctx.closePreview();
       event.preventDefault();
@@ -97,13 +139,16 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
   if (action === "back") ctx.goHistory(-1);
   else if (action === "forward") ctx.goHistory(1);
   else if (action === "parent") ctx.goParent();
+  else if (action === "commandPalette") ctx.ui.commandPaletteOpen = !ctx.ui.commandPaletteOpen;
   else if (action === "quickJump") ctx.ui.quickJumpOpen = !ctx.ui.quickJumpOpen;
   else if (action === "focusAddress") ctx.headerApi?.focusAddressBar();
   else if (action === "focusFilter") ctx.headerApi?.focusFilterInput();
   else if (action === "newTab") ctx.openNewTab();
   else if (action === "closeTab") ctx.closeActiveTab();
   else if (action === "reopenTab") ctx.reopenTab();
-  else if (action === "toggleSplit") ctx.toggleSplit();
+  else if (action === "toggleSplit") ctx.toggleSplit("horizontal");
+  else if (action === "toggleSplitVertical") ctx.toggleSplit("vertical");
+  else if (action === "toggleHidden") ctx.toggleHidden?.();
   else if (action === "switchPane" && ctx.ui.workspace.splitOpen) {
     ctx.ui.workspace = setActivePane(
       ctx.ui.workspace,

@@ -2,32 +2,37 @@
   import type { FilesPresentation } from "../shell/shell-design.ts";
   import { viewModeLabel } from "./files-select-actions.ts";
 
-  export type FilesViewMode = "list" | "grid" | "columns";
+  export type FilesViewMode = "list" | "grid" | "columns" | "tree";
   export type PathCrumb = { label: string; path: string };
-  const VIEW_MODES: readonly FilesViewMode[] = ["grid", "list", "columns"];
+  const VIEW_MODES: readonly FilesViewMode[] = ["grid", "list", "columns", "tree"];
 
   let {
     uid, variant, path, folderTitle, pathSegments, canGoParent,
     canGoBack = false, canGoForward = false, loading, busy, viewMode,
-    previewOpen = false, splitOpen = false, opsOpen = false, shelfCount = 0,
+    previewOpen = false, splitOpen = false, opsOpen = false, storageOpen = false,
+    bookmarked = false, shelfCount = 0,
     canUndo = false, canRedo = false,
     filterText = $bindable(""), sidebarOpen = $bindable(false), creatingFolder,
     onGoParent, onGoBack, onGoForward, onNavigate, onViewMode, onTogglePreview,
-    onTriggerUpload, onToggleNewFolder, onRefresh,
-    onNewTab, onToggleSplit, onToggleOps, onToggleShelf, onOpenQuickJump, onUndo, onRedo,
+    onTriggerUpload, onToggleNewFolder, onRefresh, onToggleBookmark,
+    onNewTab, onToggleSplit, onToggleOps, onToggleShelf, onToggleStorage,
+    onOpenQuickJump, onOpenCommandPalette, onUndo, onRedo,
   }: {
     uid: string; variant: FilesPresentation; path: string; folderTitle: string;
     pathSegments: readonly PathCrumb[]; canGoParent: boolean; canGoBack?: boolean;
     canGoForward?: boolean; loading: boolean; busy: boolean; viewMode: FilesViewMode;
-    previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; shelfCount?: number;
+    previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; storageOpen?: boolean;
+    bookmarked?: boolean; shelfCount?: number;
     canUndo?: boolean; canRedo?: boolean; filterText: string; sidebarOpen: boolean;
     creatingFolder: boolean; onGoParent: () => void; onGoBack?: () => void;
     onGoForward?: () => void; onNavigate: (p: string) => void;
     onViewMode: (m: FilesViewMode) => void; onTogglePreview?: () => void;
     onTriggerUpload?: () => void; onToggleNewFolder: () => void; onRefresh: () => void;
+    onToggleBookmark?: () => void;
     onNewTab?: () => void; onToggleSplit?: () => void; onToggleOps?: () => void;
-    onToggleShelf?: () => void; onOpenQuickJump?: () => void; onUndo?: () => void;
-    onRedo?: () => void;
+    onToggleShelf?: () => void; onToggleStorage?: () => void;
+    onOpenQuickJump?: () => void; onOpenCommandPalette?: () => void;
+    onUndo?: () => void; onRedo?: () => void;
   } = $props();
 
   let editingPathBar = $state(false);
@@ -90,6 +95,22 @@
           {/each}
         </nav>
       {/if}
+      {#if onToggleBookmark}
+        <button
+          type="button"
+          class="finder-icon-btn finder-star-btn"
+          class:is-starred={bookmarked}
+          aria-label={bookmarked ? "Remove folder bookmark" : "Pin folder to Bookmarks"}
+          aria-pressed={bookmarked}
+          title={bookmarked ? "Remove from Bookmarks" : "Pin to Bookmarks"}
+          disabled={loading}
+          onclick={onToggleBookmark}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3.5l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.4l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3.5z" fill={bookmarked ? "currentColor" : "none"} />
+          </svg>
+        </button>
+      {/if}
     </div>
 
     <div class="finder-right-group">
@@ -98,7 +119,9 @@
           {@const label = viewModeLabel(mode)}
           <button type="button" class:active={viewMode === mode} aria-pressed={viewMode === mode} aria-label={label} title={label} onclick={() => onViewMode(mode)}>
             {#if mode === "columns"}
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16M4 12h16M4 18.5h16M10.5 5.5v13" /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M10 6v12" /></svg>
+            {:else if mode === "tree"}
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M5 9h5M5 15h5M10 9h9M10 15h9M10 5h9" /></svg>
             {:else}
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href={mode === "grid" ? "#g-grid" : "#g-list"} /></svg>
             {/if}
@@ -107,12 +130,12 @@
       </div>
 
       <div class="finder-actions">
-        <button type="button" class="finder-icon-btn" aria-label="New Folder" title="New Folder" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
+        <button type="button" class="finder-icon-btn is-primary-plus" aria-label="New Folder" title="New Folder" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-plus" /></svg>
         </button>
-        {#if onNewTab}
-          <button type="button" class="finder-icon-btn" aria-label="New tab" title="New tab (Alt+T)" onclick={onNewTab}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M12 9v6M9 12h6" /></svg>
+        {#if onTriggerUpload}
+          <button type="button" class="finder-icon-btn" aria-label="Upload files" title="Upload files" disabled={loading || busy} onclick={onTriggerUpload}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 16v2.5A1.5 1.5 0 005.5 20h13a1.5 1.5 0 001.5-1.5V16" /></svg>
           </button>
         {/if}
         {#if onToggleSplit}
@@ -120,14 +143,19 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M12 4.5v15" /></svg>
           </button>
         {/if}
-        {#if onOpenQuickJump}
-          <button type="button" class="finder-icon-btn" aria-label="Jump" title="Quick folder jump (Ctrl+K)" onclick={onOpenQuickJump}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        {#if onTogglePreview}
+          <button type="button" class="finder-icon-btn" class:active={previewOpen} aria-label="Quick Look" title="Quick Look (Space)" aria-pressed={previewOpen} disabled={loading} onclick={onTogglePreview}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.5" /></svg>
           </button>
         {/if}
         {#if onToggleOps}
-          <button type="button" class="finder-icon-btn" class:active={opsOpen} aria-label="Host search and transfer" aria-pressed={opsOpen} title="Search host & Copy/Move" onclick={onToggleOps}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l-2.5-2.5M17 17H7l2.5 2.5" /></svg>
+          <button type="button" class="finder-icon-btn" class:active={opsOpen} aria-label="Host search and transfer" aria-pressed={opsOpen} title="Host search & transfer" disabled={loading} onclick={onToggleOps}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11M15 4l3 3-3 3M17 17H6M9 14l-3 3 3 3" /></svg>
+          </button>
+        {/if}
+        {#if onToggleStorage}
+          <button type="button" class="finder-icon-btn" class:active={storageOpen} aria-label="Storage analyzer" aria-pressed={storageOpen} title="Storage analyzer" disabled={loading} onclick={onToggleStorage}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 108.5 8.5h-8.5V3.5z" /><path d="M15.5 4.2A8.5 8.5 0 0119.8 8.5h-4.3V4.2z" /></svg>
           </button>
         {/if}
         {#if onToggleShelf && shelfCount > 0}
@@ -145,14 +173,9 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8h5v5M20 13a8 8 0 11-1.6-4.8" /></svg>
           </button>
         {/if}
-        {#if onTriggerUpload}
-          <button type="button" class="finder-icon-btn" aria-label="Upload files" title="Upload" disabled={loading || busy} onclick={onTriggerUpload}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-arrowup" /></svg>
-          </button>
-        {/if}
-        {#if onTogglePreview}
-          <button type="button" class="finder-icon-btn" class:active={previewOpen} aria-label="Quick Look" title="Quick Look (Space)" aria-pressed={previewOpen} disabled={loading} onclick={onTogglePreview}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-photo" /></svg>
+        {#if onOpenCommandPalette}
+          <button type="button" class="finder-icon-btn" aria-label="Files command palette" title="Commands (Ctrl+Shift+P)" onclick={onOpenCommandPalette}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3a3 3 0 00-3 3v12a3 3 0 003 3 3 3 0 003-3 3 3 0 00-3-3H6a3 3 0 00-3 3 3 3 0 003 3 3 3 0 003-3V6a3 3 0 00-3-3 3 3 0 00-3 3 3 3 0 003 3h12a3 3 0 003-3 3 3 0 00-3-3z" /></svg>
           </button>
         {/if}
       </div>

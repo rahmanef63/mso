@@ -12,9 +12,10 @@ import {
   invertUndoEntry, popRedo, popUndo, pushUndoEntry,
   type FilesUndoEntry,
 } from "./files-undo.ts";
+import { removeBookmark, toggleBookmark } from "./files-bookmarks.ts";
 import {
   closeTab, getActiveTab, openTab, reopenClosedTab, selectTab,
-  setSplitPath, setTabViewMode, stepTabHistory, toggleSplitPane,
+  setSplitPath, setTabViewMode, stepTabHistory, toggleSplitPane, type SplitDirection,
 } from "./files-workspace-state.ts";
 
 export { buildQuickJumpCandidates, type AtlasUiBag };
@@ -33,6 +34,7 @@ export type AtlasActionsDeps = {
   navigateTo: (path: string) => void;
   closePreview: () => void;
   toggleQuickLook: () => void;
+  toggleHidden?: () => void;
   startRename: (name: string) => void;
   handleActivateEntry: (entry: FsEntryMeta) => void;
   setMode: (mode: FilesViewMode) => void;
@@ -47,9 +49,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     suppressHistoryRecord = false;
     return true;
   };
-  const pushUndo = (entry: FilesUndoEntry): void => {
-    ui.undoStack = pushUndoEntry(ui.undoStack, entry);
-  };
+  const pushUndo = (entry: FilesUndoEntry): void => { ui.undoStack = pushUndoEntry(ui.undoStack, entry); };
   const navWithoutHistory = (path: string, mode?: FilesViewMode): void => {
     if (mode) deps.setMode(mode);
     suppressHistoryRecord = true;
@@ -93,14 +93,20 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     deps.setMode(mode);
     ui.workspace = setTabViewMode(ui.workspace, ui.workspace.activeTabId, mode);
   }
-  function toggleSplit(): void {
-    ui.workspace = toggleSplitPane(ui.workspace, deps.view.kind === "ready" ? deps.view.path : "~");
+  function toggleSplit(direction?: SplitDirection): void {
+    ui.workspace = toggleSplitPane(ui.workspace, deps.view.kind === "ready" ? deps.view.path : "~", direction);
+  }
+  function toggleBookmarkCurrent(): void {
+    if (deps.view.kind !== "ready") return;
+    const before = ui.bookmarks.length;
+    ui.bookmarks = toggleBookmark(ui.bookmarks, deps.view.path);
+    deps.controller?.setNotice(ui.bookmarks.length > before ? "Pinned folder to Bookmarks." : "Removed folder from Bookmarks.");
   }
   function parkEntries(dirPath: string, entries: readonly Pick<FsEntryMeta, "name" | "kind">[]): void {
     if (entries.length === 0) return;
     ui.shelfItems = addShelfItems(ui.shelfItems, dirPath, entries);
     ui.shelfOpen = true;
-    deps.controller?.setNotice(`Parked ${entries.length} ${entries.length === 1 ? "item" : "items"} in shelf.`);
+    deps.controller?.setNotice(`Parked ${entries.length} ${entries.length === 1 ? "item" : "items"} in Drop Zone.`);
   }
   function parkSelected(): void {
     if (deps.view.kind !== "ready" || deps.visibleSelection.size === 0) return;
@@ -189,14 +195,15 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     get headerApi() { return deps.headerApi; },
     goParent: () => { void deps.controller?.goParent(); },
     goHistory, openNewTab, closeActiveTab: () => closeTabById(ui.workspace.activeTabId),
-    reopenTab, toggleSplit, runUndoOrRedo: (d) => { void runUndoOrRedo(d); },
+    reopenTab, toggleSplit, toggleHidden: deps.toggleHidden, runUndoOrRedo: (d) => { void runUndoOrRedo(d); },
     closePreview: deps.closePreview, toggleQuickLook: deps.toggleQuickLook,
     startRename: deps.startRename, handleActivateEntry: deps.handleActivateEntry,
   });
 
   return {
     shouldSuppressHistory, pushUndo, openNewTab, switchTab, closeTabById, reopenTab,
-    goHistory, setModeAndTab, toggleSplit,
+    goHistory, setModeAndTab, toggleSplit, toggleBookmarkCurrent,
+    removeBookmarkPath: (p: string) => { ui.bookmarks = removeBookmark(ui.bookmarks, p); },
     updateSplitPath: (p: string) => { ui.workspace = setSplitPath(ui.workspace, p); },
     parkEntries, parkSelected,
     removeShelf: (path: string) => { ui.shelfItems = removeShelfItem(ui.shelfItems, path); },

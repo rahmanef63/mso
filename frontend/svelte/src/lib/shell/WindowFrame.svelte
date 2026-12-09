@@ -719,17 +719,32 @@
   }
 
   .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
-    border-radius: 12px;
-    background: var(--bg, var(--panel-solid, #ffffff));
-    border: 0.5px solid var(--sep, rgba(60, 60, 67, 0.16));
+    border-radius: 14px;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 0.5px solid var(--glass-stroke, var(--sep, rgba(60, 60, 67, 0.16)));
     box-shadow:
       0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.16)),
       0 0 0 0.5px var(--sep, rgba(60, 60, 67, 0.16));
     overflow: hidden;
   }
 
+  .win-frame[data-chrome="macos"]:not(.frameless-mobile) > .win-body:not(.edge-to-edge),
+  .win-frame[data-chrome="macos"]:not(.frameless-mobile):not([data-win-app="files"]) > .win-body.edge-to-edge {
+    background: var(--bg, var(--panel-solid, #ffffff));
+  }
+
+  .win-frame[data-chrome="macos"]:not(.frameless-mobile)[data-win-app="files"] > .win-body.edge-to-edge {
+    background: transparent;
+  }
+
+  :global(:root[data-reduce-glass="true"]) .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
+    background: var(--bg, var(--panel-solid, #ffffff));
+  }
+
   .win-frame[data-chrome="macos"]:not(.frameless-mobile).focused {
-    border-color: var(--sep, rgba(60, 60, 67, 0.18));
+    border-color: var(--glass-stroke, var(--sep, rgba(60, 60, 67, 0.18)));
     box-shadow:
       0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.22)),
       0 0 0 0.5px var(--sep, rgba(60, 60, 67, 0.18));
@@ -741,8 +756,7 @@
 
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
-      background: var(--bg, #1c1c1e);
-      border-color: var(--sep, rgba(255, 255, 255, 0.1));
+      border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
       box-shadow:
         0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.45)),
         0 0 0 0.5px var(--sep, rgba(255, 255, 255, 0.1));
@@ -750,13 +764,12 @@
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"]:not(.frameless-mobile).focused {
       box-shadow:
         0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
-        0 0 0 0.5px var(--sep, rgba(255, 255, 255, 0.12));
+        0 0 0 0.5px var(--glass-stroke, rgba(255, 255, 255, 0.16));
     }
   }
 
   :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
-    background: var(--bg, #1c1c1e);
-    border-color: var(--sep, rgba(255, 255, 255, 0.1));
+    border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
     box-shadow:
       0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.45)),
       0 0 0 0.5px var(--sep, rgba(255, 255, 255, 0.1));
@@ -765,17 +778,17 @@
   :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"]:not(.frameless-mobile).focused {
     box-shadow:
       0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
-      0 0 0 0.5px var(--sep, rgba(255, 255, 255, 0.12));
+      0 0 0 0.5px var(--glass-stroke, rgba(255, 255, 255, 0.16));
   }
 
   .win-frame[data-chrome="macos"] .win-bar {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 16px;
-    height: 52px;
-    min-height: 52px;
-    padding: 0 16px;
+    gap: 14px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 14px;
     z-index: 30;
     background: var(--glass-bg, rgba(252, 252, 254, 0.62));
     -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
@@ -784,11 +797,21 @@
     box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.95));
   }
 
+  /* Unify the Finder title bar seamlessly into the translucent Finder toolbar below it. */
+  .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
+    height: 36px;
+    min-height: 36px;
+    border-bottom-color: transparent;
+  }
+
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"] .win-bar {
       background: var(--glass-bg, rgba(44, 44, 50, 0.55));
       border-bottom-color: var(--sep, rgba(255, 255, 255, 0.1));
       box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
+    }
+    :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
+      border-bottom-color: transparent;
     }
   }
 
@@ -798,13 +821,17 @@
     box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
   }
 
+  :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
+    border-bottom-color: transparent;
+  }
+
   .win-frame[data-chrome="macos"] .win-title {
     order: 2;
     flex: 1 1 auto;
     grid-column: auto;
     justify-self: start;
     text-align: left;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--label, var(--text));
@@ -827,6 +854,15 @@
     border: 1px solid transparent;
     background: transparent;
     color: var(--muted);
+    opacity: 0.42;
+    transition: opacity var(--durF, 0.2s), background var(--durF, 0.2s), color var(--durF, 0.2s);
+  }
+
+  .win-bar:hover .win-pin-btn,
+  .win-pin-btn:hover,
+  .win-pin-btn:focus-visible,
+  .win-pin-btn.active {
+    opacity: 1;
   }
 
   .win-pin-btn:hover,
