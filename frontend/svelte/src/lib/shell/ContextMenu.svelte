@@ -8,9 +8,11 @@
 
   let {
     state: menu,
+    chrome = "macos",
     onClose,
   }: {
     state: ContextMenuState;
+    chrome?: "macos" | "windows" | "dashboard" | "ios" | "android";
     onClose: () => void;
   } = $props();
 
@@ -155,6 +157,7 @@
   <div
     bind:this={menuEl}
     class="ctx-menu"
+    data-chrome={chrome === "windows" ? "windows" : "macos"}
     role="menu"
     aria-label={menu.title ?? "Context menu"}
     tabindex="-1"
@@ -268,13 +271,7 @@
   }
 
   .ctx-title {
-    padding: 3px 12px 4px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--label2, rgba(60, 60, 67, 0.6));
-    user-select: none;
+    display: none;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -373,6 +370,57 @@
   .ctx-item:focus-visible:not(:disabled) .ctx-shortcut {
     opacity: 0.92;
     color: #ffffff;
+  }
+
+  .ctx-menu[data-chrome="macos"] {
+    border-color: transparent;
+    border-radius: 8px;
+    padding: 4px;
+  }
+
+  .ctx-menu[data-chrome="macos"] .ctx-item {
+    min-height: 22px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+
+  :global(:root) .ctx-menu[data-chrome="windows"] {
+    border-radius: 8px;
+    border-color: transparent;
+    padding: 4px;
+    background: color-mix(in srgb, var(--panel-solid, #ffffff) 94%, transparent);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  }
+
+  .ctx-menu[data-chrome="windows"] .ctx-item {
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+
+  .ctx-menu[data-chrome="windows"] .ctx-item:hover:not(:disabled),
+  .ctx-menu[data-chrome="windows"] .ctx-item:focus-visible:not(:disabled) {
+    background: color-mix(in srgb, var(--label, #1c1c1e) 8%, transparent);
+    color: inherit;
+  }
+
+  .ctx-menu[data-chrome="windows"] .ctx-item:hover:not(:disabled) .ctx-shortcut,
+  .ctx-menu[data-chrome="windows"] .ctx-item:focus-visible:not(:disabled) .ctx-shortcut {
+    color: inherit;
+    opacity: 0.55;
+  }
+
+  .ctx-menu[data-chrome="windows"] .ctx-item.danger:hover:not(:disabled),
+  .ctx-menu[data-chrome="windows"] .ctx-item.danger:focus-visible:not(:disabled) {
+    background: var(--danger, #d70015);
+    color: #ffffff;
+  }
+
+  :global(:root[data-high-contrast="true"]) .ctx-menu {
+    border-color: var(--border);
+    border-style: solid;
   }
 
   @media (pointer: coarse) {

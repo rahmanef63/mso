@@ -5,7 +5,7 @@
     padding: 0.75rem 0.9rem;
     border-radius: 1.125rem;
     background: var(--glass-bg, var(--panel-solid));
-    border: 0.5px solid var(--glass-stroke, var(--border));
+    border: 0.5px solid transparent;
     box-shadow: var(--shadow-pop, 0 6px 20px var(--glass-shadow));
     color: var(--label, var(--text));
     -webkit-backdrop-filter: blur(var(--blur, 24px)) saturate(180%);

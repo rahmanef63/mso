@@ -51,6 +51,7 @@
     onControlCenter,
     onShortcuts,
     onChromeChange,
+    onShellMenu,
     onThemeChange,
     onCycleWallpaper,
     onLock,
@@ -82,6 +83,7 @@
     onControlCenter: () => void;
     onShortcuts: () => void;
     onChromeChange: (choice: ChromeChoice) => void;
+    onShellMenu: (event: MouseEvent) => void;
     onThemeChange: (mode: ThemeMode) => void;
     onCycleWallpaper: () => void;
     onLock: () => void;
@@ -801,8 +803,6 @@
     <select
       aria-label="Shell chrome"
       class="status-select"
-      data-status="shell"
-      class:is-hidden={hiddenMenus.includes("shell")}
       value={chromeChoice}
       onchange={handleChromeSelect}
     >
@@ -811,6 +811,16 @@
         <option value={p.id}>{p.label}</option>
       {/each}
     </select>
+    <button
+      type="button"
+      class="status-shell-btn"
+      data-status="shell"
+      class:is-hidden={hiddenMenus.includes("shell")}
+      aria-label="Choose shell"
+      onclick={(event) => onShellMenu(event)}
+    >
+      {chromeChoice === "auto" ? "Auto" : (CHROME_PROFILES.find((p) => p.id === chromeChoice)?.label ?? chromeChoice)}
+    </button>
 
     <button
       type="button"
@@ -1036,7 +1046,7 @@
     border-radius: 10px;
     color: var(--label, #1c1c1e);
     background: var(--glass-bg, rgba(252, 252, 254, 0.62));
-    border: 0.5px solid var(--glass-stroke, rgba(255, 255, 255, 0.7));
+    border: 0.5px solid transparent;
     box-shadow:
       0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.18)),
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.95));
@@ -1051,7 +1061,7 @@
     :global(:root:not([data-theme="light"])) .menu-dropdown {
       color: var(--label, #ffffff);
       background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-      border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
+      border-color: transparent;
       box-shadow:
         0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
         inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
@@ -1061,7 +1071,7 @@
   :global(:root[data-theme="dark"]) .menu-dropdown {
     color: var(--label, #ffffff);
     background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-    border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
+    border-color: transparent;
     box-shadow:
       0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
@@ -1192,6 +1202,34 @@
     cursor: default;
     -webkit-appearance: none;
     appearance: none;
+  }
+
+  .macos-menubar .status-select {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+
+  .macos-menubar .status-shell-btn {
+    min-height: 22px;
+    height: 22px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .macos-menubar .status-shell-btn:hover,
+  .macos-menubar .status-shell-btn:focus-visible {
+    background: var(--fill, rgba(118, 118, 128, 0.16));
   }
 
   .macos-menubar .status-select:hover,

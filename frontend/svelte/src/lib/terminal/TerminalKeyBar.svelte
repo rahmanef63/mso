@@ -133,4 +133,18 @@
   @media (min-width: 900px) and (pointer: fine) {
     .keybar { display: none; }
   }
+  /* Desktop shells keep the phone key row off even when the browser reports a
+     coarse pointer. A narrow viewport still shows it. */
+  :global(.workspace[data-chrome="macos"]) .keybar,
+  :global(.workspace[data-chrome="windows"]) .keybar,
+  :global(.workspace[data-chrome="dashboard"]) .keybar {
+    display: none;
+  }
+  @media (max-width: 640px) {
+    :global(.workspace[data-chrome="macos"]) .keybar,
+    :global(.workspace[data-chrome="windows"]) .keybar,
+    :global(.workspace[data-chrome="dashboard"]) .keybar {
+      display: flex;
+    }
+  }
 </style>

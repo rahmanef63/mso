@@ -95,7 +95,7 @@
     flex-wrap: wrap;
     padding: 0.5rem 0.875rem;
     background: color-mix(in srgb, var(--panel) 82%, transparent);
-    border: 1px solid var(--glass-border);
+    border: 1px solid transparent;
     border-radius: 0.875rem;
     box-shadow: var(--shadow-pop);
     min-width: 0;
@@ -114,7 +114,7 @@
     align-items: baseline;
     gap: 0.5rem;
     padding: 0.3rem 0.625rem;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: 0.5rem;
     background: color-mix(in srgb, var(--panel-solid) 70%, transparent);
     font-variant-numeric: tabular-nums;
@@ -154,7 +154,7 @@
     display: inline-flex;
     align-items: center;
     padding: 0.2rem 0.55rem;
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     border-radius: 999px;
     background: color-mix(in srgb, var(--panel-solid) 64%, transparent);
     font-size: 0.75rem;

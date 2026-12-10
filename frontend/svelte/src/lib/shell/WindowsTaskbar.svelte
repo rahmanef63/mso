@@ -28,6 +28,7 @@
     onControlCenter,
     onShortcuts,
     onChromeChange,
+    onShellMenu,
     onRestoreWindow,
     onMinimizeAll,
     onSignOut,
@@ -51,6 +52,7 @@
     onControlCenter: () => void;
     onShortcuts: () => void;
     onChromeChange: (choice: ChromeChoice) => void;
+    onShellMenu: (event: MouseEvent) => void;
     onRestoreWindow: (id: string) => void;
     onMinimizeAll: () => void;
     onSignOut: () => void;
@@ -197,6 +199,14 @@
     </div>
 
     <div class="tb-tray">
+      <button
+        type="button"
+        class="tray-btn"
+        aria-label="Choose shell"
+        onclick={(event) => onShellMenu(event)}
+      >
+        {chromeChoice === "auto" ? "Auto" : (CHROME_PROFILES.find((p) => p.id === chromeChoice)?.label ?? chromeChoice)}
+      </button>
       <select
         aria-label="Shell chrome"
         class="tray-select"
@@ -507,13 +517,23 @@
     min-height: 30px;
     height: 30px;
     padding: 0 0.45rem;
-    border-radius: 5px;
-    border: 1px solid rgba(0, 0, 0, 0.12);
-    background: rgba(0, 0, 0, 0.04);
+    border-radius: 4px;
+    border: 0;
+    background: transparent;
     color: inherit;
     font-size: 12px;
     font-weight: 500;
     line-height: 1;
+  }
+
+  .tray-select {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    pointer-events: none;
   }
 
   .tray-btn:hover:not(:disabled),

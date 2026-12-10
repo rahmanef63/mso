@@ -52,6 +52,7 @@ export const seed = (page, { desktop = "macos" } = {}) => page.addInitScript((pr
 
 export const WIDGET_STORAGE_KEY = "mso:desktop-widgets";
 export const ICON_ORDER_STORAGE_KEY = "mso:desktop-icon-order";
+export const ICON_POS_STORAGE_KEY = "mso:desktop-icon-pos";
 
 export function parseWidgetOrder(raw) {
   if (!raw) return null;
@@ -72,6 +73,18 @@ export function parseIconOrder(raw) {
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Free-placement map of app id to {x, y}. Anything else is a contract break. */
+export function parseIconPositions(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed;
   } catch {
     return null;
   }

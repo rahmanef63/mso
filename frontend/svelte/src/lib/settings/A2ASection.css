@@ -42,8 +42,8 @@
     font: inherit;
     font-size: 0.875rem;
     color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    background-color: var(--fill);
+    border: 1px solid transparent;
     border-radius: 0.5rem;
     min-width: 0;
   }

@@ -33,7 +33,7 @@ export async function runFlatChecks({ check, openSeededPage }) {
   await check("2a. Devices root is a direct, unpainted child of .win-body", async () => {
     const page = await openSeededPage();
     try {
-      await page.locator('.desktop-icon-tile[data-app="devices"]').click();
+      await page.locator('.desktop-icon-tile[data-app="devices"]').dblclick();
       const root = page.locator('[data-devices-state="ready"]');
       await root.waitFor({ state: "visible", timeout: 20_000 });
 
@@ -78,7 +78,7 @@ export async function runFlatChecks({ check, openSeededPage }) {
   await check("2b. Files shell is a direct child and .win-body is edge-to-edge", async () => {
     const page = await openSeededPage();
     try {
-      await page.locator('.desktop-icon-tile[data-app="files"]').click();
+      await page.locator('.desktop-icon-tile[data-app="files"]').dblclick();
       const shell = page.locator(".files-shell");
       await shell.waitFor({ state: "visible", timeout: 20_000 });
 
@@ -181,7 +181,7 @@ export async function runFlatChecks({ check, openSeededPage }) {
   await check("3. minimize hides the frame and the minimized chip restores it", async () => {
     const page = await openSeededPage();
     try {
-      await page.locator('.desktop-icon-tile[data-app="devices"]').click();
+      await page.locator('.desktop-icon-tile[data-app="devices"]').dblclick();
       await page.locator('[data-devices-state="ready"]').waitFor({ state: "visible", timeout: 20_000 });
       const frame = page.locator('.win-frame[data-win-app="devices"]');
       await frame.waitFor({ state: "visible", timeout: 15_000 });

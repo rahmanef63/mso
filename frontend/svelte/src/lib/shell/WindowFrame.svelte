@@ -723,10 +723,8 @@
     background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    border: 0.5px solid var(--glass-stroke, var(--sep, rgba(60, 60, 67, 0.16)));
-    box-shadow:
-      0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.16)),
-      0 0 0 0.5px var(--sep, rgba(60, 60, 67, 0.16));
+    border: 0.5px solid transparent;
+    box-shadow: 0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.16));
     overflow: hidden;
   }
 
@@ -744,10 +742,8 @@
   }
 
   .win-frame[data-chrome="macos"]:not(.frameless-mobile).focused {
-    border-color: var(--glass-stroke, var(--sep, rgba(60, 60, 67, 0.18)));
-    box-shadow:
-      0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.22)),
-      0 0 0 0.5px var(--sep, rgba(60, 60, 67, 0.18));
+    border-color: transparent;
+    box-shadow: 0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.22));
   }
 
   .win-frame[data-chrome="macos"].floating.maximized {
@@ -756,29 +752,27 @@
 
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
-      border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
-      box-shadow:
-        0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.45)),
-        0 0 0 0.5px var(--sep, rgba(255, 255, 255, 0.1));
+      border-color: transparent;
+      box-shadow: 0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.45));
     }
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"]:not(.frameless-mobile).focused {
-      box-shadow:
-        0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
-        0 0 0 0.5px var(--glass-stroke, rgba(255, 255, 255, 0.16));
+      box-shadow: 0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.55));
     }
   }
 
   :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
-    border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
-    box-shadow:
-      0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.45)),
-      0 0 0 0.5px var(--sep, rgba(255, 255, 255, 0.1));
+    border-color: transparent;
+    box-shadow: 0 26px 84px var(--glass-shadow, rgba(0, 0, 0, 0.45));
   }
 
   :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"]:not(.frameless-mobile).focused {
-    box-shadow:
-      0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
-      0 0 0 0.5px var(--glass-stroke, rgba(255, 255, 255, 0.16));
+    box-shadow: 0 40px 130px var(--glass-shadow, rgba(0, 0, 0, 0.55));
+  }
+
+  :global(:root[data-high-contrast="true"]) .win-frame[data-chrome="macos"]:not(.frameless-mobile),
+  :global(:root[data-high-contrast="true"]) .win-frame[data-chrome="macos"] .win-bar {
+    border-color: var(--border);
+    border-bottom-color: var(--border);
   }
 
   .win-frame[data-chrome="macos"] .win-bar {
@@ -793,7 +787,7 @@
     background: var(--glass-bg, rgba(252, 252, 254, 0.62));
     -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
     backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
-    border-bottom: 0.5px solid var(--sep, rgba(60, 60, 67, 0.16));
+    border-bottom: 0.5px solid transparent;
     box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.95));
   }
 
@@ -807,22 +801,15 @@
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"] .win-bar {
       background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-      border-bottom-color: var(--sep, rgba(255, 255, 255, 0.1));
-      box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
-    }
-    :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
       border-bottom-color: transparent;
+      box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
     }
   }
 
   :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"] .win-bar {
     background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-    border-bottom-color: var(--sep, rgba(255, 255, 255, 0.1));
-    box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
-  }
-
-  :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
     border-bottom-color: transparent;
+    box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
   }
 
   .win-frame[data-chrome="macos"] .win-title {

@@ -175,7 +175,7 @@
   max-width: min(100%, 74rem);
   padding: 0.5rem 0.75rem;
   background: var(--dock-bg);
-  border: 0.5px solid var(--glass-stroke);
+  border: 0.5px solid transparent;
   border-radius: 22px;
   box-shadow: inset 0 0.5px 0 var(--glass-hi), 0 14px 44px var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
@@ -305,15 +305,18 @@
   }
 
   .workspace[data-chrome="macos"] .desktop-backdrop-layer .desktop-icons {
-    max-width: 34rem;
-    justify-self: end;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    max-width: none;
+    width: auto;
+    margin: 0;
+    pointer-events: none;
   }
-  /* The widget stack is an absolutely positioned column on the wallpaper layer, so a
-     right-aligned icon grid used to run underneath it (12 icon/card overlaps at 1280).
-     Reserve the stack's own width only while it actually renders cards. */
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
-    max-width: min(34rem, calc(100% - 18.75rem));
-    margin-right: 18.75rem;
+
+  .workspace[data-chrome="macos"] .desktop-backdrop-layer .desktop-icons .desktop-icons-grid {
+    position: absolute;
+    inset: 0;
   }
 }
 
@@ -329,8 +332,10 @@
     margin-top: 0.75rem;
   }
   .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
-    max-width: 34rem;
-    margin-right: 0;
+    position: absolute;
+    inset: 0;
+    max-width: none;
+    margin: 0;
   }
 }
 
@@ -346,8 +351,8 @@
 
 .workspace[data-chrome="macos"] .win-frame {
   border-radius: 12px;
-  border: 0.5px solid var(--sep);
-  box-shadow: 0 32px 96px var(--glass-shadow), 0 0 0 0.5px var(--sep);
+  border: 0.5px solid transparent;
+  box-shadow: 0 32px 96px var(--glass-shadow);
   animation: winPopIn var(--durF) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -359,7 +364,7 @@
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
   backdrop-filter: blur(var(--blur)) saturate(180%);
-  border-bottom: 0.5px solid var(--sep);
+  border-bottom: 0.5px solid transparent;
 }
 
 .workspace[data-chrome="macos"] .win-controls {
@@ -751,10 +756,31 @@
 .desktop-widget-layer::-webkit-scrollbar { display: none; }
 .desktop-widget-layer > * { pointer-events: auto; }
 
+.desktop-marquee {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, white);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 2px;
+}
+
 /* Windows desktop: icons start top-left and the monitor card is left-aligned, so the
    widget column only needs the same right band macOS reserves, not a relocated stack.
    The band is claimed while a card renders and released when the stack is off. */
-.workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons,
+.workspace[data-chrome="windows"] .desktop-backdrop-layer .desktop-icons {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  pointer-events: none;
+}
+.workspace[data-chrome="windows"] .desktop-backdrop-layer .desktop-icons .desktop-icons-grid {
+  position: absolute;
+  inset: 0;
+}
 .workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-top-widgets {
-  max-width: calc(100% - 18.75rem);
+  max-width: min(44rem, calc(100% - 19.5rem));
 }

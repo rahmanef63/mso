@@ -554,7 +554,7 @@
     gap: 12px;
     color: var(--label, #1c1c1e);
     background: var(--glass-bg, rgba(252, 252, 254, 0.62));
-    border: 0.5px solid var(--glass-stroke, rgba(255, 255, 255, 0.7));
+    border: 0.5px solid transparent;
     box-shadow:
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.95)),
       0 20px 55px var(--glass-shadow, rgba(0, 0, 0, 0.18));
@@ -586,7 +586,7 @@
     :global(:root:not([data-theme="light"])) .cc-dialog {
       color: var(--label, #ffffff);
       background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-      border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
+      border-color: transparent;
       box-shadow:
         inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2)),
         0 20px 55px var(--glass-shadow, rgba(0, 0, 0, 0.55));
@@ -596,7 +596,7 @@
   :global(:root[data-theme="dark"]) .cc-dialog {
     color: var(--label, #ffffff);
     background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-    border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
+    border-color: transparent;
     box-shadow:
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2)),
       0 20px 55px var(--glass-shadow, rgba(0, 0, 0, 0.55));
@@ -711,7 +711,7 @@
     height: 132px;
     border-radius: 22px;
     overflow: hidden;
-    background: rgba(120, 120, 128, 0.22);
+    background: rgba(60, 60, 67, 0.28);
     cursor: pointer;
     touch-action: none;
     user-select: none;
@@ -727,7 +727,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: #ffffff;
+    background: var(--label, #1c1c1e);
     pointer-events: none;
   }
 
@@ -736,7 +736,7 @@
     left: 50%;
     bottom: 13px;
     transform: translateX(-50%);
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--bg, #ffffff);
     pointer-events: none;
   }
 
@@ -864,7 +864,7 @@
     line-height: 1.3;
     color: var(--label, #1c1c1e);
     background: var(--glass-bg, rgba(252, 252, 254, 0.82));
-    border: 0.5px solid var(--glass-stroke, rgba(255, 255, 255, 0.7));
+    border: 0.5px solid transparent;
     box-shadow: 0 10px 26px var(--glass-shadow, rgba(0, 0, 0, 0.18));
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     backdrop-filter: blur(20px) saturate(180%);
@@ -885,7 +885,7 @@
     :global(:root:not([data-theme="light"])) .cc-toast {
       color: var(--label, #ffffff);
       background: var(--glass-bg, rgba(44, 44, 50, 0.82));
-      border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
+      border-color: transparent;
       box-shadow: 0 10px 26px var(--glass-shadow, rgba(0, 0, 0, 0.55));
     }
     :global(:root:not([data-theme="light"])) .cc-toast span {
@@ -896,7 +896,7 @@
   :global(:root[data-theme="dark"]) .cc-toast {
     color: var(--label, #ffffff);
     background: var(--glass-bg, rgba(44, 44, 50, 0.82));
-    border-color: var(--glass-stroke, rgba(255, 255, 255, 0.14));
+    border-color: transparent;
     box-shadow: 0 10px 26px var(--glass-shadow, rgba(0, 0, 0, 0.55));
   }
 

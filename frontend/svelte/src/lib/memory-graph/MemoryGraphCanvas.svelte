@@ -208,7 +208,7 @@
                 stroke-width={active ? 3 : 1.4}
               />
             {/if}
-            <text y={r + 14} text-anchor="middle" fill="var(--text)" font-size="11">{node.title.slice(0, 26)}</text>
+            <text y={r + 16} text-anchor="middle" fill="var(--text)" font-size="11" stroke="var(--bg, #ffffff)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">{node.title.slice(0, 22)}</text>
           </g>
         {/if}
       {/each}

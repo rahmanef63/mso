@@ -168,16 +168,20 @@ Per-shell shape differences live in
 (macOS rounded windows, Windows crisper corners, Android circular Material shapes, Dashboard
 flat tiled panels, iOS and Android mobile sheets).
 
-Elevation is two named shadows, not a numeric scale (`styles.css:43-44` light, `:92-93` and
-`:139-140` dark):
+Elevation is two named shadows, not a numeric scale (`styles.css:43-44` light, `:97-98` and
+`:146-147` dark):
 
 ```
---shadow-win: 0 0 0 0.5px var(--sep), 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0,0,0,0.22)
---shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 0.5px var(--glass-stroke), 0 14px 44px var(--glass-shadow)
+--shadow-win: 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0,0,0,0.22)
+--shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 14px 44px var(--glass-shadow)
 ```
 
-Usage across `frontend/svelte/src/` stays structural: **10** `--shadow-win` references and
-**18** `--shadow-pop` references for windows, menus and modals. Depth is doing structural work
+Containers separate by fill and that drop shadow. The resting hairline ring is not part of
+the token. High contrast mode puts a 1.5px stroke back on `--shadow-win`, `--shadow-pop`,
+and the shared container selectors.
+
+Usage across `frontend/svelte/src/` stays structural: **13** `--shadow-win` references and
+**26** `--shadow-pop` references for windows, menus and modals. Depth is doing structural work
 (a window sits above a desktop), not decoration.
 
 Glass is a token, not a per-component choice: `--blur: 26px` in

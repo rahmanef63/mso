@@ -29,9 +29,11 @@
   import SystemSection from "./SystemSection.svelte";
   import AboutSection from "./AboutSection.svelte";
   import ThemePresetGallery from "./ThemePresetGallery.svelte";
+  import WindowsSettings from "./WindowsSettings.svelte";
   import AppleSegmented from "../shell/AppleSegmented.svelte";
   import AppleAccentPicker from "../shell/AppleAccentPicker.svelte";
   import AppleSwitch from "../shell/AppleSwitch.svelte";
+  import { openSelectMenu } from "../shell/os-choice-menu.ts";
   import { applyThemePresetToDom } from "./theme-presets.ts";
   import { CHROME_PROFILES, isChromeChoice, type ChromeChoice, type ChromeProfile } from "../shell/chrome-profile.ts";
   import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
@@ -176,6 +178,25 @@
     if (isOwner) {
       void savePatch(buildShellTweaksPatch(next, tweaks));
     }
+  }
+
+  function onSettingsChoice(event: MouseEvent) {
+    const hit = (event.target as HTMLElement | null)?.closest?.(".os-choice-hit");
+    if (!hit) return;
+    const select = hit.parentElement?.querySelector("select");
+    if (!(select instanceof HTMLSelectElement)) return;
+    const apply = {
+      "settings-desktop-shell": handleDesktopShell,
+      "settings-mobile-shell": handleMobileShell,
+      "settings-shell-override": handleOverrideShell,
+      "settings-ios-style": handleIosStyle,
+      "settings-dock-position": handleDockPosition,
+      "settings-dock-visibility": handleDockVisibility,
+      "settings-wallpaper": handleWallpaperChange,
+    }[select.id];
+    if (!apply) return;
+    event.preventDefault();
+    openSelectMenu(select, apply);
   }
 
   function handleDesktopShell(event: Event) {
@@ -336,7 +357,7 @@
         {#if section === "appearance"}
           <div class="settings-card">
             <h3 class="card-heading">Shell &amp; Display</h3>
-            <div class="settings-grid">
+            <div class="settings-grid" onclick={onSettingsChoice}>
               <div class="field">
                 <label for="settings-desktop-shell">Desktop shell</label>
                 <select id="settings-desktop-shell" value={shellPrefs.desktop} onchange={handleDesktopShell}>
@@ -344,6 +365,7 @@
                   <option value="windows">Windows</option>
                   <option value="dashboard">Dashboard</option>
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-mobile-shell">Mobile shell</label>
@@ -351,6 +373,7 @@
                   <option value="ios">iOS</option>
                   <option value="android">Android</option>
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-shell-override">Shell override</label>
@@ -360,6 +383,7 @@
                     <option value={p.id}>Pin {p.label}</option>
                   {/each}
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-ios-style">iOS presentation</label>
@@ -367,13 +391,14 @@
                   <option value="classic">iOS Classic</option>
                   <option value="modern">iOS Modern</option>
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
           </div>
 
           <div class="settings-card">
             <h3 class="card-heading">Dock &amp; Menu Bar</h3>
-            <div class="settings-grid">
+            <div class="settings-grid" onclick={onSettingsChoice}>
               <div class="field">
                 <label for="settings-dock-position">Dock position</label>
                 <select id="settings-dock-position" value={shellPrefs.dockPosition} disabled={view.saving} onchange={handleDockPosition}>
@@ -381,6 +406,7 @@
                   <option value="left">Left edge</option>
                   <option value="right">Right edge</option>
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-dock-visibility">Dock visibility</label>
@@ -389,6 +415,7 @@
                   <option value="auto">Auto-hide</option>
                   <option value="smart">Smart-hide (hide on window overlap)</option>
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
             <div class="toggle-list">
@@ -436,7 +463,7 @@
 
           <div class="settings-card">
             <h3 class="card-heading">Theme &amp; Accessibility</h3>
-            <div class="settings-grid">
+            <div class="settings-grid" onclick={onSettingsChoice}>
               <div class="field field-wide">
                 <span class="field-label" id="settings-theme-label">Theme mode</span>
                 <AppleSegmented
@@ -467,6 +494,7 @@
                     <option value={wp.id}>{wp.label}</option>
                   {/each}
                 </select>
+                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
 
@@ -622,12 +650,34 @@
         </div>
       {/if}
     </div>
-  {:else if navMode === "macos-sidebar" || navMode === "windows-rail"}
-    <!-- Desktop split view: macOS translucent sidebar vs Windows Fluent NavigationView rail -->
+  {:else if navMode === "windows-rail"}
+    <WindowsSettings
+      {role}
+      {deviceLabel}
+      {themeMode}
+      {themeModeLabel}
+      updateChannel={updateChannelLabel}
+      {activeWallpaper}
+      {reducedMotion}
+      {reduceGlass}
+      {highContrast}
+      saving={view.kind === "ready" && view.saving}
+      onTheme={handleThemeChange}
+      onWallpaper={(id) => {
+        onWallpaperChange?.(id);
+        void savePatch({ wallpaper: id });
+      }}
+      onA11y={handleA11yToggle}
+      onSelectSection={selectSection}
+    >
+      {#snippet detail(section)}
+        {@render sectionContent(section)}
+      {/snippet}
+    </WindowsSettings>
+  {:else if navMode === "macos-sidebar"}
+    <!-- Desktop split view: macOS System Settings sidebar -->
     <div
-      class="split-settings"
-      class:is-windows={navMode === "windows-rail"}
-      class:is-macos={navMode === "macos-sidebar"}
+      class="split-settings is-macos"
       class:nav-open={sidebarOpen}
     >
       <aside class="settings-sidebar" class:open={sidebarOpen} aria-label="Settings navigation">
@@ -641,7 +691,7 @@
         </button>
         <div class="sidebar-search">
           <label class="sr-only" for="desktop-settings-search">Search settings</label>
-          <input id="desktop-settings-search" type="search" bind:value={query} placeholder={navMode === "windows-rail" ? "Find a setting" : "Search"} />
+          <input id="desktop-settings-search" type="search" bind:value={query} placeholder="Search" />
         </div>
         <nav class="sidebar-nav" id="settings-narrow-list" aria-label="Settings sections">
           {#each filteredSections as sec (sec.id)}
@@ -654,9 +704,6 @@
               data-settings-section={sec.id}
               onclick={() => selectSection(sec.id)}
             >
-              {#if navMode === "windows-rail"}
-                <span class="win-nav-indicator" aria-hidden="true"></span>
-              {/if}
               <span class="sidebar-glyph" style:--glyph-tint={sec.tint} aria-hidden="true">
                 <svg class="sidebar-glyph-svg" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
               </span>
@@ -686,11 +733,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
               Sections
             </button>
-            {#if navMode === "windows-rail"}
-              <p class="win-crumb">Settings &gt; <strong>{activeMeta.label}</strong></p>
-            {:else}
-              <h2 class="macos-section-title">{activeMeta.label}</h2>
-            {/if}
+            <h2 class="macos-section-title">{activeMeta.label}</h2>
           </div>
           {#if effectiveDesktopSection !== "mcp"}
             <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
