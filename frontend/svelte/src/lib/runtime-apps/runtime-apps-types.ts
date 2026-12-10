@@ -7,6 +7,7 @@ export type CamoufoxStatus = {
   activeState?: string;
   unit?: string;
   detail?: string;
+  bus?: "ok" | "unavailable";
 };
 export type CamoufoxSession = {
   hasPassword: boolean;

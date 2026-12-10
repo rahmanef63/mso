@@ -6,7 +6,14 @@ export type { ShellBridge };
 
 export type AppCatalogStatus = "remote" | "stale" | "unavailable";
 export type ConnectedAppManifest = {
-  id: string; name: string; description?: string; launchUrl?: string;
+  schema: "urn:mso:connected-app:v1";
+  schemaVersion: 1;
+  id: string;
+  version: string;
+  title: string;
+  description: string;
+  publisher: string;
+  presentation: "embed" | "tab";
 };
 export type AppCatalogEntry =
   | { kind: "managed"; id: string }
@@ -77,16 +84,22 @@ function validateCatalogEntry(raw: unknown): AppCatalogEntry {
     if (!isNonEmpty(raw.id)) throw new ApiError("The MSO app catalog response is invalid.", 502);
     return { kind: "managed", id: raw.id };
   }
-  if (raw.kind === "connected" && isRecord(raw.manifest) && isNonEmpty(raw.manifest.id)
-      && isNonEmpty(raw.manifest.name) && isOptStr(raw.manifest.description) && isOptStr(raw.manifest.launchUrl)) {
-    return {
-      kind: "connected",
-      manifest: {
-        id: raw.manifest.id, name: raw.manifest.name,
-        ...(raw.manifest.description ? { description: raw.manifest.description } : {}),
-        ...(raw.manifest.launchUrl ? { launchUrl: raw.manifest.launchUrl } : {}),
-      },
-    };
+  if (raw.kind === "connected" && isRecord(raw.manifest)) {
+    const manifest = raw.manifest;
+    const presentation = manifest.presentation;
+    if (manifest.schema === "urn:mso:connected-app:v1" && manifest.schemaVersion === 1
+        && isNonEmpty(manifest.id) && isNonEmpty(manifest.version) && isNonEmpty(manifest.title)
+        && typeof manifest.description === "string" && isNonEmpty(manifest.publisher)
+        && (presentation === "embed" || presentation === "tab")) {
+      return {
+        kind: "connected",
+        manifest: {
+          schema: "urn:mso:connected-app:v1", schemaVersion: 1,
+          id: manifest.id, version: manifest.version, title: manifest.title,
+          description: manifest.description, publisher: manifest.publisher, presentation,
+        },
+      };
+    }
   }
   throw new ApiError("The MSO app catalog response is invalid.", 502);
 }

@@ -150,6 +150,31 @@ test("controller surfaces input failures instead of silently dropping keystrokes
   ctrl.dispose();
 });
 
+test("a stream that never opens becomes an error, and a retry of an opened stream may stay connecting", async () => {
+  const states: TerminalState[] = [];
+  const sources: FakeEventSource[] = [];
+  const ctrl = createTerminalController((state) => states.push(state), {
+    fetcher: async (input) => (String(input).endsWith("/open") ? Response.json({ id: "pty-1" }) : Response.json({ ok: true })),
+    bridge: { surface: "web", apiBaseOrigin: null },
+    createEventSource: () => { const es = new FakeEventSource(); sources.push(es); return es; },
+  });
+  await ctrl.connect();
+  sources[0].emitError(false);
+  assert.equal(states.at(-1)?.status, "error");
+  assert.match(String(states.at(-1)?.error), /Reconnect/);
+  assert.equal(String(states.at(-1)?.error).includes("\u2014"), false);
+  assert.equal(sources[0].closed, true);
+
+  await ctrl.connect();
+  sources[1].emitOpen();
+  assert.equal(states.at(-1)?.status, "connected");
+  sources[1].emitError(false);
+  assert.equal(states.at(-1)?.status, "connecting");
+  sources[1].emitOpen();
+  assert.equal(states.at(-1)?.status, "connected");
+  ctrl.dispose();
+});
+
 test("buffer search spans lines, cycles with wraparound and trims copy tails", () => {
   const lines = ["error: one", "ok", "  error: two", "", ""];
   assert.deepEqual(searchLines(lines, "ERROR"), [

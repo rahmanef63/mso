@@ -45,7 +45,9 @@ test("buildCatalogCards titles managed adapters, classifies connected apps, and 
   assert.equal(byKey.get("managed:hermes")?.category, "ai-agents");
   assert.equal(byKey.get("managed:n8n")?.category, "automation");
   assert.equal(byKey.get("connected:grafana")?.kindLabel, "Connected App");
-  assert.equal(byKey.get("connected:grafana")?.meta, "grafana.example.com");
+  assert.equal(byKey.get("connected:grafana")?.title, "Grafana Dashboards");
+  assert.equal(byKey.get("connected:grafana")?.meta, "Grafana Labs");
+  assert.equal(byKey.get("connected:grafana")?.launchUrl, null);
   assert.equal(cards.filter((card) => card.spotlight).length, 1);
   assert.equal(cards.find((card) => card.spotlight)?.kind, "managed");
 });
@@ -55,7 +57,10 @@ test("unknown managed ids and unsafe launch URLs degrade without leaking or thro
     status: "stale",
     entries: [
       { kind: "managed", id: "custom-thing" },
-      { kind: "connected", manifest: { id: "sketchy", name: "Sketchy", launchUrl: "javascript:alert(1)" } },
+      { kind: "connected", manifest: {
+        schema: "urn:mso:connected-app:v1", schemaVersion: 1, id: "sketchy", version: "1.0.0",
+        title: "Sketchy", description: "Untrusted notes", publisher: "", presentation: "tab",
+      } },
     ],
   });
   const managed = cards.find((card) => card.id === "custom-thing");

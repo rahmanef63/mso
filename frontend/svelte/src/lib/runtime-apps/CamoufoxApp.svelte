@@ -106,11 +106,15 @@
     <div class="cf-actions">
       <h2 id="camoufox-title">Camoufox Browser</h2>
       {#if view.kind === "ready"}
-        <span class="pill" data-tone={view.status.running ? "ok" : "neutral"}>{view.status.running ? "running" : "stopped"}</span>
-        {#if view.status.viewerReady !== undefined}
-          <span class="pill" data-tone={view.status.viewerReady ? "ok" : "warn"}>{view.status.viewerReady ? "viewer ready" : "viewer offline"}</span>
+        {#if view.status.bus === "unavailable"}
+          <span class="pill" data-tone="warn">bus unavailable</span>
+        {:else}
+          <span class="pill" data-tone={view.status.running ? "ok" : "neutral"}>{view.status.running ? "running" : "stopped"}</span>
+          {#if view.status.viewerReady !== undefined}
+            <span class="pill" data-tone={view.status.viewerReady ? "ok" : "warn"}>{view.status.viewerReady ? "viewer ready" : "viewer offline"}</span>
+          {/if}
+          {#if view.status.enabled !== undefined}<span class="pill">{view.status.enabled ? "autostart" : "on-demand"}</span>{/if}
         {/if}
-        {#if view.status.enabled !== undefined}<span class="pill">{view.status.enabled ? "autostart" : "on-demand"}</span>{/if}
       {/if}
     </div>
     <div class="cf-actions">
@@ -142,7 +146,11 @@
     {:else}
       {#if notice}<p class="feedback ok">{notice}</p>{/if}
       {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
-      {#if view.status.detail}<p class="cf-detail">{view.status.detail}</p>{/if}
+      {#if view.status.bus === "unavailable"}
+        <p class="feedback pending" role="status">{view.status.detail || "The user service bus is unreachable."}</p>
+      {:else if view.status.detail}
+        <p class="cf-detail">{view.status.detail}</p>
+      {/if}
       <CamoufoxViewer
         status={view.status}
         session={view.session}

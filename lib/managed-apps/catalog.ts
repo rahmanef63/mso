@@ -67,7 +67,7 @@ const definitions = {
     id: "9router",
     installBackends: ["docker"],
     name: "9Router",
-    description: "9Router AI gateway — one endpoint routing coding agents across 40+ providers",
+    description: "9Router is an AI gateway with one endpoint that routes coding agents across 40+ providers.",
     // Upstream ships BOTH an npm CLI and Docker images. MSO deliberately manages
     // the Docker form on servers/VPSes (the upstream README recommends Docker for
     // that case). `command` is therefore MSO's lifecycle/update adapter, not the

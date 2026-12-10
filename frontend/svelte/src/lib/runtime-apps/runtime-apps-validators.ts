@@ -7,7 +7,8 @@ import { isNonEmpty, isNullableStr, isOptBool, isOptStr, isRecord } from "./runt
 export function validateCamoufoxStatus(value: unknown): CamoufoxStatus {
   if (!isRecord(value) || typeof value.running !== "boolean" || !isOptBool(value.enabled)
       || !isOptBool(value.installed) || !isOptBool(value.viewerReady)
-      || !isOptStr(value.activeState) || !isOptStr(value.unit) || !isOptStr(value.detail)) {
+      || !isOptStr(value.activeState) || !isOptStr(value.unit) || !isOptStr(value.detail)
+      || (value.bus !== undefined && value.bus !== "ok" && value.bus !== "unavailable")) {
     throw new ApiError("The MSO Camoufox status response is invalid.", 502);
   }
   return {
@@ -18,6 +19,7 @@ export function validateCamoufoxStatus(value: unknown): CamoufoxStatus {
     ...(value.activeState !== undefined ? { activeState: value.activeState } : {}),
     ...(value.unit !== undefined ? { unit: value.unit } : {}),
     ...(value.detail !== undefined ? { detail: value.detail } : {}),
+    ...(value.bus === "ok" || value.bus === "unavailable" ? { bus: value.bus } : {}),
   };
 }
 

@@ -9,7 +9,7 @@ export type SysStats = {
   net?: { rx: number; tx: number };
   uptime: number;
 };
-export type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string; mime?: string };
+export type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string; mime?: string; mtime?: number };
 export type FsRoot = { label: string; path: string };
 export type FsList = { path: string; entries: FsEntry[]; roots?: FsRoot[]; parent?: string | null };
 export type FsUsage = { used: number; total: number };
