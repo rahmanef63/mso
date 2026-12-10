@@ -6,15 +6,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-10
 
+**Added**
+
+- `settings` match Windows settings to the Windows 11 page
+- `shell` select desktop icons and match OS menus
+- `shell` place desktop icons where the pointer drops
+
 **Fixed**
 
-- `host` restore file metadata, catalog shape, proxies, terminal open, and camoufox bus status
-- `ui` keep feature canvases, previews, and empty actions in view
-- `shell` keep phone widgets, dock, and control center inside the viewport
-
-**Docs**
-
-- `progress` record the UI audit fix set
+- `ui` separate Apple containers with fill and shadow
+- `ui` repair audit failures across files, catalog, terminal, and phone shells (#480)
 
 ## 2026-12-09
 
