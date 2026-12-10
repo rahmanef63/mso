@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import {
     orderDesktopIcons,
     readDesktopIconOrder,
@@ -8,13 +8,17 @@
   } from "./desktop-icons-data.ts";
   import {
     clampIconPoint,
+    dragRect,
     ICON_CELL_H,
     ICON_CELL_W,
     ICON_ROWS,
     readSavedIconPositions,
+    rectsOverlap,
     writeDesktopIconPositions,
     type IconPoint,
+    type ScreenRect,
   } from "./desktop-icon-pos.ts";
+  import type { ContextMenuItem } from "./context-menu-store.ts";
   import { resolveAppIcon } from "./app-icons.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
 
@@ -22,10 +26,12 @@
     role = null,
     chrome = "macos",
     onOpenApp,
+    onContextMenu,
   }: {
     role?: "viewer" | "operator" | "owner" | null;
     chrome?: ChromeProfile;
     onOpenApp: (app: string, title: string, payload?: unknown, multi?: boolean) => void;
+    onContextMenu?: (event: MouseEvent, items: ContextMenuItem[]) => void;
   } = $props();
 
   // The shell is client-only (`ssr = false`); the guarded store accessor keeps this
@@ -33,7 +39,8 @@
   let order = $state<readonly string[]>(readDesktopIconOrder());
   let positions = $state<Record<string, IconPoint>>(readSavedIconPositions(visibleDesktopIcons(role).map((icon) => icon.app)));
   let draggingApp = $state<string | null>(null);
-  let selectedApp = $state<string | null>(null);
+  let selected = $state<string[]>([]);
+  let band = $state<ScreenRect | null>(null);
   let status = $state("");
   let storageBlocked = $state(false);
   let gridEl = $state<HTMLUListElement | null>(null);
@@ -115,11 +122,25 @@
     }
   }
 
+  function boundsFor(): { w: number; h: number } {
+    const box = gridEl?.getBoundingClientRect();
+    return {
+      w: Math.max(box?.width ?? ICON_CELL_W, ICON_CELL_W),
+      h: Math.max(floorH, box?.height ?? floorH),
+    };
+  }
+
   function startPlace(event: PointerEvent, icon: DesktopIconDef, index: number) {
     if (event.button !== 0) return;
     clearOpenSuppression();
-    selectedApp = icon.app;
-    const origin = pointFor(icon.app, index);
+    const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+    if (!additive && !selected.includes(icon.app)) selected = [icon.app];
+    const group = !additive && selected.includes(icon.app) ? selected.slice() : [icon.app];
+    const origins: Record<string, IconPoint> = {};
+    for (const app of group) {
+      const at = icons.findIndex((item) => item.app === app);
+      origins[app] = pointFor(app, at >= 0 ? at : index);
+    }
     const startX = event.clientX;
     const startY = event.clientY;
     let moved = false;
@@ -132,14 +153,13 @@
       if (!moved && Math.hypot(dx, dy) < 4) return;
       moved = true;
       draggingApp = icon.app;
-      const raw = { x: origin.x + dx, y: origin.y + dy };
-      if (raw.y + ICON_CELL_H + 24 > floorH) floorH = Math.round(raw.y + ICON_CELL_H + 24);
-      const box = gridEl?.getBoundingClientRect();
-      const next = clampIconPoint(raw, {
-        w: Math.max(box?.width ?? ICON_CELL_W, ICON_CELL_W),
-        h: Math.max(floorH, box?.height ?? floorH),
-      });
-      positions = { ...positions, [icon.app]: next };
+      const next = { ...positions };
+      for (const app of group) {
+        const raw = { x: origins[app].x + dx, y: origins[app].y + dy };
+        if (raw.y + ICON_CELL_H + 24 > floorH) floorH = Math.round(raw.y + ICON_CELL_H + 24);
+        next[app] = clampIconPoint(raw, boundsFor());
+      }
+      positions = next;
     };
 
     const onUp = () => {
@@ -147,15 +167,100 @@
       tile.removeEventListener("pointerup", onUp);
       tile.removeEventListener("pointercancel", onUp);
       draggingApp = null;
-      if (!moved) return;
-      suppressOpen(icon.app);
-      persistPositions(placedMap(), `Moved ${icon.title}.`);
+      if (moved) {
+        suppressOpen(icon.app);
+        persistPositions(placedMap(), group.length > 1 ? `Moved ${group.length} items.` : `Moved ${icon.title}.`);
+        return;
+      }
+      if (additive) {
+        selected = selected.includes(icon.app)
+          ? selected.filter((app) => app !== icon.app)
+          : [...selected, icon.app];
+        return;
+      }
+      selected = [icon.app];
     };
 
     tile.addEventListener("pointermove", onMove);
     tile.addEventListener("pointerup", onUp);
     tile.addEventListener("pointercancel", onUp);
   }
+
+  function iconsInside(rect: ScreenRect): string[] {
+    const hits: string[] = [];
+    const cells = gridEl?.querySelectorAll<HTMLElement>(".desktop-icon-cell") ?? [];
+    cells.forEach((cell) => {
+      const app = cell.querySelector<HTMLElement>("[data-app]")?.dataset.app;
+      if (!app) return;
+      const box = cell.getBoundingClientRect();
+      if (rectsOverlap(rect, { x: box.left, y: box.top, w: box.width, h: box.height })) hits.push(app);
+    });
+    return hits;
+  }
+
+  function cleanUp(apps: readonly string[]) {
+    const next = { ...positions };
+    for (const app of apps) delete next[app];
+    persistPositions(next, "Cleaned up.");
+  }
+
+  function openIconMenu(event: MouseEvent, icon: DesktopIconDef) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!selected.includes(icon.app)) selected = [icon.app];
+    const picked = icons.filter((item) => selected.includes(item.app));
+    const rows = picked.length > 0 ? picked : [icon];
+    const openLabel = rows.length > 1 ? `Open ${rows.length} items` : "Open";
+    const items: ContextMenuItem[] = [
+      { id: "icon-open", label: openLabel, onSelect: () => { for (const row of rows) openIcon(row); } },
+    ];
+    if (rows.length === 1 && icon.multi) {
+      items.push({
+        id: "icon-new",
+        label: chrome === "windows" ? "New window" : "New Window",
+        onSelect: () => onOpenApp(icon.app, icon.title, icon.payload, true),
+      });
+    }
+    items.push({ type: "sep" });
+    items.push({
+      id: "icon-clean",
+      label: chrome === "windows" ? "Align to grid" : "Clean Up",
+      onSelect: () => cleanUp(rows.map((row) => row.app)),
+    });
+    onContextMenu?.(event, items);
+  }
+
+  onMount(() => {
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest(".os-desktop-stage")) return;
+      if (target.closest(".desktop-icon-tile, .win-frame, .app-dock, .macos-menubar, .win-taskbar, .desktop-widget-layer, .desktop-top-widgets, .ctx-menu, input, textarea, select, button, a")) return;
+      const sx = event.clientX;
+      const sy = event.clientY;
+      const additive = event.shiftKey;
+      const base = additive ? selected.slice() : [];
+      let moved = false;
+      const onMove = (ev: PointerEvent) => {
+        const rect = dragRect(sx, sy, ev.clientX, ev.clientY);
+        if (rect.w + rect.h < 6) return;
+        moved = true;
+        band = rect;
+        const hits = iconsInside(rect);
+        selected = additive ? [...new Set([...base, ...hits])] : hits;
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        band = null;
+        if (!moved) selected = [];
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  });
 
   /** Shift plus the arrow keys nudges the selected icon. Alt is not used because
    *  Alt plus Left is the browser Back shortcut. */
@@ -166,7 +271,7 @@
     const stepY = event.key === "ArrowUp" ? -ICON_CELL_H : event.key === "ArrowDown" ? ICON_CELL_H : 0;
     if (stepX === 0 && stepY === 0) return;
     event.preventDefault();
-    selectedApp = icon.app;
+    selected = [icon.app];
     const origin = pointFor(icon.app, index);
     const box = gridEl?.getBoundingClientRect();
     const next = clampIconPoint(
@@ -191,7 +296,7 @@
   data-icon-count={icons.length}
 >
   <p id="desktop-icons-reorder-hint" class="sr-only">
-    Click selects an icon. Double-click opens it. Drag places it. Shift plus an arrow key nudges the focused icon.
+    Click selects an icon. Shift click adds to the selection. Drag on empty wallpaper draws a selection box. Double-click opens. Drag places the selection. Shift plus an arrow key nudges the focused icon.
     {storageBlocked ? "The place is saved for this session only." : "The place is saved on this device."}
   </p>
   <p class="sr-only" role="status" aria-live="polite">{status}</p>
@@ -201,7 +306,7 @@
     role="list"
     data-dragging-app={draggingApp ?? undefined}
     style:min-height={`${layerH}px`}
-    onclick={(event) => { if (event.target === gridEl) selectedApp = null; }}
+    onclick={(event) => { if (event.target === gridEl) selected = []; }}
   >
     {#each icons as icon, index (icon.app)}
       {@const visual = resolveAppIcon(icon.app, chrome)}
@@ -212,17 +317,17 @@
           type="button"
           class="desktop-icon-tile"
           class:is-dragging={draggingApp === icon.app}
-          class:is-selected={selectedApp === icon.app}
+          class:is-selected={selected.includes(icon.app)}
           data-app={icon.app}
           data-dragging={draggingApp === icon.app ? "true" : undefined}
-          aria-pressed={selectedApp === icon.app}
+          aria-pressed={selected.includes(icon.app)}
           aria-label={icon.title}
           onpointerdown={(event) => startPlace(event, icon, index)}
+          oncontextmenu={(event) => openIconMenu(event, icon)}
           onkeydown={(event) => {
             if (event.key === "Enter") { event.preventDefault(); openIcon(icon); return; }
             handleTileKeydown(event, icon, index);
           }}
-          onclick={() => { selectedApp = icon.app; }}
           ondblclick={() => openIcon(icon)}
         >
           <span
@@ -253,6 +358,9 @@
       </li>
     {/each}
   </ul>
+  {#if band}
+    <div class="desktop-marquee" style:left={`${band.x}px`} style:top={`${band.y}px`} style:width={`${band.w}px`} style:height={`${band.h}px`}></div>
+  {/if}
 </div>
 
 <style>
@@ -317,6 +425,15 @@
     opacity: 0.72;
     cursor: grabbing;
     z-index: 2;
+  }
+
+  .desktop-marquee {
+    position: fixed;
+    z-index: 40;
+    pointer-events: none;
+    border: 1px solid color-mix(in srgb, var(--accent) 80%, white);
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    border-radius: 2px;
   }
 
   .desktop-icon-tile.is-selected {

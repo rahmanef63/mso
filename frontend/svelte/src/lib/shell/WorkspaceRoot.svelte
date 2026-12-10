@@ -447,35 +447,59 @@
   function openDesktopContextMenu(event: MouseEvent) {
     if (!activeSession?.authenticated) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("input, textarea, select, [data-win-id], .app-dock, .macos-menubar, .ctx-menu")) return;
+    if (target?.closest("input, textarea, select, button, a, [data-win-id], .app-dock, .macos-menubar, .win-taskbar, .ctx-menu, .desktop-icon-tile")) return;
     event.preventDefault();
+    const windows = resolvedChrome === "windows";
     const items: ContextMenuItem[] = [
       { id: "open-alfa", label: "Open Alfa Assistant", onSelect: () => openApp("assistant", "Alfa Assistant") },
-      { id: "open-files", label: "New Files Window", onSelect: () => openApp("files", "Files", "~", true) },
+      { id: "open-files", label: windows ? "New Files window" : "New Files Window", onSelect: () => openApp("files", "Files", "~", true) },
       ...(activeSession.role === "owner" ? [{ id: "open-term", label: "Open Terminal", onSelect: () => openApp("terminal", "Terminal") }] : []),
-      { id: "open-settings", label: "System Settings...", onSelect: () => openApp("settings", "Settings") },
+      { id: "open-settings", label: windows ? "Settings" : "System Settings...", onSelect: () => openApp("settings", "Settings") },
       { type: "sep" },
-      { id: "wp-cycle", label: `Change Wallpaper (${wallpaper})`, onSelect: cycleWallpaper },
+      { id: "wp-cycle", label: windows ? "Next wallpaper" : "Change Wallpaper", onSelect: cycleWallpaper },
+      { type: "sep" },
+      { id: "theme-dark", label: windows ? "Dark" : "Dark Appearance", checked: themeMode === "dark", onSelect: () => applyTheme("dark") },
+      { id: "theme-light", label: windows ? "Light" : "Light Appearance", checked: themeMode === "light", onSelect: () => applyTheme("light") },
+      { id: "theme-system", label: windows ? "System" : "System Appearance", checked: themeMode === "system", onSelect: () => applyTheme("system") },
+      { type: "sep" },
+      { id: "cascade", label: windows ? "Cascade windows" : "Cascade Windows", disabled: openWindows.length === 0, onSelect: () => winStore.cascadeWindows(desktopBounds) },
+      { id: "tile", label: windows ? "Snap windows" : "Tile Windows", disabled: openWindows.length === 0, onSelect: () => winStore.tileWindows(desktopBounds) },
+      { id: "min-all", label: windows ? "Minimize all" : "Minimize All", disabled: openWindows.length === 0, onSelect: () => winStore.minimizeAll() },
+      { type: "sep" },
+      { id: "lock", label: windows ? "Lock" : "Lock Screen", shortcut: "Ctrl+L", onSelect: () => { locked = true; } },
+    ];
+    ctxStore.open(event.clientX, event.clientY, items);
+  }
+
+  function openShellMenu(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const items: ContextMenuItem[] = [
+      { id: "shell-auto", label: `Auto (${resolvedChrome})`, checked: chromeChoice === "auto", onSelect: () => setChrome("auto") },
       ...CHROME_PROFILES.map((p): ContextMenuItem => ({
         id: `shell-${p.id}`,
-        label: `Switch Shell: ${p.label}`,
-        checked: resolvedChrome === p.id,
+        label: p.label,
+        checked: chromeChoice === p.id,
         onSelect: () => setChrome(p.id),
       })),
-      { type: "sep" },
-      { id: "theme-dark", label: "Dark Appearance", checked: themeMode === "dark", onSelect: () => applyTheme("dark") },
-      { id: "theme-light", label: "Light Appearance", checked: themeMode === "light", onSelect: () => applyTheme("light") },
-      { id: "theme-system", label: "System Appearance", checked: themeMode === "system", onSelect: () => applyTheme("system") },
-      { type: "sep" },
-      { id: "cascade", label: "Cascade Windows", disabled: openWindows.length === 0, onSelect: () => winStore.cascadeWindows(desktopBounds) },
-      { id: "tile", label: "Tile Windows", disabled: openWindows.length === 0, onSelect: () => winStore.tileWindows(desktopBounds) },
-      { id: "min-all", label: "Minimize All", disabled: openWindows.length === 0, onSelect: () => winStore.minimizeAll() },
-      { type: "sep" },
-      { id: "refresh", label: "Refresh System Monitor", onSelect: () => monitorRef?.refresh() },
-      { id: "lock", label: "Lock Screen", shortcut: "Ctrl+L", onSelect: () => { locked = true; } },
     ];
-    ctxStore.open(event.clientX, event.clientY, items, "Desktop");
+    ctxStore.open(event.clientX, event.clientY, items);
   }
+
+  function openIconContextMenu(event: MouseEvent, items: ContextMenuItem[]) {
+    event.preventDefault();
+    ctxStore.open(event.clientX, event.clientY, items);
+  }
+
+  $effect(() => {
+    const onHostMenu = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; y: number; items: ContextMenuItem[] }>).detail;
+      if (!detail?.items?.length) return;
+      ctxStore.open(detail.x, detail.y, detail.items);
+    };
+    window.addEventListener("mso-context-menu", onHostMenu);
+    return () => window.removeEventListener("mso-context-menu", onHostMenu);
+  });
 
   function openWindowContextMenu(event: MouseEvent, win: WindowState) {
     event.preventDefault();
@@ -880,6 +904,7 @@
         onControlCenter={() => { controlOpen = true; }}
         onShortcuts={() => { shortcutsOpen = true; }}
         onChromeChange={setChrome}
+        onShellMenu={openShellMenu}
         onThemeChange={applyTheme}
         onCycleWallpaper={cycleWallpaper}
         onLock={() => { locked = true; }}
@@ -910,7 +935,7 @@
           {@render monitorSnippet()}
         </div>
         {#if activeSession?.authenticated}
-          <DesktopIcons role={activeSession.role} chrome={resolvedChrome} onOpenApp={openApp} />
+          <DesktopIcons role={activeSession.role} chrome={resolvedChrome} onOpenApp={openApp} onContextMenu={openIconContextMenu} />
           <!-- The editable desktop widget stack lives on the wallpaper layer, behind
                windows. It is not part of widgetsSnippet because that one is the shell
                slot for iOS/Android/Dashboard, which pass it down themselves. -->
@@ -966,6 +991,7 @@
         onControlCenter={() => { controlOpen = true; }}
         onShortcuts={() => { shortcutsOpen = true; }}
         onChromeChange={setChrome}
+        onShellMenu={openShellMenu}
         onRestoreWindow={(id) => winStore.restoreWindow(id)}
         onMinimizeAll={() => winStore.minimizeAll()}
         onSignOut={() => void handleSignOut()}
@@ -1013,7 +1039,7 @@
   {@const WindowsRunDialog = chromeView.loaded.windowsRunDialog}
   <WindowsRunDialog open={runDialogOpen} {dockApps} onOpenApp={openApp} onClose={() => { runDialogOpen = false; }} />
 {/if}
-<ContextMenu state={ctxState} onClose={() => ctxStore.close()} />
+<ContextMenu state={ctxState} chrome={resolvedChrome} onClose={() => ctxStore.close()} />
 <LazyModals
   {paletteOpen} {controlOpen} {forceQuitOpen} {shortcutsOpen} {locked}
   {commands} shortcuts={SHORTCUTS} theme={themeMode} {chromeChoice} {resolvedChrome}

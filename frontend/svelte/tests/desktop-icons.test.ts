@@ -10,6 +10,8 @@ import {
 } from "../src/lib/shell/desktop-icons-data.ts";
 import {
   clampIconPoint,
+  dragRect,
+  rectsOverlap,
   defaultIconPositions,
   DESKTOP_ICON_POS_KEY,
   gridPoint,
@@ -112,6 +114,13 @@ test("desktop icons start in columns and a saved spot survives junk", () => {
   const next = normalizeIconPositions({ files: { x: 40.2, y: 12 }, terminal: { x: "no" }, gone: { x: 9, y: 9 } }, apps);
   assert.deepEqual(next.files, { x: 40, y: 12 });
   assert.deepEqual(next.terminal, gridPoint(1));
+});
+
+test("a selection box uses either drag corner and hits an icon inside it", () => {
+  const box = dragRect(80, 40, 10, 120);
+  assert.deepEqual(box, { x: 10, y: 40, w: 70, h: 80 });
+  assert.equal(rectsOverlap(box, { x: 20, y: 50, w: 40, h: 40 }), true);
+  assert.equal(rectsOverlap(box, { x: 200, y: 50, w: 40, h: 40 }), false);
 });
 
 test("a dragged icon stays inside the desktop", () => {

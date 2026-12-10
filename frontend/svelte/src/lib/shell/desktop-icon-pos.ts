@@ -97,6 +97,22 @@ export function readDesktopIconPositions(apps: readonly string[], storage?: Stor
   }
 }
 
+export type ScreenRect = { x: number; y: number; w: number; h: number };
+
+/** Pointer drag box. Either corner may be the start. */
+export function dragRect(x0: number, y0: number, x1: number, y1: number): ScreenRect {
+  return {
+    x: Math.min(x0, x1),
+    y: Math.min(y0, y1),
+    w: Math.abs(x1 - x0),
+    h: Math.abs(y1 - y0),
+  };
+}
+
+export function rectsOverlap(a: ScreenRect, b: ScreenRect): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
 export function writeDesktopIconPositions(
   points: Record<string, IconPoint>,
   storage?: StorageLike | null,

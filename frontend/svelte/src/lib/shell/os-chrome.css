@@ -756,6 +756,15 @@
 .desktop-widget-layer::-webkit-scrollbar { display: none; }
 .desktop-widget-layer > * { pointer-events: auto; }
 
+.desktop-marquee {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, white);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 2px;
+}
+
 /* Windows desktop: icons start top-left and the monitor card is left-aligned, so the
    widget column only needs the same right band macOS reserves, not a relocated stack.
    The band is claimed while a card renders and released when the stack is off. */

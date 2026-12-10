@@ -21,6 +21,7 @@
     type ShellPrefs,
   } from "./shell-prefs-store.ts";
   import { isWallpaperId, WALLPAPERS, type WallpaperId } from "./wallpaper-store.ts";
+  import type { ContextMenuItem } from "./context-menu-store.ts";
 
   let {
     role = null,
@@ -96,6 +97,44 @@
       const patch = buildShellTweaksPatch(next, tweaks);
       void savePatch(patch);
     }
+  }
+
+  function openFromSelect(select: HTMLSelectElement, apply: (event: Event) => void) {
+    if (select.disabled) return;
+    const box = select.getBoundingClientRect();
+    const items: ContextMenuItem[] = Array.from(select.options).map((option) => ({
+      id: `${select.id}-${option.value}`,
+      label: option.text,
+      checked: option.value === select.value,
+      disabled: option.disabled,
+      onSelect: () => {
+        select.value = option.value;
+        apply({ currentTarget: select } as Event);
+      },
+    }));
+    window.dispatchEvent(new CustomEvent("mso-context-menu", {
+      detail: { x: box.left, y: box.bottom + 4, items },
+    }));
+  }
+
+  function onGridChoice(event: MouseEvent) {
+    const hit = (event.target as HTMLElement | null)?.closest?.(".os-choice-hit");
+    if (!hit) return;
+    const select = hit.parentElement?.querySelector("select");
+    if (!(select instanceof HTMLSelectElement)) return;
+    const apply = {
+      "ss-desktop-shell": handleDesktopSelect,
+      "ss-mobile-shell": handleMobileSelect,
+      "ss-chrome": handleOverrideSelect,
+      "ss-ios-style": handleIosStyleSelect,
+      "ss-theme": handleThemeSelect,
+      "ss-wallpaper": handleWallpaperSelect,
+      "ss-dock-position": handleDockPositionSelect,
+      "ss-dock-visibility": handleDockVisibilitySelect,
+    }[select.id];
+    if (!apply) return;
+    event.preventDefault();
+    openFromSelect(select, apply);
   }
 
   function handleDesktopSelect(event: Event) {
@@ -222,7 +261,7 @@
       {#if view.notice}<p class="feedback ok">{view.notice}</p>{/if}
       {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
 
-      <div class="ss-grid">
+      <div class="ss-grid" onclick={onGridChoice}>
         <div class="field">
           <label for="ss-desktop-shell">Desktop shell (over 640px)</label>
           <select id="ss-desktop-shell" value={selectedDesktop} disabled={view.saving} onchange={handleDesktopSelect}>
@@ -230,6 +269,7 @@
             <option value="windows">Windows</option>
             <option value="dashboard">Dashboard</option>
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-mobile-shell">Mobile shell (up to 640px)</label>
@@ -237,6 +277,7 @@
             <option value="ios">iOS</option>
             <option value="android">Android</option>
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-chrome">Active shell override</label>
@@ -246,6 +287,7 @@
               <option value={profile.id}>Pin {profile.label}</option>
             {/each}
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-ios-style">iOS presentation</label>
@@ -253,6 +295,7 @@
             <option value="classic">iOS Classic</option>
             <option value="modern">iOS Modern (glass controls)</option>
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-theme">Theme</label>
@@ -261,6 +304,7 @@
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-wallpaper">Wallpaper</label>
@@ -269,6 +313,7 @@
               <option value={wp.id}>{wp.label}</option>
             {/each}
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-dock-position">Dock position</label>
@@ -277,6 +322,7 @@
             <option value="left">Left edge</option>
             <option value="right">Right edge</option>
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-dock-visibility">Dock visibility</label>
@@ -285,6 +331,7 @@
             <option value="auto">Auto-hide</option>
             <option value="smart">Smart-hide (hide on window overlap)</option>
           </select>
+          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
         </div>
       </div>
 
@@ -336,7 +383,35 @@
 <style>
   .ss-grid { margin-top: 1rem; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
   .ss-grid > * { min-width: 0; }
-  .ss-grid select { width: 100%; }
+  .ss-grid .field { position: relative; }
+  .ss-grid select { width: 100%; pointer-events: none; }
+  .ss-toggle input[type="checkbox"] {
+    appearance: none;
+    width: 2.4rem;
+    height: 1.4rem;
+    border-radius: 999px;
+    background: var(--fill2);
+    border: 0;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .ss-toggle input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .ss-toggle input[type="checkbox"]:checked {
+    background: var(--accent);
+  }
+  .ss-toggle input[type="checkbox"]:checked::after {
+    left: calc(100% - 1.2rem);
+  }
   .ss-scale { margin-top: 1rem; display: grid; gap: 0.5rem; }
   .ss-scale-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ss-scale-head label { font-size: 0.875rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
