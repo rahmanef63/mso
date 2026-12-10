@@ -1,9 +1,5 @@
 type AuditApiModule = typeof import("@/lib/host/audit-api");
 import { beforeEach, describe, expect, it, vi } from "vitest";
-// The catalog reaches lib/camoufox + lib/managed-apps, which are `server-only`.
-// Next aliases that specifier internally; vitest does not, so stub it — same
-// pattern as lib/managed-apps/manager.test.ts.
-vi.mock("server-only", () => ({}));
 const localSessionMock = vi.hoisted(() => ({ handoffOwnerLocalSession: vi.fn() }));
 vi.mock("@/lib/a2a/local-session", () => localSessionMock);
 

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/agent/server", () => ({ verifyAuth: vi.fn() }));
 vi.mock("@/lib/demo", () => ({ IS_DEMO: false }));
 vi.mock("@/lib/managed-apps/appdeck-preflight", () => ({ runAppDeckPreflight: vi.fn() }));

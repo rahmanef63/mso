@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { WorkflowOrchestrationSnapshot } from "@/lib/contracts/orchestration";
 import type { CapabilityTool } from "@/lib/capabilities/tool";
 import type { Scope } from "@/lib/capabilities/scope";
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/host/audit-api", async original => {
   const actual = await original() as typeof import("@/lib/host/audit-api");
   return { ...actual, audit: vi.fn(async () => {}) };

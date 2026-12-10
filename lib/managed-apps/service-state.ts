@@ -1,4 +1,3 @@
-import "server-only";
 import { runDocker } from "./docker";
 import { orcaRunState, type ManagedInstallation } from "./orca-installation";
 import { runProgram } from "./runner";

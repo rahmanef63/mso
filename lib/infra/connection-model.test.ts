@@ -2,7 +2,6 @@ import {beforeEach,afterEach,describe,it,expect,vi} from "vitest";
 import {promises as fs} from "node:fs";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only",()=>({}));
 let root:string,file:string;
 beforeEach(async()=>{root=await fs.mkdtemp(path.join(os.tmpdir(),"mso-model-test-"));file=path.join(root,"infra.json");process.env.OS_INFRA_STORE=file;vi.resetModules();});
 afterEach(async()=>{vi.unstubAllGlobals();delete process.env.OS_INFRA_STORE;await fs.rm(root,{recursive:true,force:true});vi.resetModules();});

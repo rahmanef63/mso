@@ -3,7 +3,6 @@ import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {promises as fs} from "node:fs";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only",()=>({}));
 let root:string;
 beforeEach(async()=>{root=await fs.mkdtemp(path.join(os.tmpdir(),"mso-contract-model-"));process.env.OS_INFRA_STORE=path.join(root,"infra.json");vi.resetModules();});
 afterEach(async()=>{delete process.env.OS_INFRA_STORE;await fs.rm(root,{recursive:true,force:true});vi.resetModules();});

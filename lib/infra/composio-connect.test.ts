@@ -3,7 +3,6 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-vi.mock("server-only", () => ({}));
 type Call = { url: string; httpMethod: string; method: string; headers: Headers; params: Record<string, unknown> };
 const state = vi.hoisted(() => ({ calls: [] as Call[], toolResult: null as unknown, toolError: "" }));
 const reply = (id: unknown, payload: Record<string, unknown>, type = "application/json") =>

@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
 }));
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/require-session", () => ({
   getSessionContext: mocks.getSessionContext,
 }));

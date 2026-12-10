@@ -5,7 +5,6 @@ import path from "node:path";
 import type {DemoCredentialSummary} from "./demo-credentials";
 // `integrationManage` returns the union of every action's result; these tests know which one they called.
 type DemoList={demoUsers:DemoCredentialSummary[]};
-vi.mock("server-only",()=>({}));
 // Live authorization is exercised for real in the route; here we assert this layer refuses when it says no.
 const liveAuth=vi.hoisted(()=>({allowed:true}));
 vi.mock("@/lib/auth/live-authorization",()=>({liveSessionAuthorized:async()=>liveAuth.allowed}));

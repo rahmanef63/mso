@@ -1,4 +1,3 @@
-import "server-only";
 import { runProgram } from "@/lib/managed-apps/runner";
 
 // The Camoufox display is a systemd USER unit (`~/.config/systemd/user/`), which is

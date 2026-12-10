@@ -1,4 +1,3 @@
-import "server-only";
 import { HostError } from "@/lib/host/host-error";
 import { parseLogLines, parseScreen, type DesktopLifecycleAction } from "@/lib/desktop/contracts";
 import {

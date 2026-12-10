@@ -4,7 +4,6 @@ import {promises as fs} from "node:fs";
 import path from "node:path";
 import os from "node:os";
 const auth=vi.hoisted(()=>({role:"owner" as string|null}));
-vi.mock("server-only",()=>({}));
 vi.mock("@/lib/auth/require-session",()=>({getSessionContext:async()=>auth.role?{role:auth.role,session:{device_id:"synthetic-test-owner"}}:null}));
 vi.mock("@/lib/host/audit-api",()=>({audit:vi.fn()}));
 let root:string;

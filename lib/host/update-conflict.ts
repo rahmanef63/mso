@@ -7,8 +7,8 @@
 // or HEAD, and its only side effect is throwaway tree/blob objects in .git/objects
 // that `git gc` collects. Never `git merge`, checkout, stash or reset here.
 //
-// Deliberately free of `server-only` and `@/` imports (same reason as
-// update-decision.ts): the nightly timer decides on the same facts outside Next.
+// Deliberately free of `@/` imports (same reason as update-decision.ts): the
+// nightly timer decides on the same facts.
 import { redactText } from "../security/redact-text";
 
 export type UpdateConflictReport = {

@@ -1,4 +1,3 @@
-import "server-only";
 import { readLinuxProcessSnapshot, type OrcaProcessReader } from "./orca-process-identity";
 import {
   readLinuxListeners,

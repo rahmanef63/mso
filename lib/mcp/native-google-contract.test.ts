@@ -2,7 +2,6 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only", () => ({}));
 let root: string;
 const access = "SYNTHETIC_GOOGLE_ACCESS_NOT_REAL";
 const secret = "SYNTHETIC_GOOGLE_CLIENT_SECRET";

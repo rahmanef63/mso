@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 
 const auth = vi.hoisted(() => ({ context: null as null | { session: Record<string, unknown>; role: string } }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionContext: async () => auth.context }));

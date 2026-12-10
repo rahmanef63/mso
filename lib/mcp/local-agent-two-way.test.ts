@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-vi.mock("server-only", () => ({}));
 
 const root = mkdtempSync(path.join(os.tmpdir(), "mso-mcp-local-two-way-"));
 process.env.OS_AGENT_SESSIONS_DIR = path.join(root, "sessions");

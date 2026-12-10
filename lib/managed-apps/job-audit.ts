@@ -1,4 +1,3 @@
-import "server-only";
 import { audit } from "@/lib/host/audit-api";
 import type { ManagedAppJob, ManagedAppJobSummary } from "./types";
 

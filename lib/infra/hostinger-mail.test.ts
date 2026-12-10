@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 const readInfraProvider = vi.fn();
 const request = vi.fn();
 vi.mock("./store", () => ({ readInfraProvider }));

@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.stubEnv("OS_PUBLIC_ORIGIN", "https://mso.example.test");
 vi.stubEnv("OS_MCP_UI_ORIGIN", "");
 vi.stubEnv("MSO_SURFACE_APPS_JSON", "");

@@ -75,8 +75,8 @@ existing Node backend and forwards almost everything to it.
 | Fact | Evidence |
 |---|---|
 | `ROUTE_POLICIES` in `rust-shell/crates/mso-shell-core/src/proxy.rs` has **97** entries, forwarded over `std::net::TcpStream` to `api_origin` | `node scripts/check-proxy-parity.mjs` reports `rust policy paths 97`, `shared with matching set 91`, `rust-only protocol paths 6` |
-| `app/api/v1/**` alone is 89 routes; `app/**/route.ts` totals 128 | `find app/api/v1 -name route.ts \| wc -l`, `find app -name route.ts \| wc -l` |
-| Only `sys_metrics` (`/api/v1/sys/stats`, `/api/v1/sys/processes`) and `fs_jail` (`/api/v1/fs/*`) run natively, and only when started with `--native-metrics` / `--native-fs-root` | `rust-shell/crates/mso-shell-core/src/server.rs` native branches; the cutover drill asserts `0` upstream calls for those paths (`assert.equal(upstreamCalls.length, 0, ...)` in `scripts/cutover-drill.mjs`) |
+| Route-file counts and which paths Rust answers itself | [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). That file is the only place those counts are written. |
+| Native handlers are opt-in `--native-metrics` and `--native-fs-root` | `rust-shell/crates/mso-shell-core/src/server.rs` `try_handle_native_api`; the cutover drill asserts `0` upstream calls for the paths it covers (`scripts/cutover-drill.mjs`) |
 | Everything else proxies. A request to the Rust host for `/api/health` returns the Node payload | `curl http://127.0.0.1:4201/api/health` -> `{"status":"ok","service":"mso","buildSha":"340d2821",...}` |
 
 **Consequence for memory.** A hybrid deployment's RSS is the Node backend **plus** ~2.5-3.5 MiB for

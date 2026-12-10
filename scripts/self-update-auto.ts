@@ -9,8 +9,6 @@
  *
  *   bun scripts/self-update-auto.ts                 # decide, record "skipped" on refusal
  *   bun scripts/self-update-auto.ts --record ok|failed [detail]
- *
- * It runs OUTSIDE Next: none of the imported modules carry `server-only`.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";

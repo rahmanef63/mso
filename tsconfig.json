@@ -27,9 +27,6 @@
       "next/headers": [
         "./lib/http/next-headers-shim.ts"
       ],
-      "server-only": [
-        "./lib/http/server-only-shim.ts"
-      ],
       "next/dist/shared/lib/router/utils/relativize-url": [
         "./lib/http/next-server-shim.ts"
       ],

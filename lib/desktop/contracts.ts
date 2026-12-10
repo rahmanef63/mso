@@ -1,7 +1,6 @@
 // Input contracts for the bot desktop observer. Pure functions, no host access, so
 // the rules that keep a client string out of an argv are readable in one place and
 // testable without Docker. lib/desktop/observer.ts is the only caller.
-import "server-only";
 import { HostError } from "@/lib/host/host-error";
 
 /** The label grokbot writes on every box it creates; the whole inventory contract. */

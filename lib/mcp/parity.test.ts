@@ -1,6 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { MCP_ONLY } from "./mcp-only-reasons";
-vi.mock("server-only", () => ({}));
 
 const { TOOLS } = await import("./tools");
 

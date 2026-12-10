@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { describe, expect, it } from "vitest";
 const { aggregateTaskQuality, externalAgentContract, runTaskQualityFixture } = await import("./bench-task-quality.mjs");
 
 describe("task quality benchmark", () => {

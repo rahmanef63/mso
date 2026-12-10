@@ -1,6 +1,5 @@
-import { describe, expect, it, afterAll, vi } from "vitest";
+import { describe, expect, it, afterAll } from "vitest";
 
-vi.mock("server-only", () => ({}));
 
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";

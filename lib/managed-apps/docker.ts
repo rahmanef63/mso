@@ -1,4 +1,3 @@
-import "server-only";
 import { commandExists, runProgram, type ProgramResult } from "./runner";
 
 type DockerRunner = { command: string; prefix: readonly string[] };

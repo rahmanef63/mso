@@ -1,10 +1,8 @@
 import type { ManagedAppId } from "./types";
 
-// Deliberately NOT `server-only`: this table is the install route's allowlist AND
-// the install panel's dropdown, and the two must not drift — a provider the UI
-// offers but the server refuses is a dead-end the operator only finds after
-// typing a key in. install.ts (server) and install-panel.tsx (client) both read
-// from here.
+// This table is the install route's allowlist. install.ts reads it. A provider
+// the UI offers but the server refuses is a dead-end the operator only finds
+// after typing a key in.
 //
 // `envVar` is the name each CLI reads the key from on its own, verified against
 // the shipped code rather than the docs: `grep` over `openclaw`'s dist for the

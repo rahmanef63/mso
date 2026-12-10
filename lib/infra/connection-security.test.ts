@@ -2,7 +2,6 @@ import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {promises as fs} from "node:fs";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only",()=>({}));
 let root:string;
 const A="synthetic_secret_alice_project_key",B="synthetic_secret_bob_project_key";
 beforeEach(async()=>{root=await fs.mkdtemp(path.join(os.tmpdir(),"mso-identity-security-"));process.env.OS_INFRA_STORE=path.join(root,"infra.json");vi.resetModules();});

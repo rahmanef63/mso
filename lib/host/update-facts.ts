@@ -1,8 +1,7 @@
-// Raw comparison between the checkout and the resolved update target. No
-// `server-only`, no Next alias: lib/host/self-update.ts (inside Next) and
-// scripts/self-update-auto.ts (the nightly timer, outside Next) collect the SAME
-// facts through this module, so an unattended run cannot decide on different
-// numbers than the panel it is configured from.
+// Raw comparison between the checkout and the resolved update target. No `@/`
+// alias: lib/host/self-update.ts and scripts/self-update-auto.ts (the nightly
+// timer) collect the SAME facts through this module, so an unattended run cannot
+// decide on different numbers than the panel it is configured from.
 import type { UpdateCommit } from "./update-decision";
 import { parseCommits } from "./update-decision";
 import { resolveUpdateTarget, stableRelationAhead, type TargetGitRunner } from "./self-update-channel";

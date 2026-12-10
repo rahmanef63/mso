@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { describe, expect, it } from "vitest";
 const { parseSkillContract, compactSkillContract } = await import("./skill-contract");
 const { validateSkillArtifact, skillArtifactValidatorIds } = await import("./skill-artifact-validators");
 

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 vi.mock("./domain-lifecycle", () => ({ provisionDomainAfterStart: vi.fn(), readManagedDomainView: vi.fn() }));
 vi.mock("./runner", () => ({ commandExists: vi.fn(async () => false), resolveCommand: vi.fn(async () => null), runProgram: vi.fn(async () => ({ code: 0, stdout: "LoadState=not-found", stderr: "" })) }));
 vi.mock("./docker", () => ({ dockerUsable: vi.fn(async () => true), requireDocker: vi.fn(), runDocker: vi.fn(async args => ({ code: 0, stdout: args[0] === "ps" ? "9router" : "true", stderr: "" })) }));

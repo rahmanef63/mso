@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import vm from "node:vm";
 import { NextRequest } from "next/server";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/managed-apps/orca-readiness", () => ({
   getOrcaReadiness: vi.fn(async () => ({
     available: true,

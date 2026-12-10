@@ -250,5 +250,4 @@ export function isServiceWorkerRequest(segments: string[], secFetchDest?: string
 }
 
 // The policy itself lives in proxy-csp.ts: building it needs node:crypto (it pins
-// the injected shim by hash). Both modules are server-only — nothing under
-// frontend/ imports either one.
+// the injected shim by hash). Nothing under frontend/ imports either module.

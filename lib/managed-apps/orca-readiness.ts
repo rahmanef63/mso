@@ -7,7 +7,6 @@
  * denies. No fallback to a static asset check, a bare live PID, or a personal
  * `~/.orca` profile.
  */
-import "server-only";
 import { managedAppOrigin } from "./origin";
 import { readOrcaPrivateFile, resolveOrcaManagedRoot } from "./orca-private-fs";
 import {

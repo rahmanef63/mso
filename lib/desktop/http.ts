@@ -1,4 +1,3 @@
-import "server-only";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionActor } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";

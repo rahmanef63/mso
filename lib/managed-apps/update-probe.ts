@@ -1,4 +1,3 @@
-import "server-only";
 import { redact } from "./redact";
 import { runProgram, type ProgramResult } from "./runner";
 import { MANAGED_APP_UPDATE_CHANNELS } from "./update-types";

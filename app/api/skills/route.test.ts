@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   searchSkillMemory: vi.fn(async () => ({ hits: [] }) as unknown),
 }));
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/demo", () => ({ IS_DEMO: false }));
 vi.mock("@/lib/auth/require-session", () => ({ requireSession: mocks.requireSession }));
 vi.mock("@/lib/skills/catalog", () => ({

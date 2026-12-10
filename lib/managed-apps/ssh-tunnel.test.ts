@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./runner", () => ({ commandExists: vi.fn(async () => true) }));
 
 import { buildSshTunnelArgv, deleteSshTunnel, listSshTunnels, saveSshTunnel } from "./ssh-tunnel";

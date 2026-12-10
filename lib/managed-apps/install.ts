@@ -1,4 +1,3 @@
-import "server-only";
 import path from "node:path";
 import { getManagedAppDefinition } from "./catalog";
 import { dockerUsable } from "./docker";

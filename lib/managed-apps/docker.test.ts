@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./runner", () => ({
   commandExists: vi.fn(),
   runProgram: vi.fn(),

@@ -3,7 +3,6 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-vi.mock("server-only", () => ({}));
 const activityDir = await fs.mkdtemp(path.join(os.homedir(), ".mso-ui-observability-"));
 const activityLog = path.join(activityDir, "activity.jsonl");
 vi.stubEnv("OS_MCP_ACTIVITY_LOG", activityLog);

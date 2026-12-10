@@ -2,7 +2,6 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 vi.mock("./domain-lifecycle", () => ({ appendDomainProvisioning: vi.fn(async () => undefined) }));
 const { appendDomainProvisioning } = await import("./domain-lifecycle");
 const { startManagedAppJob, readManagedAppJob } = await import("./jobs");

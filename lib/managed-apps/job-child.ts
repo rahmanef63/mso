@@ -1,4 +1,3 @@
-import "server-only";
 import { spawn, type ChildProcess, type StdioOptions } from "node:child_process";
 import { childEnv } from "@/lib/host/child-env";
 import type { ManagedAppJobStatus, StartManagedAppJobOptions } from "./types";

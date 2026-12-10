@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./manager", () => ({ listManagedApps: vi.fn() }));
 vi.mock("./docker", () => ({ dockerUsable: vi.fn(), runDocker: vi.fn() }));
 

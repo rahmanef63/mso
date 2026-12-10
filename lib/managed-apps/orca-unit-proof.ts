@@ -1,4 +1,3 @@
-import "server-only";
 import path from "node:path";
 import { renderUnitText, systemdQuote } from "../../scripts/orca/unit-render.mjs";
 import { ORCA_UNIT_MARKER, readTrustedConfig } from "./orca-unit-files";

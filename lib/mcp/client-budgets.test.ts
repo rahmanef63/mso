@@ -1,5 +1,4 @@
-import { expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { expect, it } from "vitest";
 const { TOOLS } = await import("./tools");
 const { toolDescriptor } = await import("./tool-contract");
 it("checks published metadata limits separately from MSO's byte policy without inventing token limits", () => {
