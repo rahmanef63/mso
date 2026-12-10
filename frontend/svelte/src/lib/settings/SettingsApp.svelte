@@ -29,6 +29,7 @@
   import SystemSection from "./SystemSection.svelte";
   import AboutSection from "./AboutSection.svelte";
   import ThemePresetGallery from "./ThemePresetGallery.svelte";
+  import WindowsSettings from "./WindowsSettings.svelte";
   import AppleSegmented from "../shell/AppleSegmented.svelte";
   import AppleAccentPicker from "../shell/AppleAccentPicker.svelte";
   import AppleSwitch from "../shell/AppleSwitch.svelte";
@@ -649,12 +650,34 @@
         </div>
       {/if}
     </div>
-  {:else if navMode === "macos-sidebar" || navMode === "windows-rail"}
-    <!-- Desktop split view: macOS translucent sidebar vs Windows Fluent NavigationView rail -->
+  {:else if navMode === "windows-rail"}
+    <WindowsSettings
+      {role}
+      {deviceLabel}
+      {themeMode}
+      {themeModeLabel}
+      updateChannel={updateChannelLabel}
+      {activeWallpaper}
+      {reducedMotion}
+      {reduceGlass}
+      {highContrast}
+      saving={view.kind === "ready" && view.saving}
+      onTheme={handleThemeChange}
+      onWallpaper={(id) => {
+        onWallpaperChange?.(id);
+        void savePatch({ wallpaper: id });
+      }}
+      onA11y={handleA11yToggle}
+      onSelectSection={selectSection}
+    >
+      {#snippet detail(section)}
+        {@render sectionContent(section)}
+      {/snippet}
+    </WindowsSettings>
+  {:else if navMode === "macos-sidebar"}
+    <!-- Desktop split view: macOS System Settings sidebar -->
     <div
-      class="split-settings"
-      class:is-windows={navMode === "windows-rail"}
-      class:is-macos={navMode === "macos-sidebar"}
+      class="split-settings is-macos"
       class:nav-open={sidebarOpen}
     >
       <aside class="settings-sidebar" class:open={sidebarOpen} aria-label="Settings navigation">
@@ -668,7 +691,7 @@
         </button>
         <div class="sidebar-search">
           <label class="sr-only" for="desktop-settings-search">Search settings</label>
-          <input id="desktop-settings-search" type="search" bind:value={query} placeholder={navMode === "windows-rail" ? "Find a setting" : "Search"} />
+          <input id="desktop-settings-search" type="search" bind:value={query} placeholder="Search" />
         </div>
         <nav class="sidebar-nav" id="settings-narrow-list" aria-label="Settings sections">
           {#each filteredSections as sec (sec.id)}
@@ -681,9 +704,6 @@
               data-settings-section={sec.id}
               onclick={() => selectSection(sec.id)}
             >
-              {#if navMode === "windows-rail"}
-                <span class="win-nav-indicator" aria-hidden="true"></span>
-              {/if}
               <span class="sidebar-glyph" style:--glyph-tint={sec.tint} aria-hidden="true">
                 <svg class="sidebar-glyph-svg" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
               </span>
@@ -713,11 +733,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
               Sections
             </button>
-            {#if navMode === "windows-rail"}
-              <p class="win-crumb">Settings &gt; <strong>{activeMeta.label}</strong></p>
-            {:else}
-              <h2 class="macos-section-title">{activeMeta.label}</h2>
-            {/if}
+            <h2 class="macos-section-title">{activeMeta.label}</h2>
           </div>
           {#if effectiveDesktopSection !== "mcp"}
             <button type="button" disabled={view.kind === "loading"} onclick={refresh}>

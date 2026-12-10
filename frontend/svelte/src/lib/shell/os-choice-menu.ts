@@ -12,7 +12,7 @@ export function openSelectMenu(select: HTMLSelectElement, apply: (event: Event) 
     disabled: option.disabled,
     onSelect: () => {
       select.value = option.value;
-      apply({ currentTarget: select } as Event);
+      apply({ currentTarget: select } as unknown as Event);
     },
   }));
   window.dispatchEvent(new CustomEvent("mso-context-menu", {
