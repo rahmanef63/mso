@@ -82,15 +82,14 @@ export function buildCatalogCards(snapshot: AppCatalogSnapshot): CatalogCard[] {
       };
     }
     const manifest = entry.manifest;
-    const title = manifest.name ?? manifest.id;
-    const summary = manifest.description ?? "Connected application published by an external provider.";
-    const launchUrl = safeExternalUrl(manifest.launchUrl);
+    const title = manifest.title.trim() || manifest.id;
+    const summary = manifest.description.trim() || "Connected application published by an external provider.";
     return {
       key: `connected:${manifest.id}`, kind: "connected", id: manifest.id, title, summary,
       category: classifyConnected(manifest.id, `${title} ${summary}`),
       kindLabel: "Connected App",
-      meta: launchUrl ? new URL(launchUrl).host : "external provider",
-      launchUrl, spotlight: false,
+      meta: manifest.publisher.trim() || "external provider",
+      launchUrl: null, spotlight: false,
     };
   });
   const hero = cards.find((card) => card.kind === "managed") ?? cards[0];

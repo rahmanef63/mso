@@ -78,7 +78,11 @@ export function createTerminalController(
 
   function attachStream(es: EventSourceLike, run: number) {
     stream = es;
-    es.onopen = () => { if (!disposed && run === gen) emit({ status: "connected", error: null, errorStatus: null }); };
+    let opened = false;
+    es.onopen = () => {
+      opened = true;
+      if (!disposed && run === gen) emit({ status: "connected", error: null, errorStatus: null });
+    };
     es.addEventListener("data", (event) => {
       if (disposed || run !== gen) return;
       const bytes = decodeBase64Bytes(String(event.data ?? ""));
@@ -94,7 +98,13 @@ export function createTerminalController(
     });
     es.onerror = () => {
       if (disposed || run !== gen) return;
-      // CONNECTING means the browser is retrying the same session; nothing to do.
+      if (!opened) {
+        es.close();
+        stream = null;
+        emit({ status: "error", error: "Terminal stream did not open. Reconnect to try again.", errorStatus: null });
+        return;
+      }
+      // An opened stream can sit in CONNECTING while the browser retries it.
       if (es.readyState !== ES_CLOSED) { emit({ status: "connecting" }); return; }
       es.close();
       stream = null;

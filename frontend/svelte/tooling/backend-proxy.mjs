@@ -34,6 +34,7 @@ const ROUTES = {
   "/api/v1/agent-profiles": ["GET", "POST"],
   "/api/v1/agent-sessions": ["GET", "POST"],
   "/api/v1/agent-vault": ["GET", "POST"],
+  "/api/v1/local-agents": ["GET", "POST"],
   "/api/v1/app-catalog": ["GET"],
   "/api/v1/camoufox/service": ["GET", "POST"],
   "/api/v1/camoufox/session": ["GET", "POST", "DELETE"],

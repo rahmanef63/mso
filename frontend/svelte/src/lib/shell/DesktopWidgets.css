@@ -65,4 +65,18 @@
       overflow-x: auto;
       overflow-y: hidden;
     }
+
+    /* Phone home already places this row in the column. The stack offsets
+       (bottom/left/right) pull it out of that flow and over the widget strip. */
+    .desktop-widgets[data-chrome="ios"][data-mode="stack"],
+    .desktop-widgets[data-chrome="android"][data-mode="stack"] {
+      position: relative;
+      top: auto;
+      right: auto;
+      bottom: auto;
+      left: auto;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+    }
   }

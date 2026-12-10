@@ -16,8 +16,9 @@ export const snapshot: AppCatalogSnapshot = {
     {
       kind: "connected",
       manifest: {
-        id: "grafana", name: "Grafana Dashboards",
-        description: "Metrics and observability portal", launchUrl: "https://grafana.example.com",
+        schema: "urn:mso:connected-app:v1", schemaVersion: 1, id: "grafana", version: "1.4.0",
+        title: "Grafana Dashboards", description: "Metrics and observability portal",
+        publisher: "Grafana Labs", presentation: "tab",
       },
     },
   ],

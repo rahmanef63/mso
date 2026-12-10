@@ -76,12 +76,17 @@ describe("camoufox lifecycle", () => {
     // XDG_RUNTIME_DIR, systemctl exits non-zero, and reporting `installed:false`
     // would tell the operator to install something that is already there.
     mockRun.mockResolvedValue({ code: 1, stdout: "", stderr: "Failed to connect to bus: No medium found" });
-    await expect(camoufoxStatus()).rejects.toThrow(/No medium found/);
+    await expect(camoufoxStatus()).resolves.toEqual({
+      installed: false, running: false, enabled: false, viewerReady: false, bus: "unavailable",
+      detail: "The user service bus is unreachable.",
+    });
+    await expect(setCamoufoxEnabled(true)).rejects.toThrow(/user service bus/);
   });
 
   it("reports viewer readiness only after the loopback document answers", async () => {
     mockRun.mockResolvedValue(ok(RUNNING));
-    await expect(camoufoxStatus()).resolves.toMatchObject({ running: true, viewerReady: true });
+    await expect(camoufoxStatus()).resolves.toMatchObject({ running: true, viewerReady: true, bus: "ok" });
+    expect((await camoufoxStatus()).detail).toBeUndefined();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("not listening"); }));
     await expect(camoufoxStatus()).resolves.toMatchObject({ running: true, viewerReady: false });
   });
@@ -101,12 +106,12 @@ describe("camoufox lifecycle", () => {
     // default.target.wants, so the browser came back at every boot and sat there for a
     // day at a time. Powering on must leave `enabled` false.
     mockRun.mockResolvedValueOnce(ok(OFF)).mockResolvedValueOnce(ok("")).mockResolvedValueOnce(ok(ON));
-    expect(await setCamoufoxEnabled(true)).toEqual({ installed: true, running: true, enabled: false });
+    expect(await setCamoufoxEnabled(true)).toEqual({ installed: true, running: true, enabled: false, bus: "ok" });
     expect(mockRun.mock.calls[1]![1]).toEqual(["--user", "start", "camoufox-vnc.service"]);
 
     mockRun.mockReset();
     mockRun.mockResolvedValueOnce(ok(ON)).mockResolvedValueOnce(ok("")).mockResolvedValueOnce(ok(OFF));
-    expect(await setCamoufoxEnabled(false)).toEqual({ installed: true, running: false, enabled: false });
+    expect(await setCamoufoxEnabled(false)).toEqual({ installed: true, running: false, enabled: false, bus: "ok" });
     expect(mockRun.mock.calls[1]![1]).toEqual(["--user", "stop", "camoufox-vnc.service"]);
   });
 

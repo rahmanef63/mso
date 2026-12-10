@@ -21,6 +21,10 @@ export interface CamoufoxServiceStatus {
   installed: boolean;
   /** Loopback noVNC has finished booting and can serve the viewer document. */
   viewerReady?: boolean;
+  /** `unavailable` means systemctl could not reach the user bus. Distinct from a missing unit. */
+  bus?: "ok" | "unavailable";
+  /** Plain status text. Set when the bus cannot be queried. */
+  detail?: string;
 }
 
 /** Parses one `systemctl show -p ...` block. Split out from the spawn so the
@@ -50,11 +54,14 @@ async function show(): Promise<CamoufoxServiceStatus> {
   // the two is how this reports "the browser is not installed on this host" when
   // the truth is that mso cannot reach the user bus at all (a system unit gets
   // no XDG_RUNTIME_DIR unless something sets it — see the mso.service drop-in).
-  // Say which one it is; an unfixable-looking panel is worse than an error.
+  // Say which one it is. A missing unit still comes back from a successful show.
   if (result.code !== 0) {
-    throw new Error(`systemctl --user failed (rc ${result.code}): ${result.stderr.trim().slice(0, 200) || "no output"}`);
+    return {
+      installed: false, running: false, enabled: false, bus: "unavailable",
+      detail: "The user service bus is unreachable.",
+    };
   }
-  return parseUnitShow(result.stdout);
+  return { ...parseUnitShow(result.stdout), bus: "ok" };
 }
 
 const LOOPBACK = /^(?:127(?:\.\d{1,3}){3}|\[?::1\]?)$/;
@@ -95,6 +102,7 @@ export async function camoufoxStatus(): Promise<CamoufoxServiceStatus> {
  *  steady state now, not a bug. */
 export async function setCamoufoxEnabled(on: boolean): Promise<CamoufoxServiceStatus> {
   const status = await show();
+  if (status.bus === "unavailable") throw new Error("The user service bus is unreachable.");
   if (!status.installed) throw new Error("camoufox-vnc.service is not installed on this host");
 
   const result = await runProgram("systemctl", ["--user", on ? "start" : "stop", UNIT], 30_000);

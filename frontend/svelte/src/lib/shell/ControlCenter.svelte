@@ -816,8 +816,9 @@
 
   .cc-select-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+    min-width: 0;
   }
 
   .cc-field {
@@ -828,6 +829,20 @@
 
   .cc-field-theme {
     gap: 6px;
+    min-width: 0;
+    overflow: visible;
+  }
+
+  /* The segmented row is nowrap and 28px tall for desktop. Give this card a
+     wrapping track so Auto, Light, and Dark stay inside the panel. */
+  .cc-field-theme :global(.aos-seg.aos-seg) {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: visible;
+    box-sizing: border-box;
   }
 
   .cc-field-label {

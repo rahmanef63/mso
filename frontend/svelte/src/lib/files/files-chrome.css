@@ -1012,10 +1012,65 @@
 .files-shell .menu-item.danger { color: var(--danger); }
 .files-shell .menu-link { display: flex; align-items: center; text-decoration: none; }
 
+/* Preview stays in the viewport. The list scrolls inside .entry-pane.
+   Below 44rem the preview is the second row, so a long list cannot push it
+   past the window. Finder and Explorer normally scroll .files-main; while a
+   preview is open (and split is closed) that scroll is turned off so the
+   entry pane is the only scroller and the preview stays visible. */
+.files-shell:not(.is-ios-files):not(.is-android-files):has(> .files-body > .files-main.has-preview:not(.has-split)) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.files-shell:not(.is-ios-files):not(.is-android-files):has(> .files-body > .files-main.has-preview:not(.has-split)) > :not(.files-body) {
+  flex: 0 0 auto;
+}
+.files-shell:not(.is-ios-files):not(.is-android-files):has(> .files-body > .files-main.has-preview:not(.has-split)) > .files-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+.files-shell:not(.is-ios-files):not(.is-android-files) .files-body:has(> .files-main.has-preview:not(.has-split)) {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.files-shell:not(.is-ios-files):not(.is-android-files) .files-main.has-preview:not(.has-split) {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  align-items: start;
+}
+.files-shell .files-main.has-preview > .entry-pane {
+  align-self: stretch;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.files-shell .files-main.has-preview > .preview-pane {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@container (max-width: 43.99rem) {
+  .files-shell:not(.is-ios-files):not(.is-android-files) .files-main.has-preview:not(.has-split):has(> .entry-pane) {
+    grid-template-rows: minmax(0, 1fr) minmax(8rem, 42%);
+  }
+}
+
 @container (min-width: 44rem) {
   .files-shell .files-main.has-preview {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
+  }
+  .files-shell:not(.is-ios-files):not(.is-android-files) .files-main.has-preview:not(.has-split) {
+    grid-template-rows: minmax(0, 1fr);
   }
   .files-shell .files-main.has-preview.columns-mode {
     grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);

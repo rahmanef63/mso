@@ -75,8 +75,11 @@
 {/if}
 
 <style>
-  .mg-controls { display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr); gap: 0.75rem; margin: 0.75rem 0 0.5rem; }
-  @media (max-width: 34rem) { .mg-controls { grid-template-columns: 1fr; } }
+  .mg-controls { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: 0.75rem; margin: 0.75rem 0 0.5rem; align-items: start; }
+  .mg-search, .mg-kind { display: flex; flex-direction: column; align-items: stretch; gap: 0.375rem; min-width: 0; }
+  .mg-search label, .mg-kind label, .mg-search input, .mg-kind select { position: static; margin: 0; }
+  .mg-search input, .mg-kind select { width: 100%; min-width: 0; max-width: 100%; }
+  @media (max-width: 34rem) { .mg-controls { grid-template-columns: minmax(0, 1fr); } }
   .mg-filters, .mg-groups { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
   .mg-toggle { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--muted); min-height: var(--ui-control-height); }
   .mg-toggle input[type="checkbox"] { min-height: 0; padding: 0; width: 1rem; height: 1rem; }

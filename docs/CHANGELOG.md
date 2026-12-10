@@ -4,11 +4,23 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-10
+
+**Fixed**
+
+- `host` restore file metadata, catalog shape, proxies, terminal open, and camoufox bus status
+- `ui` keep feature canvases, previews, and empty actions in view
+- `shell` keep phone widgets, dock, and control center inside the viewport
+
+**Docs**
+
+- `progress` record the UI audit fix set
+
 ## 2026-12-09
 
 **Added**
 
-- `shell,files` restore macOS Liquid Glass vibrancy and add Atlas workspace features
+- `shell,files` restore macOS Liquid Glass vibrancy and add Atlas workspace features (#478)
 - `files` adopt apple-os-shell Finder UI and Atlas workspace features (#477)
 
 **Fixed**
@@ -1182,9 +1194,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `progress` record verified reconciliation takeover
-
-## 2026-09-29
-
-**Added**
-
-- `a2a` add provider-neutral workflow trace skill
