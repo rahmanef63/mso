@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 const mocks = vi.hoisted(() => ({ context: vi.fn(), begin: vi.fn(), complete: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionContext: mocks.context }));
 vi.mock("@/lib/infra/google-oauth-flow", () => ({ beginGoogleAuthorization: mocks.begin, completeGoogleAuthorization: mocks.complete, googleFlowCookie: () => "__Host-mso-google-test" }));
@@ -15,8 +15,8 @@ beforeEach(() => {
   mocks.complete.mockResolvedValue({ status: "authorized" }); mocks.audit.mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
-const request = (body: unknown = { user: "test-owner", provider: "google-search-console", connection: "search" }, headers: Record<string, string> = {}) => new NextRequest(origin + "/api/integrations/google/start", { method: "POST", headers: { host: "mso.example.test", origin, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
-const callback = (query: string, cookie = "__Host-mso-google-test=" + "b".repeat(43)) => new NextRequest(origin + "/api/integrations/google/callback?" + query, { headers: { host: "mso.example.test", cookie } });
+const request = (body: unknown = { user: "test-owner", provider: "google-search-console", connection: "search" }, headers: Record<string, string> = {}) => new MsoRequest(origin + "/api/integrations/google/start", { method: "POST", headers: { host: "mso.example.test", origin, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+const callback = (query: string, cookie = "__Host-mso-google-test=" + "b".repeat(43)) => new MsoRequest(origin + "/api/integrations/google/callback?" + query, { headers: { host: "mso.example.test", cookie } });
 describe("native OAuth HTTP boundary", () => {
   it.each([null, { ...actor, role: "operator" }, { ...actor, role: "viewer" }])("denies non-owner start %j", async context => {
     mocks.context.mockResolvedValue(context); expect((await POST(request())).status).toBe(403); expect(mocks.begin).not.toHaveBeenCalled();

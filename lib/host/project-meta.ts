@@ -59,7 +59,7 @@ export async function boundedGitMeta(dir: string): Promise<GitMeta> {
     ? candidateRef
     : undefined;
   const branch = ref?.replace(/^refs\/heads\//, "");
-  let sha = ref ? (await readRegularText(path.join(/* turbopackIgnore: true */ gitDir, ref), BOUNDED_READ.gitRef)).trim() : head.trim();
+  let sha = ref ? (await readRegularText(path.join(gitDir, ref), BOUNDED_READ.gitRef)).trim() : head.trim();
   if (!sha && ref) {
     const packed = await readRegularText(path.join(gitDir, "packed-refs"), BOUNDED_READ.packedRefs);
     sha = packed.split("\n").find((line) => line.endsWith(` ${ref}`))?.split(" ")[0] ?? "";

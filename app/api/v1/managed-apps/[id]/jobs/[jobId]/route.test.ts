@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedAppJob } from "@/lib/managed-apps/types";
 
-
 const defaultJob: ManagedAppJob = {
   id: "job-123",
   applicationId: "hermes",

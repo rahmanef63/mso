@@ -50,7 +50,7 @@ if (command === "version" || command === "--version") {
 } else if (command === "start") {
   if (ready()) {
     process.stdout.write(`Starting MSO at http://127.0.0.1:${port} (Ctrl+C to stop)\n`);
-    const child = spawn(process.execPath, ["scripts/server.mjs", "--hostname", "127.0.0.1", "--port", String(port)], {
+    const child = spawn("bun", ["scripts/server.mjs", "--hostname", "127.0.0.1", "--port", String(port)], {
       cwd: root, env: process.env, stdio: "inherit", windowsHide: true,
     });
     child.on("error", (error) => fail(error.message));

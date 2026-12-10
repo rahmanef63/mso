@@ -9,9 +9,9 @@ import path from "node:path";
 // module calls os.tmpdir().
 const real = (candidate: string): string => {
   try {
-    return realpathSync(/* turbopackIgnore: true */ candidate);
+    return realpathSync(candidate);
   } catch {
-    return path.resolve(/* turbopackIgnore: true */ candidate);
+    return path.resolve(candidate);
   }
 };
 const under = (target: string, root: string): boolean =>
@@ -27,7 +27,7 @@ if (protectedRoots.some((root) => under(real(os.tmpdir()), root))) {
   const usable = [path.join(process.cwd(), "node_modules", ".mso-test-tmp"), "/tmp"]
     .map((candidate) => {
       try {
-        mkdirSync(/* turbopackIgnore: true */ candidate, { recursive: true });
+        mkdirSync(candidate, { recursive: true });
         return real(candidate);
       } catch {
         return "";

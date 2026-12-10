@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(async () => true),
@@ -21,14 +21,14 @@ vi.mock("@/lib/agent/legacy-owner-memory", () => ({
 import { DELETE, GET, POST } from "./route";
 
 const postReq = (body: unknown) =>
-  new NextRequest("https://mso.example/api/memory", {
+  new MsoRequest("https://mso.example/api/memory", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 
 const deleteReq = (url: string) =>
-  new NextRequest(url, {
+  new MsoRequest(url, {
     method: "DELETE",
   });
 

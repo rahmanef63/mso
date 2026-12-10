@@ -17,9 +17,8 @@ vi.mock("@/lib/auth/device-store", () => ({
   touchApproved: async () => {},
 }));
 // require-session itself stays REAL so the asserted cookie name is the shipped
-// constant; only its next/headers dependency (needs a request scope) is stubbed.
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
-
+// constant; only its request-header dependency (needs a request scope) is stubbed.
+vi.mock("@/lib/http/request-headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
 
 const DEVICE = "a".repeat(32);
 const PASSWORD = "correct-horse";
@@ -54,13 +53,13 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-// `lib/` no longer imports next/headers; instrumentation.ts registers the reader at boot.
+// The request header store is registered at boot.
 // Registration must happen AFTER vi.resetModules(), which is why it lives here and not at
 // module scope, and it exercises the same seam production uses.
 async function registerCookieReader(): Promise<void> {
   const { registerSessionCookieReader, readSessionCookiesFromStore } = await import("@/lib/auth/require-session");
   registerSessionCookieReader(async () => {
-    const { cookies } = await import("next/headers");
+    const { cookies } = await import("@/lib/http/request-headers");
     return readSessionCookiesFromStore(await cookies());
   });
 }

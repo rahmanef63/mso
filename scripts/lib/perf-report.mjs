@@ -1,7 +1,6 @@
 // ESM only. Pure functions for parsing, summarizing, checking, and formatting perf reports.
 // Shapes live in perf-report.d.ts; this file stays implementation-only.
 
-
 const REQUIRED_TIMING_FIELDS = [
   "fcpMs",
   "lcpMs",

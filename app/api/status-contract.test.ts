@@ -95,7 +95,7 @@ describe("status-code contract: an unauthenticated caller never reaches the work
 describe("status-code contract: the gate is the auth check, not a parse error", () => {
   it("authenticated baseline works, so the denials above are the gate and not a broken harness", async () => {
     authed();
-    // agent-vault is the plainest guarded GET here: no route context, no nextUrl, no body.
+    // agent-vault is the plainest guarded GET here: no route context, no msoUrl, no body.
     const { GET } = await import("@/app/api/v1/agent-vault/route");
     const res = await (GET as unknown as (r: Request) => Promise<Response>)(
       new Request("https://mso.example/api/v1/agent-vault"),

@@ -1,10 +1,7 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handlePostTelegram } from "./handler";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function POST(req: MsoRequest, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   return handlePostTelegram(req, id);
 }

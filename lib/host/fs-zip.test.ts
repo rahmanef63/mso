@@ -162,7 +162,6 @@ describe("zipStream against the real zip binary", () => {
   });
 });
 
-
 describe("zip resource ceilings", () => {
   it("rejects an oversized selection during preflight without staging it", async () => {
     const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mso-zip-budget-")));

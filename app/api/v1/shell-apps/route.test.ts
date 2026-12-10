@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), list: vi.fn(), save: vi.fn(), audit: vi.fn(), rate: vi.fn() }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionContext: mocks.session }));
@@ -7,7 +7,7 @@ vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/host/limits-api", () => ({ rateLimited: mocks.rate }));
 vi.mock("@/lib/demo", () => ({ IS_DEMO: false }));
 import { GET, POST } from "./route";
-const request = (body?: unknown) => new NextRequest("https://cockpit.example.test/api/v1/shell-apps", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+const request = (body?: unknown) => new MsoRequest("https://cockpit.example.test/api/v1/shell-apps", body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
 beforeEach(() => { vi.clearAllMocks(); mocks.rate.mockReturnValue(false); mocks.list.mockResolvedValue({ schemaVersion: 1, apps: [] }); });
 describe("shell application authority", () => {
   it.each([null, "viewer", "operator"])("denies read/write for %s", async role => {

@@ -11,7 +11,7 @@ export async function readWorkflowJson(file: string, maximumBytes: number, label
   const pinned = await pinSecurityStorePath(file);
   let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
   try {
-    handle = await fs.open(/* turbopackIgnore: true */ pinned.file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    handle = await fs.open(pinned.file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const before = await handle.stat();
     if (!before.isFile() || before.size <= 0 || before.size > maximumBytes || (before.mode & 0o077) || before.uid !== process.getuid?.()) {
       throw new Error(`unsafe ${label}`);
@@ -67,7 +67,7 @@ export async function writeWorkflowFile(file: string, body: string, { durable = 
 /** Directory entries are only names, never trusted paths. Callers validate each basename. */
 export async function listWorkflowFiles(directory: string): Promise<string[]> {
   const pinned = await pinSecurityStorePath(path.join(directory, ".index"));
-  try { return await fs.readdir(/* turbopackIgnore: true */ path.dirname(pinned.file)); }
+  try { return await fs.readdir(path.dirname(pinned.file)); }
   finally { await pinned.directory.close(); }
 }
 
@@ -82,7 +82,7 @@ export async function workflowFileMtime(file: string): Promise<number> {
   const pinned = await pinSecurityStorePath(file);
   let handle: Awaited<ReturnType<typeof fs.open>> | undefined;
   try {
-    handle = await fs.open(/* turbopackIgnore: true */ pinned.file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    handle = await fs.open(pinned.file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const stat = await handle.stat();
     if (!stat.isFile() || (stat.mode & 0o077) || stat.uid !== process.getuid?.()) throw new Error("unsafe workflow receipt");
     return stat.mtimeMs;

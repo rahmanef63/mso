@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
 import { rateLimited } from "@/lib/host/limits-api";
@@ -53,7 +53,7 @@ async function requireCliSession(principal: string, id: string) {
 function routeError(error: unknown) {
   const message = error instanceof Error ? error.message : "local agent operation failed";
   const status = /not found/i.test(message) ? 404 : /ambiguous/i.test(message) ? 409 : 400;
-  return NextResponse.json({ error: message.slice(0, 240) }, { status });
+  return MsoResponse.json({ error: message.slice(0, 240) }, { status });
 }
 
 function presenceState(value: unknown): Exclude<LocalAgentPresenceState, "ended"> {
@@ -62,21 +62,21 @@ function presenceState(value: unknown): Exclude<LocalAgentPresenceState, "ended"
   throw new Error("local agent state must be ready, idle, or busy");
 }
 
-export async function handleGetLocalAgents(req: NextRequest): Promise<Response> {
+export async function handleGetLocalAgents(req: MsoRequest): Promise<Response> {
   const owner = await ownerPrincipal();
-  if (!owner) return NextResponse.json({ error: "owner_role_required" }, { status: 403 });
-  const url = req.nextUrl;
+  if (!owner) return MsoResponse.json({ error: "owner_role_required" }, { status: 403 });
+  const url = req.msoUrl;
   const sessionId = String(url.searchParams.get("session") || "").trim();
   try {
     if (url.searchParams.get("stream") === "1") {
-      if (!sessionId) return NextResponse.json({ error: "session_required" }, { status: 400 });
+      if (!sessionId) return MsoResponse.json({ error: "session_required" }, { status: 400 });
       await requireCliSession(owner.principal, sessionId);
       return localAgentStream(owner.principal, sessionId, owner.session, req.signal);
     }
 
     if (url.searchParams.get("inbox") === "1") {
-      if (!sessionId) return NextResponse.json({ error: "session_required" }, { status: 400 });
-      return NextResponse.json({
+      if (!sessionId) return MsoResponse.json({ error: "session_required" }, { status: 400 });
+      return MsoResponse.json({
         messages: await listLocalAgentInbox(owner.principal, sessionId, {
           includeRead: url.searchParams.get("includeRead") === "1",
           limit: Number(url.searchParams.get("limit")) || 100,
@@ -84,7 +84,7 @@ export async function handleGetLocalAgents(req: NextRequest): Promise<Response> 
       });
     }
 
-    return NextResponse.json({
+    return MsoResponse.json({
       agents: await listLocalAgents(owner.principal, {
         currentSessionId: sessionId || undefined,
         includeOffline: url.searchParams.get("includeOffline") === "1",
@@ -95,16 +95,16 @@ export async function handleGetLocalAgents(req: NextRequest): Promise<Response> 
   }
 }
 
-export async function handlePostLocalAgents(req: NextRequest): Promise<Response> {
+export async function handlePostLocalAgents(req: MsoRequest): Promise<Response> {
   const owner = await ownerPrincipal();
-  if (!owner) return NextResponse.json({ error: "owner_role_required" }, { status: 403 });
+  if (!owner) return MsoResponse.json({ error: "owner_role_required" }, { status: 403 });
   let body: Record<string, unknown>;
   try {
     body = await readBoundedBody(req);
   } catch (error) {
     if (error instanceof LocalAgentBodyTooLarge)
-      return NextResponse.json({ error: "request_body_too_large" }, { status: 413 });
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+      return MsoResponse.json({ error: "request_body_too_large" }, { status: 413 });
+    return MsoResponse.json({ error: "invalid_request" }, { status: 400 });
   }
   const action = String(body.action || "");
   const sessionId = String(body.sessionId || "").trim();
@@ -112,27 +112,27 @@ export async function handlePostLocalAgents(req: NextRequest): Promise<Response>
     if (action === "presence") {
       if (!sessionId) throw new Error("session_required");
       if (rateLimited(`local-agent.presence:${sessionId}`, 120, 60_000))
-        return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+        return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
       const state = presenceState(body.state);
       const entry = await touchLocalAgentPresence(owner.principal, sessionId, state, String(body.instanceId || ""));
       const delivered = state === "busy" || body.flush === false ? 0 : await flushLocalAgentQueue(owner.principal, sessionId);
-      return NextResponse.json({ ok: true, presence: entry, delivered });
+      return MsoResponse.json({ ok: true, presence: entry, delivered });
     }
     if (action === "end") {
       if (!sessionId) throw new Error("session_required");
       await endLocalAgentPresence(owner.principal, sessionId, String(body.instanceId || ""));
-      return NextResponse.json({ ok: true });
+      return MsoResponse.json({ ok: true });
     }
     if (action === "ack") {
       if (!sessionId) throw new Error("session_required");
       const ids = Array.isArray(body.messageIds) ? body.messageIds.map(String) : [];
       const messages = await updateLocalAgentMessageState(owner.principal, sessionId, ids, "read");
-      return NextResponse.json({ ok: true, messages });
+      return MsoResponse.json({ ok: true, messages });
     }
     if (action === "send") {
       if (!sessionId) throw new Error("session_required");
       if (rateLimited(`local-agent.send:${sessionId}`, 60, 60_000))
-        return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+        return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
       const result = await sendLocalAgentMessage({
         principal: owner.principal,
         senderSessionId: sessionId,
@@ -151,12 +151,12 @@ export async function handlePostLocalAgents(req: NextRequest): Promise<Response>
         detail: `${result.message.kind} ${result.status}`,
         meta: { bytes: Buffer.byteLength(result.message.text, "utf8") },
       });
-      return NextResponse.json(result);
+      return MsoResponse.json(result);
     }
     if (action === "reply") {
       if (!sessionId) throw new Error("session_required");
       if (rateLimited(`local-agent.send:${sessionId}`, 60, 60_000))
-        return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+        return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
       const result = await replyLocalAgentMessage({
         principal: owner.principal,
         senderSessionId: sessionId,
@@ -165,9 +165,9 @@ export async function handlePostLocalAgents(req: NextRequest): Promise<Response>
         kind: typeof body.kind === "string" ? body.kind : undefined,
       });
       void audit({ action: "agent.message", actor: owner.actor, target: result.target.id, detail: `reply ${result.status}` });
-      return NextResponse.json(result);
+      return MsoResponse.json(result);
     }
-    return NextResponse.json({ error: "unknown_action" }, { status: 400 });
+    return MsoResponse.json({ error: "unknown_action" }, { status: 400 });
   } catch (error) {
     return routeError(error);
   }

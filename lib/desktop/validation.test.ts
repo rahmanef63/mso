@@ -4,7 +4,6 @@
 // the file rather than an extra.
 import { describe, expect, it } from "vitest";
 
-
 const { parseContainerId, parseScreen, parseLifecycleAction, parseLogLines } = await import("./contracts");
 
 /** A valid short docker id: 12 lowercase hex characters. */

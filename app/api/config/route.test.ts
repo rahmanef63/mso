@@ -178,7 +178,6 @@ describe("/api/config provider-auth vs model-selection contract", () => {
     expect(upsertCustomProvider).toHaveBeenCalledWith("hub", expect.objectContaining({ models: ["kept"] }));
   });
 
-
   it("keeps Google active and connected after Codex credentials are added", async () => {
     readConfig.mockResolvedValue({
       provider: "google",

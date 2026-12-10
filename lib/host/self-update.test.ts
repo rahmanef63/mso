@@ -5,7 +5,6 @@
 // BEFORE anything is touched.
 import { describe, expect, it } from "vitest";
 
-
 const { parseCommits, blockingReason, updateBranchReason, updateUnitArgs } = await import("./self-update");
 const { isCanonicalMsoRemote, CANONICAL_MSO_REMOTE } = await import("./update-remote-authority");
 const { offlineUpdateArgs } = await import("./self-update-offline");
@@ -26,7 +25,6 @@ const status = (over: Partial<Parameters<typeof blockingReason>[0]> = {}) => ({
   log: "",
   ...over,
 });
-
 
 describe("canonical Git remote recognition", () => {
   it("recognizes canonical HTTPS and SSH forms without treating forks as upstream", () => {

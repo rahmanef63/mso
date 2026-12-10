@@ -49,7 +49,6 @@ describe("mso update without a running web API", () => {
     expect(calls).not.toContain("bun run svelte:build");
   });
 
-
   it("does not launch a redundant service rebuild when source and runtime already match", () => {
     const f = fixture({ activeService: "same", serviceBuild: "newer" });
     git(f.repo, "reset", "--hard", "-q", f.newer);

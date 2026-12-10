@@ -4,7 +4,6 @@
 // a real `--help` or a real installed source on this host, quoted in the test.
 import { describe, expect, it } from "vitest";
 
-
 const { assertBranch, assertChannel, assertTag, updateAdapter, UNINSTALL_PREVIEW_FLAG } = await import("./update-cli");
 const { parseHermesCheck } = await import("./update-probe");
 

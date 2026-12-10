@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { liveSessionAuthorized } from "@/lib/auth/live-authorization";
 import { readSetupJson } from "@/lib/infra/setup-http";
@@ -6,7 +6,6 @@ import { queryIntegrationAction, manageIntegrationAction, executeIntegrationActi
 import { DemoCredentialError, revealSecret } from "@/lib/infra/demo-credentials";
 import { IntegrationError } from "@/lib/infra/identity";
 import { audit } from "@/lib/host/audit-api";
-
 
 // Reveal is the only mode whose body carries a stored secret value, so it gets its
 // own stricter headers. Nothing else in this route may return one.
@@ -20,7 +19,7 @@ const revealHeaders = { "Cache-Control": "private, no-store", "Pragma": "no-cach
 
 function failure(e: unknown) {
   const error = e instanceof IntegrationError ? e : new IntegrationError("integration_operation_failed", 400);
-  return NextResponse.json({ error: error.code }, { status: error.status, headers });
+  return MsoResponse.json({ error: error.code }, { status: error.status, headers });
 }
 
 function revealFailure(e: unknown) {
@@ -30,22 +29,22 @@ function revealFailure(e: unknown) {
       : e instanceof IntegrationError
         ? new DemoCredentialError(e.code, e.status)
         : new DemoCredentialError("reveal_failed", 400);
-  return NextResponse.json({ error: error.code }, { status: error.status, headers: revealHeaders });
+  return MsoResponse.json({ error: error.code }, { status: error.status, headers: revealHeaders });
 }
 
-export async function handleGetIntegrations(req: NextRequest): Promise<Response> {
+export async function handleGetIntegrations(req: MsoRequest): Promise<Response> {
   if ((await getSessionContext())?.role !== "owner")
-    return NextResponse.json({ error: "owner_required" }, { status: 403, headers });
+    return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
   try {
-    return NextResponse.json(await queryIntegrationAction(Object.fromEntries(req.nextUrl.searchParams)), { headers });
+    return MsoResponse.json(await queryIntegrationAction(Object.fromEntries(req.msoUrl.searchParams)), { headers });
   } catch (e) {
     return failure(e);
   }
 }
 
-export async function handlePostIntegrations(req: NextRequest): Promise<Response> {
+export async function handlePostIntegrations(req: MsoRequest): Promise<Response> {
   const ctx = await getSessionContext();
-  if (ctx?.role !== "owner") return NextResponse.json({ error: "owner_required" }, { status: 403, headers });
+  if (ctx?.role !== "owner") return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
   let mode = "";
   try {
     const body = await readSetupJson(req);
@@ -56,7 +55,7 @@ export async function handlePostIntegrations(req: NextRequest): Promise<Response
         throw new DemoCredentialError("owner_required", 403);
       if (Object.keys(input).some((k) => !["provider", "user", "connection", "cwd", "demoId", "key"].includes(k)))
         throw new DemoCredentialError("invalid_reveal_fields");
-      return NextResponse.json(
+      return MsoResponse.json(
         await revealSecret(input, { session: ctx.session, role: ctx.role, deviceId: ctx.session.device_id }),
         { headers: revealHeaders },
       );
@@ -70,7 +69,7 @@ export async function handlePostIntegrations(req: NextRequest): Promise<Response
       ok: true,
       detail: `integrations.${mode}`,
     });
-    return NextResponse.json(result, { headers });
+    return MsoResponse.json(result, { headers });
   } catch (e) {
     return mode === "reveal" ? revealFailure(e) : failure(e);
   }

@@ -91,6 +91,5 @@ function acquireLock() {
   }
 }
 
-
 return { acquireLock, releaseLock, LOCK };
 };

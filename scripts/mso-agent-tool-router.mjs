@@ -113,7 +113,6 @@ function addDependencies(selected, byName) {
   }
 }
 
-
 export function selectToolsForTurn(allTools = [], history = [], skillContext = null, maxActive = MAX_ACTIVE_TOOLS) {
   const byName = new Map(allTools.map((tool) => [String(tool.name), tool]));
   const route = routeIntent(history, skillContext);

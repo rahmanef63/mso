@@ -4,9 +4,6 @@ import { roleAtLeast } from "@/lib/auth/roles";
 import { rateLimited } from "@/lib/host/limits-api";
 import { discoverLocalApps } from "@/lib/managed-apps/local-discovery";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const headers = { "Cache-Control": "no-store, private" };
 
 export async function GET() {

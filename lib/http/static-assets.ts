@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
-import { NextRequest, NextResponse } from "./next-server-shim";
+import { MsoRequest, MsoResponse } from "./mso-fetch";
 import { injectScriptNonces } from "./csp-nonce";
 
 const brotliCompressAsync = promisify(zlib.brotliCompress);
@@ -86,13 +86,13 @@ async function compressPayload(payload: Buffer, encoding: "br" | "gzip"): Promis
 
 export async function tryServeStatic(
   rootDir: string,
-  req: NextRequest,
+  req: MsoRequest,
   nonce: string | null,
   proxyHasCacheControl: boolean,
 ): Promise<Response | null> {
   const method = req.method.toUpperCase();
   if (method !== "GET" && method !== "HEAD") return null;
-  const pathname = req.nextUrl.pathname;
+  const pathname = req.msoUrl.pathname;
   const lowerPath = pathname.toLowerCase();
   if (RESERVED_STATIC_PREFIXES.some((p) => lowerPath === p || lowerPath.startsWith(`${p}/`))) {
     return null;
@@ -143,14 +143,14 @@ export async function tryServeStatic(
             etag,
           });
           if (cacheControl) headers.set("cache-control", cacheControl);
-          if (etagMatches(ifNoneMatch, etag)) return new NextResponse(null, { status: 304, headers });
+          if (etagMatches(ifNoneMatch, etag)) return new MsoResponse(null, { status: 304, headers });
           if (method === "HEAD") {
             headers.set("content-length", String(opened.stat.size));
-            return new NextResponse(null, { status: 200, headers });
+            return new MsoResponse(null, { status: 200, headers });
           }
           const body = await opened.handle.readFile();
           headers.set("content-length", String(body.byteLength));
-          return new NextResponse(new Uint8Array(body), { status: 200, headers });
+          return new MsoResponse(new Uint8Array(body), { status: 200, headers });
         } finally {
           await opened.handle.close();
         }
@@ -171,10 +171,10 @@ export async function tryServeStatic(
       if (!isNoncedHtml) {
         const etag = formatEtag(opened.stat.size, opened.stat.mtimeMs, dynamicEncoding);
         headers.set("etag", etag);
-        if (etagMatches(ifNoneMatch, etag)) return new NextResponse(null, { status: 304, headers });
+        if (etagMatches(ifNoneMatch, etag)) return new MsoResponse(null, { status: 304, headers });
         if (method === "HEAD" && !dynamicEncoding) {
           headers.set("content-length", String(opened.stat.size));
-          return new NextResponse(null, { status: 200, headers });
+          return new MsoResponse(null, { status: 200, headers });
         }
       }
 
@@ -191,9 +191,9 @@ export async function tryServeStatic(
         headers.set("content-encoding", chosenEncoding);
       }
       headers.set("content-length", String(payload.byteLength));
-      if (method === "HEAD") return new NextResponse(null, { status: 200, headers });
+      if (method === "HEAD") return new MsoResponse(null, { status: 200, headers });
       // Copy into a plain Uint8Array: the DOM BodyInit union rejects Buffer/ArrayBufferLike views.
-      return new NextResponse(new Uint8Array(payload), { status: 200, headers });
+      return new MsoResponse(new Uint8Array(payload), { status: 200, headers });
     } finally {
       await opened.handle.close();
     }

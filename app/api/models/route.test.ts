@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 
 const listModels = vi.fn();
@@ -58,7 +58,7 @@ describe("/api/models dynamic pricing and provider mapping", () => {
 
   it("maps a runtime provider through catalogId and preserves the runtime slug in results", async () => {
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/models?provider=glm"));
+    const res = await GET(new MsoRequest("http://localhost/api/models?provider=glm"));
     const body = await res.json();
     expect(body.models).toHaveLength(3);
     expect(body.models[0]).toMatchObject({
@@ -73,7 +73,7 @@ describe("/api/models dynamic pricing and provider mapping", () => {
 
   it("free=1 returns only explicit zero-input and zero-output models", async () => {
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/models?provider=glm&free=1"));
+    const res = await GET(new MsoRequest("http://localhost/api/models?provider=glm&free=1"));
     const body = await res.json();
     expect(body.models.map((m: { id: string }) => m.id)).toEqual(["glm-free"]);
   });
@@ -82,7 +82,7 @@ describe("/api/models dynamic pricing and provider mapping", () => {
   // shorthand `provider`, so an unfiltered catalog reported every model as null.
   it("names each model's real provider when no provider filter is passed", async () => {
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/models"));
+    const res = await GET(new MsoRequest("http://localhost/api/models"));
     const body = await res.json();
     const rows = body.models.filter((m: { id: string }) => m.id === "glm-free");
     expect(rows.length).toBeGreaterThan(0);
@@ -97,7 +97,7 @@ describe("/api/models dynamic pricing and provider mapping", () => {
       customProviders: { "my-llm": { baseUrl: "https://gw.example/v1", models: ["b", "a"] } },
     });
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/models?provider=my-llm"));
+    const res = await GET(new MsoRequest("http://localhost/api/models?provider=my-llm"));
     const body = await res.json();
     expect(body.models).toEqual([
       { ref: "my-llm/b", provider: "my-llm", id: "b", name: "b", free: false, agentReady: false },
@@ -111,14 +111,14 @@ describe("/api/models dynamic pricing and provider mapping", () => {
       customProviders: { "my-llm": { baseUrl: "https://gw.example/v1", models: ["a"] } },
     });
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/models?provider=my-llm&free=1"));
+    const res = await GET(new MsoRequest("http://localhost/api/models?provider=my-llm&free=1"));
     expect((await res.json()).models).toEqual([]);
   });
 
   it("falls back to the catalog when the provider is not custom", async () => {
     readConfig.mockResolvedValue({ customProviders: { other: { baseUrl: "https://gw.example/v1" } } });
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/models?provider=glm"));
+    const res = await GET(new MsoRequest("http://localhost/api/models?provider=glm"));
     expect((await res.json()).models).toHaveLength(3);
     expect(listModels).toHaveBeenCalled();
   });
@@ -126,7 +126,7 @@ describe("/api/models dynamic pricing and provider mapping", () => {
   it.each(["openai-codex", "glm", ""])("requires an owner before any provider access (%s)", async (provider) => {
     vi.mocked(requireSession).mockResolvedValue(false);
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest(`http://localhost/api/models?provider=${provider}&free=1`));
+    const res = await GET(new MsoRequest(`http://localhost/api/models?provider=${provider}&free=1`));
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
     expect(requireSession).toHaveBeenCalledWith("owner");

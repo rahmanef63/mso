@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const CURRENT = "b".repeat(32);
 const DEVICE = "a".repeat(32);
@@ -36,7 +36,7 @@ vi.mock("@/lib/auth/device-store", async (importOriginal) => {
 vi.mock("@/lib/camoufox/service", () => ({ terminateCamoufoxSessions: mocks.terminate }));
 vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 
-const post = (body: unknown) => new NextRequest("https://mso.example/api/auth/devices", {
+const post = (body: unknown) => new MsoRequest("https://mso.example/api/auth/devices", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),

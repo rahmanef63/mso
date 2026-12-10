@@ -36,7 +36,6 @@ export async function renameCurrentSessionName(session, value) {
   return saved?.name || requested;
 }
 
-
 export function applyNewSessionState(session, loaded, requestedTitle = "") {
   Object.assign(session, {
     agentSession: loaded,

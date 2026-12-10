@@ -64,16 +64,16 @@ gateway_assert_managed_runtime_trusted() {
   gateway_service_owns_local_listener || gateway_fail "refusing managed tunnel: healthy loopback listener is not proven to belong to this checkout's mso.service"
 }
 gateway_start_runtime_if_needed() {
-  local next host port pid identity instance node_exe current_exe i parent_ticks gate
+  local server host port pid identity instance bun_exe current_exe i parent_ticks gate
   [ "$RUNTIME_OWNED" = true ] && gateway_health_url_ok "$LOCAL_URL" "$RUNTIME_INSTANCE_ID" && return 0
   if gateway_health_ok; then
     RUNTIME_IDENTITY='null'; RUNTIME_INSTANCE_ID=''; RUNTIME_OWNED=false; RUNTIME_STARTED_NOW=false
     return 0
   fi
 
-  next="$ROOT/scripts/server.mjs"
-  [ -f "$next" ] || gateway_fail "MSO runtime is down and the production entry point is missing; run: mso update"
-  if [ ! -f "$ROOT/frontend/svelte/build/index.html" ] && [ ! -f "$ROOT/.next/BUILD_ID" ]; then
+  server="$ROOT/scripts/server.mjs"
+  [ -f "$server" ] || gateway_fail "MSO runtime is down and the production entry point is missing; run: mso update"
+  if [ ! -f "$ROOT/frontend/svelte/build/index.html" ]; then
     gateway_fail "MSO runtime is down and no production build exists; run: mso update"
   fi
   IFS=$'\t' read -r host port < <(gateway_loopback_host_port)
@@ -81,8 +81,8 @@ gateway_start_runtime_if_needed() {
     || gateway_fail "detached fallback supports 127.0.0.1/localhost; start MSO manually for $host"
   [[ "$port" =~ ^[0-9]{1,5}$ ]] || gateway_fail "invalid local port: $port"
 
-  instance="$(node -e 'process.stdout.write(require("crypto").randomBytes(16).toString("hex"))')"
-  node_exe="$(readlink -f -- "$(command -v node)")"
+  instance="$(bun -e 'process.stdout.write(require("crypto").randomBytes(16).toString("hex"))')"
+  bun_exe="$(readlink -f -- "$(command -v bun)")"
   gateway_private_file "$RUNTIME_LOG"; : >"$RUNTIME_LOG"
   parent_ticks="$(gateway_proc_start_ticks $$)" || gateway_fail "cannot identify runtime-launch parent"
   gate="$STATE_ROOT/.runtime-release.$$.$RANDOM"
@@ -90,7 +90,7 @@ gateway_start_runtime_if_needed() {
   (
     cd "$ROOT" || exit 1
     nohup /bin/bash "$ROOT/scripts/lib/gateway-held-child.sh" "$$" "$parent_ticks" "$gate" \
-      env MSO_RUNTIME_INSTANCE_ID="$instance" node "$next" --hostname 127.0.0.1 --port "$port" \
+      env MSO_RUNTIME_INSTANCE_ID="$instance" bun "$server" --hostname 127.0.0.1 --port "$port" \
       >>"$RUNTIME_LOG" 2>&1 &
     printf '%s\n' "$!"
   ) >"$STATE_ROOT/.runtime-pid.$$"
@@ -102,14 +102,14 @@ gateway_start_runtime_if_needed() {
   for i in $(seq 1 30); do
     if gateway_pid_alive "$pid"; then
       current_exe="$(readlink -f -- "/proc/$pid/exe" 2>/dev/null || true)"
-      if [ "$current_exe" = "$node_exe" ]; then
+      if [ "$current_exe" = "$bun_exe" ]; then
         identity="$(gateway_capture_identity "$pid" 2>/dev/null || true)"
         [ -n "$identity" ] && break
       fi
     else break; fi
     sleep 0.05
   done
-  if [ -z "$identity" ]; then gateway_stop_pending_runtime; gateway_fail "runtime did not start as the expected Node process"; fi
+  if [ -z "$identity" ]; then gateway_stop_pending_runtime; gateway_fail "runtime did not start as the expected Bun process"; fi
   gateway_runtime_pending_gate_cleanup
   identity="$(jq -c --arg instance "$instance" '.cmdHash=null | .instanceId=$instance' <<<"$identity")"
   if ! gateway_wait_health "$instance"; then

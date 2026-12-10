@@ -1,9 +1,9 @@
 <h1 align="center">Manef Shell OS</h1>
 <p align="center"><strong>A self-hosted control plane for AI agents.</strong></p>
-<p align="center"><strong>Svelte 5 cockpit. Node host by default. Rust shell is opt-in.</strong> UI source has no React and no Next.js package. The live API is still <code>/api/v1</code>. Counts and the gate score live in <a href="./docs/MIGRATION-STATUS.md">migration status</a>.</p>
+<p align="center"><strong>Svelte 5 cockpit. Bun host by default. Rust shell is opt-in.</strong> The UI and the host API do not use React, Next.js, npm, or pnpm. The live API is still <code>/api/v1</code>. Counts and the gate score live in <a href="./docs/MIGRATION-STATUS.md">migration status</a>.</p>
 <p align="center">Let agents work across your projects, tools, workflows and infrastructure while keeping context, permissions and execution evidence under your control.</p>
 <p align="center"><a href="https://manef.dev/mso/demo">Interactive Demo</a> · <a href="https://mso.manef.dev/">Full Demo</a> · <a href="./docs/QUICKSTART.md">First 10 minutes</a> · <a href="#install-or-update-mso-from-this-repo">Install</a> · <a href="./docs/LAUNCH-READINESS.md">Launch readiness</a> · <a href="./docs/README.md">Docs</a></p>
-<p align="center"><a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="Tests and build" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a> <a href="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml"><img alt="Actual open security findings" src="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml/badge.svg" /></a> <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a> <a href="./docs/MIGRATION-STATUS.md"><img alt="Runtime: Svelte 5 UI, Node host by default" src="https://img.shields.io/badge/runtime-Svelte_5_%2B_Node-orange" /></a></p>
+<p align="center"><a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="Tests and build" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a> <a href="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml"><img alt="Actual open security findings" src="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml/badge.svg" /></a> <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a> <a href="./docs/MIGRATION-STATUS.md"><img alt="Runtime: Svelte 5 UI, Bun host by default" src="https://img.shields.io/badge/runtime-Svelte_5_%2B_Bun-orange" /></a></p>
 
 ## See it work
 **Live public demos (mock data only, no host access):** [Interactive preview (`Desktop` / `Tablet` / `Phone`)](https://manef.dev/mso/demo) · [Full standalone workspace (`mso.manef.dev`)](https://mso.manef.dev/)
@@ -14,9 +14,9 @@
 | ![MSO desktop and mobile workspace](./docs/media/mso-hero.webp) | ![Interactive `mso` Agent terminal](./docs/media/mso-cli.webp) |
 
 ## Runtime status
-The cockpit is Svelte 5. The default process is Node (`scripts/server.mjs`) serving that build. Rust (`mso-shell-host`) is **[not enabled]** unless `MSO_RUNTIME=hybrid`. Hybrid sits in front of Node. It does not replace the API.
+The cockpit is Svelte 5. The default process is Bun (`bun scripts/server.mjs`) serving that build. Rust (`mso-shell-host`) is **[not enabled]** unless `MSO_RUNTIME=hybrid`. Hybrid sits in front of Bun. It does not replace the API.
 
-`/api/v1` is the current host API. It is not the deleted React app. Handlers still import the local fetch shim through the `next/server` path alias (`lib/http/next-server-shim.ts`). The `next` package is not installed. The empty `server-only` marker is gone.
+`/api/v1` is the current host API. It is not a deleted React app. Handlers use `MsoRequest` and `MsoResponse` from `lib/http/mso-fetch.ts`. There is no `next` package and no `next/server` import.
 
 The gate score, the route recount, and the six native paths are in [migration status](./docs/MIGRATION-STATUS.md). Isolated Rust size and latency notes stay in [the shell plan](./docs/RUST-SHELL-PLAN.md).
 
@@ -34,7 +34,7 @@ flowchart LR
     You["You"] --> Web["Browser · desktop / mobile"]
     You --> CLI["MSO CLI"]
     You --> MCP["MCP client"]
-    Web & CLI & MCP --> Core["MSO · Svelte 5 UI + Node API"]
+    Web & CLI & MCP --> Core["MSO · Svelte 5 UI + Bun API"]
     Core --> Work["Projects · files · PTY · services"]
     Core --> Agents["Agents · skills · durable sessions"]
     Agents --> Evidence["Verify · record · resume"]

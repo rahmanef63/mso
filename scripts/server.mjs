@@ -182,7 +182,7 @@ if (isDirectRun) {
   if (!process.versions.bun) register("./lib/ts-alias-loader.mjs", import.meta.url);
   const { registerServerBootstrap } = await import("../lib/http/server-bootstrap.ts");
   const { dispatchMsoRequest } = await import("../lib/http/router.ts");
-  const { NextRequest } = await import("../lib/http/next-server-shim.ts");
+  const { MsoRequest } = await import("../lib/http/mso-fetch.ts");
   const { socketPolicy } = await import("../lib/managed-apps/socket-policy.ts");
 
   const args = process.argv.slice(2);
@@ -199,7 +199,7 @@ if (isDirectRun) {
     const headers = Object.fromEntries(Object.entries(request.headers).filter(([, value]) => typeof value === "string"));
     const host = headers.host;
     if (!host || !request.url?.startsWith("/")) return null;
-    return socketPolicy(new NextRequest(`http://${host}${request.url}`, { headers }));
+    return socketPolicy(new MsoRequest(`http://${host}${request.url}`, { headers }));
   });
 
   server.listen(port, hostname);

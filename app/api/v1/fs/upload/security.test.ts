@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), parse: vi.fn() }));
 vi.mock("@/lib/agent/server", () => ({ verifyAuth: mocks.auth }));
@@ -7,7 +7,7 @@ vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/host/limits-api", () => ({ rateLimited: () => false }));
 vi.mock("@/lib/host/fs-api", () => ({ boundaryFromContentType: () => "boundary", parseMultipart: mocks.parse, resolveUploadDest: vi.fn(), streamFileInto: vi.fn(), UploadTooLargeError: class extends Error {} }));
 beforeEach(() => { vi.resetModules(); mocks.auth.mockReset().mockResolvedValue(false); mocks.parse.mockReset(); vi.stubEnv("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE", "{id}.mso.example.com"); });
-const request = (host = "mso.example.com", site = "same-origin") => new NextRequest(`https://${host}/api/v1/fs/upload`, { method: "POST", headers: { host, "sec-fetch-site": site, "content-type": "multipart/form-data; boundary=boundary" }, body: "untouched" });
+const request = (host = "mso.example.com", site = "same-origin") => new MsoRequest(`https://${host}/api/v1/fs/upload`, { method: "POST", headers: { host, "sec-fetch-site": site, "content-type": "multipart/form-data; boundary=boundary" }, body: "untouched" });
 it("rejects unauthenticated, app-host and cross-origin uploads before parsing any body", async () => {
   const { POST } = await import("./route");
   expect((await POST(request())).status).toBe(401);

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import type { CapabilityTool } from "@/lib/capabilities/tool";
 import type { WorkflowGraphNode } from "@/lib/contracts/workflow-graph";
 
@@ -158,7 +158,7 @@ describe("MSO task workspace", () => {
     const endpoint = `https://fixture.example/api/v1/workflows/webhook/${graph.id}/incoming`;
     const params = { params: Promise.resolve({ hook: [graph.id, "incoming"] }) };
     const report = { summary: "External AI produced a report", link: "https://example.test/report" };
-    const request = (bearer: string) => new NextRequest(endpoint, { method: "POST", body: JSON.stringify(report), headers: {
+    const request = (bearer: string) => new MsoRequest(endpoint, { method: "POST", body: JSON.stringify(report), headers: {
       "content-type": "application/json", "idempotency-key": "fixture-delivery", authorization: "Bearer " + bearer,
     } });
     expect((await handleWorkflowWebhook(request("incorrect"), params)).status).toBe(401);

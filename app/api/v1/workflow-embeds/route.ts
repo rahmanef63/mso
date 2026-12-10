@@ -1,13 +1,10 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handleGetWorkflowEmbeds, handlePostWorkflowEmbeds } from "@/lib/host/workflow-embeds-service";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function GET(request: NextRequest) {
+export async function GET(request: MsoRequest) {
   return handleGetWorkflowEmbeds(request);
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: MsoRequest) {
   return handlePostWorkflowEmbeds(request);
 }

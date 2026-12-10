@@ -7,9 +7,6 @@ import { rateLimited } from "@/lib/host/limits-api";
 import { readSetupJson } from "@/lib/infra/setup-http";
 import { runRemoteProbe } from "@/lib/managed-apps/remote-probe";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const headers = { "Cache-Control": "no-store, private" };
 
 function parseBody(raw: Record<string, unknown>): RemoteProbeRequest | null {

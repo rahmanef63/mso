@@ -37,7 +37,6 @@ async function tempProject(): Promise<{ root: string; project: string; forge: st
   return { root, project, forge };
 }
 
-
 const roots: string[] = [];
 afterEach(async () => {
   delete process.env.OS_TOOL_FORGE_DIR;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   context: { current: { role: "owner", session: { device_id: "owner-device" } } as null | { role: string; session: { device_id: string } } },
@@ -42,13 +42,13 @@ beforeEach(() => {
 describe("Alfa cockpit read model", () => {
   it("requires owner role before reading host state", async () => {
     mocks.context.current = { role: "operator", session: { device_id: "operator" } };
-    const response = await GET(new NextRequest("http://localhost/api/v1/alfa/cockpit"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/alfa/cockpit"));
     expect(response.status).toBe(403);
     expect(mocks.listProjects).not.toHaveBeenCalled();
   });
 
   it("aggregates existing SSOT domains and masks non-normal typed memory values", async () => {
-    const response = await GET(new NextRequest("http://localhost/api/v1/alfa/cockpit"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/alfa/cockpit"));
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.model).toEqual({ provider: "openai", model: "gpt-test", tokenSaver: "ponytail" });
@@ -72,7 +72,7 @@ describe("Alfa cockpit read model", () => {
 
   it("searches projects without loading the heavier cockpit domains", async () => {
     mocks.listProjects.mockResolvedValueOnce({ total: 1, hasMore: false, scan: { truncated: false }, projects: [{ id: "root/alpha", name: "alpha", path: "/srv/alpha" }] });
-    const response = await GET(new NextRequest("http://localhost/api/v1/alfa/cockpit?q=alpha"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/alfa/cockpit?q=alpha"));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ projects: { rows: [{ id: "root/alpha", name: "alpha" }] } });
     expect(mocks.listProjects).toHaveBeenCalledWith({ query: "alpha", limit: 30 });
@@ -82,7 +82,7 @@ describe("Alfa cockpit read model", () => {
   });
 
   it("returns a bounded project-only page without reading other cockpit domains", async () => {
-    const response = await GET(new NextRequest("http://localhost/api/v1/alfa/cockpit?view=projects"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/alfa/cockpit?view=projects"));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ projects: { rows: [{ id: "root/mso", name: "mso" }], hasMore: false, scan: { truncated: false } } });
     expect(mocks.listProjects).toHaveBeenCalledWith({ limit: 30 });
@@ -91,7 +91,7 @@ describe("Alfa cockpit read model", () => {
 
   it("requires the live Owner role for the project-only view", async () => {
     mocks.context.current = { role: "viewer", session: { device_id: "viewer-device" } };
-    const response = await GET(new NextRequest("http://localhost/api/v1/alfa/cockpit?view=projects"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/alfa/cockpit?view=projects"));
     expect(response.status).toBe(403);
     expect(mocks.listProjects).not.toHaveBeenCalled();
   });
@@ -106,7 +106,7 @@ describe("Alfa cockpit read model", () => {
     mocks.readKnowledge.mockResolvedValue({ exists: true, bytes: 123, sha256: "deadbeef", content: "private project knowledge" });
     mocks.repoMemory.mockResolvedValue([{ score: 0.9, record: { id: "rm1", kind: "decision", status: "confirmed", title: "Use bounded context", result: "raw result must stay server-side", updatedAt: "2026-09-04T00:00:00Z" } }]);
 
-    const response = await GET(new NextRequest("http://localhost/api/v1/alfa/cockpit?project=root%2Fmso"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/alfa/cockpit?project=root%2Fmso"));
     const body = await response.json();
     expect(body.selectedProject).toMatchObject({
       project: { id: "root/mso", name: "mso" },

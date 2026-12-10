@@ -21,15 +21,6 @@
     "incremental": true,
     "baseUrl": ".",
     "paths": {
-      "next/server": [
-        "./lib/http/next-server-shim.ts"
-      ],
-      "next/headers": [
-        "./lib/http/next-headers-shim.ts"
-      ],
-      "next/dist/shared/lib/router/utils/relativize-url": [
-        "./lib/http/next-server-shim.ts"
-      ],
       "@/*": [
         "./*"
       ],

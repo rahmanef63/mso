@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({ receive: vi.fn(), dispatch: vi.fn(), rate: vi.fn() }));
 vi.mock("@/lib/host/rate-limit", () => ({ rateLimitedUntrusted: mocks.rate }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/channels", () => {
 });
 
 const { POST } = await import("./route");
-const request = () => new NextRequest("https://mso.example.test/api/v1/channels/discord/22222222-2222-4222-8222-222222222222", {
+const request = () => new MsoRequest("https://mso.example.test/api/v1/channels/discord/22222222-2222-4222-8222-222222222222", {
   method: "POST",
   headers: { "content-type": "application/json", "x-signature-timestamp": "1", "x-signature-ed25519": "aa".repeat(64) },
   body: JSON.stringify({ id: "1", type: 2 }),

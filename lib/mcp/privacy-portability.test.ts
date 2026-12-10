@@ -98,7 +98,6 @@ describe("portable public MCP configuration", () => {
   });
 });
 
-
 describe("two independent instance presentations", () => {
   it("does not mix origins, app catalogs, resource HTML or CSP between instances", async () => {
     const outputs: string[] = [];

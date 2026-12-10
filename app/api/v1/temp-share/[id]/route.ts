@@ -1,8 +1,5 @@
 import { handleHeadTempShare, handleGetTempShare } from "@/lib/host/temp-share-service";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function HEAD(req: Request, context: { params: Promise<{ id: string }> }) {
   return handleHeadTempShare(req, context);
 }

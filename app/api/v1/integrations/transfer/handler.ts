@@ -1,5 +1,5 @@
 import { MSO_ORIGIN } from "@/lib/mcp/ui-config";
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
 import { exportIntegrationData, importIntegrationData, type TransferOptions } from "@/lib/infra/portable/data";
@@ -23,29 +23,29 @@ let active = 0,
 
 export async function handleGetIntegrationsTransfer(): Promise<Response> {
   if ((await getSessionContext())?.role !== "owner")
-    return NextResponse.json({ error: "owner_required" }, { status: 403, headers });
-  return NextResponse.json({ url: MSO_ORIGIN + "/integrations?transfer=1", format: "integration-bundle", version: 1 }, { headers });
+    return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
+  return MsoResponse.json({ url: MSO_ORIGIN + "/integrations?transfer=1", format: "integration-bundle", version: 1 }, { headers });
 }
 
-export async function handlePostIntegrationsTransfer(req: NextRequest): Promise<Response> {
+export async function handlePostIntegrationsTransfer(req: MsoRequest): Promise<Response> {
   const ctx = await getSessionContext();
-  if (ctx?.role !== "owner") return NextResponse.json({ error: "owner_required" }, { status: 403, headers });
+  if (ctx?.role !== "owner") return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
   if (Date.now() - windowAt > 60000) {
     windowAt = Date.now();
     requests = 0;
   }
-  if (active >= 2 || ++requests > 30) return NextResponse.json({ error: "transfer_rate_limited" }, { status: 429, headers });
+  if (active >= 2 || ++requests > 30) return MsoResponse.json({ error: "transfer_rate_limited" }, { status: 429, headers });
   active++;
   let action = "unknown";
   try {
     const body = await transferBody(req);
     action = String(body.action ?? "");
     const options = body as TransferOptions;
-    if (action === "tree") return NextResponse.json(await exportSelectionTree(), { headers });
+    if (action === "tree") return MsoResponse.json(await exportSelectionTree(), { headers });
     if (action === "authorize-raw-export") {
       const result = authorizeRawCredentialExport(ctx.session.device_id ?? "unknown", body.password, body.selection);
       void audit({ action: "infra.write", actor: ctx.session.device_id, target: "integrations", ok: true, detail: "transfer.raw.reauth" });
-      return NextResponse.json(result, { headers });
+      return MsoResponse.json(result, { headers });
     }
     if (action === "export-raw") {
       const format = body.format;
@@ -59,7 +59,7 @@ export async function handlePostIntegrationsTransfer(req: NextRequest): Promise<
         ok: true,
         detail: `transfer.raw.${format}.${file.connectionCount}`,
       });
-      return new NextResponse(file.content, {
+      return new MsoResponse(file.content, {
         headers: {
           ...headers,
           "Content-Type": file.contentType,
@@ -79,13 +79,13 @@ export async function handlePostIntegrationsTransfer(req: NextRequest): Promise<
       ok: true,
       detail: `transfer.${action}.${body.apply ? "apply" : "prepare"}`,
     });
-    return NextResponse.json(result, { headers });
+    return MsoResponse.json(result, { headers });
   } catch (e) {
     const status = e instanceof IntegrationError ? e.status : 400,
       error = e instanceof IntegrationError || e instanceof BundleError ? e.message : "transfer_failed";
     if (action === "authorize-raw-export")
       void audit({ action: "infra.write", actor: ctx.session.device_id, target: "integrations", ok: false, detail: `transfer.raw.reauth.${error}` });
-    return NextResponse.json({ error }, { status, headers });
+    return MsoResponse.json({ error }, { status, headers });
   } finally {
     active--;
   }

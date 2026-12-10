@@ -28,13 +28,13 @@ vi.mock("@/lib/skills/search", () => ({ searchSkillMemory: mocks.searchSkillMemo
 
 const { GET } = await import("./route");
 
-// This handler reads req.nextUrl (NextRequest), not new URL(req.url). A plain Request makes it
+// This handler reads req.msoUrl (MsoRequest), not new URL(req.url). A plain Request makes it
 // throw before any assertion, which would have made every test below a 500 rather than a check
-// on the branch it names. Shim nextUrl onto the request the same way Next supplies it.
+// on the branch it names. Attach msoUrl the same way the server supplies it.
 const get = (qs = "") => {
   const url = new URL(`https://mso.example/api/skills${qs}`);
   const req = new Request(url);
-  Object.defineProperty(req, "nextUrl", { value: url, configurable: true });
+  Object.defineProperty(req, "msoUrl", { value: url, configurable: true });
   return GET(req as never);
 };
 

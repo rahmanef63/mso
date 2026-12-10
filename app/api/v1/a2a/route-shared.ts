@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
 import { rateLimited } from "@/lib/host/limits-api";
@@ -9,7 +9,7 @@ export async function a2aOwnerContext() {
   return context?.role === "owner" ? context : null;
 }
 
-export function a2aRouteError(error: unknown): NextResponse {
+export function a2aRouteError(error: unknown): MsoResponse {
   const message =
     error instanceof Error ? error.message : "A2A operation failed";
   const status = /not found/i.test(message)
@@ -17,7 +17,7 @@ export function a2aRouteError(error: unknown): NextResponse {
     : /ambiguous/i.test(message)
       ? 409
       : 400;
-  return NextResponse.json({ error: message.slice(0, 240) }, { status });
+  return MsoResponse.json({ error: message.slice(0, 240) }, { status });
 }
 
 export function a2aHash(value?: string): string | undefined {

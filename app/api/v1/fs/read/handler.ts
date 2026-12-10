@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionActor } from "@/lib/auth/require-session";
 import { apiError } from "@/lib/host/request-api";
@@ -15,17 +15,17 @@ const FS_READ_WINDOW_MS = 60_000;
 
 export async function handleGetFsRead(req: Request): Promise<Response> {
   if (!(await verifyAuth(req)))
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const actor = await getSessionActor();
   if (rateLimited(`fs.read:${actor ?? "anon"}`, FS_READ_MAX, FS_READ_WINDOW_MS)) {
     audit({ action: "fs.read", actor, ok: false, detail: "rate-limited" });
-    return NextResponse.json({ error: "Too many read requests, slow down" }, { status: 429 });
+    return MsoResponse.json({ error: "Too many read requests, slow down" }, { status: 429 });
   }
 
   const path = new URL(req.url).searchParams.get("path") ?? "~";
   try {
-    return NextResponse.json(await readFile(path));
+    return MsoResponse.json(await readFile(path));
   } catch (e) {
     return apiError("fs/read", e);
   }

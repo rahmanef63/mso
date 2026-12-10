@@ -4,8 +4,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { NextRequest, NextResponse } from "./next-server-shim";
-import { runWithRequestHeaders } from "./next-headers-shim";
+import { MsoRequest, MsoResponse } from "./mso-fetch";
+import { runWithRequestHeaders } from "./request-headers";
 import { onRequestError } from "./server-bootstrap";
 import { injectScriptNonces } from "./csp-nonce";
 import { tryServeStatic } from "./static-assets";
@@ -14,7 +14,7 @@ import { proxy } from "../../proxy";
 export { injectScriptNonces };
 
 type RouteHandler = (
-  req: NextRequest,
+  req: MsoRequest,
   ctx: { params: Promise<Record<string, string | string[] | undefined>> },
 ) => Promise<Response> | Response;
 
@@ -109,14 +109,14 @@ export function getCompiledRoutes(rootDir = process.cwd()): CompiledRoute[] {
 
 function applyMiddlewareOverrides(reqHeaders: Headers, proxyRes: Response): Headers {
   const nextHeaders = new Headers(reqHeaders);
-  const overrideList = proxyRes.headers.get("x-middleware-override-headers");
+  const overrideList = proxyRes.headers.get("x-mso-override-headers");
   if (!overrideList) return nextHeaders;
   const allowed = new Set(overrideList.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
   for (const key of Array.from(nextHeaders.keys())) {
     if (!allowed.has(key.toLowerCase())) nextHeaders.delete(key);
   }
   for (const key of allowed) {
-    const val = proxyRes.headers.get(`x-middleware-request-${key}`);
+    const val = proxyRes.headers.get(`x-mso-request-${key}`);
     if (val !== null) nextHeaders.set(key, val);
   }
   return nextHeaders;
@@ -125,7 +125,7 @@ function applyMiddlewareOverrides(reqHeaders: Headers, proxyRes: Response): Head
 function copyProxyResponseHeaders(target: Headers, proxyRes: Response): void {
   proxyRes.headers.forEach((value, key) => {
     const lower = key.toLowerCase();
-    if (lower.startsWith("x-middleware-")) return;
+    if (lower.startsWith("x-mso-")) return;
     if (lower === "vary" && target.has("vary")) {
       const existing = (target.get("vary") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
       const seen = new Set(existing.map((s) => s.toLowerCase()));
@@ -143,17 +143,17 @@ function copyProxyResponseHeaders(target: Headers, proxyRes: Response): void {
 }
 
 export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd()): Promise<Response> {
-  let req = rawReq instanceof NextRequest ? rawReq : new NextRequest(rawReq.url, rawReq);
+  let req = rawReq instanceof MsoRequest ? rawReq : new MsoRequest(rawReq.url, rawReq);
   const proxyRes = await proxy(req);
-  const rewrite = proxyRes.headers.get("x-middleware-rewrite");
-  const isNext = proxyRes.headers.get("x-middleware-next") === "1";
+  const rewrite = proxyRes.headers.get("x-mso-rewrite");
+  const isNext = proxyRes.headers.get("x-mso-next") === "1";
 
   if (!rewrite && !isNext) return proxyRes;
 
   const overriddenHeaders = applyMiddlewareOverrides(req.headers, proxyRes);
   if (rewrite) {
-    const destUrl = new URL(rewrite, req.nextUrl);
-    if (destUrl.origin !== req.nextUrl.origin) {
+    const destUrl = new URL(rewrite, req.msoUrl);
+    if (destUrl.origin !== req.msoUrl.origin) {
       const upstream = await fetch(destUrl, {
         method: req.method,
         headers: overriddenHeaders,
@@ -164,9 +164,9 @@ export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd(
       });
       const resHeaders = new Headers(upstream.headers);
       copyProxyResponseHeaders(resHeaders, proxyRes);
-      return new NextResponse(upstream.body, { status: upstream.status, headers: resHeaders });
+      return new MsoResponse(upstream.body, { status: upstream.status, headers: resHeaders });
     }
-    req = new NextRequest(destUrl, {
+    req = new MsoRequest(destUrl, {
       method: req.method,
       headers: overriddenHeaders,
       body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
@@ -174,7 +174,7 @@ export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd(
       duplex: "half",
     });
   } else {
-    req = new NextRequest(req.url, {
+    req = new MsoRequest(req.url, {
       method: req.method,
       headers: overriddenHeaders,
       body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
@@ -182,16 +182,16 @@ export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd(
       duplex: "half",
     });
   }
-  if (req.nextUrl.pathname === "/sw.js" && (req.method === "GET" || req.method === "HEAD")) req = new NextRequest(new URL("/api/sw", req.nextUrl), { method: req.method, headers: overriddenHeaders });
+  if (req.msoUrl.pathname === "/sw.js" && (req.method === "GET" || req.method === "HEAD")) req = new MsoRequest(new URL("/api/sw", req.msoUrl), { method: req.method, headers: overriddenHeaders });
 
-  const pathname = req.nextUrl.pathname;
+  const pathname = req.msoUrl.pathname;
   for (const route of getCompiledRoutes(rootDir)) {
     const match = route.regex.exec(pathname);
     if (!match) continue;
     route.mod ??= (await import(pathToFileURL(route.filePath).href)) as RouteModule;
     const m = req.method.toUpperCase() as keyof RouteModule;
     const handler = route.mod[m] ?? (m === "HEAD" ? route.mod.GET : undefined);
-    if (!handler) return NextResponse.json({ error: "Method Not Allowed" }, { status: 405 });
+    if (!handler) return MsoResponse.json({ error: "Method Not Allowed" }, { status: 405 });
     try {
       const params = Promise.resolve(route.extract(match));
       const res = await runWithRequestHeaders(req.headers, () => handler(req, { params }));
@@ -199,7 +199,7 @@ export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd(
       return res;
     } catch (err) {
       await onRequestError(err, { path: pathname, method: req.method });
-      return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+      return MsoResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }
   }
 
@@ -215,7 +215,7 @@ export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd(
   }
   // A miss must not be cached: Cloudflare stores the 404 with its own Browser Cache
   // TTL, and the next probe then reads it as "Retrieved from Cache" (ZAP 10050).
-  const miss = new NextResponse("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
+  const miss = new MsoResponse("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
   copyProxyResponseHeaders(miss.headers, proxyRes);
   return miss;
 }

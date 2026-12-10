@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { LoginPasswordError, rotateLoginPassword, type LoginPasswordCode } from "@/lib/auth/login-password";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
@@ -17,20 +17,20 @@ const STATUS: Record<LoginPasswordCode, number> = {
   unchanged: 400,
 };
 
-export async function handlePostPassword(req: NextRequest): Promise<Response> {
-  if (IS_DEMO) return NextResponse.json({ error: "demo" }, { status: 403, headers: noStore });
+export async function handlePostPassword(req: MsoRequest): Promise<Response> {
+  if (IS_DEMO) return MsoResponse.json({ error: "demo" }, { status: 403, headers: noStore });
   const context = await getSessionContext();
   if (!context || context.role !== "owner") {
-    return NextResponse.json({ error: "owner_required" }, { status: 403, headers: noStore });
+    return MsoResponse.json({ error: "owner_required" }, { status: 403, headers: noStore });
   }
   let body: { currentPassword?: unknown; newPassword?: unknown; confirmPassword?: unknown };
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "invalid_body" }, { status: 400, headers: noStore });
+    return MsoResponse.json({ error: "invalid_body" }, { status: 400, headers: noStore });
   }
   if (typeof body.currentPassword !== "string" || typeof body.newPassword !== "string" || typeof body.confirmPassword !== "string") {
-    return NextResponse.json({ error: "invalid_body" }, { status: 400, headers: noStore });
+    return MsoResponse.json({ error: "invalid_body" }, { status: 400, headers: noStore });
   }
   try {
     await rotateLoginPassword({
@@ -44,8 +44,8 @@ export async function handlePostPassword(req: NextRequest): Promise<Response> {
     if (code === "bad_current" || code === "rate_limited") {
       await audit({ action: "auth.password", actor: context.session.device_id, ok: false, detail: code });
     }
-    return NextResponse.json({ error: code }, { status: STATUS[code], headers: noStore });
+    return MsoResponse.json({ error: code }, { status: STATUS[code], headers: noStore });
   }
   await audit({ action: "auth.password", actor: context.session.device_id, ok: true, detail: "rotated" });
-  return NextResponse.json({ ok: true }, { headers: noStore });
+  return MsoResponse.json({ ok: true }, { headers: noStore });
 }

@@ -172,18 +172,18 @@ export async function runCutoverDrill(opts = {}) {
 
     const rollbackPlan = buildRollbackPlan({ currentRuntime: "hybrid", lastKnownGoodSha });
     assert.equal(rollbackPlan.fromRuntime, "hybrid");
-    assert.equal(rollbackPlan.toRuntime, "next");
-    assert.ok(rollbackPlan.nextIntact && !rollbackPlan.stateConversionRequired && rollbackPlan.steps.length >= 3);
+    assert.equal(rollbackPlan.toRuntime, "bun");
+    assert.ok(rollbackPlan.bunIntact && !rollbackPlan.stateConversionRequired && rollbackPlan.steps.length >= 3);
 
-    const nextSel = selectRuntime({ requested: "next" });
-    assert.ok(nextSel.runtime === "next" && nextSel.fallback === false);
+    const bunSel = selectRuntime({ requested: "next" });
+    assert.ok(bunSel.runtime === "bun" && bunSel.fallback === false);
 
     const failSafe = selectRuntime({
       requested: "hybrid", rustBin: "/nonexistent/mso-shell-host", assetsDir, apiOrigin: "http://127.0.0.1:4005",
     });
     assert.deepEqual(
       { runtime: failSafe.runtime, fallback: failSafe.fallback, reason: failSafe.reason },
-      { runtime: "next", fallback: true, reason: "missing_rust_binary" },
+      { runtime: "bun", fallback: true, reason: "missing_rust_binary" },
     );
 
     const afterHashes = hashStateDir(stateDir);

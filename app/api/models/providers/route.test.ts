@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(async () => true),
@@ -23,7 +23,7 @@ vi.mock("@/lib/models/discovery.js", () => ({
 import { GET } from "./route";
 
 const getReq = (url = "https://mso.example/api/models/providers") =>
-  new NextRequest(url, { method: "GET" });
+  new MsoRequest(url, { method: "GET" });
 
 beforeEach(() => {
   vi.clearAllMocks();

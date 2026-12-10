@@ -31,9 +31,9 @@ flowchart LR
 
 ## Live proxy authority
 
-Production starts through `node scripts/server.mjs` (also used by `bun start` and the
-gateway runtime). The public Node server owns WebSocket upgrades and forwards normal
-HTTP to Next on a private loopback socket. Its private, process-secret policy endpoint
+Production starts through `bun scripts/server.mjs` (also used by `bun start` and the
+gateway runtime). That Bun process owns WebSocket upgrades and the route modules.
+Its private, process-secret policy endpoint
 reuses the same live device/session checks as HTTP. Managed dashboards and Camoufox
 revalidate before both socket directions deliver data and every second while idle.
 Logout, device revocation/demotion, expiry or session-policy rotation closes access.

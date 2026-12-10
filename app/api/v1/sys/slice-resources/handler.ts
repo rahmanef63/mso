@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { knownSliceDirectories } from "@/lib/resources/slices";
@@ -23,9 +23,9 @@ const headers = { "Cache-Control": "private, no-store" };
  * The report says so in `scope` rather than implying isolation it cannot provide.
  */
 export async function handleGetSliceResources(req: Request): Promise<Response> {
-  if (!(await verifyAuth(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await verifyAuth(req))) return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
   const context = await getSessionContext();
-  if (context?.role !== "owner") return NextResponse.json({ error: "owner_required" }, { status: 403 });
+  if (context?.role !== "owner") return MsoResponse.json({ error: "owner_required" }, { status: 403 });
 
   const { buckets, dropped } = aggregateSliceUsage();
   const report = buildResourceReport({
@@ -35,7 +35,7 @@ export async function handleGetSliceResources(req: Request): Promise<Response> {
     bufferCapacity: LEDGER_CAPACITY,
   });
 
-  return NextResponse.json(
+  return MsoResponse.json(
     {
       ...report,
       worst: worstOffenders(report),

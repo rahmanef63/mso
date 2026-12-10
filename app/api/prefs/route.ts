@@ -1,13 +1,10 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handleGetPrefs, handlePostPrefs } from "./handler";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   return handleGetPrefs();
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: MsoRequest) {
   return handlePostPrefs(req);
 }

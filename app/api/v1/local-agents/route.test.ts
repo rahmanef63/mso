@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   list: vi.fn(), touch: vi.fn(), end: vi.fn(), inbox: vi.fn(), update: vi.fn(), send: vi.fn(), reply: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/agent/local-agent-messaging", () => ({ sendLocalAgentMessage: moc
 vi.mock("@/lib/agent/local-agent-events", () => ({ subscribeLocalAgentMessages: mocks.subscribe }));
 
 const { GET, POST } = await import("./route");
-const post = (body: object) => new NextRequest("http://localhost/api/v1/local-agents", {
+const post = (body: object) => new MsoRequest("http://localhost/api/v1/local-agents", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
 
@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe("native local agent API", () => {
   it("lists only same-principal live agents with the current session excluded", async () => {
-    const response = await GET(new NextRequest("http://localhost/api/v1/local-agents?session=session-a"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/local-agents?session=session-a"));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ agents: [{ id: "session-b", label: "[agent-b]", status: "idle" }] });
     expect(mocks.list).toHaveBeenCalledWith("cli:cli-test", { currentSessionId: "session-a", includeOffline: false });
@@ -86,7 +86,7 @@ describe("native local agent API", () => {
     expect(mocks.update).toHaveBeenCalledWith("cli:cli-test", "session-a", ["localmsg_1"], "read");
   });
   it("rejects oversized API bodies before JSON parsing", async () => {
-    const response = await POST(new NextRequest("http://localhost/api/v1/local-agents", {
+    const response = await POST(new MsoRequest("http://localhost/api/v1/local-agents", {
       method: "POST", headers: { "content-type": "application/json", "content-length": String(200 * 1024) },
       body: JSON.stringify({ action: "send", sessionId: "session-a", target: "agent-b", message: "x" }),
     }));

@@ -2,7 +2,6 @@
 // runner, and the assertions are about the ARGV that would have been spawned.
 import { describe, expect, it, vi } from "vitest";
 
-
 const { listDesktopContainers, parseContainerLine } = await import("./inventory");
 
 const ID = "a1b2c3d4e5f6";

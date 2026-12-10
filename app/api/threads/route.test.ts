@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import os from "node:os";
 import path from "node:path";
 
@@ -22,7 +22,7 @@ const { GET, POST, PATCH } = await import("./route");
 const { getThread, saveThread } = await import("@/lib/ai/threads");
 
 function patchRequest(body: unknown) {
-  return new NextRequest("http://localhost/api/threads", {
+  return new MsoRequest("http://localhost/api/threads", {
     method: "PATCH",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -47,7 +47,7 @@ describe("/api/threads route", () => {
   });
 
   it("creates and retrieves threads via POST and GET", async () => {
-    const postReq = new NextRequest("http://localhost/api/threads", {
+    const postReq = new MsoRequest("http://localhost/api/threads", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -59,7 +59,7 @@ describe("/api/threads route", () => {
     const postRes = await POST(postReq);
     expect(postRes.status).toBe(200);
 
-    const getReq = new NextRequest("http://localhost/api/threads?id=thread_post_get");
+    const getReq = new MsoRequest("http://localhost/api/threads?id=thread_post_get");
     const getRes = await GET(getReq);
     expect(getRes.status).toBe(200);
     const getData = await getRes.json();

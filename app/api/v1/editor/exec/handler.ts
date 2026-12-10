@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionActor } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
@@ -33,7 +33,7 @@ type Body = {
 };
 
 const rawUrl = (path: string) => "/api/v1/fs/raw?path=" + encodeURIComponent(path);
-const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const bad = (error: string, status = 400) => MsoResponse.json({ error }, { status });
 
 async function docFromImagePath(path: string, name?: string): Promise<{ doc: Doc; fallback?: boolean }> {
   const info = await statReadable(path);
@@ -46,7 +46,7 @@ async function docFromImagePath(path: string, name?: string): Promise<{ doc: Doc
 
 export async function handleGetEditorExec(req: Request): Promise<Response> {
   if (!(await verifyAuth(req))) return bad("unauthorized", 401);
-  return NextResponse.json({ tools: HEADLESS_TOOLS });
+  return MsoResponse.json({ tools: HEADLESS_TOOLS });
 }
 
 export async function handlePostEditorExec(req: Request): Promise<Response> {
@@ -55,7 +55,7 @@ export async function handlePostEditorExec(req: Request): Promise<Response> {
   const actor = await getSessionActor();
   if (rateLimited(`editor.exec:${actor ?? "anon"}`, EDITOR_EXEC_MAX, EDITOR_EXEC_WINDOW_MS)) {
     audit({ action: "fs.write", actor, ok: false, detail: "editor.exec: rate-limited" });
-    return NextResponse.json({ error: "Too many editor requests, slow down" }, { status: 429 });
+    return MsoResponse.json({ error: "Too many editor requests, slow down" }, { status: 429 });
   }
 
   let body: Body;
@@ -125,7 +125,7 @@ export async function handlePostEditorExec(req: Request): Promise<Response> {
       meta: { commands: commands.length, written: Boolean(body.path) },
     });
 
-    return NextResponse.json({
+    return MsoResponse.json({
       doc: out,
       results,
       ...(body.path ? { written: body.path } : {}),

@@ -42,7 +42,6 @@ describe("tools/call enforces scope even when the tool was never listed", () => 
     expect((await dispatch(call("fs_read", {}), "read")).error).toMatchObject({ code: -32602 });
   });
 
-
   it("records missing required arguments as invalid_args inside the exact workflow", async () => {
     const actor = "mcp:invalid-args";
     const started = await dispatch(call("workflow_start", { intent: "test invalid argument telemetry" }), "write", actor);

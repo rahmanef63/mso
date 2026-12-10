@@ -3,7 +3,7 @@
 // "use server" directive was a no-op and is gone.
 
 import { requireSession } from "@/lib/auth/require-session";
-import { headers } from "next/headers";
+import { headers } from "@/lib/http/request-headers";
 import { getClient, ensureClient, isAutoRegisterableClientId, storeCode, CODE_TTL_MS } from "@/lib/mcp/store";
 import type { McpToolProfile } from "@/lib/mcp/tool-contract";
 import { randomToken, isAllowedRedirect } from "@/lib/mcp/pkce";

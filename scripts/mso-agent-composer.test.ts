@@ -83,7 +83,6 @@ describe("MSO Agent interactive composer primitives", () => {
     composer.close();
   });
 
-
   it("renders skill lifecycle markers distinctly from commands", async () => {
     class FakeInput extends EventEmitter {
       isRaw = false; resume() {} pause() {} setRawMode(value: boolean) { this.isRaw = value; }
@@ -108,7 +107,6 @@ describe("MSO Agent interactive composer primitives", () => {
     input.emit("keypress", undefined, { ctrl: true, name: "c" });
     await answer; composer.close();
   });
-
 
   it("exits on Ctrl+C at an empty prompt but only clears when text exists", async () => {
     class FakeInput extends EventEmitter { isRaw = false; resume() {} pause() {} setRawMode(value: boolean) { this.isRaw = value; } }
@@ -177,7 +175,6 @@ describe("MSO Agent interactive composer primitives", () => {
     composer.close();
   });
 
-
   it("can cancel a waiting prompt when Ctrl+C arrives as an OS SIGINT after an external TTY child", async () => {
     class FakeInput extends EventEmitter { isRaw = false; resume() {} pause() {} setRawMode(value: boolean) { this.isRaw = value; } }
     class FakeOutput { columns = 88; chunks: string[] = []; write(value: string) { this.chunks.push(String(value)); return true; } }
@@ -207,6 +204,5 @@ describe("MSO Agent interactive composer primitives", () => {
     expect(rendered).toContain("draft kept");
     composer.close();
   });
-
 
 });

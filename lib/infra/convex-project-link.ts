@@ -129,12 +129,6 @@ export async function readProjectConvexUsage(folder: string): Promise<ProjectCon
   const directory = await fs.lstat(base).catch(() => null);
   if (!directory?.isDirectory()) return { convexDirectory: false, identifiers };
   const convexDir = await fs.lstat(path.join(base, "convex")).catch(() => null);
-  // Both read sites name their file with a LITERAL, never a loop variable. Turbopack
-  // traces `fs` calls in an App Route's module graph; a path segment arriving from an
-  // iteration made the base "dynamic", so it fell back to tracing the whole project
-  // ("Dynamic filesystem access causes tracing of the whole project") and the release
-  // gate — where any build warning is a failure — rejected the build. `base` itself is
-  // fine: it only ever gains fixed segments below it.
   for (const text of [
     await readBoundedRegularFile(path.join(base, ".env.local"), MAX_ENV_BYTES),
     await readBoundedRegularFile(path.join(base, ".env"), MAX_ENV_BYTES),

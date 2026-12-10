@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-
 const mocks = vi.hoisted(() => ({
   demo: false,
   role: "operator" as string | null,

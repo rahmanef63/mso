@@ -1,10 +1,10 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), apps: vi.fn(), metadata: vi.fn(), save: vi.fn() }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionContext: mocks.session }));
 vi.mock("@/lib/host/workflow-embeds-api", () => ({ workflowEmbedSettings: mocks.apps, saveWorkflowSurface: mocks.save, SurfaceConfigError: class extends Error {} }));
 import { GET, POST } from "./route";
-const request = () => new NextRequest("https://cockpit.example.test/api/v1/workflow-embeds");
+const request = () => new MsoRequest("https://cockpit.example.test/api/v1/workflow-embeds");
 beforeEach(() => { vi.clearAllMocks(); mocks.apps.mockResolvedValue({ apps: [], revision: "test", configurable: true }); });
 describe("workflow embed metadata access", () => {
   it("requires an authenticated approved device", async () => {

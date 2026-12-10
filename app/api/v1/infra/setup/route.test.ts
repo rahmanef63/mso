@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ vi.mock("@/lib/host/audit-api", () => ({
 import { POST } from "./route";
 
 const postReq = (body: unknown) =>
-  new NextRequest("https://mso.example.com/api/v1/infra/setup", {
+  new MsoRequest("https://mso.example.com/api/v1/infra/setup", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

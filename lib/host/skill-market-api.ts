@@ -11,7 +11,7 @@ import type { SkillMarketRow, SkillMarketSnapshot, SkillMarketState } from "@/li
 
 const runFile = promisify(execFile);
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
-const installRoot = () => path.resolve(/* turbopackIgnore: true */ process.env.MSO_SKILL_INSTALL_ROOT || path.join(os.homedir(), ".mso", "skills"));
+const installRoot = () => path.resolve(process.env.MSO_SKILL_INSTALL_ROOT || path.join(os.homedir(), ".mso", "skills"));
 const idPattern = /^[a-z][a-z0-9-]{0,63}$/;
 
 /** Fixed repository-owned program and argv: no manifest can supply executable code. */

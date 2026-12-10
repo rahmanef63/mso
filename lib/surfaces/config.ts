@@ -13,7 +13,7 @@ export function surfaceRegistryPath(): string {
   const value = process.env.MSO_SURFACE_APPS_FILE?.trim();
   if (!value) return DEFAULT_REGISTRY;
   // This is installation-owned runtime state, never an input to deployment tracing.
-  return resolve(/* turbopackIgnore: true */ value === "~" ? homedir() : value.startsWith("~/") ? `${homedir()}/${value.slice(2)}` : value);
+  return resolve(value === "~" ? homedir() : value.startsWith("~/") ? `${homedir()}/${value.slice(2)}` : value);
 }
 const SAFE_SANDBOX = new Set([
   "allow-downloads", "allow-forms", "allow-modals", "allow-orientation-lock",
@@ -97,7 +97,7 @@ function parseApp(entry: unknown, seen: Set<string>): SurfaceApp | null {
 async function readOwnerRegistry(): Promise<string | undefined> {
   try {
     // Owner-local runtime configuration is not a build asset or a project-wide glob.
-    const raw = await fs.readFile(/* turbopackIgnore: true */ surfaceRegistryPath(), "utf8");
+    const raw = await fs.readFile(surfaceRegistryPath(), "utf8");
     return Buffer.byteLength(raw, "utf8") <= MAX_RAW_BYTES ? raw : undefined;
   } catch {
     return undefined;

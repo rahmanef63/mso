@@ -1,7 +1,7 @@
 // MSO HTTP server bootstrap & error audit hook (replaces Next.js instrumentation.ts).
 
 export async function registerServerBootstrap(): Promise<void> {
-  const { cookies } = await import("next/headers");
+  const { cookies } = await import("@/lib/http/request-headers");
   const { registerSessionCookieReader, readSessionCookiesFromStore } = await import("../auth/require-session");
   registerSessionCookieReader(async () => readSessionCookiesFromStore(await cookies()));
 

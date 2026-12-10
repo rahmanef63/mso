@@ -183,7 +183,6 @@ describe("test-run guard", () => {
   });
 });
 
-
 describe("bounded audit storage", () => {
   it("suppresses auth rate-limit amplification after the bounded window budget", async () => {
     for (let i = 0; i < 100; i++) await audit({ action: "auth.ratelimited", ip: "203.0.113.1", ok: false });

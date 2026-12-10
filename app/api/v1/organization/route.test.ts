@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -37,8 +37,8 @@ vi.mock("@/lib/agent/organization-runtime", () => ({
 
 import { GET, POST } from "./route";
 
-function makeReq(url: string, method = "GET", body?: unknown): NextRequest {
-  return new NextRequest(url, {
+function makeReq(url: string, method = "GET", body?: unknown): MsoRequest {
+  return new MsoRequest(url, {
     method,
     headers: body ? { "content-type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,

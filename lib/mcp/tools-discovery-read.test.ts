@@ -60,7 +60,6 @@ const tool = (name: string) => {
 };
 const run = (name: string, args: Record<string, unknown> = {}) => tool(name).run(args, { scope: "read" as const });
 
-
 afterAll(async () => {
   if (previous === undefined) delete process.env.OS_FS_READ_ROOTS;
   else process.env.OS_FS_READ_ROOTS = previous;

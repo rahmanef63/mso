@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const TEMPLATE = "{id}.mso.example.com";
 const ROUTES = JSON.stringify([{
@@ -15,7 +15,7 @@ async function loadProxy(ingress = "") {
 }
 
 function req(path: string, signature = "a".repeat(64)) {
-  return new NextRequest(`https://hermes.mso.example.com${path}`, {
+  return new MsoRequest(`https://hermes.mso.example.com${path}`, {
     method: "POST",
     headers: {
       host: "hermes.mso.example.com",
@@ -28,7 +28,7 @@ function req(path: string, signature = "a".repeat(64)) {
     body: "{}",
   });
 }
-const rewriteOf = (res: Response) => res.headers.get("x-middleware-rewrite");
+const rewriteOf = (res: Response) => res.headers.get("x-mso-rewrite");
 afterEach(() => vi.unstubAllEnvs());
 
 describe("proxy opt-in project ingress", () => {

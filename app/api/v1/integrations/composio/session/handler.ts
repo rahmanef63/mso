@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { rateLimited } from "@/lib/host/limits-api";
 import { audit } from "@/lib/host/audit-api";
@@ -19,23 +19,23 @@ async function selection(user: unknown, connection: unknown) {
   return { user: selected.user, values: backing.values, cacheable: !backing.uid.startsWith("legacy:"), scope: composioConnectionScope(selected.connection.uid, backing.uid, backing.revision) };
 }
 
-export async function handleGetComposioSession(req: NextRequest): Promise<Response> {
+export async function handleGetComposioSession(req: MsoRequest): Promise<Response> {
   const context = await getSessionContext();
-  if (context?.role !== "owner") return NextResponse.json({ error: "owner_required" }, { status: 403, headers });
+  if (context?.role !== "owner") return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
   try {
-    const selected = await selection(req.nextUrl.searchParams.get("user"), req.nextUrl.searchParams.get("connection"));
-    return NextResponse.json({ keyKind: composioKeyKind(selected.values) }, { headers });
+    const selected = await selection(req.msoUrl.searchParams.get("user"), req.msoUrl.searchParams.get("connection"));
+    return MsoResponse.json({ keyKind: composioKeyKind(selected.values) }, { headers });
   } catch (error) {
     const safe = error instanceof IntegrationError ? error : new IntegrationError("composio_session_failed", 502);
-    return NextResponse.json({ error: safe.message }, { status: safe.status, headers });
+    return MsoResponse.json({ error: safe.message }, { status: safe.status, headers });
   }
 }
 
-export async function handlePostComposioSession(req: NextRequest): Promise<Response> {
+export async function handlePostComposioSession(req: MsoRequest): Promise<Response> {
   const context = await getSessionContext();
-  if (context?.role !== "owner") return NextResponse.json({ error: "owner_required" }, { status: 403, headers });
+  if (context?.role !== "owner") return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
   if (rateLimited(`composio.session:${context.session.device_id ?? "unknown"}`, 10, 60_000)) {
-    return NextResponse.json({ error: "rate_limited" }, { status: 429, headers });
+    return MsoResponse.json({ error: "rate_limited" }, { status: 429, headers });
   }
   try {
     const input = req.body && req.headers.get("content-length") !== "0" ? await readRequestJson(req, 4096) : {};
@@ -55,7 +55,7 @@ export async function handlePostComposioSession(req: NextRequest): Promise<Respo
       ok: true,
       detail: `composio.session.${session.reused ? "reuse" : "create"}`,
     });
-    return NextResponse.json(
+    return MsoResponse.json(
       {
         mcpUrl: session.mcpUrl,
         ...(session.expiresAt !== undefined ? { expiresAt: session.expiresAt } : {}),
@@ -67,6 +67,6 @@ export async function handlePostComposioSession(req: NextRequest): Promise<Respo
       error instanceof IntegrationError || error instanceof RequestBodyError
         ? error
         : new IntegrationError("composio_session_failed", 502);
-    return NextResponse.json({ error: safe.message }, { status: safe.status, headers });
+    return MsoResponse.json({ error: safe.message }, { status: safe.status, headers });
   }
 }

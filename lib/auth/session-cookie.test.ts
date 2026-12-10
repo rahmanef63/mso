@@ -21,7 +21,6 @@ afterEach(() => {
   delete process.env.OS_SESSION_COOKIE_DOMAIN;
 });
 
-
 describe("configuredSessionCookieScope", () => {
   it("canonicalizes the policy that signed sessions are bound to", () => {
     delete process.env.OS_SESSION_COOKIE_DOMAIN;

@@ -25,7 +25,6 @@ exec /bin/mv "$@"
     expect(fs.existsSync(path.join(f.state, "state.json"))).toBe(false);
   });
 
-
   it("fails closed on empty or symlinked persisted state instead of treating it as absent", () => {
     const empty = fixture(); fs.writeFileSync(path.join(empty.state, "state.json"), "", { mode: 0o600 });
     let out = spawnSync(GATEWAY, ["status"], { encoding: "utf8", env: empty.env });
@@ -47,7 +46,6 @@ exec /bin/mv "$@"
     run(["stop"], f.env); expect(alive(child.pid!)).toBe(true);
   });
 
-
   it("can stop an owned Next-style process even after its argv/process title changes", async () => {
     const f = fixture();
     const child = spawn(process.execPath, ["-e", "process.title='next-server (fixture)';process.on('SIGTERM',()=>process.exit(0));setInterval(()=>{},1000)"]);
@@ -59,7 +57,6 @@ exec /bin/mv "$@"
     run(["stop"], f.env); await Promise.race([closed, new Promise((r) => setTimeout(r, 600))]);
     expect(alive(child.pid!)).toBe(false);
   });
-
 
   it("rolls back an unpersisted tunnel when the launcher is terminated during readiness", async () => {
     const f = fixture();

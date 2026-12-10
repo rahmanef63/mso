@@ -1,13 +1,10 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { getOrganizationResponse, handleOrganizationAction } from "@/lib/agent/organization-service";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function GET(req: NextRequest) {
+export async function GET(req: MsoRequest) {
   return getOrganizationResponse(req);
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: MsoRequest) {
   return handleOrganizationAction(req);
 }

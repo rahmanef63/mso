@@ -1,7 +1,6 @@
 import { publicOrigin } from "@/lib/mcp/origin";
 import { mcpEnabled } from "@/lib/mcp/scope";
 
-
 // RFC 8414 — authorization-server metadata. Public clients only (no secret),
 // PKCE S256 only; authorization_code + rotating refresh_token grants. Dynamic Client Registration is
 // advertised because Claude.ai, Cursor and mcp-remote all expect it; ChatGPT

@@ -4,9 +4,9 @@ vi.mock("@/lib/auth/require-session", () => ({ getSessionContext: mocks.auth }))
 vi.mock("@/lib/host/agent-vault-api", () => ({ getAgentVault: mocks.get, syncAgentVault: mocks.sync }));
 vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 vi.mock("@/lib/host/limits-api", () => ({ rateLimited: mocks.rate }));
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { GET, POST } from "./route";
-const request = (method: string, body?: string) => new NextRequest("http://localhost/api/v1/agent-vault?project=fixture", { method, ...(body ? { body, headers: { "content-type": "application/json" } } : {}) });
+const request = (method: string, body?: string) => new MsoRequest("http://localhost/api/v1/agent-vault?project=fixture", { method, ...(body ? { body, headers: { "content-type": "application/json" } } : {}) });
 beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockResolvedValue({ role: "owner", session: { device_id: "fixture-owner" } }); mocks.rate.mockReturnValue(false); mocks.get.mockResolvedValue({ state: {} }); mocks.sync.mockResolvedValue({ state: { root: "/fixture/data" } }); });
 describe("agent vault owner-private route", () => {
   it.each(["viewer", "operator"])("refuses %s reads and refreshes before touching data", async role => {

@@ -102,7 +102,6 @@ it.each(["unprepared", "removed"] as const)("keeps configured reads and metadata
     .toMatchObject({ kind: "error", message: expect.stringContaining(state === "unprepared" ? "no verified workspace" : "ENOENT") });
 });
 
-
 it.each(["unprepared", "removed"] as const)("keeps owned workflow status available when the workspace is %s", async state => {
   const id = state === "unprepared" ? await start() : workflowId;
   if (state === "removed") await fs.rm(workspace, { recursive: true });

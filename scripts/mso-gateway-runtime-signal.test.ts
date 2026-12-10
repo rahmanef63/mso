@@ -18,8 +18,8 @@ describe("mso fallback runtime signal safety", () => {
     fs.cpSync(path.join(ROOT, "scripts/lib"), path.join(root, "scripts/lib"), { recursive: true });
     fs.copyFileSync(GATEWAY, path.join(root, "scripts/mso-gateway")); fs.chmodSync(path.join(root, "scripts/mso-gateway"), 0o755);
     fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ version: VERSION }));
-    fs.mkdirSync(path.join(root, ".next"), { recursive: true }); fs.writeFileSync(path.join(root, ".next/BUILD_ID"), "fixture\n");
-    fs.mkdirSync(path.join(root, "node_modules/next/dist/bin"), { recursive: true });
+    fs.mkdirSync(path.join(root, "frontend/svelte/build"), { recursive: true });
+    fs.writeFileSync(path.join(root, "frontend/svelte/build/index.html"), "<!doctype html><title>mso</title>\n");
     const pidFile = path.join(f.dir, "runtime-pid");
     fs.writeFileSync(path.join(root, "scripts/server.mjs"), `
 import http from 'node:http'; import fs from 'node:fs'; const args=process.argv.slice(2);

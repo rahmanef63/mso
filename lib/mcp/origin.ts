@@ -84,7 +84,6 @@ export function mcpRequestOriginAllowed(req: Request): boolean {
   return false;
 }
 
-
 export function mcpCorsHeaders(req: Request): Record<string, string> {
   const raw = req.headers.get("origin");
   if (!raw || !mcpRequestOriginAllowed(req)) return {};

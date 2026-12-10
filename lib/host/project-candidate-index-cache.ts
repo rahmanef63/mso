@@ -156,7 +156,6 @@ export async function loadCandidateIndex(projectPath: string, revision: string):
   return { index, rebuilt: true };
 }
 
-
 export async function candidateEntriesFromSeed(projectPath: string, seedPaths: string[]): Promise<CandidateEntry[]> {
   const root = await fs.realpath(projectPath);
   const out: CandidateEntry[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { proxy } from "../proxy";
 
 /** The proxy ceiling used to be a flat 1 MiB, so the owner icon upload (8 MiB route
@@ -7,7 +7,7 @@ import { proxy } from "../proxy";
  *  ran. It is now per-path from scripts/server-body-policy.mjs, and a positive list
  *  means a new sibling route is not silently widened. */
 function request(path: string, bytes: number) {
-  return new NextRequest(new URL(`https://mso.example.com${path}`), {
+  return new MsoRequest(new URL(`https://mso.example.com${path}`), {
     method: "POST",
     headers: { "content-length": String(bytes), host: "mso.example.com" },
   });

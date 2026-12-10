@@ -4,7 +4,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedAppJob } from "./types";
 
-
 const mocks = vi.hoisted(() => ({
   running: true,
   stopCalls: 0,

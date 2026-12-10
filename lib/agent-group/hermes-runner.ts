@@ -48,9 +48,7 @@ export async function runHermesTurn(input: HermesTurnInput): Promise<HermesTurnR
     resumeSessionId = input.resumeSessionId;
   }
 
-  // `hermes` resolves from PATH (the mso.service unit includes ~/.local/bin), and a
-  // literal binary keeps Turbopack's file tracing static — a dynamic path made the
-  // build trace the whole project and fail the release warning gate.
+  // `hermes` resolves from PATH. The service unit includes ~/.local/bin.
   const args = ["chat", "-p", profile, "-Q", "-q", buildHermesQuery(input.prompt, input.system)];
   if (resumeSessionId) args.push("-r", resumeSessionId);
 

@@ -61,7 +61,7 @@ them under `~/.mso/features/` via `bun run feature:pack` (see
 
 ## Runtime and build layout (v2)
 
-- **Backend:** zero-framework Web Fetch router. `scripts/server.mjs` owns the Node/Bun HTTP
+- **Backend:** zero-framework Web Fetch router. `bun scripts/server.mjs` owns the HTTP
   server, body limits and WebSocket upgrades; `lib/http/router.ts` resolves and dispatches
   every `app/**/route.ts` handler, applies `proxy.ts` rewrites/CSP, and serves the static
   `frontend/svelte/build/` tree. There is no Next.js App Router runtime.

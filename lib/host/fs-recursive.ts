@@ -38,7 +38,7 @@ export async function copyPinned(source: string, destination: string): Promise<v
   if (stat.isSymbolicLink()) {
     // Copy the link itself; later reads still enforce the target's credential/root boundary.
     const link = await fs.readlink(source);
-    const target = path.isAbsolute(link) ? link : path.resolve(/* turbopackIgnore: true */ await fs.realpath(/* turbopackIgnore: true */ path.dirname(source)), link);
+    const target = path.isAbsolute(link) ? link : path.resolve(await fs.realpath(path.dirname(source)), link);
     const tmp = `${destination}.tmp-${randomUUID()}`;
     try { await fs.symlink(target, tmp); await fs.rename(tmp, destination); }
     finally { await fs.unlink(tmp).catch(() => undefined); }

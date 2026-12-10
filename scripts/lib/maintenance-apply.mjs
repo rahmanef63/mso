@@ -39,7 +39,9 @@ export function assertOffline(plan) {
   for (const pid of fs.readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
     try {
       const comm = fs.readFileSync(`/proc/${pid}/comm`, "utf8");
-      if (!/next-server/.test(comm)) continue;
+      const cmdline = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8");
+      const bunServer = /scripts\/server\.mjs/.test(cmdline);
+      if (!/next-server/.test(comm) && !bunServer) continue;
       const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
       if (JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8")).name === "mso") throw new Error(`MSO runtime ${pid} is still running; stop it first`);
     } catch (error) { if (error.message.startsWith("MSO runtime")) throw error; }

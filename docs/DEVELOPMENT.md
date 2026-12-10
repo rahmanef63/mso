@@ -260,13 +260,15 @@ non-destructive static check, `bun run typecheck && bun run lint` is the cheap g
 Recovery if a chunk mismatch is live: wait for any active self-update finalizer to
 finish, then run `mso update --rebuild` and re-run the post-deploy smoke check.
 
-## Package manager: bun installs, Node runs
+## Package manager: Bun runs the server
 
-**bun is the installer. The runtime is still Node 22** — `.nvmrc` and `engines.node`
-mean what they say, and prod's `ExecStart` is `npm run start`. `next`, `tsc`, `eslint`
-and `vitest` all ship a `#!/usr/bin/env node` shebang, and `bun run <script>` honours a
-shebang, so the tools execute under Node exactly as before. Migrated from pnpm 10.32.1
-on 2026-08-03; `bun.lock` is committed and `pnpm-lock.yaml` is gone.
+**Bun is the package manager and the HTTP server.** Prod `ExecStart` is
+`bun scripts/server.mjs`. `tsc`, `eslint`, and `vitest` still ship a
+`#!/usr/bin/env node` shebang, and `bun run <script>` honours a shebang, so those
+tools execute under Node. `.nvmrc` and `engines.node` pin that tool runtime.
+`node-pty` is built against the Node ABI. The locked node-gyp cache in
+`scripts/install/node-gyp.sh` is the one installer step that still calls `npm ci`.
+Migrated from pnpm on 2026-08-03; `bun.lock` is committed and `pnpm-lock.yaml` is gone.
 
 Three things that will bite:
 

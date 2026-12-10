@@ -3,14 +3,14 @@
 // production must never be frameable, and a local dev server must be frameable by the
 // preview panel that is showing it.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 vi.mock("@/lib/managed-apps/session", () => ({ gateManagedApp: vi.fn(async () => null) }));
 
 /** As it arrives from the local proxy: Host is the machine the developer opened. */
-function req(host: string, path = "/"): NextRequest {
+function req(host: string, path = "/"): MsoRequest {
   const headers = new Headers();
   headers.set("host", host);
-  return new NextRequest(`https://${host}${path}`, { headers });
+  return new MsoRequest(`https://${host}${path}`, { headers });
 }
 
 afterEach(() => {

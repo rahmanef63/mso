@@ -5,10 +5,10 @@
 //    "cockpit is unreachable" cases below are security tests, not routing tests.
 //  • single origin (unset) — dev, demo and the rollback path, unchanged.
 // A middleware rewrite is asserted through the response contract Next uses for it:
-// `x-middleware-rewrite` for the destination and `x-middleware-request-*` for the
+// `x-mso-rewrite` for the destination and `x-mso-request-*` for the
 // request headers handed to the route.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 vi.mock("@/lib/managed-apps/session", () => ({ gateManagedApp: vi.fn(async () => null) }));
 
 const TEMPLATE = "{id}.mso.example.com";
@@ -27,15 +27,15 @@ function req(
   host: string,
   path: string,
   init: { method?: string; headers?: HeadersInit; body?: string } = {},
-): NextRequest {
+): MsoRequest {
   const headers = new Headers(init.headers);
   headers.set("host", host);
-  return new NextRequest(`https://${host}${path}`, { ...init, headers });
+  return new MsoRequest(`https://${host}${path}`, { ...init, headers });
 }
 
-const rewriteOf = (res: Response) => res.headers.get("x-middleware-rewrite");
+const rewriteOf = (res: Response) => res.headers.get("x-mso-rewrite");
 const stampedHost = (res: Response) =>
-  res.headers.get(`x-middleware-request-${APP_HOST_HEADER}`);
+  res.headers.get(`x-mso-request-${APP_HOST_HEADER}`);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -127,7 +127,7 @@ describe("app host → that app's proxy, and nothing else", () => {
     const res = await proxy(req("hermes.mso.example.com", "/"));
     // The route sets its own, scoped to the app origin — see proxy-csp.ts.
     expect(res.headers.get("content-security-policy")).toBeNull();
-    expect(res.headers.get("x-middleware-request-x-nonce")).toBeNull();
+    expect(res.headers.get("x-mso-request-x-nonce")).toBeNull();
   });
 
   it("overwrites a client-supplied copy of the app-host header", async () => {
@@ -249,7 +249,7 @@ describe("the app-host header is never accepted from a client", () => {
       );
       expect(stampedHost(res)).toBeNull();
       expect(
-        res.headers.get("x-middleware-override-headers") ?? "",
+        res.headers.get("x-mso-override-headers") ?? "",
       ).not.toContain(APP_HOST_HEADER);
     },
   );

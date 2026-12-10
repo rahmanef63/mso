@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { createAgentSession } from "@/lib/agent/session-store";
 import { rateLimited, rateLimitedUntrusted } from "@/lib/host/limits-api";
 import { clientIp } from "@/lib/host/request-ip";
@@ -14,14 +14,14 @@ import { workflowWebhookSecret } from "@/lib/workflow/variables";
 const noStore = { "Cache-Control": "no-store" };
 
 const reply = (error: string, status: number, extra?: HeadersInit) =>
-  NextResponse.json({ error }, { status, headers: { ...noStore, ...extra } });
+  MsoResponse.json({ error }, { status, headers: { ...noStore, ...extra } });
 
 function same(a: string, b: string) {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-async function payload(req: NextRequest) {
+async function payload(req: MsoRequest) {
   let body: unknown = null;
   if (!["GET", "HEAD"].includes(req.method)) {
     const text = await readRequestText(req, 64 * 1024);
@@ -33,7 +33,7 @@ async function payload(req: NextRequest) {
   }
   return {
     method: req.method,
-    query: Object.fromEntries(req.nextUrl.searchParams),
+    query: Object.fromEntries(req.msoUrl.searchParams),
     httpHeaders: {
       "content-type": req.headers.get("content-type") || undefined,
       "user-agent": req.headers.get("user-agent") || undefined,
@@ -43,7 +43,7 @@ async function payload(req: NextRequest) {
   };
 }
 
-export async function handleWorkflowWebhook(req: NextRequest, ctx: { params: Promise<{ hook: string[] }> }): Promise<Response> {
+export async function handleWorkflowWebhook(req: MsoRequest, ctx: { params: Promise<{ hook: string[] }> }): Promise<Response> {
   try {
     const { hook } = await ctx.params;
     if (hook.length !== 2 || hook.some((part) => !/^[A-Za-z0-9_-]{1,96}$/.test(part))) return reply("webhook_not_found", 404);
@@ -72,11 +72,11 @@ export async function handleWorkflowWebhook(req: NextRequest, ctx: { params: Pro
     const context = { ...authority, sessionId: session.id, capabilities: msoCapabilityRuntime };
     const started = await startWorkflowGraph(source.graph, input, key, context, (name) => TOOLS_BY_NAME.get(name), source.principal, trigger);
     if (source.node.config.responseMode !== "lastNode") {
-      return NextResponse.json({ runId: started.id, state: started.state }, { status: 202, headers: noStore });
+      return MsoResponse.json({ runId: started.id, state: started.state }, { status: 202, headers: noStore });
     }
     const done = await workflowGraphRunStatus(source.principal, started.id, 25_000);
     const output = [...done.nodes].reverse().find((node) => node.type === "output" && node.output !== undefined)?.output;
-    return NextResponse.json({ runId: done.id, state: done.state, output }, { status: done.state === "failed" ? 500 : 200, headers: noStore });
+    return MsoResponse.json({ runId: done.id, state: done.state, output }, { status: done.state === "failed" ? 500 : 200, headers: noStore });
   } catch (error) {
     if (error instanceof RequestBodyError) return reply(error.message, error.status);
     return reply("webhook_failed", 400);

@@ -1,10 +1,9 @@
 import { describe, expect, it, afterAll } from "vitest";
 
-
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const testDir = await mkdtemp(path.join(os.tmpdir(), "mso-orca-test-"));
 process.env.NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE = "{id}.mso.example.com";
@@ -110,7 +109,7 @@ describe("Orca WebSocket upgrade Origin validation", () => {
     const cookie = makeCookie("orca", id);
     const opCookie = makeCookie("orca", opId);
     const orcaWs = (headers: Record<string, string>) =>
-      new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
+      new MsoRequest("https://orca.mso.example.com/socket?orca-client=web", {
         headers: { host: "orca.mso.example.com", upgrade: "websocket", connection: "Upgrade", cookie: `__Host-mso-managed-app=${cookie}`, ...headers },
       });
 
@@ -157,7 +156,7 @@ describe("Orca WebSocket upgrade Origin validation", () => {
     const freshId = "e".repeat(32);
     await devices.approveDevice(freshId, "owner", "owner");
     const freshHermesCookie = makeCookie("hermes", freshId, Date.now(), await devices.currentSessionPolicy("host"));
-    const freshHermesNoOrigin = new NextRequest("https://hermes.mso.example.com/socket", {
+    const freshHermesNoOrigin = new MsoRequest("https://hermes.mso.example.com/socket", {
       headers: { host: "hermes.mso.example.com", upgrade: "websocket", connection: "Upgrade", cookie: `__Host-mso-managed-app=${freshHermesCookie}` },
     });
     const hermesDecision = await socketPolicy(freshHermesNoOrigin);

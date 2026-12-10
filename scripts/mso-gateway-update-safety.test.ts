@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { GATEWAY, fixture } from "./mso-gateway-test-fixture";
 
-
 describe("gateway offline-update safety assertion", () => {
   it("rejects a healthy selected MSO responder that has no gateway ownership state", () => {
     const f = fixture();

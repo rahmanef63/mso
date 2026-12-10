@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import vm from "node:vm";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 vi.mock("@/lib/managed-apps/orca-readiness", () => ({
   getOrcaReadiness: vi.fn(async () => ({
@@ -60,7 +60,7 @@ const proxyCtx = (path: string[]) => ({ params: Promise.resolve({ id: "orca", pa
 describe("gateManagedApp actual bootstrap JS execution in isolated VM", () => {
   it("executes the actual gate script: validates fetch, strips ticket, preserves pairing, and reloads", async () => {
     vi.stubEnv("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE", TEMPLATE);
-    const req = new NextRequest("https://orca.mso.example.com/__mso_app_bootstrap.js");
+    const req = new MsoRequest("https://orca.mso.example.com/__mso_app_bootstrap.js");
     const res = await gateManagedApp(req, "orca");
     expect(res).not.toBeNull();
     expect(res?.status).toBe(200);
@@ -118,7 +118,7 @@ describe("gateManagedApp actual bootstrap JS execution in isolated VM", () => {
 
   it("fails closed on auth failure: shows error message and does not reload", async () => {
     vi.stubEnv("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE", TEMPLATE);
-    const req = new NextRequest("https://orca.mso.example.com/__mso_app_bootstrap.js");
+    const req = new MsoRequest("https://orca.mso.example.com/__mso_app_bootstrap.js");
     const res = await gateManagedApp(req, "orca");
     const scriptSource = await res!.text();
 

@@ -38,7 +38,6 @@ describe("MSO per-turn tool router", () => {
     expect(out.softLimit).toBe(MAX_ACTIVE_TOOLS);
   });
 
-
   it("routes browser intent to lifecycle plus skill discovery so automation can stay disposable", () => {
     const out = selectToolsForTurn(catalog, [{ role: "user", text: "use camoufox to check this website UI" }]);
     expect(out.routeIds).toContain("browser");
@@ -120,7 +119,6 @@ describe("MSO per-turn tool router", () => {
     ];
     expect(selectToolsForTurn(catalog, history).selectedNames).toContain("hostinger_dns_upsert");
   });
-
 
   it("prefers native local-session messaging tools for same-host delegation", () => {
     const out = selectToolsForTurn(catalog, [{ role: "user", text: "send a task to the local session agent rahman" }]);

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const state = { role: "owner" as "viewer" | "operator" | "owner" | null };
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -37,7 +37,7 @@ vi.mock("@/lib/auth/account-icon-image", async (importOriginal) => {
 });
 vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 
-const post = (body: Buffer | string, type = "image/png") => new NextRequest("https://mso.example/api/auth/account/icon", {
+const post = (body: Buffer | string, type = "image/png") => new MsoRequest("https://mso.example/api/auth/account/icon", {
   method: "POST",
   headers: { "content-type": type },
   body: typeof body === "string" ? body : new Uint8Array(body),
@@ -71,7 +71,7 @@ describe("account icon route", () => {
     const { POST } = await import("./route");
     const { MAX_INPUT_BYTES } = await import("@/lib/auth/account-icon-image");
     const oversized = Buffer.alloc(MAX_INPUT_BYTES + 16);
-    // No content-length header is set by NextRequest for this stream, so only the
+    // No content-length header is set by MsoRequest for this stream, so only the
     // reader loop can catch it.
     const response = await POST(post(oversized));
     expect(response.status).toBe(413);
@@ -94,13 +94,13 @@ describe("account icon route", () => {
   it("serves the stored icon publicly, without a session, and 404s for the demo", async () => {
     const { GET } = await import("./route");
     state.role = null;
-    const response = await GET(new NextRequest("https://mso.example/api/auth/account/icon?size=192"));
+    const response = await GET(new MsoRequest("https://mso.example/api/auth/account/icon?size=192"));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(response.headers.get("cache-control")).toContain("max-age=60");
     expect(mocks.read).toHaveBeenCalled();
 
     mocks.read.mockRejectedValueOnce(new Error("corrupt"));
-    expect((await GET(new NextRequest("https://mso.example/api/auth/account/icon"))).status).toBe(404);
+    expect((await GET(new MsoRequest("https://mso.example/api/auth/account/icon"))).status).toBe(404);
   });
 });

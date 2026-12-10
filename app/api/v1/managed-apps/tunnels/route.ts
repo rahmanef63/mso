@@ -7,9 +7,6 @@ import { rateLimited } from "@/lib/host/limits-api";
 import { readSetupJson } from "@/lib/infra/setup-http";
 import { deleteSshTunnel, listSshTunnels, saveSshTunnel, startSshTunnel, stopSshTunnel } from "@/lib/managed-apps/ssh-tunnel";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const headers = { "Cache-Control": "no-store, private" };
 
 export async function GET() {

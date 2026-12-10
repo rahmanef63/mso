@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { Readable } from "stream";
 import { verifyAuth } from "@/lib/agent/server";
 import { apiError } from "@/lib/host/request-api";
@@ -52,19 +52,19 @@ async function readHandleBounded(handle: Awaited<ReturnType<typeof statReadable>
 
 export async function handleGetFsRaw(req: Request): Promise<Response> {
   if (!(await verifyAuth(req)))
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const searchParams = new URL(req.url).searchParams;
   const path = searchParams.get("path") ?? "";
   const wantThumb = searchParams.get("thumb") === "1";
   const thumbWidth = wantThumb ? parseThumbWidth(searchParams.get("w")) : 0;
-  if (!path) return NextResponse.json({ error: "path required" }, { status: 400 });
+  if (!path) return MsoResponse.json({ error: "path required" }, { status: 400 });
   const actor = await getSessionActor();
-  if (!actor) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!actor) return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
   let release: () => void;
   try { release = admitStream(actor); }
   catch (error) {
-    if (error instanceof ReadBusyError) return NextResponse.json({ error: "file_streams_busy" }, { status: 429 });
+    if (error instanceof ReadBusyError) return MsoResponse.json({ error: "file_streams_busy" }, { status: 429 });
     throw error;
   }
 
@@ -98,22 +98,22 @@ export async function handleGetFsRaw(req: Request): Promise<Response> {
   };
   const refuse = async (status: number, error: string) => {
     try { await info.handle.close(); } finally { release(); }
-    return NextResponse.json({ error }, { status, headers: { "content-range": `bytes */${info.size}`, "accept-ranges": "bytes" } });
+    return MsoResponse.json({ error }, { status, headers: { "content-range": `bytes */${info.size}`, "accept-ranges": "bytes" } });
   };
 
   const range = req.headers.get("range");
   if (wantThumb && !range && THUMB_MIME_TYPES.has(info.mime)) {
     if (info.size === 0) {
       try { await info.handle.close(); } finally { release(); }
-      return NextResponse.json({ error: "invalid_image" }, { status: 422 });
+      return MsoResponse.json({ error: "invalid_image" }, { status: 422 });
     }
     if (info.size > MAX_THUMB_INPUT_BYTES) {
       try { await info.handle.close(); } finally { release(); }
-      return NextResponse.json({ error: "image_too_large_for_thumbnail" }, { status: 413 });
+      return MsoResponse.json({ error: "image_too_large_for_thumbnail" }, { status: 413 });
     }
     try {
       if (req.signal.aborted) {
-        return NextResponse.json({ error: "request_aborted" }, { status: 499 });
+        return MsoResponse.json({ error: "request_aborted" }, { status: 499 });
       }
       const source = await readHandleBounded(info.handle, info.size);
       const { default: sharp } = await import("sharp");
@@ -130,7 +130,7 @@ export async function handleGetFsRaw(req: Request): Promise<Response> {
         !meta.height ||
         meta.width * meta.height > MAX_THUMB_PIXELS
       ) {
-        return NextResponse.json({ error: "invalid_image" }, { status: 422 });
+        return MsoResponse.json({ error: "invalid_image" }, { status: 422 });
       }
       const thumb = await sharp(source, sharpOpts)
         .rotate()
@@ -147,7 +147,7 @@ export async function handleGetFsRaw(req: Request): Promise<Response> {
         },
       });
     } catch {
-      return NextResponse.json({ error: "invalid_image" }, { status: 422 });
+      return MsoResponse.json({ error: "invalid_image" }, { status: 422 });
     } finally {
       try { await info.handle.close(); } finally { release(); }
     }

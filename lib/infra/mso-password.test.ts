@@ -5,7 +5,6 @@
 // because nothing here rotates another host's password.
 import { describe, expect, it, vi } from "vitest";
 
-
 const { normalizeInfraValues, getInfraProviderDefinition } = await import("./catalog");
 const { INFRA_PROVIDER_IDS } = await import("./types");
 

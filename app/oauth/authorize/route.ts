@@ -1,7 +1,7 @@
 // Web-standard OAuth consent route handler (GET renders consent HTML, POST approves).
 // Replaces the legacy Next.js Server Component + React ConsentForm with zero React/Next UI dependency.
 
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 import { getClient, isAutoRegisterableClientId } from "@/lib/mcp/store";
 import { isAllowedRedirect } from "@/lib/mcp/pkce";
@@ -21,13 +21,13 @@ const TIERS: { value: Scope; label: string; blurb: string }[] = [
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-function htmlPage(title: string, body: string, status = 200, callback?: string): NextResponse {
+function htmlPage(title: string, body: string, status = 200, callback?: string): MsoResponse {
   // Chromium can block a cross-origin redirect chained from a form with
   // form-action 'self'. A fresh document ends that chain without relaxing CSP.
   // The URL comes only from approve(), which validates the callback and issuer.
   const handoff = callback ? `<meta http-equiv="refresh" content="1; url=${esc(callback)}">` : "";
   const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${handoff}<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0b0f17;color:#f3f4f6;display:grid;grid-template-columns:minmax(0,1fr);min-height:100dvh;box-sizing:border-box;place-items:center;padding:16px}.card{box-sizing:border-box;width:100%;max-width:440px;min-width:0;border:1px solid #1f2937;border-radius:16px;background:#111827;padding:24px;box-shadow:0 20px 25px -5px rgba(0,0,0,.5)}h1{font-size:18px;margin:0 0 8px}p{font-size:13px;color:#9ca3af;line-height:1.5;margin:8px 0}.badge{display:inline-block;font-size:12px;font-weight:600;color:#fde68a;background:#3b2608;border:1px solid #92400e;border-radius:999px;padding:3px 10px;margin:0 0 10px}.meta{font-size:12px;color:#9ca3af;margin:6px 0 0;word-break:break-all}.meta code{color:#e5e7eb;font-family:ui-monospace,monospace}.box{border:1px solid #374151;background:#0b0f17;border-radius:8px;padding:12px;font-size:12px;margin:14px 0}.box-label{color:#9ca3af;font-weight:600}.host{font-family:ui-monospace,monospace;font-size:15px;font-weight:700;color:#f9fafb;word-break:break-all;margin:4px 0 8px}.mono{font-family:ui-monospace,monospace;word-break:break-all;color:#d1d5db;margin-top:4px}fieldset{border:0;padding:0;margin:14px 0}legend{font-size:13px;font-weight:600;margin-bottom:8px}.tier{display:flex;gap:10px;border:1px solid #1f2937;border-radius:8px;padding:10px;margin-bottom:8px;cursor:pointer}.actions{display:flex;gap:8px;margin-top:16px}button,.btn{flex:1;display:inline-flex;justify-content:center;align-items:center;min-height:40px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;border:1px solid #374151;background:#2563eb;color:#fff}.btn-secondary{background:transparent;color:#d1d5db}a{color:#60a5fa}</style></head><body><main id="main-content" class="card">${body}</main></body></html>`;
-  return new NextResponse(doc, {
+  return new MsoResponse(doc, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
   });
@@ -46,7 +46,7 @@ function resolveIssuer(h: Headers): string {
   }
 }
 
-export async function GET(req: Request): Promise<NextResponse> {
+export async function GET(req: Request): Promise<MsoResponse> {
   if (!mcpEnabled()) return htmlPage("Not Found", "<h1>Not Found</h1>", 404);
   const url = new URL(req.url);
   const q: Record<string, string> = {};
@@ -138,7 +138,7 @@ async function parseConsentForm(req: Request): Promise<FormData> {
   return form;
 }
 
-export async function POST(req: Request): Promise<NextResponse> {
+export async function POST(req: Request): Promise<MsoResponse> {
   if (!mcpEnabled()) return htmlPage("Not Found", "<h1>Not Found</h1>", 404);
   let form: FormData;
   try {

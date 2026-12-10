@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionActor } from "@/lib/auth/require-session";
 import { IS_DEMO } from "@/lib/demo";
@@ -10,7 +10,6 @@ import { rememberJobActor } from "@/lib/managed-apps/job-audit";
 import { redact } from "@/lib/managed-apps/redact";
 import type { ManagedAppId, ManagedAppJob } from "@/lib/managed-apps/types";
 import { cachedUpdateStatus, checkUpdate, setChannel, startRollback, startUninstall, startUpdate } from "@/lib/managed-apps/update";
-
 
 // Same gate order as every other managed-app route: verifyAuth -> demo 403 ->
 // action allowlist -> rate limit -> the lib (which takes the operation lock) ->
@@ -39,9 +38,9 @@ function statusFor(reason: string): number {
 }
 
 export async function handleGetManagedAppUpdate(req: Request, id: string): Promise<Response> {
-  if (!(await verifyAuth(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!isManagedAppId(id)) return NextResponse.json({ error: "unknown managed application" }, { status: 404 });
-  return NextResponse.json(cachedUpdateStatus(id));
+  if (!(await verifyAuth(req))) return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!isManagedAppId(id)) return MsoResponse.json({ error: "unknown managed application" }, { status: 404 });
+  return MsoResponse.json(cachedUpdateStatus(id));
 }
 
 async function dispatch(id: ManagedAppId, action: Action, body: unknown): Promise<{ job?: ManagedAppJob; status?: unknown; detail: string }> {
@@ -70,17 +69,17 @@ async function dispatch(id: ManagedAppId, action: Action, body: unknown): Promis
 }
 
 export async function handlePostManagedAppUpdate(req: Request, id: string): Promise<Response> {
-  if (!(await verifyAuth(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (IS_DEMO) return NextResponse.json({ error: "managed application actions are disabled in demo mode" }, { status: 403 });
-  if (!isManagedAppId(id)) return NextResponse.json({ error: "unknown managed application" }, { status: 404 });
+  if (!(await verifyAuth(req))) return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (IS_DEMO) return MsoResponse.json({ error: "managed application actions are disabled in demo mode" }, { status: 403 });
+  if (!isManagedAppId(id)) return MsoResponse.json({ error: "unknown managed application" }, { status: 404 });
   const body = await readJson(req);
   const action = (body as { action?: unknown })?.action;
   if (typeof action !== "string" || !(ACTIONS as readonly string[]).includes(action)) {
-    return NextResponse.json({ error: "unsupported managed application action" }, { status: 400 });
+    return MsoResponse.json({ error: "unsupported managed application action" }, { status: 400 });
   }
   const probing = action === "check";
   if (rateLimited(probing ? `managed-app-check:${id}` : `managed-app:${id}`, probing ? 10 : 12, 60_000)) {
-    return NextResponse.json({ error: "too many operations" }, { status: 429 });
+    return MsoResponse.json({ error: "too many operations" }, { status: 429 });
   }
   const actor = await getSessionActor();
   try {
@@ -94,11 +93,11 @@ export async function handlePostManagedAppUpdate(req: Request, id: string): Prom
       detail: result.detail,
       meta: { ...(result.job ? { jobId: result.job.id, argv: result.job.argv.join(" ") } : {}), ...flags(body) },
     });
-    return result.job ? NextResponse.json({ job: result.job }, { status: 202 }) : NextResponse.json({ status: result.status });
+    return result.job ? MsoResponse.json({ job: result.job }, { status: 202 }) : MsoResponse.json({ status: result.status });
   } catch (error) {
     const reason = explain(error);
     await audit({ action: "managed-app.action", target: id, actor, ok: false, detail: `update.${action}`, meta: { reason, ...flags(body) } });
-    return NextResponse.json({ error: reason }, { status: statusFor(reason) });
+    return MsoResponse.json({ error: reason }, { status: statusFor(reason) });
   }
 }
 

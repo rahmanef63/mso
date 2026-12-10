@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { readRequestJson, RequestBodyError } from "@/lib/security/request-body";
 import { redactText } from "@/lib/security/redact-text";
@@ -11,7 +11,7 @@ import { runAgentProfile } from "@/lib/agent/profile-runtime";
 
 const active = new Set<string>();
 const headers = { "Cache-Control": "private, no-store" };
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
+const fail = (error: string, status: number) => MsoResponse.json({ error }, { status, headers });
 
 export async function handlePostAgentProfilesRun(req: Request): Promise<Response> {
   const context = await getSessionContext();
@@ -23,12 +23,12 @@ export async function handlePostAgentProfilesRun(req: Request): Promise<Response
   try {
     const body = await readRequestJson(req, 16 * 1024);
     if (rateLimited(`profile-run:${device}`, 10, 60_000))
-      return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { ...headers, "Retry-After": "60" } });
+      return MsoResponse.json({ error: "rate_limited" }, { status: 429, headers: { ...headers, "Retry-After": "60" } });
     if (active.has(device)) return fail("profile_run_already_active", 409);
     active.add(device);
     admitted = true;
     const result = await runAgentProfile({ session: context.session, body, capabilities: msoCapabilityRuntime, signal: req.signal });
-    return NextResponse.json(result, { headers });
+    return MsoResponse.json(result, { headers });
   } catch (error) {
     if (error instanceof AcpError) return fail(redactText(error.message, 300), error.status);
     if (error instanceof AgentProfileError || error instanceof RequestBodyError || error instanceof SelectedModelConfigError)

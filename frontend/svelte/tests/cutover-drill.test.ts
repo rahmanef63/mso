@@ -30,11 +30,11 @@ test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-
   assert.equal(result.checks.fsReadHandler, "fs_jail");
   assert.equal(result.checks.fsEnvDeniedStatus, 403);
 
-  assert.equal(result.rollbackPlan.toRuntime, "next");
-  assert.equal(result.rollbackPlan.nextIntact, true);
+  assert.equal(result.rollbackPlan.toRuntime, "bun");
+  assert.equal(result.rollbackPlan.bunIntact, true);
   assert.equal(result.rollbackPlan.stateConversionRequired, false);
 
-  assert.equal(result.failSafeSelection.runtime, "next");
+  assert.equal(result.failSafeSelection.runtime, "bun");
   assert.equal(result.failSafeSelection.fallback, true);
   assert.equal(result.failSafeSelection.reason, "missing_rust_binary");
   assert.deepEqual(result.stateFiles, ["devices.json", "prefs.json", "sessions.json"]);

@@ -15,7 +15,6 @@ import { CAMOUFOX_VIEWER_ENTRY_PATH, CAMOUFOX_VIEWER_PUBLIC_PREFIX } from "./vie
 const AUTHORIZED = Symbol("camoufox-viewer-authorized");
 export type CamoufoxViewerGateResult = typeof AUTHORIZED | Response;
 
-
 function noStore(headers: Headers): void {
   headers.set("cache-control", "no-store, no-transform");
   headers.set("cdn-cache-control", "no-store");

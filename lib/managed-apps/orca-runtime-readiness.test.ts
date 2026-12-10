@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE = "{id}.mso.example.com";
   process.env.OS_PUBLIC_ORIGIN = "https://mso.example.com";

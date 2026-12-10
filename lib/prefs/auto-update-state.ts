@@ -38,7 +38,7 @@ const RESULTS = new Set<AutoUpdateResult>(["ok", "failed", "skipped"]);
 
 export async function readAutoUpdateState(): Promise<AutoUpdateState> {
   try {
-    const raw = JSON.parse(await fs.readFile(/* turbopackIgnore: true */ statePath(), "utf8")) as Record<string, unknown>;
+    const raw = JSON.parse(await fs.readFile(statePath(), "utf8")) as Record<string, unknown>;
     const attempts = Number(raw.consecutiveFailures);
     return {
       lastAttemptAt: Number.isSafeInteger(raw.lastAttemptAt) ? (raw.lastAttemptAt as number) : null,
@@ -55,7 +55,7 @@ export async function readAutoUpdateState(): Promise<AutoUpdateState> {
 export async function writeAutoUpdateState(patch: Partial<AutoUpdateState>): Promise<AutoUpdateState> {
   const next = { ...(await readAutoUpdateState()), ...patch };
   const file = statePath();
-  await fs.mkdir(/* turbopackIgnore: true */ path.dirname(file), { recursive: true, mode: 0o700 });
+  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(next, null, 2), { encoding: "utf8", mode: 0o600 });
   await fs.rename(tmp, file);

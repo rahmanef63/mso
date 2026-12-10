@@ -6,7 +6,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedAppJob } from "@/lib/managed-apps/types";
 
-
 const demo = vi.hoisted(() => ({ value: false }));
 const authed = vi.hoisted(() => ({ value: true }));
 

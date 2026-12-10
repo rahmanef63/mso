@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-// The stale-build guard exists because `.next` is never built in place here (an in-place
+// The stale-build guard exists because the Svelte build is not rebuilt in place here (an in-place
 // build takes the live :4005 service down), so the gate reads whatever was built last —
 // usually a different commit. A tightened budget then fails against bytes that describe
 // history, and the failure reads like a regression. Two things must hold: a stale build
@@ -15,13 +15,13 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-/** A repo-shaped dir holding a copy of check-bundle.mjs plus a fake `.next`. */
+/** A repo-shaped dir holding a copy of check-bundle.mjs plus a fake Svelte build stamp. */
 function fixture() {
   const root = mkdtempSync(path.join(os.tmpdir(), "mso-stale-bundle-"));
   roots.push(root);
   mkdirSync(path.join(root, "scripts"), { recursive: true });
-  mkdirSync(path.join(root, ".next"), { recursive: true });
-  writeFileSync(path.join(root, ".next/BUILD_ID"), "fixture");
+  mkdirSync(path.join(root, "frontend/svelte/build"), { recursive: true });
+  writeFileSync(path.join(root, "frontend/svelte/build/build-meta.json"), "{\"buildId\":\"fixture\"}\n");
   // Budget 0 forces a violation whatever the measured bytes are; the point under test is
   // which MESSAGE comes out, not the numbers.
   writeFileSync(

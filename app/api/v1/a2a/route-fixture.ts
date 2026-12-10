@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -73,7 +73,7 @@ vi.mock("@/lib/mcp/capability-runtime", () => ({
 
 export const { GET, POST } = await import("./route");
 export const post = (body: object) =>
-  new NextRequest("http://localhost/api/v1/a2a", {
+  new MsoRequest("http://localhost/api/v1/a2a", {
     method: "POST",
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
@@ -100,6 +100,5 @@ beforeEach(() => {
     task: { id: "child-task", artifacts: [] },
   });
 });
-
 
 export { mocks };

@@ -1,8 +1,5 @@
 import { handleGetAgentGroup, handlePostAgentGroup } from "@/lib/agent-group/http";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function GET(req: Request) {
   return handleGetAgentGroup(req);
 }

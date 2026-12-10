@@ -55,7 +55,6 @@ function readTool(tool: McpTool | undefined, name: string): McpTool {
   return tool;
 }
 
-
 async function beforeDeadline<T>(promise: Promise<T>, deadlineAt: number): Promise<T> {
   const remaining = deadlineAt - Date.now();
   if (remaining <= 0) throw new Error(`read_pipeline exceeded its ${READ_PIPELINE_WALL_MS}ms wall-time budget`);

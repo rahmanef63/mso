@@ -12,7 +12,7 @@ export async function existing(file: string) {
   let current = "/";
   for (const part of file.split("/").filter(Boolean)) {
     // Host-owned runtime paths are guarded below, not deployable build assets.
-    current = path.join(/* turbopackIgnore: true */ current, part);
+    current = path.join(current, part);
     if ((await fs.lstat(current)).isSymbolicLink()) throw new Error("unsafe path");
   }
 }

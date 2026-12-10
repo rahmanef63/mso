@@ -42,7 +42,6 @@ describe("dynamic project MCP boundary", () => {
     expect(JSON.parse(text)).toEqual({ value: "hello", visible: "ok", secretLeak: false, secretRef: "" });
   });
 
-
   it("does not inherit parent or sibling MCP bindings into a project with no manifest", async () => {
     const parent = path.join(root, "isolated-parent"), child = path.join(parent, "child"), sibling = path.join(parent, "sibling");
     await mkdir(child, { recursive: true }); await mkdir(sibling, { recursive: true });

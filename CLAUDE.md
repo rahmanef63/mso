@@ -358,14 +358,15 @@ bun run dev                     # Svelte 5 desktop at :3000 (mock data by defaul
 node scripts/approve-device.js <deviceId> "my device" --role owner   # bootstrap login
 ```
 
-## Package manager: bun installs, Node runs (migrated from pnpm 2026-08-03)
-`bun.lock` is committed; `pnpm-lock.yaml` is gone. **The runtime did NOT migrate** —
-`.nvmrc`/`engines.node` pin Node 22 and prod's `ExecStart` is
-`<npm> run start -- --hostname … --port …`, which is `node scripts/server.mjs` in
-`package.json`. `tsc`/`eslint`/`vitest` carry `#!/usr/bin/env node` shebangs, which
-`bun run` honours, so every tool still executes under Node. `scripts/server.mjs` additionally
-registers its own TypeScript alias loader (`scripts/lib/ts-alias-loader.mjs`) so `app/**/route.ts`
-and `lib/http/router.ts` run under plain Node as well as Bun.
+## Package manager: Bun runs the server (migrated from pnpm 2026-08-03)
+`bun.lock` is committed; `pnpm-lock.yaml` is gone. Prod `ExecStart` is
+`bun scripts/server.mjs`. `.nvmrc` and `engines.node` pin the tool runtime:
+`tsc`, `eslint`, and `vitest` carry `#!/usr/bin/env node` shebangs, which
+`bun run` honours, so those tools still execute under Node. `node-pty` is built
+against that ABI. `scripts/lib/ts-alias-loader.mjs` remains so a Node process can
+resolve `@/*` and `.ts` imports. Bun reads `tsconfig.json` paths and skips the loader.
+The locked node-gyp cache in `scripts/install/node-gyp.sh` is the one step that still
+calls `npm ci`.
 - **`bun run test`, NEVER `bun test`.** The builtin runner shadows the script, ignores
   `vitest.config.mts`, and exits 0 having run nothing — `verify` goes green testing zero
   files. Same trap in `.github/workflows/ci.yml`.

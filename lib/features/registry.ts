@@ -48,12 +48,12 @@ export { ModularFeatureError } from "./modular-error";
 
 export function resolveFeaturesRoot(override?: string): string {
   const configured = override ?? process.env.MSO_FEATURES_DIR;
-  if (configured && configured.trim()) return path.resolve(/* turbopackIgnore: true */ configured.trim());
-  return path.join(/* turbopackIgnore: true */ os.homedir(), ".mso", "features");
+  if (configured && configured.trim()) return path.resolve(configured.trim());
+  return path.join(os.homedir(), ".mso", "features");
 }
 
 function readManifestForDir(featureDir: string, expectedId: string): ModularFeatureManifest | null {
-  const manifestPath = path.join(/* turbopackIgnore: true */ featureDir, "manifest.json");
+  const manifestPath = path.join(featureDir, "manifest.json");
   let bytes: Buffer;
   try {
     bytes = readRegularFileNoFollow(manifestPath, MAX_MANIFEST_BYTES);
@@ -63,8 +63,8 @@ function readManifestForDir(featureDir: string, expectedId: string): ModularFeat
   const parsed = JSON.parse(bytes.toString("utf8")) as unknown;
   const manifest = validateModularManifest(parsed);
   if (manifest.id !== expectedId) return null;
-  const distDir = path.join(/* turbopackIgnore: true */ featureDir, "dist");
-  const entryPath = path.join(/* turbopackIgnore: true */ distDir, manifest.entry);
+  const distDir = path.join(featureDir, "dist");
+  const entryPath = path.join(distDir, manifest.entry);
   try {
     assertContained(distDir, entryPath);
   } catch {
@@ -77,7 +77,7 @@ export function listModularFeatures(role: DeviceRole, rootOverride?: string): Mo
   const root = resolveFeaturesRoot(rootOverride);
   let entries;
   try {
-    entries = readdirSync(/* turbopackIgnore: true */ root, { withFileTypes: true });
+    entries = readdirSync(root, { withFileTypes: true });
   } catch {
     return { schemaVersion: 1, features: [] };
   }
@@ -85,7 +85,7 @@ export function listModularFeatures(role: DeviceRole, rootOverride?: string): Mo
   for (const entry of entries) {
     if (!entry.isDirectory() || !isValidFeatureId(entry.name)) continue;
     try {
-      const manifest = readManifestForDir(path.join(/* turbopackIgnore: true */ root, entry.name), entry.name);
+      const manifest = readManifestForDir(path.join(root, entry.name), entry.name);
       if (!manifest || !roleAtLeast(role, manifest.minRole)) continue;
       features.push({
         id: manifest.id,
@@ -116,13 +116,13 @@ export function readModularFeatureAsset(
   if (!isValidFeatureId(id)) throw new ModularFeatureError("invalid_feature_id", 400);
   if (!isValidRelativeEntry(relPath)) throw new ModularFeatureError("invalid_asset_path", 400);
   const root = resolveFeaturesRoot(rootOverride);
-  const featureDir = path.join(/* turbopackIgnore: true */ root, id);
+  const featureDir = path.join(root, id);
   const manifest = readManifestForDir(featureDir, id);
   if (!manifest) throw new ModularFeatureError("feature_not_found", 404);
   if (!roleAtLeast(role, manifest.minRole)) throw new ModularFeatureError("role_forbidden", 403);
 
-  const distDir = path.join(/* turbopackIgnore: true */ featureDir, "dist");
-  const candidate = path.join(/* turbopackIgnore: true */ distDir, relPath);
+  const distDir = path.join(featureDir, "dist");
+  const candidate = path.join(distDir, relPath);
   const bytes = readRegularFileNoFollow(candidate, MAX_ASSET_BYTES);
   const realAsset = assertContained(distDir, candidate);
   const actualDigest = sha256Integrity(bytes);
@@ -154,8 +154,8 @@ export function installModularFeaturePackage(
   sourceDir: string,
   rootOverride?: string,
 ): ModularFeatureManifest {
-  const srcManifestPath = path.join(/* turbopackIgnore: true */ sourceDir, "manifest.json");
-  const srcDist = path.join(/* turbopackIgnore: true */ sourceDir, "dist");
+  const srcManifestPath = path.join(sourceDir, "manifest.json");
+  const srcDist = path.join(sourceDir, "dist");
   const raw = JSON.parse(readRegularFileNoFollow(srcManifestPath, MAX_MANIFEST_BYTES).toString("utf8")) as Record<string, unknown>;
   const entry = typeof raw.entry === "string" ? raw.entry : "index.html";
   if (!isValidRelativeEntry(entry)) throw new ModularFeatureError("invalid entry path", 400);
@@ -173,28 +173,28 @@ export function installModularFeaturePackage(
   });
 
   const root = resolveFeaturesRoot(rootOverride);
-  mkdirSync(/* turbopackIgnore: true */ root, { recursive: true, mode: 0o700 });
-  const target = path.join(/* turbopackIgnore: true */ root, manifest.id);
-  const staging = path.join(/* turbopackIgnore: true */ root, `.staging-${manifest.id}-${Date.now()}`);
-  const backup = path.join(/* turbopackIgnore: true */ root, `.previous-${manifest.id}-${Date.now()}`);
-  rmSync(/* turbopackIgnore: true */ staging, { recursive: true, force: true });
-  mkdirSync(/* turbopackIgnore: true */ staging, { recursive: true, mode: 0o700 });
-  cpSync(/* turbopackIgnore: true */ srcDist, path.join(/* turbopackIgnore: true */ staging, "dist"), { recursive: true, dereference: false });
-  writeFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ staging, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const target = path.join(root, manifest.id);
+  const staging = path.join(root, `.staging-${manifest.id}-${Date.now()}`);
+  const backup = path.join(root, `.previous-${manifest.id}-${Date.now()}`);
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true, mode: 0o700 });
+  cpSync(srcDist, path.join(staging, "dist"), { recursive: true, dereference: false });
+  writeFileSync(path.join(staging, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 
   let hadBackup = false;
   try {
-    renameSync(/* turbopackIgnore: true */ target, backup);
+    renameSync(target, backup);
     hadBackup = true;
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err;
   }
   try {
-    renameSync(/* turbopackIgnore: true */ staging, target);
-    if (hadBackup) rmSync(/* turbopackIgnore: true */ backup, { recursive: true, force: true });
+    renameSync(staging, target);
+    if (hadBackup) rmSync(backup, { recursive: true, force: true });
   } catch (err) {
-    if (hadBackup) renameSync(/* turbopackIgnore: true */ backup, target);
-    rmSync(/* turbopackIgnore: true */ staging, { recursive: true, force: true });
+    if (hadBackup) renameSync(backup, target);
+    rmSync(staging, { recursive: true, force: true });
     throw err;
   }
   return manifest;

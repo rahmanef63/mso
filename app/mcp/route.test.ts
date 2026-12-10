@@ -98,8 +98,6 @@ describe("/mcp request boundary", () => {
     expect(result.status).toBe(401); expect(await result.text()).not.toContain("PRIVATE_LATE_RESULT");
   });
 
-
-
   it("rejects an invalid bearer before opening the request body", async () => {
     mocks.validateToken.mockResolvedValueOnce(null);
     const getReader = vi.fn(() => { throw new Error("body must not be read"); });
@@ -197,9 +195,6 @@ describe("/mcp request boundary", () => {
     expect(res.status).toBe(401);
     expect(mocks.dispatch).not.toHaveBeenCalled();
   });
-
-
-
 
   it("applies the 50,000-call daily token limit", async () => {
     const token = { hash: "d".repeat(64), scope: "read" as const, clientId: "client-daily", label: "Daily test" };

@@ -1,9 +1,9 @@
 import os from "os";
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 import { readRootList, writeRootList } from "@/lib/host/paths";
 
-function accessPosture(req: NextRequest): { currentAccess: string; publicExposureWarning: string | null } {
+function accessPosture(req: MsoRequest): { currentAccess: string; publicExposureWarning: string | null } {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
   const xff = req.headers.get("x-forwarded-for");
   const proto = req.headers.get("x-forwarded-proto");
@@ -24,11 +24,11 @@ function accessPosture(req: NextRequest): { currentAccess: string; publicExposur
   };
 }
 
-export async function handleGetStatus(req: NextRequest): Promise<Response> {
+export async function handleGetStatus(req: MsoRequest): Promise<Response> {
   if (!(await requireSession())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({
+  return MsoResponse.json({
     linuxUser: os.userInfo().username,
     readRoots: readRootList(),
     writeRoots: writeRootList(),

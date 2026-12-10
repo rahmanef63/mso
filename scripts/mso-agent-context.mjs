@@ -8,7 +8,6 @@ function estimateContextTokens(value) {
   return Math.ceil(Buffer.byteLength(raw, "utf8") / 4);
 }
 
-
 const MAX_REPLAY_HANDLES = 4;
 const MAX_REPLAY_SCAN_NODES = 64;
 

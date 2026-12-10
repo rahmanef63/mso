@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { text } from "node:stream/consumers";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionActor } from "@/lib/auth/require-session";
@@ -16,21 +16,21 @@ let activeUploads = 0;
 export async function handlePostFsUpload(req: Request): Promise<Response> {
   const host = req.headers.get("host") ?? new URL(req.url).host;
   if (managedAppIdForHost(host) || isUnclaimedAppNamespaceHost(host))
-    return new NextResponse("Not Found", { status: 404 });
+    return new MsoResponse("Not Found", { status: 404 });
   const site = req.headers.get("sec-fetch-site");
   const origin = req.headers.get("origin");
   if (site && site !== "same-origin" && site !== "none")
-    return NextResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
+    return MsoResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
   if (origin) {
     try {
-      if (new URL(origin).host !== host) return NextResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
+      if (new URL(origin).host !== host) return MsoResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
     } catch {
-      return NextResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
+      return MsoResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
     }
   }
   if (!(await verifyAuth(req)))
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (activeUploads >= 4) return NextResponse.json({ error: "uploads_busy" }, { status: 429 });
+    return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (activeUploads >= 4) return MsoResponse.json({ error: "uploads_busy" }, { status: 429 });
   activeUploads++;
   try {
     return await streamUpload(req);
@@ -43,16 +43,16 @@ async function streamUpload(req: Request) {
   const actor = await getSessionActor();
   if (rateLimited(`fs.upload:${actor ?? "anon"}`, FS_UPLOAD_MAX, FS_UPLOAD_WINDOW_MS)) {
     audit({ action: "fs.upload", actor, ok: false, detail: "rate-limited" });
-    return NextResponse.json({ error: "Too many upload requests, slow down" }, { status: 429 });
+    return MsoResponse.json({ error: "Too many upload requests, slow down" }, { status: 429 });
   }
 
   let boundary: string;
   try {
     boundary = boundaryFromContentType(req.headers.get("content-type"));
   } catch {
-    return NextResponse.json({ error: "expected multipart/form-data" }, { status: 400 });
+    return MsoResponse.json({ error: "expected multipart/form-data" }, { status: 400 });
   }
-  if (!req.body) return NextResponse.json({ error: "expected multipart/form-data" }, { status: 400 });
+  if (!req.body) return MsoResponse.json({ error: "expected multipart/form-data" }, { status: 400 });
 
   let dest: string | undefined;
   let destReal: string | undefined;
@@ -82,7 +82,7 @@ async function streamUpload(req: Request) {
   } catch (e) {
     if (e instanceof UploadTooLargeError) {
       audit({ action: "fs.upload", actor, target: dest ?? "", ok: false, detail: String(e) });
-      return NextResponse.json({ error: String(e.message) }, { status: 413 });
+      return MsoResponse.json({ error: String(e.message) }, { status: 413 });
     }
     audit({ action: "fs.upload", actor, target: dest ?? "", ok: false, detail: String(e) });
     return apiError("fs/upload", e);
@@ -97,7 +97,7 @@ async function streamUpload(req: Request) {
     ok: failed.length === 0,
     detail: `${written} written${failed.length ? `, ${failed.length} failed` : ""}`,
   });
-  return NextResponse.json({ written, failed });
+  return MsoResponse.json({ written, failed });
 }
 
 async function drainPart(body: AsyncIterable<Uint8Array>): Promise<void> {

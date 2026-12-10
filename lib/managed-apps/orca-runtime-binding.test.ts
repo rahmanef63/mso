@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer as createNetServer, type Server as NetServer } from "node:net";

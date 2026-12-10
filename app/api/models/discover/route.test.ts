@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 
 const mocks = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ vi.mock("@/lib/host/ssrf", () => ({
 }));
 
 const post = (body: unknown) =>
-  new NextRequest("http://localhost/api/models/discover", {
+  new MsoRequest("http://localhost/api/models/discover", {
     method: "POST",
     body: JSON.stringify(body),
   });
