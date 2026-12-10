@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 
 const { TOOLS } = await import("./tools");
 const { dispatch } = await import("./dispatch");

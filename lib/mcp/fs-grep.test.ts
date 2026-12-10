@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NAVIGATE_TOOLS } from "./tools-navigate";
 import type { GrepResult, GlobResult } from "@/lib/host/fs-grep";
 
-vi.mock("server-only", () => ({}));
 
 const grepTool = NAVIGATE_TOOLS.find((t) => t.name === "fs_grep")!;
 const globTool = NAVIGATE_TOOLS.find((t) => t.name === "fs_glob")!;

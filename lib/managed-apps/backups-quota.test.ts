@@ -4,7 +4,6 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ManagedAppDefinition } from "./types";
 import { createBackup, listBackups } from "./backups";
-vi.mock("server-only", () => ({}));
 
 const roots: string[] = [];
 function definition(root: string): ManagedAppDefinition {

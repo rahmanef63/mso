@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => ({
   readFileBytes: vi.fn(async () => Buffer.from([0x50,0x4b,0x05,0x06, ...new Array(18).fill(0)])),

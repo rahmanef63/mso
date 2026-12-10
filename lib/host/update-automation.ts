@@ -1,8 +1,8 @@
 // The single place where "auto: true" becomes a real timer.
 //
-// No `server-only`, no Next-only import: the Settings route and the nightly entry
-// point (scripts/self-update-auto.ts) both call this, so the browser and the CLI
-// cannot install different units or disagree about what "enabled" means.
+// The Settings route and the nightly entry point (scripts/self-update-auto.ts)
+// both call this, so the browser and the CLI cannot install different units or
+// disagree about what "enabled" means.
 import { readAutoUpdateState, type AutoUpdateState } from "../prefs/auto-update-state";
 import { readPrefs, writePrefs } from "../prefs/store";
 import { resolveUpdates, type PrefUpdates, type UpdateChannel } from "../prefs/updates";

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 const connect = vi.hoisted(() => ({ urls: [] as string[], status: 200 }));
 vi.mock("@/lib/host/ssrf", () => ({
   safeProviderFetch: vi.fn(async (url: string, init?: RequestInit) => {

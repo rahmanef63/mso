@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/demo", () => ({ IS_DEMO: false }));
 // fs/read now carries a rate limit like every other fs route. This suite is about the
 // credential boundary, not throttling, so the limiter is stubbed open and getSessionActor is

@@ -1,6 +1,5 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
-vi.mock("server-only", () => ({}));
 
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { spawn, type ChildProcess } from "node:child_process";

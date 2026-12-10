@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only", () => ({}));
 let root: string;
 const selectedKey = "ak_synthetic_study_key", defaultKey = "ak_synthetic_default_key";
 const input = { view: "broker", user: "alice", provider: "composio", connection: "study" };

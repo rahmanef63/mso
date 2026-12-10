@@ -1,4 +1,3 @@
-import "server-only";
 import { buildOrcaWebClientUrl, validateOrcaPairingUrl } from "./orca-pairing";
 
 export interface OrcaReadinessSuccess {

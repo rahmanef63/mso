@@ -1,7 +1,7 @@
 import {beforeEach,afterEach,it,expect,vi} from 'vitest';import {NextRequest} from 'next/server';
 import {promises as fs} from 'node:fs';import os from 'node:os';import path from 'node:path';
 import sample from '@/schemas/integration-bundle-example.json';
-vi.mock('server-only',()=>({}));const audit=vi.hoisted(()=>({write:vi.fn()}));vi.mock('@/lib/host/audit-api',()=>({audit:audit.write}));
+const audit=vi.hoisted(()=>({write:vi.fn()}));vi.mock('@/lib/host/audit-api',()=>({audit:audit.write}));
 const auth=vi.hoisted(()=>({role:'owner' as string}));vi.mock('@/lib/auth/require-session',()=>({getSessionContext:async()=>({role:auth.role,session:{device_id:'test-device'}})}));
 let root:string;
 beforeEach(async()=>{root=await fs.mkdtemp(path.join(os.tmpdir(),'mso-transfer-route-'));process.env.OS_INFRA_STORE=path.join(root,'infra.json');process.env.OS_PUBLIC_ORIGIN='https://mso.example.test';process.env.OS_LOGIN_PASSWORD='fixture-owner-password';auth.role='owner';audit.write.mockReset();vi.resetModules()});

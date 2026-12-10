@@ -15,7 +15,6 @@ export default defineConfig({
     alias: {
       "next/server": path.join(root, "lib", "http", "next-server-shim.ts"),
       "next/headers": path.join(root, "lib", "http", "next-headers-shim.ts"),
-      "server-only": path.join(root, "lib", "http", "server-only-shim.ts"),
       "next/dist/shared/lib/router/utils/relativize-url": path.join(root, "lib", "http", "next-server-shim.ts"),
       "@": root,
     },

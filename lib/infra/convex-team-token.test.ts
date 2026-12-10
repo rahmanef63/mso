@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only", () => ({}));
 
 const TOKEN = "synthetic_team_access_token_do_not_use_123456789";
 let root: string;

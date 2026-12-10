@@ -3,7 +3,6 @@ import { promises as fs } from "node:fs";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 let root: string;
 const KEY = "opaque_synthetic_composio_test_key";

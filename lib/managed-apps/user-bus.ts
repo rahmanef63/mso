@@ -1,4 +1,3 @@
-import "server-only";
 import { existsSync } from "node:fs";
 
 /** Where a user's systemd instance keeps its bus socket. */

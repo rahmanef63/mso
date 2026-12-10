@@ -1,4 +1,3 @@
-import "server-only";
 import { safeProviderFetch } from "@/lib/host/ssrf";
 import { camoufoxViewerOrigin } from "./origin";
 import { PRIVATE_ROUTE_CODE } from "@/lib/host/provider-network-policy";

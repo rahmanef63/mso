@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { READ_ONLY } from "./tool-kit";
 
-vi.mock("server-only", () => ({}));
 const { READ_TOOLS } = await import("./tools-read");
 
 describe("sys_stats model contract", () => {

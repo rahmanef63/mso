@@ -1,9 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-vi.mock("server-only", () => ({}));
 
 /**
  * Issue #152, acceptance criterion 5: on the self-hosted kind NO operation may

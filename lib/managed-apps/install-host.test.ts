@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedAppView } from "./types";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./manager", () => ({ getManagedApp: vi.fn() }));
 vi.mock("./jobs", () => ({ startManagedAppJob: vi.fn() }));
 vi.mock("./docker", () => ({ dockerUsable: vi.fn() }));

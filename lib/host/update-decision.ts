@@ -2,8 +2,8 @@
 // checkout may update at all (updateBranchReason / blockingReason), and whether an
 // UNATTENDED run may proceed (autoUpdateGate).
 //
-// This module is deliberately free of `server-only` and `@/` imports: the timer's
-// pre-flight (scripts/self-update-auto.ts) runs it under bun, outside Next.
+// This module is deliberately free of `@/` imports: the timer's pre-flight
+// (scripts/self-update-auto.ts) runs it under bun.
 import type { UpdateChannel } from "../prefs/updates";
 import type { UpdateConflictReport } from "./update-conflict";
 

@@ -1,6 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ inventory: vi.fn(async () => ({ accounts: [], complete: true, nextCursor: null })), isolated: vi.fn() }));
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/infra/composio-inventory", () => ({ queryComposioInventory: state.inventory }));
 vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/host/fs-api", () => ({ withIsolatedFilesystem: <T>(root: string | undefined, fn: () => Promise<T>, options: unknown) => { state.isolated(root, options); return fn(); } }));

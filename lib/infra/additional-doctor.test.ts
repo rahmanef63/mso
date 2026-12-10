@@ -1,6 +1,5 @@
 import { INFRA_PROVIDER_IDS } from "./types";
 import { afterEach, describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 import { doctorAdditionalProvider } from "./additional-doctor";
 import { connectionCatalog } from "./connection-registry";
 import { setupFields } from "./setup-guidance";

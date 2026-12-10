@@ -1,7 +1,6 @@
 import net from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./docker", () => ({ dockerUsable: vi.fn() }));
 vi.mock("./user-bus", () => ({ userBusUnavailable: vi.fn() }));
 vi.mock("./manager", () => ({ getManagedApp: vi.fn() }));

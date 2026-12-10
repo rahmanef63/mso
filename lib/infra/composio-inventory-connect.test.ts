@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import os from "node:os";
-vi.mock("server-only", () => ({}));
 const state = vi.hoisted(() => ({ calls: [] as { method: string; headers: Headers; params: unknown }[] }));
 const KEY = "ck_synthetic_selected_study_key";
 vi.mock("@/lib/host/ssrf", () => ({ safeProviderFetch: vi.fn(async (url: string, init: RequestInit) => {

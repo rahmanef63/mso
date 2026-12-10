@@ -1,5 +1,4 @@
 // Host-owned runtime data is not a build asset; tracing exclusions preserve runtime guards.
-import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { HostError } from "./host-error";

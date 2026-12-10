@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { describe, expect, it } from "vitest";
 
 const { dispatch } = await import("./dispatch");
 const { CHATGPT_APP_ONLY_TOOL_NAMES, toolAllowedForProfile } = await import("./tool-contract");

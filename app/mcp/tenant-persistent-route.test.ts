@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import { alice, bindingA, fixture } from "@/lib/tenancy/persistence-test-fixtures";
-vi.mock("server-only", () => ({}));
 const auth = vi.hoisted(() => ({ records: new Map<string, Record<string, unknown>>(), touch: vi.fn(), client: vi.fn() }));
 type McpStore = typeof import("@/lib/mcp/store");
 vi.mock("@/lib/mcp/store", async importOriginal => {

@@ -1,4 +1,3 @@
-import "server-only";
 import { request as httpsRequest } from "node:https";
 import { pinnedProviderLookup, type PinnedEndpoint } from "@/lib/host/ssrf";
 

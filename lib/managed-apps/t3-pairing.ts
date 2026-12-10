@@ -1,4 +1,3 @@
-import "server-only";
 import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";

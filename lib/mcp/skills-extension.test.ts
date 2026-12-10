@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { describe, expect, it } from "vitest";
 const { dispatch } = await import("./dispatch");
 const { CHATGPT_PUBLISHED_SKILLS, MCP_SKILLS_EXTENSION } = await import("./skills-extension");
 

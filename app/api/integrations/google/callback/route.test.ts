@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   googleFlowCookie: vi.fn((state: string) => `__Host-mso-google-${state.slice(0, 16)}`),
 }));
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/infra/google-oauth-flow", () => ({
   completeGoogleAuthorization: mocks.completeGoogleAuthorization,
   googleFlowCookie: mocks.googleFlowCookie,

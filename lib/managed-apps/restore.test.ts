@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 
 // The app must be stopped, and asking systemd about it in a unit test would be
 // asking about the real host's units.

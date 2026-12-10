@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import os from "os";

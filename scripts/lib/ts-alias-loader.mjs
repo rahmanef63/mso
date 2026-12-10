@@ -1,5 +1,5 @@
 // Node.js module resolution hook so `node scripts/server.mjs` resolves `@/*`,
-// `next/server`, `next/headers`, and `server-only` directly to TypeScript modules
+// `next/server` and `next/headers` directly to TypeScript modules
 // in `lib/` without needing Next.js or a separate backend compilation step.
 
 import fs from "node:fs";
@@ -11,7 +11,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const SHIMS = new Map([
   ["next/server", path.join(ROOT, "lib/http/next-server-shim.ts")],
   ["next/headers", path.join(ROOT, "lib/http/next-headers-shim.ts")],
-  ["server-only", path.join(ROOT, "lib/http/server-only-shim.ts")],
   ["next/dist/shared/lib/router/utils/relativize-url", path.join(ROOT, "lib/http/next-server-shim.ts")],
 ]);
 

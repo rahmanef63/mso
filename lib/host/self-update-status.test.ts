@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({ branch: "main", fetchFails: false, noGit: false, behind: 13, tags: "", targetSha: "7cffd11", dirty: false, ahead: 0 }));
-vi.mock("server-only", () => ({}));
 vi.mock("node:fs", () => ({ promises: { readFile: vi.fn(async () => "") } }));
 vi.mock("@/lib/prefs/store", () => ({ readPrefs: vi.fn(async () => ({})) }));
 vi.mock("node:child_process", () => ({

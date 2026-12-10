@@ -3,7 +3,6 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./runner", () => ({
   runProgram: vi.fn(),
   commandExists: vi.fn().mockResolvedValue(false),

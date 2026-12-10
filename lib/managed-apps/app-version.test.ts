@@ -3,7 +3,6 @@
 // again, concurrent callers share one probe, and the read itself never waits.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("./runner", () => ({
   runProgram: vi.fn(),
   resolveCommand: vi.fn(async () => "/home/someone/.local/bin/hermes"),

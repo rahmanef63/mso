@@ -3,7 +3,6 @@ import { NextRequest } from "next/server";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 let root: string;
 beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "mso-setup-route-")); process.env.OS_INFRA_STORE = path.join(root, "infra.json"); process.env.OS_PUBLIC_ORIGIN = "https://mso.example.test"; process.env.OS_MCP_UI_ORIGIN = "https://mso-ui.example.test"; vi.resetModules(); });

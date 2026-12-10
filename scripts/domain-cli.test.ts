@@ -27,9 +27,9 @@ it("rejects incomplete/unknown/credential arguments before any setup write", asy
   }
   expect(await fs.stat(path.join(directory, "domains.json")).catch(() => null)).toBeNull();
 });
-it("loads the shared domain CLI graph without the Next-only server-only marker", () => {
-  // The Orca bridge is server-only; the shared health module must reach it lazily
-  // so this Bun graph never tries to resolve the Next bundler alias `server-only`.
+it("loads the shared domain CLI graph without a missing server-only module", () => {
+  // The Orca bridge stays behind a dynamic import. This Bun graph must not fail
+  // by resolving a server-only package that is not installed.
   for (const args of [["status"], ["help"]]) {
     const result = run(...args);
     expect(result.status, result.stderr).toBe(0);

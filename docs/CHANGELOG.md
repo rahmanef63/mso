@@ -16,6 +16,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `ui` repair audit failures across files, catalog, terminal, and phone shells (#480)
 
+**Changed**
+
+- `http` drop the unused server-only marker
+
 ## 2026-12-09
 
 **Added**

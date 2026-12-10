@@ -10,7 +10,6 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE = "";
 });
 
-vi.mock("server-only", () => ({}));
 vi.mock("./manager", () => ({ getManagedApp: vi.fn() }));
 vi.mock("./jobs", () => ({ startManagedAppJob: vi.fn() }));
 vi.mock("./docker", () => ({ dockerUsable: vi.fn() }));

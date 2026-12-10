@@ -1,4 +1,3 @@
-import "server-only";
 import type { ManagedAppId } from "./types";
 import { probe9Router, probeHermes, probeN8n, probeOpenclaw, probeOrca, probeT3, type ProbeResult } from "./update-probe";
 import { MANAGED_APP_UPDATE_CHANNELS } from "./update-types";

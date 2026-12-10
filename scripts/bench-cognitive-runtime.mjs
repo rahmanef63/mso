@@ -1,11 +1,9 @@
 #!/usr/bin/env bun
 import { execFileSync } from "node:child_process";
-import { mock } from "bun:test";
 import { selectToolsForTurn } from "./mso-agent-tool-router.mjs";
 import { runMemoryRetrievalBenchmark } from "./bench-memory-retrieval.mjs";
 import { runReadPipelineBenchmark } from "./bench-read-pipeline.mjs";
 
-mock.module("server-only", () => ({}));
 const { TOOLS } = await import("../lib/mcp/tools.ts");
 
 const scenarios = [

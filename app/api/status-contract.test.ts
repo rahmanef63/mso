@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => ({
   getSessionActor: vi.fn(async () => "dev-1" as string | null),
 }));
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/agent/server", () => ({ verifyAuth: mocks.verifyAuth }));
 vi.mock("@/lib/auth/require-session", () => ({
   getSessionContext: mocks.getSessionContext,

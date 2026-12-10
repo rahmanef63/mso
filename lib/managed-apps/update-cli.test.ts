@@ -2,9 +2,8 @@
 // subsystem refuses to touch upstream state, and these arrays are the one place
 // that asks an upstream to rewrite itself. Each expectation below is pinned to
 // a real `--help` or a real installed source on this host, quoted in the test.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-vi.mock("server-only", () => ({}));
 
 const { assertBranch, assertChannel, assertTag, updateAdapter, UNINSTALL_PREVIEW_FLAG } = await import("./update-cli");
 const { parseHermesCheck } = await import("./update-probe");

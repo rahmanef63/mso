@@ -5,7 +5,6 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-vi.mock("server-only", () => ({}));
 const root = await mkdtemp(path.join(os.tmpdir(), "mso-convex-link-store-"));
 const store = path.join(root, "infra-providers.json");
 const SECRET = "synthetic_deploy_key_must_never_leak";

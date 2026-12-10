@@ -1,4 +1,3 @@
-import "server-only";
 import os from "node:os";
 import { appVersion, forgetAppVersion, settledAppVersion } from "./app-version";
 import { managedAppHealth } from "./health";

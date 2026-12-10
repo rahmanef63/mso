@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/managed-apps/runner", () => ({ runProgram: vi.fn() }));
 
 import { runProgram } from "@/lib/managed-apps/runner";

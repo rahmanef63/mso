@@ -1,4 +1,3 @@
-import "server-only";
 import { constants, promises as fs } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import path from "node:path";

@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
 import { inspectViewerTransport } from "./viewer-transport";
 import { CAMOUFOX_VIEWER_ENTRY_PATH } from "./viewer-path";
 

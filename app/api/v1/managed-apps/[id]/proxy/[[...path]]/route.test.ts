@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(async () => new Response("upstream-ok", { status: 200 })),
 }));
 
-vi.mock("server-only", () => ({}));
 vi.stubGlobal("fetch", mocks.fetch);
 
 vi.mock("@/lib/managed-apps/origin", () => ({

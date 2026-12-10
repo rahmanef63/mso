@@ -1,4 +1,3 @@
-import "server-only";
 import { randomBytes } from "node:crypto";
 import { isManagedAppId } from "./catalog";
 import { cancelJob, launchJob, liveRecord, liveRecords } from "./job-runner";

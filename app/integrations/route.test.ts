@@ -1,8 +1,7 @@
 import { GET as embedGET } from "./embed/route";
 import { GET as standaloneGET } from "./route";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
-vi.mock("server-only", () => ({}));
 import { GET } from "./manager/route";
 import { proxy } from "@/proxy";
 describe("friendly native Integrations page", () => {

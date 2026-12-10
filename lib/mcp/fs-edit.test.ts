@@ -8,7 +8,6 @@ import { EDIT_TOOLS } from "./tools-edit";
 import { READ_TOOLS } from "./tools-read";
 import { sha256Text } from "@/lib/host/fs-api";
 
-vi.mock("server-only", () => ({}));
 vi.mock("@/lib/host/audit-api", async (orig) => ({ ...((await orig()) as object), audit: vi.fn(async () => {}) }));
 vi.mock("@/lib/agent/session-store", async (orig) => ({
   ...((await orig()) as object),

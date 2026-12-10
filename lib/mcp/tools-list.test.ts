@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { describe, expect, it } from "vitest";
 const { LIST_TOOLS } = await import("./tools-list");
 const { MSO_LIST_URI } = await import("./ui-list");
 const tool = LIST_TOOLS.find((row) => row.name === "render_mso_list")!;

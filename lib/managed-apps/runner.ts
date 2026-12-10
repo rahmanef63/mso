@@ -1,5 +1,4 @@
 // Host-owned runtime data is not a build asset; tracing exclusions preserve runtime guards.
-import "server-only";
 import { execFile } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
