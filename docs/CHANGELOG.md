@@ -4,18 +4,16 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
-## 2026-12-10
+## 2026-12-11
 
 **Added**
 
-- `settings` match Windows settings to the Windows 11 page
-- `shell` select desktop icons and match OS menus
-- `shell` place desktop icons where the pointer drops
+- `shell` Apple chrome, desktop selection, and Windows settings (#481)
+
+## 2026-12-10
 
 **Fixed**
 
-- `shell` open desktop icons on double-click
-- `ui` separate Apple containers with fill and shadow
 - `ui` repair audit failures across files, catalog, terminal, and phone shells (#480)
 
 ## 2026-12-09
@@ -1167,32 +1165,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `alfa` preserve provider configuration and verify inference
-
-## 2026-09-30
-
-**Added**
-
-- `settings` surface MSO updates in footer
-- `assistant` show explicit run state and scoped approvals
-
-**Fixed**
-
-- `security` validate trace metadata and use atomic file descriptors
-- `security` bound code-scanning filesystem paths and CLI test execution
-- `organization` memoize focused groups and retain group search
-- `deps` update brace-expansion within supported major lines
-- `reconciliation` close combined environment and fixture contracts
-
-**Changed**
-
-- `local-agent` keep lifecycle initialization within source gate
-- `alfa` extract dated transcript within source size gate
-
-**Tests**
-
-- `security` isolate count and identity scans from elapsed deadlines
-- `store` align standalone assertions with page readiness budget
-
-**Docs**
-
-- `progress` record verified reconciliation takeover
