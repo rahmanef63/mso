@@ -40,8 +40,8 @@
   --warn-bg: rgba(255, 251, 235, 0.94);
   --ok: #166534;
   --ok-bg: rgba(240, 253, 244, 0.94);
-  --shadow-win: 0 0 0 0.5px var(--sep), 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0, 0, 0, 0.22);
-  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 0.5px var(--glass-stroke), 0 14px 44px var(--glass-shadow);
+  --shadow-win: 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0, 0, 0, 0.22);
+  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 14px 44px var(--glass-shadow);
   --font-sans: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ui-control-height: 2.5rem;
@@ -94,8 +94,8 @@
     --warn-bg: rgba(59, 38, 8, 0.92);
     --ok: #86efac;
     --ok-bg: rgba(15, 45, 27, 0.92);
-    --shadow-win: 0 0 0 0.5px var(--sep), 0 36px 104px var(--glass-shadow), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
-    --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 0.5px var(--glass-stroke), 0 16px 46px var(--glass-shadow);
+    --shadow-win: 0 36px 104px var(--glass-shadow), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
+    --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 16px 46px var(--glass-shadow);
   }
 }
 
@@ -143,8 +143,8 @@
   --warn-bg: rgba(59, 38, 8, 0.92);
   --ok: #86efac;
   --ok-bg: rgba(15, 45, 27, 0.92);
-  --shadow-win: 0 0 0 0.5px var(--sep), 0 36px 104px var(--glass-shadow), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
-  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 0.5px var(--glass-stroke), 0 16px 46px var(--glass-shadow);
+  --shadow-win: 0 36px 104px var(--glass-shadow), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
+  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 16px 46px var(--glass-shadow);
 }
 
 :root[data-theme="light"] {
@@ -189,8 +189,8 @@
   --warn-bg: rgba(255, 251, 235, 0.94);
   --ok: #166534;
   --ok-bg: rgba(240, 253, 244, 0.94);
-  --shadow-win: 0 0 0 0.5px var(--sep), 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0, 0, 0, 0.22);
-  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 0.5px var(--glass-stroke), 0 14px 44px var(--glass-shadow);
+  --shadow-win: 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0, 0, 0, 0.22);
+  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 14px 44px var(--glass-shadow);
 }
 
 @keyframes appInC {
@@ -412,10 +412,11 @@ section {
   background: var(--panel);
   -webkit-backdrop-filter: blur(var(--blur));
   backdrop-filter: blur(var(--blur));
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 0.875rem;
   padding: 1rem 1.125rem;
   min-width: 0;
+  box-shadow: var(--shadow-pop);
 }
 
 .role-badge {
@@ -465,9 +466,9 @@ dl {
 }
 dl > div, .metric {
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 0.625rem;
-  background: color-mix(in srgb, var(--panel-solid) 62%, transparent);
+  background: color-mix(in srgb, var(--panel-solid) 72%, transparent);
   min-width: 0;
 }
 dt { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
@@ -525,6 +526,8 @@ dd {
   --label2: rgba(0, 0, 0, 0.72);
   --sep: rgba(0, 0, 0, 0.4);
   --glass-stroke: rgba(0, 0, 0, 0.5);
+  --shadow-win: 0 0 0 1.5px var(--border), 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0, 0, 0, 0.22);
+  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 1.5px var(--border), 0 14px 44px var(--glass-shadow);
 }
 
 :root[data-theme="dark"][data-high-contrast="true"] {
@@ -535,6 +538,8 @@ dd {
   --label2: rgba(235, 235, 245, 0.85);
   --sep: rgba(255, 255, 255, 0.34);
   --glass-stroke: rgba(255, 255, 255, 0.5);
+  --shadow-win: 0 0 0 1.5px var(--border), 0 36px 104px var(--glass-shadow), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
+  --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 1.5px var(--border), 0 16px 46px var(--glass-shadow);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -546,6 +551,8 @@ dd {
     --label2: rgba(235, 235, 245, 0.85);
     --sep: rgba(255, 255, 255, 0.34);
     --glass-stroke: rgba(255, 255, 255, 0.5);
+    --shadow-win: 0 0 0 1.5px var(--border), 0 36px 104px var(--glass-shadow), 0 12px 28px -10px rgba(0, 0, 0, 0.5);
+    --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 0 0 1.5px var(--border), 0 16px 46px var(--glass-shadow);
   }
 }
 
@@ -560,6 +567,17 @@ dd {
 :root[data-high-contrast="true"] section,
 :root[data-high-contrast="true"] .win-frame {
   border-width: 1.5px;
+}
+
+:root[data-high-contrast="true"] section,
+:root[data-high-contrast="true"] dl > div,
+:root[data-high-contrast="true"] .metric,
+:root[data-high-contrast="true"] .win-frame,
+:root[data-high-contrast="true"] .widget-card,
+:root[data-high-contrast="true"] .widgets-bar,
+:root[data-high-contrast="true"] .app-dock {
+  border-style: solid;
+  border-color: var(--border);
 }
 
 :root[data-reduced-motion="true"] {

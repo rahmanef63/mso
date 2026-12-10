@@ -13,7 +13,7 @@ export type NeighborLink = {
 
 const RING_GAP = 150;
 const LAYER_GAP = 210;
-const LAYER_ROW = 68;
+const LAYER_ROW = 96;
 
 /** Breadth-first ring distance from the highest degree node, so layouts stay deterministic. */
 export function ringDepths(nodes: MemoryGraphNode[], edges: MemoryGraphEdge[]) {
@@ -90,7 +90,7 @@ function placeWeb(nodes: MemoryGraphNode[], edges: MemoryGraphEdge[]): Map<strin
         let dx = a.x - b.x, dy = a.y - b.y;
         let dist = Math.hypot(dx, dy) || 0.01;
         if (dist < 16) { dx = (i - j) || 1; dy = 1; dist = Math.hypot(dx, dy); }
-        const force = 900 / (dist * dist);
+        const force = dist < 92 ? (92 - dist) * 0.35 : 900 / (dist * dist);
         a.x += (dx / dist) * force; a.y += (dy / dist) * force;
         b.x -= (dx / dist) * force; b.y -= (dy / dist) * force;
       }

@@ -1262,7 +1262,7 @@
     overflow: auto;
     border-radius: 18px;
     background: var(--ios-widget-bg);
-    border: 0.5px solid var(--ios-dock-stroke);
+    border: 0.5px solid transparent;
     box-shadow:
       inset 0 0.5px 0 var(--ios-dock-hi),
       0 10px 28px var(--ios-dock-shadow);
@@ -1299,7 +1299,7 @@
     border-radius: 22px;
     overflow: hidden;
     background: var(--ios-widget-bg);
-    border: 0.5px solid var(--ios-dock-stroke);
+    border: 0.5px solid transparent;
     box-shadow:
       inset 0 0.5px 0 var(--ios-dock-hi),
       0 10px 28px var(--ios-dock-shadow);
@@ -1593,12 +1593,11 @@
     min-height: 44px;
     padding: 0 13px;
     border-radius: 999px;
-    background: var(--ios-dock-surface);
-    border: 0.5px solid var(--ios-dock-stroke);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--elev, #ffffff) 86%, transparent);
+    border: 0.5px solid transparent;
+    color: var(--label, #1c1c1e);
     font-size: 12px;
-    font-weight: 500;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    font-weight: 600;
     -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
     backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
     box-shadow:
@@ -1691,7 +1690,7 @@
     padding: 11px 15px;
     border-radius: 31px;
     background: var(--ios-dock-surface);
-    border: 0.5px solid var(--ios-dock-stroke);
+    border: 0.5px solid transparent;
     box-shadow:
       inset 0 0.5px 0 var(--ios-dock-hi),
       0 12px 34px var(--ios-dock-shadow);
@@ -1886,7 +1885,7 @@
     border-radius: 26px;
     background: var(--bg, var(--panel-solid));
     color: var(--label, var(--text));
-    border: 0.5px solid var(--sep, var(--border));
+    border: 0.5px solid transparent;
     box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
     overflow: hidden;
   }

@@ -335,11 +335,13 @@
 
 <style>
   .ss-grid { margin-top: 1rem; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+  .ss-grid > * { min-width: 0; }
+  .ss-grid select { width: 100%; }
   .ss-scale { margin-top: 1rem; display: grid; gap: 0.5rem; }
   .ss-scale-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ss-scale-head label { font-size: 0.875rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
   .ss-scale input[type="range"] { width: 100%; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
-  .ss-toggles { margin: 1rem 0 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; display: grid; gap: 0.5rem; }
+  .ss-toggles { margin: 1rem 0 0; padding: 0.75rem; border: 1px solid transparent; border-radius: 0.5rem; display: grid; gap: 0.5rem; background: color-mix(in srgb, var(--panel-solid) 72%, transparent); }
   .ss-toggles legend { padding: 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .ss-toggle { display: inline-flex; align-items: center; gap: 0.625rem; min-height: var(--ui-control-height); font-weight: 600; color: var(--text); cursor: pointer; }
   .ss-toggle input { min-height: 1.25rem; width: 1.25rem; padding: 0; margin: 0; }

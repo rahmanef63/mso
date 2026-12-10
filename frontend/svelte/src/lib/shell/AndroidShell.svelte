@@ -736,8 +736,8 @@
   }
 
   .android-glance {
-    background: rgba(12, 18, 28, 0.56);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(12, 18, 28, 0.72);
+    border: 1px solid transparent;
     border-radius: 24px;
     padding: 14px 16px;
     color: #ffffff;

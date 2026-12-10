@@ -38,11 +38,14 @@
   }
   .desktop-widgets[data-chrome="ios"][data-mode="stack"],
   .desktop-widgets[data-chrome="android"][data-mode="stack"] {
+    position: relative;
     top: auto;
-    bottom: 5.5rem;
-    right: 0;
-    left: 0;
-    padding: 0 0.875rem;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
     max-height: none;
   }
 
