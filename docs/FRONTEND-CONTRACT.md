@@ -44,11 +44,11 @@ marker in that file as the authority and re-count before quoting a new number.
 
 | Surface | Count | Source |
 |---|---|---|
-| Feature modules under `frontend/svelte/src/lib/` | 23 directories | `readdirSync` in `scripts/check-docs.mjs` |
-| Declared feature contracts | 23 (`frame` 18, `support` 2, `iframe` 2, `shell` 1) | `feature-contracts.ts` `surfaceKind` |
-| Registered app IDs | 34 | `APP_SLUGS` in `shell-registry.ts` |
-| Dock entries | 34 | `DOCK_APPS` in `shell-registry.ts` |
-| Lazy window loaders | 34 | `LOADERS` in `LazyWindowBody.svelte` |
+| Feature modules under `frontend/svelte/src/lib/` | 24 directories | `readdirSync` in `scripts/check-docs.mjs` |
+| Declared feature contracts | 24 (`frame` 19, `support` 2, `iframe` 2, `shell` 1) | `feature-contracts.ts` `surfaceKind` |
+| Registered app IDs | 37 | `APP_SLUGS` in `shell-registry.ts` |
+| Dock entries | 37 | `DOCK_APPS` in `shell-registry.ts` |
+| Lazy window loaders | 37 | `LOADERS` in `LazyWindowBody.svelte` |
 | Lazy modals | 5 (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`) | `LAZY_MODAL_KEYS` in `lazy-modals-meta.ts` |
 | Shell chromes | 5 (`macos`, `windows`, `dashboard`, `ios`, `android`) | `ChromeProfile` in `chrome-profile.ts` |
 | Settings sections | 11 | `SECTIONS` in `settings/settings-sections.ts` |
@@ -61,7 +61,7 @@ marker in that file as the authority and re-count before quoting a new number.
 | Feature | Content hierarchy, local override, loading/data/error state, feature actions | A component under `frontend/svelte/src/lib/<module>/` loaded through `LazyWindowBody` `LOADERS` |
 | Shared primitives | Control geometry, semantic colour, focus, disabled/busy states, dialogs | `frontend/svelte/src/lib/shell/*.svelte` and the `:root` token sheet in `styles.css` |
 
-There is no separate UI-kit package. The 35 Svelte components under
+There is no separate UI-kit package. The 36 Svelte components under
 `frontend/svelte/src/lib/shell/` (window frame, sheets, segmented controls, switches,
 sliders, context menu, palette, notifications, lock screen, per-shell chrome) plus the
 token sheet in `frontend/svelte/src/styles.css` are the shared layer. A new feature
@@ -77,7 +77,7 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
 
 - Inherit the semantic tokens from `frontend/svelte/src/styles.css` and shell overrides in
   `os-chrome.css`. `--ui-control-height` is declared once at `styles.css:47` (`2.5rem`)
-  and 34 usages across 32 Svelte files consume it; it is the control-geometry source.
+  and 31 usages across 30 Svelte files consume it; it is the control-geometry source.
 - `--feature-padding`, `--feature-gap`, `--ui-control-padding` and
   `--feature-sidebar-width` are **not** declared in the token sheet. They are read with
   inline fallbacks at the two call sites that use them

@@ -984,12 +984,15 @@
   .android-shell .android-dock.app-dock {
     display: flex;
     align-items: flex-end;
+    align-self: stretch;
     gap: 6px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    width: auto;
-    max-width: min(100%, 48rem);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     padding: 6px 10px;
     border-radius: 28px;
     background: rgba(255, 255, 255, 0.12);
