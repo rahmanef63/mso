@@ -3,12 +3,13 @@
 // Each check owns its own page, so one broken behaviour does not hide the next one.
 
 import assert from "node:assert/strict";
-import { dragUntilChanged, widgetDragHandle } from "./window-shell-drag.mjs";
+import { setTimeout as delay } from "node:timers/promises";
+import { dragUntilChanged, iconCellOrigin, pointerDrag, widgetDragHandle } from "./window-shell-drag.mjs";
 import {
-  ICON_ORDER_STORAGE_KEY,
+  ICON_POS_STORAGE_KEY,
   WIDGET_STORAGE_KEY,
   isTransparent,
-  parseIconOrder,
+  parseIconPositions,
   parseWidgetOrder,
   readStorage,
 } from "./window-shell-fixtures.mjs";
@@ -131,63 +132,36 @@ export async function runDragChecks({ check, openSeededPage }) {
     }
   });
 
-  // 6. Desktop icon drag order persists and survives a reload.
-  await check("6. desktop icon drag order persists across reload", async () => {
+  // 6. A desktop icon keeps the spot the pointer released, including after reload.
+  await check("6. desktop icon place persists across reload", async () => {
     const page = await openSeededPage();
     try {
-      const beforeRaw = await readStorage(page, ICON_ORDER_STORAGE_KEY);
-      const beforePersisted = parseIconOrder(beforeRaw);
-      const beforeRendered = await page.locator(".desktop-icon-tile").evaluateAll((tiles) =>
-        tiles.map((tile) => tile.getAttribute("data-app")).filter(Boolean));
-      const beforeOrder = beforePersisted && beforePersisted.length > 0 ? beforePersisted : beforeRendered;
-      assert.ok(
-        beforeOrder.length >= 2,
-        `icon reorder needs at least two tiles, saw order ${JSON.stringify(beforeOrder)} (bug: icon reorder)`,
-      );
-
       const tiles = page.locator(".desktop-icon-tile");
+      const count = await tiles.count();
+      assert.ok(count >= 2, `icon place needs at least two tiles, saw ${count}`);
       const source = tiles.first();
-      const target = tiles.nth(Math.min(2, beforeRendered.length - 1));
-      const afterOrder = await dragUntilChanged(
-        page,
-        source,
-        target,
-        async () => parseIconOrder(await readStorage(page, ICON_ORDER_STORAGE_KEY)),
-        beforeOrder,
-      );
-
+      const app = await source.getAttribute("data-app");
+      const before = await iconCellOrigin(source);
+      await pointerDrag(page, source, tiles.nth(Math.min(2, count - 1)));
+      await delay(400);
+      const saved = parseIconPositions(await readStorage(page, ICON_POS_STORAGE_KEY));
+      const spot = saved?.[app];
       assert.ok(
-        Array.isArray(afterOrder) && afterOrder.length > 0,
-        `icon drag did not persist mso:desktop-icon-order, got ${JSON.stringify(afterOrder)} `
-          + "(bug: icon reorder persistence)",
+        spot && Number.isFinite(spot.x) && Number.isFinite(spot.y),
+        `icon drag did not persist mso:desktop-icon-pos for ${app}, got ${JSON.stringify(saved)}`,
       );
-      assert.notDeepEqual(
-        afterOrder,
-        beforeOrder,
-        `icon drag did not change the persisted order; both are ${JSON.stringify(beforeOrder)} `
-          + "(bug: icon reorder persistence)",
-      );
-
-      const renderedImmediate = await page.locator(".desktop-icon-tile").evaluateAll((tiles) =>
-        tiles.map((tile) => tile.getAttribute("data-app")).filter(Boolean));
-      assert.deepEqual(
-        renderedImmediate,
-        afterOrder,
-        `desktop icons must reorder immediately after the drop, before any reload; rendered `
-          + `${JSON.stringify(renderedImmediate)} vs saved ${JSON.stringify(afterOrder)} `
-          + "(bug: icon reorder only applies after reload)",
-      );
+      const moved = page.locator(`.desktop-icon-tile[data-app="${app}"]`);
+      const after = await iconCellOrigin(moved);
+      assert.notDeepEqual(after, before, "icon drag did not move the tile");
+      assert.equal(after.left, `${spot.x}px`, "the tile must sit on the saved x");
+      assert.equal(after.top, `${spot.y}px`, "the tile must sit on the saved y");
+      assert.equal(await page.locator(".win-frame").count(), 0, "a drop must not open a window");
 
       await page.reload();
       await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
-      await page.locator(".desktop-icon-tile").first().waitFor({ state: "visible", timeout: 20_000 });
-      const firstRendered = await page.locator(".desktop-icon-tile").first().getAttribute("data-app");
-      assert.equal(
-        firstRendered,
-        afterOrder[0],
-        `first rendered desktop icon must match the saved order after reload; rendered ${firstRendered} `
-          + `vs saved ${afterOrder[0]} in ${JSON.stringify(afterOrder)} (bug: icon reorder persistence)`,
-      );
+      await page.locator(`.desktop-icon-tile[data-app="${app}"]`).waitFor({ state: "visible", timeout: 20_000 });
+      const reloaded = await iconCellOrigin(page.locator(`.desktop-icon-tile[data-app="${app}"]`));
+      assert.deepEqual(reloaded, after, `place must survive reload, got ${JSON.stringify(reloaded)}`);
     } finally {
       await page.close();
     }

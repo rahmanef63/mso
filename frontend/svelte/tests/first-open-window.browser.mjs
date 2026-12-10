@@ -110,7 +110,7 @@ try {
     console.log(`PASS desktop widgets clear the icon grid (${overlap.icons} icons, ${overlap.cards} cards)`);
 
     // 2) Explicit entry still opens exactly one shell, and it closes.
-    await page.locator('button[aria-label="Open Devices"]').first().click();
+    await page.locator('button[aria-label="Open Devices"]').first().dblclick();
     await page.locator("[data-devices-state='ready']").waitFor({ state: "visible", timeout: 10_000 });
     const opened = await windowTitles(page);
     assert.deepEqual(opened, ["Devices title bar"], `explicit open should create one window, got ${JSON.stringify(opened)}`);
@@ -129,7 +129,7 @@ try {
     console.log("PASS explicit Devices: one window, closes cleanly");
 
     // 3) Reopen keeps working (no one-shot guard left over from the old auto-open).
-    await page.locator('button[aria-label="Open Devices"]').first().click();
+    await page.locator('button[aria-label="Open Devices"]').first().dblclick();
     await page.locator("[data-devices-state='ready']").waitFor({ state: "visible", timeout: 10_000 });
     assert.deepEqual(await windowTitles(page), ["Devices title bar"], "reopen must work after a close");
     console.log("PASS Devices reopen after close");
@@ -180,7 +180,8 @@ try {
   await runDesktopSweep({ browser, base, chrome: "windows", widths: sweepWidths });
 
   // 7) macOS menu bar: trailing menus and the telemetry readout drop out instead of painting
-  //    over the status cluster. 768 and 1024 were the reported collisions; 1440 keeps all.
+  //    over the status cluster. 768 still cannot fit the readout; wider bars keep it when it
+  //    clears the status cluster. 1440 keeps every menu.
   for (const [width, height] of [[768, 1024], [1024, 768], [1440, 900]]) {
     const page = await browser.newPage({ viewport: { width, height } });
     await seed(page);
@@ -196,7 +197,7 @@ try {
     if (width >= 1440) {
       assert.equal(m.menus.length, 7, `wide bar must keep every menu, got ${m.menus.join(",")}`);
       assert.equal(m.telemetryVisible, true, "wide bar must keep the telemetry readout");
-    } else {
+    } else if (width <= 768) {
       assert.equal(m.telemetryVisible, false, `${width} should drop telemetry before menus`);
     }
     console.log(`PASS menubar ${width}: ${m.menus.length} menus, ${m.clusterItems} status items, no overlap`);

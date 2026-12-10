@@ -16,10 +16,10 @@
 //   4c. Windows artwork scales its visible glyph to fill the art.
 //   5. Dragging a desktop widget persists the enabled order and survives a reload.
 //   5b. The widget drop indicator names the insertion edge.
-//   6. Dragging a desktop icon persists the icon order and survives a reload.
-//   7. Dropping the first icon on the last reaches the final slot.
+//   6. Dragging a desktop icon persists its place and survives a reload.
+//   7. Dropping the first icon on the last moves it to that spot and does not open a window.
 //   8. Widget ArrowDown moves twice and keeps focus on the same grip.
-//   9. Keyboard icon reorder persists, restores focus and reports a blocked store.
+//   9. Shift plus an arrow nudges an icon, keeps focus, and reports a blocked store.
 //   10. A single widget hides the reorder grip.
 //
 // Helpers live in window-shell-fixtures.mjs and window-shell-drag.mjs, and the checks are

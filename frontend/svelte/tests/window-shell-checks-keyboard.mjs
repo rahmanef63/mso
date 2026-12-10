@@ -1,12 +1,12 @@
-// Window shell regressions, part 4: keyboard reorder and blocked storage.
+// Window shell regressions, part 4: keyboard nudge and blocked storage.
 //
 // Each check owns its own page, so one broken behaviour does not hide the next one.
 
 import assert from "node:assert/strict";
 import {
-  ICON_ORDER_STORAGE_KEY,
+  ICON_POS_STORAGE_KEY,
   WIDGET_STORAGE_KEY,
-  parseIconOrder,
+  parseIconPositions,
   parseWidgetOrder,
   readStorage,
 } from "./window-shell-fixtures.mjs";
@@ -81,16 +81,21 @@ export async function runKeyboardChecks({ check, openSeededPage }) {
     }
   });
 
-  // 9. Keyboard icon reorder and the blocked-storage announcement.
-  await check("9. icon keyboard reorder persists, restores focus and reports a blocked store", async () => {
+  // 9. Shift plus an arrow nudges the focused icon and a blocked store says so.
+  await check("9. icon keyboard nudge persists, restores focus and reports a blocked store", async () => {
     const page = await openSeededPage();
     try {
       const first = page.locator(".desktop-icon-tile").first();
       const id = await first.getAttribute("data-app");
+      const before = await first.evaluate((el) => el.closest(".desktop-icon-cell")?.style.left ?? "");
       await first.focus();
       await page.keyboard.press("Shift+ArrowRight");
       await page.waitForFunction(
-        (app) => document.querySelectorAll(".desktop-icon-tile")[1]?.getAttribute("data-app") === app,
+        (app) => {
+          const tile = document.querySelector(`.desktop-icon-tile[data-app="${app}"]`);
+          const saved = JSON.parse(localStorage.getItem("mso:desktop-icon-pos") || "null");
+          return Boolean(saved?.[app]) && tile?.closest(".desktop-icon-cell")?.style.left !== "";
+        },
         id,
         { timeout: 5_000 },
       );
@@ -99,36 +104,25 @@ export async function runKeyboardChecks({ check, openSeededPage }) {
         id,
         { timeout: 5_000 },
       );
+      const nudged = await page.locator(`.desktop-icon-tile[data-app="${id}"]`).evaluate((el) =>
+        el.closest(".desktop-icon-cell")?.style.left ?? "");
+      assert.notEqual(nudged, before, `Shift+ArrowRight must move ${id}, left stayed ${before}`);
+      const persisted = parseIconPositions(await readStorage(page, ICON_POS_STORAGE_KEY));
+      assert.equal(`${persisted?.[id]?.x}px`, nudged, `saved x must match the tile, got ${JSON.stringify(persisted?.[id])}`);
 
-      const persisted = parseIconOrder(await readStorage(page, ICON_ORDER_STORAGE_KEY));
-      assert.equal(persisted?.[1], id, `Shift+ArrowRight must move ${id} one slot later, got ${JSON.stringify(persisted)}`);
-
-      await page.keyboard.press("Shift+ArrowRight");
-      await page.waitForFunction(
-        (app) => document.querySelectorAll(".desktop-icon-tile")[2]?.getAttribute("data-app") === app,
-        id,
-        { timeout: 5_000 },
-      );
-      await page.waitForFunction(
-        (app) => document.activeElement?.getAttribute("data-app") === app,
-        id,
-        { timeout: 5_000 },
-      );
-
-      const currentFirst = page.locator(".desktop-icon-tile").first();
-      await currentFirst.focus();
-      await page.keyboard.press("Shift+ArrowLeft");
+      await page.keyboard.press("Shift+ArrowUp");
+      await page.keyboard.press("Shift+ArrowUp");
       const boundary = (await page.locator('.desktop-icons p[role="status"]').textContent())?.trim();
       assert.equal(
         boundary,
-        "Already first.",
-        `Shift+ArrowLeft at the first slot must announce Already first, got ${JSON.stringify(boundary)}`,
+        "Already at the edge.",
+        `a second Shift+ArrowUp must announce the edge, got ${JSON.stringify(boundary)}`,
       );
 
       await page.evaluate(() => {
         const original = Storage.prototype.setItem;
         Storage.prototype.setItem = function setItem(key, value) {
-          if (key === "mso:desktop-icon-order") {
+          if (key === "mso:desktop-icon-pos") {
             throw new DOMException("Quota exceeded", "QuotaExceededError");
           }
           return original.call(this, key, value);
@@ -136,23 +130,23 @@ export async function runKeyboardChecks({ check, openSeededPage }) {
       });
 
       await page.locator(`.desktop-icon-tile[data-app="${id}"]`).focus();
-      await page.keyboard.press("Shift+ArrowRight");
+      await page.keyboard.press("Shift+ArrowDown");
       await page.waitForFunction(
-        (app) => document.querySelectorAll(".desktop-icon-tile")[3]?.getAttribute("data-app") === app,
-        id,
+        () => (document.querySelector('.desktop-icons p[role="status"]')?.textContent ?? "").includes("session only"),
+        null,
         { timeout: 5_000 },
       );
       const failedWrite = (await page.locator('.desktop-icons p[role="status"]').textContent())?.trim();
       assert.match(
         failedWrite ?? "",
-        /Order saved for this session only\./,
-        `a blocked icon-order write must announce session-only saving, got ${JSON.stringify(failedWrite)}`,
+        /Place saved for this session only\./,
+        `a blocked place write must announce session-only saving, got ${JSON.stringify(failedWrite)}`,
       );
       const hint = (await page.locator("#desktop-icons-reorder-hint").textContent())?.trim();
       assert.match(
         hint ?? "",
-        /The order is saved for this session only\./,
-        `the reorder hint must stop claiming the order is saved, got ${JSON.stringify(hint)}`,
+        /The place is saved for this session only\./,
+        `the place hint must stop claiming the place is saved, got ${JSON.stringify(hint)}`,
       );
     } finally {
       await page.close();

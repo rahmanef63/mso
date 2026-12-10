@@ -1,11 +1,11 @@
-// Window shell regressions, part 3: desktop icon artwork, the last reorder slot and the
+// Window shell regressions, part 3: desktop icon artwork, placing onto the last icon, and the
 // widget drop edge.
 //
 // Each check owns its own page, so one broken behaviour does not hide the next one.
 
 import assert from "node:assert/strict";
-import { dragUntilChanged } from "./window-shell-drag.mjs";
-import { ICON_ORDER_STORAGE_KEY, parseIconOrder, readStorage } from "./window-shell-fixtures.mjs";
+import { iconCellOrigin, pointerDrag } from "./window-shell-drag.mjs";
+import { ICON_POS_STORAGE_KEY, parseIconPositions, readStorage } from "./window-shell-fixtures.mjs";
 
 export async function runIconChecks({ check, openSeededPage }) {
   // 4b. Brand-backed art keeps the plate, rounded corners and shadow.
@@ -103,40 +103,27 @@ export async function runIconChecks({ check, openSeededPage }) {
     }
   });
 
-  // 7. Dropping the first icon on the last reaches the final slot.
-  await check("7. the first desktop icon can reach the last slot", async () => {
+  // 7. Dropping the first icon on the last moves it to that spot and does not open a window.
+  await check("7. the first desktop icon can reach the last icon", async () => {
     const page = await openSeededPage();
     try {
       const tiles = page.locator(".desktop-icon-tile");
       const source = tiles.first();
       const target = tiles.last();
       const sourceApp = await source.getAttribute("data-app");
-      const targetApp = await target.getAttribute("data-app");
-      const renderedBefore = await tiles.evaluateAll((nodes) =>
-        nodes.map((node) => node.getAttribute("data-app")).filter(Boolean));
-      const persistedBefore = parseIconOrder(await readStorage(page, ICON_ORDER_STORAGE_KEY));
-      const beforeOrder = persistedBefore && persistedBefore.length > 0 ? persistedBefore : renderedBefore;
-
-      const afterOrder = await dragUntilChanged(
-        page,
-        source,
-        target,
-        async () => parseIconOrder(await readStorage(page, ICON_ORDER_STORAGE_KEY)),
-        beforeOrder,
-      );
-
-      assert.ok(Array.isArray(afterOrder), "last-slot drag did not persist an icon order");
-      assert.equal(
-        afterOrder[afterOrder.length - 1],
-        sourceApp,
-        `dropping the first icon on the last must land it in the final slot; order is `
-          + `${JSON.stringify(afterOrder)} (bug: last icon slot unreachable)`,
-      );
-      assert.equal(
-        afterOrder[afterOrder.length - 2],
-        targetApp,
-        `the last icon must move one slot earlier, so the moved icon takes its original slot; `
-          + `order is ${JSON.stringify(afterOrder)} (bug: last icon slot unreachable)`,
+      const targetSpot = await iconCellOrigin(target);
+      const before = await iconCellOrigin(source);
+      assert.notDeepEqual(before, targetSpot, "the first and last icons must start in different spots");
+      await pointerDrag(page, source, target);
+      const saved = parseIconPositions(await readStorage(page, ICON_POS_STORAGE_KEY));
+      const spot = saved?.[sourceApp];
+      assert.ok(spot, `last-spot drag did not persist a place for ${sourceApp}`);
+      const after = await iconCellOrigin(page.locator(`.desktop-icon-tile[data-app="${sourceApp}"]`));
+      assert.deepEqual(
+        after,
+        targetSpot,
+        `dropping the first icon on the last must land on that spot; got ${JSON.stringify(after)} `
+          + `vs ${JSON.stringify(targetSpot)}`,
       );
       assert.equal(
         await page.locator(".win-frame").count(),

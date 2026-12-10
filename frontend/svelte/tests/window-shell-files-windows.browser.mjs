@@ -32,7 +32,7 @@ try {
   await page.goto(fixture.base);
   await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
   await page.getByRole("navigation", { name: "Workspace apps" }).waitFor({ timeout: 20_000 });
-  await page.locator('.desktop-icon-tile[data-app="files"]').click();
+  await page.locator('.desktop-icon-tile[data-app="files"]').dblclick();
   await page.locator(".files-shell.is-explorer").waitFor({ state: "visible", timeout: 20_000 });
   await page.locator("[data-files-state='ready']").waitFor({ state: "visible", timeout: 20_000 });
   await delay(400);

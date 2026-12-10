@@ -13,6 +13,13 @@ export async function dragOnce(page, source, target) {
   await source.dragTo(target, { force: true });
 }
 
+export async function iconCellOrigin(tile) {
+  return tile.evaluate((el) => {
+    const cell = el.closest(".desktop-icon-cell");
+    return { left: cell?.style.left ?? "", top: cell?.style.top ?? "" };
+  });
+}
+
 export async function pointerDrag(page, source, target) {
   const sourceBox = await source.boundingBox();
   const targetBox = await target.boundingBox();

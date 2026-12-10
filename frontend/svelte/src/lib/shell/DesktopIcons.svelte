@@ -321,7 +321,7 @@
           data-app={icon.app}
           data-dragging={draggingApp === icon.app ? "true" : undefined}
           aria-pressed={selected.includes(icon.app)}
-          aria-label={icon.title}
+          aria-label={`Open ${icon.title}`}
           onpointerdown={(event) => startPlace(event, icon, index)}
           oncontextmenu={(event) => openIconMenu(event, icon)}
           onkeydown={(event) => {
