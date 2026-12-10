@@ -52,7 +52,13 @@ test("readCamoufoxStatus parses backend and optional status fields and rejects m
     running: true, enabled: false, installed: true, viewerReady: true,
     activeState: "active", unit: "camoufox-vnc.service", detail: "running",
   });
-  for (const bad of [null, [], {}, { running: "yes" }, { running: true, enabled: 1 }]) {
+  const offline = await readCamoufoxStatus(signal, jsonOf({
+    running: false, enabled: false, installed: false, bus: "unavailable",
+    detail: "The user service bus is unreachable.",
+  }));
+  assert.equal(offline.bus, "unavailable");
+  assert.match(offline.detail ?? "", /bus/);
+  for (const bad of [null, [], {}, { running: "yes" }, { running: true, enabled: 1 }, { running: true, bus: "missing" }]) {
     await assert.rejects(readCamoufoxStatus(signal, jsonOf(bad)), /Camoufox status response is invalid/);
   }
 });

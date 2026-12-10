@@ -140,6 +140,9 @@ export function createMsoHttpServer({
       const setCookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
       if (setCookies.length > 0) outHeaders["set-cookie"] = setCookies;
       outgoing.writeHead(res.status, outHeaders);
+      if (String(outHeaders["content-type"] ?? "").includes("text/event-stream") && typeof outgoing.flushHeaders === "function") {
+        outgoing.flushHeaders();
+      }
       if (!res.body || method === "HEAD") {
         if (res.body) void res.body.cancel().catch(() => {});
         outgoing.end();

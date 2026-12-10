@@ -14,17 +14,16 @@ const signal = new AbortController().signal;
 const jsonOf = (body: unknown): typeof fetch => async () =>
   ({ ok: true, status: 200, headers: new Headers({ "content-type": "application/json" }), json: async () => body } as Response);
 
+const n8nManifest = {
+  schema: "urn:mso:connected-app:v1", schemaVersion: 1, id: "n8n", version: "1.0.0",
+  title: "n8n template", description: "Connect an existing instance.", publisher: "MANEF catalog", presentation: "tab",
+};
 const sampleCatalog = {
   status: "remote",
   entries: [
     { kind: "managed", id: "postgres" },
-    {
-      kind: "connected",
-      manifest: {
-        id: "grafana", name: "Grafana Dashboards",
-        description: "Metrics and observability portal", launchUrl: "https://grafana.example.com",
-      },
-    },
+    { kind: "managed", id: "hermes" },
+    { kind: "connected", manifest: n8nManifest },
   ],
 };
 
@@ -67,15 +66,10 @@ test("readAppCatalog parses managed and connected catalog entries and rejects ma
     return Response.json(sampleCatalog);
   });
   assert.equal(snap.status, "remote");
-  assert.equal(snap.entries.length, 2);
+  assert.equal(snap.entries.length, 3);
   assert.deepEqual(snap.entries[0], { kind: "managed", id: "postgres" });
-  assert.deepEqual(snap.entries[1], {
-    kind: "connected",
-    manifest: {
-      id: "grafana", name: "Grafana Dashboards",
-      description: "Metrics and observability portal", launchUrl: "https://grafana.example.com",
-    },
-  });
+  assert.deepEqual(snap.entries[1], { kind: "managed", id: "hermes" });
+  assert.deepEqual(snap.entries[2], { kind: "connected", manifest: n8nManifest });
   for (const bad of [
     null, {}, { status: "cached", entries: [] },
     { status: "stale", entries: [{ kind: "managed", id: "" }] },

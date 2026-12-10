@@ -93,8 +93,13 @@ it("checks Owner authority on connect and on an interval timer (not per PTY chun
   for (let i = 0; i < 20; i += 1) {
     mocks.data!(`chunk-${i}`, i * 10);
   }
-  const firstChunk = await reader.read();
-  expect(new TextDecoder().decode(firstChunk.value)).toContain("event: data");
+  let text = "";
+  while (!text.includes("event: data")) {
+    const next = await reader.read();
+    expect(next.done).toBe(false);
+    text += new TextDecoder().decode(next.value);
+  }
+  expect(text.startsWith(": open\n\n")).toBe(true);
   // Streaming 20 chunks must not trigger per-chunk auth-devices.json reads.
   expect(authSpy.mock.calls.length).toBeLessThanOrEqual(2);
 

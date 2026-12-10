@@ -91,6 +91,7 @@ export async function handleTermStream(
         if (finish) end();
       };
       try {
+        send(`: open\n\n`);
         detach = attachPty(id, actor, from, {
           onData: (chunk, off) =>
             deliver(`id: ${off}\nevent: data\ndata: ${Buffer.from(chunk, "utf8").toString("base64")}\n\n`),

@@ -42,3 +42,19 @@ it("bounds the complete listing response including configured-root metadata", as
   try { await expect(listDir(root)).rejects.toMatchObject({ status: 413 }); }
   finally { process.env.OS_FS_READ_ROOTS = root; }
 });
+
+it("lists a file's real byte size and a positive mtime", async () => {
+  await awaitAdmission();
+  const file = path.join(root, "sized.txt");
+  const body = "hello-bytes";
+  await writeFile(file, body);
+  try {
+    const listed = await listDir(root);
+    const entry = listed.entries.find((item) => item.name === "sized.txt");
+    expect(entry).toMatchObject({ name: "sized.txt", kind: "file", size: Buffer.byteLength(body) });
+    expect(entry?.mtime).toEqual(expect.any(Number));
+    expect(entry?.mtime ?? 0).toBeGreaterThan(0);
+  } finally {
+    await rm(file, { force: true });
+  }
+});
