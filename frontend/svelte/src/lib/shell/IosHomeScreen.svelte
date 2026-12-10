@@ -1089,8 +1089,9 @@
   }
 
   .ios-shell .ios-status-bar .ios-chrome-select {
-    height: 22px;
-    min-height: 22px;
+    height: 44px;
+    min-height: 44px;
+    min-width: 44px;
     max-width: 46px;
     padding: 0 1px;
     font-size: 10.5px;
@@ -1100,7 +1101,6 @@
     background: transparent;
     border: 0;
     border-radius: 6px;
-    min-width: 0;
     flex-shrink: 1;
     cursor: pointer;
     text-overflow: ellipsis;
@@ -1131,9 +1131,9 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    height: 24px;
-    min-height: 24px;
-    min-width: 22px;
+    height: 44px;
+    min-height: 44px;
+    min-width: 44px;
     padding: 0 2px;
     border-radius: 7px;
     border: 0;
@@ -1155,6 +1155,12 @@
     height: 14px;
     display: block;
     flex-shrink: 0;
+  }
+
+  .ios-status-bar.is-pad .ios-status-btn {
+    height: 24px;
+    min-height: 24px;
+    min-width: 24px;
   }
 
   .ios-status-bar.is-pad .ios-signout-btn {
@@ -1583,8 +1589,8 @@
     align-items: center;
     justify-content: center;
     gap: 5px;
-    height: 30px;
-    min-height: 30px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 13px;
     border-radius: 999px;
     background: var(--ios-dock-surface);
@@ -1815,7 +1821,7 @@
     pointer-events: auto;
     display: grid;
     place-items: center;
-    min-height: 20px;
+    min-height: 44px;
     min-width: 148px;
     padding: 4px 8px;
     background: transparent;
