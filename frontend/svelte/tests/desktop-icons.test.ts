@@ -8,6 +8,16 @@ import {
   visibleDesktopIcons,
   writeDesktopIconOrder,
 } from "../src/lib/shell/desktop-icons-data.ts";
+import {
+  clampIconPoint,
+  defaultIconPositions,
+  DESKTOP_ICON_POS_KEY,
+  gridPoint,
+  normalizeIconPositions,
+  readDesktopIconPositions,
+  readSavedIconPositions,
+  writeDesktopIconPositions,
+} from "../src/lib/shell/desktop-icon-pos.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));
@@ -92,4 +102,31 @@ test("missing, corrupt and blocked storage fall back to the default order", () =
   };
   assert.equal(writeDesktopIconOrder(["files"], failing), false);
   assert.equal(writeDesktopIconOrder(["files"], null), false);
+});
+
+test("desktop icons start in columns and a saved spot survives junk", () => {
+  assert.deepEqual(gridPoint(0), { x: 0, y: 0 });
+  assert.deepEqual(gridPoint(6), { x: 88, y: 0 });
+  const apps = ["files", "terminal"];
+  assert.deepEqual(defaultIconPositions(apps).files, { x: 0, y: 0 });
+  const next = normalizeIconPositions({ files: { x: 40.2, y: 12 }, terminal: { x: "no" }, gone: { x: 9, y: 9 } }, apps);
+  assert.deepEqual(next.files, { x: 40, y: 12 });
+  assert.deepEqual(next.terminal, gridPoint(1));
+});
+
+test("a dragged icon stays inside the desktop", () => {
+  assert.deepEqual(clampIconPoint({ x: -20, y: 400 }, { w: 200, h: 200 }), { x: 0, y: 104 });
+  assert.deepEqual(clampIconPoint({ x: 40, y: 10 }, { w: 200, h: 200 }), { x: 40, y: 10 });
+});
+
+test("icon positions round-trip and ignore a blocked store", () => {
+  const storage = memoryStorage();
+  const points = { files: { x: 12, y: 24 } };
+  assert.equal(writeDesktopIconPositions(points, storage), true);
+  assert.equal(storage.map.get(DESKTOP_ICON_POS_KEY)?.includes("\"x\":12"), true);
+  assert.deepEqual(readDesktopIconPositions(["files", "terminal"], storage).files, { x: 12, y: 24 });
+  assert.deepEqual(readSavedIconPositions(["files", "terminal"], storage).files, { x: 12, y: 24 });
+  assert.equal(readSavedIconPositions(["files", "terminal"], storage).terminal, undefined);
+  assert.deepEqual(readDesktopIconPositions(["files"], null).files, { x: 0, y: 0 });
+  assert.deepEqual(readSavedIconPositions(["files"], null), {});
 });

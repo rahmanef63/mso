@@ -305,15 +305,18 @@
   }
 
   .workspace[data-chrome="macos"] .desktop-backdrop-layer .desktop-icons {
-    max-width: 34rem;
-    justify-self: end;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    max-width: none;
+    width: auto;
+    margin: 0;
+    pointer-events: none;
   }
-  /* The widget stack is an absolutely positioned column on the wallpaper layer, so a
-     right-aligned icon grid used to run underneath it (12 icon/card overlaps at 1280).
-     Reserve the stack's own width only while it actually renders cards. */
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
-    max-width: min(34rem, calc(100% - 18.75rem));
-    margin-right: 18.75rem;
+
+  .workspace[data-chrome="macos"] .desktop-backdrop-layer .desktop-icons .desktop-icons-grid {
+    position: absolute;
+    inset: 0;
   }
 }
 
@@ -329,8 +332,10 @@
     margin-top: 0.75rem;
   }
   .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
-    max-width: 34rem;
-    margin-right: 0;
+    position: absolute;
+    inset: 0;
+    max-width: none;
+    margin: 0;
   }
 }
 
@@ -754,8 +759,18 @@
 /* Windows desktop: icons start top-left and the monitor card is left-aligned, so the
    widget column only needs the same right band macOS reserves, not a relocated stack.
    The band is claimed while a card renders and released when the stack is off. */
-.workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
-  max-width: calc(100% - 18.75rem);
+.workspace[data-chrome="windows"] .desktop-backdrop-layer .desktop-icons {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  pointer-events: none;
+}
+.workspace[data-chrome="windows"] .desktop-backdrop-layer .desktop-icons .desktop-icons-grid {
+  position: absolute;
+  inset: 0;
 }
 .workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-top-widgets {
   max-width: min(44rem, calc(100% - 19.5rem));
