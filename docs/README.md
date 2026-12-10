@@ -31,6 +31,7 @@ evidence and review freshness. The repository quality gate runs both automatical
 | [`RELIABILITY.md`](./RELIABILITY.md) | Initial SLIs/SLO targets, error-budget policy, disk thresholds and release reliability contract |
 | [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) | Shipped Svelte 5 + Rust shell preflight, automated cutover/verification drill, Stage R4 native flags, real-device PWA checklist, and private checkpoint rollback notes |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Current runtime, shell, role, host, Agent/Local Agent/subagent, MCP and deployment architecture |
+| [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md) | Single count of Svelte, Node, and Rust cutover. README and the shell plan link here |
 | [`GATEWAY.md`](./GATEWAY.md) | Provider-neutral gateway state, health, ownership, supervisor and deployment contract |
 | [`COGNITIVE-RUNTIME.md`](./COGNITIVE-RUNTIME.md) | Provider-neutral MCP/session/context/tool-routing runtime and benchmark contract |
 | [`AGENT-BOOTSTRAP.md`](./AGENT-BOOTSTRAP.md) | Canonical first-call sequence and capability-parity matrix across CLI, MCP, and Alfa |

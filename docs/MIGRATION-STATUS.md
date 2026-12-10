@@ -1,0 +1,74 @@
+# Migration status
+
+This file is the only place that states how far the Svelte and Rust cutover is.
+README and [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md) link here. Do not copy the
+counts into a second doc.
+
+Counted on `main` `6231916e` (2026-12-11). Two scores are not the same thing.
+
+## Gate score: 90.2%
+
+The hybrid program still uses the weights in [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md).
+Those weights did not move on this recount.
+
+| Track | Weight | Completion | Weighted |
+|---|---|---|---|
+| Svelte static UI | 60% | 94.0% | 56.4% |
+| Rust shell and desktop | 40% | 84.5% | 33.8% |
+| **Program** | **100%** |  | **90.2%** |
+
+Svelte is 94% because increments 1 to 4 are done and increment 5 is 60%
+(cutover drill, PWA manifest, and the runbook exist; the live `mso.service`
+switch and a real-device iPhone check do not).
+
+Rust is 84.5% because R0, R2, and R4 are done, R1 Tauri binaries are 50%,
+and R3 production retirement of Node is 85%.
+
+The remaining 9.8 points are the Tauri OS packages and the live host switch.
+They are not a claim that 90% of requests run in Rust.
+
+## What the tree is
+
+| Surface | Count | Reading |
+|---|---|---|
+| `frontend/svelte/src/**/*.svelte` | 223 | UI source |
+| `*.tsx` / `*.jsx` under `frontend`, `app`, `lib`, `scripts` | 0 | React UI is gone |
+| `next` in root `package.json` | absent | Next.js the package is gone |
+| files importing `next/server`, `next/headers`, `next/dist/...`, or `server-only` | 232 | resolved by `tsconfig.json` paths to `lib/http/*-shim.ts`, not to a `next` install |
+| `app/**/route.ts` | 129 | Node Web Fetch handlers |
+| `app/api/v1/**/route.ts` | 90 | current host API, not the old React app |
+| `rust-shell/crates/**/*.rs` | 17 | shell host, not the API |
+
+`/api/v1` stays. Cleaning "v1" means the deleted `frontend/slices` React tree.
+Deleting the host API would remove Files, Terminal, and MCP.
+
+## What a default install runs
+
+| Layer | Default | Rust |
+|---|---|---|
+| HTTP process | Node `scripts/server.mjs` | off unless `MSO_RUNTIME=hybrid` |
+| UI bytes | Svelte 5 static build | none |
+| API | the 129 route modules | 6 paths, and only with flags |
+
+Those 6 paths, all inside `try_handle_native_api` in
+`rust-shell/crates/mso-shell-core/src/server.rs`:
+
+- `--native-metrics`: `/api/v1/sys/stats`, `/api/v1/sys/processes`
+- `--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search`, `/api/v1/fs/usage`
+
+That is 6 of 129 route modules (4.7%). Write, copy, delete, upload, exec,
+terminal, auth, and MCP stay on Node. `fs/*` as a whole is not native.
+Hybrid memory is the Node process plus the shell, not a Rust-only process.
+
+The last proxy-parity run recorded 97 Rust route policies. This recount did
+not re-run `node scripts/check-proxy-parity.mjs`.
+
+## How to recount
+
+```sh
+find frontend/svelte/src -name '*.svelte' | wc -l
+find frontend app lib scripts -name '*.tsx' -o -name '*.jsx' | wc -l
+find app -name route.ts | wc -l
+find app/api/v1 -name route.ts | wc -l
+find rust-shell/crates -name '*.rs' | wc -l
+```

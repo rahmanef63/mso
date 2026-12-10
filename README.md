@@ -1,9 +1,9 @@
 <h1 align="center">Manef Shell OS</h1>
 <p align="center"><strong>A self-hosted control plane for AI agents.</strong></p>
-<p align="center"><strong>Now in Rust + Svelte 5 + Bun</strong> (zero Next.js, zero React): 607 KiB Rust shell host **[measured live]**, ~2.6 MiB idle RSS **[measured in isolation]** (**[not enabled]** in the default deployment, which runs Node at ~217 MiB), static Svelte 5 cockpit, and a native Web Fetch API/MCP backend.</p>
+<p align="center"><strong>Svelte 5 cockpit. Node host by default. Rust shell is opt-in.</strong> UI source has no React and no Next.js package. The live API is still <code>/api/v1</code>. Counts and the gate score live in <a href="./docs/MIGRATION-STATUS.md">migration status</a>.</p>
 <p align="center">Let agents work across your projects, tools, workflows and infrastructure while keeping context, permissions and execution evidence under your control.</p>
 <p align="center"><a href="https://manef.dev/mso/demo">Interactive Demo</a> · <a href="https://mso.manef.dev/">Full Demo</a> · <a href="./docs/QUICKSTART.md">First 10 minutes</a> · <a href="#install-or-update-mso-from-this-repo">Install</a> · <a href="./docs/LAUNCH-READINESS.md">Launch readiness</a> · <a href="./docs/README.md">Docs</a></p>
-<p align="center"><a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="Tests and build" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a> <a href="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml"><img alt="Actual open security findings" src="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml/badge.svg" /></a> <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a> <a href="./docs/RUST-SHELL-PLAN.md"><img alt="Runtime: Rust + Svelte 5 + Bun" src="https://img.shields.io/badge/now_in-Rust_%2B_Svelte_5-orange" /></a></p>
+<p align="center"><a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="Tests and build" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a> <a href="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml"><img alt="Actual open security findings" src="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml/badge.svg" /></a> <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a> <a href="./docs/MIGRATION-STATUS.md"><img alt="Runtime: Svelte 5 UI, Node host by default" src="https://img.shields.io/badge/runtime-Svelte_5_%2B_Node-orange" /></a></p>
 
 ## See it work
 **Live public demos (mock data only, no host access):** [Interactive preview (`Desktop` / `Tablet` / `Phone`)](https://manef.dev/mso/demo) · [Full standalone workspace (`mso.manef.dev`)](https://mso.manef.dev/)
@@ -13,10 +13,12 @@
 |---|---|
 | ![MSO desktop and mobile workspace](./docs/media/mso-hero.webp) | ![Interactive `mso` Agent terminal](./docs/media/mso-cli.webp) |
 
-## Now in Rust + Svelte 5
-Next.js and React have been completely removed. MSO now ships a **607 KiB** zero-crate Rust shell host **[measured live]** (`rust-shell/`, ~2.6 MiB idle RSS **[measured in isolation]**, native `/proc` telemetry and jailed `fs` reads), a **Svelte 5** static cockpit (`frontend/svelte/`, 140 KiB single route entry **[single route entry]**; the whole `_app/immutable` tree is 1,777 KiB raw / 548 KiB gzip), and a zero-Next Web Fetch API/MCP backend ([architecture & benchmarks](./docs/RUST-SHELL-PLAN.md)).
+## Runtime status
+The cockpit is Svelte 5. The default process is Node (`scripts/server.mjs`) serving that build. Rust (`mso-shell-host`) is **[not enabled]** unless `MSO_RUNTIME=hybrid`. Hybrid sits in front of Node. It does not replace the API.
 
-**What runs in the default deployment:** the Node runtime (`scripts/server.mjs`, ~217 MiB live RSS) serving the Svelte 5 build. The Rust shell host is **[not enabled]** by default and is opt-in via `MSO_RUNTIME=hybrid`; its RSS and latency figures are standalone measurements, not production numbers. Hybrid puts Rust **in front of** Node, not in place of it: 97 route policies are proxied to the same Node backend and only `/proc` telemetry plus jailed filesystem reads run natively, so a hybrid deployment's memory is Node plus ~3.5 MiB, not a 99% reduction.
+`/api/v1` is the current host API. It is not the deleted React app. Handlers still import the local fetch shim through the `next/server` path alias (`lib/http/next-server-shim.ts`). The `next` package is not installed.
+
+The gate score, the route recount, and the six native paths are in [migration status](./docs/MIGRATION-STATUS.md). Isolated Rust size and latency notes stay in [the shell plan](./docs/RUST-SHELL-PLAN.md).
 
 ## More than an AI chat window
 | Ask it to... | What MSO brings |
@@ -32,7 +34,7 @@ flowchart LR
     You["You"] --> Web["Browser · desktop / mobile"]
     You --> CLI["MSO CLI"]
     You --> MCP["MCP client"]
-    Web & CLI & MCP --> Core["MSO · Rust Shell + Svelte 5 + API"]
+    Web & CLI & MCP --> Core["MSO · Svelte 5 UI + Node API"]
     Core --> Work["Projects · files · PTY · services"]
     Core --> Agents["Agents · skills · durable sessions"]
     Agents --> Evidence["Verify · record · resume"]
