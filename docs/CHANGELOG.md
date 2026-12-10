@@ -14,6 +14,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` open desktop icons on double-click
 - `ui` separate Apple containers with fill and shadow
 - `ui` repair audit failures across files, catalog, terminal, and phone shells (#480)
 
