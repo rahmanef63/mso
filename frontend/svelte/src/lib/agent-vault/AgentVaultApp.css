@@ -5,6 +5,8 @@
   .av-controls .field { flex: 1 1 12rem; min-width: 0; }
   .av-controls input { width: 100%; min-width: 0; }
   .av-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+  .av-empty { display: grid; justify-items: start; gap: 0.75rem; }
+  .av-empty p { margin: 0; }
   .av-workspace { display: grid; grid-template-columns: minmax(12rem, 0.95fr) minmax(0, 2.1fr) minmax(12rem, 0.85fr); gap: 0.75rem; align-items: stretch; min-height: 26rem; }
   .av-workspace.collapsed { grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 2.4fr) minmax(11rem, 0.7fr); }
   @media (max-width: 62rem) {

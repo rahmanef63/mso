@@ -173,7 +173,12 @@
       {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
 
       {#if !activeSnapshot || activeSnapshot.notes.length === 0}
-        <p>No snapshots or notes have been captured yet. Press Sync Vault to build one.</p>
+        <div class="av-empty">
+          <p>No snapshots or notes have been captured yet. Press Sync Vault to build one.</p>
+          <button type="button" class="primary" disabled={busy} onclick={handleSync}>
+            {view.syncing ? "Syncing..." : "Sync Vault"}
+          </button>
+        </div>
       {:else}
         <div class="av-workspace" class:collapsed>
           <VaultTree

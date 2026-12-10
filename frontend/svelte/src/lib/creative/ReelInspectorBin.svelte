@@ -186,7 +186,9 @@
   .tab-bar button.active, button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
   .panel-body { display: grid; gap: 0.6rem; min-width: 0; }
   .grid-2 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }
-  .grid-3 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr)); }
+  .grid-3 { display: grid; gap: 0.5rem; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+  .field { min-width: 0; }
+  .field input, .field select { min-width: 0; width: 100%; }
   .inline-form { display: flex; gap: 0.4rem; }
   .inline-form input { flex: 1 1 auto; min-width: 0; }
   .empty-msg { margin: 0; font-size: 0.85rem; color: var(--muted); }

@@ -319,7 +319,7 @@
               type="button"
               class="compact-btn"
               class:active={showHidden}
-              aria-pressed={showHidden}
+              aria-pressed={!showHidden}
               onclick={onToggleHidden}
             >
               {showHidden ? "Hide dotfiles" : "Show dotfiles"}
