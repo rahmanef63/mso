@@ -3,44 +3,32 @@
     box-sizing: border-box; overflow: hidden;
   }
   .pane.hidden { display: none; }
-  .statusline {
-    display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0;
-    padding: 0.25rem 0.5rem; border-top: 1px solid var(--border);
-    background: var(--panel-solid); font-family: var(--font-mono); font-size: 0.75rem;
-    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+  .dock {
+    display: flex; align-items: center; gap: 0.5rem; min-width: 0;
+    flex: 0 0 auto;
+    padding: 0.5rem; border-top: 1px solid var(--border);
+    background: var(--panel-solid);
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     position: relative;
   }
-  .pane > .statusline > .toolbar {
-    position: static; flex: 1 1 auto; justify-content: flex-end; min-width: fit-content; margin-left: auto;
-  }
-  .statusline button { min-height: 2rem; padding: 0 0.625rem; }
-  .pane > .statusline > .toolbar.tools-open > .extras {
+  .feedback { flex: 0 0 auto; }
+  .pane > .dock > .session { flex: 1 1 auto; min-width: min(100%, 16rem); }
+  .pane > .dock > .toolbar { position: static; flex: 0 0 auto; }
+  .reconnect { flex: 0 0 auto; min-height: 2.75rem; }
+  .workspace[data-chrome="ios"] .pane > .dock,
+  .workspace[data-chrome="android"] .pane > .dock { flex-wrap: wrap; }
+  .workspace[data-chrome="ios"] .pane > .dock > .session,
+  .workspace[data-chrome="android"] .pane > .dock > .session { flex: 1 1 100%; }
+  .pane > .dock > .toolbar.tools-open > .extras {
     position: absolute; left: 0.5rem; right: 0.5rem; bottom: 100%; margin-bottom: 0.25rem; z-index: 6;
     padding: 0.5rem; background: var(--panel-solid); border: 1px solid var(--border);
     border-radius: 0.5rem;
   }
-  .workspace[data-chrome="ios"] .statusline,
-  .workspace[data-chrome="android"] .statusline {
-    flex-direction: column; align-items: stretch; row-gap: 0.375rem;
-  }
-  .workspace[data-chrome="ios"] .statusline > .toolbar,
-  .workspace[data-chrome="android"] .statusline > .toolbar { width: 100%; margin-left: 0; justify-content: flex-start; }
   .xterm-host :focus,
   .xterm-host :focus-visible { outline: none; }
-  .copied:empty { display: none; }
-  .pane[data-keyboard="open"] .statusline { padding-bottom: 0; }
-  .pane-head { display: flex; align-items: center; gap: 0.5rem; flex: 0 1 auto; min-width: 0; }
-  .grid { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .pill {
-    display: inline-flex; align-items: center; padding: 0.125rem 0.625rem; border-radius: 999px;
-    border: 1px solid var(--border); font-size: 0.75rem; font-weight: 600; color: var(--muted); background: var(--surface);
-  }
-  .pill-connected { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  .pill-connecting { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  .pill-error { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  .copied { font-size: 0.75rem; color: var(--ok); }
+  .pane[data-keyboard="open"] .dock { padding-bottom: 0.375rem; }
   .feedback p { margin: 0; color: inherit; }
-  .hint { margin-top: 0.375rem; font-size: 0.875rem; }
+  .feedback .hint { margin-top: 0.375rem; font-size: 0.875rem; }
   .stage { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
   /* xterm sizes itself from this box: it must be a flex child that can shrink to
      zero width without forcing the pane wider than the window. */

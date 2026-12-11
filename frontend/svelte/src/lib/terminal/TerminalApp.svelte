@@ -68,6 +68,8 @@
           initialCommand={tab.id === 1 ? initialCommand : undefined}
           active={tab.id === activeId}
           onstatus={setStatus}
+          sessionTitle={tab.title}
+          tabCount={tabs.length}
         />
       {/if}
     {/each}

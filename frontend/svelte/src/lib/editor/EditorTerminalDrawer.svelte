@@ -52,9 +52,8 @@
   /* Scroll as the last resort: a short window must never push the prompt or the
      Close button outside the drawer, and the pane must never be silently cropped. */
   .term-body { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 0.4rem 0.55rem; overflow: auto; }
-  /* The pane repeats one band the drawer already renders: its own status pill and
-     Disconnect sit in the drawer head. Dropping it leaves the search toolbar, the
-     xterm surface and the keybar inside the drawer's real height budget. */
+  /* The drawer head already shows the path and status. The session card stays:
+     it is the control that opens the keyboard and the extra-key row. */
   .term-body :global(.pane-head) { display: none; }
   /* The keybar stays in the tree. Keyboard in the toolbar opens it on a phone so
      Esc, Ctrl and the arrows sit above the soft keyboard instead of under it. */

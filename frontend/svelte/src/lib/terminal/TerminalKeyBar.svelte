@@ -109,7 +109,7 @@
     padding: 0.25rem 0.5rem; scrollbar-width: none; min-width: 0;
     border-top: 1px solid var(--border); background: var(--panel-solid);
   }
-  .keybar.open { display: flex; }
+  .keybar.open { display: flex; flex: 0 0 auto; }
   .keybar::-webkit-scrollbar { display: none; }
   .key {
     flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem;

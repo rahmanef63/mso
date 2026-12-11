@@ -252,8 +252,9 @@ test("terminal sources keep the emulator dynamic and obey the repo UI gates", ()
   assert.match(xtermSource, /preventScroll: true/);
   assert.match(paneSource, /watchElementKeyboard/);
   assert.match(paneSource, /onkeyboard=\{toggleKeyboard\}/);
-  const toolbar = readFileSync(new URL("TerminalToolbar.svelte", DIR), "utf8");
-  assert.match(toolbar, /Show keyboard/);
+  const sessionBar = readFileSync(new URL("TerminalSessionBar.svelte", DIR), "utf8");
+  assert.match(sessionBar, /Show keyboard/);
+  assert.match(sessionBar, /Tap to show keyboard/);
   const keybar = readFileSync(new URL("TerminalKeyBar.svelte", DIR), "utf8");
   assert.match(keybar, /class:open/);
   const sveltePackage = readFileSync(new URL("../package.json", import.meta.url), "utf8");

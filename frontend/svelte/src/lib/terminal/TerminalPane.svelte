@@ -17,6 +17,7 @@
   import { statusLabel, tabStatus, type TabStatus } from "./term-tabs";
   import TerminalToolbar from "./TerminalToolbar.svelte";
   import TerminalKeyBar from "./TerminalKeyBar.svelte";
+  import TerminalSessionBar from "./TerminalSessionBar.svelte";
 
   let {
     tabId,
@@ -25,6 +26,8 @@
     autoConnect = true,
     active,
     onstatus,
+    sessionTitle = "Terminal",
+    tabCount = 1,
   }: {
     tabId: number;
     initialCwd?: string;
@@ -32,6 +35,8 @@
     autoConnect?: boolean;
     active: boolean;
     onstatus: (id: number, status: TabStatus) => void;
+    sessionTitle?: string;
+    tabCount?: number;
   } = $props();
 
   const MIN_FONT = 10;
@@ -282,27 +287,12 @@
     <div class="xterm-host" bind:this={hostEl} style:font-size={`${fontSize}px`}></div>
   </div>
 
-  <TerminalKeyBar
-    disabled={!canType}
-    canPaste={canType}
-    open={keyboardOpen}
-    bind:ctrl={ctrlArmed}
-    bind:alt={altArmed}
-    onpress={(seq) => { send(seq); refocus(); }}
-    onpaste={() => void pasteFromClipboard()}
-  />
-
-  <div class="statusline">
-    <header class="pane-head">
-      <span class={`pill pill-${status}`} role="status" aria-live="polite">{statusText}</span>
-      {#if cols > 0}<span class="grid">{cols}x{rows}</span>{/if}
-      {#if view.status === "connected" || view.status === "connecting"}
-        <button type="button" onclick={() => void controller?.disconnect()}>Disconnect</button>
-      {:else}
-        <button type="button" class="primary" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
-      {/if}
-      <span class="copied" role="status" aria-live="polite">{copied ? "Copied scrollback" : ""}</span>
-    </header>
+  <div class="dock">
+    <TerminalSessionBar title={sessionTitle} count={tabCount} {keyboardOpen} onkeyboard={toggleKeyboard} />
+    {#if view.status !== "connected" && view.status !== "connecting"}
+      <button type="button" class="reconnect" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
+    {/if}
+    <span class="sr-only" role="status" aria-live="polite">{statusText}{cols > 0 ? `, ${cols} by ${rows}` : ""}{copied ? ", copied scrollback" : ""}</span>
     <TerminalToolbar
       matchCount={matches.length}
       {activeMatch}
@@ -316,8 +306,18 @@
       oncopy={() => void copyScrollback()}
       onfontstep={setFont}
       onsnippet={insertSnippet}
-      {keyboardOpen}
-      onkeyboard={toggleKeyboard}
+      connected={view.status === "connected" || view.status === "connecting"}
+      ondisconnect={() => void controller?.disconnect()}
     />
   </div>
+
+  <TerminalKeyBar
+    disabled={!canType}
+    canPaste={canType}
+    open={keyboardOpen}
+    bind:ctrl={ctrlArmed}
+    bind:alt={altArmed}
+    onpress={(seq) => { send(seq); refocus(); }}
+    onpaste={() => void pasteFromClipboard()}
+  />
 </div>

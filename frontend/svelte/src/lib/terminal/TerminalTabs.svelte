@@ -42,7 +42,7 @@
 </script>
 
 <div class="tabstrip" role="tablist" aria-label="Terminal windows">
-  {#each tabs as tab, index (tab.id)}
+  {#each tabs as tab (tab.id)}
     <div class="tab" class:selected={tab.id === activeId}>
       {#if editingId === tab.id}
         <label class="sr-only" for="term-tab-name">Window name</label>
@@ -66,10 +66,10 @@
           aria-selected={tab.id === activeId}
           onclick={() => onselect(tab.id)}
           ondblclick={() => startRename(tab)}
-          title={`${index}:${tab.title}. Double click to rename`}
+          title={`${tab.title}. Double click to rename`}
         >
           <span class="dot" data-state={statuses[tab.id] ?? "disconnected"} aria-hidden="true"></span>
-          <span class="label">{index}:{tab.title}</span>
+          <span class="label">{tab.title}</span>
         </button>
         <button type="button" class="tab-x" aria-label={`Close ${tab.title}`} title="Close window"
           onclick={() => onclose(tab.id)}>×</button>
