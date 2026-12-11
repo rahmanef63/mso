@@ -12,7 +12,7 @@
     alt = $bindable(false),
     onpress,
     onpaste,
-    onrefocus,
+    open = false,
   }: {
     disabled?: boolean;
     canPaste?: boolean;
@@ -20,7 +20,8 @@
     alt?: boolean;
     onpress: (seq: string) => void;
     onpaste?: () => void;
-    onrefocus?: () => void;
+    /** Extra keys sit above the soft keyboard. Hidden until the keyboard is open. */
+    open?: boolean;
   } = $props();
 
   function press(seq: string) {
@@ -53,7 +54,7 @@
   }
 </script>
 
-<div class="keybar" role="toolbar" aria-label="Terminal keys">
+<div class="keybar" class:open role="toolbar" aria-label="Terminal keys">
   <button
     type="button"
     class="key mod"
@@ -100,23 +101,15 @@
     onmousedown={hold}
     onclick={paste}>Paste</button
   >
-  <button
-    type="button"
-    class="key mod"
-    aria-label="Focus the terminal"
-    title="Focus the terminal"
-    {disabled}
-    onpointerdown={hold}
-    onmousedown={hold}
-    onclick={() => onrefocus?.()}>Focus</button
-  >
 </div>
 
 <style>
   .keybar {
-    display: flex; align-items: center; gap: 0.375rem; overflow-x: auto;
-    padding: 0.25rem 0; scrollbar-width: none; min-width: 0;
+    display: none; align-items: center; gap: 0.375rem; overflow-x: auto;
+    padding: 0.25rem 0.5rem; scrollbar-width: none; min-width: 0;
+    border-top: 1px solid var(--border); background: var(--panel-solid);
   }
+  .keybar.open { display: flex; }
   .keybar::-webkit-scrollbar { display: none; }
   .key {
     flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem;
@@ -129,22 +122,5 @@
   .key.mod { font-family: var(--font-sans); }
   .key.armed {
     background: var(--accent); border-color: var(--accent); color: var(--accent-text);
-  }
-  @media (min-width: 900px) and (pointer: fine) {
-    .keybar { display: none; }
-  }
-  /* Desktop shells keep the phone key row off even when the browser reports a
-     coarse pointer. A narrow viewport still shows it. */
-  :global(.workspace[data-chrome="macos"]) .keybar,
-  :global(.workspace[data-chrome="windows"]) .keybar,
-  :global(.workspace[data-chrome="dashboard"]) .keybar {
-    display: none;
-  }
-  @media (max-width: 640px) {
-    :global(.workspace[data-chrome="macos"]) .keybar,
-    :global(.workspace[data-chrome="windows"]) .keybar,
-    :global(.workspace[data-chrome="dashboard"]) .keybar {
-      display: flex;
-    }
   }
 </style>

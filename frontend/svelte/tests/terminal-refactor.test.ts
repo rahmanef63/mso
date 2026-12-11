@@ -10,6 +10,7 @@ import { findMatches, matchLabel, stepMatch } from "../src/lib/terminal/term-sea
 import { searchLines } from "../src/lib/terminal/term-buffer.ts";
 import { resolveThemeMode } from "../src/lib/terminal/term-theme.ts";
 import { ALL_KEYS } from "../src/lib/terminal/term-keybar.ts";
+import { clampKeyboardInset, elementKeyboardInset } from "../src/lib/terminal/term-keyboard.ts";
 
 // Slice-level behaviour that survives the move to a real xterm emulator: tab
 // workspace rules, snippet lookup, scrollback search and theme resolution.
@@ -98,6 +99,18 @@ test("every key-bar action sends non-empty bytes and unique labels", () => {
   assert.ok(labels.includes("Tab"));
   assert.ok(labels.includes("Up"));
   assert.ok(labels.includes("^C"));
+});
+
+test("keyboard inset is the covered part of the pane and keeps the status row", () => {
+  assert.equal(elementKeyboardInset(800, { height: 800, offsetTop: 0 }), 0);
+  assert.equal(elementKeyboardInset(800, { height: 500, offsetTop: 0 }), 300);
+  assert.equal(elementKeyboardInset(400, { height: 500, offsetTop: 0 }), 0);
+  assert.equal(elementKeyboardInset(800, { height: 480, offsetTop: 20 }), 300);
+  assert.equal(elementKeyboardInset(Number.NaN, { height: 400, offsetTop: 0 }), 0);
+  assert.equal(clampKeyboardInset(300, 200), 104);
+  assert.equal(clampKeyboardInset(40, 400), 40);
+  assert.equal(clampKeyboardInset(0, 400), 0);
+  assert.equal(clampKeyboardInset(80, 0), 0);
 });
 
 test("editor terminal drawer dresses the xterm pane, not the removed prompt", () => {

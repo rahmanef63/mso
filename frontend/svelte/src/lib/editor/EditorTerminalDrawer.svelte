@@ -56,9 +56,8 @@
      Disconnect sit in the drawer head. Dropping it leaves the search toolbar, the
      xterm surface and the keybar inside the drawer's real height budget. */
   .term-body :global(.pane-head) { display: none; }
-  /* The keybar stays. Since #409 the pane has no text prompt, so on a touch device the
-     keybar is the only way to send Enter, Ctrl-C or Escape into the PTY. On a fine
-     pointer it hides itself above 900px. */
+  /* The keybar stays in the tree. Keyboard in the toolbar opens it on a phone so
+     Esc, Ctrl and the arrows sit above the soft keyboard instead of under it. */
   .term-body :global(.keybar) { padding-bottom: 0; }
   .term-body :global(.pane) { gap: 0.3rem; height: 100%; }
   .term-body :global(.toolbar) { flex-wrap: nowrap; }

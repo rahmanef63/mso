@@ -17,6 +17,8 @@
     oncopy,
     onfontstep,
     onsnippet,
+    keyboardOpen = false,
+    onkeyboard,
   }: {
     matchCount?: number;
     activeMatch?: number;
@@ -30,7 +32,11 @@
     oncopy: () => void;
     onfontstep: (delta: -1 | 1) => void;
     onsnippet: (command: string) => void;
+    keyboardOpen?: boolean;
+    onkeyboard: () => void;
   } = $props();
+
+  let toolsOpen = $state(false);
 
   let query = $state("");
   let menuOpen = $state(false);
@@ -72,7 +78,20 @@
   });
 </script>
 
-<div class="toolbar" role="toolbar" aria-label="Terminal controls">
+<div class="toolbar" class:tools-open={toolsOpen} role="toolbar" aria-label="Terminal controls">
+  <button
+    type="button"
+    class="kbd"
+    class:primary={keyboardOpen}
+    aria-pressed={keyboardOpen}
+    aria-label={keyboardOpen ? "Hide keyboard" : "Show keyboard"}
+    title={keyboardOpen ? "Hide the keyboard" : "Show the keyboard and extra keys"}
+    onclick={onkeyboard}
+  >{keyboardOpen ? "Hide keyboard" : "Keyboard"}</button>
+  <button type="button" class="more" aria-expanded={toolsOpen} onclick={() => (toolsOpen = !toolsOpen)}>
+    {toolsOpen ? "Less" : "More"}
+  </button>
+  <div class="extras">
   <div class="search">
     <label class="sr-only" for="term-search">Search scrollback</label>
     <input
@@ -132,13 +151,17 @@
       </ul>
     {/if}
   </div>
+  </div>
 </div>
 
 <style>
   .toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem;
     min-width: 0; position: relative;
   }
+  .kbd, .more { flex: 0 0 auto; display: none; }
+  .kbd[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .extras { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; flex: 1 1 auto; min-width: 0; }
   .search { display: flex; align-items: center; gap: 0.375rem; flex: 1 1 12rem; min-width: 0; }
   .search input { flex: 1 1 8rem; min-width: 0; }
   .count { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
@@ -158,8 +181,19 @@
   .menu-item:hover, .menu-item:focus-visible { background: var(--surface); }
   .menu-label { font-size: 0.8125rem; font-weight: 600; }
   .menu-hint { font-size: 0.6875rem; color: var(--muted); }
-  @media (max-width: 420px) {
+  @media (max-width: 640px), (pointer: coarse) {
+    .kbd, .more { display: inline-flex; }
+    .extras { display: none; flex-basis: 100%; }
+    .toolbar.tools-open .extras { display: flex; flex-wrap: wrap; }
     .search { flex: 1 1 100%; }
     .menu { left: 0; right: auto; }
   }
+  :global(.workspace[data-chrome="ios"]) .kbd,
+  :global(.workspace[data-chrome="android"]) .kbd,
+  :global(.workspace[data-chrome="ios"]) .more,
+  :global(.workspace[data-chrome="android"]) .more { display: inline-flex; }
+  :global(.workspace[data-chrome="ios"]) .extras,
+  :global(.workspace[data-chrome="android"]) .extras { display: none; flex-basis: 100%; }
+  :global(.workspace[data-chrome="ios"]) .toolbar.tools-open .extras,
+  :global(.workspace[data-chrome="android"]) .toolbar.tools-open .extras { display: flex; flex-wrap: wrap; }
 </style>

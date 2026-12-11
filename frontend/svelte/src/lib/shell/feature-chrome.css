@@ -158,7 +158,7 @@
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .toolbar {
   gap: 2px;
   padding: 2px 8px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .tabstrip {

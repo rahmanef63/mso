@@ -13,6 +13,7 @@ export type XtermSession = {
   setFontSize(px: number): void;
   applyTheme(mode: ThemeMode): void;
   focus(): void;
+  blur(): void;
   clear(): void;
   lines(): string[];
   scrollToLine(line: number): void;
@@ -59,6 +60,23 @@ export function watchTheme(onChange: (mode: ThemeMode) => void): () => void {
   };
 }
 
+function helperArea(host: HTMLElement): HTMLTextAreaElement | null {
+  const area = host.querySelector("textarea");
+  return area instanceof HTMLTextAreaElement ? area : null;
+}
+
+/** Focus the emulator textarea without scrolling the page under the keyboard. */
+function focusHelper(host: HTMLElement, term: { focus(): void; blur(): void }, open: boolean): void {
+  const area = helperArea(host);
+  if (open) {
+    if (area) area.focus({ preventScroll: true });
+    else term.focus();
+    return;
+  }
+  if (area) area.blur();
+  else term.blur();
+}
+
 export async function createXtermSession(host: HTMLElement, opts: XtermSessionOptions): Promise<XtermSession> {
   const [{ Terminal }, { FitAddon }] = await Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]);
   const term = new Terminal({
@@ -102,7 +120,8 @@ export async function createXtermSession(host: HTMLElement, opts: XtermSessionOp
     rows: () => term.rows,
     setFontSize: (px) => { term.options.fontSize = px; },
     applyTheme: (mode) => { term.options.theme = themeFor(mode); },
-    focus: () => term.focus(),
+    focus: () => focusHelper(host, term, true),
+    blur: () => focusHelper(host, term, false),
     clear: () => term.clear(),
     lines,
     scrollToLine: (line) => {
