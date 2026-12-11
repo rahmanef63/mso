@@ -108,9 +108,16 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
-    await page.getByRole("heading", { name: "Integrations", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Connections", level: 2 }).waitFor();
+    await page.getByRole("group", { name: "Provider categories" }).waitFor();
+    assert.equal(await page.getByRole("tablist").count(), 0, "category filters are buttons, not a tab widget");
+    const allProviders = page.getByRole("button", { name: "All providers" });
+    await expect(allProviders).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Code and accounts" }).click();
+    await expect(page.getByRole("button", { name: "Code and accounts" })).toHaveAttribute("aria-pressed", "true");
+    await allProviders.click();
 
-    const grid = page.getByRole("list", { name: "Integration providers" });
+    const grid = page.getByRole("list", { name: "Connections" });
     await grid.waitFor();
 
     // 1. Every owner is offered; no cross-owner "All users" claim is made.
@@ -151,7 +158,7 @@ try {
     assert.match(await page.locator("li.int-card", { hasText: "Stripe" }).innerText(), /not connected/, "a late Bob response must not repaint Alice's grid");
 
     // 5. Search still narrows inside the selected owner.
-    await page.getByLabel("Search integrations").fill("github");
+    await page.getByLabel("Search connections").fill("github");
     await page.getByRole("button", { name: "Search" }).click();
     await page.waitForTimeout(150);
     assert.equal(await page.locator("li.int-card").count(), 1, "search should narrow to the one matching provider");

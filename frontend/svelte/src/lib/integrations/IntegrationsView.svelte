@@ -97,6 +97,10 @@
     selectedId = null;
   }
 
+  function onSearchInput() {
+    appliedQuery = searchDraft.trim();
+  }
+
   function clearSearch() {
     searchDraft = "";
     appliedQuery = "";
@@ -160,16 +164,10 @@
 
 <section class="int-console" aria-labelledby="integrations-title" aria-busy={view.kind === "loading"} data-integrations-state={stateTag}>
   <header class="int-hero">
-    <div class="int-hero-brand">
-      <span class="int-hero-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" focusable="false">
-          <path d="M7 17V7l10 10V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </span>
-      <div class="int-hero-text">
-        <h2 id="integrations-title">Integrations</h2>
-        <p class="int-hero-sub">{summary}</p>
-      </div>
+    <div class="int-hero-text">
+      <h2 id="integrations-title">Connections</h2>
+      <p class="int-hero-sub">The accounts this host can use as you.</p>
+      <p class="int-hero-count">{summary}</p>
     </div>
     {#if isOwner}
       <div class="actions int-hero-actions">
@@ -189,7 +187,7 @@
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to view providers, configure credentials and open transfer previews. Sign in from an
-      Owner device to manage integrations.
+      Owner device to manage connections.
     </p>
   {:else}
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
@@ -206,12 +204,13 @@
           <path d="m16 16 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
       </span>
-      <label class="int-visually-hidden" for="integrations-search">Search integrations</label>
+      <label class="int-visually-hidden" for="integrations-search">Search connections</label>
       <input
         id="integrations-search"
         type="search"
         bind:value={searchDraft}
-        placeholder="Search provider, connection, user or missing field"
+        oninput={onSearchInput}
+        placeholder="Search your connections"
         autocomplete="off"
       />
       <button type="submit" class="primary int-search-submit">Search</button>
@@ -242,17 +241,15 @@
         </button>
       {/each}
     </div>
-    <p class="int-scope-note" role="note">
+    <p class="int-scope-note" role="status">
       Showing {activeUserLabel}. The console loads one credential owner at a time; switching reloads their connections.
     </p>
 
-    <div class="int-tabs" role="tablist" aria-label="Provider categories">
+    <div class="int-tabs" role="group" aria-label="Provider categories">
       {#each INTEGRATION_CATEGORIES as tab (tab.id)}
         <button
           type="button"
-          role="tab"
-          aria-selected={category === tab.id}
-          class:primary={category === tab.id}
+          aria-pressed={category === tab.id}
           onclick={() => { category = tab.id; }}
         >{tab.label}</button>
       {/each}
@@ -266,7 +263,7 @@
       {:else if catalog.kind === "loading"}
         <p>Loading the provider catalog...</p>
       {:else if providers.length === 0}
-        <p>No integration providers are registered for this installation.</p>
+        <p>No connection providers are registered for this installation.</p>
       {:else if cards.length === 0}
         <p>
           No providers match {appliedQuery ? `"${appliedQuery}"` : "this filter"} for {activeUserLabel}.
@@ -275,7 +272,7 @@
         <p class="int-scope-note">No saved connections for {activeUserLabel} yet. Open a provider below to add one.</p>
       {/if}
       {#if view.kind === "ready" && catalog.kind === "ready" && providers.length > 0 && cards.length > 0}
-        <ul class="int-grid" aria-label="Integration providers">
+        <ul class="int-grid" aria-label="Connections">
           {#each cards as card (card.id)}
             <li class="int-card" data-tone={providerTone(card)}>
               <button
@@ -286,25 +283,21 @@
                 onclick={() => openProvider(card.id)}
               >
                 <span class="int-card-top">
-                  <ProviderLogo providerId={card.id} label={card.title} />
+                  <span class="int-mark"><ProviderLogo providerId={card.id} label={card.title} size="sm" /></span>
                   <span class="int-card-id">
                     <strong>{card.title}</strong>
-                    <span class="int-card-code">{card.id}</span>
+                    <span class="int-card-desc">{card.description}</span>
                   </span>
-                  <span class="pill" data-tone={card.connected > 0 ? (card.healthy ? "ok" : "warn") : "neutral"}>
+                </span>
+                <span class="int-card-foot">
+                  <span class="int-state" data-tone={card.missing.length > 0 ? "warn" : card.connected > 0 ? "ok" : "neutral"}>
                     {card.connected > 0 ? `${card.connected} connected` : "not connected"}
                   </span>
+                  {#if card.missing.length > 0}
+                    <span class="int-card-warn">Missing: {card.missing.join(", ")}</span>
+                  {/if}
+                  <span class="int-chevron" aria-hidden="true">&#8250;</span>
                 </span>
-                <span class="int-card-desc">{card.description}</span>
-                <span class="int-card-meta">
-                  {card.methods} method{card.methods === 1 ? "" : "s"} · {card.sources.join(", ")}
-                </span>
-                {#if card.connected > 0}
-                  <span class="int-card-mcp">{card.connected} MCP pointer{card.connected === 1 ? "" : "s"}</span>
-                {/if}
-                {#if card.missing.length > 0}
-                  <span class="int-card-warn">Missing: {card.missing.join(", ")}</span>
-                {/if}
               </button>
             </li>
           {/each}

@@ -200,6 +200,11 @@ export function createDemoFetch(baseFetch?: typeof fetch): typeof fetch {
     if (p === "/api/v1/agent-groups" && method === "POST") return json({ id: "run-demo", groupId: "grp-ops", prompt: "Demo run", turns: [], state: "completed", startedAt: TS, updatedAt: TS });
     if (p === "/api/assistant") return new Response('data: {"type":"delta","text":"Offline demo mode is active."}\n\ndata: {"type":"done","stopReason":"end_turn"}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
     if (p.startsWith("/api/v1/term/")) return json({ id: "demo-term", ok: true });
+    if (p === "/api/v1/integrations" && url.searchParams.get("view") === "catalog") {
+      const source = { id: "direct", label: "Direct", methods: [{ id: "default", label: "Default", scope: "read", fields: [] }] };
+      const row = (id: string, title: string, description: string) => ({ id, title, description, sources: [source] });
+      return json({ catalog: [row("github", "GitHub", "Repositories, issues, and pull requests as you."), row("convex", "Convex", "One Convex provider, cloud or self-hosted."), row("stripe", "Stripe", "Payments this host can read as you.")] });
+    }
     return Object.prototype.hasOwnProperty.call(staticGet, p) ? json(staticGet[p]) : json({ ok: true, demo: true });
   };
 }
