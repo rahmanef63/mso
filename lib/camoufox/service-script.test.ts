@@ -11,7 +11,7 @@ describe("Camoufox noVNC webroot", () => {
     expect(script).not.toContain("websockify --web=/usr/share/novnc");
     expect(script).toContain('x11vnc -remote stop');
     expect(script).toContain("trap 'exit 0' TERM");
-    expect(script).toContain('wait "$!"');
+    expect(script).toContain('wait "$WEBSOCKIFY_PID"');
     expect(script).not.toContain("exec websockify");
     expect(script).not.toContain("trap cleanup EXIT INT TERM");
   });
