@@ -13,6 +13,8 @@
     bookmarked = false, shelfCount = 0,
     canUndo = false, canRedo = false,
     filterText = $bindable(""), sidebarOpen = $bindable(false), creatingFolder,
+    sortField = "name", sortDir = "asc", showHidden = true,
+    onSortField, onToggleSortDir, onToggleHidden,
     onGoParent, onGoBack, onGoForward, onNavigate, onViewMode, onTogglePreview,
     onTriggerUpload, onToggleNewFolder, onRefresh, onToggleBookmark,
     onNewTab, onToggleSplit, onToggleOps, onToggleShelf, onToggleStorage,
@@ -24,6 +26,9 @@
     previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; storageOpen?: boolean;
     bookmarked?: boolean; shelfCount?: number;
     canUndo?: boolean; canRedo?: boolean; filterText: string; sidebarOpen: boolean;
+    sortField?: "name" | "size" | "mtime" | "kind"; sortDir?: "asc" | "desc"; showHidden?: boolean;
+    onSortField?: (field: "name" | "size" | "mtime" | "kind") => void;
+    onToggleSortDir?: () => void; onToggleHidden?: () => void;
     creatingFolder: boolean; onGoParent: () => void; onGoBack?: () => void;
     onGoForward?: () => void; onNavigate: (p: string) => void;
     onViewMode: (m: FilesViewMode) => void; onTogglePreview?: () => void;
@@ -38,6 +43,7 @@
   let editingPathBar = $state(false);
   let addressInput = $state("");
   let actionsOpen = $state(false);
+  let explorerMenu = $state<"new" | "view" | "sort" | "more" | null>(null);
   let addressEl = $state<HTMLInputElement | undefined>(undefined);
   let filterEl = $state<HTMLInputElement | undefined>(undefined);
 
@@ -190,22 +196,67 @@
 {:else if variant === "explorer"}
   <div class="explorer-chrome">
     <div class="explorer-cmdbar" role="toolbar" aria-label="File Explorer commands">
-      <button type="button" class="primary" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>+ New folder</button>
-      {#if onTriggerUpload}<button type="button" disabled={loading || busy} onclick={onTriggerUpload}>Upload</button>{/if}
-      <button type="button" class:active={viewMode === "list"} onclick={() => onViewMode("list")}>Details</button>
-      <button type="button" class:active={viewMode === "grid"} onclick={() => onViewMode("grid")}>Tiles</button>
-      {#if onNewTab}<button type="button" onclick={onNewTab}>+ Tab</button>{/if}
-      {#if onToggleSplit}<button type="button" class:active={splitOpen} onclick={onToggleSplit}>Split</button>{/if}
-      {#if onOpenQuickJump}<button type="button" onclick={onOpenQuickJump}>Jump</button>{/if}
-      {#if onToggleOps}<button type="button" class:active={opsOpen} onclick={onToggleOps}>Transfer</button>{/if}
-      {#if onTogglePreview}<button type="button" class:active={previewOpen} aria-pressed={previewOpen} disabled={loading} onclick={onTogglePreview}>Preview pane</button>{/if}
-      <button type="button" disabled={loading || busy} onclick={onRefresh}>Refresh</button>
-      <button type="button" class="nav-toggle-btn" aria-expanded={sidebarOpen} onclick={() => { sidebarOpen = !sidebarOpen; }}>Navigation pane</button>
+      <div class="win-menu-host">
+        <button type="button" class="win-cmd" aria-expanded={explorerMenu === "new"} aria-haspopup="menu" disabled={loading || busy} onclick={() => { explorerMenu = explorerMenu === "new" ? null : "new"; }}>New</button>
+        {#if explorerMenu === "new"}
+          <div class="win-menu" role="menu" aria-label="New">
+            <button type="button" role="menuitem" onclick={() => { explorerMenu = null; onToggleNewFolder(); }}>New folder</button>
+            {#if onTriggerUpload}<button type="button" role="menuitem" disabled={loading || busy} onclick={() => { explorerMenu = null; onTriggerUpload(); }}>Upload</button>{/if}
+          </div>
+        {/if}
+      </div>
+      {#if onSortField}
+        <div class="win-menu-host">
+          <button type="button" class="win-cmd" aria-expanded={explorerMenu === "sort"} aria-haspopup="menu" onclick={() => { explorerMenu = explorerMenu === "sort" ? null : "sort"; }}>Sort</button>
+          {#if explorerMenu === "sort"}
+            <div class="win-menu" role="menu" aria-label="Sort">
+              <button type="button" role="menuitemradio" aria-checked={sortField === "name"} onclick={() => { onSortField("name"); explorerMenu = null; }}>Name</button>
+              <button type="button" role="menuitemradio" aria-checked={sortField === "mtime"} onclick={() => { onSortField("mtime"); explorerMenu = null; }}>Date modified</button>
+              <button type="button" role="menuitemradio" aria-checked={sortField === "kind"} onclick={() => { onSortField("kind"); explorerMenu = null; }}>Type</button>
+              <button type="button" role="menuitemradio" aria-checked={sortField === "size"} onclick={() => { onSortField("size"); explorerMenu = null; }}>Size</button>
+              <button type="button" role="menuitem" onclick={() => { onToggleSortDir?.(); explorerMenu = null; }}>{sortDir === "asc" ? "Ascending" : "Descending"}</button>
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <div class="win-menu-host">
+        <button type="button" class="win-cmd" aria-expanded={explorerMenu === "view"} aria-haspopup="menu" onclick={() => { explorerMenu = explorerMenu === "view" ? null : "view"; }}>View</button>
+        {#if explorerMenu === "view"}
+          <div class="win-menu" role="menu" aria-label="View">
+            <button type="button" role="menuitemradio" aria-checked={viewMode === "list"} onclick={() => { onViewMode("list"); explorerMenu = null; }}>Details</button>
+            <button type="button" role="menuitemradio" aria-checked={viewMode === "grid"} onclick={() => { onViewMode("grid"); explorerMenu = null; }}>Large icons</button>
+            <button type="button" role="menuitemradio" aria-checked={viewMode === "columns"} onclick={() => { onViewMode("columns"); explorerMenu = null; }}>Columns</button>
+            {#if onToggleHidden}<button type="button" role="menuitemcheckbox" aria-checked={showHidden} onclick={() => { onToggleHidden(); explorerMenu = null; }}>Hidden items</button>{/if}
+          </div>
+        {/if}
+      </div>
+      <div class="win-menu-host">
+        <button type="button" class="win-cmd" aria-expanded={explorerMenu === "more"} aria-haspopup="menu" aria-label="More commands" onclick={() => { explorerMenu = explorerMenu === "more" ? null : "more"; }}>More</button>
+        {#if explorerMenu === "more"}
+          <div class="win-menu" role="menu" aria-label="More commands">
+            {#if onNewTab}<button type="button" role="menuitem" onclick={() => { explorerMenu = null; onNewTab(); }}>New tab</button>{/if}
+            {#if onToggleSplit}<button type="button" role="menuitem" onclick={() => { explorerMenu = null; onToggleSplit(); }}>{splitOpen ? "Close split view" : "Split view"}</button>{/if}
+            {#if onOpenQuickJump}<button type="button" role="menuitem" onclick={() => { explorerMenu = null; onOpenQuickJump(); }}>Quick jump</button>{/if}
+            {#if onOpenCommandPalette}<button type="button" role="menuitem" onclick={() => { explorerMenu = null; onOpenCommandPalette(); }}>Commands</button>{/if}
+            {#if onToggleOps}<button type="button" role="menuitem" onclick={() => { explorerMenu = null; onToggleOps(); }}>Search and transfer</button>{/if}
+            {#if onUndo}<button type="button" role="menuitem" disabled={!canUndo || busy} onclick={() => { explorerMenu = null; onUndo(); }}>Undo</button>{/if}
+            {#if onRedo}<button type="button" role="menuitem" disabled={!canRedo || busy} onclick={() => { explorerMenu = null; onRedo(); }}>Redo</button>{/if}
+            <button type="button" role="menuitem" aria-expanded={sidebarOpen} onclick={() => { sidebarOpen = !sidebarOpen; explorerMenu = null; }}>Navigation pane</button>
+          </div>
+        {/if}
+      </div>
+      <label class="win-search">
+        <span class="sr-only" id={`${uid}-filter-label`}>Search {folderTitle}</span>
+        <input id={`${uid}-filter`} bind:this={filterEl} class="explorer-filter" type="search" bind:value={filterText} aria-labelledby={`${uid}-filter-label`} placeholder={`Search ${folderTitle}`} />
+      </label>
+      {#if onTogglePreview}
+        <button type="button" class="win-cmd win-details" class:active={previewOpen} aria-pressed={previewOpen} aria-label="Details pane" disabled={loading} onclick={onTogglePreview}>Details</button>
+      {/if}
     </div>
     <div class="explorer-addr-row">
-      {#if onGoBack}<button type="button" aria-label="Go back" disabled={!canGoBack || busy} onclick={onGoBack}>&#8592;</button>{/if}
-      {#if onGoForward}<button type="button" aria-label="Go forward" disabled={!canGoForward || busy} onclick={onGoForward}>&#8594;</button>{/if}
-      <button type="button" aria-label="Up one level" disabled={!canGoParent || busy} onclick={onGoParent}>&#8593; Up</button>
+      {#if onGoBack}<button type="button" class="win-nav" aria-label="Go back" disabled={!canGoBack || busy} onclick={onGoBack}>&#8592;</button>{/if}
+      {#if onGoForward}<button type="button" class="win-nav" aria-label="Go forward" disabled={!canGoForward || busy} onclick={onGoForward}>&#8594;</button>{/if}
+      <button type="button" class="win-nav" aria-label="Up one level" disabled={!canGoParent || busy} onclick={onGoParent}>&#8593;</button>
       {#if editingPathBar}
         <form class="explorer-addr-form" onsubmit={submitAddressBar}>
           <label class="sr-only" for={`${uid}-addr`}>Folder address</label>
@@ -214,16 +265,17 @@
         </form>
       {:else}
         <div class="explorer-address" role="navigation" aria-label="Explorer address bar">
-          <span class="explorer-root-tag">This VPS</span>
+          <span class="explorer-root-tag">This PC</span>
           {#each pathSegments as crumb (crumb.path)}
             <span class="crumb-sep" aria-hidden="true">&gt;</span>
             <button type="button" class="crumb-btn" onclick={() => onNavigate(crumb.path)}>{crumb.label}</button>
           {/each}
-          <button type="button" class="addr-edit-btn" aria-label="Edit path" onclick={focusAddressBar}>Edit</button>
+          <button type="button" class="addr-edit-btn" aria-label="Edit path" onclick={focusAddressBar}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.5V20h2.5L17 9.5 14.5 7 4 17.5zM19.7 6.8a1 1 0 000-1.4l-1.1-1.1a1 1 0 00-1.4 0l-1 1 2.5 2.5 1-1z" /></svg>
+          </button>
         </div>
       {/if}
-      <label class="sr-only" for={`${uid}-filter`}>Filter {folderTitle}</label>
-      <input id={`${uid}-filter`} bind:this={filterEl} class="explorer-filter" type="search" bind:value={filterText} placeholder={`Filter ${folderTitle}`} />
+      <button type="button" class="win-nav" aria-label="Refresh" disabled={loading || busy} onclick={onRefresh}>&#8635;</button>
     </div>
   </div>
 {:else if variant === "ios-files"}

@@ -8,10 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` match Windows File Explorer chrome
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 
 **Changed**
 
+- `runtime` run the host on Bun without Next types (#486)
 - `http` drop the unused server-only marker (#485)
 
 ## 2026-12-10
@@ -19,10 +21,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `ui` repair audit failures across files, catalog, terminal, and phone shells (#480)
-
-**Changed**
-
-- `runtime` run the host on Bun without Next types
 
 ## 2026-12-09
 

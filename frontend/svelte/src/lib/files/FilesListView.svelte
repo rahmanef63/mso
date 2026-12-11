@@ -132,8 +132,16 @@
     (sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 </script>
 
-<div class="finder-table-shell" class:is-finder-table={isFinder} class:has-selection={hasAnySelected}>
-  {#if isFinder}
+<div class="finder-table-shell" class:is-finder-table={isFinder} class:is-explorer-table={variant === "explorer"} class:has-selection={hasAnySelected}>
+  {#if variant === "explorer"}
+    <div class="finder-list-head" role="row">
+      <span class="finder-col-check" aria-hidden="true"></span>
+      <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn?.("name")}>Name{sortArrow("name")}</button>
+      <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn?.("mtime")}>Date modified{sortArrow("mtime")}</button>
+      <button type="button" class="finder-col-btn is-kind" onclick={() => onSortColumn?.("kind")}>Type{sortArrow("kind")}</button>
+      <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn?.("size")}>Size{sortArrow("size")}</button>
+    </div>
+  {:else if isFinder}
     <div class="finder-list-head" role="row">
       <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn?.("name")}>Name{sortArrow("name")}</button>
       <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn?.("mtime")}>Date Modified{sortArrow("mtime")}</button>
@@ -193,7 +201,7 @@
               <span class="finder-cell-date">{entry.mtime ? formatMtime(entry.mtime) : "-"}</span>
               <span class="finder-cell-size">{entry.kind === "file" ? bytes(entry.size) : "-"}</span>
               <span class="finder-cell-kind">{entryKindLabel(entry)}</span>
-            {:else}
+            {:else if variant !== "explorer"}
               <span class="entry-trailing">
                 {#if entry.mtime}<span class="mtime-badge">{formatMtime(entry.mtime)}</span>{/if}
                 {#if entry.kind === "file"}<span class="size-badge">{bytes(entry.size)}</span>{/if}
@@ -202,6 +210,11 @@
               </span>
             {/if}
           </button>
+          {#if variant === "explorer" && renamingName !== entry.name}
+            <span class="finder-cell-date">{entry.mtime ? formatMtime(entry.mtime) : "-"}</span>
+            <span class="finder-cell-kind">{entryKindLabel(entry)}</span>
+            <span class="finder-cell-size">{entry.kind === "file" ? bytes(entry.size) : "-"}</span>
+          {/if}
         {/if}
         <div class="entry-actions">
           {#if confirmDeleteName === entry.name}
