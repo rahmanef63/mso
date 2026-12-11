@@ -461,41 +461,66 @@
   align-content: start;
   align-self: stretch;
 }
-.files-shell .explorer-chrome { display: grid; gap: 0.5rem; }
+.files-shell .explorer-chrome { display: grid; gap: 2px; padding: 0 8px 6px; }
 .files-shell .explorer-cmdbar {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: 2px;
   flex-wrap: wrap;
-  padding: 0.375rem 0.5rem;
-  background: color-mix(in srgb, var(--panel-solid) 94%, var(--accent) 3%);
+  min-height: 40px;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+}
+.files-shell .win-cmd,
+.files-shell .win-nav,
+.files-shell .win-menu button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.files-shell .win-cmd:hover,
+.files-shell .win-nav:hover:not(:disabled),
+.files-shell .win-menu button:hover,
+.files-shell .win-cmd.active {
+  background: var(--fill);
+}
+.files-shell .win-nav { width: 32px; padding: 0; }
+.files-shell .win-menu-host { position: relative; }
+.files-shell .win-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 11rem;
+  padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-radius: 8px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-pop);
 }
-.files-shell .explorer-cmdbar button {
-  min-height: 2rem;
-  padding: 0.25rem 0.625rem;
-  font-size: 0.8125rem;
-  border-radius: 0.25rem;
-}
-.files-shell .explorer-cmdbar button.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-.files-shell .explorer-addr-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.files-shell .win-menu button { width: 100%; text-align: left; }
+.files-shell .win-menu button[aria-checked="true"] { font-weight: 600; }
+.files-shell .win-search { margin-left: auto; }
+.files-shell .explorer-addr-row { display: flex; align-items: center; gap: 4px; }
 .files-shell .explorer-address {
   flex: 1 1 14rem;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 4px;
   flex-wrap: wrap;
-  min-height: 2.125rem;
-  padding: 0.2rem 0.5rem;
+  min-height: 32px;
+  padding: 2px 8px;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
-  background: var(--panel-solid);
-  font-size: 0.8125rem;
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 13px;
 }
 .files-shell .explorer-root-tag { font-weight: 600; color: var(--text); }
 .files-shell .addr-edit-btn {
@@ -508,11 +533,125 @@
 .files-shell .explorer-addr-form { flex: 1 1 14rem; display: flex; gap: 0.375rem; }
 .files-shell .explorer-addr-form input { flex: 1 1 auto; min-height: 2.125rem; border-radius: 0.25rem; }
 .files-shell .explorer-filter {
-  width: 12rem;
-  min-height: 2.125rem;
-  border-radius: 0.25rem;
-  font-size: 0.8125rem;
+  width: 14rem;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 13px;
 }
+.files-shell.is-explorer .files-body.has-sidebar { grid-template-columns: 200px minmax(0, 1fr); gap: 0; }
+.files-shell.is-explorer .files-sidebar {
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  padding: 8px 8px 12px;
+}
+.files-shell.is-explorer .sidebar-group-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 10px 8px 4px;
+}
+.files-shell.is-explorer .place-item { min-height: 32px; border-radius: 4px; font-size: 13px; }
+.files-shell.is-explorer .place-item.active {
+  background: var(--fill);
+  color: var(--text);
+  font-weight: 600;
+}
+.files-shell.is-explorer .sidebar-dropzone {
+  border: 0;
+  background: transparent;
+  min-height: 32px;
+}
+.files-shell.is-explorer .usage-track { height: 4px; border-radius: 999px; }
+.files-shell.is-explorer .is-explorer-table .finder-list-head,
+.files-shell.is-explorer .is-explorer-table .entry-item {
+  display: grid;
+  grid-template-columns: 28px minmax(8rem, 1.7fr) 9.5rem 7rem 5.5rem auto;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.files-shell.is-explorer .is-explorer-table .finder-list-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 32px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--window-bg, var(--panel-solid));
+  color: var(--muted);
+  font-size: 12px;
+}
+.files-shell.is-explorer .is-explorer-table .entry-item {
+  min-height: 36px;
+  padding: 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.files-shell.is-explorer .is-explorer-table .entry-item.selected,
+.files-shell.is-explorer .is-explorer-table .entry-item:hover {
+  background: var(--fill);
+}
+.files-shell.is-explorer .is-explorer-table .entry-row {
+  display: flex;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  justify-content: flex-start;
+}
+.files-shell.is-explorer .is-explorer-table .entry-name,
+.files-shell.is-explorer .is-explorer-table .entry-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files-shell.is-explorer .is-explorer-table .entry-item { position: relative; }
+.files-shell.is-explorer .is-explorer-table .entry-actions {
+  position: absolute;
+  right: 8px;
+  top: 2px;
+  opacity: 0;
+}
+.files-shell.is-explorer .is-explorer-table .entry-item:hover .entry-actions,
+.files-shell.is-explorer .is-explorer-table .entry-item:focus-within .entry-actions,
+.files-shell.is-explorer .is-explorer-table .entry-item.menu-open .entry-actions { opacity: 1; }
+.files-shell.is-explorer .icon-grid {
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 4px 8px;
+  padding: 8px;
+}
+.files-shell.is-explorer .icon-cell {
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  padding: 8px 4px;
+}
+.files-shell.is-explorer .icon-cell.selected,
+.files-shell.is-explorer .icon-cell:hover { background: var(--fill); }
+.files-shell.is-explorer .icon-thumb,
+.files-shell.is-explorer .icon-art { max-width: 72px; width: 72px; height: 56px; }
+.files-shell.is-explorer .finder-col-btn.is-size,
+.files-shell.is-explorer .finder-cell-size { text-align: left; }
+.files-shell.is-explorer .entry-list { gap: 0; }
+.files-shell.is-explorer .addr-edit-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  min-height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.files-shell.is-explorer .addr-edit-btn svg { width: 14px; height: 14px; fill: var(--muted); }
 .files-shell .explorer-table {
   display: grid;
   border: 1px solid var(--border);

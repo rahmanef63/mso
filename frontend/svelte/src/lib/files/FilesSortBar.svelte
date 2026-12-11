@@ -77,9 +77,9 @@
   }
 </script>
 
-{#if variant !== "finder" || selectedCount > 0}
+{#if (variant !== "finder" && variant !== "explorer") || selectedCount > 0}
 <div class="files-controls-wrap" class:has-selection={selectedCount > 0}>
-  {#if variant !== "finder" && (variant !== "ios-files" || selectedCount > 0)}
+  {#if variant !== "finder" && variant !== "explorer" && (variant !== "ios-files" || selectedCount > 0)}
     <div class="files-sortbar" role="toolbar" aria-label="Sort and filter options">
       <div class="sort-group">
         <label class="sort-label" for={`${uid}-sort-field`}>Sort</label>

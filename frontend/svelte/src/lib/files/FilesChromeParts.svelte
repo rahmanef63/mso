@@ -194,6 +194,7 @@
       {/each}
     {/if}
 
+    {#if variant !== "explorer"}
     <p class="sidebar-group-title">Workspace</p>
     {#if onOpenQuickJump}
       <button type="button" class="place-item" onclick={onOpenQuickJump}>
@@ -216,6 +217,7 @@
       </button>
     {/if}
 
+    {/if}
     <p class="sidebar-group-title">Locations</p>
     <div class="sidebar-usage" data-disk-usage>
       <div class="usage-head">
@@ -226,7 +228,7 @@
           onclick={() => (onOpenStorage ? onOpenStorage() : onRefreshUsage?.())}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-disk" /></svg>
-          <span>This VPS</span>
+          <span>{variant === "explorer" ? "This PC" : "This VPS"}</span>
         </button>
         {#if onRefreshUsage}
           <button
