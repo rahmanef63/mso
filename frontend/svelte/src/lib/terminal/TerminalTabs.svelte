@@ -41,11 +41,11 @@
   }
 </script>
 
-<div class="tabstrip" role="tablist" aria-label="Terminal sessions">
+<div class="tabstrip" role="tablist" aria-label="Terminal windows">
   {#each tabs as tab (tab.id)}
     <div class="tab" class:selected={tab.id === activeId}>
       {#if editingId === tab.id}
-        <label class="sr-only" for="term-tab-name">Tab name</label>
+        <label class="sr-only" for="term-tab-name">Window name</label>
         <input
           id="term-tab-name"
           class="rename"
@@ -66,39 +66,38 @@
           aria-selected={tab.id === activeId}
           onclick={() => onselect(tab.id)}
           ondblclick={() => startRename(tab)}
-          title={`${tab.title} (double click to rename)`}
+          title={`${tab.title}. Double click to rename`}
         >
           <span class="dot" data-state={statuses[tab.id] ?? "disconnected"} aria-hidden="true"></span>
           <span class="label">{tab.title}</span>
         </button>
-        <button type="button" class="tab-btn" aria-label={`Rename ${tab.title}`} title="Rename tab"
-          onclick={() => startRename(tab)}>Rename</button>
-        <button type="button" class="tab-btn" aria-label={`Close ${tab.title}`} title="Close tab"
-          onclick={() => onclose(tab.id)}>Close</button>
+        <button type="button" class="tab-x" aria-label={`Close ${tab.title}`} title="Close window"
+          onclick={() => onclose(tab.id)}>×</button>
       {/if}
     </div>
   {/each}
   <button
     type="button"
     class="add"
-    aria-label="New terminal tab"
-    title={tabs.length >= MAX_TABS ? `Maximum ${MAX_TABS} tabs` : "New tab"}
+    aria-label="New terminal window"
+    title={tabs.length >= MAX_TABS ? `Maximum ${MAX_TABS} windows` : "New window"}
     disabled={tabs.length >= MAX_TABS}
     onclick={onadd}
-  >+ New Tab</button>
+  >+</button>
 </div>
 
 <style>
   .tabstrip {
-    display: flex; align-items: stretch; gap: 0.25rem; overflow-x: auto;
-    padding-bottom: 0.25rem; min-width: 0; scrollbar-width: thin;
+    display: flex; align-items: stretch; gap: 0; overflow-x: auto;
+    min-width: 0; scrollbar-width: thin; border-bottom: 1px solid var(--border);
+    background: var(--panel-solid);
   }
   .tab {
     display: flex; align-items: center; flex: 0 0 auto; gap: 0.125rem;
-    max-width: 14rem; min-width: 8rem; border: 1px solid var(--border);
-    border-radius: 0.5rem 0.5rem 0 0; background: var(--surface);
+    max-width: 12rem; min-width: 0; border: 0;
+    border-bottom: 2px solid transparent; background: transparent;
   }
-  .tab.selected { background: var(--panel-solid); border-bottom-color: transparent; }
+  .tab.selected { background: var(--fill); border-bottom-color: var(--accent); }
   .tab-select {
     display: flex; align-items: center; gap: 0.375rem; flex: 1 1 auto; min-width: 0;
     min-height: 2.25rem; padding: 0 0.5rem; border: 0; background: transparent;
@@ -109,20 +108,20 @@
   .dot[data-state="connected"] { background: var(--ok); }
   .dot[data-state="connecting"] { background: var(--warn); }
   .dot[data-state="error"] { background: var(--danger); }
-  .tab-btn {
-    flex: 0 0 auto; min-height: 2.25rem; padding: 0 0.375rem; border: 0; border-radius: 0.25rem;
-    background: transparent; color: var(--muted); cursor: pointer; font-size: 0.6875rem;
+  .tab-x {
+    flex: 0 0 auto; min-width: 1.75rem; min-height: 2.25rem; padding: 0 0.25rem; border: 0;
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1;
   }
-  .tab-btn:hover { background: var(--surface); color: var(--text); }
+  .tab-x:hover { color: var(--text); }
   .rename { width: 7rem; min-height: 2.25rem; margin: 0 0.25rem; font-size: 0.75rem; }
   .add {
-    flex: 0 0 auto; min-height: 2.25rem; padding: 0 0.625rem; border: 1px dashed var(--border);
-    border-radius: 0.5rem; background: transparent; color: var(--muted); cursor: pointer; font-size: 0.75rem;
+    flex: 0 0 auto; min-width: 2.25rem; min-height: 2.25rem; padding: 0 0.5rem; border: 0;
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 1.125rem;
   }
   .add:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
   .add:disabled { opacity: 0.5; cursor: not-allowed; }
   @media (pointer: coarse) {
-    .tab-select, .tab-btn, .add { min-height: 2.75rem; }
-    .tab-btn { font-size: 0.75rem; padding: 0 0.5rem; }
+    .tab-select, .tab-x, .add { min-height: 2.75rem; }
+    .tab-x { min-width: 2.75rem; }
   }
 </style>

@@ -48,6 +48,7 @@
   import { logoutSession, type Session } from "../host-api";
   import "../../styles.css";
   import "./os-chrome.css";
+  import "./feature-chrome.css";
 
   const BUILD_SHA = typeof __MSO_BUILD_SHA__ === "string" ? __MSO_BUILD_SHA__ : "dev";
   const BUILD_MODE = typeof __MSO_BUILD_MODE__ === "string" ? __MSO_BUILD_MODE__ : "dev";

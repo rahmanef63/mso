@@ -108,9 +108,13 @@
 
 <section aria-labelledby="services-title" aria-busy={view.kind === "loading"} data-services-state={stateTag}>
   <header class="feature-header">
-    <h2 id="services-title">Services</h2>
-    <button disabled={view.kind === "loading"} onclick={refresh}>
-      {view.kind === "loading" ? "Loading..." : "Refresh services"}
+    <h2 id="services-title" class="app-title">Services</h2>
+    <label class="cmd-search">
+      <span class="sr-only" id="service-filter-label">Search services</span>
+      <input id="service-filter" type="search" bind:value={filterQuery} aria-labelledby="service-filter-label" placeholder="Search services" />
+    </label>
+    <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+      {view.kind === "loading" ? "Loading..." : "Refresh"}
     </button>
   </header>
 
@@ -124,10 +128,6 @@
           onclick={() => { statusFilter = filter.id; }}
         >{filter.label}<span class="chip-count">{counts[filter.id]}</span></button>
       {/each}
-    </div>
-    <div class="control-field">
-      <label for="service-filter">Search services</label>
-      <input id="service-filter" type="search" bind:value={filterQuery} placeholder="Unit, scope, state, or description" />
     </div>
   </div>
 

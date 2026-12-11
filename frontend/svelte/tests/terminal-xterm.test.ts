@@ -249,6 +249,14 @@ test("terminal sources keep the emulator dynamic and obey the repo UI gates", ()
   // space. Subtracting viewportY there put the highlight on the wrong line.
   assert.equal(/select:.*viewportY/.test(xtermSource), false, "select() must not translate the row");
   assert.match(xtermSource, /select: \(line, start, length\) => term\.select\(start, line, length\)/);
+  assert.match(xtermSource, /preventScroll: true/);
+  assert.match(paneSource, /watchElementKeyboard/);
+  assert.match(paneSource, /onkeyboard=\{toggleKeyboard\}/);
+  const sessionBar = readFileSync(new URL("TerminalSessionBar.svelte", DIR), "utf8");
+  assert.match(sessionBar, /Show keyboard/);
+  assert.match(sessionBar, /Tap to show keyboard/);
+  const keybar = readFileSync(new URL("TerminalKeyBar.svelte", DIR), "utf8");
+  assert.match(keybar, /class:open/);
   const sveltePackage = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   assert.match(sveltePackage, /"@xterm\/xterm"/);
   assert.match(sveltePackage, /"@xterm\/addon-fit"/);
