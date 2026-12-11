@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` match Windows File Explorer chrome
 - `shell` list windows from the Windows taskbar
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 

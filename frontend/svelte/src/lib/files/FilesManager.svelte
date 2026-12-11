@@ -135,7 +135,10 @@
     canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind === "loading"} busy={view.kind === "ready" && view.busy} {viewMode}
     previewOpen={view.kind === "ready" && view.preview.kind !== "idle"} splitOpen={atlasUi.workspace.splitOpen} opsOpen={atlasUi.opsOpen} storageOpen={atlasUi.storageOpen}
     bookmarked={currentBookmarked} shelfCount={atlasUi.shelfItems.length} canUndo={atlasUi.undoStack.undo.length > 0} canRedo={atlasUi.undoStack.redo.length > 0}
-    bind:filterText bind:sidebarOpen {creatingFolder} onGoParent={() => void controller?.goParent()} onGoBack={() => atlas.goHistory(-1)} onGoForward={() => atlas.goHistory(1)}
+    bind:filterText bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
+    onSortField={(field) => { sortField = field; }} onToggleSortDir={() => { sortDir = sortDir === "asc" ? "desc" : "asc"; }}
+    onToggleHidden={() => { showHidden = !showHidden; }}
+    onGoParent={() => void controller?.goParent()} onGoBack={() => atlas.goHistory(-1)} onGoForward={() => atlas.goHistory(1)}
     onNavigate={actions.navigateTo} onViewMode={atlas.setModeAndTab} onTogglePreview={actions.toggleQuickLook} onTriggerUpload={() => uploadBar?.openPicker()}
     onToggleNewFolder={() => void actions.toggleNewFolder()} onRefresh={() => void controller?.refresh()} onToggleBookmark={atlas.toggleBookmarkCurrent} onNewTab={atlas.openNewTab}
     onToggleSplit={() => atlas.toggleSplit()} onToggleOps={() => { atlasUi.opsOpen = !atlasUi.opsOpen; }} onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }}
