@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { FsEntryMeta } from "./files-api.ts";
+  import { groupByRecency } from "./files-date-groups.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import FilesExplorerTable from "./FilesExplorerTable.svelte";
   import FilesGridView from "./FilesGridView.svelte";
@@ -78,18 +79,24 @@
   } = $props();
 
   const copy = (name: string) => onCopyPath(joinFsPath(dirPath, name));
+  let iconGroups = $derived(variant === "explorer" ? groupByRecency(entries) : [{ id: "all", label: "", entries: [...entries] }]);
 </script>
 
 {#if mode === "grid"}
-  <FilesGridView
-    {entries} {dirPath} {busy} {selectedNames} {previewName} {openMenuName} {renamingName}
-    bind:renameDraft {confirmDeleteName}
-    onToggleSelect={onToggleSelect} onActivate={onActivate} onPreview={onPreview}
-    onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onStartRename={onStartRename}
-    onSubmitRename={onSubmitRename} onCancelRename={onCancelRename} onCopyPath={copy}
-    onZipEntry={onZipEntry} onStartDelete={onStartDelete}
-    onConfirmDelete={onConfirmDelete} onCancelDelete={onCancelDelete}
-  />
+  {#each iconGroups as group (group.id)}
+    <section class="icon-group" aria-label={group.label || "Files"}>
+      {#if group.label}<h3 class="icon-group-title">{group.label}</h3>{/if}
+      <FilesGridView
+        entries={group.entries} {dirPath} {busy} {selectedNames} {previewName} {openMenuName} {renamingName}
+        bind:renameDraft {confirmDeleteName}
+        onToggleSelect={onToggleSelect} onActivate={onActivate} onPreview={onPreview}
+        onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onStartRename={onStartRename}
+        onSubmitRename={onSubmitRename} onCancelRename={onCancelRename} onCopyPath={copy}
+        onZipEntry={onZipEntry} onStartDelete={onStartDelete}
+        onConfirmDelete={onConfirmDelete} onCancelDelete={onCancelDelete}
+      />
+    </section>
+  {/each}
 {:else if mode === "tree"}
   <FilesTreeView
     {entries} {dirPath} {busy} {showHidden}

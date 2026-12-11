@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` group Windows icons by date and show quick access
 - `files` match Windows File Explorer chrome
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 

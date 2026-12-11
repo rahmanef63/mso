@@ -1,6 +1,6 @@
 export type PreviewDevice = "desktop" | "tablet" | "phone";
 type LocationLike = { search?: string } | null | undefined;
-type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string };
+type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string; mtime?: number };
 const HOME = "/home/demo", TS = "2026-11-24T00:00:00.000Z", EPOCH = 1_795_478_400_000;
 
 export function isDemoMode(locationLike?: LocationLike, buildMode?: string): boolean {
@@ -59,6 +59,9 @@ function createVirtualFs() {
         const name = f.slice(pre.length), dot = name.lastIndexOf(".");
         entries.push({ name, kind: "file", size: byteSize(text), ...(dot > 0 ? { ext: name.slice(dot + 1) } : {}) });
       }
+      const now = Date.now();
+      const ages = [2 * 3_600_000, 26 * 3_600_000, 3 * 86_400_000, 10 * 86_400_000];
+      entries.forEach((entry, index) => { entry.mtime = now - ages[index % ages.length]; });
       entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "dir" ? -1 : 1));
       const parent = dir === HOME || dir === "/" ? null : dir.slice(0, dir.lastIndexOf("/")) || HOME;
       return json({ path: dir, parent, roots: [{ label: "Home", path: HOME }, { label: "Projects", path: `${HOME}/projects` }], entries });
