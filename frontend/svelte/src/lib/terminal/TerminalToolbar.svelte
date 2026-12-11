@@ -17,6 +17,8 @@
     oncopy,
     onfontstep,
     onsnippet,
+    connected = false,
+    ondisconnect,
   }: {
     matchCount?: number;
     activeMatch?: number;
@@ -30,7 +32,11 @@
     oncopy: () => void;
     onfontstep: (delta: -1 | 1) => void;
     onsnippet: (command: string) => void;
+    connected?: boolean;
+    ondisconnect: () => void;
   } = $props();
+
+  let toolsOpen = $state(false);
 
   let query = $state("");
   let menuOpen = $state(false);
@@ -72,7 +78,11 @@
   });
 </script>
 
-<div class="toolbar" role="toolbar" aria-label="Terminal controls">
+<div class="toolbar" class:tools-open={toolsOpen} role="toolbar" aria-label="Terminal controls">
+  <button type="button" class="more" aria-expanded={toolsOpen} onclick={() => (toolsOpen = !toolsOpen)}>
+    {toolsOpen ? "Less" : "More"}
+  </button>
+  <div class="extras">
   <div class="search">
     <label class="sr-only" for="term-search">Search scrollback</label>
     <input
@@ -100,6 +110,9 @@
   <div class="group">
     <button type="button" disabled={!canType} onclick={onclear}>Clear</button>
     <button type="button" disabled={!canCopy} onclick={oncopy}>Copy</button>
+    {#if connected}
+      <button type="button" onclick={ondisconnect}>Disconnect</button>
+    {/if}
   </div>
   <div class="group" role="group" aria-label="Font size">
     <button type="button" aria-label="Decrease font size" title="Decrease font size"
@@ -132,13 +145,17 @@
       </ul>
     {/if}
   </div>
+  </div>
 </div>
 
 <style>
   .toolbar {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem;
     min-width: 0; position: relative;
   }
+  .more { flex: 0 0 auto; display: inline-flex; min-height: 2.75rem; }
+  .extras { display: none; flex-wrap: wrap; align-items: center; gap: 0.25rem; flex: 1 1 auto; min-width: 0; }
+  .toolbar.tools-open .extras { display: flex; }
   .search { display: flex; align-items: center; gap: 0.375rem; flex: 1 1 12rem; min-width: 0; }
   .search input { flex: 1 1 8rem; min-width: 0; }
   .count { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
@@ -146,7 +163,7 @@
   .size { font-size: 0.75rem; color: var(--muted); min-width: 2.5rem; text-align: center; }
   .snippets { position: relative; }
   .menu {
-    position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 20;
+    position: absolute; right: 0; bottom: calc(100% + 0.25rem); z-index: 20;
     min-width: 14rem; max-width: min(20rem, 90vw); margin: 0; padding: 0.25rem;
     list-style: none; background: var(--panel-solid); border: 1px solid var(--border);
     border-radius: 0.5rem; box-shadow: var(--shadow-pop);
@@ -158,7 +175,7 @@
   .menu-item:hover, .menu-item:focus-visible { background: var(--surface); }
   .menu-label { font-size: 0.8125rem; font-weight: 600; }
   .menu-hint { font-size: 0.6875rem; color: var(--muted); }
-  @media (max-width: 420px) {
+  @media (max-width: 640px), (pointer: coarse) {
     .search { flex: 1 1 100%; }
     .menu { left: 0; right: auto; }
   }

@@ -34,7 +34,7 @@
      The floor is the space the pane really needs once its redundant bands are gone,
      clamped so it can never exceed the body it lives in. */
   .editor-terminal {
-    display: flex; flex-direction: column; min-width: 0;
+    display: flex; flex-direction: column; min-width: 0; position: relative; z-index: 1;
     flex: 0 1 auto; height: min(22rem, 55%); min-height: min(12.5rem, 100%); max-height: 60%;
     overflow: hidden; border-top: 1px solid var(--border); background: var(--panel-solid);
   }
@@ -52,13 +52,11 @@
   /* Scroll as the last resort: a short window must never push the prompt or the
      Close button outside the drawer, and the pane must never be silently cropped. */
   .term-body { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 0.4rem 0.55rem; overflow: auto; }
-  /* The pane repeats one band the drawer already renders: its own status pill and
-     Disconnect sit in the drawer head. Dropping it leaves the search toolbar, the
-     xterm surface and the keybar inside the drawer's real height budget. */
+  /* The drawer head already shows the path and status. The session card stays:
+     it is the control that opens the keyboard and the extra-key row. */
   .term-body :global(.pane-head) { display: none; }
-  /* The keybar stays. Since #409 the pane has no text prompt, so on a touch device the
-     keybar is the only way to send Enter, Ctrl-C or Escape into the PTY. On a fine
-     pointer it hides itself above 900px. */
+  /* The keybar stays in the tree. Keyboard in the toolbar opens it on a phone so
+     Esc, Ctrl and the arrows sit above the soft keyboard instead of under it. */
   .term-body :global(.keybar) { padding-bottom: 0; }
   .term-body :global(.pane) { gap: 0.3rem; height: 100%; }
   .term-body :global(.toolbar) { flex-wrap: nowrap; }

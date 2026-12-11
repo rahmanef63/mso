@@ -104,7 +104,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
-    await page.getByRole("heading", { name: "Integrations", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Connections", level: 2 }).waitFor();
 
     // 1. Deploy-key form renders its exact required fields.
     await page.locator("li.int-card", { hasText: "Convex" }).getByRole("button", { name: /Convex/ }).click();

@@ -22,13 +22,39 @@
    `!important`; the triple-scoped iPhone Files variant in `files-ios.css` (0,4,0) still wins
    where it intentionally paints its own grouped surface. Files keeps its own inset because
    `.files-shell` owns its padding and gap. */
-.workspace .win-body > section {
-  background: transparent;
+.workspace[data-chrome="windows"] { --shell-radius-ui: 4px; }
+.workspace[data-chrome="macos"],
+.workspace[data-chrome="ios"] { --shell-radius-ui: 10px; }
+.workspace[data-chrome="android"] { --shell-radius-ui: 16px; }
+.workspace[data-chrome="dashboard"] { --shell-radius-ui: 8px; }
+
+.workspace .win-body section {
+  border: 0;
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+.workspace .win-body .settings-card,
+.workspace .win-body .item-row {
   border: 0;
-  border-radius: 0;
   box-shadow: none;
+}
+
+.workspace .win-body .item-row {
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 0.5px solid var(--sep);
+}
+
+:root[data-high-contrast="true"] .workspace .win-body section,
+:root[data-high-contrast="true"] .workspace .win-body .settings-card {
+  border: 1px solid var(--border);
+}
+
+.workspace .win-body > section {
+  background: transparent;
+  border-radius: 0;
 }
 
 .workspace .win-body:not(.edge-to-edge) > section:not(.files-shell) {
@@ -441,9 +467,36 @@
   border-radius: 0.375rem;
 }
 
+.workspace[data-chrome="windows"] {
+  --shell-font: "Segoe UI Variable Text", "Segoe UI", system-ui, var(--font-sans);
+  --shell-ease: cubic-bezier(0, 0, 0, 1);
+  --shell-dur: 167ms;
+  font-family: var(--shell-font);
+}
+
+.workspace[data-chrome="macos"],
+.workspace[data-chrome="ios"] {
+  --shell-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", var(--font-sans);
+  --shell-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --shell-dur: 250ms;
+  font-family: var(--shell-font);
+}
+
+.workspace[data-chrome="android"] {
+  --shell-font: Roboto, "Google Sans Text", system-ui, var(--font-sans);
+  --shell-ease: cubic-bezier(0.2, 0, 0, 1);
+  --shell-dur: 300ms;
+  font-family: var(--shell-font);
+}
+
 .workspace[data-chrome="windows"] .win-frame {
-  border-radius: 0.5rem;
+  border-radius: 8px;
   box-shadow: var(--shadow-win);
+  animation: winPopIn var(--shell-dur) var(--shell-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace[data-chrome="windows"] .win-frame { animation: none; }
 }
 
 /* 3. Dashboard: flat neutral workbench with sticky bar and multi-column window grid */

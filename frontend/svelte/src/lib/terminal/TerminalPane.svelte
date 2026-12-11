@@ -12,10 +12,12 @@
   import { documentThemeMode, watchTheme, createXtermSession } from "./term-xterm";
   import type { XtermSession } from "./term-xterm";
   import { interceptMods, pastePayload } from "./term-keybar";
+  import { clampKeyboardInset, watchElementKeyboard } from "./term-keyboard";
   import type { ThemeMode } from "./term-theme";
   import { statusLabel, tabStatus, type TabStatus } from "./term-tabs";
   import TerminalToolbar from "./TerminalToolbar.svelte";
   import TerminalKeyBar from "./TerminalKeyBar.svelte";
+  import TerminalSessionBar from "./TerminalSessionBar.svelte";
 
   let {
     tabId,
@@ -24,6 +26,8 @@
     autoConnect = true,
     active,
     onstatus,
+    sessionTitle = "Terminal",
+    tabCount = 1,
   }: {
     tabId: number;
     initialCwd?: string;
@@ -31,6 +35,8 @@
     autoConnect?: boolean;
     active: boolean;
     onstatus: (id: number, status: TabStatus) => void;
+    sessionTitle?: string;
+    tabCount?: number;
   } = $props();
 
   const MIN_FONT = 10;
@@ -46,7 +52,12 @@
   let ready = $state(false);
   let ctrlArmed = $state(false);
   let altArmed = $state(false);
+  let keyboardHeld = $state(false);
+  let keyboardInset = $state(0);
+  let cols = $state(0);
+  let rows = $state(0);
   let hostEl = $state<HTMLDivElement | undefined>(undefined);
+  let paneEl = $state<HTMLDivElement | undefined>(undefined);
   // $state.raw: the emulator is a live object, not reactive data to proxy.
   let term = $state.raw<XtermSession | undefined>(undefined);
   let matches = $state.raw<LineMatch[]>([]);
@@ -58,6 +69,7 @@
 
   let status = $derived(tabStatus(view.status));
   let canType = $derived(view.status === "connected");
+  let keyboardOpen = $derived(keyboardHeld || keyboardInset > 0);
   let statusText = $derived.by(() => {
     if (view.status === "closed" && view.exitCode !== null) return `Closed (${view.exitCode})`;
     return statusLabel(status);
@@ -140,6 +152,16 @@
     term?.focus();
   }
 
+  function toggleKeyboard() {
+    if (keyboardOpen) {
+      keyboardHeld = false;
+      term?.blur();
+      return;
+    }
+    keyboardHeld = true;
+    term?.focus();
+  }
+
   function applyTheme(mode: ThemeMode) {
     term?.applyTheme(mode);
   }
@@ -151,6 +173,8 @@
     if (next.cols < 2 || next.rows < 2) return;
     // Remember the grid even before a session exists, so the PTY opens correct.
     controller?.setSize(next.cols, next.rows);
+    cols = next.cols;
+    rows = next.rows;
     void controller?.resize(next.cols, next.rows);
   }
 
@@ -223,6 +247,17 @@
     };
   });
 
+  $effect(() => {
+    const pane = paneEl;
+    if (!active || !pane) {
+      keyboardInset = 0;
+      return;
+    }
+    return watchElementKeyboard(pane, (px) => {
+      keyboardInset = clampKeyboardInset(px, pane.getBoundingClientRect().height);
+    });
+  });
+
   // Lazy start: a tab that is created but never opened does not consume a PTY.
   $effect(() => {
     if (active && !started && autoConnect && ready) {
@@ -232,17 +267,14 @@
   });
 </script>
 
-<div class="pane" class:hidden={!active} aria-hidden={!active}>
-  <header class="pane-head">
-    <span class={`pill pill-${status}`} role="status" aria-live="polite">{statusText}</span>
-    {#if view.status === "connected" || view.status === "connecting"}
-      <button type="button" onclick={() => void controller?.disconnect()}>Disconnect</button>
-    {:else}
-      <button type="button" class="primary" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
-    {/if}
-    <span class="copied" role="status" aria-live="polite">{copied ? "Copied scrollback" : ""}</span>
-  </header>
-
+<div
+  class="pane"
+  class:hidden={!active}
+  aria-hidden={!active}
+  data-keyboard={keyboardOpen ? "open" : "closed"}
+  style:padding-bottom={keyboardInset ? `${keyboardInset}px` : undefined}
+  bind:this={paneEl}
+>
   {#if view.error}
     <div class="feedback error" role="alert">
       <p>{view.error}</p>
@@ -252,32 +284,41 @@
     </div>
   {/if}
 
-  <TerminalToolbar
-    matchCount={matches.length}
-    {activeMatch}
-    canClear={hasContent}
-    canCopy={hasContent}
-    {canType}
-    {fontSize}
-    onsearch={onSearch}
-    onstep={setMatch}
-    onclear={() => { term?.clear(); hasContent = false; refocus(); }}
-    oncopy={() => void copyScrollback()}
-    onfontstep={setFont}
-    onsnippet={insertSnippet}
-  />
-
   <div class="stage">
     <div class="xterm-host" bind:this={hostEl} style:font-size={`${fontSize}px`}></div>
+  </div>
+
+  <div class="dock">
+    <TerminalSessionBar title={sessionTitle} count={tabCount} {keyboardOpen} onkeyboard={toggleKeyboard} />
+    {#if view.status !== "connected" && view.status !== "connecting"}
+      <button type="button" class="reconnect" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
+    {/if}
+    <span class="sr-only" role="status" aria-live="polite">{statusText}{cols > 0 ? `, ${cols} by ${rows}` : ""}{copied ? ", copied scrollback" : ""}</span>
+    <TerminalToolbar
+      matchCount={matches.length}
+      {activeMatch}
+      canClear={hasContent}
+      canCopy={hasContent}
+      {canType}
+      {fontSize}
+      onsearch={onSearch}
+      onstep={setMatch}
+      onclear={() => { term?.clear(); hasContent = false; refocus(); }}
+      oncopy={() => void copyScrollback()}
+      onfontstep={setFont}
+      onsnippet={insertSnippet}
+      connected={view.status === "connected" || view.status === "connecting"}
+      ondisconnect={() => void controller?.disconnect()}
+    />
   </div>
 
   <TerminalKeyBar
     disabled={!canType}
     canPaste={canType}
+    open={keyboardOpen}
     bind:ctrl={ctrlArmed}
     bind:alt={altArmed}
     onpress={(seq) => { send(seq); refocus(); }}
     onpaste={() => void pasteFromClipboard()}
-    onrefocus={refocus}
   />
 </div>

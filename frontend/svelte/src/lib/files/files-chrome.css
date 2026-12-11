@@ -623,6 +623,23 @@
 .files-shell.is-explorer .is-explorer-table .entry-item:hover .entry-actions,
 .files-shell.is-explorer .is-explorer-table .entry-item:focus-within .entry-actions,
 .files-shell.is-explorer .is-explorer-table .entry-item.menu-open .entry-actions { opacity: 1; }
+.files-shell.is-explorer .icon-group,
+.files-shell.is-explorer .quick-access {
+  display: grid;
+  gap: 4px;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 8px 8px;
+}
+.files-shell.is-explorer .icon-group-title {
+  margin: 8px 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
 .files-shell.is-explorer .icon-grid {
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: 4px 8px;

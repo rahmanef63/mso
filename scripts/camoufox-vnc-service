@@ -6,11 +6,25 @@ DISPLAY=":${DISPLAY_NUM}"
 VNC_PORT="${CAMOUFOX_VNC_PORT:-5902}"
 NOVNC_PORT="${CAMOUFOX_NOVNC_PORT:-6080}"
 GEOMETRY="${CAMOUFOX_GEOMETRY:-1440x920x24}"
+# 0 disables the idle stop; the unit's RuntimeMaxSec lease still applies either way.
+IDLE_STOP_SEC="${CAMOUFOX_IDLE_STOP_SEC:-1800}"
+IDLE_POLL_SEC="${CAMOUFOX_IDLE_POLL_SEC:-30}"
+if ! [[ "$IDLE_STOP_SEC" =~ ^[0-9]+$ && "$IDLE_POLL_SEC" =~ ^[1-9][0-9]*$ ]]; then
+  echo "camoufox-vnc: CAMOUFOX_IDLE_STOP_SEC and CAMOUFOX_IDLE_POLL_SEC must be whole seconds" >&2
+  exit 1
+fi
+# shellcheck source=lib/camoufox-session.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/camoufox-session.sh"
 # NOT ~/.cache — that directory's whole social contract is "safe to delete", and this
 # path holds the live LinkedIn/Google logins, cookies and history. ~/.local/share is the
 # XDG home for data you would miss. If this path is ever wrong, `mkdir -p` below silently
 # creates an EMPTY profile and the logins look like they vanished, with no error anywhere.
-PROFILE="${CAMOUFOX_PROFILE:-$HOME/.local/share/camoufox/profiles/linkedin}"
+# CAMOUFOX_PROFILE_NAME picks a sibling profile (and its own snapshot dir) per workspace;
+# CAMOUFOX_PROFILE still overrides the directory outright.
+PROFILE_PATHS="$(camoufox_resolve_profile)"
+PROFILE="${PROFILE_PATHS%%$'\t'*}"
+SNAPDIR="${PROFILE_PATHS#*$'\t'}"
+echo "camoufox-vnc: profile ${CAMOUFOX_PROFILE_NAME:-$CAMOUFOX_DEFAULT_PROFILE_NAME} at $PROFILE" >&2
 # Empty by default, and deliberately NOT passed when empty. A URL on the command line is
 # opened as an EXTRA tab on top of the restored session, so setting this to about:blank
 # left one dead "New Tab" behind on every power-on, forever. With no URL at all,
@@ -34,7 +48,6 @@ chmod 700 "$PROFILE"
 # not one: if what went wrong was a logout or a session invalidation, the newest snapshot
 # is already poisoned and you need to roll back past it.
 # Restore: stop the unit, `cp -p $SNAPDIR/1/* $PROFILE/`, start.
-SNAPDIR="${CAMOUFOX_SNAPSHOT_DIR:-$HOME/.local/state/camoufox/session-backup}"
 if [ -f "$PROFILE/cookies.sqlite" ]; then
   mkdir -p "$SNAPDIR"
   chmod 700 "$SNAPDIR" "$(dirname "$SNAPDIR")"
@@ -157,4 +170,15 @@ printf '{"version":"%s"}\n' "$NOVNC_VERSION" >"$NOVNC_WEBROOT/package.json"
 chmod 600 "$NOVNC_WEBROOT/package.json"
 
 websockify --web="$NOVNC_WEBROOT" "127.0.0.1:${NOVNC_PORT}" "127.0.0.1:${VNC_PORT}" &
-wait "$!"
+WEBSOCKIFY_PID="$!"
+
+# Stops a session nobody is viewing. Without `ss` there is no way to tell, so the session
+# keeps running to its lease rather than being stopped blind.
+if [ "$IDLE_STOP_SEC" -gt 0 ]; then
+  if command -v ss >/dev/null 2>&1; then
+    camoufox_idle_watch "$NOVNC_PORT" "$IDLE_STOP_SEC" "$IDLE_POLL_SEC" "$$" &
+  else
+    echo "camoufox-vnc: ss not found, idle stop disabled" >&2
+  fi
+fi
+wait "$WEBSOCKIFY_PID"
