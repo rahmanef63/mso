@@ -8,6 +8,8 @@
   } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
+  import WindowsCalendarFlyout from "./WindowsCalendarFlyout.svelte";
+  import type { NotificationItem } from "./notifications-store.ts";
 
   let {
     authenticated,
@@ -33,6 +35,8 @@
     onMinimizeAll,
     onSignOut,
     onAppContextMenu,
+    notifications = [],
+    onDismissNotification,
   }: {
     authenticated: boolean;
     role?: string | null;
@@ -57,9 +61,12 @@
     onMinimizeAll: () => void;
     onSignOut: () => void;
     onAppContextMenu?: (event: MouseEvent, item: DockAppDef) => void;
+    notifications?: readonly NotificationItem[];
+    onDismissNotification?: (id: string) => void;
   } = $props();
 
   let clockNow = $state(new Date());
+  let calendarOpen = $state(false);
   let brokenImages = $state<Record<string, boolean>>({});
 
   let timeText = $derived(
@@ -75,6 +82,10 @@
     }, 30_000);
     return () => clearInterval(timer);
   });
+
+  function onCalendarKey(event: KeyboardEvent) {
+    if (event.key === "Escape") calendarOpen = false;
+  }
 
   function handleChromeSelect(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
@@ -102,6 +113,7 @@
   }
 </script>
 
+<svelte:window onkeydown={onCalendarKey} />
 <div class="win-taskbar-shell">
   <nav class="app-dock win-taskbar" aria-label="Workspace apps">
     <div class="tb-main">
@@ -228,10 +240,27 @@
           {signingOut ? "Signing out..." : "Sign out"}
         </button>
       {/if}
-      <time class="tray-clock" datetime={clockNow.toISOString()}>
-        <span>{timeText}</span>
-        <span>{dateText}</span>
-      </time>
+      <div class="clock-anchor">
+        <button
+          type="button"
+          class="tray-clock"
+          aria-expanded={calendarOpen}
+          aria-controls="windows-calendar"
+          onclick={() => { calendarOpen = !calendarOpen; }}
+        >
+          <span>{timeText}</span>
+          <span>{dateText}</span>
+        </button>
+        {#if calendarOpen}
+          <div id="windows-calendar">
+            <WindowsCalendarFlyout
+              now={clockNow}
+              {notifications}
+              onDismiss={(id) => onDismissNotification?.(id)}
+            />
+          </div>
+        {/if}
+      </div>
       <button
         type="button"
         class="tb-show-desktop"
@@ -511,6 +540,18 @@
     gap: 0.25rem;
     flex-shrink: 0;
   }
+
+  .clock-anchor { position: relative; }
+
+  .tray-clock {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .tray-clock:hover,
+  .tray-clock:focus-visible { background: var(--fill); }
 
   .tray-btn,
   .tray-select {
