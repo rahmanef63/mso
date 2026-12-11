@@ -7,6 +7,8 @@
     type ChromeProfile,
   } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
+  import TaskbarPreview from "./TaskbarPreview.svelte";
+  import { windowsForApp, windowCountLabel } from "./taskbar-preview.ts";
   import type { WindowState } from "./window-store.ts";
 
   let {
@@ -14,6 +16,7 @@
     role = null,
     dockApps,
     openAppSet,
+    openWindows = [],
     focusedApp = null,
     minimizedWindows = [],
     startOpen = false,
@@ -38,6 +41,7 @@
     role?: string | null;
     dockApps: readonly DockAppDef[];
     openAppSet: ReadonlySet<string>;
+    openWindows?: readonly WindowState[];
     focusedApp?: string | null;
     minimizedWindows?: readonly WindowState[];
     startOpen?: boolean;
@@ -61,6 +65,7 @@
 
   let clockNow = $state(new Date());
   let brokenImages = $state<Record<string, boolean>>({});
+  let hoverApp = $state<string | null>(null);
 
   let timeText = $derived(
     clockNow.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
@@ -154,15 +159,22 @@
           {@const running = openAppSet.has(item.app)}
           {@const isFocused = focusedApp === item.app && running}
           {@const showImg = Boolean(visual.image) && !brokenImages[item.app]}
-          <div class="tb-app-wrap">
+          {@const appWindows = windowsForApp(openWindows, item.app)}
+          {@const countLabel = windowCountLabel(appWindows.length)}
+          <div
+            class="tb-app-wrap"
+            class:has-preview={appWindows.length > 0}
+            onpointerenter={() => { hoverApp = item.app; }}
+            onpointerleave={() => { if (hoverApp === item.app) hoverApp = null; }}
+          >
             <span class="tb-tooltip" aria-hidden="true">{item.title}</span>
             <button
               type="button"
               class="tb-icon-btn tb-app-btn"
               class:running
               class:focused={isFocused}
-              aria-label={item.label}
-              title={item.title}
+              aria-label={countLabel ? `${item.label}, ${countLabel}` : item.label}
+              title={appWindows.length > 0 ? null : item.title}
               onclick={() => handleAppClick(item)}
               oncontextmenu={(e) => handleContextMenu(e, item)}
             >
@@ -183,6 +195,9 @@
                 <span class="tb-pill" class:focused={isFocused} aria-hidden="true"></span>
               {/if}
             </button>
+            {#if appWindows.length > 0}
+              <TaskbarPreview active={hoverApp === item.app} title={item.title} windows={appWindows} onFocus={onRestoreWindow} />
+            {/if}
           </div>
         {/each}
 
@@ -489,6 +504,12 @@
   .tb-app-wrap:focus-within .tb-tooltip {
     opacity: 1;
     visibility: visible;
+  }
+
+  .tb-app-wrap.has-preview:hover .tb-tooltip,
+  .tb-app-wrap.has-preview:focus-within .tb-tooltip {
+    opacity: 0;
+    visibility: hidden;
   }
 
   .tb-min-chip {

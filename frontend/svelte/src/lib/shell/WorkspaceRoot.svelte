@@ -977,6 +977,7 @@
         role={activeSession?.role ?? null}
         dockApps={pinnedDockApps}
         {openAppSet}
+        {openWindows}
         focusedApp={focusedWin?.app ?? null}
         {minimizedWindows}
         startOpen={startMenuOpen}
