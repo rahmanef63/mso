@@ -161,12 +161,7 @@
           {@const showImg = Boolean(visual.image) && !brokenImages[item.app]}
           {@const appWindows = windowsForApp(openWindows, item.app)}
           {@const countLabel = windowCountLabel(appWindows.length)}
-          <div
-            class="tb-app-wrap"
-            class:has-preview={appWindows.length > 0}
-            onpointerenter={() => { hoverApp = item.app; }}
-            onpointerleave={() => { if (hoverApp === item.app) hoverApp = null; }}
-          >
+          <div class="tb-app-wrap" class:has-preview={appWindows.length > 0}>
             <span class="tb-tooltip" aria-hidden="true">{item.title}</span>
             <button
               type="button"
@@ -176,6 +171,8 @@
               aria-label={countLabel ? `${item.label}, ${countLabel}` : item.label}
               title={appWindows.length > 0 ? null : item.title}
               onclick={() => handleAppClick(item)}
+              onpointerenter={() => { hoverApp = item.app; }}
+              onpointerleave={() => { if (hoverApp === item.app) hoverApp = null; }}
               oncontextmenu={(e) => handleContextMenu(e, item)}
             >
               <span class="tb-app-icon" style:background={visual.gradient} aria-hidden="true">

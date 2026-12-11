@@ -11,6 +11,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` list windows from the Windows taskbar
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 
+**Fixed**
+
+- `shell` keep the taskbar window list reachable
+
 **Changed**
 
 - `runtime` run the host on Bun without Next types (#486)

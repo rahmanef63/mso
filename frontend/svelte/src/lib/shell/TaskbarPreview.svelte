@@ -15,16 +15,28 @@
 
   let pinned = $state(false);
   let dismissed = $state(false);
+  let overPreview = $state(false);
+  let linger = $state(false);
   let pop = $state<HTMLDivElement | null>(null);
   let countLabel = $derived(windowCountLabel(windows.length));
-  let shown = $derived(windows.length > 0 && !dismissed && (active || pinned));
+  let holding = $derived(active || pinned || overPreview);
+  let shown = $derived(windows.length > 0 && !dismissed && linger);
+
+  $effect(() => {
+    if (holding) {
+      linger = true;
+      return;
+    }
+    const timer = setTimeout(() => { linger = false; }, 200);
+    return () => clearTimeout(timer);
+  });
 
   function place(node: HTMLElement) {
     const anchor = node.parentElement?.closest(".tb-app-wrap") ?? node.parentElement;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
     node.style.left = `${rect.left + rect.width / 2}px`;
-    node.style.bottom = `${window.innerHeight - rect.top + 10}px`;
+    node.style.bottom = `${window.innerHeight - rect.top - 6}px`;
   }
 
   $effect(() => {
@@ -64,6 +76,7 @@
 
   function focusWindow(id: string) {
     pinned = false;
+    overPreview = false;
     dismissed = true;
     onFocus(id);
   }
@@ -83,16 +96,20 @@
   <div
     bind:this={pop}
     popover="manual"
-    class="tb-preview"
+    class="tb-preview-anchor"
     role="group"
     aria-label={`${title} windows`}
+    onpointerenter={() => { overPreview = true; }}
+    onpointerleave={() => { overPreview = false; }}
   >
+    <div class="tb-preview">
     {#each windows as win (win.id)}
       <button type="button" class="tb-preview-btn" onclick={() => focusWindow(win.id)}>
         <span class="tb-preview-title">{win.title}</span>
         <span class="tb-preview-state">{win.minimized ? "Minimized" : "Open"}</span>
       </button>
     {/each}
+    </div>
   </div>
 {/if}
 
@@ -120,12 +137,18 @@
     outline-offset: 1px;
   }
 
-  .tb-preview {
+  .tb-preview-anchor {
     position: fixed;
     inset: auto;
     margin: 0;
+    padding: 0 0 8px;
+    border: 0;
+    background: transparent;
     transform: translateX(-50%);
     z-index: 3;
+  }
+
+  .tb-preview {
     display: flex;
     flex-direction: column;
     gap: 2px;
