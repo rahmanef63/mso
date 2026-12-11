@@ -248,12 +248,13 @@
   });
 
   $effect(() => {
-    if (!active || !paneEl) {
+    const pane = paneEl;
+    if (!active || !pane) {
       keyboardInset = 0;
       return;
     }
-    return watchElementKeyboard(paneEl, (px) => {
-      keyboardInset = clampKeyboardInset(px, paneEl.getBoundingClientRect().height);
+    return watchElementKeyboard(pane, (px) => {
+      keyboardInset = clampKeyboardInset(px, pane.getBoundingClientRect().height);
     });
   });
 

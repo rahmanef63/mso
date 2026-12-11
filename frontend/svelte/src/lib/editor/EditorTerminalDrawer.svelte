@@ -34,7 +34,7 @@
      The floor is the space the pane really needs once its redundant bands are gone,
      clamped so it can never exceed the body it lives in. */
   .editor-terminal {
-    display: flex; flex-direction: column; min-width: 0;
+    display: flex; flex-direction: column; min-width: 0; position: relative; z-index: 1;
     flex: 0 1 auto; height: min(22rem, 55%); min-height: min(12.5rem, 100%); max-height: 60%;
     overflow: hidden; border-top: 1px solid var(--border); background: var(--panel-solid);
   }

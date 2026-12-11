@@ -16,6 +16,8 @@ describe("classifyChallenge", () => {
     expect(classifyChallenge({ frames: ["https://geo.captcha-delivery.com/captcha/?x"] }).state).toBe("needs-user");
     expect(classifyChallenge({ frames: ["https://www.google.com/recaptcha/api2/anchor"] }).vendor).toBe("recaptcha");
     expect(classifyChallenge({ text: "Press & Hold to confirm you are a human" }).vendor).toBe("perimeterx");
+    expect(classifyChallenge({ frames: ["https://evilgoogle.com/recaptcha/api2/anchor"] }).state).toBe("clear");
+    expect(classifyChallenge({ frames: ["https://notchallenges.cloudflare.com/cdn-cgi/challenge-platform/x"] }).state).toBe("clear");
   });
 
   it("reports hard blocks and rate limits as blocked", () => {

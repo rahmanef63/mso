@@ -13,9 +13,9 @@ const RULES = [
   { state: "blocked", vendor: "akamai", text: /access denied[\s\S]{0,400}reference\s*#/i },
   { state: "needs-user", vendor: "datadome", frame: /(^|\.)captcha-delivery\.com\//i },
   { state: "needs-user", vendor: "perimeterx", text: /press (&|and) hold/i },
-  { state: "needs-user", vendor: "cloudflare", frame: /challenges\.cloudflare\.com\//i },
-  { state: "needs-user", vendor: "hcaptcha", frame: /hcaptcha\.com\/captcha/i },
-  { state: "needs-user", vendor: "recaptcha", frame: /(google\.com|recaptcha\.net)\/recaptcha\//i },
+  { state: "needs-user", vendor: "cloudflare", frame: /(?:^|\/\/|\.)challenges\.cloudflare\.com\//i },
+  { state: "needs-user", vendor: "hcaptcha", frame: /(?:^|\/\/|\.)hcaptcha\.com\/captcha/i },
+  { state: "needs-user", vendor: "recaptcha", frame: /(?:^|\/\/|\.)(?:google\.com|recaptcha\.net)\/recaptcha\//i },
 ];
 
 const TEXT_WINDOW = 4000;
