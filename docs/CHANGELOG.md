@@ -11,6 +11,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` pair Windows snaps and open a taskbar calendar
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 
+**Fixed**
+
+- `shell` flatten section borders to match OS chrome
+
 **Changed**
 
 - `runtime` run the host on Bun without Next types (#486)
