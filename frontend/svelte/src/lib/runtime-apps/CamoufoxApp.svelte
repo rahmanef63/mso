@@ -101,44 +101,43 @@
   });
 </script>
 
-<section aria-labelledby="camoufox-title" aria-busy={view.kind === "loading" || busy} data-camoufox-state={view.kind}>
-  <header class="feature-header cf-bar">
-    <div class="cf-actions">
-      <h2 id="camoufox-title">Camoufox Browser</h2>
-      {#if view.kind === "ready"}
-        {#if view.status.bus === "unavailable"}
-          <span class="pill" data-tone="warn">bus unavailable</span>
-        {:else}
-          <span class="pill" data-tone={view.status.running ? "ok" : "neutral"}>{view.status.running ? "running" : "stopped"}</span>
-          {#if view.status.viewerReady !== undefined}
-            <span class="pill" data-tone={view.status.viewerReady ? "ok" : "warn"}>{view.status.viewerReady ? "viewer ready" : "viewer offline"}</span>
-          {/if}
-          {#if view.status.enabled !== undefined}<span class="pill">{view.status.enabled ? "autostart" : "on-demand"}</span>{/if}
-        {/if}
+<section class="ob-browser" aria-labelledby="camoufox-title" aria-busy={view.kind === "loading" || busy} data-camoufox-state={view.kind}>
+  <header class="ob-head">
+    <h2 id="camoufox-title">Browser</h2>
+    <p>This host's own browser. Logins stay on the host.</p>
+  </header>
+  <div class="ob-frame">
+    <div class="ob-tabs" role="tablist" aria-label="Browser">
+      <div class="ob-tab" role="tab" aria-selected="true">
+        <span class="ob-globe" aria-hidden="true"></span>
+        <span class="ob-tab-name">Camoufox</span>
+      </div>
+      {#if view.kind === "ready" && view.status.bus !== "unavailable"}
+        <span class="ob-tab-state">{view.status.running ? "Running" : "Off"}</span>
       {/if}
     </div>
-    <div class="cf-actions">
-      <button type="button" disabled={view.kind === "loading" || busy} onclick={refresh}>
+    <div class="ob-bar" role="toolbar" aria-label="Browser controls">
+      <button type="button" class="ob-icon" disabled={view.kind === "loading" || busy} onclick={refresh}>
         {view.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
       {#if canControl && view.kind === "ready" && view.status.installed !== false}
         {#if view.status.running}
           {#if confirmStop}
-            <button type="button" class="danger" disabled={busy} onclick={() => void handlePower("stop")}>Confirm stop</button>
-            <button type="button" disabled={busy} onclick={() => { confirmStop = false; }}>Cancel</button>
+            <button type="button" class="ob-icon danger" disabled={busy} onclick={() => void handlePower("stop")}>Confirm stop</button>
+            <button type="button" class="ob-icon" disabled={busy} onclick={() => { confirmStop = false; }}>Cancel</button>
           {:else}
-            <button type="button" class="danger" disabled={busy} onclick={() => { confirmStop = true; }}>Stop</button>
+            <button type="button" class="ob-icon" disabled={busy} onclick={() => { confirmStop = true; }}>Stop</button>
           {/if}
         {:else}
-          <button type="button" class="primary" disabled={busy} onclick={() => void handlePower("start")}>
+          <button type="button" class="ob-icon" disabled={busy} onclick={() => void handlePower("start")}>
             {busy ? "Starting..." : "Start"}
           </button>
         {/if}
       {/if}
+      <span class="ob-address" aria-label="Viewer address">{viewerHref ?? "Host browser"}</span>
     </div>
-  </header>
 
-  <div role="status" aria-live="polite">
+  <div class="ob-stage" role="status" aria-live="polite">
     {#if view.kind === "loading"}
       <p>Loading Camoufox browser service status...</p>
     {:else if view.kind === "error"}
@@ -162,16 +161,24 @@
       />
     {/if}
   </div>
+  </div>
 </section>
 
 <style>
-  .cf-bar { flex-wrap: wrap; gap: 0.5rem; }
-  .cf-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .cf-detail { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
-  .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
-  .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  @media (max-width: 400px) {
-    .cf-actions button { flex: 1 1 calc(50% - 0.25rem); }
-  }
+  .ob-browser { display: grid; gap: 0.75rem; min-width: 0; }
+  .ob-head h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+  .ob-head p { margin: 0.2rem 0 0; font-size: 0.875rem; color: var(--muted); }
+  .ob-frame { display: grid; min-width: 0; border-radius: 0.75rem; overflow: hidden; background: var(--panel-solid, var(--card)); box-shadow: inset 0 0 0 0.5px var(--sep); }
+  .ob-tabs { display: flex; align-items: flex-end; gap: 0.35rem; min-width: 0; padding: 0.4rem 0.45rem 0; background: var(--fill); }
+  .ob-tab { display: flex; align-items: center; gap: 0.4rem; height: 2rem; max-width: 13rem; padding: 0 0.7rem; border-radius: 0.625rem 0.625rem 0 0; background: var(--panel-solid, var(--bg)); color: var(--text); font-size: 0.8rem; }
+  .ob-globe { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: var(--muted); opacity: 0.7; }
+  .ob-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ob-tab-state { margin: 0 0.45rem 0.35rem auto; font-size: 0.75rem; color: var(--muted); }
+  .ob-bar { display: flex; align-items: center; gap: 0.25rem; min-width: 0; padding: 0.35rem 0.45rem; background: var(--panel-solid, var(--bg)); }
+  .ob-icon { border: 0; background: transparent; border-radius: 999px; min-height: 2rem; padding: 0.2rem 0.65rem; font-size: 0.8125rem; }
+  .ob-icon:hover:not(:disabled) { background: var(--fill); }
+  .ob-icon.danger { color: var(--danger); }
+  .ob-address { flex: 1 1 auto; min-width: 0; margin-left: 0.35rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--fill) 75%, transparent); color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ob-stage { min-width: 0; padding: 0 0.15rem 0.15rem; }
+  .cf-detail { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
 </style>

@@ -97,6 +97,10 @@
     selectedId = null;
   }
 
+  function onSearchInput() {
+    appliedQuery = searchDraft.trim();
+  }
+
   function clearSearch() {
     searchDraft = "";
     appliedQuery = "";
@@ -160,16 +164,10 @@
 
 <section class="int-console" aria-labelledby="integrations-title" aria-busy={view.kind === "loading"} data-integrations-state={stateTag}>
   <header class="int-hero">
-    <div class="int-hero-brand">
-      <span class="int-hero-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" focusable="false">
-          <path d="M7 17V7l10 10V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </span>
-      <div class="int-hero-text">
-        <h2 id="integrations-title">Integrations</h2>
-        <p class="int-hero-sub">{summary}</p>
-      </div>
+    <div class="int-hero-text">
+      <h2 id="integrations-title">Connections</h2>
+      <p class="int-hero-sub">The accounts this host can use as you.</p>
+      <p class="int-hero-count">{summary}</p>
     </div>
     {#if isOwner}
       <div class="actions int-hero-actions">
@@ -211,7 +209,8 @@
         id="integrations-search"
         type="search"
         bind:value={searchDraft}
-        placeholder="Search provider, connection, user or missing field"
+        oninput={onSearchInput}
+        placeholder="Search your connections"
         autocomplete="off"
       />
       <button type="submit" class="primary int-search-submit">Search</button>
@@ -252,7 +251,6 @@
           type="button"
           role="tab"
           aria-selected={category === tab.id}
-          class:primary={category === tab.id}
           onclick={() => { category = tab.id; }}
         >{tab.label}</button>
       {/each}
@@ -286,25 +284,21 @@
                 onclick={() => openProvider(card.id)}
               >
                 <span class="int-card-top">
-                  <ProviderLogo providerId={card.id} label={card.title} />
+                  <span class="int-mark"><ProviderLogo providerId={card.id} label={card.title} size="sm" /></span>
                   <span class="int-card-id">
                     <strong>{card.title}</strong>
-                    <span class="int-card-code">{card.id}</span>
+                    <span class="int-card-desc">{card.description}</span>
                   </span>
-                  <span class="pill" data-tone={card.connected > 0 ? (card.healthy ? "ok" : "warn") : "neutral"}>
+                </span>
+                <span class="int-card-foot">
+                  <span class="int-state" data-tone={card.missing.length > 0 ? "warn" : card.connected > 0 ? "ok" : "neutral"}>
                     {card.connected > 0 ? `${card.connected} connected` : "not connected"}
                   </span>
+                  {#if card.missing.length > 0}
+                    <span class="int-card-warn">Missing: {card.missing.join(", ")}</span>
+                  {/if}
+                  <span class="int-chevron" aria-hidden="true">&#8250;</span>
                 </span>
-                <span class="int-card-desc">{card.description}</span>
-                <span class="int-card-meta">
-                  {card.methods} method{card.methods === 1 ? "" : "s"} · {card.sources.join(", ")}
-                </span>
-                {#if card.connected > 0}
-                  <span class="int-card-mcp">{card.connected} MCP pointer{card.connected === 1 ? "" : "s"}</span>
-                {/if}
-                {#if card.missing.length > 0}
-                  <span class="int-card-warn">Missing: {card.missing.join(", ")}</span>
-                {/if}
               </button>
             </li>
           {/each}
