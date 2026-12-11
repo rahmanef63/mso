@@ -125,7 +125,6 @@
     return () => { onMobileNavChange?.(null); controller?.dispose(); };
   });
 </script>
-
 <!-- Row activation hooks stay for E2E: data-entry-open, data-delete-entry. Header actions: "New folder", "Edit", "Save", "Confirm delete". -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <section class={`files-shell is-${variant}`} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
@@ -176,9 +175,7 @@
       <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}>
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
           <div class="entry-pane">
-            {#if variant === "explorer"}
-              <ExplorerQuickAccess roots={ready.roots} currentPath={ready.path} onNavigate={actions.navigateTo} />
-            {/if}
+            {#if variant === "explorer"}<ExplorerQuickAccess roots={ready.roots} currentPath={ready.path} onNavigate={actions.navigateTo} />{/if}
             {#if filteredEntries.length === 0}<p class="empty-msg">{filterText.trim() || !showHidden ? "No matching files in this folder." : "This directory is empty."}</p>
             {:else}
               <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
