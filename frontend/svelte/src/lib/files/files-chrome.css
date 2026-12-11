@@ -453,6 +453,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   align-content: start;
+  border: 0;
+  border-right: 0.5px solid var(--sep);
+  border-radius: 0;
+  background: transparent;
 }
 .files-shell.is-explorer .files-main {
   min-height: 0;
@@ -467,21 +471,67 @@
   align-items: center;
   gap: 0.375rem;
   flex-wrap: wrap;
-  padding: 0.375rem 0.5rem;
-  background: color-mix(in srgb, var(--panel-solid) 94%, var(--accent) 3%);
-  border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  padding: 0.25rem 0.15rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 .files-shell .explorer-cmdbar button {
   min-height: 2rem;
   padding: 0.25rem 0.625rem;
   font-size: 0.8125rem;
-  border-radius: 0.25rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
 }
 .files-shell .explorer-cmdbar button.active {
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
   font-weight: 600;
+}
+.files-shell .explorer-cmdbar button.primary {
+  background: transparent;
+  color: var(--accent);
+  border: 0;
+}
+.files-shell .explorer-cmdbar button:hover:not(:disabled) {
+  background: var(--fill);
+}
+.files-shell.is-explorer .explorer-addr-row > button,
+.files-shell.is-explorer .addr-edit-btn,
+.files-shell.is-explorer .files-sortbar .compact-btn,
+.files-shell.is-explorer .files-sortbar .sort-select,
+.files-shell.is-explorer .entry-menu-btn,
+.files-shell.is-explorer .entry-delete {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 4px;
+}
+.files-shell.is-explorer .explorer-addr-row > button:hover:not(:disabled),
+.files-shell.is-explorer .addr-edit-btn:hover:not(:disabled),
+.files-shell.is-explorer .files-sortbar .compact-btn:hover:not(:disabled),
+.files-shell.is-explorer .entry-menu-btn:hover:not(:disabled),
+.files-shell.is-explorer .entry-delete:hover:not(:disabled) {
+  background: var(--fill);
+}
+.files-shell.is-explorer .files-sortbar .compact-btn.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 0;
+  color: var(--accent);
+}
+.files-shell.is-explorer .kind-badge,
+.files-shell.is-explorer .size-badge,
+.files-shell.is-explorer .mtime-badge {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+}
+.files-shell.is-explorer .entry-row.is-dir .kind-badge { border: 0; }
+.files-shell.is-explorer .icon-cell {
+  border: 0;
+  background: transparent;
 }
 .files-shell .explorer-addr-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .files-shell .explorer-address {
@@ -490,11 +540,11 @@
   align-items: center;
   gap: 0.25rem;
   flex-wrap: wrap;
-  min-height: 2.125rem;
+  min-height: 2rem;
   padding: 0.2rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.25rem;
-  background: var(--panel-solid);
+  border: 0;
+  border-radius: 4px;
+  background: var(--bg);
   font-size: 0.8125rem;
 }
 .files-shell .explorer-root-tag { font-weight: 600; color: var(--text); }
@@ -515,9 +565,9 @@
 }
 .files-shell .explorer-table {
   display: grid;
-  border: 1px solid var(--border);
-  border-radius: 0.25rem;
-  background: var(--panel-solid);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   overflow: visible;
 }
 .files-shell .exp-head,
@@ -763,9 +813,9 @@
   display: grid;
   gap: 0.25rem;
   padding: 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .files-shell .sidebar-group-title {
   margin: 0 0 0.2rem;
@@ -908,6 +958,12 @@
 }
 .files-shell .usage-head { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
 .files-shell .usage-refresh-btn { min-height: 1.5rem; padding: 0.1rem 0.4rem; font-size: 0.7rem; border-radius: 0.3rem; }
+.files-shell.is-explorer .usage-refresh-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.files-shell.is-explorer .sidebar-usage { border-top: 0.5px solid var(--sep); }
 .files-shell .usage-track {
   height: 0.4rem;
   border-radius: 999px;
@@ -1136,13 +1192,13 @@
   min-height: var(--ui-control-height, 2.5rem);
   padding: 0.45rem 0.75rem;
   text-align: left;
-  background: var(--panel-solid);
+  background: transparent;
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border: 0;
+  border-radius: 4px;
 }
 .files-shell .entry-row:hover,
-.files-shell .entry-row.selected { border-color: var(--accent); }
+.files-shell .entry-row.selected { background: var(--fill); }
 .files-shell .entry-trailing,
 .files-shell .entry-actions,
 .files-shell .preview-actions,

@@ -22,13 +22,39 @@
    `!important`; the triple-scoped iPhone Files variant in `files-ios.css` (0,4,0) still wins
    where it intentionally paints its own grouped surface. Files keeps its own inset because
    `.files-shell` owns its padding and gap. */
-.workspace .win-body > section {
-  background: transparent;
+.workspace[data-chrome="windows"] { --shell-radius-ui: 4px; }
+.workspace[data-chrome="macos"],
+.workspace[data-chrome="ios"] { --shell-radius-ui: 10px; }
+.workspace[data-chrome="android"] { --shell-radius-ui: 16px; }
+.workspace[data-chrome="dashboard"] { --shell-radius-ui: 8px; }
+
+.workspace .win-body section {
+  border: 0;
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+.workspace .win-body .settings-card,
+.workspace .win-body .item-row {
   border: 0;
-  border-radius: 0;
   box-shadow: none;
+}
+
+.workspace .win-body .item-row {
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 0.5px solid var(--sep);
+}
+
+:root[data-high-contrast="true"] .workspace .win-body section,
+:root[data-high-contrast="true"] .workspace .win-body .settings-card {
+  border: 1px solid var(--border);
+}
+
+.workspace .win-body > section {
+  background: transparent;
+  border-radius: 0;
 }
 
 .workspace .win-body:not(.edge-to-edge) > section:not(.files-shell) {

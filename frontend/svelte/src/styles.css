@@ -436,14 +436,12 @@ select optgroup {
 }
 
 section {
-  background: var(--panel);
-  -webkit-backdrop-filter: blur(var(--blur));
-  backdrop-filter: blur(var(--blur));
-  border: 1px solid transparent;
-  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--fill) 55%, var(--panel-solid));
+  border: 0;
+  border-radius: var(--shell-radius-ui, 8px);
   padding: 1rem 1.125rem;
   min-width: 0;
-  box-shadow: var(--shadow-pop);
+  box-shadow: none;
 }
 
 .role-badge {
