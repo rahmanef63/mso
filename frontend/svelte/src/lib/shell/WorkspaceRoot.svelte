@@ -16,6 +16,8 @@
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
+  import WindowsSnapAssist from "./WindowsSnapAssist.svelte";
+  import { assistCandidates, remainderZone } from "./snap-assist";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
   import { CHROME_PROFILES, type ChromeChoice } from "./chrome-profile";
   import { designProfileFor, type MobileNavSpec } from "./shell-design";
@@ -42,6 +44,7 @@
     urlToApp,
     type DesktopBounds,
     type ShellLayoutState,
+    computeSnapRect,
     type SnapZone,
     type WindowState,
   } from "./window-store";
@@ -125,6 +128,10 @@
   let launchpadOpen = $state(false);
   let missionOpen = $state(false);
   let startMenuOpen = $state(false);
+  let snapAssist = $state<{ id: string; zone: SnapZone } | null>(null);
+  $effect(() => {
+    if (snapAssist && !layout.windows[snapAssist.id]) snapAssist = null;
+  });
   let runDialogOpen = $state(false);
   let themeMode = $state<"system" | "light" | "dark">("system");
   let prefersDark = $state(false);
@@ -706,7 +713,11 @@
             onClose={closeWindowSafely}
             onMove={(w, x, y) => winStore.moveWindow(w, x, y)}
             onResize={(w, width, height) => winStore.resizeWindow(w, width, height)}
-            onSnap={(w, zone: SnapZone) => winStore.snapWindow(w, zone, desktopBounds)}
+            onSnap={(w, zone: SnapZone) => {
+              winStore.snapWindow(w, zone, desktopBounds);
+              const next = remainderZone(zone);
+              snapAssist = resolvedChrome === "windows" && next ? { id: w, zone } : null;
+            }}
             onTogglePin={(w) => winStore.togglePin(w)}
             onContextMenu={openWindowContextMenu}
           >
@@ -732,6 +743,17 @@
           </WindowFrame>
         {/if}
       {/each}
+      {#if floating && resolvedChrome === "windows" && snapAssist}
+        {@const nextZone = remainderZone(snapAssist.zone)}
+        {#if nextZone}
+          <WindowsSnapAssist
+            rect={computeSnapRect(nextZone, desktopBounds)}
+            windows={assistCandidates(layout, snapAssist.id)}
+            onPick={(id) => { winStore.snapWindow(id, nextZone, desktopBounds); snapAssist = null; }}
+            onDismiss={() => { snapAssist = null; }}
+          />
+        {/if}
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -998,6 +1020,8 @@
         onMinimizeAll={() => winStore.minimizeAll()}
         onSignOut={() => void handleSignOut()}
         onAppContextMenu={openDockAppContextMenu}
+        notifications={toasts}
+        onDismissNotification={(id) => notifStore.dismiss(id)}
       />
     {/if}
   {/if}
