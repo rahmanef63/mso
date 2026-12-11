@@ -242,7 +242,7 @@
 </section>
 
 <style>
-  .detail { border: 1px solid var(--accent); border-radius: 0.75rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.5rem; }
+  .detail { border: 0; border-top: 0.5px solid var(--sep); border-radius: 0; box-shadow: none; padding: 0.75rem 0 0; background: transparent; display: grid; gap: 0.5rem; }
   .detail-header { align-items: flex-start; }
   .detail-title { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
   .detail-title-text { display: grid; gap: 0.0625rem; min-width: 0; }
@@ -250,10 +250,10 @@
   .detail-title-code { font-size: 0.6875rem; color: var(--muted); }
   .detail-desc { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .detail-note { margin: 0; font-size: 0.75rem; color: var(--muted); }
-  .detail-sub { margin: 0.5rem 0 0; font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .detail-sub { margin: 0.5rem 0 0; font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); }
   .detail-empty { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .detail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-  .detail-row { display: flex; gap: 0.625rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; }
+  .detail-row { display: flex; gap: 0.625rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: 0.5rem 0; border: 0; border-bottom: 0.5px solid var(--sep); border-radius: 0; background: transparent; }
   .detail-info { display: grid; gap: 0.2rem; min-width: 0; flex: 1 1 12rem; }
   .detail-heading { display: flex; gap: 0.375rem; flex-wrap: wrap; align-items: center; }
   .detail-heading code { font-size: 0.75rem; color: var(--muted); }

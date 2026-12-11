@@ -107,13 +107,13 @@
     <p>This host's own browser. Logins stay on the host.</p>
   </header>
   <div class="ob-frame">
-    <div class="ob-tabs" role="tablist" aria-label="Browser">
-      <div class="ob-tab" role="tab" aria-selected="true">
+    <div class="ob-tabs">
+      <div class="ob-tab">
         <span class="ob-globe" aria-hidden="true"></span>
         <span class="ob-tab-name">Camoufox</span>
       </div>
       {#if view.kind === "ready" && view.status.bus !== "unavailable"}
-        <span class="ob-tab-state">{view.status.running ? "Running" : "Off"}</span>
+        <span class="ob-tab-state" role="status">{view.status.running ? "Running" : "Off"}</span>
       {/if}
     </div>
     <div class="ob-bar" role="toolbar" aria-label="Browser controls">
@@ -179,6 +179,10 @@
   .ob-icon:hover:not(:disabled) { background: var(--fill); }
   .ob-icon.danger { color: var(--danger); }
   .ob-address { flex: 1 1 auto; min-width: 0; margin-left: 0.35rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--fill) 75%, transparent); color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 640px) {
+    .ob-bar { flex-wrap: wrap; }
+    .ob-address { flex: 1 1 100%; margin-left: 0; }
+  }
   .ob-stage { min-width: 0; padding: 0 0.15rem 0.15rem; }
   .cf-detail { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
 </style>

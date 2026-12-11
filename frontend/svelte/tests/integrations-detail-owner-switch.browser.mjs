@@ -99,7 +99,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
-    await page.getByRole("heading", { name: "Integrations", level: 2 }).waitFor();
+    await page.getByRole("heading", { name: "Connections", level: 2 }).waitFor();
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
 
     // 1. Open Alice's provider detail.

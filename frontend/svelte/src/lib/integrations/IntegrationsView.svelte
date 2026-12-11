@@ -241,7 +241,7 @@
         </button>
       {/each}
     </div>
-    <p class="int-scope-note" role="note">
+    <p class="int-scope-note" role="status">
       Showing {activeUserLabel}. The console loads one credential owner at a time; switching reloads their connections.
     </p>
 
