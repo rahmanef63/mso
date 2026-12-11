@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 let mockRole: string | null = "owner";
 let mockDeviceId = "dev-compact-route";
@@ -142,7 +142,7 @@ describe("agent session compact route contract", () => {
   it("requires owner role", async () => {
     const { POST } = await routePromise;
     mockRole = "operator";
-    const req = new NextRequest("http://localhost/api/v1/agent-sessions", {
+    const req = new MsoRequest("http://localhost/api/v1/agent-sessions", {
       method: "POST", body: JSON.stringify({ action: "compact", id: "some-id" }),
     });
     const res = await POST(req);
@@ -154,7 +154,7 @@ describe("agent session compact route contract", () => {
   it("requires id for compact action", async () => {
     const { POST } = await routePromise;
     mockRole = "owner";
-    const req = new NextRequest("http://localhost/api/v1/agent-sessions", {
+    const req = new MsoRequest("http://localhost/api/v1/agent-sessions", {
       method: "POST", body: JSON.stringify({ action: "compact" }),
     });
     const res = await POST(req);
@@ -165,7 +165,7 @@ describe("agent session compact route contract", () => {
   it("returns 404 when session not found", async () => {
     const { POST } = await routePromise;
     mockRole = "owner";
-    const req = new NextRequest("http://localhost/api/v1/agent-sessions", {
+    const req = new MsoRequest("http://localhost/api/v1/agent-sessions", {
       method: "POST", body: JSON.stringify({ action: "compact", id: "20260917_010101_deadbeef" }),
     });
     const res = await POST(req);
@@ -183,7 +183,7 @@ describe("agent session compact route contract", () => {
     }));
     await store.updateAgentSessionHistory(principal, session.id, history);
 
-    const req = new NextRequest("http://localhost/api/v1/agent-sessions", {
+    const req = new MsoRequest("http://localhost/api/v1/agent-sessions", {
       method: "POST", body: JSON.stringify({ action: "compact", id: session.id }),
     });
     const res = await POST(req);
@@ -197,7 +197,7 @@ describe("agent session compact route contract", () => {
     expect(body.session.id).toBe(session.id);
     expect(body.session.artifacts).toBeDefined();
 
-    const reqRepeat = new NextRequest("http://localhost/api/v1/agent-sessions", {
+    const reqRepeat = new MsoRequest("http://localhost/api/v1/agent-sessions", {
       method: "POST", body: JSON.stringify({ action: "compact", id: session.id }),
     });
     const resRepeat = await POST(reqRepeat);

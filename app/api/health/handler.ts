@@ -1,14 +1,13 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import pkg from "../../../package.json";
 import { IS_DEMO } from "@/lib/demo";
-
 
 // Public liveness probe — no auth. Used by systemd WatchdogSec / Dokploy /
 // uptime monitors. Cheap, never cached. Demo builds avoid exposing host uptime.
 
 export async function handleGetHealth(): Promise<Response> {
   if (IS_DEMO) {
-    return NextResponse.json(
+    return MsoResponse.json(
       {
         status: "ok",
         service: "mso",
@@ -22,7 +21,7 @@ export async function handleGetHealth(): Promise<Response> {
     );
   }
 
-  return NextResponse.json(
+  return MsoResponse.json(
     {
       status: "ok",
       service: "mso",

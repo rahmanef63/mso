@@ -37,7 +37,6 @@ describe("typed MCP agent memory tools", () => {
   });
 });
 
-
 describe("semantic session resolver tools", () => {
   it("resolves stable human refs owner-safely without exposing internal session ids or secrets", async () => {
     const store = await import("@/lib/agent/session-store");

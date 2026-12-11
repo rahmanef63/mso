@@ -16,7 +16,6 @@ afterAll(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-
 describe("durable MCP credential isolation", () => {
   it("protects pending consent at capacity and expires only unreferenced registrations", async () => {
     const clock = vi.spyOn(Date, "now").mockReturnValue(1_920_000_000_000);

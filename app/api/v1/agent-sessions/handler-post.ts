@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { ownerSessionGraph } from "@/lib/agent/session-monitor";
 import type { AgentSession } from "@/lib/agent/session-types";
 import { artifactLocation } from "@/lib/agent/artifact-paths";
@@ -23,7 +23,7 @@ import {
 } from "@/lib/agent/session-query";
 
 function sessionResponse({ session }: { session: AgentSession }) {
-  return NextResponse.json({ session: { ...session, artifacts: artifactLocation(session) } });
+  return MsoResponse.json({ session: { ...session, artifacts: artifactLocation(session) } });
 }
 
 async function ownerPrincipal(): Promise<string | null> {
@@ -31,7 +31,7 @@ async function ownerPrincipal(): Promise<string | null> {
   return context?.role === "owner" ? `cli:${context.session.device_id}` : null;
 }
 
-function error(cause: unknown): NextResponse {
+function error(cause: unknown): MsoResponse {
   const message = cause instanceof Error ? cause.message : "agent session failed";
   const status =
     message.includes("not_found") || message.includes("not found")
@@ -39,13 +39,13 @@ function error(cause: unknown): NextResponse {
       : message.includes("ambiguous")
         ? 409
         : 400;
-  return NextResponse.json({ error: message.slice(0, 240) }, { status });
+  return MsoResponse.json({ error: message.slice(0, 240) }, { status });
 }
 
-export async function handlePostAgentSessions(req: NextRequest) {
+export async function handlePostAgentSessions(req: MsoRequest) {
   const principal = await ownerPrincipal();
   if (!principal)
-    return NextResponse.json({ error: "owner_role_required" }, { status: 403 });
+    return MsoResponse.json({ error: "owner_role_required" }, { status: 403 });
   let body: {
     action?: string;
     id?: string;
@@ -64,7 +64,7 @@ export async function handlePostAgentSessions(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "invalid_request" }, { status: 400 });
+    return MsoResponse.json({ error: "invalid_request" }, { status: 400 });
   }
   try {
     if (body.action === "create") {
@@ -79,7 +79,7 @@ export async function handlePostAgentSessions(req: NextRequest) {
     }
     if (body.action === "update") {
       if (!body.id || !Array.isArray(body.history))
-        return NextResponse.json(
+        return MsoResponse.json(
           { error: "id_and_history_required" },
           { status: 400 },
         );
@@ -106,7 +106,7 @@ export async function handlePostAgentSessions(req: NextRequest) {
     if (body.action === "resume") {
       const ref = String(body.ref || body.id || "").trim();
       if (!ref)
-        return NextResponse.json(
+        return MsoResponse.json(
           { error: "session_reference_required" },
           { status: 400 },
         );
@@ -116,7 +116,7 @@ export async function handlePostAgentSessions(req: NextRequest) {
     }
     if (body.action === "rename-name") {
       if (!body.id || !body.name)
-        return NextResponse.json(
+        return MsoResponse.json(
           { error: "id_and_name_required" },
           { status: 400 },
         );
@@ -126,7 +126,7 @@ export async function handlePostAgentSessions(req: NextRequest) {
     }
     if (body.action === "rename") {
       if (!body.id || !body.title)
-        return NextResponse.json(
+        return MsoResponse.json(
           { error: "id_and_title_required" },
           { status: 400 },
         );
@@ -136,29 +136,29 @@ export async function handlePostAgentSessions(req: NextRequest) {
     }
     if (body.action === "optimize-with-jev") {
       const ref = String(body.ref || body.id || "").trim();
-      if (!ref) return NextResponse.json({ error: "session_reference_required" }, { status: 400 });
+      if (!ref) return MsoResponse.json({ error: "session_reference_required" }, { status: 400 });
       const source = await resolveAgentSessionOwnerRef(ref);
       const view = await ownerSessionGraph(source.id, 120);
-      if (!view) return NextResponse.json({ error: "session_not_found" }, { status: 404 });
-      return NextResponse.json({ optimization: await optimizeSessionWithJev(view, body.jev) }, { headers: { "Cache-Control": "private, no-store" } });
+      if (!view) return MsoResponse.json({ error: "session_not_found" }, { status: 404 });
+      return MsoResponse.json({ optimization: await optimizeSessionWithJev(view, body.jev) }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (body.action === "optimize-all-with-jev") {
-      return NextResponse.json(await optimizeSessionPreservationBatch({ cursor: body.cursor, limit: body.limit }), { headers: { "Cache-Control": "private, no-store" } });
+      return MsoResponse.json(await optimizeSessionPreservationBatch({ cursor: body.cursor, limit: body.limit }), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (body.action === "save-workflow-draft") {
       const ref = String(body.ref || body.id || "").trim();
-      if (!ref) return NextResponse.json({ error: "session_reference_required" }, { status: 400 });
+      if (!ref) return MsoResponse.json({ error: "session_reference_required" }, { status: 400 });
       const source = await resolveAgentSessionOwnerRef(ref);
       const context = await getSessionContext();
-      if (!context?.session.device_id || context.role !== "owner") return NextResponse.json({ error: "owner_role_required" }, { status: 403 });
+      if (!context?.session.device_id || context.role !== "owner") return MsoResponse.json({ error: "owner_role_required" }, { status: 403 });
       const definition = sessionWorkflowDraftDefinition(source, body.step_ref);
       const graph = await createWorkflowGraph(`web:${context.session.device_id}`, definition, "create", { remember: true });
-      return NextResponse.json({ graph }, { headers: { "Cache-Control": "private, no-store" } });
+      return MsoResponse.json({ graph }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (body.action === "compact") return await compactAgentSessionRouteHandler(principal, body.id || body.ref);
     if (body.action === "prune-archives")
-      return NextResponse.json(await pruneAgentSessionArchives());
-    return NextResponse.json({ error: "unknown_action" }, { status: 400 });
+      return MsoResponse.json(await pruneAgentSessionArchives());
+    return MsoResponse.json({ error: "unknown_action" }, { status: 400 });
   } catch (e) {
     return error(e);
   }

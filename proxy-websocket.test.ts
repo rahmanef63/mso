@@ -1,6 +1,6 @@
 // Socket authorization policy; live forwarding is exercised in socket-lifetime.test.ts.
 import { describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { createManagedAppCookie } from "./lib/managed-apps/session";
 vi.hoisted(() => { process.env.NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE = "{id}.mso.example.com"; });
 
@@ -20,10 +20,10 @@ async function loadProxy(template: string) {
 }
 
 /** As it arrives from Traefik: passHostHeader:true, so Host is the public name. */
-function req(host: string, path: string, headers: Record<string, string> = {}): NextRequest {
+function req(host: string, path: string, headers: Record<string, string> = {}): MsoRequest {
   const h = new Headers(headers);
   h.set("host", host);
-  return new NextRequest(`https://${host}${path}`, { headers: h });
+  return new MsoRequest(`https://${host}${path}`, { headers: h });
 }
 
 type Decision = Awaited<ReturnType<typeof import("./lib/managed-apps/socket-policy").socketPolicy>>;

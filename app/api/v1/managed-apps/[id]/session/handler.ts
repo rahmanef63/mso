@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { isManagedAppId, managedAppMinRole } from "@/lib/managed-apps/catalog";
@@ -14,18 +14,18 @@ export async function handleGetManagedAppSession(_req: Request, id: string): Pro
   const session = await getSessionContext();
   const requiredRole = isManagedAppId(id) ? managedAppMinRole(id) : "owner";
   if (IS_DEMO || !session || !roleAtLeast(session.role, requiredRole))
-    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
+    return MsoResponse.json({ error: "unauthorized" }, { status: 401, headers: NO_STORE });
   if (!isManagedAppId(id) || !managedAppOrigin(id))
-    return NextResponse.json({ error: "unavailable" }, { status: 404, headers: NO_STORE });
+    return MsoResponse.json({ error: "unavailable" }, { status: 404, headers: NO_STORE });
   const origin = managedAppOrigin(id)!;
   const ticket = createManagedAppTicket(id, session.session, process.env.OS_SESSION_SECRET ?? "");
 
   if (id === "orca") {
     const readiness = await getOrcaReadiness();
     if (!readiness.available) {
-      return NextResponse.json({ error: "unavailable", reason: readiness.reason }, { status: 503, headers: NO_STORE });
+      return MsoResponse.json({ error: "unavailable", reason: readiness.reason }, { status: 503, headers: NO_STORE });
     }
-    return NextResponse.json(
+    return MsoResponse.json(
       {
         origin,
         ticket,
@@ -39,11 +39,11 @@ export async function handleGetManagedAppSession(_req: Request, id: string): Pro
 
   if (id === "t3") {
     const webClientUrl = await createT3PairingClientUrl(origin);
-    return NextResponse.json(
+    return MsoResponse.json(
       webClientUrl ? { origin, ticket, webClientUrl } : { origin, ticket },
       { headers: NO_STORE },
     );
   }
 
-  return NextResponse.json({ origin, ticket }, { headers: NO_STORE });
+  return MsoResponse.json({ origin, ticket }, { headers: NO_STORE });
 }

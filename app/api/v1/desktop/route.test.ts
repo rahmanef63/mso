@@ -3,7 +3,6 @@
 // headers that keep bytes from being treated as a document.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-
 const mocks = vi.hoisted(() => ({
   verifyAuth: vi.fn(async () => true),
   actor: vi.fn(async () => "operator-device" as string | null),

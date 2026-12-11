@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { signSession, verifySession } from "@/lib/auth/session";
 const device = vi.hoisted(() => ({ role: "owner", approved: true }));
@@ -20,16 +20,16 @@ it("binds tickets and cookies to one app origin and separate signing purposes", 
 it("exchanges a fresh ticket for a host-only cookie and rechecks revocation and role", async () => {
   const auth = await import("./session");
   const ticket = auth.createManagedAppTicket("hermes", payload(), secret);
-  const exchange = await auth.gateManagedApp(new NextRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://hermes.mso.example.com", authorization: "Bearer " + ticket } }), "hermes");
+  const exchange = await auth.gateManagedApp(new MsoRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://hermes.mso.example.com", authorization: "Bearer " + ticket } }), "hermes");
   expect(exchange?.status).toBe(204);
   const cookie = exchange!.headers.getSetCookie()[0]; expect(cookie).toContain("__Host-mso-managed-app="); expect(cookie).not.toMatch(/Domain=/i); expect(cookie).toContain("Secure"); expect(cookie).toContain("HttpOnly");
   const request = new Request("https://hermes.mso.example.com/", { headers: { cookie: cookie.split(";")[0] } });
   expect(await auth.managedAppSession(request, "hermes")).not.toBeNull();
   device.role = "operator"; expect(await auth.managedAppSession(request, "hermes")).toBeNull();
-  expect((await auth.gateManagedApp(new NextRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://hermes.mso.example.com", authorization: "Bearer " + ticket } }), "hermes"))?.status).toBe(401);
+  expect((await auth.gateManagedApp(new MsoRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://hermes.mso.example.com", authorization: "Bearer " + ticket } }), "hermes"))?.status).toBe(401);
   // Operator remains allowed on non-terminal managed apps (e.g. n8n).
   const n8nTicket = auth.createManagedAppTicket("n8n", payload(), secret);
-  const n8nExchange = await auth.gateManagedApp(new NextRequest("https://n8n.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://n8n.mso.example.com", authorization: "Bearer " + n8nTicket } }), "n8n");
+  const n8nExchange = await auth.gateManagedApp(new MsoRequest("https://n8n.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://n8n.mso.example.com", authorization: "Bearer " + n8nTicket } }), "n8n");
   expect(n8nExchange?.status).toBe(204);
   const n8nCookie = n8nExchange!.headers.getSetCookie()[0].split(";")[0];
   expect(await auth.managedAppSession(new Request("https://n8n.mso.example.com/", { headers: { cookie: n8nCookie } }), "n8n")).not.toBeNull();
@@ -39,9 +39,9 @@ it("exchanges a fresh ticket for a host-only cookie and rechecks revocation and 
 });
 it("refuses cockpit cookies, wrong-origin exchange and unauthenticated subresources", async () => {
   const auth = await import("./session");
-  const request = new NextRequest("https://hermes.mso.example.com/api", { headers: { cookie: "session=" + signSession(payload(), secret) } });
+  const request = new MsoRequest("https://hermes.mso.example.com/api", { headers: { cookie: "session=" + signSession(payload(), secret) } });
   expect((await auth.gateManagedApp(request, "hermes"))?.status).toBe(401);
-  expect((await auth.gateManagedApp(new NextRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://mso.example.com" } }), "hermes"))?.status).toBe(403);
+  expect((await auth.gateManagedApp(new MsoRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://mso.example.com" } }), "hermes"))?.status).toBe(403);
 });
 
 it("does not extend the cockpit deadline when redeeming a ticket for an HTTP cookie", async () => {
@@ -51,7 +51,7 @@ it("does not extend the cockpit deadline when redeeming a ticket for an HTTP coo
     const now=Date.now(), session={...payload(),expires_at:now+45_000};
     const ticket=auth.createManagedAppTicket("hermes",session,secret);
     vi.setSystemTime(now+15_000);
-    const exchange=await auth.gateManagedApp(new NextRequest("https://hermes.mso.example.com/__mso_app_auth",{method:"POST",headers:{origin:"https://hermes.mso.example.com",authorization:"Bearer "+ticket}}),"hermes");
+    const exchange=await auth.gateManagedApp(new MsoRequest("https://hermes.mso.example.com/__mso_app_auth",{method:"POST",headers:{origin:"https://hermes.mso.example.com",authorization:"Bearer "+ticket}}),"hermes");
     expect(exchange?.status).toBe(204);
     const cookie=exchange!.headers.getSetCookie()[0].split(";")[0];
     const request=new Request("https://hermes.mso.example.com/",{headers:{cookie}});

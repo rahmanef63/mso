@@ -20,7 +20,6 @@ export function nextPermissionMode(current) {
   return PERMISSION_MODES[(index + 1) % PERMISSION_MODES.length];
 }
 
-
 export function approvesTool(mode, scope) {
   if (scope === "read") return true;
   if (mode === "yolo") return true;

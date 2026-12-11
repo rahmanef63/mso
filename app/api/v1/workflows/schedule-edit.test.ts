@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 type LimitsApi = typeof import("@/lib/host/limits-api");
 type ScheduleStore = typeof import("@/lib/workflow/schedule-store");
@@ -16,7 +16,7 @@ vi.mock("@/lib/mcp/tools", () => ({ TOOLS_BY_NAME: new Map() }));
 
 const { POST, GET } = await import("./route");
 const revision = "a".repeat(64);
-const post = (body: Record<string, unknown>) => new NextRequest("http://localhost/api/v1/workflows", {
+const post = (body: Record<string, unknown>) => new MsoRequest("http://localhost/api/v1/workflows", {
   method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
 });
 const scheduleNode = (config: Record<string, unknown> = { mode: "cron", cron: "0 8 * * *", timezone: "Asia/Jakarta", dayMatch: "or" }) =>
@@ -55,7 +55,7 @@ describe("saved schedule cadence edit", () => {
 describe("next run preview", () => {
   it("reports the next firing minute per saved schedule and nothing for a paused one", async () => {
     mocks.list.mockResolvedValue([{ id: "graph-1", metadata: {}, nodes: [scheduleNode(), { ...scheduleNode({ mode: "interval", everyMinutes: 15 }), id: "when2", disabled: true }] }]);
-    const response = await GET(new NextRequest(`http://localhost/api/v1/workflows?schedule_next=1`));
+    const response = await GET(new MsoRequest(`http://localhost/api/v1/workflows?schedule_next=1`));
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(Object.keys(body.next)).toEqual(["graph-1"]);
@@ -64,7 +64,7 @@ describe("next run preview", () => {
   });
 
   it("returns an empty map when no graph has a schedule", async () => {
-    const response = await GET(new NextRequest("http://localhost/api/v1/workflows?schedule_next=1"));
+    const response = await GET(new MsoRequest("http://localhost/api/v1/workflows?schedule_next=1"));
     await expect(response.json()).resolves.toEqual({ next: {} });
   });
 });

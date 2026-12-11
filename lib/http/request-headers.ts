@@ -1,8 +1,8 @@
-// Web-standard AsyncLocalStorage replacement for "next/headers" so route handlers
-// and lib/auth/require-session can read per-request headers and cookies without Next.js.
+// Per-request header store so route handlers and session auth can read the
+// headers and cookies of the request that is currently running.
 
 import { AsyncLocalStorage } from "node:async_hooks";
-import { RequestCookies } from "./next-server-shim";
+import { RequestCookies } from "./mso-fetch";
 
 const requestHeadersStore = new AsyncLocalStorage<Headers>();
 

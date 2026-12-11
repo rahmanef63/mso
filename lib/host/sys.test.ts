@@ -34,7 +34,6 @@ async function timed() {
   return { ms: Date.now() - t0, value };
 }
 
-
 describe("native process inventory", () => {
   it("parses macOS ps columns and ranks recent CPU", () => {
     const rows = parsePosixProcesses(" 42 /usr/bin/zsh 12.5 2048 S\n 7 WindowServer 45.1 102400 R\n");

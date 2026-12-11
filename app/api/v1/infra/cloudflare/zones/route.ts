@@ -4,9 +4,6 @@ import { withIntegrationSelection } from "@/lib/infra/connection-service";
 import { selectionFrom } from "@/lib/infra/connection-dispatch";
 import { listCloudflareZones } from "@/lib/infra";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function GET(req: Request) {
   if (!(await requireSession("owner"))) return json({ error: "Unauthorized" }, 401);
   try {

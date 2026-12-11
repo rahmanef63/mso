@@ -1,10 +1,7 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handlePostLogin } from "./handler";
 export { clientIp } from "@/lib/host/request-ip";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function POST(req: NextRequest) {
+export async function POST(req: MsoRequest) {
   return handlePostLogin(req);
 }

@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { describe, expect, it } from "vitest";
 import { GET, mocks, POST, post } from "./route-fixture";
 
@@ -15,7 +15,7 @@ describe("A2A owner and local access", () => {
       { id: "cred-1", agentId: "peer-1", label: "prod", kind: "bearer" },
     ]);
     const state = await (
-      await GET(new NextRequest("http://localhost/api/v1/a2a?action=state"))
+      await GET(new MsoRequest("http://localhost/api/v1/a2a?action=state"))
     ).json();
     expect(state.credentials[0]).not.toHaveProperty("secret");
     mocks.createCred.mockResolvedValue({
@@ -59,7 +59,7 @@ describe("A2A owner and local access", () => {
     ]);
     const listed = await (
       await GET(
-        new NextRequest("http://localhost/api/v1/a2a?action=local-sessions"),
+        new MsoRequest("http://localhost/api/v1/a2a?action=local-sessions"),
       )
     ).json();
     expect(listed.sessions[0].title).toBe("bece");
@@ -102,7 +102,7 @@ describe("A2A owner and local access", () => {
     ]);
     const inbox = await (
       await GET(
-        new NextRequest(
+        new MsoRequest(
           "http://localhost/api/v1/a2a?action=local-inbox&session=bece",
         ),
       )

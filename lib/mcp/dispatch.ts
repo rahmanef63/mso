@@ -64,7 +64,6 @@ function activityFinish(
   });
 }
 
-
 export async function dispatch(req: RpcRequest, scope: Scope, actor?: string, agentContext?: McpAgentContext): Promise<Record<string, unknown>> {
   const id = req.id ?? null;
   const modern = req.params?._meta?.["io.modelcontextprotocol/protocolVersion"] === MCP_PROTOCOL_LATEST;

@@ -1,22 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 import { listModels } from "@/lib/models";
 import { isFreeModel, providerCatalogId } from "@/lib/models/discovery.js";
 import { readConfig, readOAuthBundle, safeProviderId, writeOAuthBundle } from "@/lib/config/store";
 import { codexModels, ensureFreshCodex } from "@/lib/ai/oauth/codex";
 
-export async function handleGetModels(req: NextRequest): Promise<Response> {
+export async function handleGetModels(req: MsoRequest): Promise<Response> {
   if (!(await requireSession("owner"))) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const provider = req.nextUrl.searchParams.get("provider");
-  const freeOnly = req.nextUrl.searchParams.get("free") === "1";
+  const provider = req.msoUrl.searchParams.get("provider");
+  const freeOnly = req.msoUrl.searchParams.get("free") === "1";
 
   // OAuth account models are account-scoped rather than models.dev-scoped. Their
   // pricing is unknown here, so they are never advertised as free.
   if (provider === "openai-codex") {
     const bundle = await readOAuthBundle(provider);
-    if (!bundle) return NextResponse.json({ models: [] });
+    if (!bundle) return MsoResponse.json({ models: [] });
     let fresh = bundle;
     try {
       fresh = await ensureFreshCodex(bundle);
@@ -24,9 +24,9 @@ export async function handleGetModels(req: NextRequest): Promise<Response> {
     } catch {
       // Revoked/offline refresh degrades to an empty catalog rather than breaking Settings.
     }
-    if (freeOnly) return NextResponse.json({ models: [] });
+    if (freeOnly) return MsoResponse.json({ models: [] });
     const ids = await codexModels(fresh);
-    return NextResponse.json({
+    return MsoResponse.json({
       models: ids.map((id) => ({
         ref: `${provider}/${id}`,
         provider,
@@ -52,7 +52,7 @@ export async function handleGetModels(req: NextRequest): Promise<Response> {
           free: false,
           agentReady: false,
         }));
-        return NextResponse.json({ models });
+        return MsoResponse.json({ models });
       }
     } catch {
       // An invalid provider id falls through to the catalog filter below.
@@ -84,8 +84,8 @@ export async function handleGetModels(req: NextRequest): Promise<Response> {
           vision: Array.isArray(m.modalities?.input) ? m.modalities.input.includes("image") : false,
         };
       });
-    return NextResponse.json({ models });
+    return MsoResponse.json({ models });
   } catch {
-    return NextResponse.json({ models: [] });
+    return MsoResponse.json({ models: [] });
   }
 }

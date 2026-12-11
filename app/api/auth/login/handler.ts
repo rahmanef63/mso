@@ -1,5 +1,5 @@
 import { readRequestJson, RequestBodyError } from "@/lib/security/request-body";
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { constantTimeEq, MAX_COMPARE_BYTES, MIN_SECRET_LEN, signSession, type SessionPayload } from "@/lib/auth/session";
 import {
   configuredSessionCookieScope,
@@ -30,7 +30,6 @@ import {
 import { audit } from "@/lib/host/audit-api";
 import { IS_DEMO } from "@/lib/demo";
 import { clientIp } from "@/lib/host/request-ip";
-
 
 // Password + device-approval + per-device HttpOnly secret login for the VPS control plane.
 //   gate 1 = shared password (OS_LOGIN_PASSWORD)
@@ -74,9 +73,9 @@ function rateLimited(ip: string): boolean {
   return false;
 }
 
-export async function handlePostLogin(req: NextRequest): Promise<Response> {
+export async function handlePostLogin(req: MsoRequest): Promise<Response> {
   if (IS_DEMO) {
-    return NextResponse.json({ error: "login_disabled_in_demo" }, { status: 403 });
+    return MsoResponse.json({ error: "login_disabled_in_demo" }, { status: 403 });
   }
 
   const sessionSecret = process.env.OS_SESSION_SECRET ?? "";
@@ -88,20 +87,20 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     password.length < 6 ||
     Buffer.byteLength(password, "utf8") > MAX_COMPARE_BYTES
   ) {
-    return NextResponse.json({ error: "not_configured" }, { status: 500 });
+    return MsoResponse.json({ error: "not_configured" }, { status: 500 });
   }
 
   const ip = clientIp(req);
   if (rateLimited(ip)) {
     audit({ action: "auth.ratelimited", ip, ok: false });
-    return NextResponse.json({ error: "Too many attempts, try again later" }, { status: 429 });
+    return MsoResponse.json({ error: "Too many attempts, try again later" }, { status: 429 });
   }
 
   let body: Record<string, unknown>;
   try {
     body = await readRequestJson(req, 16 * 1024);
   } catch (error) {
-    return NextResponse.json({ error: "Invalid request body" }, { status: error instanceof RequestBodyError ? error.status : 400 });
+    return MsoResponse.json({ error: "Invalid request body" }, { status: error instanceof RequestBodyError ? error.status : 400 });
   }
 
   const { password: provided, deviceId } = body;
@@ -110,17 +109,17 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     provided.length === 0 ||
     Buffer.byteLength(provided, "utf8") > MAX_COMPARE_BYTES
   ) {
-    return NextResponse.json({ error: "bad_password" }, { status: 401 });
+    return MsoResponse.json({ error: "bad_password" }, { status: 401 });
   }
   if (!isValidDeviceId(deviceId)) {
-    return NextResponse.json({ error: "Missing or invalid device id" }, { status: 400 });
+    return MsoResponse.json({ error: "Missing or invalid device id" }, { status: 400 });
   }
   const label = sanitizeDeviceLabel(body.deviceLabel, "unknown device");
 
   // Length-safe fixed-width comparison; no reusable password hash is created.
   if (!constantTimeEq(password, provided)) {
     audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "bad password" });
-    return NextResponse.json({ error: "bad_password" }, { status: 401 });
+    return MsoResponse.json({ error: "bad_password" }, { status: 401 });
   }
 
   const browserClient = isBrowserDeviceClient(req);
@@ -137,7 +136,7 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     const secretHash = enrollSecret ? hashDeviceSecret(enrollSecret) : undefined;
     const bound = await recordPending(deviceId, label, ip, secretHash);
     audit({ action: "auth.pending", actor: deviceId, ip, ok: false, detail: label });
-    const pendingRes = NextResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
+    const pendingRes = MsoResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
     if (bound === true && browserClient && enrollSecret) {
       pendingRes.cookies.set(deviceSecretCookieName(req), enrollSecret, deviceSecretCookieAttrs(req));
     }
@@ -149,7 +148,7 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     const matched = presentedSecrets.find((candidate) => verifyDeviceSecret(candidate, approved.secretHash!));
     if (!matched) {
       audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "device secret mismatch" });
-      return NextResponse.json({ error: "device_secret_mismatch" }, { status: 403 });
+      return MsoResponse.json({ error: "device_secret_mismatch" }, { status: 403 });
     }
     // Upgrade legacy non-__Host- device secret cookie on Secure origins.
     if (browserClient && isSecureRequest(req)) {
@@ -172,11 +171,11 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
       const latest = await getApprovedDevice(deviceId);
       if (!latest) {
         audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "device revoked" });
-        return NextResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
+        return MsoResponse.json({ error: "device_pending", deviceId, label }, { status: 403 });
       }
       if (latest.secretHash && !presentedSecrets.some((c) => verifyDeviceSecret(c, latest.secretHash!))) {
         audit({ action: "auth.denied", actor: deviceId, ip, ok: false, detail: "device secret mismatch" });
-        return NextResponse.json({ error: "device_secret_mismatch" }, { status: 403 });
+        return MsoResponse.json({ error: "device_secret_mismatch" }, { status: 403 });
       }
     }
   }
@@ -197,7 +196,7 @@ export async function handlePostLogin(req: NextRequest): Promise<Response> {
     cookie_scope: policy.scope,
     cookie_epoch: policy.epoch,
   };
-  const res = NextResponse.json({ success: true });
+  const res = MsoResponse.json({ success: true });
   // Attributes and cookie name (`__Host-session` over Secure/HTTPS, `session` on
   // plain HTTP loopback) come from one helper shared with logout.
   res.cookies.set(sessionCookieName(req), signSession(payload, sessionSecret), sessionCookieAttrs(req, hours * 3600));

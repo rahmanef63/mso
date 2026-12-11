@@ -489,8 +489,8 @@ More detail: [SECURITY.md](../SECURITY.md), [docs/FAQ.md](./FAQ.md) and [docs/IN
 
 ## Development
 
-The reference runtime is **Node 22** (`.nvmrc`); use **Bun** for dependency installation and
-`bun.lock` for reproducibility. Run local development only on a trusted machine.
+The HTTP server is **Bun**. `.nvmrc` pins the Node tool runtime used by the typecheck
+and test shebangs. `bun.lock` is the lockfile. Run local development only on a trusted machine.
 
 ```bash
 bun install --frozen-lockfile

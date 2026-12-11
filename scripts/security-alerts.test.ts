@@ -78,7 +78,6 @@ describe("GitHub open-alert evidence", () => {
   });
 });
 
-
 describe("reviewed OSV exceptions do not double-count a Scorecard advisory", () => {
   // The stub pins Date.now to the epoch, so these dates bracket that clock
   // deterministically instead of depending on when the suite runs.
@@ -117,7 +116,6 @@ describe("reviewed OSV exceptions do not double-count a Scorecard advisory", () 
   });
 });
 
-
 describe("bounded exact-commit CodeQL readiness", () => {
   const args = ["--wait-seconds", "30", "--commit", "a".repeat(40)];
   it("waits for the pushed commit rather than failing on a previous clean analysis", () => {
@@ -149,7 +147,6 @@ describe("bounded exact-commit CodeQL readiness", () => {
     expect(run({ args: ["--wait-seconds", value] }).status).not.toBe(0);
   });
 });
-
 
 it("keeps hosted inventories strict, bounded and pinned to the checkout SHA", () => {
   for (const file of ["security-alerts.yml", "codeql.yml"]) {

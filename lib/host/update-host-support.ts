@@ -40,7 +40,7 @@ export const updateLogPath = (): string => {
 };
 
 export async function readUpdateLog(): Promise<string> {
-  const raw = await fs.readFile(/* turbopackIgnore: true */ updateLogPath(), "utf8").catch(() => "");
+  const raw = await fs.readFile(updateLogPath(), "utf8").catch(() => "");
   // The panel polls this every 3s while a build runs, and the log is the biggest
   // thing in the response.
   return raw.length > 12_000 ? raw.slice(-12_000) : raw;

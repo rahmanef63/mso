@@ -25,8 +25,8 @@ export function sha256Integrity(bytes: Buffer): string {
 }
 
 export function assertContained(baseDir: string, targetPath: string): string {
-  const baseReal = realpathSync(/* turbopackIgnore: true */ baseDir);
-  const targetReal = realpathSync(/* turbopackIgnore: true */ targetPath);
+  const baseReal = realpathSync(baseDir);
+  const targetReal = realpathSync(targetPath);
   const rel = path.relative(baseReal, targetReal);
   if (rel.startsWith("..") || path.isAbsolute(rel)) {
     throw new ModularFeatureError("asset_path_outside_package", 403);
@@ -42,7 +42,7 @@ export function readRegularFileNoFollow(filePath: string, maxBytes: number): Buf
   const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
   let fd: number;
   try {
-    fd = openSync(/* turbopackIgnore: true */ filePath, flags);
+    fd = openSync(filePath, flags);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === "ENOENT" || code === "ENOTDIR") throw new ModularFeatureError("asset_not_found", 404);
@@ -71,12 +71,12 @@ export function readRegularFileNoFollow(filePath: string, maxBytes: number): Buf
 export function hashPackageDistFiles(distDir: string): Record<string, string> {
   const entries: Array<[string, string]> = [];
   const walk = (dir: string, prefix: string) => {
-    for (const item of readdirSync(/* turbopackIgnore: true */ dir, { withFileTypes: true })) {
+    for (const item of readdirSync(dir, { withFileTypes: true })) {
       if (item.isSymbolicLink()) {
         throw new ModularFeatureError("asset_path_outside_package", 403);
       }
       const rel = prefix ? `${prefix}/${item.name}` : item.name;
-      const full = path.join(/* turbopackIgnore: true */ dir, item.name);
+      const full = path.join(dir, item.name);
       if (item.isDirectory()) {
         assertContained(distDir, full);
         walk(full, rel);

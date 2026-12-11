@@ -17,7 +17,6 @@ export function redactText(value: string, max = Number.POSITIVE_INFINITY): strin
     .slice(0, max);
 }
 
-
 export function redactUnknown(value: unknown, depth = 0): unknown {
   if (depth > 12) return "[depth-limit]";
   if (typeof value === "string") return redactText(value);

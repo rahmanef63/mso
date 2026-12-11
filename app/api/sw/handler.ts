@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 
 const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || "dev";
 
@@ -68,8 +68,8 @@ self.addEventListener("fetch", (e) => {
 });
 `;
 
-export function handleGetSw(): NextResponse {
-  return new NextResponse(SW, {
+export function handleGetSw(): MsoResponse {
+  return new MsoResponse(SW, {
     headers: {
       "Content-Type": "application/javascript; charset=utf-8",
       "Cache-Control": "no-cache, no-store, must-revalidate",

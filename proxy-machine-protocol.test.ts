@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const TEMPLATE = "{id}.mso.example.com";
 
@@ -13,13 +13,13 @@ function req(
   host: string,
   path: string,
   init: { method?: string; headers?: HeadersInit; body?: string } = {},
-): NextRequest {
+): MsoRequest {
   const headers = new Headers(init.headers);
   headers.set("host", host);
-  return new NextRequest(`https://${host}${path}`, { ...init, headers });
+  return new MsoRequest(`https://${host}${path}`, { ...init, headers });
 }
 
-const rewriteOf = (res: Response) => res.headers.get("x-middleware-rewrite");
+const rewriteOf = (res: Response) => res.headers.get("x-mso-rewrite");
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -71,7 +71,7 @@ describe("single-origin mode (template unset) is unchanged", () => {
     const csp = res.headers.get("content-security-policy")!;
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
-    expect(res.headers.get("x-middleware-request-x-nonce")).toBeTruthy();
+    expect(res.headers.get("x-mso-request-x-nonce")).toBeTruthy();
   });
 
   it("waves through the paths the matcher used to exclude, with no policy", async () => {
@@ -84,7 +84,7 @@ describe("single-origin mode (template unset) is unchanged", () => {
       const res = await proxy(req("mso.example.com", path));
       expect(res.status).toBe(200);
       expect(res.headers.get("content-security-policy")).toBeNull();
-      expect(res.headers.get("x-middleware-request-x-nonce")).toBeNull();
+      expect(res.headers.get("x-mso-request-x-nonce")).toBeNull();
     }
   });
 
@@ -114,7 +114,7 @@ describe("single-origin mode (template unset) is unchanged", () => {
       const res = await proxy(req("mso.example.com", path));
       expect(res.status).toBe(200);
       expect(res.headers.get("content-security-policy")).toBeNull();
-      expect(res.headers.get("x-middleware-request-x-nonce")).toBeNull();
+      expect(res.headers.get("x-mso-request-x-nonce")).toBeNull();
     }
   });
 
@@ -156,7 +156,7 @@ describe("single-origin mode (template unset) is unchanged", () => {
       }),
     );
     expect(res.status).toBe(404);
-    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("x-mso-rewrite")).toBeNull();
   });
 
   it("allows cross-origin workflow webhook triggers while keeping workflow management CSRF-protected", async () => {

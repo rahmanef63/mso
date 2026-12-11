@@ -122,7 +122,7 @@ function allowRateLimitAudit(action: AuditAction): boolean {
 async function readBoundedTail(file: string): Promise<string> {
   let handle;
   try {
-    handle = await fs.open(/* turbopackIgnore: true */ file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
     const stat = await handle.stat();
     if (!stat.isFile()) return "";
     const size = Math.min(stat.size, AUDIT_READ_TAIL_BYTES);
@@ -163,7 +163,7 @@ async function writeLine(line: string): Promise<void> {
   try {
     await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
     handle = await fs.open(
-      /* turbopackIgnore: true */ file,
+      file,
       constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW,
       0o600,
     );
@@ -175,7 +175,7 @@ async function writeLine(line: string): Promise<void> {
       let rotatedHandle: Awaited<ReturnType<typeof fs.open>> | undefined;
       try {
         rotatedHandle = await fs.open(
-          /* turbopackIgnore: true */ rotated,
+          rotated,
           constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
           0o600,
         );

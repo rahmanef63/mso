@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   completeGoogleAuthorization: vi.fn(),
@@ -20,7 +20,7 @@ const VALID_STATE = "a".repeat(43);
 function makeReq(
   search: string,
   options: { host?: string; cookies?: string } = {},
-): NextRequest {
+): MsoRequest {
   const url = `${DEFAULT_ORIGIN}/api/integrations/google/callback${search}`;
   const headers: Record<string, string> = {
     host: options.host ?? DEFAULT_HOST,
@@ -28,7 +28,7 @@ function makeReq(
   if (options.cookies) {
     headers.cookie = options.cookies;
   }
-  return new NextRequest(url, { headers });
+  return new MsoRequest(url, { headers });
 }
 
 beforeEach(() => {

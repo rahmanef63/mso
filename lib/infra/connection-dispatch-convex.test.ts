@@ -3,7 +3,6 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-
 /**
  * Issue #152, acceptance criterion 5: on the self-hosted kind NO operation may
  * silently 404. Every Convex operation must either run or be refused by NAME with

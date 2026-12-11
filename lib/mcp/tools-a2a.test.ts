@@ -68,7 +68,6 @@ describe("MCP A2A tools", () => {
   });
 });
 
-
 describe("A2A discovery network authority", () => {
   it("forwards caller authority into shared discovery for public and loopback targets", async () => {
     mocks.discover.mockResolvedValue(peer);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { runInNewContext } from "node:vm";
 import { createShellAppCredential, verifyShellAppCredential, sessionApps, shellAppSession, SHELL_APP_COOKIE, shellAppUpstreamHeaders } from "./session";
 import { gateShellApp } from "./session-gate";
@@ -17,7 +17,7 @@ const app: SurfaceApp = { id: "private-vault", title: "Vault", description: "", 
   renderer: "iframe", presentation: "inline", environment: "production", placements: ["shell"], sessionUpstream: "http://127.0.0.1:9131" };
 const parent = () => ({ issued_at: now - 1000, expires_at: now + 86_400_000, device_id: "owner-device", cookie_scope: "host", cookie_epoch: "epoch-0000000000000000" });
 const token = (kind: "ticket" | "cookie" = "cookie") => createShellAppCredential(app, parent(), secret, kind);
-const request = (path = "/", cookie = token(), extra: Record<string, string> = {}, method = "GET") => new NextRequest(app.origin + path, {
+const request = (path = "/", cookie = token(), extra: Record<string, string> = {}, method = "GET") => new MsoRequest(app.origin + path, {
   method, headers: { host: new URL(app.origin).host, cookie: `${SHELL_APP_COOKIE}=${cookie}`, ...extra },
 });
 beforeEach(() => {

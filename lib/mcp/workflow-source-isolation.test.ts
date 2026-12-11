@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-
 const root = await fs.mkdtemp(path.join(os.tmpdir(), "mso-source-isolation-"));
 const project = path.join(root, "project");
 const worktrees = path.join(root, "worktrees");

@@ -33,7 +33,7 @@ export async function loadWorkflowStore(): Promise<WorkflowStoreState> {
   const current = loadInFlight.get(file); if (current) return current;
   const pending = (async () => {
     let raw: string;
-    try { raw = await fs.readFile(/* turbopackIgnore: true */ file, "utf8"); }
+    try { raw = await fs.readFile(file, "utf8"); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       cache = EMPTY(); cachePath = file; baseSnapshot = ""; return cache;
@@ -42,7 +42,7 @@ export async function loadWorkflowStore(): Promise<WorkflowStoreState> {
     baseSnapshot = parsed.snapshotId ?? legacySnapshot(raw); needsMigration = parsed.version !== 3;
     cache = { version: 3, active: normalizeActive(parsed.active), recipes: normalizeRecipes(parsed.recipes) };
     try {
-      const overlay = JSON.parse(await fs.readFile(/* turbopackIgnore: true */ file + ".active.json", "utf8"));
+      const overlay = JSON.parse(await fs.readFile(file + ".active.json", "utf8"));
       if (overlay.version === 1 && overlay.baseSnapshot === baseSnapshot) cache.active = normalizeActive(overlay.active);
     } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
     cachePath = file; return cache;

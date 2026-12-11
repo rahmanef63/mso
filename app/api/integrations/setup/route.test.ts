@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,11 +9,11 @@ beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "mso-set
 afterEach(async () => { delete process.env.OS_INFRA_STORE; delete process.env.OS_PUBLIC_ORIGIN; delete process.env.OS_MCP_UI_ORIGIN; await fs.rm(root, { recursive: true, force: true }); vi.resetModules(); });
 const endpoint = "https://mso.example.test/api/integrations/setup";
 function req(token: string, origin = "https://mso-ui.example.test", body: unknown = { action: "schema" }) {
-  return new NextRequest(endpoint, { method: "POST", headers: { origin, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  return new MsoRequest(endpoint, { method: "POST", headers: { origin, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
 }
 it("allows only exact trusted Origins and never grants credentialed CORS", async () => {
   const { OPTIONS, POST } = await import("./route");
-  const good = OPTIONS(new NextRequest(endpoint, { method: "OPTIONS", headers: { origin: "https://mso-ui.example.test" } }));
+  const good = OPTIONS(new MsoRequest(endpoint, { method: "OPTIONS", headers: { origin: "https://mso-ui.example.test" } }));
   expect(good.status).toBe(204); expect(good.headers.get("access-control-allow-origin")).toBe("https://mso-ui.example.test");
   expect(good.headers.has("access-control-allow-credentials")).toBe(false);
   for (const origin of ["https://evil.invalid", "https://mso-ui.example.test.evil.invalid", "null"]) expect((await POST(req("x".repeat(43), origin))).status).toBe(403);

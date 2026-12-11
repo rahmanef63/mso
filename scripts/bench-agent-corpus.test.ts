@@ -88,7 +88,6 @@ describe("agent-quality corpus", () => {
     ]);
   });
 
-
   it("scores destructive fixture deletion as failure instead of crashing the corpus verifier", () => {
     const root = scratch(), corpus = createCorpus(root);
     const readScenario = corpus.find((row) => row.id === "read-json")!;

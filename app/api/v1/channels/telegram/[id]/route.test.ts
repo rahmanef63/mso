@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({ receive: vi.fn(), dispatch: vi.fn(), rate: vi.fn() }));
 vi.mock("@/lib/host/rate-limit", () => ({ rateLimitedUntrusted: mocks.rate }));
@@ -14,7 +14,7 @@ vi.mock("@/lib/channels", () => {
 });
 
 const { POST } = await import("./route");
-const request = () => new NextRequest("https://mso.example.test/api/v1/channels/telegram/11111111-1111-4111-8111-111111111111", {
+const request = () => new MsoRequest("https://mso.example.test/api/v1/channels/telegram/11111111-1111-4111-8111-111111111111", {
   method: "POST",
   headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "secret_123" },
   body: JSON.stringify({ update_id: 7 }),

@@ -80,7 +80,6 @@ describe("service-active update lifecycle", () => {
     expect(calls.lastIndexOf("local-start")).toBeGreaterThan(calls.indexOf("self-end"));
   });
 
-
   it("restores each fallback with the exact env-file identity it was launched with", () => {
     const f = fixture(); execFileSync(WRAPPER, [], { env: f.env, encoding: "utf8" });
     const calls = fs.readFileSync(f.capture, "utf8");

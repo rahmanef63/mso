@@ -86,5 +86,4 @@ afterEach(() => {
   pids.clear(); for (const dir of roots.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-
 export { VERSION, alive, asyncStart, fixture, GATEWAY, identity, pids, readRegularSnapshot, ROOT, run, waitUntil, writeState };

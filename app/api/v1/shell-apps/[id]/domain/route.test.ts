@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppDomainRecord } from "@/lib/surfaces/app-domain-provision";
 
@@ -15,7 +15,7 @@ import { GET, POST } from "./route";
 
 const owner = { session: { device_id: "dev-owner" }, role: "owner" };
 const params = (id = "private-editor") => ({ params: Promise.resolve({ id }) });
-const request = (body?: unknown, id = "private-editor") => new NextRequest(`https://cockpit.example.test/api/v1/shell-apps/${id}/domain`,
+const request = (body?: unknown, id = "private-editor") => new MsoRequest(`https://cockpit.example.test/api/v1/shell-apps/${id}/domain`,
   body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const body = { provider: "cloudflare", hostname: "editor.example.net", target: { kind: "ipv4", value: "203.0.113.10" } };
 const ready: AppDomainRecord = { appId: "private-editor", hostname: "editor.example.net", phase: "ready", provider: "cloudflare",
@@ -90,7 +90,7 @@ describe("shell-app domain authority", () => {
   });
 
   it("rejects a non-JSON body without reaching the library", async () => {
-    const response = await POST(new NextRequest("https://cockpit.example.test/api/v1/shell-apps/private-editor/domain",
+    const response = await POST(new MsoRequest("https://cockpit.example.test/api/v1/shell-apps/private-editor/domain",
       { method: "POST", body: "hostname=evil" }), params());
     expect(response.status).toBe(415);
     expect(mocks.ensure).not.toHaveBeenCalled();

@@ -260,9 +260,8 @@ ensure_node() {
   node_ok || die "Node still outside the supported range after install."
 }
 
-# bun installs dependencies; it does NOT run the app. `next start` stays on node
-# (see the unit's ExecStart below) because node-pty's binding is built against
-# node's ABI and the whole /api/v1 surface imports it.
+# Bun runs the server (see the unit ExecStart). Node stays installed because
+# node-pty's binding is built against Node's ABI and the typecheck tools use it.
 ensure_bun() {
   if command -v bun >/dev/null 2>&1; then
     bun -v | awk -F. '{exit !(($1+0)>1 || (($1+0)==1 && (($2+0)>2 || (($2+0)==2 && ($3+0)>=15))))}' \

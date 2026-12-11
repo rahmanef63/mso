@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { MIN_SECRET_LEN } from "@/lib/auth/session";
 import { hashDeviceSecret, HOST_DEVICE_SECRET_COOKIE, DEVICE_SECRET_COOKIE } from "@/lib/auth/device-secret";
 
@@ -36,8 +36,8 @@ async function loadModules() {
 function loginReq(
   body: Record<string, unknown>,
   opts?: { url?: string; headers?: Record<string, string> },
-): NextRequest {
-  return new NextRequest(opts?.url ?? "https://mso.example.com/api/auth/login", {
+): MsoRequest {
+  return new MsoRequest(opts?.url ?? "https://mso.example.com/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json", ...(opts?.headers ?? {}) },
     body: JSON.stringify(body),

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { readConfig, DEFAULT_PROVIDER } from "@/lib/config/store";
 import { defaultModelFor } from "@/lib/models/defaults";
@@ -24,21 +24,21 @@ const RECENT_MEMORY_LIMIT = 6;
 function routeError(error: unknown) {
   const message = error instanceof Error ? error.message : "Alfa cockpit failed";
   const status = /not found/i.test(message) ? 404 : /ambiguous/i.test(message) ? 409 : 500;
-  return NextResponse.json({ error: message.slice(0, 240) }, { status });
+  return MsoResponse.json({ error: message.slice(0, 240) }, { status });
 }
 
-export async function handleGetAlfaCockpit(req: NextRequest) {
+export async function handleGetAlfaCockpit(req: MsoRequest) {
   const context = await getSessionContext();
-  if (context?.role !== "owner") return NextResponse.json({ error: "owner_role_required" }, { status: 403 });
+  if (context?.role !== "owner") return MsoResponse.json({ error: "owner_role_required" }, { status: 403 });
 
   const principal = `cli:${context.session.device_id}`;
-  const projectHint = String(req.nextUrl.searchParams.get("project") || "").trim();
-  const projectQuery = String(req.nextUrl.searchParams.get("q") || "").trim().slice(0, 120);
+  const projectHint = String(req.msoUrl.searchParams.get("project") || "").trim();
+  const projectQuery = String(req.msoUrl.searchParams.get("q") || "").trim().slice(0, 120);
 
   try {
-    if (projectQuery || req.nextUrl.searchParams.get("view") === "projects") {
+    if (projectQuery || req.msoUrl.searchParams.get("view") === "projects") {
       const projectList = await listProjects({ ...(projectQuery ? { query: projectQuery } : {}), limit: 30 });
-      return NextResponse.json({
+      return MsoResponse.json({
         projects: {
           total: projectList.total, hasMore: projectList.hasMore, scan: projectList.scan,
           rows: projectList.projects.map((project) => ({
@@ -91,7 +91,7 @@ export async function handleGetAlfaCockpit(req: NextRequest) {
       };
     }
 
-    return NextResponse.json({
+    return MsoResponse.json({
       model: { provider, model: cfg.model || defaultModelFor(provider), tokenSaver: cfg.tokenSaver ?? "off" },
       projects: {
         total: projectList.total,

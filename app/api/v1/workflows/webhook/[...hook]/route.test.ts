@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 const mocks=vi.hoisted(()=>({
   source:vi.fn(), secret:vi.fn(), untrusted:vi.fn(()=>false), privileged:vi.fn(()=>false),
   authority:vi.fn(), session:vi.fn(), start:vi.fn(), status:vi.fn(),
@@ -18,7 +18,7 @@ const {POST}=await import("./route");
 const webhookSecret="w".repeat(16);
 const graph={id:"graph1",name:"Fixture"} as never;
 const base={principal:"web:aaaaaaaaaaaaaaaa",owner:"owner",graph,node:{id:"hook1",type:"webhook",disabled:false,config:{methods:["POST"],authVariable:"WEBHOOK_TOKEN"}}};
-const request=(token?:string,body="{}")=>new NextRequest("https://mso.example/api/v1/workflows/webhook/graph1/hook1",{method:"POST",headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body});
+const request=(token?:string,body="{}")=>new MsoRequest("https://mso.example/api/v1/workflows/webhook/graph1/hook1",{method:"POST",headers:{"content-type":"application/json",...(token?{authorization:"Bearer "+token}:{})},body});
 const ctx={params:Promise.resolve({hook:["graph1","hook1"]})};
 beforeEach(()=>{vi.clearAllMocks();mocks.untrusted.mockReturnValue(false);mocks.privileged.mockReturnValue(false);mocks.source.mockResolvedValue(base);mocks.secret.mockResolvedValue(webhookSecret);mocks.authority.mockResolvedValue({principal:base.principal,actor:base.principal,scope:"exec"});mocks.session.mockResolvedValue({id:"20261007_120000_aaaaaaaa"});mocks.start.mockResolvedValue({id:"run1",state:"running"});});
 describe("workflow webhook security boundary",()=>{

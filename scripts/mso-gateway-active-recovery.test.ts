@@ -4,7 +4,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GATEWAY, ROOT, VERSION, fixture } from "./mso-gateway-test-fixture";
 
-
 describe("mso active tunnel runtime recovery", () => {
   it("restarts a dead local runtime while preserving the already-live tunnel", () => {
     const f = fixture(), root = path.join(f.dir, "recovery-root"), port = 43000 + Math.floor(Math.random() * 10000);
@@ -12,8 +11,8 @@ describe("mso active tunnel runtime recovery", () => {
     fs.cpSync(path.join(ROOT, "scripts/lib"), path.join(root, "scripts/lib"), { recursive: true });
     fs.copyFileSync(GATEWAY, path.join(root, "scripts/mso-gateway")); fs.chmodSync(path.join(root, "scripts/mso-gateway"), 0o755);
     fs.copyFileSync(path.join(ROOT, "package.json"), path.join(root, "package.json"));
-    fs.mkdirSync(path.join(root, ".next"), { recursive: true }); fs.writeFileSync(path.join(root, ".next/BUILD_ID"), "fixture\n");
-    fs.mkdirSync(path.join(root, "node_modules/next/dist/bin"), { recursive: true });
+    fs.mkdirSync(path.join(root, "frontend/svelte/build"), { recursive: true });
+    fs.writeFileSync(path.join(root, "frontend/svelte/build/index.html"), "<!doctype html><title>mso</title>\n");
     fs.writeFileSync(path.join(root, "scripts/server.mjs"), `
 import http from 'node:http'; const args=process.argv.slice(2); const port=Number(args[args.indexOf('--port')+1]);
 http.createServer((req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({status:'ok',buildId:'recovered-build',runtimeInstanceId:process.env.MSO_RUNTIME_INSTANCE_ID,version:${JSON.stringify(VERSION)}}));}).listen(port,'127.0.0.1');

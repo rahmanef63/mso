@@ -4,9 +4,10 @@ INSTALL_PHASE=service
 # ---- systemd unit ----
 if [ "$DO_SERVICE" -eq 1 ] && systemd_ready; then
   SERVICE_ATTEMPTED=1
-  # Start via npm (always on PATH, ships with node) to match the proven prod unit;
-  # PORT/HOSTNAME are set as env too so `next start` binds correctly regardless.
-  NPM_BIN="$(command -v npm)"
+  # Bun is the server. PORT and HOSTNAME are also set as env so the process
+  # binds the same way when the unit arguments are absent.
+  BUN_BIN="$(command -v bun)"
+  [ -n "$BUN_BIN" ] || die "bun is required to start mso.service"
   RUNTIME_INSTANCE_ID="$(rand_hex 16)"
   info "installing $SERVICE (needs sudo)…"
   sudo_do tee "/etc/systemd/system/$SERVICE" >/dev/null <<EOF
@@ -45,7 +46,7 @@ Environment=XDG_RUNTIME_DIR=/run/user/$(id -u)
 # themselves into ~/.local/bin, so without this \`which hermes\` fails inside the
 # service on a host where it plainly works in a terminal.
 Environment=PATH=$HOME/.local/bin:$HOME/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-ExecStart=$NPM_BIN run start -- --hostname $BIND --port $PORT
+ExecStart=$BUN_BIN scripts/server.mjs --hostname $BIND --port $PORT
 Restart=always
 RestartSec=5
 KillSignal=SIGTERM

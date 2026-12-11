@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-
 import { createT3PairingClientUrl, validateT3PairUrl } from "./t3-pairing";
 
 const ORIGIN = "https://t3.mso.example.com";

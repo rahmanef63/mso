@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { Readable } from "stream";
 import { verifyAuth } from "@/lib/agent/server";
 import { getSessionActor } from "@/lib/auth/require-session";
@@ -12,12 +12,12 @@ const FS_ZIP_WINDOW_MS = 60_000;
 
 export async function handleGetFsZip(req: Request): Promise<Response> {
   if (!(await verifyAuth(req)))
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const actor = await getSessionActor();
   if (rateLimited(`fs.zip:${actor ?? "anon"}`, FS_ZIP_MAX, FS_ZIP_WINDOW_MS)) {
     audit({ action: "fs.zip", actor, ok: false, detail: "rate-limited" });
-    return NextResponse.json({ error: "Too many download requests, slow down" }, { status: 429 });
+    return MsoResponse.json({ error: "Too many download requests, slow down" }, { status: 429 });
   }
 
   const url = new URL(req.url);
@@ -26,7 +26,7 @@ export async function handleGetFsZip(req: Request): Promise<Response> {
   const exclude = url.searchParams.getAll("x");
   const filename = (url.searchParams.get("name") || "archive.zip").replace(/[^\w.\-]+/g, "_");
   if (!base || !names.length)
-    return NextResponse.json({ error: "base + n required" }, { status: 400 });
+    return MsoResponse.json({ error: "base + n required" }, { status: 400 });
 
   try {
     const stream = await zipStream(base, names, exclude);

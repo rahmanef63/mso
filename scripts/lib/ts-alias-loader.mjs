@@ -1,18 +1,11 @@
-// Node.js module resolution hook so `node scripts/server.mjs` resolves `@/*`,
-// `next/server` and `next/headers` directly to TypeScript modules
-// in `lib/` without needing Next.js or a separate backend compilation step.
+// Node module hook so a Node process can still resolve `@/*` and `.ts` imports.
+// The production server is Bun, which reads tsconfig paths without this hook.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-
-const SHIMS = new Map([
-  ["next/server", path.join(ROOT, "lib/http/next-server-shim.ts")],
-  ["next/headers", path.join(ROOT, "lib/http/next-headers-shim.ts")],
-  ["next/dist/shared/lib/router/utils/relativize-url", path.join(ROOT, "lib/http/next-server-shim.ts")],
-]);
 
 const EXTS = ["", ".ts", ".mts", ".js", ".mjs", "/index.ts", "/index.js"];
 
@@ -27,9 +20,6 @@ function tryResolveFile(basePath) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
-  if (SHIMS.has(specifier)) {
-    return { url: pathToFileURL(SHIMS.get(specifier)).href, shortCircuit: true };
-  }
   if (specifier.startsWith("@/")) {
     const target = path.join(ROOT, specifier.slice(2));
     const resolved = tryResolveFile(target);

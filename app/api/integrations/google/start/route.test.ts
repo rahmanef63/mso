@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   getSessionContext: vi.fn(),
@@ -25,8 +25,8 @@ const DEFAULT_HOST = "mso.example.com";
 function makeReq(
   body: unknown,
   options: { origin?: string; host?: string } = {},
-): NextRequest {
-  return new NextRequest(`${DEFAULT_ORIGIN}/api/integrations/google/start`, {
+): MsoRequest {
+  return new MsoRequest(`${DEFAULT_ORIGIN}/api/integrations/google/start`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

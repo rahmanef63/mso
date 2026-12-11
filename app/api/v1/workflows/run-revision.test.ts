@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 type LimitsApi = typeof import("@/lib/host/limits-api");
 type SessionStore = typeof import("@/lib/agent/session-store");
@@ -21,7 +21,7 @@ vi.mock("@/lib/mcp/tools", () => ({ TOOLS_BY_NAME: new Map() }));
 const { POST } = await import("./route");
 const revision = "a".repeat(64);
 const graph = { id: "graph-1", name: "First project check", revision };
-const request = (extra: Record<string, unknown> = {}) => new NextRequest("http://localhost/api/v1/workflows", {
+const request = (extra: Record<string, unknown> = {}) => new MsoRequest("http://localhost/api/v1/workflows", {
   method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ action: "run", graph_id: graph.id, input: {}, idempotency_key: "same-request", ...extra }),
 });

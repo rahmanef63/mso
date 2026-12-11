@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-
 const root = mkdtempSync(path.join(os.tmpdir(), "mso-mcp-local-two-way-"));
 process.env.OS_AGENT_SESSIONS_DIR = path.join(root, "sessions");
 process.env.OS_LOCAL_AGENT_PRESENCE_STORE = path.join(root, "presence.json");

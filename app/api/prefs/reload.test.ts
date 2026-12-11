@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 // v1 kept the owner's update automation settings (auto + channel) server-side, so
 // they survived a Settings reload and were not clobbered by an unrelated
@@ -39,8 +39,8 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function post(body: unknown): NextRequest {
-  return new NextRequest("https://mso.example/api/prefs", {
+function post(body: unknown): MsoRequest {
+  return new MsoRequest("https://mso.example/api/prefs", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

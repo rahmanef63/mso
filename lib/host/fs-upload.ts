@@ -95,7 +95,7 @@ export async function streamFileInto(
   let bytes = 0, tooLarge = false, failed = false;
   try {
     tmp = privateTempPath(await parent.child(path.basename(full)));
-    try { handle = await fs.open(/* turbopackIgnore: true */ tmp, "wx", 0o600); } catch { failed = true; }
+    try { handle = await fs.open(tmp, "wx", 0o600); } catch { failed = true; }
     for await (const chunk of body) {
       if (tooLarge || failed) continue;
       bytes += chunk.byteLength;

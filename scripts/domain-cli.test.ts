@@ -7,7 +7,7 @@ let directory: string;
 beforeEach(async () => { directory = await fs.mkdtemp(path.join(os.tmpdir(), "mso-domain-cli-")); });
 afterEach(async () => { await fs.rm(directory, { recursive: true, force: true }); });
 function run(...args: string[]) {
-  return spawnSync("bun", ["--no-env-file", "--conditions=react-server", "scripts/mso-domain.ts", ...args], {
+  return spawnSync("bun", ["--no-env-file", "scripts/mso-domain.ts", ...args], {
     encoding: "utf8", timeout: 10_000,
     env: { ...process.env, OS_MANAGED_DOMAINS_STORE: path.join(directory, "domains.json") },
   });

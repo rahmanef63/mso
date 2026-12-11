@@ -1,14 +1,11 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handleGetWorkflow } from "./route-read";
 import { handlePostWorkflow } from "./route-mutation";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function GET(req: NextRequest) {
+export async function GET(req: MsoRequest) {
   return handleGetWorkflow(req);
 }
 
-export async function POST(req: NextRequest) {
+export async function POST(req: MsoRequest) {
   return handlePostWorkflow(req);
 }

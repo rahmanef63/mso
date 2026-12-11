@@ -1,7 +1,5 @@
 import { handleGetProtectedResource, handleOptionsProtectedResource } from "./handler";
 
-export const runtime = "nodejs";
-
 export async function OPTIONS() {
   return handleOptionsProtectedResource();
 }

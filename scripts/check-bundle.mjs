@@ -11,11 +11,11 @@ import { readBundleReport, bundleViolations } from './lib/bundle-report.mjs';
 // `verify-build.sh` builds an archive of HEAD out of tree and sets
 // MSO_BUNDLE_BUILD_IS_CURRENT=1, because there the build really does describe the source.
 function buildStamp() {
-  for (const stamp of ['frontend/svelte/build/build-meta.json', '.next/BUILD_ID']) {
+  for (const stamp of ['frontend/svelte/build/build-meta.json']) {
     try {
       return fs.statSync(stamp).mtimeMs;
     } catch {
-      // Try the next build marker; a checkout with neither has no build to second-guess.
+      // A checkout with no Svelte build stamp has no build to second-guess.
     }
   }
   return null;

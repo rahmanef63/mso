@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { describe, expect, it } from "vitest";
 import { GET, mocks, POST, post } from "./route-fixture";
 
@@ -7,11 +7,11 @@ describe("A2A CLI API", () => {
     mocks.list.mockResolvedValue([{ alias: "peer" }]);
     mocks.discover.mockResolvedValue({ card: { name: "Peer" } });
     expect(
-      await (await GET(new NextRequest("http://localhost/api/v1/a2a"))).json(),
+      await (await GET(new MsoRequest("http://localhost/api/v1/a2a"))).json(),
     ).toEqual({ agents: [{ alias: "peer" }] });
     const found = await (
       await GET(
-        new NextRequest(
+        new MsoRequest(
           "http://localhost/api/v1/a2a?action=discover&url=https%3A%2F%2Fpeer.example",
         ),
       )
@@ -44,7 +44,7 @@ describe("A2A CLI API", () => {
     ).toBe(200);
     expect(mocks.send.mock.calls[0][1]).toBe("hello");
     const task = await GET(
-      new NextRequest(
+      new MsoRequest(
         "http://localhost/api/v1/a2a?action=task&target=peer&taskId=t1",
       ),
     );

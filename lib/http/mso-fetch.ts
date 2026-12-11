@@ -1,6 +1,5 @@
-// Web-standard replacement for "next/server" (NextRequest, NextResponse, NextURL)
-// so MSO API/MCP/OAuth/A2A route handlers and middleware (proxy.ts) run natively on
-// Bun/Node Web Fetch Request/Response without the Next.js framework dependency.
+// Web Fetch request and response types for MSO route handlers and proxy.ts.
+// Bun runs these modules directly. There is no Next.js package.
 
 export type CookieOption = {
   path?: string;
@@ -16,18 +15,12 @@ export type RequestCookie = { name: string; value: string };
 
 const LOOPBACK_NORM = new Set(["127.0.0.1", "[::1]", "::1", "0.0.0.0"]);
 
-export class NextURL extends URL {
-  basePath = "";
+export class MsoURL extends URL {
   constructor(input: string | URL, base?: string | URL) {
     super(String(input), base ? String(base) : "http://localhost");
     if (LOOPBACK_NORM.has(this.hostname.toLowerCase())) {
       this.hostname = "localhost";
     }
-  }
-  clone(): NextURL {
-    const copy = new NextURL(this.toString());
-    copy.basePath = this.basePath;
-    return copy;
   }
 }
 
@@ -107,21 +100,6 @@ export class ResponseCookies {
     this.syncHeaders();
     return this;
   }
-  get(name: string): RequestCookie | undefined {
-    const entry = this.jar.get(name);
-    return entry ? { name, value: entry.value } : undefined;
-  }
-  getAll(name?: string): RequestCookie[] {
-    if (name !== undefined) {
-      const e = this.jar.get(name);
-      return e ? [{ name, value: e.value }] : [];
-    }
-    return Array.from(this.jar.entries()).map(([k, v]) => ({ name: k, value: v.value }));
-  }
-  delete(name: string): this {
-    this.set(name, "", { path: "/", maxAge: 0 });
-    return this;
-  }
   private syncHeaders(): void {
     this.headers.delete("set-cookie");
     for (const [name, { value, options }] of this.jar.entries()) {
@@ -130,64 +108,63 @@ export class ResponseCookies {
   }
 }
 
-export class NextRequest extends Request {
-  readonly nextUrl: NextURL;
+export class MsoRequest extends Request {
+  readonly msoUrl: MsoURL;
   readonly cookies: RequestCookies;
-  readonly ip?: string;
   constructor(input: RequestInfo | URL, init?: RequestInit) {
     const urlStr = typeof input === "string" || input instanceof URL ? String(input) : input.url;
     super(input, init);
-    this.nextUrl = new NextURL(urlStr);
+    this.msoUrl = new MsoURL(urlStr);
     this.cookies = new RequestCookies(this.headers);
   }
 }
 
-type MiddlewareInit = ResponseInit & { request?: { headers?: Headers } };
+type ProxyInit = ResponseInit & { request?: { headers?: Headers } };
 
-function applyMiddlewareRequestHeaders(resHeaders: Headers, init?: MiddlewareInit): void {
+function applyProxyRequestHeaders(resHeaders: Headers, init?: ProxyInit): void {
   const reqHeaders = init?.request?.headers;
   if (!reqHeaders) return;
   const keys: string[] = [];
   reqHeaders.forEach((value, key) => {
     const lower = key.toLowerCase();
     keys.push(lower);
-    resHeaders.set(`x-middleware-request-${lower}`, value);
+    resHeaders.set(`x-mso-request-${lower}`, value);
   });
   if (keys.length > 0) {
-    resHeaders.set("x-middleware-override-headers", keys.join(","));
+    resHeaders.set("x-mso-override-headers", keys.join(","));
   }
 }
 
-export class NextResponse<_Body = unknown> extends Response {
+export class MsoResponse<_Body = unknown> extends Response {
   readonly cookies: ResponseCookies;
   constructor(body?: BodyInit | null, init?: ResponseInit) {
     super(body, init);
     this.cookies = new ResponseCookies(this.headers);
   }
-  static json<JsonBody>(data: JsonBody, init?: ResponseInit): NextResponse<JsonBody> {
+  static json<JsonBody>(data: JsonBody, init?: ResponseInit): MsoResponse<JsonBody> {
     const headers = new Headers(init?.headers);
     if (!headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
-    return new NextResponse<JsonBody>(JSON.stringify(data), { ...init, headers });
+    return new MsoResponse<JsonBody>(JSON.stringify(data), { ...init, headers });
   }
-  static redirect(url: string | NextURL | URL, init?: number | ResponseInit): NextResponse {
+  static redirect(url: string | MsoURL | URL, init?: number | ResponseInit): MsoResponse {
     const status = typeof init === "number" ? init : (init?.status ?? 307);
     const headers = new Headers(typeof init === "object" ? init?.headers : undefined);
     headers.set("location", String(url));
-    return new NextResponse(null, { ...(typeof init === "object" ? init : {}), status, headers });
+    return new MsoResponse(null, { ...(typeof init === "object" ? init : {}), status, headers });
   }
-  static rewrite(destination: string | NextURL | URL, init?: MiddlewareInit): NextResponse {
+  static rewrite(destination: string | MsoURL | URL, init?: ProxyInit): MsoResponse {
     const headers = new Headers(init?.headers);
-    headers.set("x-middleware-rewrite", String(destination));
-    applyMiddlewareRequestHeaders(headers, init);
-    return new NextResponse(null, { ...init, headers });
+    headers.set("x-mso-rewrite", String(destination));
+    applyProxyRequestHeaders(headers, init);
+    return new MsoResponse(null, { ...init, headers });
   }
-  static next(init?: MiddlewareInit): NextResponse {
+  static next(init?: ProxyInit): MsoResponse {
     const headers = new Headers(init?.headers);
-    headers.set("x-middleware-next", "1");
-    applyMiddlewareRequestHeaders(headers, init);
-    return new NextResponse(null, { ...init, headers });
+    headers.set("x-mso-next", "1");
+    applyProxyRequestHeaders(headers, init);
+    return new MsoResponse(null, { ...init, headers });
   }
 }
 

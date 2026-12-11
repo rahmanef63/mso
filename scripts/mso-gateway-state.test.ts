@@ -98,7 +98,6 @@ describe("gateway provider-neutral state model", () => {
   });
 });
 
-
 describe("managed tunnel local-runtime provenance", () => {
   it("refuses a health-shaped loopback listener with no owned or service process proof", () => {
     const f = fixture();

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import {
   cancelA2ATask,
   handoffA2A,
@@ -14,21 +14,21 @@ import { msoCapabilityRuntime } from "@/lib/mcp/capability-runtime";
 import { a2aHash, a2aLimited } from "./route-shared";
 
 export async function handleA2AMessageAction(
-  req: NextRequest,
+  req: MsoRequest,
   action: string,
   body: Record<string, unknown>,
   actor: string,
   target: string,
   ownerPrincipal: string,
-): Promise<NextResponse | null> {
+): Promise<MsoResponse | null> {
   if (action === "local-handoff") {
     if (a2aLimited(actor, action, 30))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const sessionRef =
       typeof body.sessionRef === "string" ? body.sessionRef.trim() : target;
     const objective = typeof body.objective === "string" ? body.objective : "";
     if (!sessionRef || !objective)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "session_and_objective_required" },
         { status: 400 },
       );
@@ -39,18 +39,18 @@ export async function handleA2AMessageAction(
       target: result.session.id,
       detail: "local-session.handoff",
     });
-    return NextResponse.json(result);
+    return MsoResponse.json(result);
   }
   if (action === "local-spawn") {
     if (a2aLimited(actor, action, 20))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const sourceSessionRef =
       typeof body.sourceSessionRef === "string"
         ? body.sourceSessionRef.trim()
         : "";
     const objective = typeof body.objective === "string" ? body.objective : "";
     if (!sourceSessionRef || !objective)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "source_session_and_objective_required" },
         { status: 400 },
       );
@@ -67,14 +67,14 @@ export async function handleA2AMessageAction(
       target: result.session.id,
       detail: "local-session.spawn",
     });
-    return NextResponse.json(result);
+    return MsoResponse.json(result);
   }
   if (action === "stream") {
     if (a2aLimited(actor, action, 20))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const message = typeof body.message === "string" ? body.message : "";
     if (!target || !message)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "target_and_message_required" },
         { status: 400 },
       );
@@ -106,7 +106,7 @@ export async function handleA2AMessageAction(
       },
     });
     void audit({ action: "a2a.send", actor, target, detail: "message.stream" });
-    return new NextResponse(stream, {
+    return new MsoResponse(stream, {
       headers: {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-store, no-transform",
@@ -116,10 +116,10 @@ export async function handleA2AMessageAction(
   }
   if (action === "send") {
     if (a2aLimited(actor, action, 30))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const message = typeof body.message === "string" ? body.message : "";
     if (!target || !message)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "target_and_message_required" },
         { status: 400 },
       );
@@ -134,14 +134,14 @@ export async function handleA2AMessageAction(
       },
     );
     void audit({ action: "a2a.send", actor, target, detail: "message.send" });
-    return NextResponse.json({ response });
+    return MsoResponse.json({ response });
   }
   if (action === "cancel") {
     if (a2aLimited(actor, action, 30))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const taskId = typeof body.taskId === "string" ? body.taskId : "";
     if (!target || !taskId)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "target_and_taskId_required" },
         { status: 400 },
       );
@@ -152,14 +152,14 @@ export async function handleA2AMessageAction(
       target: taskId,
       detail: `target=${target.slice(0, 120)}`,
     });
-    return NextResponse.json({ response });
+    return MsoResponse.json({ response });
   }
   if (action === "handoff") {
     if (a2aLimited(actor, action, 30))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const objective = typeof body.objective === "string" ? body.objective : "";
     if (!target || !objective)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "target_and_objective_required" },
         { status: 400 },
       );
@@ -173,7 +173,7 @@ export async function handleA2AMessageAction(
       },
     );
     void audit({ action: "a2a.send", actor, target, detail: "handoff" });
-    return NextResponse.json(result);
+    return MsoResponse.json(result);
   }
   return null;
 }

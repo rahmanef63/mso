@@ -1,7 +1,7 @@
 import { GET as embedGET } from "./embed/route";
 import { GET as standaloneGET } from "./route";
 import { describe, expect, it } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { GET } from "./manager/route";
 import { proxy } from "@/proxy";
 describe("friendly native Integrations page", () => {
@@ -26,9 +26,9 @@ describe("friendly native Integrations page", () => {
     expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
   });
   it("lets the trusted HTML endpoint own its nonce while retaining owner mutation CSRF checks", async () => {
-    const read = await proxy(new NextRequest("https://mso.example.com/integrations/manager", { headers: { host: "mso.example.com" } }));
+    const read = await proxy(new MsoRequest("https://mso.example.com/integrations/manager", { headers: { host: "mso.example.com" } }));
     expect(read.headers.get("content-security-policy")).toBeNull();
-    const write = await proxy(new NextRequest("https://mso.example.com/api/v1/infra/setup", { method: "POST", headers: { host: "mso.example.com", origin: "https://evil.invalid", "sec-fetch-site": "cross-site" }, body: "{}" }));
+    const write = await proxy(new MsoRequest("https://mso.example.com/api/v1/infra/setup", { method: "POST", headers: { host: "mso.example.com", origin: "https://evil.invalid", "sec-fetch-site": "cross-site" }, body: "{}" }));
     expect(write.status).toBe(403);
   });
 });

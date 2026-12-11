@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -11,7 +11,7 @@ it("forces a network reload after the viewer ticket exchange", async () => {
   vi.stubEnv("CAMOUFOX_NOVNC_URL", "http://127.0.0.1:6080");
   vi.stubEnv("CAMOUFOX_VIEWER_ORIGIN", "https://camoufox-mso.example.com");
   const proxy = (await import("../../proxy")).proxy;
-  const response = await proxy(new NextRequest(
+  const response = await proxy(new MsoRequest(
     "https://camoufox-mso.example.com/__viewer_bootstrap.js",
     { headers: { host: "camoufox-mso.example.com" } },
   ));

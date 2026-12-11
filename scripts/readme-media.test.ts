@@ -8,12 +8,12 @@ const readme = readFileSync(path.join(root, "README.md"), "utf8");
 const capture = readFileSync(path.join(root, "scripts/capture-cli.mjs"), "utf8");
 
 describe("README demonstration contract", () => {
-  it("embeds the main product demos and documents the Svelte cockpit, Node host, and minimum specs", () => {
+  it("embeds the main product demos and documents the Svelte cockpit, Bun host, and minimum specs", () => {
     expect(readme).toMatch(/!\[[^\]]*\]\(\.\/docs\/media\/demo\.gif\)/);
     expect(readme).toMatch(/!\[[^\]]*\]\(\.\/docs\/media\/mso-cli\.webp\)/);
     expect(readme).not.toContain("svelte-rust-perf.gif");
     expect(readme).not.toContain("hybrid-svelte-rust-bench.webp");
-    expect(readme).toContain("Svelte 5 cockpit. Node host by default. Rust shell is opt-in.");
+    expect(readme).toContain("Svelte 5 cockpit. Bun host by default. Rust shell is opt-in.");
     expect(readme).toContain("Minimum machine specs");
     expect(readme).toContain("https://manef.dev/mso/demo");
     expect(readme).toContain("https://mso.manef.dev/");

@@ -22,7 +22,6 @@ const page = (a: Record<string, unknown>, max: number, fallback: number) => ({
   offset: Math.max(Math.round(typeof a.offset === "number" ? a.offset : 0), 0),
 });
 
-
 export const DISCOVERY_TOOLS: McpTool[] = [
   {
     name: "project_capabilities",

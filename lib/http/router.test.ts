@@ -2,23 +2,23 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { NextRequest, NextResponse, parseRelativeURL } from "./next-server-shim";
+import { MsoRequest, MsoResponse, parseRelativeURL } from "./mso-fetch";
 import { compileRoutePattern, dispatchMsoRequest, injectScriptNonces } from "./router";
 
-describe("zero-Next Web HTTP shim & router", () => {
-  it("normalizes loopback hosts on NextRequest.nextUrl and parses cookies", () => {
-    const req = new NextRequest("https://127.0.0.1:4005/api/health?x=1", {
+describe("MSO fetch types and router", () => {
+  it("normalizes loopback hosts on MsoRequest.msoUrl and parses cookies", () => {
+    const req = new MsoRequest("https://127.0.0.1:4005/api/health?x=1", {
       headers: { cookie: "session=tok123; theme=dark" },
     });
-    expect(req.nextUrl.origin).toBe("https://localhost:4005");
-    expect(req.nextUrl.pathname).toBe("/api/health");
-    expect(req.nextUrl.searchParams.get("x")).toBe("1");
+    expect(req.msoUrl.origin).toBe("https://localhost:4005");
+    expect(req.msoUrl.pathname).toBe("/api/health");
+    expect(req.msoUrl.searchParams.get("x")).toBe("1");
     expect(req.cookies.get("session")?.value).toBe("tok123");
     expect(req.cookies.getAll("theme")).toEqual([{ name: "theme", value: "dark" }]);
   });
 
-  it("serializes Set-Cookie headers on NextResponse.cookies", () => {
-    const res = NextResponse.json({ ok: true });
+  it("serializes Set-Cookie headers on MsoResponse.cookies", () => {
+    const res = MsoResponse.json({ ok: true });
     res.cookies.set("session", "abc.def", {
       httpOnly: true,
       secure: true,
@@ -82,7 +82,7 @@ describe("zero-Next Web HTTP shim & router", () => {
     const source = fs
       .readFileSync(new URL("./router.ts", import.meta.url), "utf8")
       .replace(/\s+/g, " ");
-    expect(source).toContain('req.nextUrl.pathname === "/sw.js"');
+    expect(source).toContain('req.msoUrl.pathname === "/sw.js"');
   });
 
   it("compiles static, dynamic, catch-all, and optional catch-all route patterns", () => {

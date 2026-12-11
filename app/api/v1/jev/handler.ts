@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { hostCredentialStore } from "@/lib/config/store";
 import { DEFAULT_JEV_OPENROUTER_MODEL } from "@/lib/workflow/jev-openrouter";
@@ -24,14 +24,14 @@ function object(value: unknown): value is Record<string, unknown> {
 export async function handleGetJev(): Promise<Response> {
   const context = await getSessionContext();
   if (!context?.session.device_id || context.role !== "owner")
-    return NextResponse.json({ error: "owner_role_required" }, { status: 403, headers });
+    return MsoResponse.json({ error: "owner_role_required" }, { status: 403, headers });
   const [openrouterKey, windows, calibration, preservation] = await Promise.all([
     hostCredentialStore().getKey(undefined, "openrouter"),
     readJevTelemetryWindows(),
     readJevCalibration(),
     jevPreservationStatus(),
   ]);
-  return NextResponse.json(
+  return MsoResponse.json(
     {
       kind: "mso.jev-control-plane.v1",
       model: DEFAULT_JEV_OPENROUTER_MODEL,
@@ -49,16 +49,16 @@ export async function handleGetJev(): Promise<Response> {
   );
 }
 
-export async function handlePostJev(req: NextRequest): Promise<Response> {
+export async function handlePostJev(req: MsoRequest): Promise<Response> {
   const context = await getSessionContext();
   if (!context?.session.device_id || context.role !== "owner")
-    return NextResponse.json({ error: "owner_role_required" }, { status: 403, headers });
+    return MsoResponse.json({ error: "owner_role_required" }, { status: 403, headers });
   try {
     const body = await readSetupJson(req);
     const decision = String(body.decision_id ?? "");
     const state = object(body.state) ? body.state : {};
     const ctx = { correlationId: `web:${context.session.device_id}` };
-    if (decision === "model.route") return NextResponse.json(await routeModelWithJev(state, undefined, ctx), { headers });
+    if (decision === "model.route") return MsoResponse.json(await routeModelWithJev(state, undefined, ctx), { headers });
     if (decision === "context.admit") {
       const evidence = Array.isArray(body.evidence)
         ? body.evidence
@@ -73,14 +73,14 @@ export async function handlePostJev(req: NextRequest): Promise<Response> {
                 : {}),
             }))
         : [];
-      return NextResponse.json(await budgetContextWithJev(state, evidence, undefined, ctx), { headers });
+      return MsoResponse.json(await budgetContextWithJev(state, evidence, undefined, ctx), { headers });
     }
     if (decision === "memory.admit") {
       const candidate = object(body.candidate) ? body.candidate : {};
       const kind = ["episodic", "semantic", "procedural"].includes(String(candidate.kind))
         ? (candidate.kind as "episodic" | "semantic" | "procedural")
         : undefined;
-      return NextResponse.json(
+      return MsoResponse.json(
         await classifyMemoryAdmissionWithJev(
           state,
           {
@@ -94,15 +94,15 @@ export async function handlePostJev(req: NextRequest): Promise<Response> {
         { headers },
       );
     }
-    if (decision === "failure.triage") return NextResponse.json(await triageFailureWithJev(state, undefined, ctx), { headers });
-    if (decision === "recipe.promote") return NextResponse.json(await assessRecipePromotionWithJev(state, undefined, ctx), { headers });
+    if (decision === "failure.triage") return MsoResponse.json(await triageFailureWithJev(state, undefined, ctx), { headers });
+    if (decision === "recipe.promote") return MsoResponse.json(await assessRecipePromotionWithJev(state, undefined, ctx), { headers });
     if (decision === "action.verify")
-      return NextResponse.json(await verifyActionOutcomeWithJev(String(body.intent ?? "").slice(0, 1200), body.evidence, undefined, ctx), {
+      return MsoResponse.json(await verifyActionOutcomeWithJev(String(body.intent ?? "").slice(0, 1200), body.evidence, undefined, ctx), {
         headers,
       });
-    return NextResponse.json({ error: "unsupported_jev_decision" }, { status: 400, headers });
+    return MsoResponse.json({ error: "unsupported_jev_decision" }, { status: 400, headers });
   } catch (cause) {
-    return NextResponse.json(
+    return MsoResponse.json(
       { error: cause instanceof Error ? cause.message.slice(0, 240) : "jev_decision_failed" },
       { status: 400, headers },
     );

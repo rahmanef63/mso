@@ -8,5 +8,5 @@ run_domains() {
   domain_env="$(realpath -m -- "$ENVF")"
   domain_local="$(gateway_local_url)"
   (cd "$ROOT" || exit; MSO_DOMAIN_ENV="$domain_env" MSO_DOMAIN_LOCAL_ORIGIN="$domain_local" \
-    bun --no-env-file --conditions=react-server "$ROOT/scripts/mso-domain.ts" "$@")
+    bun --no-env-file "$ROOT/scripts/mso-domain.ts" "$@")
 }

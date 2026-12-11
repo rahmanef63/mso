@@ -90,7 +90,6 @@ describe("P7 repeatable corpus", () => {
     expect(out.scenarioSignature).toBeNull(); expect(out.exactCoverage).toBe(false); expect(out.ranking.eligible).toBe(false);
   });
 
-
   it("rejects duplicated per-agent scenario rows even when global counts still look complete", () => {
     const plan = [{ runIndex: 0, seed: "s0", agentOrder: ["mso", "hermes"] }, { runIndex: 1, seed: "s1", agentOrder: ["hermes", "mso"] }];
     const runs: any[] = [fakeRun(0, "s0", plan[0].agentOrder), fakeRun(1, "s1", plan[1].agentOrder)];

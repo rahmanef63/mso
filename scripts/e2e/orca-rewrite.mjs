@@ -2,15 +2,15 @@
 //
 // Root cause this pins (Next 16.3.8): a reverse proxy passes `Host: <app>` through
 // while `x-forwarded-proto: https` makes Next describe its own plain-HTTP listener
-// with a synthetic `https://localhost:PORT` nextUrl. The app-host branch used to
+// with a synthetic `https://localhost:PORT` msoUrl. The app-host branch used to
 // downgrade that loopback scheme to `http:` before building the rewrite target, so the
 // destination origin no longer equalled `initUrl`. Next classified the rewrite as
 // EXTERNAL and self-hopped it over the network against the public Host, where middleware
 // re-ran as a non-host, stripped the managed-app marker, and 404'd (or 500'd over TLS).
 //
-// The engine computes `initUrl` from the launcher's hostname while its NextURL canonicalizes
-// a bare loopback IP to `localhost`, so `scripts/server.mjs` must hand Next the canonical
-// loopback name; the app-host branch must in turn rewrite to `request.nextUrl.origin`
+// The engine computes `initUrl` from the launcher's hostname while its MsoURL canonicalizes
+// a bare loopback IP to `localhost`, so `scripts/server.mjs` must hand the router the canonical
+// loopback name; the app-host branch must in turn rewrite to `request.msoUrl.origin`
 // exactly. Both halves are exercised here. Harness (fake upstream child listener,
 // synthetic readiness root, redacting diagnostics) lives in ./orca-rewrite-harness.mjs.
 import assert from "node:assert/strict";
@@ -100,7 +100,7 @@ try {
   assert.equal(httpsIndex.headers["x-managed-app"], "orca");
   assert.match(httpsIndex.text, /orca-fixture-upstream/);
 
-  // HTTP control: no x-forwarded-proto, so nextUrl's origin is the real http loopback.
+  // HTTP control: no x-forwarded-proto, so msoUrl's origin is the real http loopback.
   phase = "http-control";
   const httpIndex = await hop("/web-index.html", { host: APP_HOST, headers: { cookie: appCookie } });
   if (httpIndex.status !== 200) dumpDiagnostics("HTTP control app-host", httpIndex);

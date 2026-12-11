@@ -11,7 +11,7 @@ const jar: { name: string; value: string }[] = [];
 const policy = vi.hoisted(() => ({ scope: "host", generation: 0 }));
 const epoch = () => `epoch-${String(policy.generation).padStart(16, "0")}`;
 
-vi.mock("next/headers", () => ({
+vi.mock("@/lib/http/request-headers", () => ({
   cookies: async () => ({
     getAll: (name: string) => jar.filter((cookie) => cookie.name === name),
   }),
@@ -39,7 +39,7 @@ beforeEach(() => {
 // does the same thing through the same seam, which is also the proof the seam works.
 const { registerSessionCookieReader } = await import("./require-session");
 registerSessionCookieReader(async () => {
-  const { cookies } = await import("next/headers");
+  const { cookies } = await import("@/lib/http/request-headers");
   return (await cookies()).getAll("session");
 });
 
@@ -64,7 +64,6 @@ describe("getSession with a shadowed cookie", () => {
     });
     expect(await getSession()).toBeNull();
   });
-
 
   it("never revives legacy Domain tokens even when the obsolete setting returns", async () => {
     const { getSession } = await import("./require-session");

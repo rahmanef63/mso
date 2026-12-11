@@ -1,9 +1,6 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handlePostInfraSetup } from "./handler";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function POST(req: NextRequest) {
+export async function POST(req: MsoRequest) {
   return handlePostInfraSetup(req);
 }

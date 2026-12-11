@@ -3,7 +3,7 @@ import { afterAll, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { CAMOUFOX_VIEWER_COOKIE, createCamoufoxViewerCookie } from "@/lib/camoufox/viewer-auth";
 
 const root = await mkdtemp(path.join(os.tmpdir(), "mso-socket-policy-"));
@@ -21,8 +21,8 @@ it("enforces session generation and live role/revocation for managed and viewer 
   const id = "a".repeat(32); await devices.approveDevice(id); await devices.approveDevice("b".repeat(32));
   const issued = Date.now(), policy = await devices.currentSessionPolicy("host");
   const signed = createManagedAppCookie("hermes", { device_id: id, issued_at: issued, expires_at: issued + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch }, process.env.OS_SESSION_SECRET!);
-  const managed = new NextRequest("https://hermes.mso.example.com/socket?ticket=upstream", { headers: { host: "hermes.mso.example.com", origin: "https://hermes.mso.example.com", upgrade: "websocket", connection: "Upgrade", cookie: `__Host-mso-managed-app=${signed}`, authorization: "must-not-reach-upstream" } });
-  const viewer = new NextRequest("https://viewer.example.net/_mso-camoufox/websockify", { headers: { host: "viewer.example.net", origin: "https://viewer.example.net", upgrade: "websocket", cookie: `${CAMOUFOX_VIEWER_COOKIE}=${createCamoufoxViewerCookie({device_id:id,issued_at:issued,expires_at:issued+60_000}, process.env.OS_SESSION_SECRET!, issued)}` } });
+  const managed = new MsoRequest("https://hermes.mso.example.com/socket?ticket=upstream", { headers: { host: "hermes.mso.example.com", origin: "https://hermes.mso.example.com", upgrade: "websocket", connection: "Upgrade", cookie: `__Host-mso-managed-app=${signed}`, authorization: "must-not-reach-upstream" } });
+  const viewer = new MsoRequest("https://viewer.example.net/_mso-camoufox/websockify", { headers: { host: "viewer.example.net", origin: "https://viewer.example.net", upgrade: "websocket", cookie: `${CAMOUFOX_VIEWER_COOKIE}=${createCamoufoxViewerCookie({device_id:id,issued_at:issued,expires_at:issued+60_000}, process.env.OS_SESSION_SECRET!, issued)}` } });
   const decision = await socketPolicy(managed);
   expect(decision?.identity).toBe(id); expect(decision?.headers.cookie).toBeUndefined(); expect(decision?.headers.authorization).toBeUndefined();
   expect(await socketPolicy(viewer)).not.toBeNull();
@@ -39,13 +39,13 @@ it("denies operator role on terminal-capable managed-app sockets while permittin
   const basePayload = { device_id: id, issued_at: now, expires_at: now + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch };
   for (const app of ["hermes", "t3", "openclaw"] as const) {
     const cookie = createManagedAppCookie(app, basePayload, process.env.OS_SESSION_SECRET!);
-    const req = new NextRequest(`https://${app}.mso.example.com/socket`, {
+    const req = new MsoRequest(`https://${app}.mso.example.com/socket`, {
       headers: { host: `${app}.mso.example.com`, origin: `https://${app}.mso.example.com`, upgrade: "websocket", cookie: `__Host-mso-managed-app=${cookie}` },
     });
     expect(await socketPolicy(req), app).toBeNull();
   }
   const n8nCookie = createManagedAppCookie("n8n", basePayload, process.env.OS_SESSION_SECRET!);
-  const n8nReq = new NextRequest("https://n8n.mso.example.com/socket", {
+  const n8nReq = new MsoRequest("https://n8n.mso.example.com/socket", {
     headers: { host: "n8n.mso.example.com", origin: "https://n8n.mso.example.com", upgrade: "websocket", cookie: `__Host-mso-managed-app=${n8nCookie}` },
   });
   expect((await socketPolicy(n8nReq))?.identity).toBe(id);
@@ -57,8 +57,8 @@ it("rejects managed-app and Camoufox WebSocket upgrades after their parent deadl
   const parent={device_id:id,issued_at:now,expires_at:now+45_000,cookie_scope:policy.scope,cookie_epoch:policy.epoch};
   const managedCookie=createManagedAppCookie("hermes",parent,process.env.OS_SESSION_SECRET!);
   const viewerCookie=createCamoufoxViewerCookie(parent,process.env.OS_SESSION_SECRET!);
-  const managed=new NextRequest("https://hermes.mso.example.com/socket",{headers:{host:"hermes.mso.example.com",origin:"https://hermes.mso.example.com",upgrade:"websocket",cookie:`__Host-mso-managed-app=${managedCookie}`}});
-  const viewer=new NextRequest("https://viewer.example.net/_mso-camoufox/websockify",{headers:{host:"viewer.example.net",origin:"https://viewer.example.net",upgrade:"websocket",cookie:`${CAMOUFOX_VIEWER_COOKIE}=${viewerCookie}`}});
+  const managed=new MsoRequest("https://hermes.mso.example.com/socket",{headers:{host:"hermes.mso.example.com",origin:"https://hermes.mso.example.com",upgrade:"websocket",cookie:`__Host-mso-managed-app=${managedCookie}`}});
+  const viewer=new MsoRequest("https://viewer.example.net/_mso-camoufox/websockify",{headers:{host:"viewer.example.net",origin:"https://viewer.example.net",upgrade:"websocket",cookie:`${CAMOUFOX_VIEWER_COOKIE}=${viewerCookie}`}});
   expect(await socketPolicy(managed)).not.toBeNull(); expect(await socketPolicy(viewer)).not.toBeNull();
   vi.useFakeTimers({toFake:["Date"]});
   try {

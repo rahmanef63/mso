@@ -23,18 +23,18 @@ const offlineUpdatePidPath = (): string => path.join(os.homedir(), ".mso", "self
 /** True only for the detached updater process that owns the pid marker. */
 export async function offlineUpdateRunning(): Promise<boolean> {
   const pidFile = offlineUpdatePidPath();
-  const raw = await fs.readFile(/* turbopackIgnore: true */ pidFile, "utf8").catch(() => "");
+  const raw = await fs.readFile(pidFile, "utf8").catch(() => "");
   const pid = Number(raw.trim());
   if (!Number.isSafeInteger(pid) || pid <= 1) return false;
   try {
     process.kill(pid, 0);
     // Avoid treating a stale pid file as live after PID reuse. This branch is
     // Linux-only because setsid fallback is Linux-only, so /proc is authoritative.
-    const cmdline = await fs.readFile(/* turbopackIgnore: true */ `/proc/${pid}/cmdline`, "utf8");
+    const cmdline = await fs.readFile(`/proc/${pid}/cmdline`, "utf8");
     if (cmdline.includes("mso-offline-update-job")) return true;
   } catch {
     // Exited (or inaccessible) means stale; clean the marker below.
   }
-  await fs.unlink(/* turbopackIgnore: true */ pidFile).catch(() => undefined);
+  await fs.unlink(pidFile).catch(() => undefined);
   return false;
 }

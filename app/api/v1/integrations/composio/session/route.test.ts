@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = { session: vi.fn(), limited: vi.fn(() => false), audit: vi.fn() };
 const SESSION_ID = "trs_route_session";
@@ -13,8 +13,8 @@ vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 
 let root = "", route: typeof import("./route");
 const owner = { role: "owner", session: { device_id: "device-1" } };
-const get = (connection = "project") => new NextRequest("http://localhost/api/v1/integrations/composio/session?user=lara&connection=" + connection);
-const request = (body: unknown = { user: "lara", connection: "project" }) => new NextRequest("http://localhost/api/v1/integrations/composio/session", {
+const get = (connection = "project") => new MsoRequest("http://localhost/api/v1/integrations/composio/session?user=lara&connection=" + connection);
+const request = (body: unknown = { user: "lara", connection: "project" }) => new MsoRequest("http://localhost/api/v1/integrations/composio/session", {
   method: "POST",
   headers: { "content-type": "application/json" },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),

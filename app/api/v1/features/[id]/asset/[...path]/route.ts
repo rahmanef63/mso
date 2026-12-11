@@ -1,11 +1,8 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handleGetModularFeatureAsset } from "@/lib/features/http-service";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 export async function GET(
-  _request: NextRequest,
+  _request: MsoRequest,
   context: { params: Promise<{ id: string; path: string[] }> },
 ) {
   const { id, path } = await context.params;

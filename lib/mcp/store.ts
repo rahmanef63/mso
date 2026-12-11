@@ -25,7 +25,6 @@ export const OAUTH_ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000;
 export const REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 export class OAuthRefreshRateLimit extends Error {}
 
-
 export function storeCode(code: string, rec: McpCode): Promise<void> {
   const captured = structuredClone(rec), tenant = tenantCredentialFields(captured);
   return mutate(async () => {

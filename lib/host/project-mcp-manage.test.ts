@@ -55,7 +55,6 @@ it("stores managed SC without a command or copied account and permits removal wh
   expect((await inspectProjectMcp(root)).servers).toHaveLength(0);
 });
 
-
 it("installs Batonly only in the exact project without storing endpoint or token", async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "mso-managed-batonly-"));
   vi.stubEnv("OS_FS_WRITE_ROOTS", root); vi.stubEnv("OS_FS_READ_ROOTS", root); vi.resetModules();

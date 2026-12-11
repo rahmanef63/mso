@@ -39,7 +39,6 @@ describe("archive-backed session action lookup", () => {
   });
 });
 
-
 describe("preserved action index overflow", () => {
   it("resolves an older event after more than 5000 records without crossing principals", async () => {
     const principal = "mcp-client:overflow", now = Date.now();

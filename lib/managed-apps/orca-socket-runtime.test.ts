@@ -1,13 +1,12 @@
 import { afterAll, afterEach, expect, it } from "vitest";
 
-
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import { once } from "node:events";
 import os from "node:os";
 import path from "node:path";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { attachSocketProxy } from "../../scripts/server-sockets.mjs";
 
 const root = await mkdtemp(path.join(os.tmpdir(), "mso-orca-socket-"));
@@ -59,7 +58,7 @@ it("revalidates the verified Orca runtime for every socket decision and closes o
     socket.on("data", (chunk) => socket.write(chunk));
   });
   const upstreamPort = await listen(upstream);
-  const request = new NextRequest("https://orca.mso.example.com/socket?orca-client=web", {
+  const request = new MsoRequest("https://orca.mso.example.com/socket?orca-client=web", {
     headers: {
       host: "orca.mso.example.com",
       origin: "https://orca.mso.example.com",

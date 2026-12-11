@@ -6,7 +6,6 @@ import {
   CLI, GATEWAY, VERSION, fixture, readFileSnapshot, readState, runGateway as run
 } from "./mso-gateway-test-fixture";
 
-
 describe("mso public gateway", () => {
   it("runs a temporary HTTPS gateway without publishing the MSO app port", () => {
     const f = fixture();
@@ -32,7 +31,6 @@ describe("mso public gateway", () => {
     expect(fs.existsSync(state.path)).toBe(false);
     expect(() => process.kill(state.value.tunnelIdentity.pid, 0)).toThrow();
   }, 15_000);
-
 
   it("verifies a Quick Tunnel through Cloudflare DoH when the local resolver still has NXDOMAIN", () => {
     const f = fixture();
@@ -64,7 +62,6 @@ esac
     expect(fs.existsSync(path.join(f.state, "state.json"))).toBe(false);
   });
 
-
   it("also refuses a listener bound to a LAN address instead of wildcard", () => {
     const f = fixture();
     const procTcp = f.baseEnv.MSO_GATEWAY_PROC_NET_TCP!;
@@ -74,7 +71,6 @@ esac
     expect(out.status).not.toBe(0);
     expect(out.stderr).toContain("non-loopback listener");
   });
-
 
   it("bypasses configured HTTP proxies for the trusted loopback health probe", () => {
     const f = fixture();
@@ -112,7 +108,6 @@ printf '%s\n' '{"status":"ok","buildId":"fixture","runtimeInstanceId":"fixture",
     expect(out.status).not.toBe(0);
     expect(out.stderr).toContain("refusing non-loopback/invalid upstream");
   });
-
 
   it("accepts only a dedicated named tunnel config for the configured MSO origin", () => {
     const f = fixture();
@@ -177,7 +172,6 @@ printf '%s\n' '{"status":"ok","buildId":"fixture","runtimeInstanceId":"fixture",
     });
     expect(out.trim()).toBe("http://[::1]:4556");
   });
-
 
   it("opens the Windows browser from WSL with the URL passed as data, not PowerShell code", async () => {
     const f = fixture();

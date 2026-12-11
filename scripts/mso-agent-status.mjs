@@ -46,7 +46,6 @@ export function contextStatus(history, modelMeta) {
 
 export function addUsage(total, next) { return addProviderUsage(total, next); }
 
-
 function compactLabel(value, max = 28) {
   const clean = String(value || "MSO Agent session").replace(/[\r\n\t]+/g, " ").trim();
   const row = Array.from(clean);
@@ -113,7 +112,6 @@ export function statusParts(session, cwd = process.cwd(), options = {}) {
     showCwd ? homeShort(targetCwd) : null,
   ].filter(Boolean);
 }
-
 
 function detailedStatus(session, cwd = process.cwd()) {
   const cfg = session?.state?.config || {};

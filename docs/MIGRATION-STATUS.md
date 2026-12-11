@@ -4,7 +4,7 @@ This file is the only place that states how far the Svelte and Rust cutover is.
 README and [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md) link here. Do not copy the
 counts into a second doc.
 
-Counted on 2026-12-11, on top of `main` `e9d82a93`, after the empty `server-only` marker was removed. Two scores are not the same thing.
+Counted on 2026-12-11, on top of `main` `f6fac241`, after the `next/server` alias was removed and the HTTP process moved to Bun. Two scores are not the same thing.
 
 ## Gate score: 90.2%
 
@@ -31,12 +31,13 @@ They are not a claim that 90% of requests run in Rust.
 
 | Surface | Count | Reading |
 |---|---|---|
-| `frontend/svelte/src/**/*.svelte` | 221 | UI source. `AppleSheet` and `AppleSlider` had no caller and are gone |
+| `frontend/svelte/src/**/*.svelte` | 221 | UI source |
 | `*.tsx` / `*.jsx` under `frontend`, `app`, `lib`, `scripts` | 0 | React UI is gone |
 | `next` in root `package.json` | absent | Next.js the package is gone |
-| files importing `next/server`, `next/headers`, or `next/dist/...` | 188 | resolved by `tsconfig.json` paths to `lib/http/next-*-shim.ts`, not to a `next` install |
+| files importing `next/server`, `next/headers`, or `next/dist/...` | 0 | handlers import `lib/http/mso-fetch.ts` |
 | `server-only` marker | 0 | the empty shim and its imports are gone |
-| `app/**/route.ts` | 129 | Node Web Fetch handlers |
+| `export const runtime` / `export const dynamic` on routes | 0 | the router never read them |
+| `app/**/route.ts` | 129 | Bun Web Fetch handlers |
 | `app/api/v1/**/route.ts` | 90 | current host API, not the old React app |
 | `rust-shell/crates/**/*.rs` | 17 | shell host, not the API |
 
@@ -47,7 +48,7 @@ Deleting the host API would remove Files, Terminal, and MCP.
 
 | Layer | Default | Rust |
 |---|---|---|
-| HTTP process | Node `scripts/server.mjs` | off unless `MSO_RUNTIME=hybrid` |
+| HTTP process | Bun `scripts/server.mjs` | off unless `MSO_RUNTIME=hybrid` |
 | UI bytes | Svelte 5 static build | none |
 | API | the 129 route modules | 6 paths, and only with flags |
 
@@ -58,8 +59,8 @@ Those 6 paths, all inside `try_handle_native_api` in
 - `--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search`, `/api/v1/fs/usage`
 
 That is 6 of 129 route modules (4.7%). Write, copy, delete, upload, exec,
-terminal, auth, and MCP stay on Node. `fs/*` as a whole is not native.
-Hybrid memory is the Node process plus the shell, not a Rust-only process.
+terminal, auth, and MCP stay on the Bun process. `fs/*` as a whole is not native.
+Hybrid memory is the Bun process plus the shell, not a Rust-only process.
 
 The last proxy-parity run recorded 97 Rust route policies. This recount did
 not re-run `node scripts/check-proxy-parity.mjs`.

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { liveSessionAuthorized } from "@/lib/auth/live-authorization";
 import { readRequestJson, RequestBodyError } from "@/lib/security/request-body";
@@ -10,7 +10,7 @@ import { AgentProfileError } from "@/lib/agent/profile-schema";
 import { readAgentProfiles, mutateAgentProfiles } from "@/lib/agent/profile-store";
 
 const headers = { "Cache-Control": "private, no-store" };
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers });
+const fail = (error: string, status: number) => MsoResponse.json({ error }, { status, headers });
 
 function failure(error: unknown) {
   return error instanceof AgentProfileError || error instanceof RequestBodyError
@@ -31,7 +31,7 @@ export async function handleGetAgentProfiles(): Promise<Response> {
       .filter((tool) => tool.scope === "read" && (PROFILE_READ_TOOLS as readonly string[]).includes(tool.name))
       .map(({ name, description }) => ({ name, description }));
     if (!(await liveSessionAuthorized(context.session, "owner"))) return fail("profile_owner_session_revoked", 403);
-    return NextResponse.json(
+    return MsoResponse.json(
       { store, selectedModel: { provider, model: config.model || defaultModelFor(provider) }, tools },
       { headers },
     );
@@ -53,7 +53,7 @@ export async function handlePostAgentProfiles(req: Request): Promise<Response> {
     await authorize();
     const store = await mutateAgentProfiles(`web:${context.session.device_id}`, body, authorize);
     await authorize();
-    return NextResponse.json({ store }, { headers });
+    return MsoResponse.json({ store }, { headers });
   } catch (error) {
     return failure(error);
   }

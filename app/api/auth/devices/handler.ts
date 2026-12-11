@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import {
   approveDevice,
   isApproved,
@@ -21,27 +21,27 @@ async function ownerContext() {
 
 export async function handleGetDevices(): Promise<Response> {
   if (!(await ownerContext())) {
-    return NextResponse.json({ error: "Owner role required" }, { status: 403 });
+    return MsoResponse.json({ error: "Owner role required" }, { status: 403 });
   }
-  return NextResponse.json(publicDeviceStore(await listDevices()), { headers: { "Cache-Control": "no-store" } });
+  return MsoResponse.json(publicDeviceStore(await listDevices()), { headers: { "Cache-Control": "no-store" } });
 }
 
-export async function handlePostDevices(req: NextRequest): Promise<Response> {
+export async function handlePostDevices(req: MsoRequest): Promise<Response> {
   const context = await ownerContext();
-  if (!context) return NextResponse.json({ error: "Owner role required" }, { status: 403 });
+  if (!context) return MsoResponse.json({ error: "Owner role required" }, { status: 403 });
 
   let body: { action?: string; deviceId?: string; label?: string; role?: unknown };
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return MsoResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
   const { action, deviceId, label } = body;
   if (!isValidDeviceId(deviceId)) {
-    return NextResponse.json({ error: "Missing or invalid device id" }, { status: 400 });
+    return MsoResponse.json({ error: "Missing or invalid device id" }, { status: 400 });
   }
   if ((action === "revoke" || action === "set_role") && deviceId === context.session.device_id) {
-    return NextResponse.json(
+    return MsoResponse.json(
       { error: "Use another owner device or the local CLI to change this device" },
       { status: 409 },
     );
@@ -52,7 +52,7 @@ export async function handlePostDevices(req: NextRequest): Promise<Response> {
       // Least privilege in the web UI: an omitted role creates a viewer. The local
       // bootstrap CLI preserves its historical owner default separately.
       const role = body.role === undefined ? "viewer" : body.role;
-      if (!isDeviceRole(role)) return NextResponse.json({ error: "Invalid device role" }, { status: 400 });
+      if (!isDeviceRole(role)) return MsoResponse.json({ error: "Invalid device role" }, { status: 400 });
       await approveDevice(deviceId, typeof label === "string" ? label : undefined, role);
       await audit({
         action: "auth.device",
@@ -61,7 +61,7 @@ export async function handlePostDevices(req: NextRequest): Promise<Response> {
         detail: `approved as ${role}`,
       });
     } else if (action === "set_role") {
-      if (!isDeviceRole(body.role)) return NextResponse.json({ error: "Invalid device role" }, { status: 400 });
+      if (!isDeviceRole(body.role)) return MsoResponse.json({ error: "Invalid device role" }, { status: 400 });
       await setDeviceRole(deviceId, body.role);
       if (body.role === "viewer") await terminateCamoufoxSessions().catch(() => {});
       await audit({
@@ -85,23 +85,23 @@ export async function handlePostDevices(req: NextRequest): Promise<Response> {
         try {
           await terminateCamoufoxSessions();
         } catch {
-          return NextResponse.json(
+          return MsoResponse.json(
             { error: "device_revoked_browser_teardown_failed", revoked: true },
             { status: 503, headers: { "Cache-Control": "no-store" } },
           );
         }
       }
     } else {
-      return NextResponse.json({ error: "action must be approve, set_role, or revoke" }, { status: 400 });
+      return MsoResponse.json({ error: "action must be approve, set_role, or revoke" }, { status: 400 });
     }
   } catch (error) {
     if (error instanceof DeviceRoleError) {
-      return NextResponse.json({ error: error.message }, { status: 409 });
+      return MsoResponse.json({ error: error.message }, { status: 409 });
     }
     throw error;
   }
 
-  return NextResponse.json(
+  return MsoResponse.json(
     { ok: true, ...publicDeviceStore(await listDevices()) },
     { headers: { "Cache-Control": "no-store" } },
   );

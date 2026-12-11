@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import { verifyAuth } from "@/lib/agent/server";
 import { IS_DEMO } from "@/lib/demo";
 import { runAppDeckPreflight } from "@/lib/managed-apps/appdeck-preflight";
@@ -6,11 +6,11 @@ import { getManagedAppDefinition, isManagedAppId } from "@/lib/managed-apps/cata
 import { redact } from "@/lib/managed-apps/redact";
 
 export async function handleGetManagedAppPreflight(req: Request, id: string): Promise<Response> {
-  if (!(await verifyAuth(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!isManagedAppId(id)) return NextResponse.json({ error: "unknown managed application" }, { status: 404 });
+  if (!(await verifyAuth(req))) return MsoResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!isManagedAppId(id)) return MsoResponse.json({ error: "unknown managed application" }, { status: 404 });
   if (IS_DEMO) {
     const def = getManagedAppDefinition(id);
-    return NextResponse.json({
+    return MsoResponse.json({
       appId: id,
       appName: def.name,
       installed: false,
@@ -29,9 +29,9 @@ export async function handleGetManagedAppPreflight(req: Request, id: string): Pr
     });
   }
   try {
-    return NextResponse.json(await runAppDeckPreflight(id));
+    return MsoResponse.json(await runAppDeckPreflight(id));
   } catch (error) {
     const reason = redact(error instanceof Error ? error.message : "preflight check failed");
-    return NextResponse.json({ error: reason }, { status: 500 });
+    return MsoResponse.json({ error: reason }, { status: 500 });
   }
 }

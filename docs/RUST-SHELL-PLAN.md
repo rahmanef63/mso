@@ -40,12 +40,12 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 
 ### What runs in the default deployment
 
-**This is the current state, not a target.** A default install runs the Node runtime, not Rust.
+**This is the current state, not a target.** A default install runs the Bun server, not Rust.
 
 | Layer | Default deployment | How it is selected |
 |---|---|---|
-| HTTP runtime | **Node** (`node scripts/server.mjs --hostname 0.0.0.0 --port 4005`) | `MSO_RUNTIME` unset, so `scripts/hybrid-runtime.mjs` resolves the default `"next"` |
-| UI | **Svelte 5 static build** (`frontend/svelte/build/`) served by that Node process | always on `main` |
+| HTTP runtime | **Bun** (`bun scripts/server.mjs --hostname 0.0.0.0 --port 4005`) | `MSO_RUNTIME` unset, so `scripts/hybrid-runtime.mjs` resolves the default `"bun"` |
+| UI | **Svelte 5 static build** (`frontend/svelte/build/`) served by that Bun process | always on `main` |
 | Rust shell host | **`[not enabled]`** | opt-in via `MSO_RUNTIME=hybrid` |
 
 Every Rust-shell RSS/latency number in this document is a standalone `mso-shell-host` process

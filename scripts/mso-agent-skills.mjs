@@ -115,7 +115,6 @@ export async function loadSlashSkill(api, sessionId, skill) {
   };
 }
 
-
 export function printSkillChoices(rows, C, options = {}) {
   if (!rows?.length) return;
   const { print } = createPrinter({ colors: C, session: options?.session, write: options?.print });

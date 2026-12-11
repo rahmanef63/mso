@@ -13,9 +13,6 @@ const maxWorkers =
 export default defineConfig({
   resolve: {
     alias: {
-      "next/server": path.join(root, "lib", "http", "next-server-shim.ts"),
-      "next/headers": path.join(root, "lib", "http", "next-headers-shim.ts"),
-      "next/dist/shared/lib/router/utils/relativize-url": path.join(root, "lib", "http", "next-server-shim.ts"),
       "@": root,
     },
   },

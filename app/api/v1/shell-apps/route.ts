@@ -1,13 +1,10 @@
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { handleGetShellApps, handlePostShellApps } from "@/lib/surfaces/shell-apps-service";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-export async function GET(request: NextRequest) {
+export async function GET(request: MsoRequest) {
   return handleGetShellApps(request);
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: MsoRequest) {
   return handlePostShellApps(request);
 }

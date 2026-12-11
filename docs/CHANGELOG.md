@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 
+**Changed**
+
+- `http` drop the unused server-only marker (#485)
+
 ## 2026-12-10
 
 **Fixed**
@@ -18,7 +22,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
-- `http` drop the unused server-only marker
+- `runtime` run the host on Bun without Next types
 
 ## 2026-12-09
 

@@ -7,7 +7,6 @@ import { GATEWAY, ROOT, VERSION, fixture, runGateway as run } from "./mso-gatewa
 
 const execFileAsync = promisify(execFile);
 
-
 async function waitForFile(file: string, timeoutMs = 2_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

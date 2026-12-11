@@ -14,7 +14,7 @@ export async function readSurfaceRegistry() {
   if (env !== undefined) return { raw: env, managedByEnvironment: true };
   let handle;
   try {
-    handle = await fs.open(/* turbopackIgnore: true */ surfaceRegistryPath(), constants.O_RDONLY | constants.O_NOFOLLOW);
+    handle = await fs.open(surfaceRegistryPath(), constants.O_RDONLY | constants.O_NOFOLLOW);
     const stat = await handle.stat();
     if (!stat.isFile() || stat.size > MAX_BYTES || stat.uid !== process.getuid?.()) throw new SurfaceConfigError("unsafe_surface_registry", 409);
     return { raw: await handle.readFile("utf8"), managedByEnvironment: false };

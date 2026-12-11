@@ -43,8 +43,6 @@ export function parseClientManifest(source) {
   return JSON.parse(match[1]);
 }
 
-
-
 /** Assets the browser loads before the app shell can render, read from the emitted index.html. */
 function entryRefs(html) {
   const attrs = [...html.matchAll(/(?:href|src)=["']\/?(_app\/immutable\/[^"']+)["']/g)].map(m => m[1]);

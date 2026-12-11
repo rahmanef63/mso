@@ -82,7 +82,6 @@ describe("ChatGPT upload trust and validation", () => {
   });
 });
 
-
 describe("image import resource gate", () => {
   it("serializes image downloads before raster decode", async () => {
     let active = 0, peak = 0;

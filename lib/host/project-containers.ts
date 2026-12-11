@@ -30,10 +30,6 @@ export { allConfiguredRoots, authorizedRoots };
 export { PROJECT_LIMITS, shortId, containerKey } from "./project-identity";
 export type { AuthorizedRoot } from "./project-identity";
 
-
-
-
-
 export type { ScanCursor, ScanReport } from "./project-scan-types";
 export { configuredRootPaths, overflowRoots } from "./project-authorized-roots";
 
@@ -65,8 +61,6 @@ export type ProjectRow = {
   git?: { branch?: string; head?: string };
   capabilities?: import("./project-capabilities").ProjectCapabilities;
 };
-
-
 
 const currentUid = (): number | undefined => (typeof process.getuid === "function" ? process.getuid() : undefined);
 

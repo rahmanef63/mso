@@ -55,7 +55,6 @@ describe("protocol", () => {
     expect(result._meta.toolset.hash).toMatch(/^[a-f0-9]{16}$/);
   });
 
-
   it("publishes OpenAI file binding metadata on the upload bridge", async () => {
     const r = await dispatch({ id: 1, method: "tools/list" }, "write");
     const tools = (r.result as { tools: Array<{ name: string; _meta?: Record<string, unknown> }> }).tools;
@@ -147,7 +146,6 @@ describe("tools/list is scope-filtered", () => {
     expect(await names("exec")).toHaveLength(TOOLS.length);
   });
 });
-
 
 describe("local agent request dispatch", () => {
   it("dispatches local_agent_request through the MCP catalog with the conversation-bound session context", async () => {

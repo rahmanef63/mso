@@ -15,8 +15,8 @@
 //     the nonce from the REQUEST content-security-policy header and auto-nonces
 //     its own bootstrap + RSC inline scripts; x-nonce is our channel for the
 //     hand-written theme-noflash script in app/layout.tsx.
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
+import type { MsoRequest } from "@/lib/http/mso-fetch";
 import {
   MANAGED_APP_HOST_HEADER,
   isUnclaimedAppNamespaceHost,
@@ -47,7 +47,7 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const WEBSOCKET_UPGRADE = /(?:^|,)\s*websocket\s*(?:,|$)/i;
 
 // Mirrors SESSION_COOKIE in lib/auth/require-session.ts. Not imported from there:
-// that module pulls in next/headers, which middleware cannot use.
+// that module depends on the request header store, which this proxy must not import.
 
 // Only loopback. dashboardUrl comes from HERMES_DASHBOARD_URL / OPENCLAW_DASHBOARD_URL,
 // and the upgrade hop below is the one place a rewrite leaves this server — an env
@@ -68,13 +68,13 @@ const CAMOUFOX_NOVNC_URL =
 const MATCHER_EXCLUDED = /^\/(?:_app\/immutable\/.+|_next\/static\/.+|_next\/image(?:\/|$)|favicon\.ico$)/;
 
 function blocked() {
-  return NextResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
+  return MsoResponse.json({ error: "cross_origin_blocked" }, { status: 403 });
 }
 
 // Nothing but that app's own surface exists on an app host, and the app is not
 // Next: no dashboard serves /_next/*, it is only ever the cockpit's namespace.
 function notFound() {
-  return new NextResponse("Not Found", {
+  return new MsoResponse("Not Found", {
     status: 404,
     headers: { "content-type": "text/plain; charset=utf-8" },
   });
@@ -82,7 +82,7 @@ function notFound() {
 
 // Extracted so the app-host branch can apply the SAME rule: after its rewrite the
 // path starts with /api/, i.e. past the point where this gate would have run.
-function crossOriginMutation(request: NextRequest): boolean {
+function crossOriginMutation(request: MsoRequest): boolean {
   // Sec-Fetch-Site is a forbidden header — when present it is authoritative.
   const site = request.headers.get("sec-fetch-site");
   if (site) return site !== "same-origin" && site !== "none";
@@ -92,7 +92,7 @@ function crossOriginMutation(request: NextRequest): boolean {
     const expected =
       request.headers.get("x-forwarded-host") ??
       request.headers.get("host") ??
-      request.nextUrl.host;
+      request.msoUrl.host;
     try {
       return new URL(origin).host !== expected;
     } catch {
@@ -103,10 +103,10 @@ function crossOriginMutation(request: NextRequest): boolean {
 }
 
 // Per-directive rationale (verified against real usage):
-// - script-src: nonce (Next bootstrap/RSC/theme) + strict-dynamic (nonced
-//   bootstrap pulls /_next chunks) + wasm-unsafe-eval (@imgly onnxruntime WASM).
-// - style-src 'unsafe-inline': radix/konva/react + next/font inline styles;
-//   ignored for scripts once a nonce is present (CSP3), so no XSS weakening.
+// - script-src: nonce + strict-dynamic. A nonced bootstrap may load further
+//   scripts. wasm-unsafe-eval covers the image editor WASM runtime.
+// - style-src 'unsafe-inline': theme tokens and widget style attributes.
+//   Ignored for scripts once a nonce is present (CSP3), so no XSS weakening.
 // - img-src https:: quicklink favicons hit www.google.com directly + the stock
 //   picker renders arbitrary Openverse/Unsplash hosts + "paste any image URL".
 // - connect-src stays TIGHT (self + @imgly host): all AI/BYOK/stock/oauth fetches
@@ -127,7 +127,7 @@ function isExplicitDevMode(): boolean {
 // a loopback host, so a dev server bound to 0.0.0.0 is not frameable from the LAN.
 // Production (and unset NODE_ENV) keeps 'none' and X-Frame-Options: DENY.
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
-function isLoopbackDevRequest(request: NextRequest): boolean {
+function isLoopbackDevRequest(request: MsoRequest): boolean {
   if (!isExplicitDevMode()) return false;
   const rawHost = request.headers.get("host")?.trim().toLowerCase() ?? "";
   const host = rawHost.startsWith("[") ? rawHost.slice(0, rawHost.indexOf("]") + 1) : rawHost.split(":")[0];
@@ -170,11 +170,11 @@ function permissionsPolicy(): string {
   return "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)";
 }
 
-export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+export async function proxy(request: MsoRequest) {
+  const { pathname } = request.msoUrl;
   const contentLength = request.headers.get("content-length");
   if (contentLength && Number(contentLength) > requestBodyLimit(pathname))
-    return NextResponse.json({ error: "request_too_large" }, { status: 413 });
+    return MsoResponse.json({ error: "request_too_large" }, { status: 413 });
 
   // Which app host this is, if any. The HOST header is authoritative and
   // x-forwarded-host is deliberately NOT consulted here: Traefik routes on Host
@@ -184,7 +184,7 @@ export async function proxy(request: NextRequest) {
   // that could claim the cockpit host would escape the rewrite below and reach
   // /api/v1/exec with a session cookie that is now sent to that host. The opposite
   // lie (claiming an app host while on the cockpit) only restricts the request.
-  const host = request.headers.get("host") ?? request.nextUrl.host;
+  const host = request.headers.get("host") ?? request.msoUrl.host;
   const managedApp = managedAppIdForHost(host);
   const sessionApp = !IS_DEMO && await sessionAppForHost(host);
   if (sessionApp && !managedApp && !isCamoufoxViewerHost(host)) {
@@ -193,7 +193,7 @@ export async function proxy(request: NextRequest) {
     if (MUTATING.has(request.method) && request.headers.get("origin") !== sessionApp.origin) return blocked();
     const gate = await gateShellApp(request, sessionApp);
     if (gate) return gate;
-    const result = NextResponse.rewrite(shellAppTarget(sessionApp, request.nextUrl), {
+    const result = MsoResponse.rewrite(shellAppTarget(sessionApp, request.msoUrl), {
       request: { headers: shellAppUpstreamHeaders(request.headers, sessionApp) },
     });
     for (const [name, value] of Object.entries(shellAppResponseHeaders())) result.headers.set(name, value);
@@ -225,8 +225,8 @@ export async function proxy(request: NextRequest) {
     if (!upstreamPath) return notFound();
     const target = new URL(base);
     target.pathname = upstreamPath;
-    target.search = request.nextUrl.search;
-    const response = NextResponse.rewrite(target, {
+    target.search = request.msoUrl.search;
+    const response = MsoResponse.rewrite(target, {
       request: { headers: upstreamSocketHeaders(request.headers) },
     });
     response.headers.set("Content-Security-Policy", camoufoxViewerCsp());
@@ -252,7 +252,7 @@ export async function proxy(request: NextRequest) {
   const ingress = projectIngressDecision(request, managedApp, pathname);
   if (ingress.matched) {
     if (!ingress.target) return blocked();
-    return NextResponse.rewrite(new URL(ingress.target), { request: { headers: projectIngressHeaders(request.headers) } });
+    return MsoResponse.rewrite(new URL(ingress.target), { request: { headers: projectIngressHeaders(request.headers) } });
   }
 
   // A host inside the app namespace that is NOT an app (a new `X.mso.example.com`
@@ -282,29 +282,22 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers);
     // set(), not append(): this overwrites whatever copy the client sent.
     headers.set(MANAGED_APP_HOST_HEADER, managedApp);
-    // No trailing slash: "/" must become the prefix itself. Next 308-redirects a
-    // trailing slash away before middleware even runs, and re-adding one here would
-    // send that redirect back to this host to be rewritten a second time, one prefix
-    // deeper. Two traps in building this URL:
-    //  • use nextUrl.origin EXACTLY. A reverse proxy sets x-forwarded-proto, so Next
-    //    describes its own plain-HTTP listener with a synthetic https://loopback origin
-    //    (verified on Next 16.3.8: resolve-routes getRelativeURL compares the rewrite
-    //    origin against initUrl by exact equality). Any other origin — e.g. downgrading
-    //    the loopback scheme to match the socket — is classified EXTERNAL and self-hopped
-    //    over the network against the public Host, where middleware re-runs as a non-app
-    //    host, strips the marker below, and 404s the proxy route.
-    //  • a plain URL, not nextUrl.clone(): NextURL remembers the incoming trailing
-    //    slash and puts it back when the pathname is reassigned.
+    // No trailing slash: "/" must become the prefix itself. Re-adding one would
+    // send the redirect back to this host and rewrite it a second time, one prefix
+    // deeper. Use msoUrl.origin exactly. A reverse proxy sets x-forwarded-proto, so
+    // the request can carry an https loopback origin while the socket is plain HTTP.
+    // A different origin is fetched upstream instead of served here, and the marker
+    // is stripped on the way back.
     const path = `${proxyPrefix(managedApp)}${pathname.replace(/\/+$/, "")}`;
-    return NextResponse.rewrite(
-      new URL(`${path}${request.nextUrl.search}`, request.nextUrl.origin),
+    return MsoResponse.rewrite(
+      new URL(`${path}${request.msoUrl.search}`, request.msoUrl.origin),
       {
         request: { headers },
       },
     );
   }
 
-  if (MATCHER_EXCLUDED.test(pathname)) return NextResponse.next();
+  if (MATCHER_EXCLUDED.test(pathname)) return MsoResponse.next();
 
   // Machine-to-machine protocol surfaces are JSON/SSE, not HTML, and are reached
   // cross-origin by design. They live outside /api deliberately: browser-cookie
@@ -353,9 +346,9 @@ export async function proxy(request: NextRequest) {
     if (request.headers.has(MANAGED_APP_HOST_HEADER)) {
       const stripped = new Headers(request.headers);
       stripped.delete(MANAGED_APP_HOST_HEADER);
-      return NextResponse.next({ request: { headers: stripped } });
+      return MsoResponse.next({ request: { headers: stripped } });
     }
-    return NextResponse.next();
+    return MsoResponse.next();
   }
 
   // Per-request nonce for the HTML document. Edge-safe (crypto + btoa, no
@@ -368,7 +361,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.delete(MANAGED_APP_HOST_HEADER);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("content-security-policy", csp);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const response = MsoResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("Permissions-Policy", permissionsPolicy());
   // Enforce clickjacking defense on cockpit documents in production (and any
@@ -384,11 +377,10 @@ export async function proxy(request: NextRequest) {
 // excluded (/_next/static, /_next/image, favicon.ico) and a rewrite cannot fire for
 // a path middleware never sees — a Traefik-level block is not available. The
 // cockpit short-circuits those in MATCHER_EXCLUDED above.
-export const config = {
-  // Routes that stream their own bounded body skip the clone middleware entirely.
-  // Written out literally: a matcher is a compile-time string, so deriving it from
-  // BODY_CLONE_BYPASS at runtime only looked equivalent while being impossible to
-  // review (and the first escaped version silently failed to match). The policy test
-  // asserts that this list and BODY_CLONE_BYPASS stay in sync.
+export const proxyMatcher = {
+  // Routes that stream their own bounded body skip the clone step entirely.
+  // Written out literally so the policy test can parse the same string the
+  // proxy uses. Deriving it at runtime hid the first escaped mismatch. The
+  // policy test asserts that this list and BODY_CLONE_BYPASS stay in sync.
   matcher: ["/((?!api/v1/fs/upload$|api/auth/account/icon$).*)"],
 };

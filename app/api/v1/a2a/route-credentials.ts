@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { MsoResponse } from "@/lib/http/mso-fetch";
 import {
   createA2AInboundToken,
   createA2AOutboundCredential,
@@ -19,13 +19,13 @@ export async function handleA2ACredentialAction(
   body: Record<string, unknown>,
   actor: string,
   target: string,
-): Promise<NextResponse | null> {
+): Promise<MsoResponse | null> {
   if (action === "register") {
     if (a2aLimited(actor, action, 20))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const url = typeof body.url === "string" ? body.url : "";
     if (!url)
-      return NextResponse.json({ error: "url_required" }, { status: 400 });
+      return MsoResponse.json({ error: "url_required" }, { status: 400 });
     const agent = await registerA2AAgent(
       url,
       typeof body.alias === "string" ? body.alias : undefined,
@@ -37,13 +37,13 @@ export async function handleA2ACredentialAction(
       target: url,
       detail: "agent.register",
     });
-    return NextResponse.json({ agent });
+    return MsoResponse.json({ agent });
   }
   if (action === "remove") {
     if (a2aLimited(actor, action, 20))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     if (!target)
-      return NextResponse.json({ error: "target_required" }, { status: 400 });
+      return MsoResponse.json({ error: "target_required" }, { status: 400 });
     const ok = await removeA2AAgent(target);
     void audit({
       action: "a2a.registry",
@@ -52,23 +52,23 @@ export async function handleA2ACredentialAction(
       ok,
       detail: "agent.remove",
     });
-    return NextResponse.json({ ok });
+    return MsoResponse.json({ ok });
   }
   if (action === "credential-create") {
     if (a2aLimited(actor, action, 20))
-      return NextResponse.json({ error: "too_many_requests" }, { status: 429 });
+      return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const agentId = typeof body.agentId === "string" ? body.agentId : "";
     const label = typeof body.label === "string" ? body.label : "";
     const secret = typeof body.secret === "string" ? body.secret : "";
     const kind = typeof body.kind === "string" ? body.kind : "";
     if (!agentId || !label || !secret)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "agentId_label_secret_required" },
         { status: 400 },
       );
     const agent = (await listA2AAgents()).find((row) => row.id === agentId);
     if (!agent)
-      return NextResponse.json({ error: "agent_not_found" }, { status: 404 });
+      return MsoResponse.json({ error: "agent_not_found" }, { status: 404 });
     const binding = resolveA2ACredentialBinding(agent.card, {
       kind: kind as "api-key" | "bearer" | "oauth2",
       schemeName:
@@ -94,13 +94,13 @@ export async function handleA2ACredentialAction(
       target: credential.id,
       detail: `outbound.create kind=${credential.kind}`,
     });
-    return NextResponse.json({ credential });
+    return MsoResponse.json({ credential });
   }
   if (action === "credential-use") {
     const credentialId =
       typeof body.credentialId === "string" ? body.credentialId : "";
     if (!target)
-      return NextResponse.json({ error: "target_required" }, { status: 400 });
+      return MsoResponse.json({ error: "target_required" }, { status: 400 });
     const agent = await setA2AAgentCredential(
       target,
       credentialId || undefined,
@@ -111,13 +111,13 @@ export async function handleA2ACredentialAction(
       target: agent.id,
       detail: credentialId ? "outbound.activate" : "outbound.clear",
     });
-    return NextResponse.json({ agent });
+    return MsoResponse.json({ agent });
   }
   if (action === "credential-remove") {
     const credentialId =
       typeof body.credentialId === "string" ? body.credentialId : "";
     if (!credentialId)
-      return NextResponse.json(
+      return MsoResponse.json(
         { error: "credentialId_required" },
         { status: 400 },
       );
@@ -137,12 +137,12 @@ export async function handleA2ACredentialAction(
       ok,
       detail: "outbound.remove",
     });
-    return NextResponse.json({ ok });
+    return MsoResponse.json({ ok });
   }
   if (action === "inbound-token-create") {
     const label = typeof body.label === "string" ? body.label : "";
     if (!label)
-      return NextResponse.json({ error: "label_required" }, { status: 400 });
+      return MsoResponse.json({ error: "label_required" }, { status: 400 });
     const created = await createA2AInboundToken(
       label,
       typeof body.scope === "string" ? body.scope : "read",
@@ -153,12 +153,12 @@ export async function handleA2ACredentialAction(
       target: created.profile.id,
       detail: `inbound.create scope=${created.profile.scope}`,
     });
-    return NextResponse.json(created);
+    return MsoResponse.json(created);
   }
   if (action === "inbound-token-remove") {
     const tokenId = typeof body.tokenId === "string" ? body.tokenId : "";
     if (!tokenId)
-      return NextResponse.json({ error: "tokenId_required" }, { status: 400 });
+      return MsoResponse.json({ error: "tokenId_required" }, { status: 400 });
     const ok = await removeA2AInboundToken(tokenId);
     void audit({
       action: "a2a.credential",
@@ -167,7 +167,7 @@ export async function handleA2ACredentialAction(
       ok,
       detail: "inbound.remove",
     });
-    return NextResponse.json({ ok });
+    return MsoResponse.json({ ok });
   }
   return null;
 }

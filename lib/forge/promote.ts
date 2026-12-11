@@ -23,7 +23,6 @@ async function safeMsoDir(projectPath: string): Promise<string> {
   return real;
 }
 
-
 function assertEvaluated(candidate: ForgeCandidate): void {
   const evaluation = candidate.evaluation;
   if (!evaluation?.passed) throw new Error("forge candidate has not passed evaluation");

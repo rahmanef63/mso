@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { signSession } from "@/lib/auth/session";
 import {
   CAMOUFOX_VIEWER_COOKIE,
@@ -27,13 +27,13 @@ async function loadProxy(template: string) {
   return (await import("../../proxy")).proxy;
 }
 
-function req(host: string, path: string, headers: Record<string, string> = {}): NextRequest {
+function req(host: string, path: string, headers: Record<string, string> = {}): MsoRequest {
   const h = new Headers(headers);
   h.set("host", host);
-  return new NextRequest("https://" + host + path, { headers: h });
+  return new MsoRequest("https://" + host + path, { headers: h });
 }
 
-const rewriteOf = (res: Response) => res.headers.get("x-middleware-rewrite");
+const rewriteOf = (res: Response) => res.headers.get("x-mso-rewrite");
 
 describe("the Camoufox split-origin VNC bridge", () => {
   const SECRET = "y".repeat(48);
@@ -111,7 +111,7 @@ describe("the Camoufox split-origin VNC bridge", () => {
 
   it("exchanges a fragment-carried ticket for a host-only HttpOnly cookie", async () => {
     const proxy = await load();
-    const auth = new NextRequest("https://" + VIEWER_HOST + "/__viewer_auth", {
+    const auth = new MsoRequest("https://" + VIEWER_HOST + "/__viewer_auth", {
       method: "POST",
       headers: { host: VIEWER_HOST, authorization: "Bearer " + viewerTicket() },
     });
@@ -128,13 +128,13 @@ describe("the Camoufox split-origin VNC bridge", () => {
 
   it("rejects forged, expired, revoked, and viewer-role credentials", async () => {
     const proxy = await load();
-    const forged = new NextRequest("https://" + VIEWER_HOST + "/__viewer_auth", {
+    const forged = new MsoRequest("https://" + VIEWER_HOST + "/__viewer_auth", {
       method: "POST",
       headers: { host: VIEWER_HOST, authorization: "Bearer anything.anything" },
     });
     expect((await proxy(forged)).status).toBe(404);
 
-    const expired = new NextRequest("https://" + VIEWER_HOST + "/__viewer_auth", {
+    const expired = new MsoRequest("https://" + VIEWER_HOST + "/__viewer_auth", {
       method: "POST",
       headers: {
         host: VIEWER_HOST,
@@ -158,8 +158,8 @@ describe("the Camoufox split-origin VNC bridge", () => {
     const target = new URL(rewriteOf(res)!);
     expect(target.origin).toBe(NOVNC);
     expect(target.pathname).toBe("/websockify");
-    expect(res.headers.get("x-middleware-request-cookie")).toBeNull();
-    expect(res.headers.get("x-middleware-request-authorization")).toBeNull();
+    expect(res.headers.get("x-mso-request-cookie")).toBeNull();
+    expect(res.headers.get("x-mso-request-authorization")).toBeNull();
   });
 
   it("redirects legacy root paths into the cache-isolated viewer namespace", async () => {
@@ -194,7 +194,7 @@ describe("the Camoufox split-origin VNC bridge", () => {
 
   it("refuses non-read viewer methods and off-box noVNC destinations", async () => {
     const proxy = await load();
-    const post = new NextRequest(
+    const post = new MsoRequest(
       "https://" + VIEWER_HOST + CAMOUFOX_VIEWER_PUBLIC_PREFIX + "/vnc.html",
       {
       method: "POST",

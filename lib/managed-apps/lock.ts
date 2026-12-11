@@ -45,7 +45,6 @@ export function activeOperation(id: ManagedAppId): string | undefined {
   return active.get(id);
 }
 
-
 function durableOperationPath(id: ManagedAppId): string {
   return path.join(os.homedir(), ".mso", "managed-app-operations", `${id}.operation`);
 }

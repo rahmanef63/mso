@@ -64,7 +64,6 @@ export async function ensureDokployProject(name: string): Promise<{ projectId: s
   return { ...created, created: true };
 }
 
-
 const DOKPLOY_ID = /^[A-Za-z0-9_-]{8,80}$/;
 const PUBLIC_BUILD_ENV = /^(?:BATON_BUILD_SHA|(?:NEXT_PUBLIC_|VITE_|PUBLIC_|REACT_APP_|EXPO_PUBLIC_)[A-Z0-9_]+)$/;
 
@@ -200,7 +199,6 @@ export async function testDokployGithubProvider(githubId:string){const id=dokplo
 
 export async function deployDokployApplication(applicationId:string){const id=dokployId(applicationId,"application id");await call("/application.deploy","POST",{applicationId:id});return {applicationId:id,redeployQueued:true};}
 export async function configureDokployDockerfileBuild(args:{applicationId:string;dockerfile?:string;dockerContextPath?:string}){const applicationId=dokployId(args.applicationId,"application id"),dockerfile=(args.dockerfile??"Dockerfile").trim(),dockerContextPath=(args.dockerContextPath??".").trim()||".";if(!/^[A-Za-z0-9._\-/]{1,240}$/.test(dockerfile)||dockerfile.startsWith("/")||dockerfile.includes(".."))throw new Error("invalid Dokploy Dockerfile path");if(!/^(?:\.|\/?[A-Za-z0-9._\-/]{0,239})$/.test(dockerContextPath)||dockerContextPath.includes(".."))throw new Error("invalid Dokploy Docker context path");await call("/application.saveBuildType","POST",{applicationId,buildType:"dockerfile",dockerfile,dockerContextPath,dockerBuildStage:null,herokuVersion:null,railpackVersion:null});const after=await inspectDokployApplication(applicationId);if(after.buildType!=="dockerfile")throw new Error("Dokploy Dockerfile build type could not be verified");return {applicationId,buildType:after.buildType,dockerfile,dockerContextPath};}
-
 
 const DOKPLOY_GIT_PART=/^[A-Za-z0-9_.-]{1,180}$/,DOKPLOY_BRANCH=/^[A-Za-z0-9._\-/#]{1,180}$/,DOKPLOY_BUILD_PATH=/^\/?[A-Za-z0-9._\-/]*$/,DOKPLOY_HOST=/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export async function ensureDokployGithubApplication(args:{projectId:string;name:string;githubId:string;owner:string;repository:string;branch:string;buildPath?:string}){

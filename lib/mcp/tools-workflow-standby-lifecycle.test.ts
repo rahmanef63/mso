@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-
 const root = mkdtempSync(path.join(os.tmpdir(), "mso-standby-workflow-lifecycle-"));
 process.env.OS_AGENT_SESSIONS_DIR = path.join(root, "sessions");
 process.env.OS_LOCAL_AGENT_STANDBY_STORE = path.join(root, "standby.json");

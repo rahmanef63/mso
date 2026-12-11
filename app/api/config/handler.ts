@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 import {
   DEFAULT_MODEL,
@@ -18,7 +18,6 @@ import { defaultModelFor } from "@/lib/models/defaults";
 import { errorMessage } from "@/lib/host/error-message";
 import { resolveSafeProviderEndpoint } from "@/lib/host/ssrf";
 
-
 // GET → masked config + the list of connected providers (built-in-with-key +
 // custom). POST → set a built-in provider/model/key, OR add a custom provider.
 // DELETE ?provider=slug → forget a provider (its key + custom wiring). Session-gated;
@@ -30,7 +29,7 @@ type CustomBody = { name?: string; baseURL?: string; baseUrl?: string; apiKey?: 
 
 export async function handleGetConfig(): Promise<Response> {
   if (!(await requireSession("owner"))) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const cfg = await readConfig();
   const provider = cfg.provider || DEFAULT_PROVIDER;
@@ -55,7 +54,7 @@ export async function handleGetConfig(): Promise<Response> {
     models: custom[id]?.models,
   }));
 
-  return NextResponse.json({
+  return MsoResponse.json({
     provider,
     model: cfg.model || defaultModelFor(provider),
     hasApiKey: key.length > 0,
@@ -65,9 +64,9 @@ export async function handleGetConfig(): Promise<Response> {
   });
 }
 
-export async function handlePostConfig(req: NextRequest): Promise<Response> {
+export async function handlePostConfig(req: MsoRequest): Promise<Response> {
   if (!(await requireSession("owner"))) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   let body: {
     apiKey?: string;
@@ -96,35 +95,35 @@ export async function handlePostConfig(req: NextRequest): Promise<Response> {
       slugifyProvider(c.name ?? "");
     }
   } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return MsoResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
   // Token-saver-only update (independent of provider — don't touch the selection).
   if (typeof body.tokenSaver === "string" && !body.provider && !body.customProvider && body.apiKey === undefined) {
     const v = body.tokenSaver;
     await writeConfig({ tokenSaver: v === "caveman" || v === "ponytail" ? v : "off" });
-    return NextResponse.json({ ok: true });
+    return MsoResponse.json({ ok: true });
   }
 
   // ── Add or edit a custom provider ───────────────────────────────────────────
   if (body.customProvider) {
     const c = body.customProvider;
     const slug = slugifyProvider(String(c.name ?? ""));
-    if (!slug) return NextResponse.json({ error: "Provider name is required" }, { status: 400 });
+    if (!slug) return MsoResponse.json({ error: "Provider name is required" }, { status: 400 });
     if (isBuiltinProvider(slug) || slug === "openai-codex") {
-      return NextResponse.json({ error: `"${slug}" is a built-in provider — choose another name` }, { status: 400 });
+      return MsoResponse.json({ error: `"${slug}" is a built-in provider — choose another name` }, { status: 400 });
     }
     const existing = (await readConfig()).customProviders?.[slug];
     // Editing an already-connected provider (adding models, changing protocol) must not
     // force the owner to paste the key again — they no longer have it, it only lives
     // server-side. A key is required only for the first connect.
     const key = c.apiKey?.trim() ?? "";
-    if (!key && !existing) return NextResponse.json({ error: "API key is required" }, { status: 400 });
+    if (!key && !existing) return MsoResponse.json({ error: "API key is required" }, { status: 400 });
     let safe: URL;
     try {
       safe = (await resolveSafeProviderEndpoint(String(c.baseURL ?? c.baseUrl ?? existing?.baseUrl ?? ""))).url;
     } catch (e) {
-      return NextResponse.json({ error: errorMessage(e) }, { status: 400 });
+      return MsoResponse.json({ error: errorMessage(e) }, { status: 400 });
     }
     const protocol = c.protocol === "anthropic" ? "anthropic" : c.protocol === "openai" ? "openai" : existing?.protocol ?? "openai";
     // Omitted `models` keeps what is stored; an explicit array replaces it. Before this,
@@ -138,22 +137,22 @@ export async function handlePostConfig(req: NextRequest): Promise<Response> {
       ...(models?.length ? { models } : {}),
     });
     if (key) await hostCredentialStore().setKey(undefined, slug, key);
-    if (body.select === false) return NextResponse.json({ ok: true, slug, selected: false });
+    if (body.select === false) return MsoResponse.json({ ok: true, slug, selected: false });
     const model = body.model?.trim() || models?.[0];
     if (model) await writeConfig({ provider: slug, model });
-    return NextResponse.json({ ok: true, slug, selected: Boolean(model) });
+    return MsoResponse.json({ ok: true, slug, selected: Boolean(model) });
   }
 
   // ── Set a built-in provider / model / key ──────────────────────────────────
   const cfg = await readConfig();
   const provider = (body.provider ?? (body.anthropicApiKey !== undefined ? "anthropic" : cfg.provider) ?? DEFAULT_PROVIDER).trim();
   if (!isBuiltinProvider(provider) && provider !== "openai-codex" && !Object.hasOwn(cfg.customProviders ?? {}, provider)) {
-    return NextResponse.json({ error: "Unknown provider" }, { status: 400 });
+    return MsoResponse.json({ error: "Unknown provider" }, { status: 400 });
   }
   if (body.select !== false) {
     const model = body.model?.trim() || (provider === cfg.provider ? cfg.model : undefined)
       || cfg.customProviders?.[provider]?.models?.[0] || (isBuiltinProvider(provider) ? defaultModelFor(provider) : undefined);
-    if (!model) return NextResponse.json({ error: "Select a model for this provider" }, { status: 400 });
+    if (!model) return MsoResponse.json({ error: "Select a model for this provider" }, { status: 400 });
     await writeConfig({ provider, model });
   }
 
@@ -169,20 +168,20 @@ export async function handlePostConfig(req: NextRequest): Promise<Response> {
       if (provider === "anthropic") await writeConfig({ anthropicApiKey: undefined });
     }
   }
-  return NextResponse.json({ ok: true });
+  return MsoResponse.json({ ok: true });
 }
 
-export async function handleDeleteConfig(req: NextRequest): Promise<Response> {
+export async function handleDeleteConfig(req: MsoRequest): Promise<Response> {
   if (!(await requireSession("owner"))) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const slug = new URL(req.url).searchParams.get("provider")?.trim();
-  if (!slug) return NextResponse.json({ error: "provider required" }, { status: 400 });
+  if (!slug) return MsoResponse.json({ error: "provider required" }, { status: 400 });
   await hostCredentialStore().deleteKey(undefined, slug);
   await removeCustomProvider(slug);
   await removeOAuthBundle(slug);
   // Reset a deleted selection; the default provider may still need credentials.
   const cfg = await readConfig();
   if (cfg.provider === slug) await writeConfig({ provider: DEFAULT_PROVIDER, model: DEFAULT_MODEL });
-  return NextResponse.json({ ok: true });
+  return MsoResponse.json({ ok: true });
 }

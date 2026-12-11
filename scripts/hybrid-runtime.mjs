@@ -39,8 +39,8 @@ const isDir = (p) => {
   catch { return false; }
 };
 
-const fallbackNext = (requested, reason, detail) => ({
-  runtime: "next",
+const fallbackBun = (requested, reason, detail) => ({
+  runtime: "bun",
   requested,
   fallback: true,
   reason,
@@ -51,21 +51,21 @@ const fallbackNext = (requested, reason, detail) => ({
 
 export function selectRuntime(opts = {}) {
   const env = opts.env && typeof opts.env === "object" ? opts.env : {};
-  const requested = String(opts.requested ?? env.MSO_RUNTIME ?? "next").trim().toLowerCase() || "next";
+  const requested = String(opts.requested ?? env.MSO_RUNTIME ?? "bun").trim().toLowerCase() || "bun";
 
-  if (requested === "next") {
+  if (requested === "bun" || requested === "next") {
     return {
-      runtime: "next",
-      requested: "next",
+      runtime: "bun",
+      requested: "bun",
       fallback: false,
-      reason: "default_next",
-      detail: "Next runtime selected.",
+      reason: "default_bun",
+      detail: "Bun runtime selected.",
       command: null,
       args: [],
     };
   }
   if (requested !== "hybrid") {
-    return fallbackNext(requested, "unsupported_runtime", `Unknown runtime '${requested}'; falling back to next.`);
+    return fallbackBun(requested, "unsupported_runtime", `Unknown runtime '${requested}'; falling back to bun.`);
   }
 
   const rustBin = opts.rustBin ?? env.MSO_RUST_SHELL_BIN ?? DEFAULT_RUST_BIN;
@@ -77,22 +77,22 @@ export function selectRuntime(opts = {}) {
   const port = opts.port ?? DEFAULT_PORT;
 
   if (!isFile(rustBin)) {
-    return fallbackNext("hybrid", "missing_rust_binary", `Compiled Rust host binary not found at ${rustBin}.`);
+    return fallbackBun("hybrid", "missing_rust_binary", `Compiled Rust host binary not found at ${rustBin}.`);
   }
   const indexHtml = path.join(String(assetsDir), "index.html");
   if (!isFile(indexHtml)) {
-    return fallbackNext("hybrid", "missing_svelte_build", `Svelte static build entry not found at ${indexHtml}.`);
+    return fallbackBun("hybrid", "missing_svelte_build", `Svelte static build entry not found at ${indexHtml}.`);
   }
   const apiOrigin = parseLoopbackOrigin(apiOriginRaw);
   if (!apiOrigin) {
-    return fallbackNext("hybrid", "invalid_loopback_api_origin", "Valid loopback --api-origin is required.");
+    return fallbackBun("hybrid", "invalid_loopback_api_origin", "Valid loopback --api-origin is required.");
   }
   const portNum = Number(port);
   if (!Number.isInteger(portNum) || portNum < 0 || portNum > 65535) {
-    return fallbackNext("hybrid", "invalid_port", `Port must be an integer in 0..65535 (got ${port}).`);
+    return fallbackBun("hybrid", "invalid_port", `Port must be an integer in 0..65535 (got ${port}).`);
   }
   if (nativeFsRoot !== null && nativeFsRoot !== "" && !isDir(nativeFsRoot)) {
-    return fallbackNext("hybrid", "missing_native_fs_root", `Native FS root directory not found at ${nativeFsRoot}.`);
+    return fallbackBun("hybrid", "missing_native_fs_root", `Native FS root directory not found at ${nativeFsRoot}.`);
   }
 
   const args = ["--assets", assetsDir, "--port", String(portNum), "--api-origin", apiOrigin];
@@ -118,9 +118,9 @@ export function buildRollbackPlan({ currentRuntime = "hybrid", lastKnownGoodSha 
   const steps = [
     {
       order: 1,
-      action: "select_next_runtime",
-      command: "node scripts/hybrid-runtime.mjs --check --runtime=next",
-      note: "Revert runtime selection to default Next shell with zero data conversion.",
+      action: "select_bun_runtime",
+      command: "bun scripts/hybrid-runtime.mjs --check --runtime=bun",
+      note: "Revert runtime selection to the default Bun server with zero data conversion.",
     },
     {
       order: 2,
@@ -130,9 +130,9 @@ export function buildRollbackPlan({ currentRuntime = "hybrid", lastKnownGoodSha 
     },
     {
       order: 3,
-      action: "verify_next_server",
+      action: "verify_bun_server",
       command: "scripts/server.mjs",
-      note: "Confirm Next cockpit serves / and /api/auth/me on the loopback port.",
+      note: "Confirm the Bun server serves / and /api/auth/me on the loopback port.",
     },
   ];
   if (lastKnownGoodSha) {
@@ -145,9 +145,9 @@ export function buildRollbackPlan({ currentRuntime = "hybrid", lastKnownGoodSha 
   }
   return {
     fromRuntime: currentRuntime,
-    toRuntime: "next",
+    toRuntime: "bun",
     lastKnownGoodSha: lastKnownGoodSha ? String(lastKnownGoodSha) : null,
-    nextIntact: true,
+    bunIntact: true,
     stateDirectory: "~/.mso",
     stateConversionRequired: false,
     steps,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 import { createCatalogTtl, catalogTtl, DEFAULT_CATALOG_TTL_MS } from "./catalog-ttl";
 import type { SkillCatalog } from "./catalog";
 
@@ -154,14 +154,14 @@ describe("/api/skills route integration", () => {
     const { GET } = await import("@/app/api/skills/route");
     const getSpy = vi.spyOn(catalogTtl, "get").mockResolvedValue(mockCatalog);
 
-    const res = await GET(new NextRequest("http://localhost/api/skills"));
+    const res = await GET(new MsoRequest("http://localhost/api/skills"));
     expect(res.status).toBe(200);
     expect(getSpy).toHaveBeenCalledWith({ refresh: false });
 
-    await GET(new NextRequest("http://localhost/api/skills?refresh=1"));
+    await GET(new MsoRequest("http://localhost/api/skills?refresh=1"));
     expect(getSpy).toHaveBeenCalledWith({ refresh: true });
 
-    await GET(new NextRequest("http://localhost/api/skills?refresh=true"));
+    await GET(new MsoRequest("http://localhost/api/skills?refresh=true"));
     expect(getSpy).toHaveBeenCalledWith({ refresh: true });
 
     getSpy.mockRestore();
@@ -171,7 +171,7 @@ describe("/api/skills route integration", () => {
     const { GET } = await import("@/app/api/skills/route");
     const getSpy = vi.spyOn(catalogTtl, "get");
 
-    await GET(new NextRequest("http://localhost/api/skills?name=nonexistent-skill"));
+    await GET(new MsoRequest("http://localhost/api/skills?name=nonexistent-skill"));
     expect(getSpy).not.toHaveBeenCalled();
 
     getSpy.mockRestore();

@@ -104,7 +104,7 @@ export async function uploadOneGuarded(input: {
     if (policy === "error") throw new HostError("destination already exists with different content; choose rename or guarded replace");
 
     if (policy === "rename") {
-      const alternate = renamed(filename, sha256), alternateFull = await parent.child(alternate), logicalAlternate = path.join(/* turbopackIgnore: true */ destReal, alternate);
+      const alternate = renamed(filename, sha256), alternateFull = await parent.child(alternate), logicalAlternate = path.join(destReal, alternate);
       await assertUploadTarget(logicalAlternate, destReal);
       const alternateHash = await existingHash(alternateFull);
       if (alternateHash === sha256) return { path: logicalAlternate, filename: alternate, status: "unchanged", sha256, previousSha256: alternateHash };

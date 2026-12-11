@@ -18,7 +18,7 @@ export async function descriptorPath(handle: FileHandle, write: boolean): Promis
   if (write) await assertIsolatedPath(real);
   if (isCredentialPath(real)) throw new HostError("Access to credential/sensitive files is blocked");
   for (const root of write ? writeRootList() : await readRootListWithWorkspace(real)) {
-    const canonical = path.resolve(/* turbopackIgnore: true */ root);
+    const canonical = path.resolve(root);
     if (isUnderRoot(real, canonical)) return real;
   }
   throw new HostError(`Path outside ${write ? "writable" : "readable"} roots`);
@@ -66,7 +66,7 @@ export async function pinDirectory(resolved: string, write: boolean, create = fa
   return { handle, async child(name) {
     if (!name || name === "." || name === ".." || path.basename(name) !== name || name.includes("\0")) throw new HostError("Invalid item name");
     const real = await descriptorPath(handle, write);
-    if (isCredentialPath(path.join(/* turbopackIgnore: true */ real, name))) throw new HostError("Access to credential/sensitive files is blocked");
+    if (isCredentialPath(path.join(real, name))) throw new HostError("Access to credential/sensitive files is blocked");
     return path.join(fdPath(handle.fd), name);
   } };
 }

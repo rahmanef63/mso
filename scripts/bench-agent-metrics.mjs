@@ -28,7 +28,6 @@ export function extractModelEvidence(value) {
   return { model: model ?? null, modelFamily: model ? modelFamily(model) : null, provider: provider ? String(provider).toLowerCase() : null };
 }
 
-
 export function extractToolTelemetry(value) {
   return walk(value, (row) => {
     if (!row || typeof row !== "object" || Array.isArray(row)) return null;

@@ -141,7 +141,6 @@ describe("learned workflow recipes", () => {
     expect(stored.active["mcp:legacy"][current.workflow.id]).toMatchObject({ intent: "new parallel task" });
   });
 
-
   it("compresses a long successful trace into a bounded replay route", async () => {
     const started = await memory.startWorkflow({ actor: "mcp:compact", intent: "inspect, update and prove a large repository change" });
     for (let i = 0; i < 45; i += 1) {
@@ -232,7 +231,5 @@ describe("learned workflow recipes", () => {
     expect(recipe.bestSteps[0]).toMatchObject({ target: "npm → curl", args: { cwd: "/srv/app" } });
     expect(recipe.bestSteps[1].args).toEqual({ path: "/srv/app/.env" });
   });
-
-
 
 });

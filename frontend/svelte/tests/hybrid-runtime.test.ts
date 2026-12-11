@@ -22,13 +22,14 @@ function makeFixture() {
   return { dir, rustBin, assetsDir, jailDir };
 }
 
-test("selectRuntime defaults to next when requested is omitted or next", () => {
+test("selectRuntime defaults to bun when requested is omitted, bun, or the old next name", () => {
   const def = selectRuntime({});
-  assert.equal(def.runtime, "next");
+  assert.equal(def.runtime, "bun");
   assert.equal(def.fallback, false);
   assert.equal(def.command, null);
   assert.deepEqual(def.args, []);
-  assert.equal(selectRuntime({ requested: "next" }).runtime, "next");
+  assert.equal(selectRuntime({ requested: "bun" }).runtime, "bun");
+  assert.equal(selectRuntime({ requested: "next" }).runtime, "bun");
 });
 
 test("selectRuntime chooses hybrid when binary, build, and loopback apiOrigin exist", () => {
@@ -57,20 +58,20 @@ test("selectRuntime chooses hybrid when binary, build, and loopback apiOrigin ex
   }
 });
 
-test("selectRuntime falls back cleanly to next on missing binary, build, or bad origin", () => {
+test("selectRuntime falls back cleanly to bun on missing binary, build, or bad origin", () => {
   const fx = makeFixture();
   try {
     const noBin = selectRuntime({
       requested: "hybrid", rustBin: path.join(fx.dir, "missing"), assetsDir: fx.assetsDir, apiOrigin: "http://127.0.0.1:4005",
     });
-    assert.equal(noBin.runtime, "next");
+    assert.equal(noBin.runtime, "bun");
     assert.equal(noBin.fallback, true);
     assert.equal(noBin.reason, "missing_rust_binary");
 
     const noBuild = selectRuntime({
       requested: "hybrid", rustBin: fx.rustBin, assetsDir: path.join(fx.dir, "missing-build"), apiOrigin: "http://127.0.0.1:4005",
     });
-    assert.equal(noBuild.runtime, "next");
+    assert.equal(noBuild.runtime, "bun");
     assert.equal(noBuild.fallback, true);
     assert.equal(noBuild.reason, "missing_svelte_build");
 
@@ -79,7 +80,7 @@ test("selectRuntime falls back cleanly to next on missing binary, build, or bad 
       "http://127.0.0.1:4005/api", "http://127.0.0.1:4005/?q=1", "file:///etc/passwd",
     ]) {
       const bad = selectRuntime({ requested: "hybrid", rustBin: fx.rustBin, assetsDir: fx.assetsDir, apiOrigin: badOrigin });
-      assert.equal(bad.runtime, "next", badOrigin);
+      assert.equal(bad.runtime, "bun", badOrigin);
       assert.equal(bad.fallback, true);
       assert.equal(bad.reason, "invalid_loopback_api_origin");
     }
@@ -92,7 +93,7 @@ test("selectRuntime falls back cleanly to next on missing binary, build, or bad 
     assert.equal(badFs.reason, "missing_native_fs_root");
 
     const unknown = selectRuntime({ requested: "wasm" });
-    assert.equal(unknown.runtime, "next");
+    assert.equal(unknown.runtime, "bun");
     assert.equal(unknown.fallback, true);
     assert.equal(unknown.reason, "unsupported_runtime");
   } finally {
@@ -132,13 +133,13 @@ test("selectRuntime accepts injected env parameter and CLI --check outputs JSON"
 test("buildRollbackPlan returns deterministic zero-conversion rollback steps", () => {
   const plan = buildRollbackPlan({ currentRuntime: "hybrid", lastKnownGoodSha: "6bcb8d65" });
   assert.equal(plan.fromRuntime, "hybrid");
-  assert.equal(plan.toRuntime, "next");
-  assert.equal(plan.nextIntact, true);
+  assert.equal(plan.toRuntime, "bun");
+  assert.equal(plan.bunIntact, true);
   assert.equal(plan.stateDirectory, "~/.mso");
   assert.equal(plan.stateConversionRequired, false);
   assert.equal(plan.lastKnownGoodSha, "6bcb8d65");
   assert.equal(plan.steps.length, 4);
-  assert.equal(plan.steps[0].action, "select_next_runtime");
+  assert.equal(plan.steps[0].action, "select_bun_runtime");
   assert.equal(plan.steps[1].target, "~/.mso");
   assert.equal(plan.steps[3].sha, "6bcb8d65");
 });

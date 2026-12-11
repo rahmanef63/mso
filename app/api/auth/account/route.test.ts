@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const session = { role: "owner" as "viewer" | "operator" | "owner" | null };
 const mocks = vi.hoisted(() => ({
@@ -25,7 +25,7 @@ vi.mock("@/lib/auth/account-profile", () => ({
 }));
 vi.mock("@/lib/host/audit-api", () => ({ audit: mocks.audit }));
 
-const post = (body: unknown) => new NextRequest("https://mso.example/api/auth/account", {
+const post = (body: unknown) => new MsoRequest("https://mso.example/api/auth/account", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),

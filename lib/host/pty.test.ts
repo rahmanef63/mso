@@ -6,7 +6,6 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { attachPty, closePty, hasPty, openPty, writePty } from "./pty";
 
-
 async function until(cond: () => boolean, ms: number): Promise<void> {
   const deadline = Date.now() + ms;
   while (!cond() && Date.now() < deadline)

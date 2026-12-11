@@ -190,8 +190,8 @@ it("is reachable from the agent-side dispatch, and only demo.* bypasses metadata
 });
 
 it("serves a reveal only to a live Owner session, private no-store, body {key,value} only",async()=>{
-  const f=await withCredentials(),{POST}=await import("@/app/api/v1/integrations/route"),{NextRequest}=await import("next/server");
-  const request=(body:unknown)=>new NextRequest("https://mso.example.test/api/v1/integrations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"reveal",...body as object})});
+  const f=await withCredentials(),{POST}=await import("@/app/api/v1/integrations/route"),{MsoRequest}=await import("@/lib/http/mso-fetch");
+  const request=(body:unknown)=>new MsoRequest("https://mso.example.test/api/v1/integrations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"reveal",...body as object})});
   const ok=await POST(request({user:"alice",provider:"cloudflare",connection:"dns",key:"apiToken"}));
   expect(ok.status).toBe(200);
   expect(await ok.json()).toEqual({key:"apiToken",value:A_KEY});

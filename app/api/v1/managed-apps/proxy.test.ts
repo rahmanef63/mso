@@ -7,7 +7,6 @@ type CatalogModule = typeof import("@/lib/managed-apps/catalog");
 // proxy-containment.test.ts.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-
 vi.mock("@/lib/managed-apps/session", () => ({ managedAppSession: vi.fn(async () => ({ device_id: "test" })) }));
 
 const dashboardUrl = { current: "http://127.0.0.1:9119" };
@@ -133,7 +132,7 @@ describe("managed-app proxy cookie isolation", () => {
     );
     expect(res.status).toBe(302);
     // Root-relative, never absolute: an absolute value would carry whatever host
-    // `req.url` was built from (the bind address under `next start --hostname 0.0.0.0`).
+    // `req.url` was built from (the bind address under `--hostname 0.0.0.0`).
     // Root-mounted there is no prefix to add either — the upstream's own path IS the
     // path on the app host.
     expect(res.headers.get("location")).toBe("/chat");
@@ -243,7 +242,6 @@ describe("managed-app proxy guards", () => {
     expect((await res.json()).error).toMatch(/loopback/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
-
 
   it("rejects traversal segments before touching the upstream", async () => {
     const { GET } = await import("./[id]/proxy/[[...path]]/route");

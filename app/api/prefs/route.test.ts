@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(async () => true),
@@ -28,7 +28,7 @@ describe("shared preferences role boundary", () => {
 
   it("requires Owner before changing cross-device preferences", async () => {
     const { POST } = await import("./route");
-    const request = new NextRequest("https://mso.example/api/prefs", {
+    const request = new MsoRequest("https://mso.example/api/prefs", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ quicklinks: [] }),
     });
@@ -40,7 +40,7 @@ describe("shared preferences role boundary", () => {
   it("does not parse or persist a delegated device's mutation", async () => {
     mocks.requireSession.mockResolvedValue(false);
     const { POST } = await import("./route");
-    const request = new NextRequest("https://mso.example/api/prefs", {
+    const request = new MsoRequest("https://mso.example/api/prefs", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ quicklinks: [{ id: "x" }] }),
     });
@@ -51,7 +51,7 @@ describe("shared preferences role boundary", () => {
 
   it("routes the updates section through the automation authority, not a bare file write", async () => {
     const { POST } = await import("./route");
-    const request = new NextRequest("https://mso.example/api/prefs", {
+    const request = new MsoRequest("https://mso.example/api/prefs", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ updates: { auto: true, channel: "main" } }),
     });
@@ -64,7 +64,7 @@ describe("shared preferences role boundary", () => {
   it("rejects an updates patch that could mean anything else", async () => {
     const { POST } = await import("./route");
     for (const updates of [{ auto: true, ref: "origin/main" }, { channel: "nightly" }, { auto: "yes" }]) {
-      const request = new NextRequest("https://mso.example/api/prefs", {
+      const request = new MsoRequest("https://mso.example/api/prefs", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ updates }),
       });

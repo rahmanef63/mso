@@ -1,13 +1,13 @@
 // The cockpit CSP is delivered by proxy.ts, so this pins the two font origins the
 // appearance presets need while proving the relaxation stayed data-only.
 import { describe, expect, it } from "vitest";
-import { NextRequest } from "next/server";
+import { MsoRequest } from "@/lib/http/mso-fetch";
 
 async function cockpitPolicy(): Promise<string> {
   // proxy.ts reads env at module load; a fresh import per test keeps that honest.
   const { proxy } = await import("./proxy");
   const res = await proxy(
-    new NextRequest(new URL("https://mso.example.com/apps"), {
+    new MsoRequest(new URL("https://mso.example.com/apps"), {
       headers: { host: "mso.example.com" },
     }),
   );

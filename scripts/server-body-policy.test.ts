@@ -40,8 +40,8 @@ describe("request body policy", () => {
 
 describe("matcher synchronization", () => {
   it("keeps the proxy matcher and the bypass list in sync", async () => {
-    // The matcher is a literal string (Next reads it at compile time), so the only
-    // way to keep it honest is to parse it back out of the source.
+    // The matcher is a literal string, so the only way to keep it honest is to
+    // parse it back out of the source.
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
     const match = /matcher:\s*\[("(?:[^"\\]|\\.)*")\]/.exec(source);
