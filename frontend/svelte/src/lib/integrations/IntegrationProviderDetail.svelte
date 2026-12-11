@@ -269,7 +269,7 @@
   .detail-mcp { border-top: 1px dashed var(--border); padding-top: 0.375rem; margin-top: 0.125rem; }
   .detail-mcp summary { cursor: pointer; font-size: 0.75rem; color: var(--accent); }
   .mcp-line { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; margin-top: 0.375rem; }
-  .mcp-label { font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); flex: 0 0 auto; }
+  .mcp-label { font-size: 0.75rem; text-transform: none; letter-spacing: 0; color: var(--muted); flex: 0 0 auto; }
   .mcp-call {
     flex: 1 1 12rem; min-width: 0; font-size: 0.6875rem; color: var(--fg);
     background: color-mix(in srgb, var(--fg) 6%, transparent); border-radius: 0.25rem;

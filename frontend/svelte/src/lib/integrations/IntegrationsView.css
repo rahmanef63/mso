@@ -57,7 +57,7 @@
   font-size: 0.8125rem; padding: 0.3rem 0.7rem; border: 0; border-radius: 999px; background: transparent;
 }
 .int-tabs button:hover { background: var(--fill); }
-.int-tabs button[aria-selected="true"] {
+.int-tabs button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600;
 }
 

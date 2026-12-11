@@ -187,7 +187,7 @@
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to view providers, configure credentials and open transfer previews. Sign in from an
-      Owner device to manage integrations.
+      Owner device to manage connections.
     </p>
   {:else}
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
@@ -204,7 +204,7 @@
           <path d="m16 16 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
       </span>
-      <label class="int-visually-hidden" for="integrations-search">Search integrations</label>
+      <label class="int-visually-hidden" for="integrations-search">Search connections</label>
       <input
         id="integrations-search"
         type="search"
@@ -245,12 +245,11 @@
       Showing {activeUserLabel}. The console loads one credential owner at a time; switching reloads their connections.
     </p>
 
-    <div class="int-tabs" role="tablist" aria-label="Provider categories">
+    <div class="int-tabs" role="group" aria-label="Provider categories">
       {#each INTEGRATION_CATEGORIES as tab (tab.id)}
         <button
           type="button"
-          role="tab"
-          aria-selected={category === tab.id}
+          aria-pressed={category === tab.id}
           onclick={() => { category = tab.id; }}
         >{tab.label}</button>
       {/each}
@@ -264,7 +263,7 @@
       {:else if catalog.kind === "loading"}
         <p>Loading the provider catalog...</p>
       {:else if providers.length === 0}
-        <p>No integration providers are registered for this installation.</p>
+        <p>No connection providers are registered for this installation.</p>
       {:else if cards.length === 0}
         <p>
           No providers match {appliedQuery ? `"${appliedQuery}"` : "this filter"} for {activeUserLabel}.
@@ -273,7 +272,7 @@
         <p class="int-scope-note">No saved connections for {activeUserLabel} yet. Open a provider below to add one.</p>
       {/if}
       {#if view.kind === "ready" && catalog.kind === "ready" && providers.length > 0 && cards.length > 0}
-        <ul class="int-grid" aria-label="Integration providers">
+        <ul class="int-grid" aria-label="Connections">
           {#each cards as card (card.id)}
             <li class="int-card" data-tone={providerTone(card)}>
               <button
