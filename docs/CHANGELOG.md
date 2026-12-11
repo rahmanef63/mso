@@ -11,6 +11,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `ui` shape Browser and Connections like OpenBot
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
 
+**Fixed**
+
+- `ui` flatten the connection detail after ten audits
+
 **Changed**
 
 - `runtime` run the host on Bun without Next types (#486)
