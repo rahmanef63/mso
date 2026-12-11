@@ -1,0 +1,197 @@
+/* Per-shell feature chrome. Files already owns its own bar. Other features
+   use one flat command row on macOS and Windows, and no second title on phones. */
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header h2.app-title,
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .feature-header h2.app-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header {
+  gap: 2px;
+  flex-wrap: nowrap;
+  min-height: 40px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header h2 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .service-actions, .terminal-shell .toolbar, .terminal-shell .pane-head) button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .service-actions, .terminal-shell .toolbar) button:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .service-actions, .terminal-shell) button.danger {
+  color: var(--danger);
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .terminal-shell) button.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 4px;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header .cmd-search {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .terminal-shell .toolbar) input[type="search"] {
+  width: min(14rem, 42vw);
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-scroll {
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-table thead th {
+  background: var(--window-bg, var(--panel-solid));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-table button {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-table button:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 6px 8px;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-kpis > div {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.status-pill, .service-row .pill, .terminal-shell .pill) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .chip {
+  min-height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .chip[aria-pressed="true"] {
+  background: var(--fill);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .service-list {
+  gap: 0;
+  max-height: none;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .service-row {
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 0;
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .service-row:hover {
+  background: var(--fill);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell {
+  gap: 0;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .toolbar {
+  gap: 2px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .tabstrip {
+  gap: 0;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .tab {
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .tab.selected {
+  background: var(--fill);
+  border-bottom: 2px solid var(--accent);
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .add {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .xterm-host {
+  border: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 640px) {
+  .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header {
+    flex-wrap: wrap;
+  }
+}

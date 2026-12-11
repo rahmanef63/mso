@@ -79,36 +79,21 @@
 
 <section aria-labelledby="processes-title" aria-busy={view.kind === "loading"} data-processes-state={stateTag}>
   <header class="feature-header">
-    <h2 id="processes-title">Processes</h2>
+    <h2 id="processes-title" class="app-title">Processes</h2>
+    <label class="cmd-search">
+      <span class="sr-only" id="process-filter-label">Search processes</span>
+      <input id="process-filter" type="search" bind:value={filterQuery} aria-labelledby="process-filter-label" placeholder="Search processes" />
+    </label>
     <div class="head-actions">
       <label class="auto-toggle">
         <input type="checkbox" checked={autoRefresh} onchange={toggleAutoRefresh} />
         Auto refresh
       </label>
-      <button disabled={view.kind === "loading"} onclick={() => void controller?.refresh()}>
-        {view.kind === "loading" ? "Loading..." : "Refresh processes"}
+      <button type="button" disabled={view.kind === "loading"} onclick={() => void controller?.refresh()}>
+        {view.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
     </div>
   </header>
-
-  <div class="process-controls">
-    <div class="control-field filter-field">
-      <label for="process-filter">Search processes</label>
-      <input id="process-filter" type="search" bind:value={filterQuery} placeholder="PID, name, status, or command" />
-    </div>
-    <div class="control-field sort-field">
-      <label for="process-sort">Sort by</label>
-      <select id="process-sort" value={sortBy} onchange={(event) => applySort(event.currentTarget.value as ProcessSortKey)}>
-        <option value="cpu">CPU</option>
-        <option value="mem">Memory</option>
-        <option value="pid">PID</option>
-        <option value="name">Name</option>
-      </select>
-    </div>
-    <button class="direction" type="button" onclick={() => { direction = direction === "asc" ? "desc" : "asc"; }}>
-      {direction === "asc" ? "Ascending" : "Descending"}
-    </button>
-  </div>
 
   {#if view.kind === "ready" && view.processes.length > 0}
     <dl class="process-kpis">
@@ -132,30 +117,30 @@
         <table class="process-table">
           <thead>
             <tr>
+              <th scope="col" aria-sort={ariaSort("name")}>
+                <button type="button" class="th-sort" onclick={() => applySort("name")}>Name</button>
+              </th>
+              <th scope="col" class="num" aria-sort={ariaSort("cpu")}>
+                <button type="button" class="th-sort" onclick={() => applySort("cpu")}>CPU</button>
+              </th>
+              <th scope="col" class="num" aria-sort={ariaSort("mem")}>
+                <button type="button" class="th-sort" onclick={() => applySort("mem")}>Memory</button>
+              </th>
               <th scope="col" class="num" aria-sort={ariaSort("pid")}>
                 <button type="button" class="th-sort" onclick={() => applySort("pid")}>PID</button>
               </th>
-              <th scope="col" aria-sort={ariaSort("name")}>
-                <button type="button" class="th-sort" onclick={() => applySort("name")}>Process</button>
-              </th>
               <th scope="col">Status</th>
-              <th scope="col" class="num" aria-sort={ariaSort("cpu")}>
-                <button type="button" class="th-sort" onclick={() => applySort("cpu")}>CPU%</button>
-              </th>
-              <th scope="col" class="num" aria-sort={ariaSort("mem")}>
-                <button type="button" class="th-sort" onclick={() => applySort("mem")}>Mem</button>
-              </th>
               <th scope="col" class="num">Detail</th>
             </tr>
           </thead>
           <tbody>
             {#each visibleProcesses as proc (proc.pid)}
               <tr data-selected={selected?.pid === proc.pid}>
-                <td class="num"><code>{proc.pid}</code></td>
                 <td class="proc-name" title={proc.name}>{proc.name}</td>
-                <td><span class="status-pill">{proc.status || "-"}</span></td>
                 <td class="num" class:cpu-hot={proc.cpu > 50}>{proc.cpu.toFixed(1)}%</td>
                 <td class="num">{proc.mem.toFixed(0)} MiB</td>
+                <td class="num"><code>{proc.pid}</code></td>
+                <td><span class="status-pill">{proc.status || "-"}</span></td>
                 <td class="num">
                   <button
                     type="button"

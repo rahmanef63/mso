@@ -56,7 +56,7 @@
 >
   <header class="feature-header">
     <div class="term-heading">
-      <h2 id="terminal-title">Terminal</h2>
+      <h2 id="terminal-title" class="app-title">Terminal</h2>
       <span class="status-pill" role="status" aria-live="polite">{activeStatus}</span>
       <span class="tab-count">{tabs.length} / {MAX_TABS} tabs</span>
     </div>

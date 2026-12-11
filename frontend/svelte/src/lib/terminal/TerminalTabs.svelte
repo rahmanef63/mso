@@ -85,7 +85,7 @@
     title={tabs.length >= MAX_TABS ? `Maximum ${MAX_TABS} tabs` : "New tab"}
     disabled={tabs.length >= MAX_TABS}
     onclick={onadd}
-  >+ New Tab</button>
+  >New tab</button>
 </div>
 
 <style>
