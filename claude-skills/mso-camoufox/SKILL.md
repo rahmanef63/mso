@@ -26,6 +26,34 @@ Camoufox is MSO's anti-fingerprinting Firefox on a headless X display. It is use
 - Tell the user to open the Browser app / Settings to drive the live persistent screen.
 - Diagnose non-secret service failures and resource pressure.
 
+## Page kit for automated runs
+
+`scripts/page-kit.mjs` in this skill is a set of read-only Playwright helpers for the disposable `camoufox-browse` page. They work with any Playwright page, need no extra dependency, and never patch or mask the page:
+
+```js
+// MSO_ROOT resolves as in "Persistent Browser app power" below.
+const { openPage } = await import(`${process.env.MSO_ROOT}/claude-skills/mso-camoufox/scripts/page-kit.mjs`);
+
+const result = await openPage(page, "https://example.com");
+if (result.challenge.state !== "clear") {
+  // checking that never cleared, needs-user or blocked: stop and ask the user to take over
+  // in the Browser app. Do not retry or click the challenge.
+}
+console.log(result.full);                // first read: full accessibility snapshot
+await page.click("text=Next");
+console.log((await result.read()).diff);  // later reads of the same URL: changed lines only
+```
+
+- `openPage` = navigate, settle, wait out a self-solving interstitial, reject a cookie banner, read.
+- `createSettler(page).settle()` waits until XHR/fetch and visible `aria-busy`/skeleton/shimmer placeholders have been quiet for 500 ms (10 s cap).
+- `awaitChallenge(page)` returns `clear`, `needs-user` or `blocked`; a "checking" interstitial still showing after 15 s becomes `needs-user`.
+- `rejectCookieBanner(page)` clicks only a visible reject/decline control. It never accepts.
+- `createReader(page)` returns the full snapshot first, then line diffs until the URL changes.
+
+## Persistent session profiles and idle stop
+
+The persistent unit reads `CAMOUFOX_PROFILE_NAME` (default `linkedin`, the original profile) to pick a sibling profile under `~/.local/share/camoufox/profiles/`, each with its own snapshot generations. The name is `a-z 0-9 _ -`, up to 32 characters. The session also stops itself once no Browser app viewer has been connected for `CAMOUFOX_IDLE_STOP_SEC` (default 1800; `0` disables). Both are host settings in a unit drop-in (`systemctl --user edit camoufox-vnc.service`), set by the operator, never by an agent. Switching profile requires a stop and start.
+
 ## What an agent must never retrieve or expose
 
 - the one-time noVNC/VNC password or a URL containing it;

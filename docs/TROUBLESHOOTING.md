@@ -352,6 +352,13 @@ That is the expected idle state. The user unit is intentionally not enabled at b
 a finite lease. The human-facing Browser app may start it from Browser/Settings when needed.
 Agent website audits should normally use the verified `camoufox-browse` automation skill with a disposable profile instead, so the persistent logged-in VNC session can remain off.
 
+### Browser turned itself off
+
+The launcher stops the session once no viewer has been connected for `CAMOUFOX_IDLE_STOP_SEC`
+seconds (default 1800) and logs `no viewer for <n>s, stopping`. Start it again from the Browser
+app; tabs are restored. Set the variable to `0` in a unit drop-in to keep only the
+`RuntimeMaxSec` lease.
+
 ### Browser reports secure embedding is unavailable
 
 The Browser requires a reserved split-origin host. Configure
@@ -368,7 +375,8 @@ webroot is rebuilt from the installed noVNC package.
 ### Camoufox starts with no saved logins
 
 Verify `CAMOUFOX_PROFILE` points at the persistent profile under the user's local share tree,
-not a cache directory. Stop the session before restoring the profile/session backup. Treat
+not a cache directory. If the unit sets `CAMOUFOX_PROFILE_NAME`, the session uses that sibling
+profile (and its own `session-backup-<name>` snapshots); the journal logs which profile started. Stop the session before restoring the profile/session backup. Treat
 the profile as account credentials: it can contain live cookies.
 
 ### Browser is slow on mobile
