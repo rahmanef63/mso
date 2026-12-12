@@ -134,6 +134,31 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/v1/sys/cleanup", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/memory-backup", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/sys/update/automation", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    // Routes added after the R3G table. Exact paths stay ahead of families in
+    // match_route_policy, so "/api/v1/workflows" does not inherit the webhook verbs.
+    RoutePolicy { path: "/api/v1/apps", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/flows", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/jev", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/projects/candidates", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/sys/slice-resources", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/workflow-embeds", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/integrations/google/callback", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/integrations/google/start", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/sw", prefix: false, methods: &["GET", "HEAD"], max_body_bytes: 0, forward_authorization: false },
+    // Inbound machine callbacks. Their own handlers authenticate the caller.
+    // Browser CSRF is skipped for these prefixes in server.rs, matching proxy.ts.
+    RoutePolicy { path: "/api/v1/channels/discord/", prefix: true, methods: &["POST"], max_body_bytes: 1024 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/channels/telegram/", prefix: true, methods: &["POST"], max_body_bytes: 1024 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/workflows/webhook/", prefix: true, methods: &["GET", "POST", "PUT", "PATCH", "DELETE"], max_body_bytes: 64 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/temp-share/", prefix: true, methods: &["GET", "HEAD"], max_body_bytes: 0, forward_authorization: false },
+    // Bun serves these HTML documents from app/integrations before the static shell.
+    // They stay off the Vite dev allowlist so `bun run dev` keeps the Svelte route.
+    RoutePolicy { path: "/integrations", prefix: false, methods: &["GET", "HEAD"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/integrations/embed", prefix: false, methods: &["GET", "HEAD"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/integrations/manager", prefix: false, methods: &["GET", "HEAD"], max_body_bytes: 0, forward_authorization: false },
+    // Left unlisted on purpose:
+    // /api/v1/exec/run and /api/v1/editor/exec stay 404 (no shell-host exec).
+    // /api/internal/socket-policy is an in-process Bun check, not a public route.
 ];
 
 #[derive(Debug, Clone)]
@@ -1358,5 +1383,53 @@ mod tests {
         assert!(!consent.forward_authorization);
         assert!(match_route_policy("/oauth/authorize/extra").is_none());
         assert!(match_route_policy("/api/oauth").is_none());
+    }
+
+    #[test]
+    fn matches_product_routes_the_shell_used_to_drop() {
+        let exact: &[(&str, &[&str], usize)] = &[
+            ("/api/v1/apps", &["GET"], 0),
+            ("/api/v1/flows", &["GET", "POST"], 16 * 1024),
+            ("/api/v1/jev", &["GET", "POST"], 16 * 1024),
+            ("/api/v1/projects/candidates", &["GET"], 0),
+            ("/api/v1/sys/slice-resources", &["GET"], 0),
+            ("/api/v1/workflow-embeds", &["GET", "POST"], 16 * 1024),
+            ("/api/integrations/google/callback", &["GET"], 0),
+            ("/api/integrations/google/start", &["POST"], 16 * 1024),
+            ("/api/sw", &["GET", "HEAD"], 0),
+            ("/integrations", &["GET", "HEAD"], 0),
+            ("/integrations/embed", &["GET", "HEAD"], 0),
+            ("/integrations/manager", &["GET", "HEAD"], 0),
+        ];
+        for &(path, methods, max_body) in exact {
+            let p = match_route_policy(path).unwrap_or_else(|| panic!("missing {path}"));
+            assert!(!p.prefix, "{path}");
+            assert_eq!(p.methods, methods, "{path}");
+            assert_eq!(p.max_body_bytes, max_body, "{path}");
+            assert!(!p.forward_authorization, "{path}");
+        }
+
+        let families: &[(&str, &str, &[&str], usize)] = &[
+            ("/api/v1/channels/discord/11111111-1111-1111-1111-111111111111", "/api/v1/channels/discord/", &["POST"], 1024 * 1024),
+            ("/api/v1/channels/telegram/11111111-1111-1111-1111-111111111111", "/api/v1/channels/telegram/", &["POST"], 1024 * 1024),
+            ("/api/v1/workflows/webhook/graph/hook", "/api/v1/workflows/webhook/", &["GET", "POST", "PUT", "PATCH", "DELETE"], 64 * 1024),
+            ("/api/v1/temp-share/share-1", "/api/v1/temp-share/", &["GET", "HEAD"], 0),
+        ];
+        for &(target, family, methods, max_body) in families {
+            let p = match_route_policy(target).unwrap_or_else(|| panic!("missing {target}"));
+            assert_eq!(p.path, family, "{target}");
+            assert!(p.prefix, "{target}");
+            assert_eq!(p.methods, methods, "{target}");
+            assert_eq!(p.max_body_bytes, max_body, "{target}");
+        }
+
+        let workflows = match_route_policy("/api/v1/workflows").unwrap();
+        assert_eq!(workflows.methods, &["GET", "POST"]);
+        let channels = match_route_policy("/api/v1/channels").unwrap();
+        assert_eq!(channels.methods, &["GET", "POST"]);
+        assert!(match_route_policy("/api/v1/workflows/extra").is_none());
+        assert!(match_route_policy("/api/v1/exec/run").is_none());
+        assert!(match_route_policy("/api/v1/editor/exec").is_none());
+        assert!(match_route_policy("/api/internal/socket-policy").is_none());
     }
 }

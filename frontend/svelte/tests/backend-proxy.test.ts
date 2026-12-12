@@ -42,12 +42,18 @@ test("proxy allowlist matches exact Increments 1-5 paths, not siblings or exec",
     "/api/v1/fs/copy", "/api/v1/fs/list?path=~", "/api/v1/fs/move", "/api/v1/fs/raw?path=~/a.png",
     "/api/v1/fs/read?path=~/a", "/api/v1/fs/search?q=x", "/api/v1/fs/upload", "/api/v1/fs/usage", "/api/v1/fs/write", "/api/v1/fs/mkdir", "/api/v1/fs/delete", "/api/v1/fs/zip",
     "/api/v1/term/open", "/api/v1/term/stream?id=t1", "/api/v1/term/input", "/api/v1/term/resize", "/api/v1/term/close",
+    "/api/v1/apps", "/api/v1/flows", "/api/v1/jev", "/api/v1/projects/candidates",
+    "/api/v1/sys/slice-resources", "/api/v1/workflow-embeds", "/api/sw",
+    "/api/integrations/google/callback", "/api/integrations/google/start",
+    "/api/v1/channels/discord/11111111-1111-1111-1111-111111111111",
+    "/api/v1/channels/telegram/11111111-1111-1111-1111-111111111111",
+    "/api/v1/workflows/webhook/graph/hook", "/api/v1/temp-share/share-1",
   ]) {
     assert.equal(patterns.some((p) => p.test(path)), true, path);
   }
   for (const path of [
     "/api/auth/me/secret", "/api/health/debug", "/api/config/extra", "/api/oauth", "/api/v1/exec/run", "/api/v1/editor/exec",
-    "/api/v1/sys/services/logs/extra",
+    "/api/v1/sys/services/logs/extra", "/api/v1/workflows/extra", "/api/internal/socket-policy",
   ]) {
     assert.equal(patterns.some((p) => p.test(path)), false, path);
   }
@@ -71,9 +77,13 @@ test("route families are declared as prefixes in the Rust policy table", () => {
   const families = [...source.matchAll(/^\s*"(\/api[^"]*\/)"\s*:\s*\[/gm)].map((m) => m[1]);
   assert.deepEqual(families.sort(), [
     "/api/oauth/",
+    "/api/v1/channels/discord/",
+    "/api/v1/channels/telegram/",
     "/api/v1/features/",
     "/api/v1/managed-apps/",
     "/api/v1/shell-apps/",
+    "/api/v1/temp-share/",
+    "/api/v1/workflows/webhook/",
   ]);
   for (const family of families) {
     assert.match(
@@ -101,6 +111,13 @@ test("route methods and CSRF depth-2 are enforced before proxying", () => {
   assert.equal(r2.rec.status, 403);
   const r3 = makeRes();
   assert.equal(uploadRoute.bypass({ method: "POST", headers: { "sec-fetch-site": "same-origin" } }, r3.res), undefined);
+
+  const hook = proxy["^/api/v1/workflows/webhook/"];
+  const inbound = makeRes();
+  assert.equal(hook.bypass({ method: "POST", url: "/api/v1/workflows/webhook/graph/hook", headers: { "sec-fetch-site": "cross-site" } }, inbound.res), undefined);
+  const discord = proxy["^/api/v1/channels/discord/"];
+  const channel = makeRes();
+  assert.equal(discord.bypass({ method: "POST", url: "/api/v1/channels/discord/11111111-1111-1111-1111-111111111111", headers: { "sec-fetch-site": "cross-site" } }, channel.res), undefined);
 });
 
 test("fs/zip is a GET like app/api/v1/fs/zip/route.ts and memory accepts DELETE", () => {

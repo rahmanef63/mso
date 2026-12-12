@@ -6,6 +6,15 @@ pub fn is_mutating_method(method: &str) -> bool {
     matches!(method, "POST" | "PUT" | "PATCH" | "DELETE")
 }
 
+/// Inbound callbacks authenticate themselves (webhook secret, Discord signature,
+/// Telegram secret token). Same-origin browser proof would reject the caller.
+pub fn skips_browser_csrf(target: &str) -> bool {
+    let path = target.split_once('?').map_or(target, |(p, _)| p);
+    path.starts_with("/api/v1/workflows/webhook/")
+        || path.starts_with("/api/v1/channels/discord/")
+        || path.starts_with("/api/v1/channels/telegram/")
+}
+
 pub fn is_cross_origin_mutation(
     method: &str,
     sec_fetch_site: Option<&str>,
@@ -108,6 +117,16 @@ mod tests {
             None,
             None
         ));
+    }
+
+    #[test]
+    fn inbound_callbacks_skip_browser_csrf_without_opening_sibling_routes() {
+        assert!(skips_browser_csrf("/api/v1/workflows/webhook/graph/hook"));
+        assert!(skips_browser_csrf("/api/v1/channels/discord/11111111-1111-1111-1111-111111111111"));
+        assert!(skips_browser_csrf("/api/v1/channels/telegram/11111111-1111-1111-1111-111111111111?x=1"));
+        assert!(!skips_browser_csrf("/api/v1/workflows"));
+        assert!(!skips_browser_csrf("/api/v1/channels"));
+        assert!(!skips_browser_csrf("/api/v1/exec/run"));
     }
 
     #[test]

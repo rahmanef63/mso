@@ -312,11 +312,13 @@ export async function proxy(request: MsoRequest) {
     pathname === "/oauth/token" || pathname === "/oauth/register";
   const isA2A = pathname === "/a2a/v1" || pathname === "/.well-known/agent-card.json";
   const isMachineProtocol = isMcp || isA2A;
-  // Workflow webhook triggers are intentionally inbound machine endpoints. Their
-  // own route enforces method, rate, body bounds, idempotency and optional bearer
-  // auth; browser-cookie CSRF proof would make legitimate external webhooks
-  // impossible and is not their authentication authority.
-  const isWorkflowWebhook = pathname.startsWith("/api/v1/workflows/webhook/");
+  // Workflow hooks and channel callbacks are inbound machine endpoints. Each
+  // route checks its own secret or provider signature. Browser-cookie CSRF
+  // proof would reject Discord, Telegram, and external workflow callers.
+  const isInboundWebhook =
+    pathname.startsWith("/api/v1/workflows/webhook/") ||
+    pathname.startsWith("/api/v1/channels/discord/") ||
+    pathname.startsWith("/api/v1/channels/telegram/");
   const isApi = pathname.startsWith("/api/") || isMachineProtocol || (["/integrations", "/integrations/manager", "/integrations/embed"].includes(pathname) && ["GET", "HEAD"].includes(request.method));
   // The historical same-origin bridge is permanently closed. noVNC is executable
   // third-party code and is served only from its reserved split-origin host above.
@@ -330,7 +332,7 @@ export async function proxy(request: MsoRequest) {
   const isOAuthAuthorize = pathname.replace(/\/+$/, "") === "/oauth/authorize";
   const needsCsrfGate =
     isOAuthAuthorize ||
-    (isApi && !isMachineProtocol && !isWorkflowWebhook &&
+    (isApi && !isMachineProtocol && !isInboundWebhook &&
       pathname !== "/api/internal/socket-policy" && pathname !== "/api/integrations/setup");
   if (MUTATING.has(request.method) && needsCsrfGate && crossOriginMutation(request))
     return blocked();

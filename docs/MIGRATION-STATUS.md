@@ -62,8 +62,12 @@ That is 6 of 129 route modules (4.7%). Write, copy, delete, upload, exec,
 terminal, auth, and MCP stay on the Bun process. `fs/*` as a whole is not native.
 Hybrid memory is the Bun process plus the shell, not a Rust-only process.
 
-The last proxy-parity run recorded 97 Rust route policies. This recount did
-not re-run `node scripts/check-proxy-parity.mjs`.
+Proxy parity was re-run on 2026-12-12 (`node scripts/check-proxy-parity.mjs`).
+Rust policies are 115. The dev allowlist shares 106 of them. Nine paths are
+Rust-only: the six machine-protocol routes, plus the three integration HTML
+documents. App route handlers are still 129. Three routes stay unlisted on
+purpose: `/api/v1/exec/run`, `/api/v1/editor/exec`, and
+`/api/internal/socket-policy`.
 
 ## How to recount
 

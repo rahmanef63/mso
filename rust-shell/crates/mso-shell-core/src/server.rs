@@ -1,6 +1,6 @@
 use crate::assets::{AssetError, AssetRoot};
 use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
-use crate::csrf::{has_session_cookie, is_cross_origin_mutation};
+use crate::csrf::{has_session_cookie, is_cross_origin_mutation, skips_browser_csrf};
 use crate::fs_jail;
 use crate::http::{
     read_request_with_limit, write_managed_response, write_response, write_response_with_len,
@@ -179,6 +179,27 @@ fn is_term_ws_path(target: &str) -> bool {
 fn is_oauth_consent_path(target: &str) -> bool {
     let path = target.split_once('?').map_or(target, |(p, _)| p);
     path == "/oauth/authorize" && !path.contains("..") && !path.contains('\\')
+}
+
+/// Bun rewrites `/sw.js` to the generated worker before static files. The asset
+/// jail would 404 the dotted name, so the shell host performs the same rewrite.
+fn rewrite_service_worker(req: &mut ParsedRequest) {
+    if req.method != "GET" && req.method != "HEAD" {
+        return;
+    }
+    let (path, query) = req.target.split_once('?').map_or((req.target.as_str(), None), |(p, q)| (p, Some(q)));
+    if path != "/sw.js" {
+        return;
+    }
+    req.target = match query {
+        Some(q) => format!("/api/sw?{q}"),
+        None => "/api/sw".to_string(),
+    };
+}
+
+fn is_integration_document(target: &str) -> bool {
+    let path = target.split_once('?').map_or(target, |(p, _)| p);
+    matches!(path, "/integrations" | "/integrations/embed" | "/integrations/manager")
 }
 
 fn hex_val(b: u8) -> Option<u8> {
@@ -762,6 +783,9 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
         HostClass::Cockpit => {}
     }
 
+    let mut req = req;
+    rewrite_service_worker(&mut req);
+
     let req_path = req.target.split_once('?').map_or(req.target.as_str(), |(p, _)| p);
     if req_path == "/healthz" {
         const HEALTHZ_BODY: &[u8] = br#"{"ok":true,"runtime":"mso-shell-host"}"#;
@@ -832,14 +856,16 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
             );
             return;
         }
-        if is_cross_origin_mutation(
-            &req.method,
-            req.sec_fetch_site.as_deref(),
-            req.origin.as_deref(),
-            req.host.as_deref(),
-            req.x_forwarded_host.as_deref(),
-            req.cookie.as_deref(),
-        ) {
+        if !skips_browser_csrf(&req.target)
+            && is_cross_origin_mutation(
+                &req.method,
+                req.sec_fetch_site.as_deref(),
+                req.origin.as_deref(),
+                req.host.as_deref(),
+                req.x_forwarded_host.as_deref(),
+                req.cookie.as_deref(),
+            )
+        {
             let _ = write_response(
                 stream,
                 403,
@@ -912,6 +938,28 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
             headers.push(("Cache-Control".into(), "no-store".into()));
             let _ = write_response(stream, proxied.status, &proxied.content_type, &headers, &proxied.body);
             return;
+        }
+        let _ = write_response(
+            stream,
+            404,
+            "application/json; charset=utf-8",
+            &[("Cache-Control".into(), "no-store".into())],
+            br#"{"error":"not_found"}"#,
+        );
+        return;
+    }
+
+    // Integration setup documents are Bun routes, not the static shell. A fresh
+    // load of /integrations must reach app/integrations/route.ts.
+    if is_integration_document(&req.target) && (req.method == "GET" || req.method == "HEAD") {
+        if let Some(upstream) = &cfg.api_origin {
+            if match_route_policy(&req.target).is_some() {
+                let proxied = forward_api_request(upstream, &to_forward_req(&req));
+                let mut headers = proxied.extra_headers;
+                headers.push(("Cache-Control".into(), "no-store".into()));
+                let _ = write_response(stream, proxied.status, &proxied.content_type, &headers, &proxied.body);
+                return;
+            }
         }
         let _ = write_response(
             stream,
