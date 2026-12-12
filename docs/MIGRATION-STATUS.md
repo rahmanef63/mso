@@ -22,10 +22,18 @@ Svelte is 94% because increments 1 to 4 are done and increment 5 is 60%
 switch and a real-device iPhone check do not).
 
 Rust is 84.5% because R0, R2, and R4 are done, R1 Tauri binaries are 50%,
-and R3 production retirement of Node is 85%.
+and R3 production retirement of the Bun host is 85%.
 
 The remaining 9.8 points are the Tauri OS packages and the live host switch.
 They are not a claim that 90% of requests run in Rust.
+
+On 2026-12-12 the Linux desktop crate was compiled and tested. Rust 1.100.1
+and WebKitGTK 4.1 were used because Tauri 2.13 does not build on the Rust 1.83
+that still compiles the zero-dependency shell workspace. `cargo test` in
+`rust-shell/desktop-tauri` passed 13 tests, and `cargo build` produced the
+debug binary. That is not a launched desktop session, not an installer bundle,
+and not a macOS or Windows build, so R1 stays 50% and the program stays 90.2%.
+The live `mso.service` switch was not done. The default host is still Bun.
 
 ## What the tree is
 
