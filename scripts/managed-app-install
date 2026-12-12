@@ -111,6 +111,16 @@ if [ "$ACTION" = "uninstall" ] && [ "${1:-}" = "--help" ]; then
   exit 0
 fi
 
+# A removal preview only prints the planned change. It must run before the
+# user-bus and Docker preflight, or the preview is unreachable on a host that
+# has neither, which is exactly when an operator wants to see the plan first.
+PREVIEW_UNINSTALL=0
+if [ "$ACTION" = "uninstall" ] && [ "${1:-}" = "--yes" ] && [ "${2:-}" = "--dry-run" ]; then
+  case "$APP" in
+    hermes|openclaw) PREVIEW_UNINSTALL=1 ;;
+  esac
+fi
+
 # Both apps are installed as systemd USER units, and `systemctl --user` finds the
 # user's systemd instance through XDG_RUNTIME_DIR. MSO may be running as a systemd
 # SYSTEM unit with `User=`, which inherits no login session and therefore no such
@@ -157,7 +167,7 @@ HERMES_RUNTIME=native
 
 # Checked HERE, before ~20 minutes of downloading and compiling, because the last
 # step is the most expensive place to discover a missing environment variable.
-if command -v systemctl >/dev/null 2>&1; then
+if [ "$PREVIEW_UNINSTALL" != 1 ] && command -v systemctl >/dev/null 2>&1; then
   if ensure_user_bus; then
     log "user systemd bus: ${XDG_RUNTIME_DIR}/bus"
   elif [ "$APP" = "hermes" ] && docker_cli; then
@@ -174,7 +184,7 @@ runtime when Docker is available to the MSO service account.
 MSG
     exit 1
   fi
-else
+elif [ "$PREVIEW_UNINSTALL" != 1 ]; then
   if [ "$APP" = "hermes" ] && docker_cli; then
     HERMES_RUNTIME=docker
     log "systemd is unavailable; Hermes will use its pinned Docker runtime"

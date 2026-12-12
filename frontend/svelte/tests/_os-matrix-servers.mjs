@@ -359,39 +359,27 @@ export async function verifyAssetEndpoints(origin, label) {
 }
 
 export async function waitForVisibleImagesDecoded(page) {
-  await page.evaluate(async () => {
-    const imgs = [...document.querySelectorAll("img")];
-    for (const img of imgs) {
-      const style = getComputedStyle(img);
-      const rect = img.getBoundingClientRect();
-      const visible = style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
-      if (visible && img.loading === "lazy") img.loading = "eager";
-    }
+  const report = await page.evaluate(async () => {
     const deadline = Date.now() + 8_000;
-    while (Date.now() < deadline) {
-      const pending = imgs.filter((img) => {
+    let results = [];
+    while (true) {
+      results = [];
+      for (const img of document.querySelectorAll("img")) {
         const style = getComputedStyle(img);
         const rect = img.getBoundingClientRect();
-        return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0 && !img.complete;
-      });
-      if (pending.length === 0) break;
+        const visible = style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+        if (!visible) continue;
+        if (img.loading === "lazy") img.loading = "eager";
+        results.push({
+          src: img.getAttribute("src"),
+          complete: img.complete,
+          naturalWidth: img.naturalWidth,
+          naturalHeight: img.naturalHeight,
+        });
+      }
+      const ready = results.length > 0 && results.every((img) => img.complete && img.naturalWidth > 0);
+      if (ready || Date.now() >= deadline) break;
       await new Promise((r) => setTimeout(r, 50));
-    }
-  });
-
-  const report = await page.evaluate(() => {
-    const results = [];
-    for (const img of document.querySelectorAll("img")) {
-      const style = getComputedStyle(img);
-      const rect = img.getBoundingClientRect();
-      const visible = style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
-      if (!visible) continue;
-      results.push({
-        src: img.getAttribute("src"),
-        complete: img.complete,
-        naturalWidth: img.naturalWidth,
-        naturalHeight: img.naturalHeight,
-      });
     }
     return results;
   });

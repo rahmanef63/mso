@@ -14,10 +14,45 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `shell` simplify the desktop terminal and keep Android on one screen
-- `shell` keep the Android shell on one screen
-- `terminal` show the screen on macOS and Windows
+- `runtime` accept the Windows rust host exe
+- `desktop` keep cross-OS targets after the Linux bundles
+- `settings` import widget configuration from a legacy backup (#492)
+- `tests` keep uninstall preview and update fixtures runnable
+- `rust-shell` forward product routes the hybrid host dropped
+- `shell` simplify the desktop terminal and keep Android on one screen (#491)
 - `terminal` keep the login shell alive when the server is Bun (#490)
+
+**Tests**
+
+- exempt desktop smoke env and recheck late images
+- `rust` accept unavailable process lists off Linux
+- smoke the Linux Tauri desktop session
+- require a Linux desktop installer artifact
+- lock the Tauri desktop bundle contract
+- treat the git config count as runner state
+- keep the git fixture override in the suite setup
+- stop fixture git from inheriting signing and fsmonitor
+- `proxy` keep the machine-protocol file inside the line limit
+
+**Docs**
+
+- regenerate the derived changelog for the desktop branch
+- record the Linux Tauri crate without moving the score
+
+**Chores**
+
+- `desktop` ignore local Tauri build output
+
+**Build**
+
+- `desktop` bundle Linux deb and AppImage icons
+
+**CI**
+
+- `desktop` keep Rust warning flags in the step environment
+- `desktop` package without the Linux metrics drill
+- `desktop` give cross-OS bundles a longer budget
+- add unsigned desktop bundle workflow
 
 ## 2026-12-11
 
@@ -80,7 +115,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `settings` import widget configuration from a legacy backup
 - `shell` honor legacy widget on/off flag and add parity audit record (#467)
 - `shell` keep legacy widget positions when v2 saves settings (#455)
 - `settings` preserve shell preferences when restoring legacy backups (#454)
