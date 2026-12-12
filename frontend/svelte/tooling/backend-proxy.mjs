@@ -108,7 +108,29 @@ const ROUTES = {
   "/api/v1/sys/cleanup": ["GET", "POST"],
   "/api/v1/sys/memory-backup": ["GET", "POST"],
   "/api/v1/sys/update/automation": ["GET", "POST"],
+  "/api/v1/apps": ["GET"],
+  "/api/v1/flows": ["GET", "POST"],
+  "/api/v1/jev": ["GET", "POST"],
+  "/api/v1/projects/candidates": ["GET"],
+  "/api/v1/sys/slice-resources": ["GET"],
+  "/api/v1/workflow-embeds": ["GET", "POST"],
+  "/api/integrations/google/callback": ["GET"],
+  "/api/integrations/google/start": ["POST"],
+  "/api/sw": ["GET", "HEAD"],
+  // Inbound callbacks. Longer than "/api/v1/channels" and "/api/v1/workflows",
+  // so the exact collection routes keep their own method sets.
+  "/api/v1/channels/discord/": ["POST"],
+  "/api/v1/channels/telegram/": ["POST"],
+  "/api/v1/workflows/webhook/": ["GET", "POST", "PUT", "PATCH", "DELETE"],
+  "/api/v1/temp-share/": ["GET", "HEAD"],
 };
+
+function skipsBrowserCsrf(url) {
+  const path = String(url ?? "").split("?")[0];
+  return path.startsWith("/api/v1/workflows/webhook/")
+    || path.startsWith("/api/v1/channels/discord/")
+    || path.startsWith("/api/v1/channels/telegram/");
+}
 
 function isCrossOriginMutation(request) {
   const method = request.method ?? "GET";
@@ -162,7 +184,7 @@ export function localReadProxy(value) {
           response.end();
           return false;
         }
-        if (isCrossOriginMutation(request)) {
+        if (isCrossOriginMutation(request) && !skipsBrowserCsrf(request.url)) {
           response.writeHead(403, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end(JSON.stringify({ error: "cross_origin_blocked" }));
           return false;

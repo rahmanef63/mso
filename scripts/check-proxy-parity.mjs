@@ -43,6 +43,10 @@ import { fileURLToPath } from "node:url";
 const METHOD_WIDENINGS = new Map([
   ["/api/v1/camoufox/session", "rust server.rs asserts POST/DELETE CSRF guards"],
   ["/api/v1/desktop/containers", "rust server.rs asserts the POST 405 Allow header"],
+  ["/api/sw", "the router maps HEAD onto the GET service-worker handler"],
+  ["/integrations", "the router maps HEAD onto the GET integration document"],
+  ["/integrations/embed", "the router maps HEAD onto the GET integration document"],
+  ["/integrations/manager", "the router maps HEAD onto the GET integration document"],
 ]);
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
