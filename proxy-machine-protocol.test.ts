@@ -180,28 +180,14 @@ describe("single-origin mode (template unset) is unchanged", () => {
     expect(management.status).toBe(403);
     expect(await management.json()).toEqual({ error: "cross_origin_blocked" });
 
-    for (const path of [
-      "/api/v1/channels/discord/11111111-1111-1111-1111-111111111111",
-      "/api/v1/channels/telegram/11111111-1111-1111-1111-111111111111",
-    ]) {
-      const inbound = await proxy(
-        req("mso.example.com", path, {
-          method: "POST",
-          headers: { "sec-fetch-site": "cross-site", "content-type": "application/json" },
-          body: "{}",
-        }),
-      );
-      expect(inbound.status).toBe(200);
+    for (const [path, status] of [
+      ["/api/v1/channels/discord/x", 200],
+      ["/api/v1/channels/telegram/x", 200],
+      ["/api/v1/channels", 403],
+    ] as const) {
+      const inbound = await proxy(req("mso.example.com", path, { method: "POST", headers: { "sec-fetch-site": "cross-site" }, body: "{}" }));
+      expect(inbound.status).toBe(status);
     }
-
-    const channelCollection = await proxy(
-      req("mso.example.com", "/api/v1/channels", {
-        method: "POST",
-        headers: { "sec-fetch-site": "cross-site", "content-type": "application/json" },
-        body: "{}",
-      }),
-    );
-    expect(channelCollection.status).toBe(403);
   });
 
   it("blocks cross-origin and same-site POST /oauth/authorize while keeping GET /oauth/authorize nonced and MCP protocol routes exempt", async () => {
