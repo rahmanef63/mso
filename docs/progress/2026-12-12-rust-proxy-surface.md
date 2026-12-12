@@ -57,9 +57,10 @@ the new proxy rows.
   preflight. The preview only prints the plan, so a host with neither runtime
   can still see it. A real install or uninstall still requires the bus or,
   for Hermes, Docker.
-- The update-script fixtures turn off `commit.gpgsign` and `core.fsmonitor`
-  for their own git processes. A full parallel run was stalling those commits
-  on the operator's global settings and hitting the 15 second suite timeout.
+- `vitest.setup.ts` turns off `commit.gpgsign` and `core.fsmonitor` for every
+  test process, keeping any config the environment already injected. A full
+  parallel run was stalling fixture git commands on the operator's global
+  settings and hitting the 15 second suite timeout.
 - The three Tool Forge failures were the missing local image
   `mso-forge-sandbox:node22-v1`. That image is built by
   `scripts/provision-forge-sandbox.sh` and is not a source change.
