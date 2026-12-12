@@ -6,7 +6,7 @@ counts into a second doc.
 
 Counted on 2026-12-11, on top of `main` `f6fac241`, after the `next/server` alias was removed and the HTTP process moved to Bun. Two scores are not the same thing.
 
-## Gate score: 95.2%
+## Gate score: 96.4%
 
 The hybrid program still uses the weights in [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md).
 Those weights did not move on this recount.
@@ -14,18 +14,18 @@ Those weights did not move on this recount.
 | Track | Weight | Completion | Weighted |
 |---|---|---|---|
 | Svelte static UI | 60% | 94.0% | 56.4% |
-| Rust shell and desktop | 40% | 97.0% | 38.8% |
-| **Program** | **100%** |  | **95.2%** |
+| Rust shell and desktop | 40% | 100% | 40.0% |
+| **Program** | **100%** |  | **96.4%** |
 
 Svelte is 94% because increments 1 to 4 are done and increment 5 is 60%
-(cutover drill, PWA manifest, and the runbook exist; the live `mso.service`
-switch and a real-device iPhone check do not).
+(cutover drill, PWA manifest, and the runbook exist; a real-device iPhone
+check does not).
 
-Rust is 97.0% because R0, R1, R2, and R4 are done, and R3 production
-retirement of the Bun host is 85%.
+Rust is 100% because R0, R1, R2, R3, and R4 are done.
 
-The remaining 4.8 program points are the live host switch and the real-device
-iPhone check. They are not a claim that 95% of requests run in Rust.
+The remaining 3.6 program points are the real-device iPhone check in Svelte
+increment 5. They are not a claim that every request is served by Rust. The
+Bun process still owns the API on `127.0.0.1:4005`.
 
 On 2026-12-12 the Linux desktop crate was compiled and tested. Rust 1.100.1
 and WebKitGTK 4.1 were used because Tauri 2.13 does not build on the Rust 1.83
@@ -40,8 +40,12 @@ On 2026-12-13 that debug binary opened a 1280x820 MSO window on Linux, and
 ([run 49017423115](https://github.com/rahmanef63/mso/actions/runs/49017423115)):
 `mso-desktop-linux-x86_64` (227,092,453 bytes), `mso-desktop-macos-arm64`
 (7,363,154 bytes), and `mso-desktop-windows-x86_64` (2,981,385 bytes). Those
-uploads are the R1 bundles, so R1 is 100%. The live `mso.service` switch was
-not done. The default host is still Bun, so R3 stays 85% and Rust stays 97.0%.
+uploads are the R1 bundles, so R1 is 100%. On 2026-12-13 the production
+laptop passed `node scripts/cutover-drill.mjs` (`cutoverVerified`,
+`rollbackVerified`, `upstreamNativeCalls: 0`). The public cockpit hostname now reaches
+`mso-shell-host` on `127.0.0.1:4174`, which proxies the API to the existing Bun
+server on `127.0.0.1:4005`. The other tunnel hostnames stay on port 4005.
+R3 is 100%. Svelte stays 94.0% until a real iPhone PWA check exists.
 
 ## What the tree is
 

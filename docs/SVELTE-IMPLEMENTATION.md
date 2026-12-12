@@ -17,7 +17,7 @@ Formula-based milestone progress (see [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.m
 
 - **Svelte Static Frontend Track:** **~96.0%** (**Inc. 1-4 = 100%**, Next.js removed 2026-11-23, **Inc. 5 = 70%** with asset SSOT, build identity, Settings/Files restoration across five shells, and offline demo mode).
 - **Registered surface:** **34 app IDs** in `APP_SLUGS` (`frontend/svelte/src/lib/shell/shell-registry.ts`) and **34 loaders** in `LazyWindowBody.svelte`; **23 feature modules** (`frontend/svelte/src/lib/` directory count, enforced by `scripts/check-docs.mjs`); **5 / 5 OS chromes** (`macos`, `windows`, `dashboard`, `ios`, `android`); **5 on-demand `LazyModals`** (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`); iOS PWA standalone manifest and safe-area insets.
-- **Rust Shell Track:** **97.0%** as of 2026-12-13 in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md) (**R0 = 100%**, **R1 = 100%**, **R2 = 100%**, **R3 = 85%**, **R4 = 100%**). The 2026-11-29 snapshot below is not the score.
+- **Rust Shell Track:** **100%** as of 2026-12-13 in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md) (**R0 through R4 = 100%**). The 2026-11-29 snapshot below is not the score.
 - **Backend HTTP Runtime:** zero-Next Web Fetch router (`scripts/server.mjs` + `lib/http/router.ts`, including `/sw.js -> /api/sw` rewrite) serving `app/api/**` and `app/mcp/**` handlers plus `frontend/svelte/build`.
 - **Test surface:** **77** unit test files in `frontend/svelte/tests/*.test.ts` plus **3** Chromium journeys (`creative-image-editor.browser.mjs`, `creative-reel-editor.browser.mjs`, `t3-workspace.browser.mjs`).
 
