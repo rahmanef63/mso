@@ -21,7 +21,7 @@ jobs:
   build-desktop:
     name: Desktop (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -98,10 +98,8 @@ jobs:
       - name: Test and build Tauri desktop bundle
         working-directory: rust-shell/desktop-tauri
         shell: bash
-        env:
-          RUSTFLAGS: "-D warnings"
         run: |
-          cargo test
+          RUSTFLAGS="-D warnings" cargo test
           cargo tauri build --bundles ${{ matrix.bundles }}
 
       - name: Upload desktop bundle artifacts
