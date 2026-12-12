@@ -7,6 +7,7 @@
 
 import { SHELL_STORAGE_KEY, type StorageLike as ShellStorage } from "../shell/shell-prefs-store.ts";
 import { mergeShellRow, shellPrefPatch } from "./backup-shell-row.ts";
+import { finishWidget, mergeWidgetIntoStored, takeWidget, WIDGET_BACKUP_KEY } from "./backup-widgets.ts";
 
 export const BROWSER_PREFS_KIND = "mso.browser-prefs";
 export const BROWSER_PREFS_SCHEMA = 1;
@@ -130,15 +131,15 @@ export function parseBrowserBackup(text: string): ParseResult {
     return { ok: false, error: "Backup holds no preference keys." };
   }
 
-  const entries = Object.entries(b.keys as Record<string, unknown>);
+  const entries = takeWidget(Object.entries(b.keys as Record<string, unknown>));
   // The map is Record<string, string>; anything else is a hand-edited or foreign
   // file, not a preference this build could have written.
-  if (entries.some(([, value]) => typeof value !== "string")) return { ok: false, error: "Backup holds a value that is not text." };
+  if (entries.entries.some(([, value]) => typeof value !== "string")) return { ok: false, error: "Backup holds a value that is not text." };
 
   const accepted: string[] = [];
   const skipped: SkippedKey[] = [];
   const keys: Record<string, string> = {};
-  for (const [key, value] of entries) {
+  for (const [key, value] of entries.entries) {
     if (DENIED_KEYS.includes(key)) skipped.push({ key, reason: "security" });
     else if (!isKnownKey(key)) skipped.push({ key, reason: "unknown" });
     else {
@@ -147,6 +148,7 @@ export function parseBrowserBackup(text: string): ParseResult {
       else { keys[key] = valid; accepted.push(key); }
     }
   }
+  finishWidget(entries, keys, accepted, skipped);
   return {
     ok: true,
     blob: { kind: BROWSER_PREFS_KIND, schema: BROWSER_PREFS_SCHEMA, appVersion: b.appVersion, exportedAt: b.exportedAt, keys },
@@ -167,7 +169,7 @@ export function parseBrowserBackup(text: string): ParseResult {
  */
 export function restoreBrowserPrefs(blob: BrowserPrefsBlob, storage: StorageLike | null): RestoreResult {
   if (!storage) return { ok: false, error: "This browser does not allow local storage.", rolledBack: false };
-  const entries = Object.entries(blob.keys).filter(([key]) => isKnownKey(key));
+  const entries = Object.entries(blob.keys).filter(([key]) => isKnownKey(key) || key === WIDGET_BACKUP_KEY);
   if (entries.length === 0) return { ok: false, error: "Nothing in this file can be restored by this build.", rolledBack: false };
 
   const previous = new Map<string, string | null>();
@@ -178,7 +180,8 @@ export function restoreBrowserPrefs(blob: BrowserPrefsBlob, storage: StorageLike
   const restored: string[] = [];
   for (const [key, value] of entries) {
     try {
-      storage.setItem(key, key === SHELL_STORAGE_KEY ? mergeShellRow(value, storage) : value);
+      storage.setItem(key, key === SHELL_STORAGE_KEY ? mergeShellRow(value, storage)
+        : key === WIDGET_BACKUP_KEY ? mergeWidgetIntoStored(value, storage.getItem(key)) : value);
       restored.push(key);
     } catch {
       let rolledBack = true;

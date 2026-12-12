@@ -80,6 +80,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `settings` import widget configuration from a legacy backup
 - `shell` honor legacy widget on/off flag and add parity audit record (#467)
 - `shell` keep legacy widget positions when v2 saves settings (#455)
 - `settings` preserve shell preferences when restoring legacy backups (#454)
