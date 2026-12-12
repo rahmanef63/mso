@@ -98,6 +98,24 @@ test("createChromeLoaderCache isolates keys and clears failed loads for retry", 
   assert.equal(recovered, "DashboardShell");
 });
 
+test("Android shell stays one screen tall and parks desktop controls in the shade", () => {
+  const src = readFileSync(
+    new URL("../src/lib/shell/AndroidShell.svelte", import.meta.url),
+    "utf8",
+  );
+  assert.match(src, /class:is-app-open=\{showingWindows\}/);
+  assert.match(src, /height:\s*100dvh/);
+  assert.match(src, /\.android-shell\.is-app-open \.android-window-list/);
+  assert.match(src, /class="android-shade-account"/);
+  assert.equal(src.includes("\u2014"), false);
+  const headerStart = src.indexOf('class="workspace-header android-status-bar"');
+  const headerEnd = src.indexOf("</header>", headerStart);
+  const header = src.slice(headerStart, headerEnd);
+  assert.equal(header.includes("Commands"), false);
+  assert.equal(header.includes("Sign out"), false);
+  assert.equal(header.includes("Shell chrome"), false);
+});
+
 test("WorkspaceRoot.svelte dynamically imports all five shell chromes and overlays", () => {
   const src = readFileSync(
     new URL("../src/lib/shell/WorkspaceRoot.svelte", import.meta.url),

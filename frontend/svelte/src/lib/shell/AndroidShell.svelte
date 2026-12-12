@@ -204,42 +204,21 @@
 <div
   class="android-shell"
   class:signed-out={!authenticated}
+  class:is-app-open={showingWindows}
   style:background-image={backgroundImage}
   data-shell-view={showingWindows ? "app" : "home"}
 >
   <header class="workspace-header android-status-bar">
-    <div class="android-status-left">
-      <time class="header-clock android-time" datetime={activeNow.toISOString()}>{statusTime}</time>
-      <button
-        type="button"
-        class="android-shade-trigger"
-        aria-expanded={shadeOpen}
-        aria-controls="android-shade-panel"
-        onclick={() => { shadeOpen = !shadeOpen; drawerOpen = false; recentsOpen = false; }}
-      >
-        Shade{openWindows.length > 0 ? ` (${openWindows.length})` : ""}
-      </button>
-    </div>
-
-    <div class="session-actions android-status-actions">
-      <button type="button" onclick={onOpenPalette}>Commands</button>
-      <button type="button" onclick={onOpenControl}>Controls</button>
-      <button type="button" onclick={onOpenShortcuts}>Shortcuts</button>
-      <select aria-label="Shell chrome" value={chromeChoice} onchange={handleChromeSelect}>
-        <option value="auto">Auto ({resolvedChrome})</option>
-        {#each CHROME_PROFILES as profile (profile.id)}
-          <option value={profile.id}>{profile.label}</option>
-        {/each}
-      </select>
-      {#if authenticated}
-        {#if role}
-          <span class="role-badge">{role}</span>
-        {/if}
-        <button type="button" disabled={signingOut} onclick={onSignOut}>
-          {signingOut ? "Signing out..." : "Sign out"}
-        </button>
-      {/if}
-    </div>
+    <time class="header-clock android-time" datetime={activeNow.toISOString()}>{statusTime}</time>
+    <button
+      type="button"
+      class="android-shade-trigger"
+      aria-expanded={shadeOpen}
+      aria-controls="android-shade-panel"
+      onclick={() => { shadeOpen = !shadeOpen; drawerOpen = false; recentsOpen = false; }}
+    >
+      Shade{openWindows.length > 0 ? ` (${openWindows.length})` : ""}
+    </button>
   </header>
 
   {#if shadeOpen}
@@ -307,6 +286,26 @@
             >
               <span class="android-qs-title">Wallpaper</span>
               <span class="android-qs-sub">Cycle backdrop</span>
+            </button>
+          {/if}
+        </div>
+
+        <div class="android-shade-account">
+          <label class="android-shade-field">
+            Shell
+            <select aria-label="Shell chrome" value={chromeChoice} onchange={handleChromeSelect}>
+              <option value="auto">Auto ({resolvedChrome})</option>
+              {#each CHROME_PROFILES as profile (profile.id)}
+                <option value={profile.id}>{profile.label}</option>
+              {/each}
+            </select>
+          </label>
+          {#if authenticated}
+            {#if role}
+              <span class="role-badge">{role}</span>
+            {/if}
+            <button type="button" class="android-shade-signout" disabled={signingOut} onclick={onSignOut}>
+              {signingOut ? "Signing out..." : "Sign out"}
             </button>
           {/if}
         </div>
@@ -625,12 +624,14 @@
 <style>
   .android-shell {
     position: relative;
-    min-height: 100dvh;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
     width: 100%;
     max-width: 100%;
     display: flex;
     flex-direction: column;
-    overflow-x: clip;
+    overflow: hidden;
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -648,7 +649,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding: 6px 10px;
     background: rgba(14, 20, 28, 0.78);
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
@@ -706,7 +707,8 @@
   }
 
   .android-main {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
     width: 100%;
     max-width: 54rem;
     margin: 0 auto;
@@ -715,12 +717,61 @@
     flex-direction: column;
     gap: 12px;
     min-width: 0;
+    overflow-x: clip;
+    overflow-y: auto;
   }
 
   .android-shell.signed-out .android-main {
     justify-content: center;
     align-items: center;
-    min-height: calc(100dvh - 64px);
+    min-height: 0;
+  }
+
+  /* An open app owns the space between the status bar and the nav bar.
+     Without a bounded height the shell grows with the app and the app's own
+     scroller never gets a box, so Terminal and the other windows look blank. */
+  .android-shell.is-app-open .android-main {
+    overflow: hidden;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+  }
+
+  .android-shell.is-app-open .android-window-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .android-shell.is-app-open .android-window-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .android-shell.is-app-open .android-window-list :global(.window-area) {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .android-shell.is-app-open .android-window-list :global(.win-frame) {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .android-shell.is-app-open .android-window-list :global(.win-body) {
+    min-height: 0;
+    overflow: hidden;
   }
 
   .android-home-stage {
@@ -1126,6 +1177,29 @@
   }
 
   .android-shade-close {
+    min-height: 36px;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+
+  .android-shade-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .android-shade-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .android-shade-signout {
+    margin-left: auto;
     min-height: 36px;
     padding: 4px 12px;
     border-radius: 999px;
