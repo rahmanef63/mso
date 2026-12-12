@@ -2,7 +2,7 @@
 
 > **Implementation contract & post-cutover record (2026-11-24).**
 > **Next.js and React have been completely removed from `main`** (pre-removal checkpoint archived to private repo `rahmanef63/mso-nextjs-checkpoint`).
-> **Svelte 5 (`frontend/svelte/`, 22 modules covering all 33 workspace slices, 5 OS chromes, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining items: operator live `mso.service` switchover and real-device iPhone PWA proof. Stage R1 cross-OS bundles landed on 2026-12-13.
+> **Svelte 5 (`frontend/svelte/`, 22 modules covering all 33 workspace slices, 5 OS chromes, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining item: real-device iPhone PWA proof. Stage R1 bundles and the Stage R3 cockpit cutover landed on 2026-12-13.
 
 ## 1. Progress percentage tracker (formula-based, 2026-11-22)
 
@@ -16,7 +16,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | Increment 2: Auth/devices/CSRF (2A) + managed-host/OAuth/MCP edge + Onboarding/Account/Password (2B) | 15% | **Done (100%)** | 100% | 15.0% |
 | Increment 3: AppShell window manager + URL sync + crash isolation + Files + Terminal | 25% | **Done (100%)** | 100% | 25.0% |
 | Increment 4: All 33 slices + 5 OS chromes + 10 AppShell features + deep UI parity | 35% | **Done (100%):** **33 / 33 slices**, **10 / 10 AppShell features**, **5 / 5 OS chromes**, `LazyWindowBody` + `LazyModals`, Files search/copy/move UI, Workflows SVG topology, 4-tab Settings | 100% | 35.0% |
-| Increment 5: Runtime selector + same-host benchmark + cutover drill + iOS PWA + live Next cutover | 15% | **Cutover drill + iOS PWA + runbook landed (60%):** `scripts/hybrid-runtime.mjs`, `scripts/bench-hybrid-same-host.mjs`, `scripts/cutover-drill.mjs` (SHA-256 `~/.mso` immutability), `manifest.webmanifest` + safe-area insets + `pwa-a11y.test.ts`, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) verified; live `mso.service` switch & real-device iPhone proof pending | 60% | 9.0% |
+| Increment 5: Runtime selector + same-host benchmark + cutover drill + iOS PWA + live Next cutover | 15% | **Cutover drill + iOS PWA + runbook landed (60%):** `scripts/hybrid-runtime.mjs`, `scripts/bench-hybrid-same-host.mjs`, `scripts/cutover-drill.mjs` (SHA-256 `~/.mso` immutability), `manifest.webmanifest` + safe-area insets + `pwa-a11y.test.ts`, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) verified. The cockpit hostname reaches the Rust shell. A real-device iPhone proof is still pending. | 60% | 9.0% |
 | **Total Svelte Track** | **100%** | **Inc. 1-4 (100%) + Inc. 5 drill/bench/PWA/runbook (60%)** | **94.0%** | **94.0%** |
 
 ### B. Rust Shell & Native Desktop Track (weight in hybrid program: 40%)
@@ -26,16 +26,16 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | **R0:** `mso-shell-core` + loopback static host + asset jail + nonce CSP | 15% | **Done (100%)** | 100% | 15.0% |
 | **R1:** Tauri v2 native desktop client (`rust-shell/desktop-tauri/` + `mso-shell-core::desktop`) | 25% | **Done (100%).** Linux session, deb, and AppImage on 2026-12-13, then tag `desktop-v2026-12-13-4` uploaded linux, macOS arm64, and Windows x86_64 bundles. The score lives in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). | 100% | 25.0% |
 | **R2:** Auth/CSRF/body/cookie (R2A) + managed-app split-origin, OAuth/MCP/A2A, & WebSocket tunnel (R2B) | 25% | **Done (100%)** | 100% | 25.0% |
-| **R3:** Retire `next-server` + `scripts/server.mjs` in production (62 route policies + `/healthz` + SSE + WS) | 20% | **In progress (85% - full proxy, readiness & automated cutover drill verified; live production retirement pending)** | 85% | 17.0% |
+| **R3:** Retire `next-server` + `scripts/server.mjs` in production (62 route policies + `/healthz` + SSE + WS) | 20% | **Done (100%).** Production-host cutover drill passed on 2026-12-13. `mso.rahmanef.com` is served by `mso-shell-host` and proxies the API to Bun. | 100% | 20.0% |
 | **R4:** Selective native host primitives (aligned with [`NATIVE-HOST-RELAY.md`](./NATIVE-HOST-RELAY.md)) | 15% | **Done (100%):** opt-in `--native-metrics` (`/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`) and `--native-fs-root` (`/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` blocking `.env`/`.ssh`/`.mso` and symlinks) verified live in Chromium without Node | 100% | 15.0% |
-| **Total Rust Shell Track** | **100%** | **R0 + R1 + R2 + R4 complete (100%); R3 85%** | **97.0%** | **97.0%** |
+| **Total Rust Shell Track** | **100%** | **R0 + R1 + R2 + R3 + R4 complete (100%)** | **100%** | **100%** |
 
 ### C. Combined Hybrid Program
 
-- **Progression:** `12.0%` -> `22.4%` -> `39.8%` -> `47.6%` -> `52.1%` -> `56.3%` -> `62.2%` -> `69.7%` -> `74.9%` -> `80.9%` -> `87.8%` -> `90.2%` -> **95.2%** (2026-12-13).
-- **Formula:** `0.60 * 94.0% + 0.40 * 97.0%` = **95.2%**.
-- **Remaining 4.8% (live host and a real device):**
-  - **Increment 5 + Stage R3 live production cutover (+4.8% combined):** switching live `mso.service` from Bun to `hybrid` per [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md), live-host RSS/CPU/latency proof, and real-device iOS PWA standalone verification. Cross-OS Tauri bundles are already uploaded.
+- **Progression:** `12.0%` -> `22.4%` -> `39.8%` -> `47.6%` -> `52.1%` -> `56.3%` -> `62.2%` -> `69.7%` -> `74.9%` -> `80.9%` -> `87.8%` -> `90.2%` -> `95.2%` -> **96.4%** (2026-12-13).
+- **Formula:** `0.60 * 94.0% + 0.40 * 100%` = **96.4%**.
+- **Remaining 3.6% (real device):**
+  - **Increment 5 iPhone PWA proof:** the cockpit hostname now reaches `mso-shell-host`, which proxies to Bun on port 4005. A real-device iOS standalone check is still open, so Svelte stays 94.0%.
 
 ### What runs in the default deployment
 
@@ -156,7 +156,7 @@ flowchart LR
 | **R0** | **Rust shell core & loopback static host** (`mso-shell-core` + `mso-shell-host`, zero external crates). | **Done (100%)** | `RUSTFLAGS="-D warnings" cargo test --workspace`, `cargo build --release`. |
 | **R1** | **Tauri v2 native desktop client shell** (`rust-shell/desktop-tauri/` + `mso-shell-core::desktop`): multi-profile `profiles.rs`, `tauri.conf.json`, least-privilege `capabilities/default.json`, `build-desktop.workflow.yml.example`, cross-layer `desktop-contract.test.ts`. | **Done (100%).** Linux, macOS arm64, and Windows x86_64 bundles uploaded from `desktop-v2026-12-13-4`. | Real Linux/macOS/Windows bundle uploads. Current Tauri 2.13 needs Rust 1.92 or newer plus WebKitGTK 4.1 on Linux. Bundles are unsigned. |
 | **R2** | **CSRF depth-2, bounded bodies (`413`), multi `Set-Cookie`, split-origin managed hosts, OAuth/MCP/A2A passthrough, WebSocket tunnel.** | **Done (100%)** | Rust unit/loopback tests + live Chromium smoke. |
-| **R3** | **62 route policies + `/healthz` + GET/POST SSE + WS + `scripts/hybrid-runtime.mjs` fail-safe selector & zero-conversion rollback plan.** | **85% (ready for live cutover)** | Same-host live cutover & rollback drill on production host. |
+| **R3** | **62 route policies + `/healthz` + GET/POST SSE + WS + `scripts/hybrid-runtime.mjs` fail-safe selector & zero-conversion rollback plan.** | **Done (100%).** Production-host drill passed. The cockpit hostname is served by `mso-shell-host`. | Same-host live cutover and rollback drill on the production host. |
 | **R4** | **Opt-in native host primitives** (`--native-metrics` for `/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`, and `--native-fs-root` for `/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` with credential denylist & symlink escape guard). | **Done (100%, live Chromium & benchmark verified)** | Live Chromium & `bench-hybrid-same-host.mjs` PASS with `upstreamCallsDuringNative: 0`. |
 
 ## 5. Same-host measured benchmark & progression (2026-11-22)
