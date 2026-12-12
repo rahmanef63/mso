@@ -14,8 +14,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `terminal` document the Node binary the PTY host uses
-- `terminal` keep the login shell alive when the server is Bun
+- `shell` keep the Android shell on one screen
+- `terminal` show the screen on macOS and Windows
+- `terminal` keep the login shell alive when the server is Bun (#490)
 
 ## 2026-12-11
 
