@@ -33,6 +33,14 @@ routes stay CSRF-protected.
 - `/api/internal/socket-policy` stays unlisted. Bun calls that check in
   process. It is not a public route.
 
+## Linux desktop crate
+
+With WebKitGTK 4.1 installed and Rust 1.100.1, `cargo test` in
+`rust-shell/desktop-tauri` passed 13 tests, and `cargo build` produced the
+debug binary `mso-desktop-tauri`. The system Rust 1.83 cannot parse current
+Tauri 2.13, which needs Rust 1.92. The zero-dependency shell workspace was
+left on 1.83. macOS and Windows bundles were not built.
+
 ## What this does not close
 
 Stage R1 still needs real Linux, macOS, and Windows Tauri builds. Stage R3
