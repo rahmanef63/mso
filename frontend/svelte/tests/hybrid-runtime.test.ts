@@ -58,6 +58,28 @@ test("selectRuntime chooses hybrid when binary, build, and loopback apiOrigin ex
   }
 });
 
+test("selectRuntime accepts the Windows exe beside an unsuffixed host path", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "mso-runtime-exe-"));
+  try {
+    const unsuffixed = path.join(dir, "mso-shell-host");
+    const assetsDir = path.join(dir, "build");
+    mkdirSync(assetsDir, { recursive: true });
+    writeFileSync(`${unsuffixed}.exe`, "MZ");
+    writeFileSync(path.join(assetsDir, "index.html"), "<html></html>");
+    const res = selectRuntime({
+      requested: "hybrid",
+      rustBin: unsuffixed,
+      assetsDir,
+      apiOrigin: "http://127.0.0.1:4005",
+    });
+    assert.equal(res.runtime, "hybrid");
+    assert.equal(res.fallback, false);
+    assert.equal(res.command, `${unsuffixed}.exe`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("selectRuntime falls back cleanly to bun on missing binary, build, or bad origin", () => {
   const fx = makeFixture();
   try {

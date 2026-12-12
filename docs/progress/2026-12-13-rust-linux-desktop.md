@@ -28,6 +28,8 @@ macOS and Windows bundles do not exist. R3 stays 85% because the live
 
 ## What is still open
 
-macOS and Windows bundles have not been built. The workflow that can build
-them has not been run. Production retirement of the Bun host has not been
-done.
+macOS and Windows bundles have not been built on those operating systems.
+This Linux machine has no macOS SDK and no Windows toolchain, so it cannot
+emit those installers. The desktop workflow now uses `macos-15` and looks
+for `mso-shell-host.exe` after a Windows cargo build. Production retirement
+of the Bun host has not been done.
