@@ -42,7 +42,7 @@ On 2026-12-13 that debug binary opened a 1280x820 MSO window on Linux, and
 (7,363,154 bytes), and `mso-desktop-windows-x86_64` (2,981,385 bytes). Those
 uploads are the R1 bundles, so R1 is 100%. On 2026-12-13 the production
 laptop passed `node scripts/cutover-drill.mjs` (`cutoverVerified`,
-`rollbackVerified`, `upstreamNativeCalls: 0`). `mso.rahmanef.com` now reaches
+`rollbackVerified`, `upstreamNativeCalls: 0`). The public cockpit hostname now reaches
 `mso-shell-host` on `127.0.0.1:4174`, which proxies the API to the existing Bun
 server on `127.0.0.1:4005`. The other tunnel hostnames stay on port 4005.
 R3 is 100%. Svelte stays 94.0% until a real iPhone PWA check exists.

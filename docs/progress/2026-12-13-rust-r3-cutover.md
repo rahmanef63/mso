@@ -8,7 +8,7 @@ cutover verified, rollback verified, fail-safe fallback verified, temporary
 state checksums unchanged, and `upstreamNativeCalls` was 0. `/healthz`
 reported `mso-shell-host`. A jailed `.env` read returned 403.
 
-The cockpit hostname `mso.rahmanef.com` now points at `mso-shell-host` on
+The public cockpit hostname now points at `mso-shell-host` on
 `127.0.0.1:4174`. That process proxies the API to the existing Bun server on
 `127.0.0.1:4005`. Public `/` returned HTTP 200 with a per-request CSP nonce.
 Public `/healthz` returned `{"ok":true,"runtime":"mso-shell-host"}`.
