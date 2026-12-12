@@ -2973,9 +2973,17 @@ mod tests {
         let proc_post = send("POST /api/v1/sys/processes HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=ok\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 2\r\n\r\n{}");
         assert!(proc_post.starts_with("HTTP/1.1 405 Method Not Allowed") && proc_post.contains("Allow: GET\r\n"));
         let proc_ok = send("GET /api/v1/sys/processes?limit=5 HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=ok\r\n\r\n");
-        assert!(proc_ok.starts_with("HTTP/1.1 200 OK"), "procs: {proc_ok}");
-        assert!(proc_ok.contains("X-MSO-Native-Handler: sys_procs\r\n"));
-        assert!(proc_ok.contains("\"pid\":") && proc_ok.contains("\"mem\":"));
+        assert!(proc_ok.contains("X-MSO-Native-Handler: sys_procs\r\n"), "procs: {proc_ok}");
+        if cfg!(target_os = "linux") {
+            assert!(proc_ok.starts_with("HTTP/1.1 200 OK"), "procs: {proc_ok}");
+            assert!(proc_ok.contains("\"pid\":") && proc_ok.contains("\"mem\":"));
+        } else {
+            assert!(
+                proc_ok.starts_with("HTTP/1.1 503 Service Unavailable")
+                    && proc_ok.contains("native_processes_unavailable"),
+                "procs: {proc_ok}"
+            );
+        }
 
         // /api/v1/fs/usage: auth + method + jailed usage excluding sensitive files + traversal/denylist guards
         assert!(send("GET /api/v1/fs/usage?path=. HTTP/1.1\r\nHost: mso.example.com\r\n\r\n")
