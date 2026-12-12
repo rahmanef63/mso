@@ -1,4 +1,5 @@
 import { runSessionSubagent } from "@/lib/agent/subagent-runner";
+import { SubagentModelBindingError } from "@/lib/agent/subagent-model-binding";
 import {
   startSubagentJob,
   getSubagentJob,
@@ -8,8 +9,29 @@ import {
 import { allows, parseScope } from "./scope";
 import { type McpTool, S, opt, str } from "./tool-kit";
 
+/**
+ * Read an optional exact-model field at the tool boundary.
+ *
+ * Only a field that was not supplied at all (`undefined`) may inherit the session
+ * model. The MCP dispatcher validates required keys but never the type of an
+ * optional property, so `{ model: 42 }` or `{ model: "   " }` would otherwise be
+ * silently discarded and the caller would receive the default model — the exact
+ * fallback this option is meant to rule out. Refuse here, before delegation.
+ */
+function suppliedModelField(value: unknown, field: "model" | "provider"): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new SubagentModelBindingError(`invalid_model_binding:${field}`);
+  }
+  return value;
+}
+
 function validateSubagentDelegation(a: Record<string, unknown>, context: Parameters<McpTool["run"]>[1]) {
   if (!context.principal || !context.sessionId) throw new Error("subagent requires a conversation-bound MSO session");
+  // Model fields are read before any delegation work so a malformed request never
+  // reaches scope parsing, the runner, or a model-preparation call.
+  const model = suppliedModelField(a.model, "model");
+  const modelProvider = suppliedModelField(a.provider, "provider");
   const requested = parseScope(typeof a.max_scope === "string" ? a.max_scope : "read");
   if (!allows(context.scope, requested)) throw new Error(`subagent max_scope ${requested} exceeds caller scope ${context.scope}`);
   if (!context.capabilities) throw new Error("capability runtime unavailable for subagent delegation");
@@ -22,6 +44,8 @@ function validateSubagentDelegation(a: Record<string, unknown>, context: Paramet
     maxTurns: Number(a.max_turns) || undefined,
     timeoutMs: Number(a.timeout_ms) || undefined,
     explicitContext: typeof a.context === "string" ? a.context : undefined,
+    model,
+    modelProvider,
     capabilities: context.capabilities,
     authority: context,
   };
@@ -34,6 +58,8 @@ const SUBAGENT_INPUT_PROPERTIES = {
   max_turns: { type: "number", description: "1 to the server-configured OS_SUBAGENT_MAX_TURNS limit (default 12, absolute max 48); default 6." },
   timeout_ms: { type: "number", description: "1000-120000 ms; default 60000." },
   context: { type: "string", description: "Optional explicit parent context. Hidden parent transcript is never copied automatically." },
+  model: { type: "string", description: "Optional exact model id for this worker, e.g. gpt-6.3-astra. Requires provider; the pair is verified against the authenticated provider account before any model call, and an unknown or unverifiable id is rejected instead of falling back to the session default. Omit to inherit the session's selected model (unchanged default)." },
+  provider: { type: "string", description: "Provider that must serve model; required exactly when model is set. For openai-codex the id must be in the account's own model list; for a configured custom provider it must be in that provider's declared models; other built-in providers cannot be verified offline and are refused." },
 };
 
 export const SUBAGENT_TOOLS: McpTool[] = [

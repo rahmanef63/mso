@@ -6,6 +6,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-13
 
+**Added**
+
+- `subagent` optional exact model binding, verified before any model call
+
+**Fixed**
+
+- `subagent` treat supplied-but-malformed model fields as errors, not omission
+
 **Tests**
 
 - `extensions` open the app via the desktop icon on the macOS shell
@@ -30,6 +38,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `integrations` give the finder PTY time to paint under load
 - exempt desktop smoke env and recheck late images
 - `rust` accept unavailable process lists off Linux
 - smoke the Linux Tauri desktop session

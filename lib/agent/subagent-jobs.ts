@@ -40,6 +40,8 @@ export type SubagentRunnerFn = (input: {
   maxTurns?: number;
   timeoutMs?: number;
   explicitContext?: string;
+  model?: string;
+  modelProvider?: string;
   capabilities: CapabilityRuntime;
   authority: CapabilityRunContext;
 }) => Promise<SubagentOutcome>;
@@ -101,6 +103,8 @@ export async function startSubagentJob(
     maxTurns?: number;
     timeoutMs?: number;
     explicitContext?: string;
+    model?: string;
+    modelProvider?: string;
     capabilities: CapabilityRuntime;
     authority: CapabilityRunContext;
   },
