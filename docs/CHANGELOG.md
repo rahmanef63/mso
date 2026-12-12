@@ -51,6 +51,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- keep the cutover note free of the operator hostname
 - record the production Rust shell cutover
 - record the cross-OS desktop bundles in the score
 - regenerate the derived changelog for the desktop branch
