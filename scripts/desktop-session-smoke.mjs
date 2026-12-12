@@ -2,13 +2,16 @@
 // Starts the built Linux Tauri debug binary and records whether a desktop window appears.
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, createWriteStream, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
+const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const BINARY = process.env.MSO_DESKTOP_BIN
-  ?? "/agent/repos/mso/rust-shell/desktop-tauri/target/debug/mso-desktop-tauri";
-const LOG = process.env.MSO_DESKTOP_LOG ?? "/opt/cursor/artifacts/r1-linux-session.log";
-const PNG = process.env.MSO_DESKTOP_PNG ?? "/opt/cursor/artifacts/r1-linux-session.png";
+  ?? join(REPO_ROOT, "rust-shell/desktop-tauri/target/debug/mso-desktop-tauri");
+const LOG = process.env.MSO_DESKTOP_LOG ?? join(tmpdir(), "mso-desktop-session.log");
+const PNG = process.env.MSO_DESKTOP_PNG ?? join(tmpdir(), "mso-desktop-session.png");
 const WAIT_MS = Number(process.env.MSO_DESKTOP_WAIT_MS ?? 15_000);
 const WIN = /^(0x[0-9a-f]+)\s+"([^"]*)":\s+\("([^"]*)"\s+"([^"]*)"\)\s+(\d+)x(\d+)\+(-?\d+)\+(-?\d+)(?:\s+\+(-?\d+)\+(-?\d+))?/i;
 

@@ -28,10 +28,13 @@ jobs:
         include:
           - platform: linux-x86_64
             os: ubuntu-24.04
+            bundles: deb,appimage
           - platform: macos-arm64
             os: macos-14
+            bundles: app,dmg
           - platform: windows-x86_64
             os: windows-latest
+            bundles: nsis
 
     steps:
       - name: Checkout repository
@@ -99,7 +102,7 @@ jobs:
           RUSTFLAGS: "-D warnings"
         run: |
           cargo test
-          cargo tauri build
+          cargo tauri build --bundles ${{ matrix.bundles }}
 
       - name: Upload desktop bundle artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

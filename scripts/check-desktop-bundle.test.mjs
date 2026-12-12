@@ -79,7 +79,27 @@ describe('check-desktop-bundle', () => {
       assert.equal(cli.code, 1)
       assert.match(cli.stderr, /mso-desktop-tauri/)
       assert.doesNotMatch(`${cli.stdout}${cli.stderr}`, /\u2014/)
-      await assert.rejects(linuxInstallersIn(root), /No Linux installer artifact found/)
+      await assert.rejects(
+        linuxInstallersIn(root),
+        /Rejected mso-desktop-tauri\. A debug binary is not a Linux installer bundle\./,
+      )
+    })
+  })
+
+  it('accepts a Tauri bundle tree one directory down', async () => {
+    await withScratch(async (root) => {
+      const debDir = join(root, 'deb')
+      const appDir = join(root, 'appimage')
+      await mkdir(debDir, { mode: 0o700 })
+      await mkdir(appDir, { mode: 0o700 })
+      await mkdir(join(appDir, 'MSO.AppDir'), { mode: 0o700 })
+      await writeFile(join(debDir, 'MSO_0.1.0_amd64.deb'), 'fake-deb', { mode: 0o600 })
+      await writeFile(join(appDir, 'MSO_0.1.0_amd64.AppImage'), 'fake-appimage', { mode: 0o700 })
+      await writeFile(join(appDir, 'MSO.AppDir', 'mso-desktop-tauri'), 'unpacked', { mode: 0o700 })
+      assert.deepEqual(await linuxInstallersIn(root), [
+        'MSO_0.1.0_amd64.AppImage',
+        'MSO_0.1.0_amd64.deb',
+      ])
     })
   })
 

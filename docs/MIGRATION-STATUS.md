@@ -24,16 +24,20 @@ switch and a real-device iPhone check do not).
 Rust is 84.5% because R0, R2, and R4 are done, R1 Tauri binaries are 50%,
 and R3 production retirement of the Bun host is 85%.
 
-The remaining 9.8 points are the Tauri OS packages and the live host switch.
-They are not a claim that 90% of requests run in Rust.
+The remaining 9.8 points are the macOS and Windows Tauri packages and the
+live host switch. They are not a claim that 90% of requests run in Rust.
 
 On 2026-12-12 the Linux desktop crate was compiled and tested. Rust 1.100.1
 and WebKitGTK 4.1 were used because Tauri 2.13 does not build on the Rust 1.83
 that still compiles the zero-dependency shell workspace. `cargo test` in
 `rust-shell/desktop-tauri` passed 13 tests, and `cargo build` produced the
-debug binary. That is not a launched desktop session, not an installer bundle,
-and not a macOS or Windows build, so R1 stays 50% and the program stays 90.2%.
-The live `mso.service` switch was not done. The default host is still Bun.
+debug binary.
+
+On 2026-12-13 that debug binary opened a 1280x820 MSO window on Linux, and
+`cargo tauri build` produced `MSO_0.1.0_amd64.deb` (3.20 MiB) and
+`MSO_0.1.0_amd64.AppImage` (78.34 MiB). macOS and Windows bundles still do
+not exist, so R1 stays 50% and the program stays 90.2%. The live
+`mso.service` switch was not done. The default host is still Bun.
 
 ## What the tree is
 
