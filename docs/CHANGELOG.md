@@ -24,6 +24,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- exempt desktop smoke env and recheck late images
 - `rust` accept unavailable process lists off Linux
 - smoke the Linux Tauri desktop session
 - require a Linux desktop installer artifact
