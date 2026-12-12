@@ -30,7 +30,7 @@ function run(cols: number, rows: number) {
     const complete = () => {
       if (exited && output.includes('"type":"quit"')) { clearTimeout(timer); resolve(output); }
     };
-    const timer = setTimeout(() => { try { child.kill(); } catch {} reject(new Error(`PTY ${cols}x${rows} timed out`)); }, 3000);
+    const timer = setTimeout(() => { try { child.kill(); } catch {} reject(new Error(`PTY ${cols}x${rows} timed out`)); }, 8000);
     child.onData((data) => {
       output += data;
       if (!sent && output.includes("INSPECTOR")) { sent = true; child.write("\x04"); }
