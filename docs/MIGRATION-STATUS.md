@@ -6,7 +6,7 @@ counts into a second doc.
 
 Counted on 2026-12-11, on top of `main` `f6fac241`, after the `next/server` alias was removed and the HTTP process moved to Bun. Two scores are not the same thing.
 
-## Gate score: 90.2%
+## Gate score: 95.2%
 
 The hybrid program still uses the weights in [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md).
 Those weights did not move on this recount.
@@ -14,18 +14,18 @@ Those weights did not move on this recount.
 | Track | Weight | Completion | Weighted |
 |---|---|---|---|
 | Svelte static UI | 60% | 94.0% | 56.4% |
-| Rust shell and desktop | 40% | 84.5% | 33.8% |
-| **Program** | **100%** |  | **90.2%** |
+| Rust shell and desktop | 40% | 97.0% | 38.8% |
+| **Program** | **100%** |  | **95.2%** |
 
 Svelte is 94% because increments 1 to 4 are done and increment 5 is 60%
 (cutover drill, PWA manifest, and the runbook exist; the live `mso.service`
 switch and a real-device iPhone check do not).
 
-Rust is 84.5% because R0, R2, and R4 are done, R1 Tauri binaries are 50%,
-and R3 production retirement of the Bun host is 85%.
+Rust is 97.0% because R0, R1, R2, and R4 are done, and R3 production
+retirement of the Bun host is 85%.
 
-The remaining 9.8 points are the macOS and Windows Tauri packages and the
-live host switch. They are not a claim that 90% of requests run in Rust.
+The remaining 4.8 program points are the live host switch and the real-device
+iPhone check. They are not a claim that 95% of requests run in Rust.
 
 On 2026-12-12 the Linux desktop crate was compiled and tested. Rust 1.100.1
 and WebKitGTK 4.1 were used because Tauri 2.13 does not build on the Rust 1.83
@@ -35,9 +35,13 @@ debug binary.
 
 On 2026-12-13 that debug binary opened a 1280x820 MSO window on Linux, and
 `cargo tauri build` produced `MSO_0.1.0_amd64.deb` (3.20 MiB) and
-`MSO_0.1.0_amd64.AppImage` (78.34 MiB). macOS and Windows bundles still do
-not exist, so R1 stays 50% and the program stays 90.2%. The live
-`mso.service` switch was not done. The default host is still Bun.
+`MSO_0.1.0_amd64.AppImage` (78.34 MiB). The same day, tag
+`desktop-v2026-12-13-4` at `1cd5dd8d` finished green for all three runners
+([run 49017423115](https://github.com/rahmanef63/mso/actions/runs/49017423115)):
+`mso-desktop-linux-x86_64` (227,092,453 bytes), `mso-desktop-macos-arm64`
+(7,363,154 bytes), and `mso-desktop-windows-x86_64` (2,981,385 bytes). Those
+uploads are the R1 bundles, so R1 is 100%. The live `mso.service` switch was
+not done. The default host is still Bun, so R3 stays 85% and Rust stays 97.0%.
 
 ## What the tree is
 
