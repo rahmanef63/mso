@@ -36,8 +36,13 @@ try {
   await page.addInitScript(() => localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" })));
   await page.goto(base);
   for (let i = 0; i < 100; i += 1) { if (await page.evaluate(() => Boolean(document.querySelector(".dock-shell")))) break; await delay(200); }
+  // Open Extensions the way the shell under test exposes it. The desktop icon is the
+  // macOS path (this fixture pins desktop: macos, and macOS has no "Workspace apps" dock
+  // nav); the dock button and the generic button name remain for the other shells.
+  const desktopIcon = page.locator('[data-app="extensions"]').first();
   const dockBtn = page.locator('nav[aria-label="Workspace apps"] button[aria-label="Extensions"]');
-  if (await dockBtn.count()) await dockBtn.first().click();
+  if (await desktopIcon.count()) await desktopIcon.dblclick();
+  else if (await dockBtn.count()) await dockBtn.first().click();
   else await page.getByRole("button", { name: /Open Extensions|Extensions/ }).first().click();
   const tabs = page.locator('[role="tab"]');
   await tabs.first().waitFor({ timeout: 10000 });
