@@ -14,6 +14,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `subagent` treat supplied-but-malformed model fields as errors, not omission
 
+**Tests**
+
+- `extensions` open the app via the desktop icon on the macOS shell
+
 ## 2026-12-12
 
 **Added**
@@ -105,6 +109,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `extensions` navigate the tab list with manual activation
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
