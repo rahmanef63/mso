@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-13
+
+**Tests**
+
+- `extensions` open the app via the desktop icon on the macOS shell
+
 ## 2026-12-12
 
 **Added**
@@ -94,6 +100,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `extensions` navigate the tab list with manual activation
 - `shell` keep the cockpit unlocked when host telemetry fails
 - `shell` device first-open, phone title, and desktop widget band (macOS + Windows) (#469)
 
@@ -1202,15 +1209,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **CI**
 
 - preserve strict audit and require native audit and shell journeys
-
-## 2026-10-04
-
-**Added**
-
-- `appearance` refresh default light and dark wallpapers
-
-**Fixed**
-
-- `appearance` version immutable default wallpaper URLs
-- `appearance` refine default 27 desktop wallpapers
-- `security` clear unfixed dependency and Semgrep audit gates
