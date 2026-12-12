@@ -11,8 +11,11 @@ const DRILL_SCRIPT = path.join(REPO_ROOT, "scripts/cutover-drill.mjs");
 // a reason instead of failing; CI installs cargo and runs the real assertion.
 const CARGO_MISSING = spawnSync("cargo", ["--version"], { stdio: "ignore" }).status !== 0;
 const skipWithoutCargo = CARGO_MISSING ? "cargo is not installed on this host" : false;
+// Live native stats read Linux /proc. macOS and Windows keep the suite green
+// without pretending those hosts published a Linux snapshot.
+const skipDrill = process.platform === "linux" ? skipWithoutCargo : "native metrics drill runs on Linux";
 
-test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-safe, and state immutability", { skip: skipWithoutCargo }, async () => {
+test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-safe, and state immutability", { skip: skipDrill }, async () => {
   const result = await runCutoverDrill({ repoRoot: REPO_ROOT });
 
   assert.equal(result.pass, true);
@@ -40,7 +43,7 @@ test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-
   assert.deepEqual(result.stateFiles, ["devices.json", "prefs.json", "sessions.json"]);
 });
 
-test("scripts/cutover-drill.mjs CLI prints structured JSON passing report", { skip: skipWithoutCargo }, () => {
+test("scripts/cutover-drill.mjs CLI prints structured JSON passing report", { skip: skipDrill }, () => {
   const raw = execFileSync(process.execPath, [DRILL_SCRIPT], { cwd: REPO_ROOT, encoding: "utf8" });
   const parsed = JSON.parse(raw);
 

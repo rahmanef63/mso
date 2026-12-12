@@ -127,7 +127,7 @@ async function verifyEndpoints(hostOrigin, upstreamCalls) {
 export async function runCutoverDrill(opts = {}) {
   const repoRoot = opts.repoRoot ? path.resolve(opts.repoRoot) : DEFAULT_REPO_ROOT;
   const rustBin = opts.rustBin ?? path.join(repoRoot, "rust-shell/target/release/mso-shell-host");
-  if (!opts.rustBin && !existsSync(rustBin)) {
+  if (!opts.rustBin && !existsSync(rustBin) && !existsSync(`${rustBin}.exe`)) {
     execFileSync("cargo", ["build", "--release", "--bin", "mso-shell-host"], {
       cwd: path.join(repoRoot, "rust-shell"), stdio: "ignore",
     });

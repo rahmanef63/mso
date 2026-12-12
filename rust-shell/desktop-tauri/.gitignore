@@ -1,0 +1,5 @@
+# Local Tauri outputs. The crate stays out of the zero-dependency workspace
+# so `cargo test --workspace` does not need crates.io or WebKit.
+/target/
+/gen/
+/Cargo.lock

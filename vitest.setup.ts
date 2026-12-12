@@ -2,6 +2,19 @@ import { mkdirSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+// Operator machines often sign commits and enable fsmonitor globally. Those
+// settings are inherited by every fixture `git` and stall past the 15s suite
+// timeout when many workers create repositories at once. Keep any config the
+// environment already injected, then force the two safe overrides.
+const gitConfigCount = Number.parseInt(process.env.GIT_CONFIG_COUNT ?? "0", 10);
+const gitConfigBase = Number.isInteger(gitConfigCount) && gitConfigCount > 0 ? gitConfigCount : 0;
+[["commit.gpgsign", "false"], ["core.fsmonitor", "false"]].forEach(([key, value], offset) => {
+  const index = gitConfigBase + offset;
+  process.env[`GIT_CONFIG_KEY_${index}`] = key;
+  process.env[`GIT_CONFIG_VALUE_${index}`] = value;
+});
+process.env.GIT_CONFIG_COUNT = String(gitConfigBase + 2);
+
 // A shared host may point TMPDIR at a protected control-plane directory (Hermes
 // uses ~/.hermes/cache/scratch), so fixture temp dirs inherit it and every
 // write-scope test fails on the delegated-write guard instead of its own

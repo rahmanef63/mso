@@ -29,6 +29,12 @@ export function parseLoopbackOrigin(raw) {
   return parsed.origin;
 }
 
+function resolveRustHostBin(candidate) {
+  if (isFile(candidate)) return candidate;
+  const exe = typeof candidate === "string" && !candidate.toLowerCase().endsWith(".exe") ? `${candidate}.exe` : candidate;
+  return isFile(exe) ? exe : candidate;
+}
+
 const isFile = (p) => {
   try { return typeof p === "string" && p.length > 0 && existsSync(p) && statSync(p).isFile(); }
   catch { return false; }
@@ -68,7 +74,7 @@ export function selectRuntime(opts = {}) {
     return fallbackBun(requested, "unsupported_runtime", `Unknown runtime '${requested}'; falling back to bun.`);
   }
 
-  const rustBin = opts.rustBin ?? env.MSO_RUST_SHELL_BIN ?? DEFAULT_RUST_BIN;
+  const rustBin = resolveRustHostBin(opts.rustBin ?? env.MSO_RUST_SHELL_BIN ?? DEFAULT_RUST_BIN);
   const assetsDir = opts.assetsDir ?? env.MSO_SVELTE_BUILD_DIR ?? DEFAULT_ASSETS_DIR;
   const apiOriginRaw = opts.apiOrigin ?? env.MSO_SVELTE_API_ORIGIN ?? "";
   const managedHostTemplate = opts.managedHostTemplate ?? env.NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE ?? null;
