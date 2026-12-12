@@ -82,6 +82,62 @@
     display: flex;
     flex-direction: column;
   }
-  .terminal-shell { display: flex; flex-direction: column; gap: 0; min-width: 0; max-width: 100%; flex: 1 1 auto; height: 100%; min-height: 0; overflow: hidden; }
+  .terminal-shell {
+    position: relative;
+    display: flex; flex-direction: column; gap: 0; min-width: 0; max-width: 100%;
+    flex: 1 1 auto; height: 100%; min-height: 0; overflow: hidden;
+  }
   .panes { flex: 1 1 auto; min-height: 0; min-width: 0; }
+
+  /* macOS and Windows: the screen is the terminal. One quiet + sits in the
+     corner; the tab names show when that control is hovered or focused.
+     A dead session keeps Reconnect. Search, font and snippets stay on the phone shells. */
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.tabstrip),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.tabstrip) {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    z-index: 4;
+    width: auto;
+    max-width: calc(100% - 0.7rem);
+    border: 0;
+    background: transparent;
+  }
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.tabstrip .tab),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.tabstrip .tab) {
+    display: none;
+  }
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.tabstrip:hover),
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.tabstrip:focus-within),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.tabstrip:hover),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.tabstrip:focus-within) {
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+    background: var(--panel-solid);
+  }
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.tabstrip:hover .tab),
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.tabstrip:focus-within .tab),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.tabstrip:hover .tab),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.tabstrip:focus-within .tab) {
+    display: flex;
+  }
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.pane > .dock:not(:has(.reconnect))),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.pane > .dock:not(:has(.reconnect))) {
+    display: none;
+  }
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.pane > .dock > :not(.reconnect):not([role="status"])),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.pane > .dock > :not(.reconnect):not([role="status"])) {
+    display: none;
+  }
+  :global(.workspace[data-chrome="macos"]) .terminal-shell :global(.pane > .dock:has(.reconnect)),
+  :global(.workspace[data-chrome="windows"]) .terminal-shell :global(.pane > .dock:has(.reconnect)) {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 4;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
 </style>

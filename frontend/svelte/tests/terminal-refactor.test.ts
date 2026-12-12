@@ -113,6 +113,17 @@ test("keyboard inset is the covered part of the pane and keeps the status row", 
   assert.equal(clampKeyboardInset(80, 0), 0);
 });
 
+test("macOS and Windows terminals keep the screen and a reconnect path", () => {
+  const app = readFileSync(new URL("../src/lib/terminal/TerminalApp.svelte", import.meta.url), "utf8");
+  assert.match(app, /data-chrome="macos"/);
+  assert.match(app, /data-chrome="windows"/);
+  assert.match(app, /:has\(\.reconnect\)/);
+  assert.match(app, /\.tabstrip/);
+  assert.equal(app.includes("\u2014"), false);
+  assert.equal(app.includes('data-chrome="ios"'), false);
+  assert.equal(app.includes('data-chrome="android"'), false);
+});
+
 test("editor terminal drawer dresses the xterm pane, not the removed prompt", () => {
   // #409 replaced TerminalPrompt/TerminalOutput with xterm's .xterm-host. The editor drawer
   // kept hiding .keybar and sizing .term-output, so on a coarse pointer the only way to send
