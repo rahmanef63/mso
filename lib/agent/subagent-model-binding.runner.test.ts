@@ -111,6 +111,20 @@ describe("runSessionSubagent — invalid requests fail before any model call", (
     expect(prepareSelectedModel).not.toHaveBeenCalled();
   });
 
+  it("refuses a malformed pair passed straight to the runner, keeping the resolver layer honest", async () => {
+    // Defence in depth: the tool boundary rejects these first, but the runner must
+    // not become a hole if it is ever called by another path.
+    for (const bad of [
+      { model: 42, modelProvider: 42 },
+      { model: "  ", modelProvider: "  " },
+      { model: null, modelProvider: null },
+    ]) {
+      await expect(runSessionSubagent(input(bad))).rejects.toMatchObject({ code: "invalid_model_binding" });
+    }
+    expect(prepareSelectedModel).not.toHaveBeenCalled();
+    expect(runBoundedAgent).not.toHaveBeenCalled();
+  });
+
   it("never substitutes the session default when the request is refused", async () => {
     readOAuthBundle.mockResolvedValue(null);
     await expect(

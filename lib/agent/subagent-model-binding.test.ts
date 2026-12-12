@@ -25,9 +25,30 @@ describe("resolveExplicitModelBinding — omission keeps the old behaviour", () 
     expect(await resolveExplicitModelBinding({}, deps())).toBeUndefined();
   });
 
-  it("treats blank strings as omitted, not as a request", async () => {
-    expect(await resolveExplicitModelBinding({ model: "", provider: "" }, deps())).toBeUndefined();
-    expect(await resolveExplicitModelBinding({ model: "   ", provider: "  " }, deps())).toBeUndefined();
+  it("treats a blank or whitespace request as malformed, never as omission", async () => {
+    // Absence is `undefined` only. A caller that sent an empty string asked for a
+    // model and must not silently receive the session default.
+    await expectCode(resolveExplicitModelBinding({ model: "", provider: "" }, deps()), "invalid_model_binding");
+    await expectCode(resolveExplicitModelBinding({ model: "   ", provider: "  " }, deps()), "invalid_model_binding");
+    await expectCode(resolveExplicitModelBinding({ model: "", provider: "openai-codex" }, deps()), "invalid_model_binding");
+    await expectCode(resolveExplicitModelBinding({ model: "gpt-6.3-astra", provider: "  " }, deps()), "invalid_model_binding");
+  });
+
+  it("treats an explicitly supplied null as malformed, not as omission", async () => {
+    await expectCode(resolveExplicitModelBinding({ model: null, provider: null }, deps()), "invalid_model_binding");
+    await expectCode(resolveExplicitModelBinding({ model: null, provider: "openai-codex" }, deps()), "invalid_model_binding");
+  });
+
+  it("does not consult any provider when both supplied fields are malformed", async () => {
+    const readOAuthBundle = vi.fn(async () => null);
+    const listCodexModels = vi.fn(async () => ["x"]);
+    const readCustomProviders = vi.fn(async () => ({}));
+    await expect(
+      resolveExplicitModelBinding({ model: 42, provider: 42 }, { readCustomProviders, readOAuthBundle, listCodexModels })
+    ).rejects.toBeDefined();
+    expect(readOAuthBundle).not.toHaveBeenCalled();
+    expect(listCodexModels).not.toHaveBeenCalled();
+    expect(readCustomProviders).not.toHaveBeenCalled();
   });
 
   it("does not consult any provider when nothing was requested", async () => {

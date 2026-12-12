@@ -48,26 +48,36 @@ export type ModelBindingDeps = {
 export const CODEX_PROVIDER = "openai-codex";
 
 const blank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "");
+const supplied = (value: unknown) => value !== undefined;
 
 /**
  * Resolve an optional requested model binding.
  *
- * Returns `undefined` when the caller named neither field, which is the existing
- * behaviour: the subagent inherits the session's selected model, unchanged.
+ * Returns `undefined` only when the caller supplied **neither** field, which is
+ * the existing behaviour: the subagent inherits the session's selected model.
+ *
+ * Absence is defined strictly as `undefined`, i.e. the field was not supplied at
+ * all. Anything actually sent — a blank string, whitespace, `null`, a number — is
+ * a malformed request and fails, because treating it as omission would let a
+ * caller who asked for a specific model silently receive the session default
+ * instead. The MCP dispatcher does not type-check optional properties, so this
+ * is the layer that has to.
  */
 export async function resolveExplicitModelBinding(
   raw: { model?: unknown; provider?: unknown },
   deps: ModelBindingDeps
 ): Promise<SubagentModelBinding | undefined> {
-  if (raw.model !== undefined && typeof raw.model !== "string") throw new SubagentModelBindingError("invalid_model_binding");
-  if (raw.provider !== undefined && typeof raw.provider !== "string") throw new SubagentModelBindingError("invalid_model_binding");
-
-  const hasModel = !blank(raw.model);
-  const hasProvider = !blank(raw.provider);
-  // Neither: inherit the session model, exactly as before this option existed.
+  const hasModel = supplied(raw.model);
+  const hasProvider = supplied(raw.provider);
+  // Neither field was sent: inherit the session model, exactly as before.
   if (!hasModel && !hasProvider) return undefined;
   // Half a binding is a caller mistake, not a request to fall back.
   if (hasModel !== hasProvider) throw new SubagentModelBindingError("model_binding_incomplete");
+  // Supplied but not a usable string: malformed, never omission.
+  if (typeof raw.model !== "string" || typeof raw.provider !== "string") {
+    throw new SubagentModelBindingError("invalid_model_binding");
+  }
+  if (blank(raw.model) || blank(raw.provider)) throw new SubagentModelBindingError("invalid_model_binding");
 
   let model: string;
   let provider: string;

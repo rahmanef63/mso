@@ -67,12 +67,56 @@ describe("agent_subagent_run forwarding", () => {
     expect(input.modelProvider).toBeUndefined();
   });
 
-  it("ignores a non-string model rather than coercing it", async () => {
-    await tool.run({ objective: "review", model: 42, provider: "openai-codex" }, context());
+  it("refuses a non-string model field instead of dropping it", async () => {
+    await expect(
+      tool.run({ objective: "review", model: 42, provider: "openai-codex" }, context())
+    ).rejects.toMatchObject({ code: "invalid_model_binding:model" });
+    expect(runSessionSubagent).not.toHaveBeenCalled();
+  });
+
+  it("refuses when BOTH fields are non-string, rather than treating the pair as omission", async () => {
+    // The dispatcher does not type-check optional properties: without this the
+    // pair would be dropped and the caller would silently get the session default.
+    await expect(tool.run({ objective: "review", model: 42, provider: 42 }, context())).rejects.toMatchObject({
+      code: "invalid_model_binding:model",
+    });
+    expect(runSessionSubagent).not.toHaveBeenCalled();
+  });
+
+  it("refuses blank and whitespace-only fields", async () => {
+    for (const value of ["", "   ", "\t\n"]) {
+      await expect(
+        tool.run({ objective: "review", model: value, provider: "openai-codex" }, context())
+      ).rejects.toMatchObject({ code: "invalid_model_binding:model" });
+      await expect(
+        tool.run({ objective: "review", model: "gpt-6.3-astra", provider: value }, context())
+      ).rejects.toMatchObject({ code: "invalid_model_binding:provider" });
+    }
+    expect(runSessionSubagent).not.toHaveBeenCalled();
+  });
+
+  it("refuses an explicitly supplied null", async () => {
+    await expect(tool.run({ objective: "review", model: null }, context())).rejects.toMatchObject({
+      code: "invalid_model_binding:model",
+    });
+    expect(runSessionSubagent).not.toHaveBeenCalled();
+  });
+
+  it("still inherits when the fields are genuinely absent", async () => {
+    await tool.run({ objective: "review" }, context());
     const input = runSessionSubagent.mock.calls[0][0] as Record<string, unknown>;
     expect(input.model).toBeUndefined();
-    // provider alone is then an incomplete binding, which the runner refuses.
-    expect(input.modelProvider).toBe("openai-codex");
+    expect(input.modelProvider).toBeUndefined();
+  });
+
+  it("applies the same boundary to the background delegation tool", async () => {
+    const start = SUBAGENT_TOOLS.find((row) => row.name === "agent_subagent_start")!;
+    await expect(start.run({ objective: "review", model: 42, provider: 42 }, context())).rejects.toMatchObject({
+      code: "invalid_model_binding:model",
+    });
+    await expect(
+      start.run({ objective: "review", model: "  ", provider: "  " }, context())
+    ).rejects.toMatchObject({ code: "invalid_model_binding:model" });
   });
 
   it("keeps the delegation scope check ahead of any model handling", async () => {
