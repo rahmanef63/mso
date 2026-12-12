@@ -30,6 +30,7 @@ macOS and Windows bundles do not exist. R3 stays 85% because the live
 
 macOS and Windows bundles have not been built on those operating systems.
 This Linux machine has no macOS SDK and no Windows toolchain, so it cannot
-emit those installers. The desktop workflow now uses `macos-15` and looks
-for `mso-shell-host.exe` after a Windows cargo build. Production retirement
+emit those installers. The desktop workflow now uses `macos-15`, looks
+for `mso-shell-host.exe` after a Windows cargo build, and packages the
+UI after typecheck. The Linux `/proc` metrics drill stays on Linux. Production retirement
 of the Bun host has not been done.

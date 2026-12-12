@@ -76,12 +76,11 @@ jobs:
           rustc --version
           cargo --version
 
-      - name: Install and verify isolated Svelte frontend
+      - name: Install and build the Svelte frontend
         shell: bash
         run: |
           bun run svelte:install
-          bun run svelte:check
-          bun run svelte:build
+          cd frontend/svelte && bun run check && bun run build
 
       - name: Run zero-dependency Rust shell workspace tests
         working-directory: rust-shell
