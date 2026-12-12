@@ -4,6 +4,15 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+// Fixtures must not inherit the operator's signing or fsmonitor settings.
+// Under a full parallel run those global options stall `git commit` past the
+// suite timeout even though the same commands finish immediately alone.
+process.env.GIT_CONFIG_COUNT = "2";
+process.env.GIT_CONFIG_KEY_0 = "commit.gpgsign";
+process.env.GIT_CONFIG_VALUE_0 = "false";
+process.env.GIT_CONFIG_KEY_1 = "core.fsmonitor";
+process.env.GIT_CONFIG_VALUE_1 = "false";
+
 const ROOT = process.cwd();
 
 describe("installer update transaction ordering", () => {

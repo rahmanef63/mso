@@ -40,6 +40,22 @@ still needs an operator cutover on the host that runs `mso.service`, plus the
 rollback drill in `docs/CUTOVER-RUNBOOK.md`. Those gates are outside this
 checkout.
 
+## Follow-up: the seven `pr:local` failures
+
+`bun run pr:local` stopped in coverage with seven failures. None of them were
+the new proxy rows.
+
+- Hermes uninstall `--dry-run` now returns before the user-bus and Docker
+  preflight. The preview only prints the plan, so a host with neither runtime
+  can still see it. A real install or uninstall still requires the bus or,
+  for Hermes, Docker.
+- The update-script fixtures turn off `commit.gpgsign` and `core.fsmonitor`
+  for their own git processes. A full parallel run was stalling those commits
+  on the operator's global settings and hitting the 15 second suite timeout.
+- The three Tool Forge failures were the missing local image
+  `mso-forge-sandbox:node22-v1`. That image is built by
+  `scripts/provision-forge-sandbox.sh` and is not a source change.
+
 ## Verification
 
 - `node scripts/check-proxy-parity.mjs` passed: 115 Rust policies, 106 shared,

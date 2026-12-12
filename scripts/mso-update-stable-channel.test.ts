@@ -4,6 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+process.env.GIT_CONFIG_COUNT = "2";
+process.env.GIT_CONFIG_KEY_0 = "commit.gpgsign";
+process.env.GIT_CONFIG_VALUE_0 = "false";
+process.env.GIT_CONFIG_KEY_1 = "core.fsmonitor";
+process.env.GIT_CONFIG_VALUE_1 = "false";
+
 const ROOT = process.cwd();
 const UPDATE = path.join(ROOT, "scripts/mso-update");
 const LIBS = ["private-state.sh", "update-state.sh", "runtime-exclusion.sh", "update-gateway-runtimes.sh", "update-git-authority.sh", "update-remote-authority.sh"];
