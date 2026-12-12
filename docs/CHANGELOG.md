@@ -8,30 +8,20 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- land unmerged desktop, terminal, browser, and Camoufox branches (#489)
 - `files` match Windows File Explorer chrome (#488)
 - `shell` list windows from the Windows taskbar (#487)
+
+**Fixed**
+
+- `terminal` document the Node binary the PTY host uses
+- `terminal` keep the login shell alive when the server is Bun
 
 ## 2026-12-11
 
 **Added**
 
-- `terminal` use a pocket session card
-- `terminal` use a tmux status line and a mobile keyboard
-- `ui` give desktop features the Files command bar
-- `camoufox` idle stop, named profiles and an agent page kit
-- `ui` shape Browser and Connections like OpenBot
-- `shell` pair Windows snaps and open a taskbar calendar
-- `files` group Windows icons by date and show quick access
-- `files` match Windows File Explorer chrome
 - `shell` Apple chrome, desktop selection, and Windows settings (#481)
-
-**Fixed**
-
-- `ci` bring FilesManager back under the 210-line ratchet
-- `ci` clear the merge-branch type, click, and host checks
-- `ui` say connections and use pressed category filters
-- `ui` flatten the connection detail after ten audits
-- `shell` flatten section borders to match OS chrome
 
 **Changed**
 
