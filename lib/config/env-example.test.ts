@@ -43,6 +43,7 @@ const NOT_A_KNOB: Record<string, string> = {
   NO_COLOR: "standard terminal color convention inherited from the caller",
   VITEST: "set by the test runner",
   VITEST_MAX_WORKERS: "Vitest worker concurrency bound used by local smart-gate and shared-host test runs; tooling only",
+  GIT_CONFIG_COUNT: "test setup extends the caller's git config so fixture commits ignore signing and fsmonitor; not an MSO knob",
   // Read by frontend/svelte/tests/files-viewmode.mjs, the Finder visual harness.
   MSO_VISUAL_DIR: "output directory for the Finder and Apple visual QA harnesses; local diagnostics only",
   // The OS gives these to every process.
