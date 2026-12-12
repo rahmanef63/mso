@@ -18,6 +18,7 @@ import { createHash, randomBytes } from "crypto";
 import { HostError } from "./host-error";
 import { resolveCwd } from "./exec";
 import { childEnv } from "./child-env";
+import { runningUnderBun, spawnNodeHostPty } from "./pty-node-host";
 
 const MAX_SESSIONS = 8; // concurrent live shells
 const BUFFER_CAP = 256 * 1024; // chars of replay buffer per session
@@ -127,13 +128,10 @@ export async function openPty(opts: {
   env.TERM = "xterm-256color";
   env.COLORTERM = "truecolor";
 
-  const pty = spawn(shell, isWindows ? ["-NoLogo"] : ["-l"], {
-    name: "xterm-256color",
-    cols: clampDim(opts.cols),
-    rows: clampDim(opts.rows),
-    cwd,
-    env,
-  });
+  // Bun SIGHUPs node-pty before the shell prints a prompt (Closed 0). Node owns it.
+  const args = isWindows ? ["-NoLogo"] : ["-l"];
+  const fork = { name: "xterm-256color", cols: clampDim(opts.cols), rows: clampDim(opts.rows), cwd, env };
+  const pty = runningUnderBun() ? spawnNodeHostPty(shell, args, fork) : spawn(shell, args, fork);
   const s: Session = {
     id: randomBytes(16).toString("hex"),
     ownerHash: ownerHash(opts.owner),
