@@ -14,6 +14,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` simplify the desktop terminal and keep Android on one screen
 - `shell` keep the Android shell on one screen
 - `terminal` show the screen on macOS and Windows
 - `terminal` keep the login shell alive when the server is Bun (#490)
