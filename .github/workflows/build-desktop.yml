@@ -93,12 +93,17 @@ jobs:
         shell: bash
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Test and build Tauri desktop bundle
+      - name: Test the Tauri shell crate
         working-directory: rust-shell/desktop-tauri
         shell: bash
-        run: |
-          RUSTFLAGS="-D warnings" cargo test
-          cargo tauri build --bundles ${{ matrix.bundles }}
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: cargo test
+
+      - name: Build the Tauri desktop bundle
+        working-directory: rust-shell/desktop-tauri
+        shell: bash
+        run: cargo tauri build --bundles ${{ matrix.bundles }}
 
       - name: Upload desktop bundle artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

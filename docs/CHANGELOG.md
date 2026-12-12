@@ -35,6 +35,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- regenerate the derived changelog for the desktop branch
 - record the Linux Tauri crate without moving the score
 
 **Chores**
@@ -47,6 +48,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **CI**
 
+- `desktop` keep Rust warning flags in the step environment
 - `desktop` package without the Linux metrics drill
 - `desktop` give cross-OS bundles a longer budget
 - add unsigned desktop bundle workflow
