@@ -85,7 +85,7 @@
 </script>
 
 {#if isOwner && !demo}
-  <div class="settings-card" data-slot="browser-backup">
+  <div class="settings-card browser-backup-card" data-slot="browser-backup">
     <div class="card-head-row">
       <h3 class="card-heading">Browser backup</h3>
     </div>
