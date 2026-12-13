@@ -96,4 +96,13 @@
   .toolbar-tools { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
   .tb-btn { min-height: 1.95rem; padding: 0.2rem 0.5rem; font-size: 0.76rem; border-radius: 0.375rem; }
   .tb-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  /* The shell already prints the app name on a phone, so the duplicate heading goes
+     visually hidden and stays as the accessible label for aria-labelledby. */
+  @media (pointer: coarse), (max-width: 640px) {
+    .toolbar-brand h2 {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .tb-btn { min-height: 36px; padding: 0 10px; }
+  }
 </style>

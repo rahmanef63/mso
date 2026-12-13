@@ -67,5 +67,7 @@
   @media (max-width: 40rem) {
     .editor-terminal { height: min(16rem, 55%); }
     .term-cwd { max-width: 8rem; }
+    /* A phone has no room for one unwrapped button row inside the drawer. */
+    .term-body :global(.toolbar) { flex-wrap: wrap; max-width: 100%; }
   }
 </style>

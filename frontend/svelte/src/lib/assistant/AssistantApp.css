@@ -48,3 +48,11 @@
     min-width: 0;
     max-width: 100%;
   }
+  /* Phone: the window body is the single scroller. A 28rem sub-box trapped the
+     conversation in a nested scroll area above the composer. */
+  @media (max-width: 640px) {
+    .assistant-shell { min-height: 100%; display: flex; flex-direction: column; }
+    .cockpit-grid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .chat-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .chat-log { flex: 1 1 auto; min-height: 12rem; max-height: none; overflow-y: visible; }
+  }

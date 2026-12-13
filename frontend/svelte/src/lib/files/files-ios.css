@@ -13,8 +13,8 @@
   min-width: 0;
   max-width: 100%;
   overflow-x: clip;
-  /* clears the floating iOS dock (icon 52 + padding + home indicator) */
-  padding: 6px 14px calc(118px + env(safe-area-inset-bottom));
+  /* IosHomeScreen hides the floating dock while an app is open, so no dock inset. */
+  padding: 6px 14px 20px;
   background: var(--grouped);
 }
 
@@ -249,9 +249,15 @@
   min-height: 32px;
 }
 
+@media (pointer: coarse), (max-width: 640px) {
+  .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .usage-refresh-btn {
+    min-height: 44px;
+  }
+}
+
 /* 6. Narrow phones (320px): drop non-essential trailing metadata so rows and
    controls never force horizontal overflow. */
-@media (max-width: 24rem) {
+@media (max-width: 20rem) {
   .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] {
     padding-inline: 10px;
   }

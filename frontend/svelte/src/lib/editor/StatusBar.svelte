@@ -97,4 +97,13 @@
   .status-btn {
     min-height: 1.65rem; padding: 0.1rem 0.45rem; font-size: 0.72rem; border-radius: 0.3rem;
   }
+  /* Phone: the status strip wraps into readable rows and every control clears a
+     comfortable tap target instead of a 25px band. */
+  @media (pointer: coarse), (max-width: 640px) {
+    .status-bar { gap: 6px; padding: 6px 8px; flex-wrap: wrap; }
+    .status-right { gap: 6px; flex-wrap: wrap; }
+    .status-link,
+    .lang-select,
+    .status-btn { min-height: 36px; padding: 0 10px; }
+  }
 </style>
