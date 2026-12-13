@@ -20,6 +20,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- align the Svelte snapshot with the in-progress iPhone check
 - mark the real-device iPhone check in progress
 
 ## 2026-12-12
