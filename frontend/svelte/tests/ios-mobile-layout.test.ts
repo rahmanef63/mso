@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
+
+test("iOS shell locks mobile viewport and gates bezel-only chrome", () => {
+  const ios = read("src/lib/shell/IosHomeScreen.svelte");
+  const chrome = read("src/lib/shell/os-chrome.css");
+
+  assert.match(chrome, /\.workspace:is\(\[data-chrome="ios"\],\s*\[data-chrome="android"\]\)/);
+  assert.match(chrome, /var\(--mso-visual-vh,\s*100dvh\)/);
+  assert.match(chrome, /\.workspace \.win-body\.edge-to-edge > section:not\(\.files-shell\)/);
+
+  assert.match(ios, /\{#if isPhoneBezel\}\s*<div class="ios-dynamic-island"/);
+  assert.match(ios, /\{#if isFramed\}\s*<time class="header-clock ios-time"/);
+  assert.match(ios, /class:is-fluid=\{!isFramed\}/);
+  assert.match(ios, /class:is-native-app-spacer=\{!isFramed && showingWindows\}/);
+  assert.match(ios, /target\.classList\.contains\("win-body"\)/);
+  assert.doesNotMatch(ios, /\.ios-shell\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top\)/);
+  assert.doesNotMatch(ios, /\.ios-shell\s*\{[^}]*min-height:\s*100dvh/);
+});
+
+test("Settings iOS stack renders a single header and scoped section stylesheets", () => {
+  const settings = read("src/lib/settings/SettingsApp.svelte");
+  const settingsCss = read("src/lib/settings/SettingsApp.css");
+  const updateCard = read("src/lib/settings/SoftwareUpdateCard.svelte");
+  const auditCard = read("src/lib/settings/AuditLogCard.svelte");
+  const accountCard = read("src/lib/auth/AccountOnboardingCard.svelte");
+  const a2aCss = read("src/lib/settings/A2ASection.css");
+  const infraCss = read("src/lib/infra/InfrastructureView.css");
+
+  assert.doesNotMatch(settings, /<h1 class="ios-large-title">\{activeMeta\.label\}<\/h1>/);
+  assert.doesNotMatch(settingsCss, /\.ios-large-title,\s*\.ios-detail-pane h2/);
+  assert.match(updateCard, /<h2 id="software-update-title" class="app-title">/);
+  assert.match(auditCard, /<h2 id="audit-log-title" class="app-title">/);
+  assert.match(accountCard, /<h2 id="account-onboarding-title" class="app-title">/);
+  assert.doesNotMatch(a2aCss, /^\s*button\s*\{/m);
+  assert.doesNotMatch(infraCss, /^\s*section\s*\{/m);
+});
+
+test("Mobile productivity and utility apps avoid clipped grids and stale insets", () => {
+  const editorCss = read("src/lib/editor/CodeEditorApp.css");
+  const editorSvelte = read("src/lib/editor/CodeEditorApp.svelte");
+  const filesIos = read("src/lib/files/files-ios.css");
+  const devices = read("src/lib/DevicesPanel.svelte");
+  const appBar = read("src/lib/shell/MobileAppBar.svelte");
+
+  assert.match(editorSvelte, /window\.innerWidth > 640/);
+  assert.match(editorCss, /grid-template-rows:\s*auto minmax\(0,\s*1fr\)/);
+  assert.doesNotMatch(filesIos, /calc\(118px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(devices, /<style>/);
+  assert.match(appBar, /border-radius:\s*20px/);
+});
