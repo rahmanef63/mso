@@ -2,7 +2,7 @@
 
 > **Implementation contract & post-cutover record (2026-11-24).**
 > **Next.js and React have been completely removed from `main`** (pre-removal checkpoint archived to private repo `rahmanef63/mso-nextjs-checkpoint`).
-> **Svelte 5 (`frontend/svelte/`, 22 modules covering all 33 workspace slices, 5 OS chromes, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining item: real-device iPhone PWA proof. Stage R1 bundles and the Stage R3 cockpit cutover landed on 2026-12-13.
+> **Svelte 5 (`frontend/svelte/`, 22 modules covering all 33 workspace slices, 5 OS chromes, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining item, in progress: real-device iPhone PWA proof. Stage R1 bundles and the Stage R3 cockpit cutover landed on 2026-12-13.
 
 ## 1. Progress percentage tracker (formula-based, 2026-11-22)
 
@@ -16,7 +16,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | Increment 2: Auth/devices/CSRF (2A) + managed-host/OAuth/MCP edge + Onboarding/Account/Password (2B) | 15% | **Done (100%)** | 100% | 15.0% |
 | Increment 3: AppShell window manager + URL sync + crash isolation + Files + Terminal | 25% | **Done (100%)** | 100% | 25.0% |
 | Increment 4: All 33 slices + 5 OS chromes + 10 AppShell features + deep UI parity | 35% | **Done (100%):** **33 / 33 slices**, **10 / 10 AppShell features**, **5 / 5 OS chromes**, `LazyWindowBody` + `LazyModals`, Files search/copy/move UI, Workflows SVG topology, 4-tab Settings | 100% | 35.0% |
-| Increment 5: Runtime selector + same-host benchmark + cutover drill + iOS PWA + live Next cutover | 15% | **Cutover drill + iOS PWA + runbook landed (60%):** `scripts/hybrid-runtime.mjs`, `scripts/bench-hybrid-same-host.mjs`, `scripts/cutover-drill.mjs` (SHA-256 `~/.mso` immutability), `manifest.webmanifest` + safe-area insets + `pwa-a11y.test.ts`, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) verified. The cockpit hostname reaches the Rust shell. A real-device iPhone proof is still pending. | 60% | 9.0% |
+| Increment 5: Runtime selector + same-host benchmark + cutover drill + iOS PWA + live Next cutover | 15% | **Cutover drill + iOS PWA + runbook landed (60%):** `scripts/hybrid-runtime.mjs`, `scripts/bench-hybrid-same-host.mjs`, `scripts/cutover-drill.mjs` (SHA-256 `~/.mso` immutability), `manifest.webmanifest` + safe-area insets + `pwa-a11y.test.ts`, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) verified. The cockpit hostname reaches the Rust shell. A real-device iPhone proof is in progress. | 60% | 9.0% |
 | **Total Svelte Track** | **100%** | **Inc. 1-4 (100%) + Inc. 5 drill/bench/PWA/runbook (60%)** | **94.0%** | **94.0%** |
 
 ### B. Rust Shell & Native Desktop Track (weight in hybrid program: 40%)
@@ -35,7 +35,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 - **Progression:** `12.0%` -> `22.4%` -> `39.8%` -> `47.6%` -> `52.1%` -> `56.3%` -> `62.2%` -> `69.7%` -> `74.9%` -> `80.9%` -> `87.8%` -> `90.2%` -> `95.2%` -> **96.4%** (2026-12-13).
 - **Formula:** `0.60 * 94.0% + 0.40 * 100%` = **96.4%**.
 - **Remaining 3.6% (real device):**
-  - **Increment 5 iPhone PWA proof:** the cockpit hostname now reaches `mso-shell-host`, which proxies to Bun on port 4005. A real-device iOS standalone check is still open, so Svelte stays 94.0%.
+  - **Increment 5 iPhone PWA proof:** the cockpit hostname now reaches `mso-shell-host`, which proxies to Bun on port 4005. A real-device iOS standalone check is in progress, so Svelte stays 94.0%.
 
 ### What runs in the default deployment
 

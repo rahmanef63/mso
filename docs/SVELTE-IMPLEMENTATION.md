@@ -118,7 +118,7 @@ development and preview mirror; it is not the production trust policy.
 | 2 | 15% | Real login, pending-device guidance, logout, 128-bit device ID, Owner device approvals/role/inline-revoke, CSRF depth-2, split-origin/MCP edge, plus first-login onboarding, `/api/auth/account` and `/api/auth/password` rotation | **Complete and verified locally (100%)** | **100%** |
 | 3 | 25% | Window store, `<WindowFrame>` + `<svelte:boundary>`, History URL sync, layout persistence, `files` manager, `terminal` (PTY + live SSE), Service Center | **Complete and verified locally (100%)** | **100%** |
 | 4 | 35% | 34 registered app IDs, 23 feature modules, 5 OS chromes, Files Search/Copy/Move UI, Workflows SVG topology, eleven-section Settings across five navigation modes, `LazyModals`, contract tests and Chromium journeys | **Structurally complete; module depth varies by ledger below** | **100%** |
-| 5 | 15% | Full Next.js removal (2026-11-23), fail-safe runtime selector (`scripts/hybrid-runtime.mjs`), automated cutover and rollback drill (`scripts/cutover-drill.mjs`), same-host benchmark (`scripts/bench-hybrid-same-host.mjs`), iOS PWA standalone manifest and safe-area, `public/` asset SSOT, build SHA/mode identity, offline demo mode, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md); live `mso.service` switch and real-device iPhone proof pending | **In progress (70%); live prod cutover and real-device iPhone proof pending** | **70%** |
+| 5 | 15% | Full Next.js removal (2026-11-23), fail-safe runtime selector, cutover drill, same-host benchmark, iOS PWA manifest and safe-area, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md). The cockpit hostname reaches the Rust shell. Real-device Home Screen launch and login-cookie persistence are in progress. The score is 60% in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). | **In progress (60% in the score file)** | **60%** |
 
 Increment 4 says "structurally complete" because registration, lazy loading and contracts
 are complete for all 34 app IDs, while individual modules differ in depth. The ledger below
@@ -190,11 +190,11 @@ window store with the shell.
    Reel Editor video render/keyframes, `/monitor` + Slice Resources, `/install` bootstrap page,
    and shell polish (Hot Corners, App Switcher, Notification Center, Widget Picker, Live
    Wallpapers, Auto-lock shell idle timer).
-5. **Increment 5 and the live cutover are unfinished.** Switching `mso.service` from Node to
-   the hybrid runtime on the production host, live-host RSS/CPU/latency proof and real-device
-   iOS PWA standalone verification remain outstanding.
-6. **Stage R1 has no real binary.** Tauri v2 needs OS WebKitGTK and GTK3 packages plus
-   crates.io; the workspace `Cargo.lock` currently resolves only the two first-party crates.
+5. **The real-device iPhone check is in progress.** Home Screen launch, notch insets,
+   login-cookie survival after force-quit, and SSE recovery after backgrounding are not
+   counted as done. The cockpit hostname already reaches the Rust shell.
+6. **Stage R1 bundles exist.** Linux, macOS, and Windows uploads are recorded in
+   [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). This 2026-11-29 snapshot is not the score.
 
 ## Measurement and final cutover gate
 
