@@ -217,4 +217,11 @@
     color: var(--accent);
   }
   .entry-text { flex: 1 1 12rem; overflow-wrap: anywhere; }
+  @media (max-width: 640px) {
+    .changelog-scroll {
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
+    }
+  }
 </style>

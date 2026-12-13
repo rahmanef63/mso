@@ -24,11 +24,19 @@
     if (!ms) return "Unknown";
     return new Date(ms).toLocaleString();
   }
+
+  function roleFrom(target: EventTarget | null): DeviceRole {
+    return (target as HTMLSelectElement).value as DeviceRole;
+  }
+
+  function setPendingRole(id: string, role: DeviceRole) {
+    pendingRoles = { ...pendingRoles, [id]: role };
+  }
 </script>
 
 <section aria-labelledby="devices-title" aria-busy={view.kind === "loading"} data-devices-state={view.kind}>
   <header class="feature-header">
-    <h2 id="devices-title">Devices &amp; Approvals</h2>
+    <h2 id="devices-title" class="app-title">Devices &amp; Approvals</h2>
     <button disabled={view.kind === "loading"} onclick={() => void controller?.refresh()}>
       {view.kind === "loading" ? "Loading..." : "Refresh devices"}
     </button>
@@ -68,7 +76,7 @@
                     id={`pending-role-${id}`}
                     value={chosenRole(id)}
                     disabled={view.busyId === id}
-                    onchange={(e) => { pendingRoles = { ...pendingRoles, [id]: (e.currentTarget as HTMLSelectElement).value as DeviceRole }; }}
+                    onchange={(e) => setPendingRole(id, roleFrom(e.currentTarget))}
                   >
                     <option value="viewer">viewer</option>
                     <option value="operator">operator</option>
@@ -108,7 +116,7 @@
                     value={item.role}
                     disabled={isSelf || view.busyId === id}
                     title={isSelf ? "Use another owner device or CLI to change this device" : "Change device role"}
-                    onchange={(e) => void controller?.setRole(id, (e.currentTarget as HTMLSelectElement).value as DeviceRole)}
+                    onchange={(e) => void controller?.setRole(id, roleFrom(e.currentTarget))}
                   >
                     <option value="viewer">viewer</option>
                     <option value="operator">operator</option>
@@ -141,3 +149,54 @@
     {/if}
   </div>
 </section>
+
+<style>
+  .device-group {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  .device-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .device-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    background: var(--card, var(--panel-solid));
+    min-width: 0;
+  }
+
+  .device-info {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+    flex: 1 1 12rem;
+    overflow-wrap: anywhere;
+  }
+
+  .device-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  @media (pointer: coarse), (max-width: 640px) {
+    .device-controls button,
+    .device-controls select {
+      min-height: 44px;
+    }
+  }
+</style>

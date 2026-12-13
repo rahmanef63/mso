@@ -22,5 +22,11 @@
     .preview-slot { border-left: 0; border-top: 1px solid var(--border); max-height: 16rem; }
   }
   @media (max-width: 40rem) {
-    .ide-body.with-sidebar { grid-template-columns: minmax(0, 1fr); }
+    /* Phone: the app owns the whole viewport edge to edge. */
+    .ide-root { border: 0; border-radius: 0; }
+    /* One column means two rows: the explorer is an auto band on top and the editor
+       keeps the remaining height. Without the rows override the sidebar took the only
+       1fr row and the editor plus the status bar were clipped by .ide-root overflow. */
+    .ide-body.with-sidebar { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .ide-main { min-height: 0; overflow: hidden; }
   }

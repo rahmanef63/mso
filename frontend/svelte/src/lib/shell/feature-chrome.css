@@ -2,7 +2,9 @@
    use one flat command row on macOS and Windows, and no second title on phones. */
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header h2.app-title,
-.workspace:is([data-chrome="ios"], [data-chrome="android"]) .feature-header h2.app-title {
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .feature-header h2.app-title,
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .win-body > section > .feature-header > h2,
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .win-body > section > .feature-header > div > h2 {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -27,7 +29,9 @@
   font-weight: 600;
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .service-actions, .terminal-shell .toolbar, .terminal-shell .pane-head) button {
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
+  :is(.feature-header, .service-actions, .terminal-shell .toolbar, .terminal-shell .pane-head)
+  button {
   min-height: 32px;
   padding: 0 10px;
   border: 0;
@@ -38,16 +42,19 @@
   font-weight: 400;
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .service-actions, .terminal-shell .toolbar) button:hover:not(:disabled) {
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
+  :is(.feature-header, .service-actions, .terminal-shell .toolbar) button:hover:not(:disabled) {
   background: var(--fill);
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .service-actions, .terminal-shell) button.danger {
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
+  :is(.feature-header, .service-actions, .terminal-shell) button.danger {
   color: var(--danger);
   background: transparent;
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .terminal-shell) button.primary {
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
+  :is(.feature-header, .terminal-shell) button.primary {
   background: var(--accent);
   color: var(--accent-text);
   border-radius: 4px;
@@ -58,7 +65,8 @@
   min-width: 0;
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.feature-header, .terminal-shell .toolbar) input[type="search"] {
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
+  :is(.feature-header, .terminal-shell .toolbar) input[type="search"] {
   width: min(14rem, 42vw);
   min-height: 32px;
   padding: 0 8px;
@@ -111,7 +119,8 @@
   background: transparent;
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame :is(.status-pill, .service-row .pill, .terminal-shell .pill) {
+.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
+  :is(.status-pill, .service-row .pill, .terminal-shell .pill) {
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -134,6 +143,12 @@
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .service-list {
   gap: 0;
+  max-height: none;
+}
+
+/* Phones scroll through one .win-body surface: no nested vertical scroll traps. */
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .win-frame .process-scroll,
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .win-frame .service-list {
   max-height: none;
 }
 

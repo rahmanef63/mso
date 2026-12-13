@@ -12,6 +12,18 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` fix iOS Modern light status contrast and seamless sheet background
+- `shell` preserve Workflows and Memory Graph root padding in edge windows
+- `mobile` polish runtime apps, integrations, media, and align Apple scroll probes
+- `mobile` eliminate nested scroll traps, raise modal z-index, and use dvh with safe areas
+- `mobile` repair Code Editor grid, Files bottom inset, Terminal drawer, and Assistant scroll
+- `ui` scope infra CSS, style DevicesPanel, and remove mobile feature headers and scroll traps
+- `shell` align mobile overlays with safe areas, visual viewport, and 44px targets
+- `settings` scope section stylesheets and remove mobile scroll traps
+- `settings` eliminate triple iOS headers and nested card padding
+- `shell` prevent modern iOS nav bar clipping and sync Android visual viewport
+- `shell` lock iOS mobile viewport, gate bezel chrome, and wire scroll collapse
+- `shell` lock mobile visual viewport and deduplicate safe-area and edge padding
 - `shell` type the demo phone-shell read
 - `shell` honor a stored iOS phone choice and scroll features
 - `shell` keep the Android dock inside the phone width
@@ -19,6 +31,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `shell` add iOS mobile shell layout regression tests and progress note
 - `extensions` open the app via the desktop icon on the macOS shell
 
 **Docs**

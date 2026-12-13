@@ -149,9 +149,13 @@
   .resource-preview { border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; min-width: 0; overflow-wrap: anywhere; }
   .preview-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   h3 { margin: 0; }
-  img { display: block; max-width: 100%; max-height: 55vh; object-fit: contain; margin-top: 0.65rem; }
-  pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; }
+  img { display: block; max-width: 100%; max-height: 55dvh; object-fit: contain; margin-top: 0.65rem; }
+  pre { max-height: 32dvh; overflow: auto; white-space: pre-wrap; }
   .download { justify-self: start; }
   .recover { margin: 0.35rem 0; }
   .resource-preview .feedback { margin: 0.5rem 0; }
+  @media (max-width: 640px) {
+    .explorer { height: auto; overflow: visible; }
+    .explorer-content { overflow: visible; padding: 0; }
+  }
 </style>

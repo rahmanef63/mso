@@ -80,7 +80,7 @@
 >
   <header class="feature-header assistant-header">
     <div class="title-group">
-      <h2 id="assistant-title">Alfa Assistant</h2>
+      <h2 id="assistant-title" class="app-title">Alfa Assistant</h2>
       {#if view.activeThreadTitle}
         <span class="active-thread-label">{view.activeThreadTitle}</span>
       {/if}

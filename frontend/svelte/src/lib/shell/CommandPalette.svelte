@@ -158,15 +158,24 @@
 
 <style>
   .palette-layer {
-    position: fixed; inset: 0; z-index: 60;
-    display: grid; place-items: start center; padding: 10vh 1rem 1rem;
+    position: fixed; inset: 0; z-index: 65;
+    display: grid; place-items: start center;
+    padding:
+      max(2rem, calc(env(safe-area-inset-top, 0px) + 1rem))
+      max(1rem, env(safe-area-inset-right, 0px))
+      max(1rem, env(safe-area-inset-bottom, 0px))
+      max(1rem, env(safe-area-inset-left, 0px));
   }
   .palette-backdrop {
     position: fixed; inset: 0; min-height: 0; padding: 0; border: 0; border-radius: 0;
     background: rgba(0, 0, 0, 0.45); cursor: default;
   }
   .palette-dialog {
-    position: relative; z-index: 1; width: min(36rem, 100%); max-height: 75vh;
+    position: relative; z-index: 1; width: min(36rem, 100%);
+    max-height: calc(
+      var(--mso-visual-vh, 100dvh) - 3rem - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+    );
     display: grid; grid-template-rows: auto minmax(0, 1fr);
     background: var(--panel); color: var(--text);
     border: 1px solid var(--border); border-radius: .75rem; overflow: hidden;

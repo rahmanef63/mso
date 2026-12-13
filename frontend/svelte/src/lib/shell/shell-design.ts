@@ -35,7 +35,12 @@ export type MobileNavSpec = {
 
 export type PointerKind = "fine" | "coarse";
 
-const EDGE_APPS = ["terminal", "editor", "workflows", "memory", "image-editor", "media-studio", "reel-editor", "camoufox", "n8n", "t3", "files", "integrations"] as const;
+// Settings and Integrations own their own shell-matched outer padding, so they must not
+// inherit the window body's 1rem padding (that shipped as a double-padded grey box).
+const EDGE_APPS = [
+  "terminal", "editor", "workflows", "memory", "image-editor", "media-studio",
+  "reel-editor", "camoufox", "n8n", "t3", "files", "settings", "integrations",
+] as const;
 
 export const SHELL_DESIGN_PROFILES: Readonly<Record<ChromeProfile, ShellDesignProfile>> = {
   macos: {

@@ -34,7 +34,7 @@
 
   let position = $derived.by(() => {
     const vw = typeof window === "undefined" ? 1440 : window.innerWidth;
-    const vh = typeof window === "undefined" ? 900 : window.innerHeight;
+    const vh = typeof window === "undefined" ? 900 : window.innerHeight - 24;
     const w = measuredW > 0 ? measuredW : 206;
     const h = measuredH > 0 ? measuredH : estimatedH;
     return clampMenuPosition(menu.x, menu.y, w, h, vw, vh);
@@ -232,7 +232,7 @@
     z-index: 8501;
     min-width: 206px;
     max-width: min(19rem, calc(100vw - 16px));
-    max-height: calc(100dvh - 16px);
+    max-height: calc(var(--mso-visual-vh, 100dvh) - 2rem);
     overflow-y: auto;
     padding: 5px;
     border-radius: 11px;
@@ -423,9 +423,11 @@
     border-style: solid;
   }
 
-  @media (pointer: coarse) {
-    .ctx-item {
-      min-height: 2.5rem;
+  @media (pointer: coarse), (max-width: 640px) {
+    .ctx-item,
+    .ctx-menu[data-chrome] .ctx-item {
+      min-height: 44px;
+      padding: 0 14px;
       font-size: 15px;
     }
   }

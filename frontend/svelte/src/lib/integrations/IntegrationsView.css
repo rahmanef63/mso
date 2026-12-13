@@ -1694,3 +1694,14 @@
     animation: none !important;
   }
 }
+
+/* Touch: the hero actions and the filter tabs get a full 44px target that wraps instead
+   of pushing the row wider than the panel. */
+@media (pointer: coarse), (max-width: 640px) {
+  .int-hero-actions button,
+  .int-tabs button,
+  .int-search-submit,
+  .int-search-clear {
+    min-height: 44px; padding: 0 12px; min-width: 0; max-width: 100%; white-space: normal;
+  }
+}

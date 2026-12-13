@@ -200,8 +200,17 @@
 </div>
 
 <style>
-  .org-drawer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 35%, transparent); padding: 0.75rem; }
-  .org-drawer-body { width: min(100%, 34rem); max-height: min(88vh, 42rem); overflow-y: auto; display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel-solid); }
+  .org-drawer {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--text) 35%, transparent);
+    padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+      max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+  .org-drawer-body {
+    width: min(100%, 34rem); max-height: min(88dvh, 42rem); overflow-y: auto; display: grid;
+    gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem;
+    background: var(--panel-solid);
+  }
   .org-drawer-head, .org-drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .org-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0.625rem; }
   .org-fields .field input, .org-fields .field select, .org-fields .field textarea { width: 100%; min-width: 0; }

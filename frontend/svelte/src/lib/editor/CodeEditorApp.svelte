@@ -23,7 +23,9 @@
 
   let ws = $state<MultiTabState>({ tabs: [], activePath: null, anyDirty: false, globalError: null });
   let pathInput = $state("");
-  let explorerOpen = $state(true);
+  /* Phones must open on the code surface: a column layout plus an expanded sidebar
+     pushed the editor and the status bar out of the window body. */
+  let explorerOpen = $state(typeof window === "undefined" ? true : window.innerWidth > 640);
   let wordWrap = $state(false);
   let fontSize = $state(13);
   let showPreview = $state(false);

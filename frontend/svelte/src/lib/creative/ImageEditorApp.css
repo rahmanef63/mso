@@ -26,5 +26,6 @@
         "stage"
         "inspector";
     }
-    .rail-slot { display: grid; grid-area: auto; gap: 0.5rem; }
+    .rail-slot { display: grid; grid-area: auto; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+    .rail-slot > * { grid-area: auto; }
   }

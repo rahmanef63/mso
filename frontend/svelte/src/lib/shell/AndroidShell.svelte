@@ -486,7 +486,13 @@
       <div class="android-sys-nav" role="group" aria-label="System navigation">
         <button type="button" class="android-nav-btn" aria-label="Back" onclick={handleBack}>
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M12.5 4.5L7 10L12.5 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path
+              d="M12.5 4.5L7 10L12.5 15.5"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
           </svg>
         </button>
         <button type="button" class="android-nav-btn" aria-label="Home" onclick={goHome}>
@@ -631,7 +637,8 @@
   .android-shell {
     position: relative;
     height: 100dvh;
-    max-height: 100dvh;
+    height: var(--mso-visual-vh, 100dvh);
+    max-height: var(--mso-visual-vh, 100dvh);
     min-height: 0;
     width: 100%;
     max-width: 100%;
@@ -641,10 +648,7 @@
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
-    padding-top: env(safe-area-inset-top);
-    padding-right: env(safe-area-inset-right);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
+    padding: 0;
   }
 
   .android-shell .android-status-bar.workspace-header {
@@ -657,6 +661,7 @@
     gap: 6px;
     flex-wrap: nowrap;
     padding: 6px 10px;
+    padding-top: max(6px, env(safe-area-inset-top, 0px));
     background: rgba(14, 20, 28, 0.78);
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
     color: #f8fafc;
@@ -1033,7 +1038,7 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+    padding: 6px 8px max(8px, env(safe-area-inset-bottom, 0px));
     background: rgba(14, 18, 28, 0.72);
     border-top: 1px solid rgba(255, 255, 255, 0.16);
     -webkit-backdrop-filter: blur(22px);

@@ -44,6 +44,17 @@
     return `${pkg.name}:${pkg.architecture ?? ""}`;
   }
 
+  function sortGlyph(key: PackageSortKey): string {
+    if (sortKey !== key) return "↕";
+    return direction === "asc" ? "▲" : "▼";
+  }
+
+  function statusLabel(pkg: PackageUpdate): string {
+    const state = packageStatus(pkg);
+    if (state === "upgradable") return "upgradable";
+    return state === "installed" ? "current" : "unknown";
+  }
+
   const COLUMNS: { key: PackageSortKey; label: string }[] = [
     { key: "name", label: "Package" },
     { key: "current", label: "Installed" },
@@ -95,7 +106,12 @@
     </div>
     <div class="search">
       <label for="packages-cache-filter">Search cached packages</label>
-      <input id="packages-cache-filter" type="search" bind:value={filterQuery} placeholder="Package name, version, or architecture" />
+      <input
+        id="packages-cache-filter"
+        type="search"
+        bind:value={filterQuery}
+        placeholder="Package name, version, or architecture"
+      />
     </div>
   </div>
 
@@ -130,7 +146,7 @@
                   <th scope="col" aria-sort={ariaSort(sortKey === column.key, direction)}>
                     <button class="sort" onclick={() => toggleSort(column.key)}>
                       {column.label}
-                      <span aria-hidden="true">{sortKey === column.key ? (direction === "asc" ? "▲" : "▼") : "↕"}</span>
+                      <span aria-hidden="true">{sortGlyph(column.key)}</span>
                     </button>
                   </th>
                 {/each}
@@ -146,7 +162,7 @@
                   <td>{pkg.architecture ?? "-"}</td>
                   <td>
                     <span class="pill" data-tone={packageStatus(pkg) === "upgradable" ? "warn" : "neutral"}>
-                      {packageStatus(pkg) === "upgradable" ? "upgradable" : packageStatus(pkg) === "installed" ? "current" : "unknown"}
+                      {statusLabel(pkg)}
                     </span>
                   </td>
                 </tr>
@@ -161,7 +177,10 @@
 
 <style>
   .pkg-note { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); }
-  .summaries { list-style: none; display: grid; gap: 0.5rem; margin: 0.75rem 0; padding: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+  .summaries {
+    list-style: none; display: grid; gap: 0.5rem; margin: 0.75rem 0; padding: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
   .summaries li {
     display: grid; gap: 0.125rem; min-width: 0; padding: 0.625rem;
     border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
@@ -180,7 +199,10 @@
   .search { display: grid; gap: 0.375rem; }
   .search label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .search input { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
-  .pkg-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.875rem; margin-bottom: 0.5rem; }
+  .pkg-meta {
+    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+    font-size: 0.875rem; margin-bottom: 0.5rem;
+  }
   .stamp { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .pill {
     display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border);
@@ -193,7 +215,10 @@
   }
   .pkg-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; color: var(--text); }
   .pkg-table th, .pkg-table td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
-  .pkg-table thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted); font-weight: 600; }
+  .pkg-table thead th {
+    position: sticky; top: 0; z-index: 1;
+    background: var(--panel); color: var(--muted); font-weight: 600;
+  }
   .pkg-table tbody tr:last-child td { border-bottom: 0; }
   .sort {
     display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: 0;
@@ -205,5 +230,14 @@
   }
   @media (max-width: 400px) {
     .tabs button { flex: 1 1 auto; justify-content: center; }
+  }
+  @media (max-width: 640px) {
+    .pkg-scroll { max-height: none; overflow-y: visible; overflow-x: auto; }
+  }
+  @media (pointer: coarse) {
+    .tabs button,
+    .search input {
+      min-height: 44px;
+    }
   }
 </style>

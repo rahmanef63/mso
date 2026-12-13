@@ -180,4 +180,8 @@
     gap: 0.4rem;
     flex: 0 0 auto;
   }
+  @media (pointer: coarse), (max-width: 640px) {
+    .model-picker select { min-height: 44px; }
+    .mode-clear { min-width: 36px; min-height: 36px; }
+  }
 </style>

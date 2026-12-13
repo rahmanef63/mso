@@ -8,7 +8,9 @@
     flex: 0 0 auto;
     padding: 0.5rem; border-top: 1px solid var(--border);
     background: var(--panel-solid);
-    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    /* The iOS sheet footer already clears the home indicator; adding the inset here
+       stacked two safe-area paddings inside one sheet. */
+    padding-bottom: 0.5rem;
     position: relative;
   }
   .feedback { flex: 0 0 auto; }
@@ -23,6 +25,9 @@
     position: absolute; left: 0.5rem; right: 0.5rem; bottom: 100%; margin-bottom: 0.25rem; z-index: 6;
     padding: 0.5rem; background: var(--panel-solid); border: 1px solid var(--border);
     border-radius: 0.5rem;
+    /* An expanded More row on a phone can be taller than the shrunken viewport; it
+       scrolls itself instead of covering the xterm stage above it. */
+    max-height: 45dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
   .xterm-host :focus,
   .xterm-host :focus-visible { outline: none; }

@@ -100,7 +100,7 @@
   }
   .cf-session button:hover, .cf-link:hover { background: var(--fill); }
   .cf-embed { overflow: hidden; background: #0c0d10; }
-  .cf-embed iframe { display: block; width: 100%; height: clamp(18rem, 60vh, 46rem); border: 0; }
+  .cf-embed iframe { display: block; width: 100%; height: clamp(18rem, 60dvh, 46rem); border: 0; }
   .cf-placeholder {
     display: grid; gap: 0.375rem; justify-items: center; text-align: center;
     padding: 3rem 1rem; background: var(--surface);

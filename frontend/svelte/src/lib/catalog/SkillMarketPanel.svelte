@@ -172,7 +172,11 @@
   .market-facts dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .market-facts dd { margin: 0; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
   .market-hint { margin: 0; font-size: 0.8125rem; }
-  .market-layer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; }
+  .market-layer {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+      max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+  }
   .market-backdrop {
     position: absolute;
     inset: 0;
@@ -190,7 +194,7 @@
     gap: 0.75rem;
     align-content: start;
     width: min(30rem, 100%);
-    max-height: 86vh;
+    max-height: 86dvh;
     overflow-y: auto;
     padding: 1rem 1.125rem;
     border: 1px solid var(--border);

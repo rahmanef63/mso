@@ -1,5 +1,5 @@
   .a2a-section { display: grid; gap: 0.75rem; min-width: 0; }
-  .settings-card {
+  .a2a-section .settings-card {
     display: grid;
     gap: 0.75rem;
     padding: 0.875rem 1rem;
@@ -8,11 +8,17 @@
     border-radius: 0.75rem;
     min-width: 0;
   }
-  .card-heading { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
-  .card-head-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-  .status-msg { margin: 0; font-size: 0.875rem; color: var(--muted); }
-  .badge-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-  .pill {
+  .a2a-section .card-heading { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
+  .a2a-section .card-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .a2a-section .status-msg { margin: 0; font-size: 0.875rem; color: var(--muted); }
+  .a2a-section .badge-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+  .a2a-section .pill {
     display: inline-block;
     padding: 0.125rem 0.5rem;
     border-radius: 999px;
@@ -20,23 +26,23 @@
     font-size: 0.72rem;
     color: var(--muted);
   }
-  .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  .feedback { margin: 0; font-size: 0.875rem; }
-  .feedback.ok { color: var(--ok); }
-  .feedback.error { color: var(--danger); }
-  .feedback.pending { color: var(--muted); }
-  .copy-line { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
-  .copy-line code { font-size: 0.78rem; overflow-wrap: anywhere; }
-  .field-grid {
+  .a2a-section .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  .a2a-section .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+  .a2a-section .feedback { margin: 0; font-size: 0.875rem; }
+  .a2a-section .feedback.ok { color: var(--ok); }
+  .a2a-section .feedback.error { color: var(--danger); }
+  .a2a-section .feedback.pending { color: var(--muted); }
+  .a2a-section .copy-line { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
+  .a2a-section .copy-line code { font-size: 0.78rem; overflow-wrap: anywhere; }
+  .a2a-section .field-grid {
     display: grid;
     gap: 0.625rem;
     grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   }
-  .field { display: grid; gap: 0.25rem; min-width: 0; }
-  .field label { font-size: 0.78rem; color: var(--muted); }
-  .field input,
-  .field select {
+  .a2a-section .field { display: grid; gap: 0.25rem; min-width: 0; }
+  .a2a-section .field label { font-size: 0.78rem; color: var(--muted); }
+  .a2a-section .field input,
+  .a2a-section .field select {
     min-height: 2.25rem;
     padding: 0.35rem 0.5rem;
     font: inherit;
@@ -47,8 +53,8 @@
     border-radius: 0.5rem;
     min-width: 0;
   }
-  .action-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  button {
+  .a2a-section .action-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .a2a-section button {
     min-height: 2.25rem;
     padding: 0.35rem 0.75rem;
     font: inherit;
@@ -59,14 +65,16 @@
     border-radius: 0.5rem;
     cursor: pointer;
   }
-  button.primary { color: var(--accent-text); background: var(--accent); border-color: transparent; }
-  button.danger { color: var(--danger); border-color: var(--danger); }
-  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .a2a-section button.primary { color: var(--accent-text); background: var(--accent); border-color: transparent; }
+  .a2a-section button.danger { color: var(--danger); border-color: var(--danger); }
+  .a2a-section button:disabled { opacity: 0.55; cursor: not-allowed; }
   @media (pointer: coarse) {
-    button, .field input, .field select { min-height: 2.75rem; }
+    .a2a-section button,
+    .a2a-section .field input,
+    .a2a-section .field select { min-height: 2.75rem; }
   }
-  .item-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-  .item-row {
+  .a2a-section .item-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .a2a-section .item-row {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -78,15 +86,30 @@
     background: var(--surface);
     min-width: 0;
   }
-  .item-copy { display: grid; gap: 0.15rem; min-width: 0; }
-  .meta-line { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
-  .table-wrap { overflow-x: auto; min-width: 0; }
-  .data-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
-  .data-table th, .data-table td { padding: 0.35rem 0.5rem; text-align: left; border-bottom: 1px solid var(--border); }
-  .data-table th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .nowrap { white-space: nowrap; }
-  .wrap-cell { overflow-wrap: anywhere; }
-  .confirm-box {
+  .a2a-section .item-copy { display: grid; gap: 0.15rem; min-width: 0; }
+  .a2a-section .meta-line { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+  .a2a-section .table-wrap {
+    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .a2a-section .data-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+  .a2a-section .data-table th,
+  .a2a-section .data-table td {
+    padding: 0.35rem 0.5rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .a2a-section .data-table th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .a2a-section .nowrap { white-space: nowrap; }
+  .a2a-section .wrap-cell { overflow-wrap: anywhere; }
+  .a2a-section .confirm-box {
     display: grid;
     gap: 0.5rem;
     padding: 0.625rem 0.75rem;
@@ -94,8 +117,8 @@
     border-radius: 0.5rem;
     background: var(--warn-bg);
   }
-  .confirm-box p { margin: 0; font-size: 0.875rem; }
-  .sr-only {
+  .a2a-section .confirm-box p { margin: 0; font-size: 0.875rem; }
+  .a2a-section .sr-only {
     position: absolute;
     width: 1px;
     height: 1px;
