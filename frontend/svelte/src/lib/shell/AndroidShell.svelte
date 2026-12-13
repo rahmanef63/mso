@@ -9,6 +9,7 @@
     type ChromeChoice,
     type ChromeProfile,
   } from "./chrome-profile.ts";
+  import { androidHotseat } from "./android-hotseat.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
 
@@ -89,6 +90,7 @@
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
   let showingWindows = $derived(authenticated && activeWindows.length > 0 && !localHome);
 
+  let hotseatApps = $derived(androidHotseat(dockApps));
   let filteredDrawerApps = $derived.by(() => {
     const q = drawerQuery.trim().toLowerCase();
     if (!q) return dockApps;
@@ -443,7 +445,7 @@
   {#if authenticated}
     <div class="android-bottom-chrome">
       <nav class="app-dock android-dock" aria-label="Workspace apps">
-        {#each dockApps as item (item.app)}
+        {#each hotseatApps as item (item.app)}
           {@const visual = resolveAppIcon(item.app, "android")}
           <button
             type="button"
@@ -465,17 +467,21 @@
             {/if}
           </button>
         {/each}
-
-        {#each minimizedWindows as win (win.id)}
-          <button
-            type="button"
-            class="minimized-chip android-min-chip"
-            onclick={() => resumeWindow(win)}
-          >
-            Restore {win.title}
-          </button>
-        {/each}
       </nav>
+
+      {#if minimizedWindows.length}
+        <div class="android-min-row">
+          {#each minimizedWindows as win (win.id)}
+            <button
+              type="button"
+              class="minimized-chip android-min-chip"
+              onclick={() => resumeWindow(win)}
+            >
+              Restore {win.title}
+            </button>
+          {/each}
+        </div>
+      {/if}
 
       <div class="android-sys-nav" role="group" aria-label="System navigation">
         <button type="button" class="android-nav-btn" aria-label="Back" onclick={handleBack}>
@@ -1038,7 +1044,8 @@
     align-self: stretch;
     gap: 6px;
     flex-wrap: nowrap;
-    overflow-x: auto;
+    justify-content: space-evenly;
+    overflow-x: hidden;
     scrollbar-width: none;
     box-sizing: border-box;
     width: 100%;
@@ -1055,12 +1062,23 @@
     display: none;
   }
 
-  .android-dock-item {
-    min-width: 46px;
+  .android-shell .android-dock-item {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 4.75rem;
     min-height: 46px;
     padding: 4px;
     border-radius: 16px;
     color: #ffffff;
+  }
+
+  .android-min-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
   }
 
   .android-dock-icon {
