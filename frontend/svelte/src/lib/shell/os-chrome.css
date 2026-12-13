@@ -70,8 +70,8 @@
   padding: 0;
 }
 
-/* Edge roots draw their own surface; drop the bare section inset. */
-.workspace .win-body.edge-to-edge > section:not(.files-shell) {
+/* Flush edge roots draw their own full-bleed surface; keep root padding on Workflows/Memory. */
+.workspace .win-body.edge-to-edge > section:is(.terminal-shell, .ob-browser, .settings-root) {
   margin: 0;
   padding: 0;
   border: 0;

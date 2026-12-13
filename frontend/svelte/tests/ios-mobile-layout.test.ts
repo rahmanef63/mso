@@ -12,7 +12,7 @@ test("iOS shell locks mobile viewport and gates bezel-only chrome", () => {
 
   assert.match(chrome, /\.workspace:is\(\[data-chrome="ios"\],\s*\[data-chrome="android"\]\)/);
   assert.match(chrome, /var\(--mso-visual-vh,\s*100dvh\)/);
-  assert.match(chrome, /\.workspace \.win-body\.edge-to-edge > section:not\(\.files-shell\)/);
+  assert.match(chrome, /\.workspace \.win-body\.edge-to-edge > section:is\(\.terminal-shell/);
 
   assert.match(ios, /\{#if isPhoneBezel\}\s*<div class="ios-dynamic-island"/);
   assert.match(ios, /\{#if isFramed\}\s*<time class="header-clock ios-time"/);
