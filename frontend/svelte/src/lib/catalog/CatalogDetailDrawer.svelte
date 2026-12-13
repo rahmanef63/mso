@@ -140,7 +140,7 @@
 {/if}
 
 <style>
-  .drawer-layer { position: fixed; inset: 0; z-index: 40; display: grid; place-items: end stretch; }
+  .drawer-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: end stretch; }
   .drawer-backdrop {
     position: absolute;
     inset: 0;
@@ -158,10 +158,14 @@
     gap: 0.875rem;
     align-content: start;
     width: min(32rem, 100%);
-    max-height: 88vh;
+    max-height: 88dvh;
     overflow-y: auto;
     margin: 0 auto;
-    padding: 1rem 1.125rem calc(1.25rem + env(safe-area-inset-bottom));
+    padding:
+      max(1rem, env(safe-area-inset-top, 0px))
+      max(1.125rem, env(safe-area-inset-right, 0px))
+      calc(1.25rem + env(safe-area-inset-bottom, 0px))
+      max(1.125rem, env(safe-area-inset-left, 0px));
     border: 1px solid var(--border);
     border-radius: 0.875rem 0.875rem 0 0;
     background: var(--window-bg);
@@ -196,7 +200,11 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
   @media (min-width: 640px) {
-    .drawer-layer { place-items: center; padding: 1rem; }
+    .drawer-layer {
+      place-items: center;
+      padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+        max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    }
     .drawer { border-radius: 0.875rem; }
   }
 </style>

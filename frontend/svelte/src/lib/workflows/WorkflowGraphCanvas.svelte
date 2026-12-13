@@ -175,6 +175,6 @@
   .wf-tool-btn { min-height: 1.9rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; }
   .wf-connect-banner { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.35rem 0.55rem; border: 1px solid var(--accent); border-radius: 0.5rem; background: var(--panel-solid); font-size: 0.8rem; }
   .wf-svg-wrap { width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); touch-action: none; }
-  .wf-svg-wrap svg { display: block; width: 100%; max-width: 100%; height: clamp(15rem, 42vh, 26rem); user-select: none; }
+  .wf-svg-wrap svg { display: block; width: 100%; height: clamp(15rem, 42dvh, 26rem); user-select: none; }
   .wf-pan-bg { cursor: grab; } .wf-node-group { cursor: move; } .wf-edge-group, .wf-port { cursor: pointer; }
 </style>

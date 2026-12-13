@@ -122,7 +122,9 @@
 
 <style>
   .modal-layer {
-    position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 1rem;
+    position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center;
+    padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
+      max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
   }
   .modal-backdrop {
     position: absolute; inset: 0; border: 0; border-radius: 0; padding: 0;
@@ -130,6 +132,7 @@
   }
   .modal-card {
     position: relative; z-index: 1; width: min(27rem, 100%); display: grid; gap: 0.875rem;
+    max-height: 86dvh; overflow-y: auto;
     padding: 1.125rem; border: 1px solid var(--border); border-radius: 0.75rem;
     background: var(--panel-solid); box-shadow: var(--shadow-pop);
   }
