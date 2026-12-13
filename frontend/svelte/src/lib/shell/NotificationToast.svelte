@@ -115,7 +115,19 @@
     color: var(--label);
   }
   @media (max-width: 639px) {
-    .toast-region { bottom: 110px; }
+    .toast-region {
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: max(12px, env(safe-area-inset-left, 0px));
+      right: max(12px, env(safe-area-inset-right, 0px));
+      transform: none;
+      width: auto;
+    }
+  }
+  @media (pointer: coarse), (max-width: 640px) {
+    .toast-dismiss {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
   :global(:root[data-reduce-glass="true"]) .toast-pill {
     background: var(--panel-solid);

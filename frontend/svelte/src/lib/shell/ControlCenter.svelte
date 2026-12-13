@@ -545,7 +545,10 @@
     z-index: 2;
     width: 334px;
     max-width: calc(100vw - 16px);
-    max-height: calc(100dvh - 44px);
+    max-height: calc(
+      var(--mso-visual-vh, 100dvh) - max(20px, env(safe-area-inset-top, 0px)) -
+        max(20px, env(safe-area-inset-bottom, 0px))
+    );
     overflow-y: auto;
     padding: 14px;
     border-radius: 30px;
@@ -565,7 +568,7 @@
   }
 
   .cc-layer.cc-phone .cc-dialog {
-    top: 10px;
+    top: max(10px, env(safe-area-inset-top, 0px));
     left: 8px;
     right: 8px;
     width: auto;
@@ -574,7 +577,7 @@
 
   @media (max-width: 40rem) {
     .cc-dialog {
-      top: 10px;
+      top: max(10px, env(safe-area-inset-top, 0px));
       left: 8px;
       right: 8px;
       width: auto;
@@ -812,6 +815,14 @@
   .cc-night-pill.active {
     background: #ff9f0a;
     color: #ffffff;
+  }
+
+  @media (pointer: coarse), (max-width: 640px) {
+    .cc-night-pill {
+      min-height: 44px;
+      height: auto;
+      padding: 0 12px;
+    }
   }
 
   .cc-select-grid {
