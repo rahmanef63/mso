@@ -4,7 +4,9 @@
     display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.2rem 0.6rem;
     border-radius: 999px; font-size: 0.8125rem; color: var(--muted);
   }
-  .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  .chip[aria-pressed="true"] {
+    background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600;
+  }
   .chip-count { font-variant-numeric: tabular-nums; opacity: 0.8; }
   .service-hint { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); }
   .service-list {
@@ -31,4 +33,7 @@
   .pill[data-active="failed"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
   @media (max-width: 26rem) {
     .service-actions { width: 100%; }
+  }
+  @media (max-width: 640px) {
+    .service-list { max-height: none; overflow-y: visible; }
   }

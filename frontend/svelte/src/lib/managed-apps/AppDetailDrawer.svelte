@@ -4,7 +4,9 @@
   import JobsLogsTab from "./JobsLogsTab.svelte";
   import LifecycleTab from "./LifecycleTab.svelte";
   import { brandFor, loopbackUrl } from "./appdeck-catalog";
-  import { createAppDeckDetail, DETAIL_TABS, initialDetailState, type DetailState, type DetailTab } from "./appdeck-detail";
+  import {
+    createAppDeckDetail, DETAIL_TABS, initialDetailState, type DetailState, type DetailTab,
+  } from "./appdeck-detail";
   import { requestProxyFrame, type ProxyFrame } from "./appdeck-proxy";
   import { isRunning } from "./appdeck-view";
   import { safeDashboardUrl, type ManagedAppItem } from "./managed-apps-api";
@@ -193,6 +195,7 @@
 <style>
   .drawer {
     display: grid; gap: 0.75rem; min-width: 0; margin-top: 1rem; padding: 0.875rem;
+    padding-bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
     border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel);
   }
   .drawer-head { display: flex; align-items: flex-start; gap: 0.625rem; }
@@ -219,8 +222,11 @@
     padding: 0.0625rem 0.4375rem; border: 1px solid var(--border); border-radius: 999px;
     font-size: 0.6875rem; color: var(--muted);
   }
-  .frame { min-width: 0; border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--panel-solid); }
-  .frame iframe { display: block; width: 100%; height: clamp(18rem, 55vh, 40rem); border: 0; }
+  .frame {
+    min-width: 0; border: 1px solid var(--border); border-radius: 0.5rem;
+    overflow: hidden; background: var(--panel-solid);
+  }
+  .frame iframe { display: block; width: 100%; height: clamp(18rem, 55dvh, 40rem); border: 0; }
   .hint { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
   .tabs button {
@@ -233,7 +239,10 @@
   }
   .panel { min-width: 0; }
   @media (max-width: 400px) {
-    .drawer { padding: 0.75rem 0.625rem; }
+    .drawer {
+      padding: 0.75rem 0.625rem;
+      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    }
     .tabs button { flex: 1 1 auto; }
   }
 </style>
