@@ -69,7 +69,11 @@
     <span class="mab-back-text">{backLabel}</span>
   </button>
 
-  <h1 class="mab-title" class:is-large={variant === "ios" && !collapsed && !isPad} title={displayTitle}>{displayTitle}</h1>
+  <h1
+    class="mab-title"
+    class:is-large={variant === "ios" && !collapsed && !isPad}
+    title={displayTitle}
+  >{displayTitle}</h1>
 
   <div class="mab-actions">
     <button
@@ -142,6 +146,8 @@
     height: 46px;
     min-height: 46px;
     padding: 0 8px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
     background: transparent;
     border-bottom-color: transparent;
     -webkit-backdrop-filter: none;
@@ -271,10 +277,14 @@
 
   .mobile-app-bar.is-ios:not(.is-scrolled):not(.is-pad) {
     height: auto;
-    min-height: 60px;
+    min-height: 56px;
     align-items: center;
-    padding-bottom: 6px;
+    padding: 2px 12px 8px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
     row-gap: 0;
+    background: var(--grouped, var(--bg, var(--panel-solid)));
+    border-bottom-color: transparent;
   }
 
   .mobile-app-bar.is-ios:not(.is-scrolled):not(.is-pad) .mab-back {
@@ -289,10 +299,11 @@
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: start;
-    font-size: 32px;
+    font-size: 28px;
+    line-height: 1.18;
     font-weight: 700;
     letter-spacing: -0.026em;
-    padding-left: 2px;
+    padding-left: 4px;
   }
 
   .mobile-app-bar.is-ios.is-scrolled .mab-title {
@@ -335,11 +346,18 @@
   :global([data-ios-style="modern"]) .mobile-app-bar.is-ios:not(.is-pad) {
     margin: 4px 10px 4px;
     border: 0.5px solid var(--glass-stroke, color-mix(in srgb, var(--glass-border) 75%, transparent));
-    border-radius: 999px;
+    border-radius: 20px;
+    padding-left: 12px;
+    padding-right: 12px;
     background: var(--glass-bg, color-mix(in srgb, var(--panel) 78%, transparent));
     box-shadow:
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.48)),
       0 6px 20px var(--glass-shadow, rgba(0, 0, 0, 0.14));
+  }
+
+  /* The compact scrolled row is one line tall, so the full pill radius is safe there. */
+  :global([data-ios-style="modern"]) .mobile-app-bar.is-ios.is-scrolled:not(.is-pad) {
+    border-radius: 999px;
   }
 
   :global(:root[data-reduce-glass="true"]) .mobile-app-bar {
