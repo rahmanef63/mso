@@ -596,7 +596,7 @@
     if (!DEMO_ACTIVE) applyDockMigration(getShellStorage());
 
     const local = DEMO_ACTIVE
-      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: false }
+      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: false, corrupt: false }
       : readLocalShellPrefs();
     shellPrefs = local.prefs;
     hadLocalShellChoice = local.hadStored;
