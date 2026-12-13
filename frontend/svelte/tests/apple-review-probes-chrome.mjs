@@ -119,18 +119,18 @@ export function probeDockClearance({ topBars, bottomBars }) {
 // otherwise the sticky app bar (Back) leaves the viewport with the content.
 export function probeSheetScrollOwner() {
   const doc = document.scrollingElement ?? document.documentElement;
-  const bounded = [...document.querySelectorAll(".ios-sheet-windows, .ios-main, .window-area")]
+  // fb86381e moved open-app scrolling onto the focused window body, so measure the visible
+  // window bodies first and keep the sheet element as the fallback for older shells.
+  const bodies = [...document.querySelectorAll(".ios-sheet-windows .win-body")];
+  const hosts = document.querySelectorAll(".ios-sheet-windows, .ios-main, .window-area");
+  const bounded = [...bodies, ...hosts]
     .filter((el) => {
       const cs = getComputedStyle(el);
       return (cs.overflowY === "auto" || cs.overflowY === "scroll")
-        && el.scrollHeight > el.clientHeight + 4
-        && el.clientHeight > 0;
+        && el.scrollHeight > el.clientHeight + 4 && el.clientHeight > 0;
     })
-    .map((el) => ({
-      selector: String(el.className).split(" ")[0],
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
-    }));
+    .map((el) => ({ selector: String(el.className).split(" ")[0],
+      scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
   return {
     documentScrollHeight: doc?.scrollHeight ?? 0,
     documentClientHeight: doc?.clientHeight ?? window.innerHeight,

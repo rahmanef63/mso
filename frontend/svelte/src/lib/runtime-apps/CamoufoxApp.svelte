@@ -167,6 +167,12 @@
 <style>
   .ob-browser { display: grid; gap: 0.75rem; min-width: 0; }
   .ob-head h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+  /* The phone shell already prints the app name in its own bar, so the in-panel heading is
+     kept for assistive tech instead of repeating the title. */
+  :global(.workspace:is([data-chrome="ios"], [data-chrome="android"])) .ob-head h2 {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
   .ob-head p { margin: 0.2rem 0 0; font-size: 0.875rem; color: var(--muted); }
   .ob-frame { display: grid; min-width: 0; border-radius: 0.75rem; overflow: hidden; background: var(--panel-solid, var(--card)); box-shadow: inset 0 0 0 0.5px var(--sep); }
   .ob-tabs { display: flex; align-items: flex-end; gap: 0.35rem; min-width: 0; padding: 0.4rem 0.45rem 0; background: var(--fill); }
@@ -180,6 +186,8 @@
   .ob-icon.danger { color: var(--danger); }
   .ob-address { flex: 1 1 auto; min-width: 0; margin-left: 0.35rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--fill) 75%, transparent); color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 640px) {
+    /* Edge to edge on phones: no nested rounded card around the browser. */
+    .ob-frame { border: 0; border-radius: 0; box-shadow: none; }
     .ob-bar { flex-wrap: wrap; }
     .ob-address { flex: 1 1 100%; margin-left: 0; }
   }

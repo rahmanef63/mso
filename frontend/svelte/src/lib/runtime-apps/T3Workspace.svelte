@@ -79,4 +79,10 @@
   a { color: var(--accent); text-decoration: underline; }
   iframe { border: 0; display: block; flex: 1 0 17rem; inline-size: 100%; min-block-size: 17rem; }
   @media (pointer: coarse) { button, a { min-height: 44px; } }
+  @media (max-width: 640px) {
+    /* Phones: the intro keeps the full width and drops the extra outer padding so the
+       frame is not nested inside a second padded box. */
+    section { min-width: 0; max-width: 100%; }
+    .intro { min-width: 0; max-width: 100%; padding: 0.5rem 0.75rem; }
+  }
 </style>

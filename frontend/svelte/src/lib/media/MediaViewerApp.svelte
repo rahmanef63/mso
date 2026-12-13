@@ -123,7 +123,7 @@
 <section bind:this={viewerEl} aria-labelledby="media-viewer-title" data-media-kind={activePath ? mediaKind : "idle"}>
   <header class="feature-header mv-header">
     <div class="mv-title-group">
-      <h2 id="media-viewer-title">Media Viewer</h2>
+      <h2 id="media-viewer-title" class="app-title">Media Viewer</h2>
       {#if activePath}<span class="pill">{mediaKind}</span>{/if}
       {#if hasSiblings}<span class="pill">{currentIndex + 1} of {siblings.length}</span>{/if}
     </div>
@@ -217,5 +217,10 @@
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   @media (max-width: 720px) {
     .mv-layout.with-inspector { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    /* The stage tracks the phone width and never becomes a vertical scroll trap; the
+       page (or the phone window body) keeps owning vertical scrolling. */
+    .mv-stage { max-width: 100%; min-width: 0; max-height: none; }
   }
 </style>
