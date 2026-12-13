@@ -18,6 +18,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `extensions` open the app via the desktop icon on the macOS shell
 
+**Docs**
+
+- mark the real-device iPhone check in progress
+
 ## 2026-12-12
 
 **Added**
