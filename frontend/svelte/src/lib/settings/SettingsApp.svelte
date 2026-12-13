@@ -533,7 +533,7 @@
           </div>
         {:else if section === "quicklinks"}
           <div class="settings-card">
-            <h3 class="card-heading">Quicklinks ({quicklinks.length})</h3>
+            <h3 class="card-heading">{isMobileStack ? "Saved links" : "Quicklinks"} ({quicklinks.length})</h3>
             {#if quicklinks.length === 0}
               <p class="status-msg">No quicklinks saved yet.</p>
             {:else}
@@ -617,7 +617,6 @@
           </div>
         {:else}
           <div class="ios-detail-pane" in:fly={{ x: 28, duration: 220 }}>
-            <h1 class="ios-large-title">{activeMeta.label}</h1>
             {@render sectionContent(activeSection)}
           </div>
         {/if}

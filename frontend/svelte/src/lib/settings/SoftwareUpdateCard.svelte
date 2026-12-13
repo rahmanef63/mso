@@ -162,7 +162,7 @@
 <section aria-labelledby="software-update-title" aria-busy={isOwner && view.kind === "loading"} data-software-update-state={stateTag}>
   <header class="feature-header">
     <div class="update-title-group">
-      <h2 id="software-update-title">Software update</h2>
+      <h2 id="software-update-title" class="app-title">Software update</h2>
       {#if isOwner && summary}
         <span class="update-pill" data-tone={summary.tone}>{summary.label}</span>
       {/if}
@@ -230,9 +230,20 @@
         </div>
         {#if confirmAction && canStart(view.status)}
           <div class="feedback pending">
-            <p>{confirmAction === "update" ? "Install the available update" : "Rebuild the current checkout"} and restart MSO?</p>
-            <button type="button" disabled={busy !== null} onclick={() => { if (confirmAction) void act(confirmAction); }}>Confirm and restart</button>
-            <button type="button" onclick={() => { confirmAction = null; }}>Cancel</button>
+            <p>
+              {confirmAction === "update" ? "Install the available update" : "Rebuild the current checkout"}
+              and restart MSO?
+            </p>
+            <div class="actions">
+              <button
+                type="button"
+                disabled={busy !== null}
+                onclick={() => { if (confirmAction) void act(confirmAction); }}
+              >
+                Confirm and restart
+              </button>
+              <button type="button" onclick={() => { confirmAction = null; }}>Cancel</button>
+            </div>
           </div>
         {/if}
         {/if}
@@ -272,9 +283,21 @@
   .update-metrics dd code { font-size: 0.9375rem; }
   .metric-note { margin: 0.375rem 0 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .commits-block { margin-top: 1rem; display: grid; gap: 0.5rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
   .commits-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.375rem; max-height: 14rem; overflow-y: auto; }
   .commit-row { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem; font-size: 0.875rem; }
   .commit-row code { color: var(--accent); font-size: 0.8125rem; }
   .commit-subject { flex: 1 1 12rem; color: var(--text); overflow-wrap: anywhere; }
   .commit-date { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Phones scroll the whole window body, so a nested scroller here only trapped the
+     log in a cramped 14rem box. */
+  @media (max-width: 640px) {
+    .commits-list { max-height: none; overflow: visible; }
+    .actions button { flex: 1 1 auto; }
+  }
+
+  @media (pointer: coarse) {
+    .actions button { min-height: 44px; }
+  }
 </style>

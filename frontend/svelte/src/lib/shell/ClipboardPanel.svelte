@@ -77,7 +77,7 @@
 <div class="clipboard-panel">
   <header class="feature-header">
     <div>
-      <h3>Clipboard history</h3>
+      <h3 class="app-title">Clipboard history</h3>
       <p class="clip-meta">{view.items.length} / {CLIPBOARD_HARD_MAX} snippets stored in session</p>
     </div>
     <button
@@ -174,4 +174,14 @@
     display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
   }
   .clip-time { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  /* The phone shell prints the app name in its own bar, so this panel heading is kept for
+     assistive tech rather than repeated on screen. */
+  :global(.workspace:is([data-chrome="ios"], [data-chrome="android"])) .feature-header h3.app-title {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  @media (max-width: 640px) {
+    /* Readable snippets on touch: a taller box instead of a cramped nested scroller. */
+    .clip-text { max-height: 12rem; }
+  }
 </style>

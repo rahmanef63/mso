@@ -343,7 +343,10 @@
   }
 </script>
 
-<div class="ai-section" data-ai-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}>
+<div
+  class="ai-models-section"
+  data-ai-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}
+>
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to configure AI providers, model catalogs, and BYOK API keys.

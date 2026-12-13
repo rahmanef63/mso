@@ -85,7 +85,8 @@
   height: 100%;
   min-height: 0;
   gap: 0;
-  border-radius: 0.625rem;
+  /* Settings is edge-to-edge now, so the split must not round inside the window frame. */
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -445,20 +446,42 @@
 .ios-settings-wrap {
   display: grid;
   gap: 14px;
-  padding: 12px 16px 36px;
+  padding: 12px 16px 28px;
   background: var(--grouped);
   min-height: 100%;
   align-content: start;
 }
 
-.ios-large-title,
-.ios-detail-pane h2 {
+.ios-large-title {
   margin: 0;
   font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.024em;
   line-height: 1.15;
   color: var(--label);
+}
+
+/* A card heading inside a pushed iOS pane is a section head, never a second page title.
+   It used to share the 32px page-title rule and shipped as a third stacked header. */
+.ios-detail-pane h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--label);
+}
+
+/* Card components render their own <section>. Painted inside the grouped pane they
+   became a black box inside a grey box on phones, so the inner shell goes flat. */
+.ios-detail-pane > section,
+.ios-detail-pane .detail-body > section,
+.m3-detail-pane > section,
+.m3-detail-pane .detail-body > section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .ios-root-pane,
@@ -546,9 +569,10 @@
 .ios-row-chevron { font-size: 1.25rem; color: var(--label3); }
 
 .ios-detail-pane .settings-card {
-  background: var(--card);
-  border: 0;
-  border-radius: var(--shell-radius-ui, 10px);
+  background: var(--card, var(--panel-solid));
+  border: 0.5px solid var(--sep, var(--border));
+  border-radius: 14px;
+  padding: 14px 16px;
   box-shadow: none;
 }
 
@@ -593,7 +617,7 @@
 .m3-detail-pane .settings-card { border-radius: 1.25rem; }
 
 /* 4. Dashboard operational cockpit */
-.dash-settings { display: grid; gap: 0.75rem; padding: 0.5rem; }
+.dash-settings { display: grid; gap: 0.75rem; padding: 0.75rem; }
 .dash-tabs {
   display: flex;
   flex-wrap: wrap;

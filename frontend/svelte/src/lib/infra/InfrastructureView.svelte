@@ -37,8 +37,12 @@
   let projects = $derived.by<DokployProject[]>(() => (view.kind === "ready" ? view.projects : []));
   let zones = $derived.by<CloudflareZone[]>(() => (view.kind === "ready" ? view.zones : []));
   let doctor = $derived.by<DoctorResult[]>(() => doctorRun ?? (view.kind === "ready" ? view.doctor : []));
-  let profiles = $derived.by<string[]>(() => (bindings.kind === "ready" ? bindings.snapshot.users.map((user) => user.id) : []));
-  let catalogProviders = $derived.by<IntegrationCatalogProvider[]>(() => (catalog.kind === "ready" ? catalog.providers : []));
+  let profiles = $derived.by<string[]>(() => (
+    bindings.kind === "ready" ? bindings.snapshot.users.map((user) => user.id) : []
+  ));
+  let catalogProviders = $derived.by<IntegrationCatalogProvider[]>(
+    () => (catalog.kind === "ready" ? catalog.providers : []),
+  );
 
   let configuredCount = $derived(providers.filter((row) => row.configured).length);
   let doctorFailures = $derived(doctor.filter((row) => row.ok === false).length);
@@ -125,7 +129,13 @@
   });
 </script>
 
-<section aria-labelledby="infra-title" aria-busy={view.kind === "loading"} data-infra-state={stateTag} data-infra-tab={tab}>
+<section
+  class="infra-view"
+  aria-labelledby="infra-title"
+  aria-busy={view.kind === "loading"}
+  data-infra-state={stateTag}
+  data-infra-tab={tab}
+>
   <header class="feature-header">
     <div class="infra-title-group">
       <h2 id="infra-title">Infrastructure</h2>
@@ -157,13 +167,31 @@
     </p>
   {:else}
     <div class="infra-tabs" role="tablist" aria-label="Infrastructure views">
-      <button type="button" role="tab" aria-selected={tab === "providers"} class:primary={tab === "providers"} onclick={() => switchTab("providers")}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === "providers"}
+        class:primary={tab === "providers"}
+        onclick={() => switchTab("providers")}
+      >
         Providers
       </button>
-      <button type="button" role="tab" aria-selected={tab === "dokploy"} class:primary={tab === "dokploy"} onclick={() => switchTab("dokploy")}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === "dokploy"}
+        class:primary={tab === "dokploy"}
+        onclick={() => switchTab("dokploy")}
+      >
         Dokploy
       </button>
-      <button type="button" role="tab" aria-selected={tab === "cloudflare"} class:primary={tab === "cloudflare"} onclick={() => switchTab("cloudflare")}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === "cloudflare"}
+        class:primary={tab === "cloudflare"}
+        onclick={() => switchTab("cloudflare")}
+      >
         Cloudflare
       </button>
     </div>
@@ -177,7 +205,12 @@
         <p class="feedback error" role="alert">{view.message}</p>
         <div class="actions"><button type="button" onclick={refresh}>Retry</button></div>
       {:else if tab === "providers"}
-        <InfraProviderList rows={providers} {doctorById} bind:filterQuery onSelect={(id) => { setupId = setupId === id ? null : id; }} />
+        <InfraProviderList
+          rows={providers}
+          {doctorById}
+          bind:filterQuery
+          onSelect={(id) => { setupId = setupId === id ? null : id; }}
+        />
       {:else if tab === "dokploy"}
         {#if !providers.some((row) => row.id === "dokploy" && row.configured)}
           <p class="infra-meta">Dokploy is not configured. Configure it in the Providers tab first.</p>

@@ -62,7 +62,7 @@
 <section aria-labelledby="audit-log-title" aria-busy={isOwner && view.kind === "loading"} data-audit-log-state={stateTag}>
   <header class="feature-header">
     <div class="audit-title-group">
-      <h2 id="audit-log-title">Host audit log</h2>
+      <h2 id="audit-log-title" class="app-title">Host audit log</h2>
       {#if isOwner && view.kind === "ready"}
         <span class="audit-count">{visibleEntries.length} of {view.entries.length}</span>
       {/if}
@@ -154,7 +154,13 @@
   .audit-controls { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: end; margin: 1rem 0; }
   .audit-search { flex: 1 1 14rem; }
   .audit-outcome { flex: 0 1 10rem; }
-  .audit-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 0.375rem; }
+  .audit-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+  }
   .audit-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
   .audit-table th, .audit-table td { padding: 0.5rem 0.625rem; border-bottom: 1px solid var(--border); vertical-align: top; }
   .audit-table thead th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface); }

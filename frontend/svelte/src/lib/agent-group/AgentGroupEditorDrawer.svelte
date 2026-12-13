@@ -104,8 +104,17 @@
 </div>
 
 <style>
-  .ag-editor { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: color-mix(in srgb, var(--text) 35%, transparent); padding: 0.75rem; }
-  .ag-editor-body { width: min(100%, 36rem); max-height: min(88vh, 44rem); overflow-y: auto; display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel-solid); }
+  .ag-editor {
+    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--text) 35%, transparent);
+    padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
+      max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+  }
+  .ag-editor-body {
+    width: min(100%, 36rem); max-height: min(88dvh, 44rem); overflow-y: auto; display: grid;
+    gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem;
+    background: var(--panel-solid);
+  }
   .ag-editor-head, .ag-editor-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ag-editor-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.625rem; align-items: end; }
   .ag-editor-fields .field input { width: 100%; min-width: 0; }

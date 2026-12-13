@@ -217,4 +217,9 @@
   ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; max-width: 38rem; }
   li.schedule-row { display: grid; gap: 0.75rem; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.75rem; }
   .task-scheduler > .feedback { margin: 0.75rem 1rem 0; }
+  @media (max-width: 640px) {
+    .task-scheduler { height: auto; overflow: visible; }
+    .schedule-content { overflow: visible; padding: 0; }
+    .schedule-content > section { padding: 0; }
+  }
 </style>

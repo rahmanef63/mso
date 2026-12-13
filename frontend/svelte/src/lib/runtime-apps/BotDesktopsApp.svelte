@@ -117,7 +117,7 @@
 <section aria-labelledby="bot-desktops-title" aria-busy={view.kind === "loading"} data-desktops-state={view.kind}>
   <header class="feature-header bd-bar">
     <div class="bd-flex">
-      <h2 id="bot-desktops-title">Bot Desktops</h2>
+      <h2 id="bot-desktops-title" class="app-title">Bot Desktops</h2>
       {#if view.kind === "ready"}
         <span class="pill">{view.containers.length} found</span>
         <span class="pill" data-tone={runningCount > 0 ? "ok" : "neutral"}>{runningCount} running</span>
@@ -202,4 +202,8 @@
   .bd-logs pre { margin: 0.5rem 0 0; max-height: 14rem; overflow: auto; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  @media (max-width: 640px) {
+    /* Long log lines scroll inside their own box instead of widening the phone page. */
+    .bd-logs pre { max-width: 100%; overflow-x: auto; }
+  }
 </style>

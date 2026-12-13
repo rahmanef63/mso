@@ -61,7 +61,7 @@
   <header class="n8n-bar">
     <div class="n8n-id">
       <span class="n8n-mark" aria-hidden="true">n8n</span>
-      <h2 id="n8n-title">Workflow Automation</h2>
+      <h2 id="n8n-title" class="app-title">Workflow Automation</h2>
       {#if view.kind === "ready"}
         <span class="pill" data-tone={tone(app)}>{app ? app.state : "not installed"}</span>
         {#if app?.healthy !== null && app?.healthy !== undefined}
@@ -140,6 +140,12 @@
     background: var(--accent); color: var(--accent-text); font-size: 0.6875rem; font-weight: 700;
   }
   .n8n-bar h2 { margin: 0; font-size: 0.9375rem; }
+  /* Phones already show the app name in the shell bar, so keep this heading for assistive
+     tech instead of printing it twice. */
+  :global(.workspace:is([data-chrome="ios"], [data-chrome="android"])) .n8n-bar h2.app-title {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
   .n8n-small { font-size: 0.75rem; padding: 0.1875rem 0.5rem; }
   .n8n-link {
     display: inline-flex; align-items: center; min-height: 2rem; padding: 0.1875rem 0.625rem;
@@ -147,7 +153,7 @@
     color: var(--accent-text); font-size: 0.75rem; font-weight: 600; text-decoration: none; white-space: nowrap;
   }
   .n8n-frame { border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--surface); }
-  .n8n-frame iframe { display: block; width: 100%; height: clamp(20rem, 62vh, 48rem); border: 0; }
+  .n8n-frame iframe { display: block; width: 100%; height: clamp(20rem, 62dvh, 48rem); border: 0; }
   .n8n-fallback {
     display: grid; gap: 0.5rem; padding: 1rem; border: 1px dashed var(--border);
     border-radius: 0.5rem; background: var(--surface);

@@ -102,12 +102,12 @@ export function probePrefsError() {
   };
 }
 
-// Bounded phone sheet: tall content must scroll inside .ios-sheet-windows while the
-// document stays fixed and the app bar stays on screen. Asserted as a mechanism, never
-// as a coincidence of a short fixture.
+// Bounded phone sheet: tall content scrolls inside the focused window body of
+// .ios-sheet-windows while the document stays fixed and the app bar stays on screen.
 export function probeSheetBounded() {
   const doc = document.scrollingElement ?? document.documentElement;
-  const sheet = document.querySelector(".ios-sheet-windows");
+  const root = document.querySelector(".ios-sheet-windows");
+  const sheet = [...(root?.querySelectorAll(".win-body") ?? [])].find((el) => el.clientHeight > 0) ?? root;
   const bar = document.querySelector(".mobile-app-bar");
   const barRect = bar ? bar.getBoundingClientRect() : null;
   const sheetCs = sheet ? getComputedStyle(sheet) : null;

@@ -135,7 +135,9 @@
       <div class="monitor-head-copy">
         <h2 id="monitor-title">System Monitor</h2>
         {#if snapshot && !collapsed}
-          <span class="device-line">{snapshot.session.deviceLabel ?? "Approved device"} · {snapshot.session.role}</span>
+          <span class="device-line">
+            {snapshot.session.deviceLabel ?? "Approved device"} · {snapshot.session.role}
+          </span>
         {/if}
       </div>
       <div class="head-actions">
@@ -173,7 +175,11 @@
         <p class="monitor-note">Checking device session and host metrics...</p>
       {:else if !snapshot}
         <h3>System metrics unavailable</h3>
-        <p class="monitor-note">{monitorState.kind === "error" || monitorState.kind === "degraded" ? monitorState.message : "No telemetry sample yet."}</p>
+        <p class="monitor-note">
+          {monitorState.kind === "error" || monitorState.kind === "degraded"
+            ? monitorState.message
+            : "No telemetry sample yet."}
+        </p>
       {:else}
         <div class="kpi-grid">
           <article class="kpi" data-tone="cpu">
@@ -182,7 +188,14 @@
               <span class="pill">{snapshot.stats.cpu.cores} cores</span>
             </div>
             <p class="kpi-value">{cpuPct.toFixed(1)}%</p>
-            <div class="bar" role="progressbar" aria-label="CPU utilization" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cpuPct)}>
+            <div
+              class="bar"
+              role="progressbar"
+              aria-label="CPU utilization"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(cpuPct)}
+            >
               <span style:width="{cpuPct}%"></span>
             </div>
           </article>
@@ -192,7 +205,14 @@
               <span class="pill">{memPct.toFixed(0)}%</span>
             </div>
             <p class="kpi-value mem-pair">{bytes(snapshot.stats.mem.used)} / {bytes(snapshot.stats.mem.total)}</p>
-            <div class="bar" role="progressbar" aria-label="Memory used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(memPct)}>
+            <div
+              class="bar"
+              role="progressbar"
+              aria-label="Memory used"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(memPct)}
+            >
               <span style:width="{memPct}%"></span>
             </div>
           </article>
@@ -202,7 +222,14 @@
               <span class="pill">{diskPct.toFixed(0)}%</span>
             </div>
             <p class="kpi-value">{bytes(snapshot.stats.disk.used)} / {bytes(snapshot.stats.disk.total)}</p>
-            <div class="bar" role="progressbar" aria-label="Disk used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(diskPct)}>
+            <div
+              class="bar"
+              role="progressbar"
+              aria-label="Disk used"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(diskPct)}
+            >
               <span style:width="{diskPct}%"></span>
             </div>
           </article>
@@ -500,6 +527,40 @@
   .is-compact .monitor-note {
     margin-top: 0.25rem;
     font-size: 0.6875rem;
+  }
+
+  @media (max-width: 480px) {
+    .monitor-header {
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .monitor-head-copy {
+      flex: 1 1 100%;
+    }
+
+    .head-actions {
+      width: 100%;
+      min-width: 0;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .interval-group {
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+
+    .interval {
+      padding: 0.15rem 0.5rem;
+    }
+
+    .interval,
+    .refresh-btn,
+    .expand-btn {
+      min-height: 2rem;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

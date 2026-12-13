@@ -85,6 +85,7 @@
   let measuredWidth = $state(typeof window !== "undefined" ? window.innerWidth : 390);
   let pageScrollY = $state(0);
   let mainScrollTop = $state(0);
+  let sheetWindowsEl: HTMLDivElement | null = $state(null);
   let localHome = $state(false);
   let libraryOpen = $state(false);
   let libraryQuery = $state("");
@@ -218,6 +219,26 @@
     if (activeWindows.length === 0) {
       localHome = false;
     }
+  });
+
+  // MobileAppBar collapse source of truth: the active app's primary .win-body scroller.
+  // The sheet itself never scrolls, so listening there left `navScrolled` false forever.
+  $effect(() => {
+    const host = sheetWindowsEl;
+    const _win = focusedWinId;
+    const _nav = mobileNav?.title;
+    mainScrollTop = 0;
+    if (!host) return;
+    const onCaptureScroll = (event: Event) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.classList.contains("win-body")) {
+        mainScrollTop = target.scrollTop;
+      }
+    };
+    host.addEventListener("scroll", onCaptureScroll, { capture: true, passive: true });
+    return () => {
+      host.removeEventListener("scroll", onCaptureScroll, { capture: true });
+    };
   });
 
   onMount(() => {
@@ -459,6 +480,8 @@
       role="group"
       aria-label="Status bar. Pull down for Control Center"
       class:is-pad={isPadMode}
+      class:is-fluid={!isFramed}
+      class:is-native-app-spacer={!isFramed && showingWindows}
       class:is-app-open={showingWindows}
       class:is-scrolled={navScrolled}
       onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: false, topEdge: true })}
@@ -467,16 +490,18 @@
       onpointercancel={cancelGesture}
     >
       <div class="ios-status-left">
-        <time class="header-clock ios-time" datetime={activeNow.toISOString()}>
-          {statusTime}{#if isPadMode}<span class="ios-pad-date"> · {padStatusDate}</span>{/if}
-        </time>
+        {#if isFramed}
+          <time class="header-clock ios-time" datetime={activeNow.toISOString()}>
+            {statusTime}{#if isPadMode}<span class="ios-pad-date"> · {padStatusDate}</span>{/if}
+          </time>
+        {/if}
         <span class="ios-brand-pill">
           <img src="/icon.svg" alt="" class="ios-brand-mark" width="14" height="14" />
           <span class="ios-brand-name">MSO</span>
         </span>
       </div>
 
-      {#if !isPadMode}
+      {#if isPhoneBezel}
         <div class="ios-dynamic-island" aria-hidden="true">
           <span class="ios-island-lens"></span>
         </div>
@@ -665,7 +690,7 @@
           />
 
           {#if windowsSlot}
-            <div class="window-area ios-sheet-windows" onscroll={trackMainScroll}>
+            <div class="window-area ios-sheet-windows" bind:this={sheetWindowsEl}>
               {@render windowsSlot()}
             </div>
           {/if}
@@ -674,7 +699,7 @@
     </main>
 
     {#if authenticated && !showingWindows}
-      <div class="ios-dock-wrap" class:is-pad={isPadMode}>
+      <div class="ios-dock-wrap" class:is-pad={isPadMode} class:is-fluid={!isFramed}>
         <nav class="app-dock ios-dock" class:is-pad={isPadMode} aria-label="Workspace apps">
           {#each pinnedDockApps as item (item.app)}
             {@const visual = resolveAppIcon(item.app, "ios")}
@@ -730,7 +755,7 @@
         </button>
       </div>
     {:else if authenticated && showingWindows}
-      <div class="ios-sheet-footer">
+      <div class="ios-sheet-footer" class:is-fluid={!isFramed}>
         <button
           type="button"
           class="ios-home-indicator is-sheet-indicator"
@@ -833,19 +858,20 @@
 <style>
   .ios-shell {
     position: relative;
-    min-height: 100dvh;
+    /* Viewport lock for both states (Home Screen and open app). The document never scrolls;
+       only inner chrome and feature scrollers do. */
+    height: var(--mso-visual-vh, 100dvh);
+    max-height: var(--mso-visual-vh, 100dvh);
+    min-height: 0;
     width: 100%;
     max-width: 100%;
     display: flex;
     flex-direction: column;
-    overflow-x: clip;
+    overflow: hidden;
+    padding: 0;
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
-    padding-top: env(safe-area-inset-top);
-    padding-right: env(safe-area-inset-right);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
     --ios-widget-bg: var(--glass-bg, rgba(252, 252, 254, 0.78));
     --ios-dock-surface: var(--glass-bg, rgba(252, 252, 254, 0.34));
     --ios-dock-stroke: var(--glass-stroke, rgba(255, 255, 255, 0.45));
@@ -888,10 +914,12 @@
     position: relative;
     width: 100%;
     max-width: 100%;
-    min-height: 100dvh;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    overflow-x: clip;
+    overflow: hidden;
     background: transparent;
     transition: background-color 200ms ease;
   }
@@ -922,8 +950,8 @@
   /* Authentic iOS / iPadOS Status Bar */
   .ios-shell .ios-status-bar.workspace-header,
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell .ios-status-bar.workspace-header {
-    position: sticky;
-    top: 0;
+    /* The shell is viewport-locked, so the bar never needs to stick or pin itself. */
+    position: relative;
     z-index: 40;
     display: flex;
     align-items: center;
@@ -972,6 +1000,49 @@
     background: transparent;
     color: var(--label, var(--text));
     text-shadow: none;
+  }
+
+  /* Real fluid iPhone Home Screen: one real top safe-area inset, no simulated hardware. */
+  .ios-shell .ios-status-bar.workspace-header.is-fluid:not(.is-app-open),
+  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell
+    .ios-status-bar.workspace-header.is-fluid:not(.is-app-open) {
+    height: auto;
+    min-height: calc(env(safe-area-inset-top, 0px) + 44px);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+    padding-bottom: 4px;
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+  }
+
+  /* Real fluid iPhone open app: pure top safe-area pull-down strip above MobileAppBar. */
+  .ios-shell .ios-status-bar.workspace-header.is-native-app-spacer,
+  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell
+    .ios-status-bar.workspace-header.is-native-app-spacer {
+    height: env(safe-area-inset-top, 0px);
+    min-height: env(safe-area-inset-top, 0px);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  /* Never let the strip's flex children peek into the real iOS status bar. */
+  .ios-shell .ios-status-bar.is-native-app-spacer > * {
+    display: none;
+  }
+
+  /* No fake Dynamic Island on a real phone, so the chrome select can breathe. */
+  .ios-shell .ios-status-bar.is-fluid .ios-chrome-select {
+    max-width: 104px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  /* Framed desktop bezel keeps the compact simulated bar clear of the 118px island. */
+  .ios-shell .ios-status-bar:not(.is-fluid):not(.is-pad) .ios-chrome-select,
+  .ios-shell .ios-status-bar:not(.is-fluid):not(.is-pad) .ios-status-btn {
+    height: 30px;
+    min-height: 30px;
+    min-width: 30px;
+    max-width: 54px;
   }
 
   .ios-status-left {
@@ -1185,7 +1256,8 @@
     display: flex;
     flex-direction: column;
     overflow-x: clip;
-    overflow-y: auto;
+    /* Bounded flex column between the status bar and the dock: never a document scroller. */
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -1199,9 +1271,9 @@
      scroller never engages. Bound height and clear min-height down the chain
      (.ios-shell -> .ios-device-screen -> .ios-main) so .ios-sheet-windows scrolls. */
   .ios-shell.is-app-open {
-    height: 100dvh;
+    height: var(--mso-visual-vh, 100dvh);
     min-height: 0;
-    max-height: 100dvh;
+    max-height: var(--mso-visual-vh, 100dvh);
     overflow: hidden;
   }
 
@@ -1226,14 +1298,28 @@
   }
 
   .ios-home-stage {
+    flex: 1 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 8px;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    /* clears the sticky dock so the last icon row scrolls fully above it */
-    padding: 4px 0 108px;
+    padding-top: 6px;
+    padding-right: max(0px, env(safe-area-inset-right, 0px));
+    padding-bottom: 8px;
+    padding-left: max(0px, env(safe-area-inset-left, 0px));
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ios-home-stage::-webkit-scrollbar {
+    display: none;
   }
 
   .ios-home-stage[hidden] {
@@ -1355,8 +1441,8 @@
   }
 
   .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget .head-actions button) {
-    min-height: 44px;
-    padding: 2px 12px;
+    min-height: 32px;
+    padding: 2px 8px;
     font-size: 12px;
     border-radius: 999px;
   }
@@ -1628,7 +1714,7 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    background: var(--bg, var(--panel-solid));
+    background: var(--grouped, var(--bg, var(--panel-solid)));
     animation: iosSpringIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* Vertical scrolling stays native; only the horizontal swipe is claimed. */
     touch-action: pan-y;
@@ -1677,18 +1763,25 @@
 
   /* Floating Liquid Glass Springboard Dock */
   .ios-dock-wrap {
-    position: sticky;
-    bottom: 0;
+    /* A flex sibling below .ios-main, so the dock is already pinned by the locked shell. */
+    position: relative;
     z-index: 35;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    padding: 6px 12px max(8px, env(safe-area-inset-bottom));
+    padding-top: 6px;
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
     pointer-events: none;
     width: 100%;
     max-width: 100%;
     flex-shrink: 0;
+  }
+
+  .ios-dock-wrap.is-fluid {
+    gap: 4px;
   }
 
   .ios-shell .ios-dock.app-dock {
@@ -1827,7 +1920,7 @@
     justify-content: center;
     align-items: center;
     padding: 4px 0 max(8px, env(safe-area-inset-bottom));
-    background: var(--bg, var(--panel-solid));
+    background: var(--grouped, var(--bg, var(--panel-solid)));
     flex-shrink: 0;
   }
 
@@ -1868,6 +1961,25 @@
     box-shadow: none;
   }
 
+  /* Real phone: iOS draws its own white home bar inside the bottom safe area, so the
+     button collapses to a gesture strip and the fake grey pill disappears. */
+  .ios-dock-wrap.is-fluid .ios-home-indicator,
+  .ios-sheet-footer.is-fluid .ios-home-indicator {
+    min-height: 16px;
+    height: 16px;
+    padding: 0;
+  }
+
+  .ios-dock-wrap.is-fluid .ios-home-pill,
+  .ios-sheet-footer.is-fluid .ios-home-pill {
+    opacity: 0;
+  }
+
+  .ios-sheet-footer.is-fluid {
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    min-height: max(16px, env(safe-area-inset-bottom, 0px));
+  }
+
   .ios-home-indicator:active .ios-home-pill {
     transform: scaleX(0.94);
   }
@@ -1879,7 +1991,10 @@
     z-index: 55;
     display: grid;
     place-items: end center;
-    padding: 12px;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
     background: rgba(6, 10, 20, 0.5);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
@@ -1945,6 +2060,13 @@
     border-color: transparent;
   }
 
+  @media (pointer: coarse), (max-width: 640px) {
+    .ios-library-action,
+    .ios-library-close {
+      min-height: 44px;
+    }
+  }
+
   .ios-library-search-wrap {
     min-width: 0;
   }
@@ -1961,12 +2083,14 @@
   }
 
   .ios-library-grid {
+    flex: 1 1 auto;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px 8px;
     overflow-y: auto;
     padding: 4px 2px;
     min-width: 0;
+    min-height: 0;
   }
 
   .ios-library-grid.is-pad {

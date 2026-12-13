@@ -187,9 +187,14 @@
     position: fixed;
     inset: 0;
     z-index: 8400;
+    height: var(--mso-visual-vh, 100dvh);
     display: flex;
     flex-direction: column;
-    padding: 1.25rem;
+    padding:
+      max(1.25rem, env(safe-area-inset-top, 0px))
+      max(1.25rem, env(safe-area-inset-right, 0px))
+      max(1.25rem, env(safe-area-inset-bottom, 0px))
+      max(1.25rem, env(safe-area-inset-left, 0px));
   }
 
   .mc-backdrop {
@@ -481,5 +486,17 @@
   .mc-close-btn:hover {
     background: #dc2626;
     border-color: #ef4444;
+  }
+
+  @media (pointer: coarse), (max-width: 640px) {
+    .mc-action-btn {
+      min-height: 44px;
+      padding: 0 14px;
+    }
+
+    .mc-close-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 </style>

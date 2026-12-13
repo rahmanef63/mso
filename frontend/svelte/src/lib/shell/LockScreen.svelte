@@ -120,7 +120,13 @@
 <style>
   .lock-overlay {
     position: fixed; inset: 0; z-index: 9500;
-    display: grid; place-items: center; padding: 1.5rem;
+    height: var(--mso-visual-vh, 100dvh); min-height: 0;
+    display: grid; place-items: center;
+    padding:
+      max(1.5rem, env(safe-area-inset-top, 0px))
+      max(1.5rem, env(safe-area-inset-right, 0px))
+      max(1.5rem, env(safe-area-inset-bottom, 0px))
+      max(1.5rem, env(safe-area-inset-left, 0px));
     background: var(--surface); color: var(--text);
   }
   .lock-card {

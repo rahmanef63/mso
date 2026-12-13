@@ -128,4 +128,8 @@
   .task-content { overflow: auto; min-height: 0; padding: 0.75rem; }
   .task-content > .wf-tabs { margin-bottom: 0.75rem; }
   .task-content > button { margin-top: 0.75rem; }
+  @media (max-width: 640px) {
+    .task-manager { height: auto; overflow: visible; }
+    .task-content { overflow: visible; padding: 0; }
+  }
 </style>
