@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import "./IntegrationsView.css";
+  import "./IntegrationsMobile.css";
   import {
     createIntegrationsController,
     type IntegrationConnectionSummary,
@@ -12,77 +14,170 @@
     type IntegrationCatalogState,
   } from "./integrations-workspace-api.ts";
   import {
-    buildProviderCards, connectionsFor, filterProviderCards, providerTone,
-    INTEGRATION_CATEGORIES, type IntegrationCategoryId,
+    buildProviderCards,
+    connectedProviderCards,
+    connectionsFor,
+    filterProviderCards,
+    type IntegrationCategoryId,
   } from "./integrations-catalog.ts";
-  import { scopeConnections, userFacets, userHue, userInitials } from "./integrations-filters.ts";
+  import { scopeConnections, userFacets } from "./integrations-filters.ts";
+  import {
+    canNavBack,
+    canNavForward,
+    clearIntegrationsWinState,
+    createNavHistory,
+    currentNavRoute,
+    loadIntegrationsWinState,
+    navBack,
+    navForward,
+    pushNavRoute,
+    resetNavOnOwnerSwitch,
+    saveIntegrationsWinState,
+    type IntegrationsNavHistory,
+    type IntegrationsSection,
+  } from "./integrations-view-state.ts";
+  import IntegrationWorkspaceRail from "./IntegrationWorkspaceRail.svelte";
+  import IntegrationSidebar from "./IntegrationSidebar.svelte";
+  import IntegrationDirectory from "./IntegrationDirectory.svelte";
   import IntegrationProviderDetail from "./IntegrationProviderDetail.svelte";
-  import ProviderLogo from "./ProviderLogo.svelte";
   import ComposioSessionPanel from "./ComposioSessionPanel.svelte";
   import IntegrationTransferPanel from "./IntegrationTransferPanel.svelte";
   import ConvexSnapshotsPanel from "./ConvexSnapshotsPanel.svelte";
   import { deleteWinStateKey } from "../shell/window-feature-state.ts";
+  import type { MobileNavSpec } from "../shell/shell-design.ts";
 
-  let { role = null, winId }: { role?: "viewer" | "operator" | "owner" | null; winId?: string } = $props();
+  let {
+    role = null,
+    winId,
+    onMobileNavChange,
+  }: {
+    role?: "viewer" | "operator" | "owner" | null;
+    winId?: string;
+    onMobileNavChange?: (nav: MobileNavSpec | null) => void;
+  } = $props();
+
+  const restored = untrack(() => loadIntegrationsWinState(winId));
 
   let view = $state<IntegrationsState>({ kind: "loading" });
   let catalog = $state<IntegrationCatalogState>({ kind: "loading" });
-  let category = $state<IntegrationCategoryId>("all");
+  let history = $state<IntegrationsNavHistory>(createNavHistory(restored.route));
+  let category = $state<IntegrationCategoryId>(restored.category);
   let searchDraft = $state("");
   let appliedQuery = $state("");
-  let userFilter = $state<string | null>(null);
-  let selectedId = $state<string | null>(null);
-  let showTransfer = $state(false);
-  let showSnapshots = $state(false);
+  let userFilter = $state<string | null>(restored.userFilter);
   let notice = $state("");
+  let workspaceCreateSeq = $state(0);
   let controller: ReturnType<typeof createIntegrationsController> | undefined;
   let catalogController: ReturnType<typeof createIntegrationCatalogController> | undefined;
+  let knownOwners = $state<{ users: IntegrationsSnapshot["users"]; user: string | null }>({ users: [], user: null });
 
   let isOwner = $derived(role === "owner");
-
-  // Keep the owner list and its server-computed counts across a switch, so the
-  // chips stay mounted. Connection rows are only shown for a snapshot that has
-  // actually landed; a loading or failed owner never borrows another owner's rows.
-  let knownOwners = $state<{ users: IntegrationsSnapshot["users"]; user: string | null }>({ users: [], user: null });
-  $effect(() => {
-    if (view.kind === "ready") knownOwners = { users: view.snapshot.users, user: view.snapshot.user };
-  });
+  let route = $derived(currentNavRoute(history));
   let connections = $derived<IntegrationConnectionSummary[]>(view.kind === "ready" ? view.snapshot.connections : []);
   let profiles = $derived(knownOwners.users);
   let providers = $derived.by<IntegrationCatalogProvider[]>(() => (catalog.kind === "ready" ? catalog.providers : []));
 
-  let facets = $derived.by(() => userFacets(profiles, connections));
+  // Keep the owner list and its server-computed counts across a switch, so the
+  // rail stays mounted. Connection rows are only shown for a snapshot that has
+  // actually landed; a loading or failed owner never borrows another owner's rows.
+  let showingOwner = $derived.by(() => (view.kind === "ready" ? view.snapshot.user : (userFilter ?? knownOwners.user)));
+
+  let facets = $derived.by(() => {
+    const base = userFacets(profiles, connections);
+    if (view.kind !== "ready") return base;
+    const loadedUser = view.snapshot.user;
+    return base.map((facet) =>
+      facet.id === loadedUser ? { ...facet, connectionCount: connections.length } : facet,
+    );
+  });
+
   let scopedConnections = $derived.by(() => scopeConnections(connections, null));
-  let cards = $derived.by(() => filterProviderCards(buildProviderCards(providers, scopedConnections), category, appliedQuery));
-  let selectedProvider = $derived.by<IntegrationCatalogProvider | null>(
-    () => providers.find((provider) => provider.id === selectedId) ?? null,
+  let allCards = $derived.by(() => buildProviderCards(providers, scopedConnections));
+  let filteredCards = $derived.by(() => filterProviderCards(allCards, category, appliedQuery));
+  let connectedCards = $derived.by(() => connectedProviderCards(allCards));
+  let connectedTotal = $derived(scopedConnections.length);
+
+  let selectedProvider = $derived.by<IntegrationCatalogProvider | null>(() =>
+    route.kind === "provider" ? (providers.find((p) => p.id === route.providerId) ?? null) : null,
   );
-  let connectedTotal = $derived.by(() => scopedConnections.length);
+
   // The server resolves exactly one credential owner per snapshot, so the console
   // never claims a cross-owner total. `showingOwner` is the owner the visible rows
   // belong to: the loaded owner, or the owner being requested while a load runs.
-  let showingOwner = $derived.by(() => (view.kind === "ready" ? view.snapshot.user : (userFilter ?? knownOwners.user)));
   let activeUserLabel = $derived.by(() => {
     const id = showingOwner;
     if (!id) return "the resolved default owner";
-    return facets.find((facet) => facet.id === id)?.label ?? id;
+    return facets.find((f) => f.id === id)?.label ?? id;
   });
+
   let composioConnections = $derived(scopedConnections.filter((row) => row.provider === "composio"));
   let convexConnections = $derived(scopedConnections.filter((row) => row.provider === "convex"));
   let profileNames = $derived.by<string[]>(() => facets.map((facet) => facet.id));
+  let showsDirectory = $derived(
+    route.kind === "section" && (route.section === "apps" || route.section === "connected"),
+  );
 
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
-    if (catalog.kind !== "ready" || view.kind !== "ready") return catalog.kind === "error" ? "error" : view.kind === "error" ? "error" : "loading";
+    if (catalog.kind !== "ready" || view.kind !== "ready") {
+      return catalog.kind === "error" || view.kind === "error" ? "error" : "loading";
+    }
     if (providers.length === 0) return "empty";
-    return cards.length === 0 ? "no-filter-matches" : "ready";
+    return filteredCards.length === 0 ? "no-filter-matches" : "ready";
   });
 
-  let summary = $derived.by(() => {
-    const users = facets.length;
-    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-    if (view.kind !== "ready") return `${plural(providers.length, "provider", "providers")} · ${plural(users, "credential user", "credential users")}`;
-    return `${plural(providers.length, "provider", "providers")} · ${plural(connectedTotal, "connection", "connections")} for ${activeUserLabel} · ${plural(users, "credential user", "credential users")}`;
+  $effect(() => {
+    if (view.kind === "ready") knownOwners = { users: view.snapshot.users, user: view.snapshot.user };
+  });
+
+  $effect(() => {
+    if (!isOwner) return;
+    saveIntegrationsWinState(winId, { route, category, userFilter });
+  });
+
+  $effect(() => {
+    if (!onMobileNavChange) return;
+    if (isOwner && route.kind === "provider" && selectedProvider) {
+      onMobileNavChange({ title: selectedProvider.title, backLabel: "Connections", onBack: closeDetail });
+    } else {
+      onMobileNavChange(null);
+    }
+    return () => onMobileNavChange(null);
+  });
+
+  $effect(() => {
+    if (!isOwner) {
+      controller?.dispose();
+      catalogController?.dispose();
+      controller = undefined;
+      catalogController = undefined;
+      knownOwners = { users: [], user: null };
+      userFilter = null;
+      searchDraft = "";
+      appliedQuery = "";
+      notice = "";
+      history = createNavHistory();
+      category = "all";
+      view = { kind: "loading" };
+      catalog = { kind: "loading" };
+      clearIntegrationsWinState(winId);
+      deleteWinStateKey(winId, "integrations.snapshot.source");
+      deleteWinStateKey(winId, "integrations.snapshot.restore");
+      return;
+    }
+    const nextConnections = createIntegrationsController((s) => { view = s; });
+    const nextCatalog = createIntegrationCatalogController((s) => { catalog = s; });
+    controller = nextConnections;
+    catalogController = nextCatalog;
+    // The initial owner is read once so this effect only depends on `isOwner`.
+    void nextConnections.refresh(untrack(() => userFilter) ?? undefined);
+    void nextCatalog.refresh();
+    return () => {
+      nextConnections.dispose();
+      nextCatalog.dispose();
+      if (controller === nextConnections) controller = undefined;
+      if (catalogController === nextCatalog) catalogController = undefined;
+    };
   });
 
   export function refresh() {
@@ -92,34 +187,54 @@
     void catalogController?.refresh();
   }
 
-  function submitSearch() {
-    appliedQuery = searchDraft.trim();
-    selectedId = null;
+  function pickUser(id: string) {
+    userFilter = id;
+    notice = "";
+    // Provider detail and the composio session belong to the workspace that opened
+    // them, so a switch drops them instead of leaving a stale view under a new owner.
+    history = resetNavOnOwnerSwitch(history);
+    void controller?.refresh(id);
   }
 
-  function onSearchInput() {
+  function handleUserCreated(id: string, label: string) {
+    userFilter = id;
+    history = createNavHistory({ kind: "section", section: "apps" });
+    notice = `Workspace ${label} created.`;
+    void controller?.refresh(id);
+  }
+
+  function openProvider(id: string) {
+    history = pushNavRoute(history, { kind: "provider", providerId: id });
+  }
+
+  function openSection(section: IntegrationsSection) {
+    history = pushNavRoute(history, { kind: "section", section });
+  }
+
+  function closeDetail() {
+    history = pushNavRoute(history, { kind: "section", section: "apps" });
+  }
+
+  function handleBack() {
+    history = canNavBack(history) ? navBack(history) : createNavHistory({ kind: "section", section: "apps" });
+  }
+
+  function handleForward() {
+    history = navForward(history);
+  }
+
+  function onSearchDraftChange(value: string) {
+    searchDraft = value;
+    appliedQuery = value.trim();
+  }
+
+  function submitSearch() {
     appliedQuery = searchDraft.trim();
   }
 
   function clearSearch() {
     searchDraft = "";
     appliedQuery = "";
-  }
-
-  function pickUser(id: string | null) {
-    userFilter = id;
-    selectedId = null;
-    // Load that owner on demand. A null id asks the server for the resolved
-    // default owner, which is the only owner this snapshot view ever unions to.
-    void controller?.refresh(id ?? undefined);
-  }
-
-  function openProvider(id: string) {
-    selectedId = selectedId === id ? null : id;
-  }
-
-  function closeDetail() {
-    selectedId = null;
   }
 
   function onChanged(message: string, owner?: string) {
@@ -133,202 +248,124 @@
     }
     void controller?.refresh(owner ?? userFilter ?? undefined);
   }
-
-  $effect(() => {
-    if (!isOwner) {
-      controller?.dispose();
-      catalogController?.dispose();
-      controller = undefined;
-      catalogController = undefined;
-      selectedId = null;
-      showTransfer = false;
-      showSnapshots = false;
-      deleteWinStateKey(winId, "integrations.snapshot.source");
-      deleteWinStateKey(winId, "integrations.snapshot.restore");
-      return;
-    }
-    const nextConnections = createIntegrationsController((s) => { view = s; });
-    const nextCatalog = createIntegrationCatalogController((s) => { catalog = s; });
-    controller = nextConnections;
-    catalogController = nextCatalog;
-    void nextConnections.refresh();
-    void nextCatalog.refresh();
-    return () => {
-      nextConnections.dispose();
-      nextCatalog.dispose();
-      if (controller === nextConnections) controller = undefined;
-      if (catalogController === nextCatalog) catalogController = undefined;
-    };
-  });
 </script>
 
-<section class="int-console" aria-labelledby="integrations-title" aria-busy={view.kind === "loading"} data-integrations-state={stateTag}>
-  <header class="int-hero">
-    <div class="int-hero-text">
-      <h2 id="integrations-title">Connections</h2>
-      <p class="int-hero-sub">The accounts this host can use as you.</p>
-      <p class="int-hero-count">{summary}</p>
-    </div>
-    {#if isOwner}
-      <div class="actions int-hero-actions">
-        <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
-          {view.kind === "loading" ? "Loading..." : "Refresh"}
-        </button>
-        <button type="button" aria-expanded={showTransfer} onclick={() => { showTransfer = !showTransfer; }}>
-          {showTransfer ? "Hide transfer" : "Transfer"}
-        </button>
-        <button type="button" aria-expanded={showSnapshots} onclick={() => { showSnapshots = !showSnapshots; }}>
-          {showSnapshots ? "Hide snapshots" : "Convex snapshots"}
-        </button>
-      </div>
-    {/if}
-  </header>
-
+<section
+  class="int-console"
+  aria-labelledby="integrations-title"
+  aria-busy={view.kind === "loading"}
+  data-integrations-state={stateTag}
+>
   {#if !isOwner}
-    <p class="feedback pending" role="status">
-      Owner role is required to view providers, configure credentials and open transfer previews. Sign in from an
-      Owner device to manage connections.
-    </p>
+    <div class="int-owner-gate">
+      <h2 id="integrations-title">Connections</h2>
+      <p class="feedback pending" role="status">
+        Owner role is required to view providers, configure credentials and open transfer previews. Sign in from an
+        Owner device to manage connections.
+      </p>
+    </div>
   {:else}
-    {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
-    {#if showSnapshots && view.kind === "ready"}
-      <ConvexSnapshotsPanel users={view.snapshot.users} initialUser={view.snapshot.user} {winId} onClose={() => { showSnapshots = false; }} />
-    {/if}
-    {#if view.kind === "error"}<p class="feedback error" role="alert">{view.message}</p>{/if}
-    {#if catalog.kind === "error"}<p class="feedback error" role="alert">{catalog.message}</p>{/if}
-
-    <form class="int-searchbar" role="search" onsubmit={(event) => { event.preventDefault(); submitSearch(); }}>
-      <span class="int-search-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" focusable="false">
-          <circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="2" />
-          <path d="m16 16 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-      </span>
-      <label class="int-visually-hidden" for="integrations-search">Search connections</label>
-      <input
-        id="integrations-search"
-        type="search"
-        bind:value={searchDraft}
-        oninput={onSearchInput}
-        placeholder="Search your connections"
-        autocomplete="off"
+    <div class="int-shell">
+      <IntegrationWorkspaceRail
+        {facets}
+        activeOwner={showingOwner}
+        loading={view.kind === "loading"}
+        createRequestSeq={workspaceCreateSeq}
+        onSelectOwner={pickUser}
+        onUserCreated={handleUserCreated}
       />
-      <button type="submit" class="primary int-search-submit">Search</button>
-      {#if searchDraft || appliedQuery}
-        <button type="button" class="int-search-clear" onclick={clearSearch}>Clear</button>
-      {/if}
-    </form>
 
-    {#if appliedQuery}
-      <p class="int-applied" role="status">
-        Showing matches for "{appliedQuery}" · {cards.length} provider{cards.length === 1 ? "" : "s"}
-      </p>
-    {/if}
-
-    <div class="int-users" role="group" aria-label="Credential owner">
-      {#each facets as facet (facet.id)}
-        <button
-          type="button"
-          class="int-user"
-          aria-pressed={showingOwner === facet.id}
-          style={`--hue:${userHue(facet.id)}`}
-          onclick={() => pickUser(facet.id)}
-        >
-          <span class="int-avatar" aria-hidden="true">{userInitials(facet.id)}</span>
-          <span class="int-user-name">{facet.label}</span>
-          {#if facet.isDefault}<span class="int-user-tag">default</span>{/if}
-          <span class="int-count">{facet.connectionCount}</span>
-        </button>
-      {/each}
-    </div>
-    <p class="int-scope-note" role="status">
-      Showing {activeUserLabel}. The console loads one credential owner at a time; switching reloads their connections.
-    </p>
-
-    <div class="int-tabs" role="group" aria-label="Provider categories">
-      {#each INTEGRATION_CATEGORIES as tab (tab.id)}
-        <button
-          type="button"
-          aria-pressed={category === tab.id}
-          onclick={() => { category = tab.id; }}
-        >{tab.label}</button>
-      {/each}
-    </div>
-
-    <div role="status" aria-live="polite">
-      {#if view.kind === "loading"}
-        <p>Loading {activeUserLabel === "the resolved default owner" ? "the resolved default owner" : activeUserLabel}'s connections...</p>
-      {:else if view.kind === "error"}
-        <p>Connections for {activeUserLabel} could not be loaded. The error above is not an empty result; retry before assuming this owner has no connections.</p>
-      {:else if catalog.kind === "loading"}
-        <p>Loading the provider catalog...</p>
-      {:else if providers.length === 0}
-        <p>No connection providers are registered for this installation.</p>
-      {:else if cards.length === 0}
-        <p>
-          No providers match {appliedQuery ? `"${appliedQuery}"` : "this filter"} for {activeUserLabel}.
-        </p>
-      {:else if connectedTotal === 0}
-        <p class="int-scope-note">No saved connections for {activeUserLabel} yet. Open a provider below to add one.</p>
-      {/if}
-      {#if view.kind === "ready" && catalog.kind === "ready" && providers.length > 0 && cards.length > 0}
-        <ul class="int-grid" aria-label="Connections">
-          {#each cards as card (card.id)}
-            <li class="int-card" data-tone={providerTone(card)}>
-              <button
-                type="button"
-                class="int-card-hit"
-                aria-pressed={selectedId === card.id}
-                aria-expanded={selectedId === card.id}
-                onclick={() => openProvider(card.id)}
-              >
-                <span class="int-card-top">
-                  <span class="int-mark"><ProviderLogo providerId={card.id} label={card.title} size="sm" /></span>
-                  <span class="int-card-id">
-                    <strong>{card.title}</strong>
-                    <span class="int-card-desc">{card.description}</span>
-                  </span>
-                </span>
-                <span class="int-card-foot">
-                  <span class="int-state" data-tone={card.missing.length > 0 ? "warn" : card.connected > 0 ? "ok" : "neutral"}>
-                    {card.connected > 0 ? `${card.connected} connected` : "not connected"}
-                  </span>
-                  {#if card.missing.length > 0}
-                    <span class="int-card-warn">Missing: {card.missing.join(", ")}</span>
-                  {/if}
-                  <span class="int-chevron" aria-hidden="true">&#8250;</span>
-                </span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-
-    {#if selectedProvider}
-      <IntegrationProviderDetail
-        provider={selectedProvider}
-        connections={connectionsFor(selectedProvider.id, scopedConnections)}
-        users={profileNames}
-        owner={showingOwner}
-        onClose={closeDetail}
-        {onChanged}
+      <IntegrationSidebar
+        {route}
+        {connectedCards}
+        totalProviders={providers.length}
+        hasComposio={composioConnections.length > 0}
+        {activeUserLabel}
+        onSelectSection={openSection}
+        onSelectProvider={openProvider}
       />
-    {/if}
 
-    {#if convexConnections.length > 1}
-      <p class="int-hint">
-        {convexConnections.length} Convex connections share one provider. Cloud and self-hosted deployments are a
-        project dimension, not separate cards.
-      </p>
-    {/if}
+      <div class="int-main">
+        {#if !showsDirectory}
+          <h2 id="integrations-title" class="int-visually-hidden">Connections</h2>
+          <p class="int-scope-note" role="status">
+            Showing {activeUserLabel}.<span class="int-scope-extra">{" "}Switching workspaces reloads connections.</span>
+          </p>
+        {/if}
 
-    {#if composioConnections.length > 0}
-      <ComposioSessionPanel connections={composioConnections} />
-    {/if}
+        {#if notice || view.kind === "error" || catalog.kind === "error"}
+          <div class="int-notices">
+            {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
+            {#if view.kind === "error"}<p class="feedback error" role="alert">{view.message}</p>{/if}
+            {#if catalog.kind === "error"}<p class="feedback error" role="alert">{catalog.message}</p>{/if}
+          </div>
+        {/if}
 
-    {#if showTransfer}
-      <IntegrationTransferPanel onClose={() => { showTransfer = false; }} />
-    {/if}
+        {#if route.kind === "provider" && selectedProvider}
+          {#key `${showingOwner ?? ""}:${selectedProvider.id}`}
+            <IntegrationProviderDetail
+              provider={selectedProvider}
+              connections={connectionsFor(selectedProvider.id, scopedConnections)}
+              users={profileNames}
+              owner={showingOwner}
+              canBack={canNavBack(history)}
+              canForward={canNavForward(history)}
+              onBack={handleBack}
+              onForward={handleForward}
+              onClose={closeDetail}
+              {onChanged}
+            />
+          {/key}
+        {:else if route.kind === "section" && route.section === "snapshots"}
+          {#if view.kind === "ready"}
+            <ConvexSnapshotsPanel
+              users={view.snapshot.users}
+              initialUser={view.snapshot.user}
+              {winId}
+              onClose={() => openSection("apps")}
+            />
+          {:else}
+            <p class="int-scope-note" role="status">Loading Convex snapshots for {activeUserLabel}...</p>
+          {/if}
+        {:else if route.kind === "section" && route.section === "transfer"}
+          <IntegrationTransferPanel onClose={() => openSection("apps")} />
+        {:else if route.kind === "section" && route.section === "composio"}
+          <ComposioSessionPanel connections={composioConnections} />
+        {:else}
+          <IntegrationDirectory
+            mode={route.kind === "section" && route.section === "connected" ? "connected" : "apps"}
+            {allCards}
+            {filteredCards}
+            {connectedCards}
+            {connectedTotal}
+            totalProviders={providers.length}
+            userCount={facets.length}
+            {activeUserLabel}
+            {category}
+            {searchDraft}
+            {appliedQuery}
+            viewKind={view.kind}
+            catalogKind={catalog.kind}
+            {onSearchDraftChange}
+            onSubmitSearch={submitSearch}
+            onClearSearch={clearSearch}
+            onCategoryChange={(next) => { category = next; }}
+            onOpenProvider={openProvider}
+            onOpenConnected={() => openSection("connected")}
+            onOpenApps={() => openSection("apps")}
+            onRefresh={refresh}
+            hasComposio={composioConnections.length > 0}
+            onSelectSection={openSection}
+            onRequestCreateWorkspace={() => { workspaceCreateSeq += 1; }}
+          />
+          {#if convexConnections.length > 1}
+            <p class="int-hint">
+              {convexConnections.length} Convex connections share one provider. Cloud and self-hosted deployments are a
+              project dimension, not separate cards.
+            </p>
+          {/if}
+        {/if}
+      </div>
+    </div>
   {/if}
 </section>

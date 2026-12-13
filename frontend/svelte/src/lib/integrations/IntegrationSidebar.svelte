@@ -1,0 +1,157 @@
+<script lang="ts">
+  import type { IntegrationProviderCard } from "./integrations-catalog.ts";
+  import type { IntegrationsRoute, IntegrationsSection } from "./integrations-view-state.ts";
+  import ProviderLogo from "./ProviderLogo.svelte";
+
+  let {
+    route,
+    connectedCards,
+    totalProviders,
+    hasComposio,
+    activeUserLabel,
+    onSelectSection,
+    onSelectProvider,
+  }: {
+    route: IntegrationsRoute;
+    connectedCards: IntegrationProviderCard[];
+    totalProviders: number;
+    hasComposio: boolean;
+    activeUserLabel: string;
+    onSelectSection: (section: IntegrationsSection) => void;
+    onSelectProvider: (providerId: string) => void;
+  } = $props();
+
+  let appsOpen = $state(false);
+
+  function isSection(section: IntegrationsSection): boolean {
+    return route.kind === "section" && route.section === section;
+  }
+</script>
+
+<nav class="int-sidebar" aria-label="Connections navigation">
+  <div class="int-sidebar-sticky">
+  <p class="int-sidebar-head">Connections</p>
+
+  <div class="int-nav">
+    <button
+      type="button"
+      class="int-nav-btn"
+      aria-current={isSection("apps") ? "page" : undefined}
+      onclick={() => onSelectSection("apps")}
+    >
+      <span class="int-nav-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" focusable="false">
+          <path d="M4 4h6v6H4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M14 4h6v6h-6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M4 14h6v6H4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M14 14h6v6h-6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+        </svg>
+      </span>
+      <span>Apps</span>
+      {#if totalProviders > 0}<span class="int-nav-badge" aria-hidden="true">{totalProviders}</span>{/if}
+    </button>
+
+    <button
+      type="button"
+      class="int-nav-btn"
+      aria-current={isSection("connected") ? "page" : undefined}
+      onclick={() => onSelectSection("connected")}
+    >
+      <span class="int-nav-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" focusable="false">
+          <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" stroke="currentColor" stroke-width="1.6" />
+          <path d="m8.5 12.5 2.5 2.5 4.5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+      <span>Connected</span>
+      <span class="int-nav-badge" aria-hidden="true">{connectedCards.length}</span>
+    </button>
+
+    <button
+      type="button"
+      class="int-nav-btn"
+      aria-current={isSection("transfer") ? "page" : undefined}
+      onclick={() => onSelectSection("transfer")}
+    >
+      <span class="int-nav-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" focusable="false">
+          <path d="M4 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <path d="m13 5 3 3-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M20 16H8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <path d="m11 13-3 3 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+      <span>Transfer</span>
+    </button>
+
+    <button
+      type="button"
+      class="int-nav-btn"
+      aria-current={isSection("snapshots") ? "page" : undefined}
+      onclick={() => onSelectSection("snapshots")}
+    >
+      <span class="int-nav-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" focusable="false">
+          <ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" stroke="currentColor" stroke-width="1.6" />
+          <path d="M4.5 5.5v6c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-6" stroke="currentColor" stroke-width="1.6" />
+          <path d="M4.5 11.5v6c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-6" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+      </span>
+      <span>Convex snapshots</span>
+    </button>
+
+    {#if hasComposio}
+      <button
+        type="button"
+        class="int-nav-btn"
+        aria-current={isSection("composio") ? "page" : undefined}
+        onclick={() => onSelectSection("composio")}
+      >
+        <span class="int-nav-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" focusable="false">
+            <path d="M10.5 13.5a4.5 4.5 0 0 0 6.36 0l2.03-2.03a4.5 4.5 0 0 0-6.36-6.36l-1 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M13.5 10.5a4.5 4.5 0 0 0-6.36 0L5.11 12.53a4.5 4.5 0 0 0 6.36 6.36l1-1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span>Composio sessions</span>
+      </button>
+    {/if}
+  </div>
+
+  <div class="int-your-apps" data-open={appsOpen ? "true" : "false"}>
+    <p class="int-your-apps-label">Your apps</p>
+
+    <button
+      type="button"
+      class="int-your-apps-toggle"
+      aria-expanded={appsOpen}
+      onclick={() => { appsOpen = !appsOpen; }}
+    >
+      Your apps ({connectedCards.length})
+    </button>
+
+    {#if connectedCards.length === 0}
+      <p class="int-your-apps-empty">No connected apps for {activeUserLabel} yet.</p>
+    {:else}
+      <ul class="int-your-apps-list" aria-label="Your apps">
+        {#each connectedCards as card (card.id)}
+          <li>
+            <button
+              type="button"
+              class="int-your-app-btn"
+              aria-current={route.kind === "provider" && route.providerId === card.id ? "page" : undefined}
+              onclick={() => { appsOpen = false; onSelectProvider(card.id); }}
+            >
+              <ProviderLogo providerId={card.id} label={card.title} size="sm" />
+              <span class="int-your-app-name">{card.title}</span>
+              {#if card.missing.length > 0}
+                <span class="int-your-app-warn" aria-label="Missing fields" title={`Missing: ${card.missing.join(", ")}`}></span>
+              {/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+  </div>
+</nav>

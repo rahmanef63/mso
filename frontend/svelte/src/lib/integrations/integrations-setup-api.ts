@@ -1,6 +1,6 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
-import { canonicalProviderId } from "./integrations-schema.ts";
+import { canonicalProviderId, validateIntegrationsSnapshot } from "./integrations-schema.ts";
 import {
   isNonEmpty, isRecord, requestJson, validateCatalogField, type IntegrationCatalogField,
 } from "./integrations-workspace-api.ts";
@@ -139,4 +139,62 @@ export async function createComposioSession(
     throw new ApiError("The MSO Composio response is invalid.", 502);
   }
   return { mcpUrl: url.toString(), expiresAt: typeof payload.expiresAt === "number" ? payload.expiresAt : null };
+}
+
+/** A workspace (credential owner) is the identity a named connection lives under. */
+export type CreateUserInput = { user: string; label?: string };
+
+export async function createIntegrationUser(
+  input: CreateUserInput,
+  signal: AbortSignal,
+  fetcher = fetch,
+  bridge: ShellBridge = detectShellBridge(),
+): Promise<{ user: string }> {
+  const user = input.user.trim();
+  if (!IDENTITY.test(user)) {
+    throw new ApiError("Invalid workspace id. Use letters, digits, dot, dash or underscore.", 400);
+  }
+  const label = (input.label ?? "").trim() || user;
+  const payload = await requestJson("/api/v1/integrations", {
+    method: "POST",
+    label: "Create workspace",
+    body: { mode: "manage", action: "user.create", confirm: true, user, label },
+  }, signal, fetcher, bridge);
+  if (!isRecord(payload) || payload.ok !== true) {
+    throw new ApiError("The MSO workspace creation response is invalid.", 502);
+  }
+  return { user: isNonEmpty(payload.user) ? payload.user : user };
+}
+
+export type IntegrationConnectionVerification = {
+  provider: string; connection: string; present: boolean; verified: boolean;
+  state: string; missing: string[]; detail: string;
+};
+
+/** Read back one connection's resolved state. Presence and completeness only: no secret values. */
+export async function verifyIntegrationConnection(
+  user: string, provider: string, connection: string, signal: AbortSignal,
+  fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+): Promise<IntegrationConnectionVerification> {
+  const canonical = canonicalProviderId(provider);
+  const id = connection.trim();
+  if (!id) throw new ApiError("Enter a connection id.", 400);
+  const query = new URLSearchParams({ user }).toString();
+  const payload = await requestJson(`/api/v1/integrations?${query}`, {
+    method: "GET", label: "Connection check",
+  }, signal, fetcher, bridge);
+  const snapshot = validateIntegrationsSnapshot(payload);
+  const match = snapshot.connections.find((row) => row.provider === canonical && row.id === id);
+  if (!match) {
+    return {
+      provider: canonical, connection: id, present: false, verified: false,
+      state: "missing", missing: [], detail: `No ${canonical} connection named ${id} exists for ${user}.`,
+    };
+  }
+  const verified = match.verifiedAt !== null && match.lastCheckResult !== "error" && match.missing.length === 0;
+  const gap = match.missing.length > 0 ? `missing ${match.missing.join(", ")}` : "not yet verified";
+  return {
+    provider: canonical, connection: id, present: true, verified, state: match.state, missing: match.missing,
+    detail: match.lastCheckDetail ?? (verified ? "Connection is present and verified." : `Connection is present but ${gap}.`),
+  };
 }

@@ -8,7 +8,10 @@ export type { ShellBridge };
 export type IntegrationCatalogField = {
   key: string; label: string; secret: boolean; required: boolean; description: string; placeholder?: string;
 };
-export type IntegrationCatalogMethod = { id: string; label: string; scope: string; fields: IntegrationCatalogField[] };
+export type IntegrationMethodGuidance = { url?: string; reference?: string; steps: string[] };
+export type IntegrationCatalogMethod = {
+  id: string; label: string; scope: string; fields: IntegrationCatalogField[]; guidance?: IntegrationMethodGuidance;
+};
 export type IntegrationSourceId = "direct" | "composio" | "native-mcp";
 export type IntegrationCatalogSource = { id: IntegrationSourceId; label: string; methods: IntegrationCatalogMethod[] };
 export type IntegrationCatalogProvider = {
@@ -71,12 +74,25 @@ export function validateCatalogField(raw: unknown): IntegrationCatalogField {
   };
 }
 
+function validateMethodGuidance(raw: unknown): IntegrationMethodGuidance | undefined {
+  if (!isRecord(raw)) return undefined;
+  const url = isNonEmpty(raw.url) && raw.url.startsWith("https://") ? raw.url : undefined;
+  const reference = isNonEmpty(raw.reference) && raw.reference.startsWith("https://") ? raw.reference : undefined;
+  const steps = Array.isArray(raw.steps) ? raw.steps.filter((s): s is string => isNonEmpty(s)).slice(0, 8) : [];
+  if (!url && !reference && steps.length === 0) return undefined;
+  return { ...(url ? { url } : {}), ...(reference ? { reference } : {}), steps };
+}
+
 function validateMethod(raw: unknown): IntegrationCatalogMethod {
   if (!isRecord(raw) || !isNonEmpty(raw.id) || !isNonEmpty(raw.label) || typeof raw.scope !== "string"
       || !Array.isArray(raw.fields)) {
     throw new ApiError("The MSO integrations catalog response is invalid.", 502);
   }
-  return { id: raw.id, label: raw.label, scope: raw.scope, fields: raw.fields.map(validateCatalogField) };
+  const guidance = validateMethodGuidance(raw.guidance);
+  return {
+    id: raw.id, label: raw.label, scope: raw.scope, fields: raw.fields.map(validateCatalogField),
+    ...(guidance ? { guidance } : {}),
+  };
 }
 
 function validateProvider(raw: unknown): IntegrationCatalogProvider {

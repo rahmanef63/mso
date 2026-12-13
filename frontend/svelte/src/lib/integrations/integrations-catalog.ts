@@ -85,3 +85,54 @@ export function providerTone(card: IntegrationProviderCard): "ok" | "warn" | "ne
   if (card.connected === 0) return "neutral";
   return card.healthy ? "ok" : "warn";
 }
+
+export type IntegrationProviderGroup = {
+  id: Exclude<IntegrationCategoryId, "all">;
+  label: string;
+  total: number;
+  cards: IntegrationProviderCard[];
+};
+
+export const PRIMARY_CATEGORY_IDS: readonly IntegrationCategoryId[] = [
+  "all",
+  "cloud",
+  "messaging",
+  "code",
+];
+
+export const OVERFLOW_CATEGORY_IDS: readonly Exclude<IntegrationCategoryId, "all">[] = [
+  "payments",
+  "ai",
+  "other",
+];
+
+export function categoryLabel(id: IntegrationCategoryId): string {
+  return INTEGRATION_CATEGORIES.find((item) => item.id === id)?.label ?? id;
+}
+
+export function connectedProviderCards(cards: IntegrationProviderCard[]): IntegrationProviderCard[] {
+  return cards
+    .filter((card) => card.connected > 0)
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+export function groupProviderCards(cards: IntegrationProviderCard[]): IntegrationProviderGroup[] {
+  const byCategory = new Map<Exclude<IntegrationCategoryId, "all">, IntegrationProviderCard[]>();
+  for (const card of cards) {
+    const key: Exclude<IntegrationCategoryId, "all"> = card.category === "all" ? "other" : card.category;
+    const bucket = byCategory.get(key);
+    if (bucket) bucket.push(card);
+    else byCategory.set(key, [card]);
+  }
+  const groups: IntegrationProviderGroup[] = [];
+  for (const cat of INTEGRATION_CATEGORIES) {
+    if (cat.id === "all") continue;
+    const list = byCategory.get(cat.id);
+    if (!list || list.length === 0) continue;
+    const sorted = [...list].sort(
+      (a, b) => Number(b.connected > 0) - Number(a.connected > 0) || a.title.localeCompare(b.title),
+    );
+    groups.push({ id: cat.id, label: cat.label, total: sorted.length, cards: sorted });
+  }
+  return groups;
+}
