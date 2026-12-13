@@ -61,7 +61,7 @@
 <section aria-labelledby="account-onboarding-title" aria-busy={view.kind === "loading"} data-onboarding-state={view.kind}>
   <header class="feature-header">
     <div class="title-group">
-      <h2 id="account-onboarding-title">Account &amp; Security</h2>
+      <h2 id="account-onboarding-title" class="app-title">Account &amp; Security</h2>
       <span class="role-badge" data-role={roleLabel}>{roleLabel}</span>
     </div>
     <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
@@ -159,8 +159,17 @@
 <style>
   .title-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .checklist { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.5rem; }
-  .check-row { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.625rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); }
-  .check-row div { display: grid; gap: 0.125rem; min-width: 0; }
+  .check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+  }
+  .check-row div { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 12rem; }
   .check-row span { font-size: 0.875rem; color: var(--muted); }
   .check-pill { flex-shrink: 0; padding: 0.125rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid var(--border); }
   .check-pill.done { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
