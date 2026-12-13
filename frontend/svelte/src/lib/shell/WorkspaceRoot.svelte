@@ -22,6 +22,7 @@
   import { CHROME_PROFILES, type ChromeChoice } from "./chrome-profile";
   import { designProfileFor, type MobileNavSpec } from "./shell-design";
   import { clearAllWinState, clearWinState } from "./window-feature-state";
+  import { bindVisualViewportHeight } from "./viewport-height.ts";
   import {
     applyAppearanceToDom,
     applyQuickShellChoice,
@@ -590,6 +591,7 @@
       textSize = clampTextSize(Number(readStored(TEXT_SIZE_KEY) ?? 46));
     }
     appearanceReady = true;
+    const unbindViewportHeight = bindVisualViewportHeight(document, window);
 
     // One-shot legacy seed: adds v1's dock size/magnify only for fields this row does
     // not already carry. Idempotent, so a second boot writes nothing.
@@ -628,6 +630,7 @@
     const unsubCtx = ctxStore.subscribe((next) => { ctxState = next; });
 
     return () => {
+      unbindViewportHeight();
       clearInterval(clockTimer);
       prefsBootAbort?.abort();
       mq.removeEventListener("change", onScheme);

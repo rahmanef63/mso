@@ -11,6 +11,15 @@
   overflow: hidden;
 }
 
+/* Mobile shells own safe-area insets, so the workspace must not pad twice. */
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) {
+  padding: 0;
+  height: var(--mso-visual-vh, 100dvh);
+  max-height: var(--mso-visual-vh, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* Feature roots mount as the first child of `.win-body`, and the window frame is already
    the window surface. `styles.css` paints every bare <section> as a glass panel with 1rem
    padding, which turned each feature root into a second card nested in the window body.
@@ -59,6 +68,16 @@
 
 .workspace .win-body:not(.edge-to-edge) > section:not(.files-shell) {
   padding: 0;
+}
+
+/* Edge roots draw their own surface; drop the bare section inset. */
+.workspace .win-body.edge-to-edge > section:not(.files-shell) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .os-desktop-stage {
