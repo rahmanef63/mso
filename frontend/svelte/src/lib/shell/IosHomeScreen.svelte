@@ -1185,6 +1185,8 @@
     display: flex;
     flex-direction: column;
     overflow-x: clip;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .ios-device-screen.is-framed .ios-main {
@@ -1638,26 +1640,39 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    overflow-y: auto;
-    overflow-x: clip;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 0;
   }
 
-  /* D1: the sheet is the scroller. A 100%-tall window-area would absorb the overflow
-     into itself, so let the sheet own the scroll and keep rows in document order. */
+  /* The window body is the feature scroller for every phone app. */
   .ios-sheet-windows :global(.window-area) {
-    gap: 0;
-    height: auto;
+    flex: 1 1 auto;
     min-height: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
   }
 
   .ios-sheet-windows :global(.win-frame) {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
     border: 0;
     border-radius: 0;
     box-shadow: none;
     background: transparent;
+  }
+
+  .ios-sheet-windows :global(.win-body) {
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
   }
 
   /* Floating Liquid Glass Springboard Dock */

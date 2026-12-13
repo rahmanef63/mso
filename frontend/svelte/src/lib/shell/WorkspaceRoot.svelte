@@ -31,6 +31,7 @@
     readLocalShellPrefs,
     resolveActiveShell,
     resolveBootstrapShellPrefs,
+    shellRecordSpecifiesMobile,
     writeLocalShellPrefs,
     type ShellPrefs,
   } from "./shell-prefs-store";
@@ -186,6 +187,7 @@
   });
   let shellPrefs = $state<ShellPrefs>({ ...DEFAULT_SHELL_PREFS });
   let hadLocalShellChoice = $state(false);
+  let mobileChoiceStored = $state(false);
   let demoPreviewDevice = $state<PreviewDevice>("desktop");
   let viewportWidth = $state(1440);
   let viewportHeight = $state(900);
@@ -210,7 +212,7 @@
       shellPrefs,
       effectiveViewportWidth,
       typeof navigator === "undefined" ? "" : navigator.userAgent,
-      { preferAndroidUaWhenDefault: !hadLocalShellChoice },
+      { preferAndroidUaWhenDefault: !hadLocalShellChoice, mobileChoiceStored },
     ),
   );
   let isDark = $derived(themeMode === "dark" || (themeMode === "system" && prefersDark));
@@ -293,6 +295,7 @@
     shellPrefs = next;
     if (persist && !DEMO_ACTIVE) {
       hadLocalShellChoice = true;
+      mobileChoiceStored = true;
       writeLocalShellPrefs(next);
     }
   }
@@ -317,6 +320,9 @@
       wallpaper = appearance.wallpaper;
       applyAppearanceToDom(appearance);
       shellPrefs = resolveBootstrapShellPrefs(shellPrefs, prefs.tweaks, hadLocalShellChoice);
+      if (!mobileChoiceStored && shellRecordSpecifiesMobile(prefs.tweaks?.shell)) {
+        mobileChoiceStored = true;
+      }
     } catch {
       // Offline or unavailable prefs must not block the workspace; local prefs stay active.
     }
@@ -590,10 +596,11 @@
     if (!DEMO_ACTIVE) applyDockMigration(getShellStorage());
 
     const local = DEMO_ACTIVE
-      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: false }
+      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: false, corrupt: false }
       : readLocalShellPrefs();
     shellPrefs = local.prefs;
     hadLocalShellChoice = local.hadStored;
+    mobileChoiceStored = local.mobileExplicit;
     if (!DEMO_ACTIVE && local.corrupt) writeLocalShellPrefs(local.prefs);
 
     const mq = window.matchMedia("(prefers-color-scheme: dark)");

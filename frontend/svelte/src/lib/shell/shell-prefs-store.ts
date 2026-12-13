@@ -135,29 +135,37 @@ export function normalizeShellPrefs(raw: unknown, fallback: ShellPrefs = DEFAULT
  * `{ desktop, mobile, override, iosStyle }`, and extended dock/menu bar preferences,
  * gracefully recovering from corrupt JSON.
  */
+export function shellRecordSpecifiesMobile(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  return isMobileShell((raw as Record<string, unknown>).mobile);
+}
+
 export function readLocalShellPrefs(storage?: StorageLike | null): {
   prefs: ShellPrefs;
   hadStored: boolean;
+  mobileExplicit: boolean;
   corrupt: boolean;
 } {
+  const empty = { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: false, corrupt: false };
   const target = storage === undefined ? getShellStorage() : storage;
-  if (!target) return { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: false };
+  if (!target) return empty;
   try {
     const raw = target.getItem(SHELL_STORAGE_KEY);
-    if (!raw) return { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: false };
+    if (!raw) return empty;
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: true };
+      return { ...empty, corrupt: true };
     }
     const rec = parsed as Record<string, unknown>;
     const hasValidField = hasValidShellPrefField(rec);
     return {
       prefs: normalizeShellPrefs(parsed),
       hadStored: hasValidField,
+      mobileExplicit: shellRecordSpecifiesMobile(parsed),
       corrupt: !hasValidField,
     };
   } catch {
-    return { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, corrupt: true };
+    return { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: false, corrupt: true };
   }
 }
 
@@ -257,16 +265,17 @@ export function resolveActiveShell(
   prefs: ShellPrefs,
   viewportWidth: number,
   userAgent = "",
-  options?: { preferAndroidUaWhenDefault?: boolean },
+  options?: { preferAndroidUaWhenDefault?: boolean; mobileChoiceStored?: boolean },
 ): ChromeProfile {
   if (prefs.override !== "auto" && isChromeProfile(prefs.override)) {
     return prefs.override;
   }
   const surface = surfaceForViewport(viewportWidth);
   if (surface === "mobile") {
-    if (options?.preferAndroidUaWhenDefault && prefs.mobile === "ios" && /android/i.test(userAgent)) {
-      return "android";
-    }
+    const untouchedDefault = options?.preferAndroidUaWhenDefault
+      && !options.mobileChoiceStored
+      && prefs.mobile === "ios";
+    if (untouchedDefault && /android/i.test(userAgent)) return "android";
     return prefs.mobile;
   }
   return prefs.desktop;

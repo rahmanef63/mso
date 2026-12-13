@@ -777,7 +777,11 @@
 
   .android-shell.is-app-open .android-window-list :global(.win-body) {
     min-height: 0;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
   }
 
   .android-home-stage {

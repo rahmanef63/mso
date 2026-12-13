@@ -146,7 +146,7 @@
   function handleMobileSelect(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (!isMobileShell(value)) return;
-    updateShellPrefs({ ...shellPrefs, mobile: value });
+    updateShellPrefs({ ...shellPrefs, mobile: value, override: "auto" });
   }
 
   function handleOverrideSelect(event: Event) {

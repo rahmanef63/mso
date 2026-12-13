@@ -12,6 +12,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` type the demo phone-shell read
+- `shell` honor a stored iOS phone choice and scroll features
 - `shell` keep the Android dock inside the phone width
 - `subagent` treat supplied-but-malformed model fields as errors, not omission
 
