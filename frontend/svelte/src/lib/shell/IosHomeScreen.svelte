@@ -1714,7 +1714,7 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    background: var(--bg, var(--panel-solid));
+    background: var(--grouped, var(--bg, var(--panel-solid)));
     animation: iosSpringIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* Vertical scrolling stays native; only the horizontal swipe is claimed. */
     touch-action: pan-y;
@@ -1920,7 +1920,7 @@
     justify-content: center;
     align-items: center;
     padding: 4px 0 max(8px, env(safe-area-inset-bottom));
-    background: var(--bg, var(--panel-solid));
+    background: var(--grouped, var(--bg, var(--panel-solid)));
     flex-shrink: 0;
   }
 
