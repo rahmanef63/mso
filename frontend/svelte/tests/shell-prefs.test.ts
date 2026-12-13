@@ -111,6 +111,10 @@ test("resolveActiveShell keeps desktop/mobile choices independent across viewpor
   assert.equal(resolveActiveShell(DEFAULT_SHELL_PREFS, 768, "iPad"), "macos");
   assert.equal(resolveActiveShell(DEFAULT_SHELL_PREFS, 640, "iPhone"), "ios");
   assert.equal(resolveActiveShell(DEFAULT_SHELL_PREFS, 390, "Android 15", { preferAndroidUaWhenDefault: true }), "android");
+  assert.equal(
+    resolveActiveShell(DEFAULT_SHELL_PREFS, 390, "Android 15", { preferAndroidUaWhenDefault: true, mobileChoiceStored: true }),
+    "ios",
+  );
 
   // Quick picker on desktop switching to Windows persists desktop=windows without overwriting mobile=ios.
   const afterWin = applyQuickShellChoice(DEFAULT_SHELL_PREFS, "windows", 1440);
