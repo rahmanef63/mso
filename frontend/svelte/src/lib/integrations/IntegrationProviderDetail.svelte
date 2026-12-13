@@ -2,11 +2,13 @@
   import { untrack } from "svelte";
   import { ApiError, canonicalProviderId, type IntegrationConnectionSummary } from "./integrations-api.ts";
   import type { IntegrationCatalogProvider } from "./integrations-workspace-api.ts";
+  import { categoryLabel, categoryOf } from "./integrations-catalog.ts";
   import {
-    createIntegrationConnection, openIntegrationSetup,
+    createIntegrationConnection,
+    openIntegrationSetup,
     type IntegrationSetupGrant,
   } from "./integrations-setup-api.ts";
-  import { credentialPointer, setupPointer } from "./integrations-mcp.ts";
+  import { credentialPointer, providerMcpShowcaseRows, setupPointer } from "./integrations-mcp.ts";
   import IntegrationSetupForm from "./IntegrationSetupForm.svelte";
   import ProviderLogo from "./ProviderLogo.svelte";
 
@@ -14,15 +16,22 @@
     provider,
     connections,
     users,
-    owner,
+    owner = null,
+    canBack = false,
+    canForward = false,
+    onBack,
+    onForward,
     onClose,
     onChanged,
   }: {
     provider: IntegrationCatalogProvider;
     connections: IntegrationConnectionSummary[];
     users: string[];
-    /** Credential owner currently being viewed; the create form must target it. */
     owner?: string | null;
+    canBack?: boolean;
+    canForward?: boolean;
+    onBack?: () => void;
+    onForward?: () => void;
     onClose: () => void;
     onChanged: (message: string, owner?: string) => void;
   } = $props();
@@ -37,19 +46,78 @@
   let busy = $state(false);
   let error = $state("");
   let copied = $state("");
+  let formCard = $state<HTMLDivElement | null>(null);
+  let connectionInput = $state<HTMLInputElement | null>(null);
+
+  // Not reactive on purpose: they are only read from request paths and effect cleanup.
+  // `activeController` bounds reads and setup grants, which are worthless once the
+  // pane is gone. `writeController` bounds the create POST, which is not: the server
+  // may already have accepted it, so it has to finish and report where it landed.
+  let activeController: AbortController | undefined;
+  let writeController: AbortController | undefined;
+  let destroyed = false;
 
   let methods = $derived(provider.sources.flatMap((source) => source.methods.map((method) => ({ ...method, source: source.id }))));
   let selected = $derived(methods.find((method) => method.id === methodId) ?? methods[0] ?? null);
   let canAddSource = $derived(methods.some((method) => method.source === "direct"));
+  let showcaseRows = $derived(providerMcpShowcaseRows(provider.id, owner, connections));
+  let hasAttention = $derived(
+    connections.some(
+      (row) =>
+        row.missing.length > 0
+        || row.state === "incomplete"
+        || row.state === "invalid"
+        || row.state === "authorization-required",
+    ),
+  );
+  let statusTone = $derived<"ok" | "warn" | "neutral">(connections.length === 0 ? "neutral" : hasAttention ? "warn" : "ok");
+  let statusLabel = $derived(
+    connections.length === 0 ? "Not connected" : hasAttention ? "Needs attention" : `${connections.length} connected`,
+  );
+  let guidance = $derived(selected?.guidance ?? methods.find((method) => method.guidance)?.guidance ?? null);
+  let uniqueScopes = $derived([...new Set(methods.map((method) => method.scope).filter(Boolean))]);
 
-  function resetDraft() {
+  // Switching provider or owner makes the draft meaningless, and closing the pane
+  // must abort the reads and setup grants that only exist to feed it. The create
+  // POST is the exception, because it is a durable write that still reports home.
+  $effect(() => {
+    const nextProviderId = provider.id;
+    const nextOwner = owner;
+    void nextProviderId;
+    destroyed = false;
+    methodId = untrack(() => provider.sources[0]?.methods[0]?.id ?? "direct");
+    profile = untrack(
+      () => (nextOwner && (users.length === 0 || users.includes(nextOwner)) ? nextOwner : users[0]) ?? "default",
+    );
     connectionId = "";
     label = "";
     error = "";
     grant = null;
+    return () => {
+      destroyed = true;
+      activeController?.abort();
+      activeController = undefined;
+    };
+  });
+
+  /** Reads and setup grants: aborted as soon as they stop being useful. */
+  function track(): AbortController {
+    activeController?.abort();
+    activeController = new AbortController();
+    return activeController;
   }
 
-  $effect(() => () => resetDraft());
+  /** A create is durable, so it survives the pane closing and still reports its result. */
+  function writeSignal(): AbortSignal {
+    writeController?.abort();
+    writeController = new AbortController();
+    return writeController.signal;
+  }
+
+  function focusAddForm() {
+    formCard?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    connectionInput?.focus();
+  }
 
   async function copy(text: string, key: string) {
     try {
@@ -58,6 +126,9 @@
     } catch {
       copied = `${key}:select`;
     }
+    window.setTimeout(() => {
+      if (copied === key || copied === `${key}:select`) copied = "";
+    }, 2000);
   }
 
   async function createAndConfigure() {
@@ -66,20 +137,25 @@
     busy = true;
     // Capture everything this submission needs. The detail can be torn down while
     // the request is in flight (an owner switch closes it), and reading reactive
-    // props after teardown yields null instead of the submitted shape.
-    const owner = profile;
+    // props after teardown yields the wrong owner or nothing at all.
+    const submittedOwner = profile;
     const method = selected.id;
     const connection = connectionId.trim();
     const providerId = provider.id;
     const providerTitle = provider.title;
     try {
-      await createIntegrationConnection({
-        user: owner, provider: providerId,
-        connection, label: label.trim() || connection,
-        authMethod: method, makeDefault: connections.length === 0,
-      }, new AbortController().signal);
-      await beginSetup(connection, method, owner, providerId);
-      onChanged(`Connection ${connection} created for ${providerTitle}.`, owner);
+      await createIntegrationConnection(
+        {
+          user: submittedOwner, provider: providerId,
+          connection, label: label.trim() || connection,
+          authMethod: method, makeDefault: connections.length === 0,
+        },
+        writeSignal(),
+      );
+      // The pane closing mid-flight must not mint a setup form nobody can see, but
+      // the create itself still reports so the console can name where it landed.
+      if (!destroyed) await beginSetup(connection, method, submittedOwner, providerId);
+      onChanged(`Connection ${connection} created for ${providerTitle}.`, submittedOwner);
     } catch (cause) {
       error = cause instanceof ApiError ? cause.message : "Could not create the connection.";
     } finally {
@@ -88,11 +164,10 @@
   }
 
   async function beginSetup(connection: string, method: string, owner: string, providerId: string) {
-    // The setup grant targets the owner that was selected for this operation, never
-    // one re-derived from a refreshed connection list.
-    grant = await openIntegrationSetup(
-      { provider: providerId, method, user: owner, connection }, new AbortController().signal,
-    );
+    // The setup grant targets the owner selected for this operation, never one
+    // re-derived from a refreshed connection list.
+    const controller = track();
+    grant = await openIntegrationSetup({ provider: providerId, method, user: owner, connection }, controller.signal);
   }
 
   async function rotate(row: IntegrationConnectionSummary) {
@@ -118,167 +193,248 @@
   }
 </script>
 
-<section class="detail" aria-labelledby="provider-detail-title">
-  <header class="feature-header detail-header">
-    <div class="detail-title">
+<section class="int-detail" aria-labelledby="provider-detail-title">
+  <nav class="int-breadcrumb" aria-label="Breadcrumb">
+    <div class="int-hist-btns">
+      <button
+        type="button"
+        class="int-hist-btn"
+        aria-label="Back"
+        disabled={!canBack && !onClose}
+        onclick={() => (onBack ? onBack() : onClose())}
+      >&#8592;</button>
+      <button
+        type="button"
+        class="int-hist-btn"
+        aria-label="Forward"
+        disabled={!canForward || !onForward}
+        onclick={() => onForward?.()}
+      >&#8594;</button>
+    </div>
+    <button type="button" class="int-crumb-link" onclick={onClose}>Connections</button>
+    <span class="int-crumb-sep" aria-hidden="true">&#8250;</span>
+    <span class="int-crumb-curr">{provider.title}</span>
+  </nav>
+
+  <header class="int-detail-hero">
+    <div class="int-detail-hero-id">
       <ProviderLogo providerId={provider.id} label={provider.title} size="lg" />
-      <div class="detail-title-text">
-        <h3 id="provider-detail-title">{provider.title}</h3>
-        <code class="detail-title-code">{canonicalProviderId(provider.id)}</code>
+      <div class="int-detail-hero-meta">
+        <div class="int-detail-title-row">
+          <h3 id="provider-detail-title">{provider.title}</h3>
+          <span class="int-detail-status" data-tone={statusTone}>&#8226; {statusLabel}</span>
+        </div>
+        <p class="int-detail-sub">{provider.description}</p>
       </div>
     </div>
-    <button type="button" onclick={onClose}>Close</button>
+    <div class="int-detail-actions">
+      {#if showcaseRows[0]}
+        <button type="button" class="int-btn-secondary" onclick={() => void copy(showcaseRows[0].call, "hero:mcp")}>
+          {copied === "hero:mcp" ? "Copied MCP" : "Copy MCP route"}
+        </button>
+      {/if}
+      {#if canAddSource && !grant}
+        <button type="button" class="int-btn-primary" onclick={focusAddForm}>
+          {connections.length > 0 ? "+ Add connection" : "Connect"}
+        </button>
+      {/if}
+    </div>
   </header>
-  <p class="detail-desc">{provider.description}</p>
 
-  {#if provider.id === "convex"}
-    <p class="detail-note">
-      One Convex provider covers both deployment kinds. Cloud connections use a team token or deployment
-      key, self-hosted connections use a deployment URL and admin key. There is no separate cloud card.
-    </p>
-  {/if}
+  <div class="int-mcp-showcase" aria-label="MCP quick commands">
+    <div class="int-mcp-showcase-list">
+      {#each showcaseRows as row (row.key)}
+        <button type="button" class="int-mcp-row" onclick={() => void copy(row.call, row.key)}>
+          <span class="int-mcp-row-badge">
+            <ProviderLogo providerId={provider.id} label={provider.title} size="sm" />
+            <span>{row.badge}</span>
+          </span>
+          <span class="int-mcp-row-text">
+            <span class="int-mcp-row-summary">{row.summary}</span>
+            <code class="int-mcp-row-call">{row.call}</code>
+          </span>
+          <span class="int-mcp-row-arrow" aria-hidden="true">
+            {copied === row.key ? "Copied" : "\u2192"}
+          </span>
+        </button>
+      {/each}
+    </div>
+  </div>
 
-  {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+  <div class="int-detail-section">
+    <h4 class="int-detail-section-title">Connection</h4>
+    {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
 
-  {#if grant}
-    <IntegrationSetupForm
-      {grant}
-      onCancel={() => { grant = null; }}
-      onSaved={(message) => { const owner = grant?.schema.user ?? profile; grant = null; onChanged(message, owner); }}
-    />
-  {:else}
-    <h4 class="detail-sub">Existing connections</h4>
-    {#if connections.length === 0}
-      <p class="detail-empty">No connections yet. Create a named connection, then save its credential.</p>
+    {#if grant}
+      <IntegrationSetupForm
+        {grant}
+        onCancel={() => { grant = null; }}
+        onSaved={(message) => {
+          const savedOwner = grant?.schema.user ?? profile;
+          grant = null;
+          onChanged(message, savedOwner);
+        }}
+      />
     {:else}
-      <ul class="detail-list">
-        {#each connections as row (`${row.user}:${row.id}`)}
-          {@const read = credentialPointer(row)}
-          {@const setup = setupPointer(row)}
-          <li class="detail-row">
-            <div class="detail-info">
-              <div class="detail-heading">
-                <strong>{row.label}</strong>
-                <code>{canonicalProviderId(row.provider)}/{row.id}</code>
-                <span class="pill" data-tone={tone(row.state)}>{row.state}</span>
-                {#if row.isDefault}<span class="pill" data-tone="ok">default</span>{/if}
+      {#if connections.length === 0}
+        <p class="int-hint">No connections yet. Create a named connection, then save its credential.</p>
+      {:else}
+        <ul class="int-conn-list">
+          {#each connections as row (`${row.user}:${row.id}`)}
+            {@const read = credentialPointer(row)}
+            {@const setup = setupPointer(row)}
+            <li class="int-conn-card">
+              <div class="int-conn-info">
+                <div class="int-conn-heading">
+                  <strong>{row.label}</strong>
+                  <code>{canonicalProviderId(row.provider)}/{row.id}</code>
+                  <span class="int-pill" data-tone={tone(row.state)}>{row.state}</span>
+                  {#if row.isDefault}<span class="int-pill" data-tone="ok">default</span>{/if}
+                </div>
+                <p class="int-conn-meta">{row.user} · {row.source} · {row.authMethod}</p>
+                {#if row.missing.length > 0}
+                  <p class="int-conn-warn">Missing: {row.missing.join(", ")}</p>
+                {/if}
+
+                <details class="int-detail-mcp">
+                  <summary>MCP credential route</summary>
+                  <div class="int-mcp-line">
+                    <span class="int-mcp-label">Read</span>
+                    <code class="int-mcp-call">{read.call}</code>
+                    <button type="button" onclick={() => void copy(read.call, `${row.user}:${row.id}:read`)}>
+                      {copied === `${row.user}:${row.id}:read` ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <p class="int-mcp-note">{read.note}</p>
+                  <div class="int-mcp-line">
+                    <span class="int-mcp-label">Setup</span>
+                    <code class="int-mcp-call">{setup.call}</code>
+                    <button type="button" onclick={() => void copy(setup.call, `${row.user}:${row.id}:setup`)}>
+                      {copied === `${row.user}:${row.id}:setup` ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <p class="int-mcp-note">{setup.note}</p>
+                </details>
               </div>
-              <p class="detail-meta">{row.user} · {row.source} · {row.authMethod}</p>
-              {#if row.missing.length > 0}<p class="detail-warn">Missing: {row.missing.join(", ")}</p>{/if}
+              {#if row.source === "direct"}
+                <button
+                  type="button"
+                  class="int-btn-secondary"
+                  disabled={busy}
+                  onclick={() => void rotate(row)}
+                >{row.missing.length ? "Finish setup" : "Rotate credential"}</button>
+              {:else}
+                <p class="int-hint">Authorize this connection in its provider. MSO never stores those tokens.</p>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
-              <details class="detail-mcp">
-                <summary>MCP credential route</summary>
-                <div class="mcp-line">
-                  <span class="mcp-label">Read</span>
-                  <code class="mcp-call">{read.call}</code>
-                  <button type="button" onclick={() => void copy(read.call, `${row.user}:${row.id}:read`)}>
-                    {copied === `${row.user}:${row.id}:read` ? "Copied" : "Copy"}
-                  </button>
-                </div>
-                <p class="mcp-note">{read.note}</p>
-                <div class="mcp-line">
-                  <span class="mcp-label">Setup</span>
-                  <code class="mcp-call">{setup.call}</code>
-                  <button type="button" onclick={() => void copy(setup.call, `${row.user}:${row.id}:setup`)}>
-                    {copied === `${row.user}:${row.id}:setup` ? "Copied" : "Copy"}
-                  </button>
-                </div>
-                <p class="mcp-note">{setup.note}</p>
-              </details>
+      {#if canAddSource}
+        <div class="int-detail-form-card" bind:this={formCard}>
+          <h5 class="int-detail-section-title">Add a connection</h5>
+          <div class="int-detail-form">
+            <div class="field">
+              <label for="detail-method">Credential method</label>
+              <select id="detail-method" bind:value={methodId} onchange={() => { connectionId = ""; label = ""; }}>
+                {#each methods as method (method.id)}
+                  <option value={method.id}>{method.label}</option>
+                {/each}
+              </select>
             </div>
-            {#if row.source === "direct"}
-              <button type="button" disabled={busy} onclick={() => void rotate(row)}>
-                {row.missing.length ? "Finish setup" : "Rotate credential"}
-              </button>
-            {:else}
-              <p class="detail-meta">Authorize this connection in its provider. MSO never stores those tokens.</p>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+            <div class="field">
+              <label for="detail-profile">Credential profile</label>
+              <select id="detail-profile" bind:value={profile}>
+                {#each (users.length ? users : ["default"]) as user (user)}<option value={user}>{user}</option>{/each}
+              </select>
+            </div>
+            <div class="field">
+              <label for="detail-connection">Connection id</label>
+              <input
+                id="detail-connection"
+                bind:this={connectionInput}
+                bind:value={connectionId}
+                placeholder="production"
+                autocomplete="off"
+              />
+            </div>
+            <div class="field">
+              <label for="detail-label">Label</label>
+              <input
+                id="detail-label"
+                bind:value={label}
+                placeholder={selected?.label ?? provider.title}
+                autocomplete="off"
+              />
+            </div>
+            <div class="int-detail-form-foot">
+              {#if selected}
+                <p class="int-hint">
+                  {selected.fields.length} credential field(s), stored owner-only under {selected.source}.
+                </p>
+              {/if}
+              <button
+                type="button"
+                class="int-btn-primary"
+                disabled={busy || !connectionId.trim()}
+                onclick={() => void createAndConfigure()}
+              >{busy ? "Working..." : "Create and configure"}</button>
+            </div>
+          </div>
+        </div>
+      {:else}
+        <p class="int-hint">
+          This provider is authorized through {provider.sources.map((source) => source.label).join(" or ")}.
+          MSO stores the routing identifiers, never the provider tokens.
+        </p>
+      {/if}
     {/if}
+  </div>
 
-    {#if canAddSource}
-      <h4 class="detail-sub">Add a connection</h4>
-      <div class="detail-form">
-        <div class="field">
-          <label for="detail-method">Credential method</label>
-          <select id="detail-method" bind:value={methodId} onchange={() => { connectionId = ""; label = ""; }}>
-            {#each methods as method (method.id)}
-              <option value={method.id}>{method.label}</option>
-            {/each}
-          </select>
-        </div>
-        <div class="field">
-          <label for="detail-profile">Credential profile</label>
-          <select id="detail-profile" bind:value={profile}>
-            {#each (users.length ? users : ["default"]) as user (user)}<option value={user}>{user}</option>{/each}
-          </select>
-        </div>
-        <div class="field">
-          <label for="detail-connection">Connection id</label>
-          <input id="detail-connection" bind:value={connectionId} placeholder="production" autocomplete="off" />
-        </div>
-        <div class="field">
-          <label for="detail-label">Label</label>
-          <input id="detail-label" bind:value={label} placeholder={selected?.label ?? provider.title} autocomplete="off" />
-        </div>
-        <div class="actions">
-          <button type="button" class="primary" disabled={busy || !connectionId.trim()} onclick={() => void createAndConfigure()}>
-            {busy ? "Working..." : "Create and configure"}
-          </button>
-        </div>
-        {#if selected}
-          <p class="detail-note">{selected.fields.length} credential field(s), stored owner-only under {selected.source}.</p>
+  <div class="int-detail-section">
+    <h4 class="int-detail-section-title">Information</h4>
+    <div class="int-info-card">
+      <p class="int-info-desc">{provider.description}</p>
+      {#if provider.id === "convex"}
+        <p class="int-info-note">
+          One Convex provider covers both deployment kinds. Cloud connections use a team token or deployment
+          key, self-hosted connections use a deployment URL and admin key. There is no separate cloud card.
+        </p>
+      {/if}
+      {#if guidance && guidance.steps.length > 0}
+        <ol class="int-info-steps">
+          {#each guidance.steps as step (step)}<li>{step}</li>{/each}
+        </ol>
+      {/if}
+      <dl class="int-info-dl">
+        <dt>Provider ID</dt>
+        <dd><code>{canonicalProviderId(provider.id)}</code></dd>
+        <dt>Category</dt>
+        <dd>{categoryLabel(categoryOf(provider.id))}</dd>
+        <dt>Sources</dt>
+        <dd>{provider.sources.map((source) => source.label).join(", ")}</dd>
+        <dt>Auth methods</dt>
+        <dd>{methods.map((method) => method.label).join(", ")}</dd>
+        {#if uniqueScopes.length > 0}
+          <dt>Scopes</dt>
+          <dd>{uniqueScopes.join(", ")}</dd>
         {/if}
-      </div>
-    {:else}
-      <p class="detail-note">
-        This provider is authorized through {provider.sources.map((source) => source.label).join(" or ")}.
-        MSO stores the routing identifiers, never the provider tokens.
-      </p>
-    {/if}
-  {/if}
+        <dt>Active workspace</dt>
+        <dd>{owner ?? profile}</dd>
+        {#if guidance?.url}
+          <dt>Provider console</dt>
+          <dd>
+            <a href={guidance.url} target="_blank" rel="noopener noreferrer">{guidance.url}</a>
+          </dd>
+        {/if}
+        {#if guidance?.reference && guidance.reference !== guidance.url}
+          <dt>Documentation</dt>
+          <dd>
+            <a href={guidance.reference} target="_blank" rel="noopener noreferrer">{guidance.reference}</a>
+          </dd>
+        {/if}
+      </dl>
+    </div>
+  </div>
 </section>
-
-<style>
-  .detail { border: 0; border-top: 0.5px solid var(--sep); border-radius: 0; box-shadow: none; padding: 0.75rem 0 0; background: transparent; display: grid; gap: 0.5rem; }
-  .detail-header { align-items: flex-start; }
-  .detail-title { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
-  .detail-title-text { display: grid; gap: 0.0625rem; min-width: 0; }
-  .detail-title-text h3 { margin: 0; }
-  .detail-title-code { font-size: 0.6875rem; color: var(--muted); }
-  .detail-desc { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .detail-note { margin: 0; font-size: 0.75rem; color: var(--muted); }
-  .detail-sub { margin: 0.5rem 0 0; font-size: 0.875rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text); }
-  .detail-empty { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .detail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-  .detail-row { display: flex; gap: 0.625rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: 0.5rem 0; border: 0; border-bottom: 0.5px solid var(--sep); border-radius: 0; background: transparent; }
-  .detail-info { display: grid; gap: 0.2rem; min-width: 0; flex: 1 1 12rem; }
-  .detail-heading { display: flex; gap: 0.375rem; flex-wrap: wrap; align-items: center; }
-  .detail-heading code { font-size: 0.75rem; color: var(--muted); }
-  .detail-meta { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
-  .detail-warn { margin: 0; font-size: 0.75rem; color: var(--warn); }
-  .detail-form { display: grid; gap: 0.625rem; min-width: 0; }
-  .field input, .field select { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
-  .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }
-  .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-
-  .detail-mcp { border-top: 1px dashed var(--border); padding-top: 0.375rem; margin-top: 0.125rem; }
-  .detail-mcp summary { cursor: pointer; font-size: 0.75rem; color: var(--accent); }
-  .mcp-line { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; margin-top: 0.375rem; }
-  .mcp-label { font-size: 0.75rem; text-transform: none; letter-spacing: 0; color: var(--muted); flex: 0 0 auto; }
-  .mcp-call {
-    flex: 1 1 12rem; min-width: 0; font-size: 0.6875rem; color: var(--fg);
-    background: color-mix(in srgb, var(--fg) 6%, transparent); border-radius: 0.25rem;
-    padding: 0.1875rem 0.375rem; overflow-wrap: anywhere; user-select: all;
-  }
-  .mcp-note { margin: 0.1875rem 0 0; font-size: 0.6875rem; color: var(--muted); }
-  @media (max-width: 420px) {
-    .detail { padding: 0.625rem; }
-    .actions button { flex: 1 1 100%; }
-    .mcp-line button { flex: 1 1 auto; }
-  }
-</style>

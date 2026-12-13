@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `integrations` redesign 3-pane workspace console and mobile experience
 - `subagent` optional exact model binding, verified before any model call
 
 **Fixed**

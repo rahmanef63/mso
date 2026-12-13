@@ -58,3 +58,63 @@ export function pointersForProvider(rows: ConnectionKey[]): { connection: string
     setup: setupPointer(row),
   }));
 }
+
+export type McpShowcaseRow = {
+  key: string;
+  badge: string;
+  summary: string;
+  call: string;
+  note: string;
+};
+
+export function providerQueryPointer(providerId: string, owner?: string | null): McpPointer {
+  const args: Record<string, string> = {
+    view: "connections",
+    ...(owner && owner.trim() ? { user: owner.trim() } : {}),
+    provider: canonicalProviderId(providerId),
+  };
+  return {
+    tool: "integration_query",
+    args,
+    call: formatPointerCall("integration_query", args),
+    note: CREDENTIAL_READ_NOTE,
+  };
+}
+
+export function providerCatalogPointer(providerId: string): McpPointer {
+  const args: Record<string, string> = {
+    view: "catalog",
+    provider: canonicalProviderId(providerId),
+  };
+  return {
+    tool: "integration_query",
+    args,
+    call: formatPointerCall("integration_query", args),
+    note: "Returns supported sources, auth methods and non-secret field schema for this provider.",
+  };
+}
+
+export function providerMcpShowcaseRows(
+  providerId: string,
+  owner: string | null | undefined,
+  connections: Pick<IntegrationConnectionSummary, "user" | "provider" | "id" | "label">[],
+): McpShowcaseRow[] {
+  const canonical = canonicalProviderId(providerId);
+  const first = connections[0];
+  if (first) {
+    const read = credentialPointer(first);
+    const setup = setupPointer(first);
+    const list = providerQueryPointer(canonical, first.user || owner);
+    return [
+      { key: `${first.user}:${first.id}:read`, badge: "Read status", summary: `Check connection ${first.id} presence and health`, call: read.call, note: read.note },
+      { key: `${first.user}:${first.id}:setup`, badge: "Open setup", summary: `Open owner-only credential form for ${first.id}`, call: setup.call, note: setup.note },
+      { key: `${canonical}:list`, badge: "List connections", summary: `List all ${canonical} connections for ${first.user || owner || "default"}`, call: list.call, note: list.note },
+    ];
+  }
+  const list = providerQueryPointer(canonical, owner);
+  const schema = providerCatalogPointer(canonical);
+  return [
+    { key: `${canonical}:list`, badge: "Check status", summary: `Inspect ${canonical} connections for ${owner || "default"}`, call: list.call, note: list.note },
+    { key: `${canonical}:catalog`, badge: "Provider schema", summary: `Inspect supported auth methods and fields for ${canonical}`, call: schema.call, note: schema.note },
+  ];
+}

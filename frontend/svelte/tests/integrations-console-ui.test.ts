@@ -1,12 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildProviderCards, filterProviderCards, INTEGRATION_CATEGORIES,
+  buildProviderCards, categoryLabel, connectedProviderCards, filterProviderCards,
+  groupProviderCards, INTEGRATION_CATEGORIES, OVERFLOW_CATEGORY_IDS, PRIMARY_CATEGORY_IDS,
 } from "../src/lib/integrations/integrations-catalog.ts";
 import {
   hasConnectionFor, scopeConnections, userFacets, userHue, userInitials,
 } from "../src/lib/integrations/integrations-filters.ts";
-import { credentialPointer, formatPointerCall, setupPointer } from "../src/lib/integrations/integrations-mcp.ts";
+import {
+  credentialPointer, formatPointerCall, providerMcpShowcaseRows, setupPointer,
+} from "../src/lib/integrations/integrations-mcp.ts";
 import { knownProviderIds, markPath, providerBrand } from "../src/lib/integrations/provider-brand.ts";
 import type { IntegrationConnectionSummary, IntegrationUserProfile } from "../src/lib/integrations/integrations-schema.ts";
 import type { IntegrationCatalogProvider } from "../src/lib/integrations/integrations-workspace-api.ts";
@@ -128,4 +131,59 @@ test("user initials and hue are stable and readable", () => {
 
 test("category tabs still cover every catalog category id", () => {
   assert.deepEqual(INTEGRATION_CATEGORIES.map((tab) => tab.id), ["all", "cloud", "messaging", "code", "payments", "ai", "other"]);
+});
+
+test("provider cards group in catalog order with connected cards first", () => {
+  const cards = buildProviderCards(PROVIDERS, CONNECTIONS);
+  const groups = groupProviderCards(cards);
+  assert.deepEqual(groups.map((group) => group.id), ["code", "payments"]);
+  assert.equal(groups.every((group) => group.total === group.cards.length), true);
+  const placed = groups.flatMap((group) => group.cards.map((card) => card.id));
+  assert.equal(placed.length, cards.length, "every card lands in exactly one group");
+  assert.equal(new Set(placed).size, placed.length, "no card is placed twice");
+  assert.equal(groupProviderCards([cards[0]]).length, 1, "empty groups are omitted");
+  const cloud = buildProviderCards([
+    { id: "cloudflare", title: "Cloudflare", description: "", sources: [] } as unknown as IntegrationCatalogProvider,
+    { id: "vercel", title: "Vercel", description: "", sources: [] } as unknown as IntegrationCatalogProvider,
+  ], [conn({ provider: "vercel", user: "bob" })]);
+  const cloudGroup = groupProviderCards(cloud)[0];
+  assert.equal(cloudGroup.id, "cloud");
+  assert.deepEqual(cloudGroup.cards.map((card) => card.id), ["vercel", "cloudflare"]);
+});
+
+test("primary and overflow tabs partition the catalog categories", () => {
+  const ids = INTEGRATION_CATEGORIES.map((tab) => tab.id);
+  const primary = PRIMARY_CATEGORY_IDS.filter((id) => id !== "all");
+  const combined = [...primary, ...OVERFLOW_CATEGORY_IDS];
+  assert.deepEqual([...combined].sort(), ids.filter((id) => id !== "all").sort());
+  assert.equal(new Set(combined).size, combined.length, "zero overlap");
+  assert.equal(new Set([...PRIMARY_CATEGORY_IDS, ...OVERFLOW_CATEGORY_IDS]).size, ids.length);
+  assert.ok(PRIMARY_CATEGORY_IDS.includes("all"));
+  assert.ok(PRIMARY_CATEGORY_IDS.includes("code"));
+});
+
+test("connected cards are alphabetical and category labels stay verbatim", () => {
+  const cards = buildProviderCards(PROVIDERS, CONNECTIONS);
+  const withDisconnected = [...cards, { ...cards[0], id: "zeta", title: "Zeta", connected: 0 }];
+  const connected = connectedProviderCards(withDisconnected);
+  assert.deepEqual(connected.map((card) => card.title), ["GitHub", "Stripe"]);
+  assert.equal(connected.every((card) => card.connected > 0), true, "disconnected cards are dropped");
+  assert.equal(categoryLabel("code"), "Code and accounts");
+});
+
+test("MCP showcase rows stay real, non-secret and canonically named", () => {
+  const live = providerMcpShowcaseRows("convex-cloud", "alice", [
+    { user: "alice", provider: "convex-cloud", id: "production", label: "Production" },
+  ]);
+  assert.equal(live.length, 3);
+  assert.match(live[0].call, /^integration_query\(\{ view: "connections"/);
+  assert.match(live[1].call, /^integration_setup_open\(/);
+  const discovery = providerMcpShowcaseRows("convex-cloud", "alice", []);
+  assert.equal(discovery.length, 2);
+  assert.deepEqual(discovery.map((row) => row.key), ["convex:list", "convex:catalog"]);
+  assert.match(discovery[1].call, /view: "catalog"/);
+  for (const row of [...live, ...discovery]) {
+    assert.doesNotMatch(row.call, /Bearer|sk_live|password/i, "rows carry no credential material");
+  }
+  assert.doesNotMatch(JSON.stringify([...live, ...discovery]), /convex-cloud/, "ids are canonicalised");
 });

@@ -140,7 +140,13 @@
     if (win.app === "devices") return { currentDeviceId: session.deviceId };
     if (win.app === "memory") return { role: session.role, onOpenFile: onOpenInEditor };
     if (win.app === "inspector") return { layout, resolvedChrome, viewportWidth, role: session.role };
-    if (win.app === "integrations") return { role: session.role, winId: win.id };
+    if (win.app === "integrations") {
+      return {
+        role: session.role,
+        winId: win.id,
+        onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
+      };
+    }
     if (ROLE_PROPS.has(win.app)) return { role: session.role };
     return {};
   }
