@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` keep the Android dock inside the phone width
 - `subagent` treat supplied-but-malformed model fields as errors, not omission
 
 **Tests**
