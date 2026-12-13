@@ -212,6 +212,9 @@ in the rollout log.
 
 ### 4.3 iOS Safari standalone PWA
 
+Status: in progress. These four checks need a physical iPhone. They are not
+marked done.
+
 - [ ] Adding `https://mso.example.com` to the iOS Home Screen launches in standalone display mode
       (`display-mode: standalone`) without unexpected bounce to full Safari on same-origin routes.
 - [ ] Top status bar / notch / Dynamic Island and bottom Home Indicator respect safe-area insets

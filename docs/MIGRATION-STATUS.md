@@ -18,14 +18,15 @@ Those weights did not move on this recount.
 | **Program** | **100%** |  | **96.4%** |
 
 Svelte is 94% because increments 1 to 4 are done and increment 5 is 60%
-(cutover drill, PWA manifest, and the runbook exist; a real-device iPhone
-check does not).
+(cutover drill, PWA manifest, and the runbook exist). The real-device Home
+Screen launch and login-cookie persistence are in progress, not failed and
+not counted as done.
 
 Rust is 100% because R0, R1, R2, R3, and R4 are done.
 
-The remaining 3.6 program points are the real-device iPhone check in Svelte
-increment 5. They are not a claim that every request is served by Rust. The
-Bun process still owns the API on `127.0.0.1:4005`.
+The remaining 3.6 program points are the in-progress real-device iPhone check
+in Svelte increment 5. They are not a claim that every request is served by
+Rust. The Bun process still owns the API on `127.0.0.1:4005`.
 
 On 2026-12-12 the Linux desktop crate was compiled and tested. Rust 1.100.1
 and WebKitGTK 4.1 were used because Tauri 2.13 does not build on the Rust 1.83
@@ -45,7 +46,7 @@ laptop passed `node scripts/cutover-drill.mjs` (`cutoverVerified`,
 `rollbackVerified`, `upstreamNativeCalls: 0`). The public cockpit hostname now reaches
 `mso-shell-host` on `127.0.0.1:4174`, which proxies the API to the existing Bun
 server on `127.0.0.1:4005`. The other tunnel hostnames stay on port 4005.
-R3 is 100%. Svelte stays 94.0% until a real iPhone PWA check exists.
+R3 is 100%. Svelte stays 94.0% while the real-device iPhone check is in progress.
 
 ## What the tree is
 
