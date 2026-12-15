@@ -20,6 +20,7 @@
     connectionsFor,
     filterProviderCards,
     type IntegrationCategoryId,
+    type ProviderStatus,
   } from "./integrations-catalog.ts";
   import { scopeConnections, userFacets } from "./integrations-filters.ts";
   import {
@@ -63,6 +64,7 @@
   let catalog = $state<IntegrationCatalogState>({ kind: "loading" });
   let history = $state<IntegrationsNavHistory>(createNavHistory(restored.route));
   let category = $state<IntegrationCategoryId>(restored.category);
+  let status = $state<ProviderStatus>("all");
   let searchDraft = $state("");
   let appliedQuery = $state("");
   let userFilter = $state<string | null>(restored.userFilter);
@@ -94,7 +96,10 @@
 
   let scopedConnections = $derived.by(() => scopeConnections(connections, null));
   let allCards = $derived.by(() => buildProviderCards(providers, scopedConnections));
-  let filteredCards = $derived.by(() => filterProviderCards(allCards, category, appliedQuery));
+  let connectedOnly = $derived(route.kind === "section" && route.section === "connected");
+  let filteredCards = $derived.by(() => connectedOnly
+    ? filterProviderCards(connectedCards, "all", appliedQuery)
+    : filterProviderCards(allCards, category, appliedQuery, status));
   let connectedCards = $derived.by(() => connectedProviderCards(allCards));
   let connectedTotal = $derived(scopedConnections.length);
 
@@ -139,7 +144,7 @@
   $effect(() => {
     if (!onMobileNavChange) return;
     if (isOwner && route.kind === "provider" && selectedProvider) {
-      onMobileNavChange({ title: selectedProvider.title, backLabel: "Connections", onBack: closeDetail });
+      onMobileNavChange({ title: selectedProvider.title, backLabel: "Connections", onBack: handleBack });
     } else {
       onMobileNavChange(null);
     }
@@ -159,6 +164,7 @@
       notice = "";
       history = createNavHistory();
       category = "all";
+      status = "all";
       view = { kind: "loading" };
       catalog = { kind: "loading" };
       clearIntegrationsWinState(winId);
@@ -189,6 +195,9 @@
   }
 
   function pickUser(id: string) {
+    clearSearch();
+    status = "all";
+    category = "all";
     userFilter = id;
     notice = "";
     // Provider detail and the composio session belong to the workspace that opened
@@ -198,6 +207,9 @@
   }
 
   function handleUserCreated(id: string, label: string) {
+    clearSearch();
+    status = "all";
+    category = "all";
     userFilter = id;
     history = createNavHistory({ kind: "section", section: "apps" });
     notice = `Workspace ${label} created.`;
@@ -342,7 +354,8 @@
             totalProviders={providers.length}
             userCount={facets.length}
             {activeUserLabel}
-            {category}
+            category={connectedOnly ? "all" : category}
+            bind:status
             {searchDraft}
             {appliedQuery}
             viewKind={view.kind}

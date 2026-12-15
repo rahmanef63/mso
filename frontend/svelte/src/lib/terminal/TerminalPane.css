@@ -14,6 +14,7 @@
     position: relative;
   }
   .feedback { flex: 0 0 auto; }
+  .pane > .dock > .hint { flex: 1; min-width: 9rem; font-size: 0.875rem; color: var(--muted); }
   .pane > .dock > .session { flex: 1 1 auto; min-width: min(100%, 16rem); }
   .pane > .dock > .toolbar { position: static; flex: 0 0 auto; }
   .reconnect { flex: 0 0 auto; min-height: 2.75rem; }

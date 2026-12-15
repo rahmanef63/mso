@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import { onMount } from "svelte";
   import {
     ApiError, readDesktopContainers, runDesktopLifecycle, sanitizeLogLines,
@@ -155,7 +156,7 @@
       {#if view.containers.length === 0}
         <p>No bot desktops on this host. They appear once the bot runtime runs with a container backend and creates one.</p>
       {:else if visible.length === 0}
-        <p>No containers match "{filterQuery.trim()}".</p>
+        <NoMatches message={`No containers match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
       {:else}
         <div class="bd-grid">
           {#each visible as c (c.id)}

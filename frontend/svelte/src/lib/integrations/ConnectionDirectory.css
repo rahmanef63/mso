@@ -137,3 +137,27 @@
   }
   .workspace[data-chrome="android"] .int-grid { border-radius: 1.25rem; }
 }
+
+.int-console .int-tabs { align-items: center; }
+.int-console .int-status-select {
+  flex: none;
+  width: auto;
+  max-width: 100%;
+  min-height: 2rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.int-saved-label {
+  font-size: 0.78rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.int-commands summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  font-weight: 600;
+}
+@container integrations (max-width: 560px) {
+  .int-console .int-status-select { min-height: var(--ui-control-height); }
+  .int-console .int-card-desc { font-size: 0.78rem; }
+}

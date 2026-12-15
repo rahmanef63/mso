@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
+  import type { ChromeProfile } from "./chrome-profile.ts";
   import type { Snippet } from "svelte";
   import { setWindowVisibilityContext } from "../window-visibility.ts";
   import {
@@ -53,7 +55,7 @@
     floating?: boolean;
     framelessMobile?: boolean;
     edgeToEdge?: boolean;
-    chrome?: string;
+    chrome?: ChromeProfile;
     desktopBounds?: DesktopBounds;
     onFocus: (id: string) => void;
     onMinimize: (id: string) => void;
@@ -447,7 +449,12 @@
     ondblclick={handleTitlebarDblClick}
     oncontextmenu={handleTitlebarContextMenu}
   >
-    <h2 class="win-title">{win.title}</h2>
+    <h2 class="win-title">
+      {#if chrome === "windows" || chrome === "dashboard"}
+        <span class="title-icon" aria-hidden="true"><AppSquircleIcon app={win.app} {chrome} /></span>
+      {/if}
+      {win.title}
+    </h2>
 
     {#if toolbarActions}
       <div class="win-toolbar-slot">
@@ -699,6 +706,14 @@
 
   .win-bar.draggable:active {
     cursor: grabbing;
+  }
+
+  .title-icon {
+    display: inline-block;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-inline-end: 0.375rem;
+    vertical-align: middle;
   }
 
   .win-title {

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { launchChromium } from "./_browser-launch.mjs";
 
 // Synthetic backend only: proves compiled Rust Stage R3G+R4 `mso-shell-host` serves Svelte in Chromium with
-// /healthz + opt-in --native-metrics (Linux /proc) + --native-fs-root (fs/list + fs/read + fs/search without Node!).
+// /healthz + opt-in --native-metrics (Linux /proc) + --native-fs-root (fixture data only).
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SVELTE_DIR = path.resolve(HERE, "..");
 const REPO_ROOT = path.resolve(SVELTE_DIR, "../..");
@@ -45,7 +45,15 @@ writeFileSync(path.join(jailDir, ".env"), "SECRET=never-expose");
 const backend = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   calls.push(`${req.method} ${url.pathname}`);
-  const authed = req.headers.cookie?.includes("session=rust-r4-fs-owner") ?? false;
+  const authed = req.headers.cookie?.split(/;\s*/).includes("session=rust-r4-fs-owner") ?? false;
+  const route = req.headers["x-mso-native-route"];
+  if (url.pathname === "/api/auth/me" && req.method === "GET" && route) {
+    if (!authed) { res.writeHead(401); return res.end(); }
+    assert.ok(["/api/v1/sys/stats", "/api/v1/sys/processes", "/api/v1/fs/list", "/api/v1/fs/read",
+      "/api/v1/fs/usage", "/api/v1/fs/search"].includes(route));
+    res.writeHead(204, { "X-MSO-Native-Authorized": route });
+    return res.end();
+  }
   res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store");
   if (url.pathname === "/api/sw" && req.method === "GET") {
     res.setHeader("Content-Type", "application/javascript");
@@ -84,7 +92,7 @@ try {
   const hostPort = Number(new URL(ready).port), expectedHost = new URL(ready).host;
   const idleRssKiB = readVmRssKiB(hostProc.pid);
 
-  // Verify /healthz + PWA manifest + Stage R4 native endpoints directly in Rust (zero upstream Node calls!)
+  // Verify /healthz + PWA manifest + Stage R4 native endpoints directly in Rust
   const beforeNative = calls.length;
   const healthz = await fetch(`${ready}/healthz`);
   assert.equal(healthz.status, 200);
@@ -98,7 +106,11 @@ try {
   assert.equal((await rawHttp(hostPort, `GET /api/v1/fs/read?path=.env HTTP/1.1\r\nHost: ${expectedHost}\r\nCookie: session=rust-r4-fs-owner\r\nConnection: close\r\n\r\n`)).status, 403);
   assert.equal((await rawHttp(hostPort, `GET /api/v1/fs/read?path=../etc/passwd HTTP/1.1\r\nHost: ${expectedHost}\r\nCookie: session=rust-r4-fs-owner\r\nConnection: close\r\n\r\n`)).status, 400);
   assert.equal((await rawHttp(hostPort, `POST /api/v1/fs/upload HTTP/1.1\r\nHost: ${expectedHost}\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}`)).status, 403);
-  assert.equal(calls.length, beforeNative);
+  assert.equal((await rawHttp(hostPort, `GET /api/v1/fs/list HTTP/1.1\r\nHost: ${expectedHost}\r\nCookie: session=expired\r\nConnection: close\r\n\r\n`)).status, 401);
+  const search = await fetch(`${ready}/api/v1/fs/search?q=public`, { headers: { cookie: "session=rust-r4-fs-owner" } });
+  assert.equal(search.headers.get("x-mso-native-handler"), "fs_jail");
+  assert.deepEqual(await search.json(), { matches: ["public-note.txt"] });
+  assert.deepEqual(calls.slice(beforeNative), Array(5).fill("GET /api/auth/me"));
 
   browser = await launchChromium();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
@@ -111,7 +123,7 @@ try {
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForSelector("[data-monitor-state='ready']", { timeout: 10_000 });
 
-  // Open Processes window -> loads live Linux /proc processes straight from Rust --native-metrics (zero Node calls!)
+  // Open Processes window -> loads live Linux /proc processes straight from Rust --native-metrics
   await page.locator(".app-dock").getByRole("button", { name: "Open Processes" }).click();
   await page.waitForSelector("[data-processes-state='ready']", { timeout: 10_000 });
   await page.getByRole("button", { name: "Close Processes" }).click();

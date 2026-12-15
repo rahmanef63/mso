@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import {
     createAgentGroupController,
     type AgentGroupRun,
@@ -183,7 +184,7 @@
       </div>
 
       {#if visibleGroups.length === 0}
-        <p>No agent groups match "{filterQuery.trim()}".</p>
+        <NoMatches message={`No agent groups match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
       {:else}
         <div class="ag-workspace" class:in-room={showRoom && !!selectedGroup}>
           <AgentGroupSidebar groups={visibleGroups} selectedGroupId={selectedGroup?.id ?? null}

@@ -108,3 +108,42 @@ describe("GET /api/auth/me — live shell authorization probe", () => {
     });
   });
 });
+
+describe("Native authorization", () => {
+  function probe(route: string) {
+    return GET(new Request("http://localhost/api/auth/me", {
+      headers: { "X-MSO-Native-Route": route, "X-MSO-Native-Authorized": route },
+    }));
+  }
+
+  const viewer: SessionContext = {
+    role: "viewer",
+    device: { label: "Test", approvedAt: 1, role: "viewer" },
+    session: {
+      device_id: "dev-view-003", issued_at: 1, expires_at: 2,
+      cookie_scope: "host", cookie_epoch: "epoch-0000000000000000",
+    },
+  };
+
+  it.each(["stats", "processes"])("checks the live session for each %s read", async (metric) => {
+    const route = "/api/v1/sys/" + metric;
+    mocks.getSessionContext.mockResolvedValueOnce(viewer);
+    const allowed = await probe(route);
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get("x-mso-native-authorized")).toBe(route);
+    expect(allowed.headers.get("cache-control")).toBe("no-store");
+    const revoked = await probe(route);
+    expect(revoked.status).toBe(401);
+    expect(revoked.headers.has("x-mso-native-authorized")).toBe(false);
+    expect(revoked.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it.each(["fs/read", "fs/list", "fs/search", "fs/usage", "sys/stats/extra", "sys/audit"])(
+    "denies native %s even to an owner", async (path) => {
+      mocks.getSessionContext.mockResolvedValueOnce({ ...viewer, role: "owner" });
+      const denied = await probe("/api/v1/" + path);
+      expect(denied.status).toBe(403);
+      expect(denied.headers.has("x-mso-native-authorized")).toBe(false);
+    },
+  );
+});

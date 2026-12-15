@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./ThreadsSidebar.css";
+  import { tick } from "svelte";
   import { formatRelativeTime } from "./assistant-presets";
   import type { EndpointStatus, ThreadSummary } from "./assistant-types";
 
@@ -36,16 +37,35 @@
     return threads.filter((t) => t.title.toLowerCase().includes(needle));
   });
 
-  function beginRename(thread: ThreadSummary) {
+  let sidebar: HTMLElement;
+  let pendingRow: HTMLElement | null;
+
+  async function restoreRow() {
+    const target = editingId ? ".icon-action" : ".danger-text";
+    editingId = confirmDeleteId = null;
+    await tick();
+    pendingRow?.querySelector<HTMLButtonElement>(target)?.focus();
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    if (editingId || confirmDeleteId) void restoreRow();
+    else onClose?.();
+  }
+
+  async function beginRename(thread: ThreadSummary) {
     confirmDeleteId = null;
     editingId = thread.id;
     editingTitle = thread.title;
+    await tick();
+    sidebar.querySelector<HTMLInputElement>(".rename-strip input")?.select();
   }
 
   function commitRename(id: string) {
     const clean = editingTitle.trim();
     if (clean) onRename(id, clean);
-    editingId = null;
+    void restoreRow();
   }
 
   function confirmDelete(id: string) {
@@ -54,49 +74,47 @@
   }
 </script>
 
-<aside class="threads-pane" aria-label="Conversation threads">
+<svelte:window onkeydown={(event) => { if (sidebar?.contains(event.target as Node)) handleKey(event); }} />
+<aside bind:this={sidebar} class="threads-pane" aria-label="Conversation threads">
   <div class="pane-head">
-    <div class="pane-title-row">
-      <h3>Threads</h3>
-      <span class="count-pill">{threads.length}</span>
-    </div>
-    <div class="pane-head-actions">
-      <button type="button" class="compact-btn primary" onclick={onNew}>New</button>
-      {#if onClose}
-        <button type="button" class="compact-btn close-mobile" onclick={onClose} aria-label="Close threads">Close</button>
-      {/if}
-    </div>
+    <button type="button" class="create-chat" onclick={onNew}>
+      <svg width="19" height="19" aria-hidden="true"><use href="#g-compose" /></svg>
+      New chat
+    </button>
+    {#if onClose}
+      <button type="button" class="hide-chats" onclick={onClose} aria-label="Close chats" title="Close chats">
+        <svg width="19" height="19" aria-hidden="true"><use href="#g-xmark" /></svg>
+      </button>
+    {/if}
   </div>
 
   <label class="search-wrap" for="assistant-thread-search">
-    <span class="sr-only">Search threads</span>
+    <span class="sr-only">Search chats</span>
     <input
       id="assistant-thread-search"
       type="search"
       bind:value={query}
-      placeholder="Search threads..."
+      placeholder="Search chats"
       autocomplete="off"
     />
   </label>
 
-  {#if note && status !== "ready"}
-    <p class="pane-note" role="status">{note}</p>
-  {/if}
+  <h3>Chats{threads.length ? ` (${threads.length})` : ""}</h3>
 
   <div class="thread-list" role="list">
     {#if status === "loading" && threads.length === 0}
       <p class="pane-empty" role="status">Loading threads...</p>
     {:else if visibleThreads.length === 0}
-      <p class="pane-empty">{query.trim() ? "No matching threads." : "No saved threads yet."}</p>
+      <p class="pane-empty">{query.trim() ? "No matching chats." : "No chats yet."}</p>
     {:else}
       {#each visibleThreads as thread (thread.id)}
         <div class="thread-row" class:active={thread.id === activeThreadId} role="listitem">
           {#if confirmDeleteId === thread.id}
             <div class="confirm-strip" role="group" aria-label={`Confirm delete ${thread.title}`}>
-              <span class="confirm-label">Delete chat?</span>
+              <span class="confirm-label">Delete “{thread.title}”?</span>
               <div class="confirm-actions">
                 <button type="button" class="compact-btn danger" onclick={() => confirmDelete(thread.id)}>Confirm</button>
-                <button type="button" class="compact-btn" onclick={() => { confirmDeleteId = null; }}>Cancel</button>
+                <button type="button" class="compact-btn" onclick={restoreRow}>Cancel</button>
               </div>
             </div>
           {:else if editingId === thread.id}
@@ -105,15 +123,17 @@
                 type="text"
                 aria-label="Rename thread"
                 bind:value={editingTitle}
-                onkeydown={(e) => { if (e.key === "Escape") editingId = null; }}
+                maxlength="120"
+                required
               />
               <button type="submit" class="compact-btn primary">Save</button>
-              <button type="button" class="compact-btn" onclick={() => { editingId = null; }}>Cancel</button>
+              <button type="button" class="compact-btn" onclick={restoreRow}>Cancel</button>
             </form>
           {:else}
             <button
               type="button"
               class="thread-select"
+              title={thread.title}
               aria-current={thread.id === activeThreadId ? "true" : undefined}
               onclick={() => onSelect(thread.id)}
             >
@@ -124,18 +144,26 @@
               <button
                 type="button"
                 class="icon-action"
+                title="Rename chat"
                 aria-label={`Rename ${thread.title}`}
-                onclick={() => beginRename(thread)}
+                onclick={(e) => { pendingRow = e.currentTarget.closest(".thread-row"); void beginRename(thread); }}
               >
-                Edit
+                <svg width="16" height="16" aria-hidden="true"><use href="#g-compose" /></svg>
               </button>
               <button
                 type="button"
                 class="icon-action danger-text"
+                title="Delete chat"
                 aria-label={`Delete ${thread.title}`}
-                onclick={() => { confirmDeleteId = thread.id; editingId = null; }}
+                onclick={async (e) => {
+                  pendingRow = e.currentTarget.closest(".thread-row");
+                  confirmDeleteId = thread.id;
+                  editingId = null;
+                  await tick();
+                  pendingRow?.querySelector<HTMLButtonElement>(".confirm-actions button:last-child")?.focus();
+                }}
               >
-                Del
+                <svg width="16" height="16" aria-hidden="true"><use href="#g-trash" /></svg>
               </button>
             </div>
           {/if}
@@ -143,4 +171,7 @@
       {/each}
     {/if}
   </div>
+  {#if note && status !== "ready"}
+    <p class="pane-note" role="status">{note}</p>
+  {/if}
 </aside>

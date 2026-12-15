@@ -25,6 +25,7 @@ export type MountDeps = {
   initialPath: string;
   loadUsage: (path: string) => Promise<void>;
   onState: (next: FilesState) => void;
+  onFolderChange?: () => void;
   onPath: (path: string) => void;
 };
 
@@ -53,6 +54,7 @@ export function mountFilesWorkspace(deps: MountDeps, state: MountState) {
     }
     if (next.path !== lastPath) {
       lastPath = next.path;
+      deps.onFolderChange?.();
       state.creatingFolder = false;
       state.confirmDeleteName = null;
       state.renamingName = null;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, setContext } from "svelte";
+  import { clearSessionClipboard } from "./clipboard-store.ts";
   import Monitor from "../Monitor.svelte";
   import WindowFrame from "./WindowFrame.svelte";
   import LazyWindowBody from "./LazyWindowBody.svelte";
@@ -629,6 +630,7 @@
       unsubWin();
       unsubNotif();
       unsubCtx();
+      clearSessionClipboard();
       notifStore.dispose();
       if (DEMO_ACTIVE) uninstallDemoFetch();
     };
@@ -636,9 +638,19 @@
 
   function handleSessionChange(next: Session | null) {
     const wasAuthed = Boolean(activeSession?.authenticated);
+    const changedAccess = wasAuthed && (
+      activeSession?.deviceId !== next?.deviceId || activeSession?.role !== next?.role
+    );
+    if (!next?.authenticated || changedAccess) {
+      clearSessionClipboard();
+      notifStore.clear();
+      locked = false;
+      closeShellOverlays();
+      forceCloseAll();
+    }
     activeSession = next;
     if (next?.authenticated) {
-      if (!wasAuthed) void bootstrapRemotePrefs();
+      if (!wasAuthed || changedAccess) void bootstrapRemotePrefs();
       if (pendingDeepLink && !deepLinkApplied) {
         const target = pendingDeepLink;
         deepLinkApplied = true;
@@ -656,9 +668,6 @@
       // is announced by the host CLI, not by a surprise window over the first signed-in desktop.
       return;
     }
-    locked = false;
-    closeShellOverlays();
-    forceCloseAll();
   }
 
   async function handleSignOut() {
@@ -736,6 +745,7 @@
               onShellPrefsChange={(next) => setShellPrefs(next, true)}
               onWallpaperChange={setWallpaper}
               onEditorDirtyChange={handleEditorDirtyChange}
+              onOpenManagedApps={() => openApp("apps", "Managed Apps")}
               onOpenInEditor={(p) => openApp("editor", "Code Editor", p, true)}
               onOpenInMediaViewer={(p) => openApp("media", "Media Viewer", p)}
               onMobileNavChange={handleMobileNavChange}

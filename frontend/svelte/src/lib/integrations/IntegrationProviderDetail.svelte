@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { ApiError, canonicalProviderId, type IntegrationConnectionSummary } from "./integrations-api.ts";
   import type { IntegrationCatalogProvider } from "./integrations-workspace-api.ts";
-  import { categoryLabel, categoryOf } from "./integrations-catalog.ts";
+  import { categoryLabel, categoryOf, connectionReady } from "./integrations-catalog.ts";
   import {
     createIntegrationConnection,
     openIntegrationSetup,
@@ -61,15 +61,7 @@
   let selected = $derived(methods.find((method) => method.id === methodId) ?? methods[0] ?? null);
   let canAddSource = $derived(methods.some((method) => method.source === "direct"));
   let showcaseRows = $derived(providerMcpShowcaseRows(provider.id, owner, connections));
-  let hasAttention = $derived(
-    connections.some(
-      (row) =>
-        row.missing.length > 0
-        || row.state === "incomplete"
-        || row.state === "invalid"
-        || row.state === "authorization-required",
-    ),
-  );
+  let hasAttention = $derived(connections.some(row => !connectionReady(row)));
   let statusTone = $derived<"ok" | "warn" | "neutral">(connections.length === 0 ? "neutral" : hasAttention ? "warn" : "ok");
   let statusLabel = $derived(
     connections.length === 0 ? "Not connected" : hasAttention ? "Needs attention" : `${connections.length} connected`,
@@ -185,8 +177,9 @@
     }
   }
 
-  function tone(state: string): "ok" | "warn" | "danger" | "neutral" {
-    if (state === "verified" || state === "ACTIVE") return "ok";
+  function tone(row: IntegrationConnectionSummary): "ok" | "warn" | "danger" | "neutral" {
+    if (connectionReady(row)) return "ok";
+    const state = row.state;
     if (state === "incomplete" || state === "configured" || state === "authorization-required") return "warn";
     if (state === "invalid" || state === "unavailable") return "danger";
     return "neutral";
@@ -241,26 +234,6 @@
     </div>
   </header>
 
-  <div class="int-mcp-showcase" aria-label="MCP quick commands">
-    <div class="int-mcp-showcase-list">
-      {#each showcaseRows as row (row.key)}
-        <button type="button" class="int-mcp-row" onclick={() => void copy(row.call, row.key)}>
-          <span class="int-mcp-row-badge">
-            <ProviderLogo providerId={provider.id} label={provider.title} size="sm" />
-            <span>{row.badge}</span>
-          </span>
-          <span class="int-mcp-row-text">
-            <span class="int-mcp-row-summary">{row.summary}</span>
-            <code class="int-mcp-row-call">{row.call}</code>
-          </span>
-          <span class="int-mcp-row-arrow" aria-hidden="true">
-            {copied === row.key ? "Copied" : "\u2192"}
-          </span>
-        </button>
-      {/each}
-    </div>
-  </div>
-
   <div class="int-detail-section">
     <h4 class="int-detail-section-title">Connection</h4>
     {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
@@ -288,7 +261,7 @@
                 <div class="int-conn-heading">
                   <strong>{row.label}</strong>
                   <code>{canonicalProviderId(row.provider)}/{row.id}</code>
-                  <span class="int-pill" data-tone={tone(row.state)}>{row.state}</span>
+                  <span class="int-pill" data-tone={tone(row)}>{row.state}</span>
                   {#if row.isDefault}<span class="int-pill" data-tone="ok">default</span>{/if}
                 </div>
                 <p class="int-conn-meta">{row.user} · {row.source} · {row.authMethod}</p>
@@ -437,4 +410,26 @@
       </dl>
     </div>
   </div>
+  <details class="int-commands">
+    <summary>MCP quick commands</summary>
+    <div class="int-mcp-showcase" aria-label="MCP quick commands">
+      <div class="int-mcp-showcase-list">
+        {#each showcaseRows as row (row.key)}
+          <button type="button" class="int-mcp-row" onclick={() => void copy(row.call, row.key)}>
+            <span class="int-mcp-row-badge">
+              <ProviderLogo providerId={provider.id} label={provider.title} size="sm" />
+              <span>{row.badge}</span>
+            </span>
+            <span class="int-mcp-row-text">
+              <span class="int-mcp-row-summary">{row.summary}</span>
+              <code class="int-mcp-row-call">{row.call}</code>
+            </span>
+            <span class="int-mcp-row-arrow" aria-hidden="true">
+              {copied === row.key ? "Copied" : "\u2192"}
+            </span>
+          </button>
+        {/each}
+      </div>
+    </div>
+  </details>
 </section>

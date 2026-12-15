@@ -38,22 +38,31 @@ export type IntegrationProviderCard = {
   id: string; title: string; description: string; category: IntegrationCategoryId;
   connected: number; total: number; healthy: boolean; methods: number;
   sources: string[]; missing: string[]; users: string[];
+  connectionLabels?: string[];
+  connectionTerms?: string[];
 };
 
-const HEALTHY_STATES = new Set(["verified", "ACTIVE"]);
+export type ProviderStatus = "all" | "review" | "ready" | "available";
+
+export function connectionReady(row: IntegrationConnectionSummary): boolean {
+  if (row.missing.length || row.lastCheckResult === "invalid" || row.lastCheckResult === "unavailable") return false;
+  return row.state === "verified" || row.state === "ACTIVE" || row.state === "connected";
+}
 
 export function buildProviderCards(
   providers: IntegrationCatalogProvider[], connections: IntegrationConnectionSummary[],
 ): IntegrationProviderCard[] {
   return providers.map((provider) => {
     const rows = connections.filter((row) => canonicalProviderId(row.provider) === provider.id);
-    const healthy = rows.length > 0 && rows.every((row) => HEALTHY_STATES.has(row.state));
+    const healthy = rows.length > 0 && rows.every(connectionReady);
     return {
       id: provider.id,
       title: provider.title,
       description: provider.description,
       category: categoryOf(provider.id),
       connected: rows.length,
+      connectionLabels: rows.map(row => row.label),
+      connectionTerms: rows.flatMap(row => [row.id, row.label, row.state, row.authMethod]),
       total: rows.length,
       healthy,
       methods: provider.sources.reduce((count, source) => count + source.methods.length, 0),
@@ -65,14 +74,23 @@ export function buildProviderCards(
 }
 
 export function filterProviderCards(
-  cards: IntegrationProviderCard[], category: IntegrationCategoryId, query: string,
+  cards: IntegrationProviderCard[], category: IntegrationCategoryId, query: string, status: ProviderStatus = "all",
 ): IntegrationProviderCard[] {
-  const q = query.trim().toLowerCase();
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return cards.filter((card) => {
     if (category !== "all" && card.category !== category) return false;
-    if (!q) return true;
-    const haystack = `${card.id} ${card.title} ${card.description} ${card.connected ? "connected" : "disconnected"} ${card.sources.join(" ")} ${card.missing.join(" ")} ${card.users.join(" ")}`;
-    return haystack.toLowerCase().includes(q);
+    const current = !card.connected ? "available" : card.healthy ? "ready" : "review";
+    if (status !== "all" && status !== current) return false;
+    if (!words.length) return true;
+    const haystack = [
+      card.id, card.title, card.description, categoryLabel(card.category), current,
+      ...card.sources, ...card.missing, ...card.users, ...(card.connectionTerms ?? []),
+    ].join(" ").toLowerCase();
+    return words.every(word => {
+      if (word === "connected") return card.connected > 0;
+      if (word === "disconnected") return !card.connected;
+      return haystack.includes(word);
+    });
   });
 }
 

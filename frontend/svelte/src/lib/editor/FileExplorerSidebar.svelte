@@ -107,7 +107,7 @@
     <span class="explorer-title">Explorer</span>
     <div class="explorer-actions">
       <button type="button" class="icon-btn" title="New file" aria-label="Create new file" aria-expanded={showNewForm} onclick={() => { showNewForm = !showNewForm; }}>+</button>
-      <button type="button" class="icon-btn" title="Refresh file tree" aria-label="Refresh file tree" onclick={() => void refreshTree()}>R</button>
+      <button type="button" class="icon-btn" title="Refresh file tree" aria-label="Refresh file tree" onclick={() => void refreshTree()}>↻</button>
       {#if onClose}
         <button type="button" class="icon-btn mobile-close" title="Hide explorer" aria-label="Hide explorer" onclick={onClose}>x</button>
       {/if}
@@ -155,7 +155,9 @@
             title={node.path}
             onclick={() => node.kind === "dir" ? void toggleFolder(node.path) : onOpenFile(node.path)}
           >
-            <span class="tree-glyph" aria-hidden="true">{node.kind === "dir" ? (node.expanded ? "v" : ">") : "."}</span>
+            <svg class="tree-glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <use href={node.kind === "dir" ? (node.expanded ? "#g-folder-fill" : "#g-folder") : "#g-note"} />
+            </svg>
             <span class="tree-name">{node.name}</span>
             {#if node.loading}<span class="tree-meta">...</span>{/if}
           </button>
@@ -183,7 +185,9 @@
   .tree-row { width: 100%; min-height: 1.85rem; padding: 0.2rem 0.5rem; border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: left; display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; }
   .tree-row:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .tree-row.is-active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 600; }
-  .tree-glyph { width: 0.8rem; text-align: center; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); flex-shrink: 0; }
+  .tree-glyph { width: 1rem; height: 1rem; color: var(--muted); flex-shrink: 0; }
+  .tree-row[aria-expanded] .tree-glyph { color: var(--accent); }
+  .explorer .icon-btn { min-width: var(--ui-control-height); min-height: var(--ui-control-height); font-size: 1rem; }
   .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .tree-meta { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
   .explorer-msg { margin: 0.5rem; font-size: 0.78rem; color: var(--muted); }

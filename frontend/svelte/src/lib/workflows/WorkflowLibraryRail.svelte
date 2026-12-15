@@ -109,6 +109,7 @@
           <button
             type="button"
             class="wf-lib-select"
+            disabled={busy}
             aria-pressed={selected}
             onclick={() => { confirmDeleteId = null; onSelect(graph.id); }}
           >
@@ -133,6 +134,7 @@
               type="button"
               class="wf-xs-btn"
               class:primary={selected}
+              disabled={busy}
               onclick={() => onSelect(graph.id)}
             >
               {selected ? "Inspecting" : "Inspect graph"}

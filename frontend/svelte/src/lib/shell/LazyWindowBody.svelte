@@ -14,7 +14,7 @@
     win, session, layout, chromeChoice, resolvedChrome, viewportWidth,
     shellPrefs, wallpaper,
     onFilesPathChange, onThemeChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
-    onEditorDirtyChange, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
+    onEditorDirtyChange, onOpenManagedApps, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
   }: {
     win: WindowState;
     session: Session;
@@ -30,6 +30,7 @@
     onShellPrefsChange?: (prefs: ShellPrefs) => void;
     onWallpaperChange?: (w: WallpaperId) => void;
     onEditorDirtyChange: (winId: string, dirty: boolean) => void;
+    onOpenManagedApps: () => void;
     onOpenInEditor: (path: string) => void;
     onOpenInMediaViewer?: (path: string) => void;
     onMobileNavChange?: (winId: string, nav: MobileNavSpec | null) => void;
@@ -138,6 +139,7 @@
         onThemeChange,
       };
     }
+    if (win.app === "n8n") return { onOpenManagedApps };
     if (win.app === "devices") return { currentDeviceId: session.deviceId };
     if (win.app === "memory") return { role: session.role, onOpenFile: onOpenInEditor };
     if (win.app === "inspector") return { layout, resolvedChrome, viewportWidth, role: session.role };

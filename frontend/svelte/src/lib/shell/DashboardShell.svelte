@@ -219,6 +219,7 @@
                 type="button"
                 class="dash-nav-item"
                 class:active={focusedTitle === item.title && activeWindows.length > 0}
+                aria-current={focusedTitle === item.title && activeWindows.length > 0 ? "page" : undefined}
                 aria-label={item.label}
                 title={item.title}
                 onclick={() => onOpenApp(item.app, item.title, item.payload, item.multi)}
@@ -242,7 +243,7 @@
                   aria-label={`Close ${item.title}`}
                   onclick={() => closeAppWindows(item.app)}
                 >
-                  x
+                  ×
                 </button>
               {/if}
             </div>
@@ -272,22 +273,23 @@
 
     <main id="main-content" tabindex="-1" data-shell={resolvedChrome} class="dash-main">
       <div class="dash-canvas">
-        <div class="dash-monitor-slot" class:dash-login-wrap={!authenticated}>
+        <div class="dash-monitor-slot" hidden={authenticated && activeWindows.length > 0} class:dash-login-wrap={!authenticated}>
           {@render monitorSlot()}
         </div>
 
         {#if authenticated}
-          {#if widgetsSlot}
+          {#if widgetsSlot && !activeWindows.length}
             <div class="dash-widgets-slot">
               {@render widgetsSlot()}
             </div>
           {/if}
 
-          {#if activeWindows.length > 0 && windowsSlot}
-            <div class="window-area dash-windows-grid" data-open-windows={activeWindows.length}>
+          {#if openWindows.length > 0 && windowsSlot}
+            <div class="dash-windows-grid" hidden={!activeWindows.length}>
               {@render windowsSlot()}
             </div>
-          {:else}
+          {/if}
+          {#if !activeWindows.length}
             <div class="dash-idle-banner">
               <p>Select an app from the sidebar or press Ctrl/Cmd + K to open a workspace pane.</p>
             </div>
@@ -723,6 +725,19 @@
   .dash-monitor-slot.dash-login-wrap {
     display: flex;
     justify-content: center;
+  }
+
+  .dash-windows-grid[hidden] { display: none; }
+  .dash-windows-grid :global(.win-frame) {
+    height: max(23rem, calc(var(--mso-visual-vh, 100dvh) - 7.5rem));
+    scroll-margin-block-start: 5rem;
+    box-shadow: none;
+  }
+  .dash-windows-grid :global(.win-frame.maximized) { grid-column: 1 / -1; }
+  @media (max-width: 47.99rem) {
+    .dash-sidebar { max-height: 36dvh; overflow: auto; }
+    .dash-body:has(.dash-windows-grid:not([hidden])) .dash-sidebar { max-height: 22dvh; }
+    .dash-windows-grid :global(.win-frame) { height: max(23rem, 60dvh); }
   }
 
   .dash-windows-grid {

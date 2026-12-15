@@ -296,3 +296,11 @@ test("files module obeys the repo UI gates: no @html, dialogs, storage, em dashe
     assert.equal(source.split("\n").every((line) => line.length <= 400), true, `${name} has a >400-char line`);
   }
 });
+
+test("folder filters combine type, visibility and search without treating dotted folders as files", () => {
+  const all = [...entries, { name: "backup.zip", kind: "dir" as const, size: 0 }, { name: "docs.zip", kind: "file" as const, size: 7 }];
+  assert.deepEqual(filterAndSortEntries(all, { fileType: "archive" }).map(e => e.name), ["docs.zip"]);
+  assert.deepEqual(filterAndSortEntries(all, { fileType: "dir", query: "doc" }).map(e => e.name), ["docs"]);
+  assert.deepEqual(filterAndSortEntries(all, { fileType: "documents", showHidden: false }).map(e => e.name), ["alpha.md"]);
+  assert.deepEqual(filterAndSortEntries(all, { fileType: "image", query: "MD" }), []);
+});

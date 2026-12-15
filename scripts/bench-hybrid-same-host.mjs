@@ -86,7 +86,7 @@ writeFileSync(path.join(jailDir, "nested", "bench-gamma.json"), '{"ok":true}');
 writeFileSync(path.join(jailDir, "readme.txt"), "other");
 writeFileSync(path.join(jailDir, ".env"), "SECRET=never-expose");
 
-let backendHits = 0;
+let backendHits = 0, sessionChecks = 0;
 const syntheticStats = JSON.stringify({
   cpu: { pct: 5, cores: os.cpus().length },
   mem: { used: 1024 ** 3, total: os.totalmem() },
@@ -94,6 +94,13 @@ const syntheticStats = JSON.stringify({
   uptime: Math.floor(os.uptime() * 1000),
 });
 const backend = http.createServer((req, res) => {
+  const route = req.headers["x-mso-native-route"];
+  if (req.method === "GET" && req.url === "/api/auth/me" && req.headers.cookie === "session=bench-owner"
+      && ["/api/v1/sys/stats", "/api/v1/fs/search"].includes(route)) {
+    sessionChecks += 1;
+    res.writeHead(204, { "X-MSO-Native-Authorized": route });
+    return res.end();
+  }
   backendHits += 1;
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "no-store");
@@ -162,7 +169,8 @@ try {
     nativeFsSamples.push(res.totalMs);
   }
   const upstreamCallsDuringNative = backendHits - hitsBeforeNative;
-  assert.equal(upstreamCallsDuringNative, 0, "native endpoints must not hit synthetic backend");
+  assert.equal(sessionChecks, nativeStatsSamples.length + nativeFsSamples.length);
+  assert.equal(upstreamCallsDuringNative, 0, "native reads must not request host data from the backend");
   const activeRssKiB = readVmRssKiB(hostProc.pid);
 
   const syntheticBackendSamples = [];
@@ -181,7 +189,7 @@ try {
     },
     rustHost: {
       binary: path.relative(REPO_ROOT, opts.rustBin), assetsDir: path.relative(REPO_ROOT, opts.assetsDir),
-      startupReadyMs, idleRssKiB, activeRssKiB, healthzLatencyMs: roundMs(healthz.totalMs), upstreamCallsDuringNative,
+      startupReadyMs, idleRssKiB, activeRssKiB, healthzLatencyMs: roundMs(healthz.totalMs), upstreamCallsDuringNative, sessionChecks,
       nativeSysStats: { handler: "sys_metrics", ...summarize(nativeStatsSamples) },
       rootHtmlCspTtfb: summarize(rootHtmlTtfbSamples),
       nativeFsSearch: { handler: "fs_jail", query: "bench", ...summarize(nativeFsSamples) },

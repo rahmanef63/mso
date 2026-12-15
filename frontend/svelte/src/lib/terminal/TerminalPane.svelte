@@ -302,11 +302,13 @@
   </div>
 
   <div class="dock">
-    <TerminalSessionBar title={sessionTitle} count={tabCount} {keyboardOpen} onkeyboard={toggleKeyboard} />
     {#if offline}
-      <span class="sr-only">Read-only terminal example. No commands run on the host.</span>
-    {:else if view.status !== "connected" && view.status !== "connecting"}
-      <button type="button" class="reconnect" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
+      <span class="hint">Read-only terminal example. No commands run on the host.</span>
+    {:else}
+      <TerminalSessionBar title={sessionTitle} count={tabCount} {keyboardOpen} onkeyboard={toggleKeyboard} />
+      {#if view.status !== "connected" && view.status !== "connecting"}
+        <button type="button" class="reconnect" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
+      {/if}
     {/if}
     <span class="sr-only" role="status" aria-live="polite">{statusText}{cols > 0 ? `, ${cols} by ${rows}` : ""}{copied ? ", copied scrollback" : ""}</span>
     <TerminalToolbar

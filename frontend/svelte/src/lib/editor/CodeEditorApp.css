@@ -28,6 +28,7 @@
   @container feature (max-width: 40rem) {
     .ide-body.with-sidebar { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(12rem, 1fr); }
     .ide-main { min-height: 12rem; overflow: auto; }
-    .ide-root .toolbar-tools { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding-block: 0.2rem; }
-    .ide-root .toolbar-tools button { flex: none; min-width: var(--ui-control-height); }
+    .ide-root .toolbar-tools { max-width: 100%; }
+    .ide-root .empty-btn, .ide-root .tab-add { min-height: var(--ui-control-height); min-width: var(--ui-control-height); }
+    .ide-root .explorer .tree-row { min-height: var(--ui-control-height); }
   }

@@ -1,6 +1,5 @@
 <script lang="ts">
   import "./DesktopWidgets.css";
-  import { onMount } from "svelte";
   import WidgetCard from "./WidgetCard.svelte";
   import type { SysStats } from "../host-api.ts";
   import { sharedSysStatsStore } from "../sys-stats-store.ts";
@@ -32,22 +31,18 @@
     pollMs?: number;
   } = $props();
 
-  let config = $state<WidgetState>({ on: true, enabled: [], sizes: {} });
+  // Reserve the saved widget column in the first layout. Adding it after the
+  // icon grid measures its width changes drag targets under the pointer.
+  let config = $state<WidgetState>(readWidgetState());
   let stats = $state<SysStats | null>(null);
-  let ready = $state(false);
   let dragId = $state<WidgetId | null>(null);
   let dropIndex = $state<number | null>(null);
   // Drag reordering is a desktop affordance; iOS and Android keep their own horizontal row
   // without a sub-44px grip, so only desktop shells get the handle.
   let reorderable = $derived(chrome !== "ios" && chrome !== "android");
   let needsStats = $derived(
-    ready && config.on && config.enabled.some((id) => DATA_WIDGET_IDS.has(id)),
+    config.on && config.enabled.some((id) => DATA_WIDGET_IDS.has(id)),
   );
-
-  onMount(() => {
-    config = readWidgetState();
-    ready = true;
-  });
 
   $effect(() => {
     if (!needsStats) return;
@@ -119,7 +114,7 @@
   }
 </script>
 
-{#if ready && config.on && config.enabled.length > 0}
+{#if config.on && config.enabled.length > 0}
   <div class="desktop-widgets" data-chrome={chrome} data-mode="stack" aria-label="Desktop widgets">
     {#each config.enabled as id, index (id)}
       <!-- svelte-ignore a11y_no_static_element_interactions: the grip button owns keyboard reordering; this wrapper is only the drop target. -->
@@ -146,7 +141,7 @@
       </div>
     {/each}
   </div>
-{:else if ready && config.on && config.enabled.length === 0}
+{:else if config.on && config.enabled.length === 0}
   <!-- Hidden on purpose is different from not loaded: offer the way back. -->
   <button type="button" class="desktop-widgets-restore" onclick={showAll}>Show desktop widgets</button>
 {/if}

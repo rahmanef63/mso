@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CLIPBOARD_HARD_MAX,
+  SNIPPET_MAX_CHARS, clearSessionClipboard,
   createClipboardStore,
   filterClipboardItems,
   getSharedClipboardStore,
@@ -134,4 +135,20 @@ test("filterClipboardItems and getSharedClipboardStore work as expected", () => 
   const sharedA = getSharedClipboardStore();
   const sharedB = getSharedClipboardStore();
   assert.equal(sharedA, sharedB);
+});
+
+test("clipboard rejects oversized snippets without truncation and releases state at session end", () => {
+  const first = getSharedClipboardStore();
+  first.clear();
+  const text = "x".repeat(SNIPPET_MAX_CHARS);
+  assert.ok(first.add(text));
+  assert.equal(first.add(text + "y"), "");
+  assert.equal(first.getItems().length, 1);
+  let size = 1;
+  const stop = first.subscribe(items => { size = items.length; });
+  clearSessionClipboard();
+  assert.equal(size, 0);
+  assert.notEqual(getSharedClipboardStore(), first);
+  assert.deepEqual(getSharedClipboardStore().getItems(), []);
+  stop();
 });

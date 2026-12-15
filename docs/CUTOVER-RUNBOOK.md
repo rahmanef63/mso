@@ -84,7 +84,7 @@ Optional flags supported by `scripts/hybrid-runtime.mjs`:
 | `--port` | `4174` | Loopback listen port (`0..65535`) for `mso-shell-host` |
 | `--managed-host-template` | `NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE` | Optional split-origin managed-app host template |
 | `--native-metrics` | off | Opt-in Stage R4 Linux `/proc` metrics handler |
-| `--native-fs-root <dir>` | off | Opt-in Stage R4 jailed filesystem root directory |
+| `--native-fs-root <dir>` | off | Isolated fixture only. Leave off for real hosts. |
 | `--rollback-plan` | off | Includes machine-readable `rollbackPlan` in JSON output |
 | `--sha <sha>` | unset | Embeds `lastKnownGoodSha` into `rollbackPlan` |
 
@@ -124,14 +124,17 @@ node scripts/bench-hybrid-same-host.mjs
 ## 3. Opt-in Stage R4 native flags
 
 Stage R4 native handlers are **disabled by default**. Without these flags, `mso-shell-host`
-proxies API requests to `--api-origin`. Both flags require a valid `session=` cookie (`401`
-without), enforce `GET`-only methods (`405` on mutations), and enforce CSRF `Sec-Fetch-Site`
+proxies API requests to `--api-origin`. Both flags require a live session checked on **every request** with Bun at
+`GET /api/auth/me` over loopback HTTP. Rust accepts only a 204 with an exact route echo.
+Missing or revoked sessions receive 401, denied routes receive 403 and an unavailable or
+incompatible authority returns 503. The probe has a two-second deadline and an 8 KiB
+response cap. Both handlers enforce `GET`-only methods (`405` on mutations), and enforce CSRF `Sec-Fetch-Site`
 rejection (`403` on cross-site requests).
 
 ### 3.1 `--native-metrics`
 
 - Serves Linux `/proc`-backed host telemetry directly in Rust (`X-Mso-Native-Handler: sys_metrics`,
-  zero upstream Node calls) for:
+  one session check in Bun per request) for the following routes.
   - `GET /api/v1/sys/stats` (CPU delta from `/proc/stat`, memory from `/proc/meminfo`, uptime from
     `/proc/uptime`),
   - `GET /api/v1/sys/processes` (Linux `/proc` process table).
@@ -139,8 +142,13 @@ rejection (`403` on cross-site requests).
 
 ### 3.2 `--native-fs-root <dir>`
 
-- Serves jailed read-only filesystem endpoints directly in Rust (`X-Mso-Native-Handler: fs_jail`,
-  zero upstream Node calls) for:
+**Leave this flag off in production.** The Bun authority denies native filesystem requests
+until the native handler can enforce the same root, scope and rate limits. With the flag off,
+file requests keep the existing authenticated Bun path. Enabling the flag does not silently
+fall back to Bun after a denial.
+
+- Only the isolated test authority permits jailed read-only endpoints in Rust (`X-Mso-Native-Handler: fs_jail`,
+  one session check in Bun per request) for the following routes.
   - `GET /api/v1/fs/list` (bounded to `MAX_LIST_ENTRIES = 500`, skips sensitive entries and
     escaping symlinks),
   - `GET /api/v1/fs/read` (UTF-8 text reads bounded to `DEFAULT_MAX_READ_BYTES = 512 KiB`),
@@ -168,7 +176,7 @@ non-negotiable invariants:
 - Request bodies remain bounded (`413`), CSRF depth-2 checks stay active, and multi `Set-Cookie`
   headers are preserved without widening cookie domains or CORS.
 
-Example preflight check with both Stage R4 flags enabled:
+Use this preflight for a Linux host with native metrics.
 
 ```sh
 node scripts/hybrid-runtime.mjs --check \
@@ -176,8 +184,7 @@ node scripts/hybrid-runtime.mjs --check \
   --rust-bin=rust-shell/target/release/mso-shell-host \
   --assets=frontend/svelte/build \
   --api-origin=http://127.0.0.1:4005 \
-  --native-metrics \
-  --native-fs-root=/path/to/jailed-workspace
+  --native-metrics
 ```
 
 ## 4. Real-device & iOS PWA standalone verification checklist

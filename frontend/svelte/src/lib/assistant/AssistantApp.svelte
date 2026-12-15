@@ -1,12 +1,9 @@
 <script lang="ts">
   import "./AssistantApp.css";
-  import { onMount } from "svelte";
-  import {
-    createAssistantController,
-    initialAssistantState,
-    type AssistantState,
-  } from "./assistant-controller";
+  import { onMount, tick } from "svelte";
+  import { createAssistantController, initialAssistantState, type AssistantState } from "./assistant-controller";
   import { DEFAULT_STARTERS, findPlaybook } from "./assistant-presets";
+  import { chatKey, syncDraft } from "./assistant-drafts";
   import AssistantEmptyState from "./AssistantEmptyState.svelte";
   import ChatComposer from "./ChatComposer.svelte";
   import ChatMessageItem from "./ChatMessageItem.svelte";
@@ -16,37 +13,36 @@
   let { autoLoadModels = true }: { autoLoadModels?: boolean } = $props();
 
   let view = $state.raw<AssistantState>(initialAssistantState());
-  let draft = $state("");
+  let drafts = $state<Record<string, string>>({ [chatKey(null)]: "" });
+  let draftKey = $derived(chatKey(view.activeThreadId));
   let paneWidth = $state(0);
   let threadsPreference = $state<boolean | undefined>();
-  let showThreads = $derived(threadsPreference ?? paneWidth >= 760);
+  let compact = $derived(paneWidth < 760);
   let showInspector = $state(false);
+  let historyPage = $state(false);
+  let showThreads = $derived(compact ? historyPage && !showInspector : (threadsPreference ?? true) && (!showInspector || paneWidth >= 1050));
+  let root: HTMLElement;
+  let textareaEl = $state<HTMLTextAreaElement>();
+  let follow = $state(true);
   let logEl = $state<HTMLDivElement | undefined>(undefined);
   let controller: ReturnType<typeof createAssistantController> | undefined;
-
-  let hasUserMessages = $derived(view.messages.some((m) => m.role === "user"));
   let activeProfile = $derived(view.profiles.find((p) => p.id === view.activeProfileId) ?? null);
   let activePlaybook = $derived(findPlaybook(view.activePlaybookId));
-  let activeModeLabel = $derived(
-    activeProfile ? `Profile: ${activeProfile.name}` : activePlaybook ? `Playbook: ${activePlaybook.name}` : null,
-  );
+  let activeModeLabel = $derived(activeProfile ? `Profile: ${activeProfile.name}` : activePlaybook ? `Playbook: ${activePlaybook.name}` : null);
   let promptStarters = $derived(
     [...new Set([...(activePlaybook?.starters ?? []), ...DEFAULT_STARTERS])].slice(0, 6),
   );
-  let lastAssistantIdx = $derived.by(() => {
-    for (let i = view.messages.length - 1; i >= 0; i--) {
-      if (view.messages[i].role === "assistant") return i;
-    }
-    return -1;
-  });
 
   $effect(() => {
     void view.messages;
-    if (logEl) logEl.scrollTop = logEl.scrollHeight;
+    if (logEl && follow) logEl.scrollTop = logEl.scrollHeight;
   });
 
   onMount(() => {
-    controller = createAssistantController((next) => { view = next; });
+    controller = createAssistantController((next) => {
+      syncDraft(drafts, view, next);
+      view = next;
+    });
     if (autoLoadModels) {
       void controller.loadModels();
       void controller.loadWorkspace();
@@ -55,95 +51,116 @@
   });
 
   function submitDraft() {
-    const text = draft.trim();
+    const text = drafts[draftKey]?.trim();
     if (!text || view.streaming) return;
-    draft = "";
+    follow = true;
+    drafts[draftKey] = "";
     void controller?.sendMessage(text);
   }
 
-  function pickStarter(prompt: string) {
-    if (view.streaming) return;
-    draft = "";
-    void controller?.sendMessage(prompt);
+  async function pickStarter(prompt: string) {
+    const draft = drafts[draftKey] ?? "";
+    drafts[draftKey] = draft.trim() ? `${draft}\n${prompt}` : prompt;
+    if (compact) showInspector = historyPage = false;
+    await tick();
+    textareaEl?.focus();
   }
 
-  function handleSelectThread(id: string) {
-    void controller?.selectThread(id);
-    if (paneWidth < 760) threadsPreference = false;
+  async function togglePanel(history: boolean, open: boolean) {
+    if (history) {
+      if (compact) historyPage = open;
+      else threadsPreference = open;
+      if (open) showInspector = false;
+    } else {
+      showInspector = open;
+      historyPage = false;
+    }
+    await tick();
+    const selector = history
+      ? open ? "#assistant-thread-search" : ".show-chats"
+      : open ? ".drawer-head button" : ".tools-toggle";
+    root?.querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  async function openChat(id?: string) {
+    if (id && view.activeThreadId !== id) await controller?.selectThread(id);
+    if (!id) controller?.newChat();
+    follow = true;
+    historyPage = false;
+    await tick();
+    if (!id || compact) textareaEl?.focus();
   }
 </script>
 
 <section
   class="assistant-shell"
   bind:clientWidth={paneWidth}
-  aria-labelledby="assistant-title"
+  bind:this={root}
+  aria-label="Alfa Assistant"
   aria-busy={view.streaming || view.modelsLoading}
   data-assistant-streaming={view.streaming ? "true" : "false"}
 >
-  <header class="feature-header assistant-header">
-    <div class="title-group">
-      <h2 id="assistant-title" class="app-title">Alfa Assistant</h2>
-      {#if view.activeThreadTitle}
-        <span class="active-thread-label">{view.activeThreadTitle}</span>
-      {/if}
-    </div>
-    <div class="assistant-controls">
-      <button type="button" class="toolbar-btn" aria-pressed={showThreads} onclick={() => { threadsPreference = !showThreads; }}>
-        Threads ({view.threads.length})
-      </button>
-      <button type="button" class="toolbar-btn" aria-pressed={showInspector} onclick={() => { showInspector = !showInspector; }}>
-        Profiles & Tools
-      </button>
-      <button type="button" class="toolbar-btn" onclick={() => controller?.newChat()}>New chat</button>
-    </div>
-  </header>
-
-  {#if view.error}
-    <div class="feedback error assistant-banner" role="alert">
-      <p>{view.error}</p>
-      <button
-        type="button"
-        disabled={view.streaming || view.modelsLoading}
-        onclick={() => void (hasUserMessages ? controller?.retryLast() : controller?.loadModels())}
-      >
-        Retry
-      </button>
-    </div>
-  {/if}
-
-  <div class="cockpit-grid" class:has-threads={showThreads} class:has-inspector={showInspector}>
+  <div class="cockpit-grid" class:compact class:has-threads={showThreads} class:has-inspector={showInspector}>
     {#if showThreads}
       <ThreadsSidebar
         threads={view.threads}
         activeThreadId={view.activeThreadId}
         status={view.threadsStatus}
         note={view.threadsNote}
-        onSelect={handleSelectThread}
-        onNew={() => controller?.newChat()}
+        onSelect={openChat}
+        onNew={() => openChat()}
         onRename={(id, title) => void controller?.renameThread(id, title)}
-        onDelete={(id) => void controller?.deleteThread(id)}
-        onClose={() => { threadsPreference = false; }}
+        onDelete={(id) => { delete drafts[chatKey(id)]; void controller?.deleteThread(id); }}
+        onClose={() => togglePanel(true, false)}
       />
     {/if}
 
     <div class="chat-pane">
-      <div bind:this={logEl} class="chat-log" role="log" aria-live="polite" aria-label="Alfa Assistant conversation">
-        {#if view.messages.length === 0}
-          <AssistantEmptyState prompts={promptStarters} disabled={view.streaming} onPick={pickStarter} />
-        {:else}
+      {#if !showThreads || view.activeThreadTitle}
+        <div class="chat-controls">
+          {#if !showThreads}
+            <button type="button" class="show-chats" onclick={() => togglePanel(true, true)}>
+              <svg width="19" height="19" aria-hidden="true"><use href="#g-list" /></svg> Chats
+            </button>
+          {/if}
+          <span title={view.activeThreadTitle ?? ""}>{view.activeThreadTitle ?? ""}</span>
+          {#if !showThreads}
+            <button type="button" aria-label="New chat" title="New chat" onclick={() => openChat()}>
+              <svg width="20" height="20" aria-hidden="true"><use href="#g-compose" /></svg>
+            </button>
+          {/if}
+        </div>
+      {/if}
+      {#if view.error && view.error !== view.messages.at(-1)?.error}
+        <div class="feedback error assistant-banner" role="alert">
+          <p>{view.error}</p>
+          <button type="button" disabled={view.streaming || view.modelsLoading} onclick={() => controller?.loadModels()}>Reload models</button>
+        </div>
+      {/if}
+      {#if !view.messages.length}
+        <h2 class="welcome">What can I help with?</h2>
+        <AssistantEmptyState prompts={promptStarters} onPick={pickStarter} />
+      {:else}
+        <div bind:this={logEl} class="chat-log" role="log" aria-live="polite" aria-label="Alfa Assistant conversation"
+          onscroll={({ currentTarget: el }) => { follow = el.scrollHeight - el.scrollTop - el.clientHeight < 50; }}>
           {#each view.messages as msg, idx (msg.id)}
             <ChatMessageItem
               {msg}
               streaming={view.streaming}
-              isLastAssistant={idx === lastAssistantIdx}
+              isLastAssistant={idx === view.messages.length - 1}
               onRetry={() => void controller?.retryLast()}
             />
           {/each}
+        </div>
+        {#if !follow}
+          <button type="button" class="latest" onclick={() => { follow = true; }}>Jump to latest</button>
         {/if}
-      </div>
-
-      <ChatComposer
-        bind:draft
+      {/if}
+      <ChatComposer bind:textareaEl
+        onTools={() => togglePanel(false, !showInspector)}
+        toolsOpen={showInspector}
+        profileModel={activeProfile ? activeProfile.model.model : undefined}
+        bind:draft={drafts[draftKey]}
         models={view.models}
         modelsLoading={view.modelsLoading}
         selectedModel={view.selectedModel}
@@ -175,7 +192,7 @@
         onSelectPlaybook={(id) => controller?.selectPlaybook(id)}
         onPickStarter={pickStarter}
         onRefresh={() => void controller?.refreshInspector()}
-        onClose={() => { showInspector = false; }}
+        onClose={() => togglePanel(false, false)}
       />
     {/if}
   </div>

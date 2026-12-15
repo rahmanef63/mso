@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import type { AgentVaultNote } from "./agent-vault-api.ts";
   import { buildTree, flattenTree, type FlatRow } from "./vault-tree.ts";
 
@@ -78,7 +79,7 @@
   </div>
 
   {#if rows.length === 0}
-    <p class="vault-tree-empty">No notes match this filter.</p>
+    <NoMatches message={`No notes match this filter.`} reset={() => { onfilter(""); onkind("all"); }} />
   {:else}
     <ul class="vault-tree-list" role="tree" aria-label="Snapshot files">
       {#each rows as row (row.path)}
@@ -121,7 +122,6 @@
   .vault-tree-filters { display: grid; gap: 0.3rem; }
   .vault-tree-filters input, .vault-tree-filters select { width: 100%; min-width: 0; font-size: 0.8125rem; min-height: 2rem; padding: 0.2rem 0.4rem; }
   .vault-tree-count { margin: 0; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .vault-tree-empty { margin: 0; padding: 0.75rem; font-size: 0.8125rem; color: var(--muted); }
   .vault-tree-list { list-style: none; margin: 0; padding: 0 0 0.4rem; overflow-y: auto; min-height: 0; flex: 1; }
   .vault-dir, .vault-note { width: 100%; display: flex; align-items: center; gap: 0.35rem; text-align: left; border: 0; border-radius: 0; background: none; font-size: 0.8125rem; min-height: 2rem; padding-block: 0.2rem; padding-right: 0.4rem; }
   .vault-dir:hover, .vault-note:hover { background: color-mix(in srgb, var(--muted) 12%, transparent); }

@@ -7,6 +7,7 @@
     providerTone,
     type IntegrationCategoryId,
     type IntegrationProviderCard,
+    type ProviderStatus,
   } from "./integrations-catalog.ts";
   import ProviderLogo from "./ProviderLogo.svelte";
   import {
@@ -30,6 +31,7 @@
     userCount,
     activeUserLabel,
     category,
+    status = $bindable(),
     searchDraft,
     appliedQuery,
     viewKind,
@@ -55,6 +57,7 @@
     userCount: number;
     activeUserLabel: string;
     category: IntegrationCategoryId;
+    status: ProviderStatus;
     searchDraft: string;
     appliedQuery: string;
     viewKind: "loading" | "ready" | "error";
@@ -77,13 +80,14 @@
   let catalogIsEmpty = $derived(allCards.length === 0 && totalProviders === 0);
 
   let moreOpen = $state(false);
+  let moreButton = $state<HTMLButtonElement>();
   let moreWrap = $state<HTMLDivElement | null>(null);
   let mobileListExpanded = $state(false);
 
   let visibleCards = $derived(
     mode === "connected" ? filteredCards.filter((card) => card.connected > 0) : filteredCards,
   );
-  let useGrouped = $derived(mode === "apps" && category === "all" && !appliedQuery && !mobileListExpanded && visibleCards.length > 6);
+  let useGrouped = $derived(mode === "apps" && status === "all" && category === "all" && !appliedQuery && !mobileListExpanded && visibleCards.length > 6);
   let categories = $derived([...PRIMARY_CATEGORY_IDS, ...OVERFLOW_CATEGORY_IDS].filter(
     id => id === "all" || id === category || allCards.some(card => card.category === id),
   ));
@@ -102,6 +106,7 @@
   });
 
   function pickCategory(id: IntegrationCategoryId) {
+    if (moreOpen) moreButton?.focus();
     moreOpen = false;
     if (id === "all") mobileListExpanded = false;
     onCategoryChange(id);
@@ -109,6 +114,7 @@
 
   function clearMobileFilters() {
     mobileListExpanded = false;
+    status = "all";
     onCategoryChange("all");
     onClearSearch();
     if (mode === "connected") onOpenApps();
@@ -147,7 +153,10 @@
       moreOpen = false;
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") moreOpen = false;
+      if (event.key === "Escape") {
+        moreOpen = false;
+        moreButton?.focus();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -167,6 +176,9 @@
         <span class="int-card-desc">
           <span class="int-card-cat" aria-hidden="true">{shortCategoryLabel(card.category)}{" \u00b7 "}</span>{card.description}
         </span>
+        {#if card.connectionLabels?.length}
+          <span class="int-saved-label">{card.connectionLabels.slice(0, 2).join(" · ")}{card.connected > 2 ? ` +${card.connected - 2}` : ""}</span>
+        {/if}
         {#if card.missing.length > 0}
           <span class="int-card-warn">Missing: {card.missing.join(", ")}</span>
         {/if}
@@ -174,7 +186,7 @@
       <span class="int-card-pill" data-tone={providerTone(card)}>
         {#if card.connected > 0}
           <span class="int-card-pill-desktop-mark" aria-hidden="true">{card.healthy ? "✓" : "!"}</span>
-          <span class="int-card-pill-text">{card.connected} connected</span>
+          <span class="int-card-pill-text">{card.connected} {card.healthy ? "connected" : "saved"}</span>
           {#if !card.healthy}<span class="int-review">Review</span>{/if}
           <span class="int-card-pill-icon" aria-hidden="true">
             <svg viewBox="0 0 16 16" fill="none" width="12" height="12" focusable="false">
@@ -258,7 +270,7 @@
         type="search"
         value={searchDraft}
         oninput={(event) => onSearchDraftChange(event.currentTarget.value)}
-        placeholder="Search providers"
+        placeholder="Search apps"
         autocomplete="off"
       />
       <button type="submit" class="int-search-submit">Search</button>
@@ -286,6 +298,12 @@
 
   {#if mode === "apps"}
     <div class="int-tabs" role="group" aria-label="Provider categories">
+      <select class="int-status-select" aria-label="Connection status" bind:value={status}>
+        <option value="all">All statuses</option>
+        <option value="ready">Connected</option>
+        <option value="review">Needs review</option>
+        <option value="available">Not connected</option>
+      </select>
       {#each categories.slice(0, 4) as tabId (tabId)}
         <button type="button" aria-pressed={category === tabId} onclick={() => pickCategory(tabId)}>
           {categoryLabel(tabId)}
@@ -304,7 +322,7 @@
       {/each}
       {#if categories.length > 4}
       <div class="int-more-wrap" bind:this={moreWrap}>
-        <button type="button" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}>
+        <button type="button" bind:this={moreButton} aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}>
           More &#8964;
         </button>
         {#if moreOpen}
@@ -353,6 +371,10 @@
       </div>
     {:else if catalogKind === "loading"}
       <p class="int-hint">Loading the provider catalog...</p>
+    {:else if catalogKind === "error"}
+      <div class="int-empty-state">
+        <button type="button" class="int-btn-primary" onclick={onRefresh}>Retry catalog</button>
+      </div>
     {:else if catalogIsEmpty}
       <p class="int-hint">No providers are available in this build.</p>
     {:else if mode === "connected" && connectedCards.length === 0}
@@ -367,6 +389,7 @@
           type="button"
           class="int-btn-primary"
           onclick={() => {
+            status = "all";
             onClearSearch();
             onCategoryChange("all");
           }}

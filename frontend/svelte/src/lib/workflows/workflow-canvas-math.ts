@@ -22,6 +22,15 @@ export function clampZoom(zoom: number): number {
   return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) * 100) / 100;
 }
 
+export function zoomAtCenter(panX: number, panY: number, zoom: number, delta: number, width: number, height: number) {
+  const next = clampZoom(zoom + delta);
+  return {
+    panX: width / 2 - (width / 2 - panX) * next / zoom,
+    panY: height / 2 - (height / 2 - panY) * next / zoom,
+    zoom: next,
+  };
+}
+
 export function computeFitViewport(
   nodes: readonly WorkflowNode[],
   viewW: number,

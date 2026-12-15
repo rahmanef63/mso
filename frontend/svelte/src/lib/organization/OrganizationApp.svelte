@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import "./OrganizationApp.css";
   import { onMount } from "svelte";
   import {
@@ -180,7 +181,7 @@
       <div class="org-workspace">
         <div class="org-main">
           {#if filterQuery.trim() && stateTag === "no-filter-matches"}
-            <p>No units or seats match "{filterQuery.trim()}".</p>
+            <NoMatches message={`No units or seats match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
           {:else if mode === "chart"}
             <OrgChartCanvas
               chart={{ ...view.chart, units: filteredUnits, seats: filteredSeats }}

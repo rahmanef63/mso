@@ -1,4 +1,4 @@
-import type { SettingsSectionId } from "./settings-sections.ts";
+import { filterSections, type SettingsSectionId } from "./settings-sections.ts";
 
 export type WinPageId =
   | "home"
@@ -143,6 +143,7 @@ export function filterWinRows(query: string): WinRow[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const hits: WinRow[] = [];
+  const matchingSections = new Set(filterSections(query).map(section => section.id));
   for (const page of WIN_PAGES) {
     if (page.label.toLowerCase().includes(q)) {
       hits.push({
@@ -155,8 +156,16 @@ export function filterWinRows(query: string): WinRow[] {
       });
     }
     for (const row of page.rows) {
-      if (`${row.title} ${row.subtitle}`.toLowerCase().includes(q)) hits.push(row);
+      if ((row.section && matchingSections.has(row.section)) || `${row.title} ${row.subtitle}`.toLowerCase().includes(q)) {
+        hits.push(row.section ? { ...row, page: page.id } : row);
+      }
     }
   }
-  return hits;
+  const seen = new Set<string>();
+  return hits.sort((a, b) => Number(!!b.section) - Number(!!a.section)).filter(row => {
+    const target = row.section ? `section:${row.section}` : `page:${row.page}`;
+    if (seen.has(target)) return false;
+    seen.add(target);
+    return true;
+  });
 }

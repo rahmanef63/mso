@@ -32,6 +32,12 @@
   min-height: var(--ui-control-height);
 }
 .image-editor-root .rail-btn { border-radius: var(--ui-control-radius); }
+@container feature (width < 47rem) {
+  .image-editor-root .stage-slot { grid-row: 2; }
+  .image-editor-root:has(> .feedback) .stage-slot { grid-row: 3; }
+  .image-editor-root .stage-viewport { height: clamp(14rem, 37dvh, 24rem); }
+  .image-editor-root .action-cluster :is(button, select) { flex-grow: 1; }
+}
 [data-chrome="android"] .image-editor-root .rail-btn { border-radius: 1.5rem; }
 @container feature (min-width: 47rem) {
   .image-editor-root { grid-template-columns: minmax(11rem, 21%) minmax(0, 1fr); }

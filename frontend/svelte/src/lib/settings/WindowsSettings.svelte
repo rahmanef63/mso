@@ -71,6 +71,7 @@
   });
 
   function showPage(id: WinPageId) {
+    query = "";
     pageId = id;
     openRow = null;
     navOpen = false;
@@ -80,11 +81,11 @@
   function activate(row: WinRow) {
     if (row.page && !row.section) {
       showPage(row.page);
-      query = "";
       return;
     }
     if (!row.section) return;
     if (row.page) pageId = row.page;
+    query = "";
     openRow = row;
     navOpen = false;
     onSelectSection?.(row.section);
@@ -143,7 +144,7 @@
           class="win-nav-btn"
           class:is-active={pageId === item.id && !query}
           aria-current={pageId === item.id && !query ? "page" : undefined}
-          onclick={() => { query = ""; showPage(item.id); }}
+          onclick={() => showPage(item.id)}
         >
           {@render glyph(item.icon, item.tint)}
           <span>{item.label}</span>
@@ -160,7 +161,11 @@
       <div class="win-search-field">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
         <label class="sr-only" for="win-settings-search">Search settings</label>
-        <input id="win-settings-search" type="search" bind:value={query} placeholder={'Try "wallpaper"'} />
+        <input id="win-settings-search" type="search" bind:value={query}
+          onkeydown={(event) => {
+            if (event.key === "Enter" && !event.isComposing && hits.length) activate(hits[0]);
+          }}
+          placeholder={'Try "wallpaper"'} />
       </div>
     </div>
 

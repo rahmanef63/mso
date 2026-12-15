@@ -162,6 +162,8 @@ function buildStaticGetMap(): Record<string, unknown> {
     "/api/v1/sys/audit": { entries: [{ ts: TS, action: "auth.session", actor: "demo-visitor", ip: "127.0.0.1", target: "cockpit", ok: true, detail: "Offline demo session" }] },
     "/api/v1/sys/update": { supported: true, reason: null, current: "demo", currentSubject: "MSO offline demo", latest: "demo", buildSha: "demo", pendingBuild: false, ahead: 0, behind: 0, commits: [], dirty: false, running: false, remoteChecked: true, log: "", channel: "stable" },
     "/api/v1/workflows": { graphs: [wf] },
+    "/api/v1/managed-apps/discover": { checkedAt: TS, dockerAvailable: false, apps: [] },
+    "/api/v1/managed-apps/tunnels": { sshAvailable: false, tunnels: [] },
     "/api/v1/managed-apps": { apps: [{ id: "n8n", name: "n8n", description: "Workflow runtime", installed: true, installationType: "docker", state: "running", healthy: true, version: "1.82.0", dashboardAvailable: false, publicDashboardUrl: null, supportedActions: ["restart"], diagnostic: "Offline demo mode." }] },
     "/api/v1/integrations": { version: 2, user: "demo", resolution: "default", users: [{ id: "demo", label: "Demo Profile", isDefault: true, connectionCount: 2 }], connections: [conn("gh-demo", "GitHub Demo", "github", "oauth"), conn("cx-demo", "Convex Demo", "convex", "token")] },
     "/api/v1/channels": { version: 1, revision: 1, providers: [{ id: "telegram", title: "Telegram", inbound: "webhook", sendText: true, inboundEvents: true }], channels: [chan] },

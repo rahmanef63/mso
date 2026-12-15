@@ -1,4 +1,6 @@
 <script lang="ts">
+  import FilesTypeFilter from "./FilesTypeFilter.svelte";
+  import type { FileTypeFilter } from "./files-entry-meta.ts";
   import type { FilesPresentation } from "../shell/shell-design.ts";
   import { viewModeLabel } from "./files-select-actions.ts";
 
@@ -12,7 +14,7 @@
     previewOpen = false, splitOpen = false, opsOpen = false, storageOpen = false,
     bookmarked = false, shelfCount = 0,
     canUndo = false, canRedo = false,
-    filterText = $bindable(""), sidebarOpen = $bindable(false), creatingFolder,
+    fileType = $bindable<FileTypeFilter>("all"), filterText = $bindable(""), sidebarOpen = $bindable(false), creatingFolder,
     sortField = "name", sortDir = "asc", showHidden = true,
     onSortField, onToggleSortDir, onToggleHidden,
     onGoParent, onGoBack, onGoForward, onNavigate, onViewMode, onTogglePreview,
@@ -25,7 +27,7 @@
     canGoForward?: boolean; loading: boolean; busy: boolean; viewMode: FilesViewMode;
     previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; storageOpen?: boolean;
     bookmarked?: boolean; shelfCount?: number;
-    canUndo?: boolean; canRedo?: boolean; filterText: string; sidebarOpen: boolean;
+    canUndo?: boolean; canRedo?: boolean; fileType?: FileTypeFilter; filterText: string; sidebarOpen: boolean;
     sortField?: "name" | "size" | "mtime" | "kind"; sortDir?: "asc" | "desc"; showHidden?: boolean;
     onSortField?: (field: "name" | "size" | "mtime" | "kind") => void;
     onToggleSortDir?: () => void; onToggleHidden?: () => void;
@@ -298,11 +300,14 @@
       </div>
       <button type="button" class="ios-pill-btn" aria-expanded={actionsOpen} aria-pressed={actionsOpen} onclick={() => { actionsOpen = !actionsOpen; }}>Actions</button>
     </div>
+    <div class="folder-search">
     <label class="ios-search-pill">
       <span class="sr-only">Filter {folderTitle}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
       <input bind:this={filterEl} type="search" bind:value={filterText} placeholder={`Search ${folderTitle}`} />
     </label>
+    <FilesTypeFilter bind:fileType />
+    </div>
   </div>
   {#if actionsOpen}
     <div class="ios-actions-sheet" role="group" aria-label="Files actions">
@@ -354,8 +359,11 @@
       {/each}
     </div>
     <div class="m3-files-actions">
+      <div class="folder-search">
       <label class="sr-only" for={`${uid}-m3-filter`}>Filter files</label>
       <input id={`${uid}-m3-filter`} bind:this={filterEl} class="m3-files-search" type="search" bind:value={filterText} placeholder="Filter this folder" />
+      <FilesTypeFilter bind:fileType />
+      </div>
       <button type="button" class="m3-tonal-btn" onclick={() => onViewMode(viewMode === "grid" ? "list" : "grid")}>{viewMode === "grid" ? "List" : "Grid"}</button>
       {#if onToggleSplit}<button type="button" class="m3-tonal-btn" onclick={onToggleSplit}>Split</button>{/if}
       {#if onTriggerUpload}<button type="button" class="m3-tonal-btn" disabled={loading || busy} onclick={onTriggerUpload}>Upload</button>{/if}

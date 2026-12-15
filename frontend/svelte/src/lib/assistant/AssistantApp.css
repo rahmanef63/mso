@@ -1,19 +1,96 @@
-.assistant-shell {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--feature-gap);
+.assistant-shell,
+.assistant-shell .cockpit-grid {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow-wrap: anywhere;
 }
-.assistant-header .title-group { min-width: 0; }
-.active-thread-label { color: var(--muted); }
-.assistant-controls {
+.assistant-shell .cockpit-grid {
   display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-  margin-inline-start: auto;
-  max-width: 100%;
+  gap: var(--feature-gap);
 }
+.assistant-shell :is(button, input, select) { min-height: var(--ui-control-height); }
+.assistant-shell :is(.threads-pane, .drawer-pane) {
+  flex: 0 0 var(--feature-sidebar-width);
+  max-height: none;
+  overflow: auto;
+  border: none;
+  border-radius: var(--feature-panel-radius);
+  background: var(--feature-panel);
+  padding: var(--feature-gap);
+}
+.assistant-shell .drawer-pane {
+  display: flex;
+  flex-direction: column;
+  flex-basis: max(17rem, 30%);
+}
+.assistant-shell .drawer-body { flex: none; overflow: visible; }
+.assistant-shell .drawer-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.assistant-shell .compact :is(.threads-pane, .drawer-pane) { flex-basis: 100%; }
+.assistant-shell .compact:is(.has-threads, .has-inspector) .chat-pane { display: none; }
+.assistant-shell .chat-pane {
+  container: conversation / size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--feature-gap);
+  align-items: center;
+  overflow-y: auto;
+  padding-inline: min(1.5vw, 1rem);
+}
+.assistant-shell .compact .chat-pane { padding-inline: 0; }
+.assistant-shell .chat-pane > * { width: min(100%, 42rem); }
+.assistant-shell .chat-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--ui-control-height);
+}
+.assistant-shell .chat-controls span {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 600;
+}
+.assistant-shell .chat-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: transparent;
+  flex: none;
+  padding-inline: 0.5rem;
+  min-width: var(--ui-control-height);
+}
+.assistant-shell .chat-controls button:hover { background: var(--fill); }
+.assistant-shell .welcome {
+  text-align: center;
+  font-size: clamp(1.375rem, 5cqi, 1.75rem);
+  font-weight: 550;
+  line-height: 1.25;
+  margin-block: auto;
+  letter-spacing: -0.035em;
+}
+.assistant-shell .starter-grid { min-height: min(4rem, 20cqh); }
+.assistant-shell .composer-shell { flex-shrink: 0; }
+.assistant-shell .chat-log {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  overflow-y: auto;
+  gap: 1.25rem;
+  min-height: 3rem;
+  padding: 0.375rem;
+}
+.assistant-shell .chat-log > * { flex: none; }
+.assistant-shell .chat-pane > .latest { width: auto; border-radius: 2rem; }
 .assistant-banner {
   display: flex;
   align-items: center;
@@ -21,77 +98,11 @@
   flex-wrap: wrap;
 }
 .assistant-banner p { margin: 0; color: inherit; min-width: 0; flex: 1 1 12rem; }
-.assistant-shell :is(.threads-pane, .drawer-pane, .composer-shell) {
-  border-radius: var(--feature-panel-radius);
-  background: var(--feature-panel);
-  padding: var(--feature-gap);
+@container conversation (min-width: 30rem) and (min-height: 20rem) {
+  .assistant-shell .welcome { margin-bottom: 0.65rem; }
+  .assistant-shell .starter-grid { order: 1; margin-bottom: auto; }
 }
-.assistant-shell :is(button, input, select) { min-height: var(--ui-control-height); }
-.assistant-shell .composer-input { border-radius: var(--ui-control-radius); }
-.assistant-shell .cockpit-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--feature-gap);
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.assistant-shell .chat-pane {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: var(--feature-gap);
-}
-.assistant-shell .chat-log {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--feature-gap);
-  flex: 1 1 auto;
-  min-height: 10rem;
-  padding: 0.25rem;
-}
-.assistant-shell .empty-hero { max-width: 48rem; margin-inline: auto; }
-.assistant-shell .starter-card { border-radius: var(--ui-control-radius); }
-[data-chrome="ios"] .assistant-shell .starter-grid {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  background: var(--feature-panel);
-  border-radius: var(--feature-panel-radius);
-  padding-inline: var(--feature-gap);
-}
-[data-chrome="ios"] .assistant-shell .starter-card {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding-inline: 0;
-}
-[data-chrome="ios"] .assistant-shell .starter-card + .starter-card { border-top: var(--feature-rule); }
-[data-chrome="android"] .assistant-shell .starter-card { background: var(--feature-panel); }
-@container feature (width < 43rem) {
-  .assistant-controls { width: 100%; }
-  .assistant-controls button { flex: 1 1 auto; }
-  .assistant-shell .cockpit-grid { grid-template-rows: auto; align-content: start; }
-  .assistant-shell :is(.threads-pane, .drawer-pane) { max-height: none; }
-  .assistant-shell .drawer-pane { grid-row: 1; }
-  .assistant-shell .has-threads .drawer-pane { grid-row: 2; }
-}
-@container feature (min-width: 43rem) {
-  .assistant-shell { height: 100%; }
-  .assistant-shell .cockpit-grid { flex-basis: 0; min-height: 20rem; grid-template-rows: minmax(0, 1fr); }
-  .cockpit-grid.has-threads { grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr); }
-  .cockpit-grid.has-inspector { grid-template-columns: minmax(0, 1fr) minmax(17rem, 32%); }
-  .assistant-shell :is(.drawer-pane, .threads-pane) { min-height: 0; max-height: none; overflow: auto; }
-  .assistant-shell .chat-log { overflow-y: auto; flex-basis: 0; }
-}
-@container feature (min-width: 63rem) {
-  .cockpit-grid.has-threads.has-inspector {
-    grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr) minmax(17rem, 25%);
-  }
-}
-@container feature (43rem <= width < 63rem) {
-  .cockpit-grid.has-threads.has-inspector {
-    grid-template-columns: minmax(16rem, 35%) minmax(0, 1fr);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-  .cockpit-grid.has-threads.has-inspector .chat-pane { grid-area: 1 / 2 / 3; }
+@container conversation (max-height: 17rem) {
+  .assistant-shell .welcome { display: none; }
+  .assistant-shell .starter-grid { flex: 1 1 auto; }
 }

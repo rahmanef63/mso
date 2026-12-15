@@ -89,6 +89,21 @@ fn linux_page_size_bytes() -> u64 {
     DEFAULT_PAGE_SIZE
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn by_rss(a: &NativeProcess, b: &NativeProcess) -> std::cmp::Ordering {
+    b.mem.cmp(&a.mem).then_with(|| a.pid.cmp(&b.pid))
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn push_candidate(procs: &mut Vec<NativeProcess>, item: NativeProcess, cap: usize) {
+    procs.push(item);
+    // Partition in batches to keep at most twice the requested count while scanning /proc.
+    if procs.len() == 2 * cap {
+        procs.select_nth_unstable_by(cap, by_rss);
+        procs.truncate(cap);
+    }
+}
+
 /// Reads running Linux processes from `/proc/<pid>/{stat,statm}`, sorted by
 /// RSS `mem` descending then `pid` ascending, capped at `limit.min(200)`.
 #[cfg(target_os = "linux")]
@@ -100,7 +115,7 @@ pub fn read_linux_processes(limit: usize) -> Result<Vec<NativeProcess>, String> 
     }
 
     let page_size = linux_page_size_bytes();
-    let mut procs = Vec::new();
+    let mut procs = Vec::with_capacity(2 * cap);
 
     for entry in read_dir.flatten() {
         let file_name = entry.file_name();
@@ -129,16 +144,16 @@ pub fn read_linux_processes(limit: usize) -> Result<Vec<NativeProcess>, String> 
             continue;
         };
 
-        procs.push(NativeProcess {
+        push_candidate(&mut procs, NativeProcess {
             pid,
             name,
             status,
             cpu: 0.0,
             mem,
-        });
+        }, cap);
     }
 
-    procs.sort_by(|a, b| b.mem.cmp(&a.mem).then_with(|| a.pid.cmp(&b.pid)));
+    procs.sort_unstable_by(by_rss);
     procs.truncate(cap);
     Ok(procs)
 }
@@ -194,6 +209,30 @@ pub fn processes_to_json(list: &[NativeProcess]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_process_scan_matches_full_sort_with_ties() {
+        let mut all: Vec<_> = (1..=10_000).rev().map(|pid| NativeProcess {
+            pid,
+            name: String::new(),
+            status: String::new(),
+            cpu: 0.0,
+            mem: u64::from(pid % 47),
+        }).collect();
+        for cap in [1, 13, MAX_PROCESS_LIMIT] {
+            let mut candidates = Vec::with_capacity(2 * cap);
+            for proc in &all {
+                push_candidate(&mut candidates, proc.clone(), cap);
+                assert!(candidates.len() < 2 * cap);
+            }
+            candidates.sort_unstable_by(by_rss);
+            candidates.truncate(cap);
+            let mut expected = all.clone();
+            expected.sort_by_key(|item| (std::cmp::Reverse(item.mem), item.pid));
+            assert_eq!(candidates, expected[..cap]);
+            all.reverse();
+        }
+    }
 
     #[test]
     fn parses_proc_stat_with_spaces_parentheses_and_rejects_malformed_lines() {

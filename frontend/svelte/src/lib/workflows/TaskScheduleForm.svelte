@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildScheduledWorkflow, type ScheduleTiming } from "./task-schedule.ts";
+  import { buildScheduledWorkflow, scheduleConfigFor, scheduleLabel, type ScheduleTiming } from "./task-schedule.ts";
   import ScheduleTimingFields from "./ScheduleTimingFields.svelte";
   import type { WorkflowGraphDetail, WorkflowGraphDraft } from "./workflow-types.ts";
 
@@ -16,13 +16,19 @@
   let action = $state<"workflow" | "agents">("workflow"), workflowId = $state("");
   let firstId = $state(""), firstObjective = $state(""), nextId = $state(""), nextObjective = $state("");
   let shareResult = $state(false), saveReport = $state(false), error = $state("");
+  const timing = $derived<ScheduleTiming>(kind === "once" ? { kind, dateTime } :
+    kind === "daily" ? { kind, time, timezone } : { kind, minutes });
+  const cadence = $derived.by(() => {
+    try { return scheduleLabel(scheduleConfigFor(timing, Date.now())); }
+    catch { return ""; }
+  });
+  const target = $derived(action === "workflow" ? graphs.find(g => g.id === workflowId)?.name :
+    [firstId, nextId].filter(Boolean).map(id => agents.find(a => a.id === id)?.title).join(" then "));
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     error = "";
     try {
-      const timing: ScheduleTiming = kind === "once" ? { kind, dateTime } :
-        kind === "daily" ? { kind, time, timezone } : { kind, minutes };
       const draft = buildScheduledWorkflow(name, timing, action === "workflow" ? { kind: "workflow", workflowId } : {
         kind: "agents", first: { seatId: firstId, objective: firstObjective },
         next: nextId ? { seatId: nextId, objective: nextObjective } : undefined, shareResult, saveReport,
@@ -33,12 +39,12 @@
 </script>
 
 <form onsubmit={submit} class="schedule-form">
-  <label>Schedule name <input bind:value={name} required maxlength={160} /></label>
+  <label>Schedule name <input bind:value={name} disabled={busy} required maxlength={160} /></label>
   <fieldset>
     <legend>When</legend>
     <ScheduleTimingFields bind:kind bind:dateTime bind:time bind:minutes bind:timezone {deviceTimezone} disabled={busy} />
   </fieldset>
-  <fieldset>
+  <fieldset disabled={busy}>
     <legend>Then</legend>
     <label>Action
       <select bind:value={action}>
@@ -77,6 +83,13 @@
     {/if}
   </fieldset>
   {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+  {#if target && cadence}
+    <p class="review" role="status">
+      <strong>{target}</strong>
+      {cadence}{kind === "once" ? ` (${deviceTimezone})` : ""}
+      {#if action === "agents" && saveReport}<span>Save the final result in Explorer</span>{/if}
+    </p>
+  {/if}
   <button type="submit" class="primary" disabled={busy}>Save and activate</button>
 </form>
 
@@ -95,5 +108,8 @@
   input, select, textarea { width: 100%; min-width: 0; }
   .check input { width: auto; flex: none; }
   button { justify-self: start; }
+  .review { display: grid; padding: var(--feature-gap); gap: 0.25rem; background: var(--feature-panel); border-radius: var(--feature-panel-radius); }
+  .review strong { color: var(--text); }
+  @container schedules (max-width: 26rem) { button { justify-self: stretch; } }
   p { color: var(--muted); margin: 0; }
 </style>

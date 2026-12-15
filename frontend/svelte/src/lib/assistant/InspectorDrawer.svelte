@@ -52,11 +52,27 @@
   } = $props();
 
   let tab = $state<DrawerTab>("profiles");
+  let drawer: HTMLElement;
+
+  function handleKeys(event: KeyboardEvent) {
+    if (!drawer?.contains(event.target as Node)) return;
+    if (event.key === "Escape") onClose?.();
+    const tabs = Array.from(drawer.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const index = tabs.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    target.focus();
+    target.click();
+  }
 </script>
 
-<aside class="drawer-pane" aria-label="Agent profiles, playbooks, tools, and sessions">
+<svelte:window onkeydown={handleKeys} />
+<aside bind:this={drawer} class="drawer-pane" aria-label="Agent profiles, playbooks, tools, and sessions">
   <div class="drawer-head">
-    <h3>Cockpit Inspector</h3>
+    <h3>Profiles & Tools</h3>
     <div class="drawer-head-actions">
       <button type="button" class="mini-btn" onclick={onRefresh}>Refresh</button>
       {#if onClose}
@@ -74,16 +90,16 @@
   {/if}
 
   <div class="drawer-tabs" role="tablist" aria-label="Inspector sections">
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "profiles"} onclick={() => { tab = "profiles"; }}>
+    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "profiles"} tabindex={tab === "profiles" ? 0 : -1} onclick={() => { tab = "profiles"; }}>
       Profiles ({profiles.length})
     </button>
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "playbooks"} onclick={() => { tab = "playbooks"; }}>
+    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "playbooks"} tabindex={tab === "playbooks" ? 0 : -1} onclick={() => { tab = "playbooks"; }}>
       Playbooks
     </button>
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "tools"} onclick={() => { tab = "tools"; }}>
+    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "tools"} tabindex={tab === "tools" ? 0 : -1} onclick={() => { tab = "tools"; }}>
       Tools ({tools.length})
     </button>
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "sessions"} onclick={() => { tab = "sessions"; }}>
+    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "sessions"} tabindex={tab === "sessions" ? 0 : -1} onclick={() => { tab = "sessions"; }}>
       Sessions ({sessions.length})
     </button>
   </div>

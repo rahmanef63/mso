@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import { onMount } from "svelte";
   import {
     createPackagesController,
@@ -91,12 +92,12 @@
   {/if}
 
   <div class="filters">
-    <div class="tabs" role="tablist" aria-label="Filter cached packages by status">
+    <div class="tabs" role="group" aria-label="Filter cached packages by status">
       {#each STATUS_FILTERS as item (item.id)}
         <button
-          role="tab"
+          type="button"
           id={`pkg-tab-${item.id}`}
-          aria-selected={status === item.id}
+          aria-pressed={status === item.id}
           class={status === item.id ? "active" : ""}
           onclick={() => { status = item.id; }}
         >
@@ -134,7 +135,7 @@
       {#if view.summary.updates.length === 0}
         <p>No cached package updates reported by the host.</p>
       {:else if visible.length === 0}
-        <p>No cached packages match this view.</p>
+        <NoMatches message={`No cached packages match this view.`} reset={() => { filterQuery = ""; status = "all"; }} />
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex: the table scrolls, so it must take focus -->
         <div class="pkg-scroll" role="region" aria-label="Cached package updates" tabindex="0">

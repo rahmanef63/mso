@@ -22,6 +22,12 @@
 .reel-root .stage-frame.square { max-width: min(100%, 52dvh); }
 .reel-root .scrub-row input { margin-inline: 0; }
 .reel-root .clip-dur { overflow-wrap: anywhere; }
+@container feature (width < 47rem) {
+  .reel-root .stage-frame.portrait { max-width: min(100%, 22dvh); }
+  .reel-root .transport-bar { justify-content: center; }
+  .reel-root .transport-bar .timecode { text-align: center; }
+  .reel-root .transport-bar button, .reel-root .project-bar button { padding-inline: 0.5rem; }
+}
 @media (pointer: coarse) {
   .reel-root .video-lane .clip-block {
     display: grid;
