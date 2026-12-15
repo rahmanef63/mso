@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, setContext } from "svelte";
   import Monitor from "../Monitor.svelte";
   import WindowFrame from "./WindowFrame.svelte";
   import LazyWindowBody from "./LazyWindowBody.svelte";
@@ -21,7 +21,7 @@
   import { assistCandidates, remainderZone } from "./snap-assist";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
   import { CHROME_PROFILES, type ChromeChoice } from "./chrome-profile";
-  import { designProfileFor, type MobileNavSpec } from "./shell-design";
+  import { designProfileFor, initialWindowRect, type MobileNavSpec } from "./shell-design";
   import { clearAllWinState, clearWinState } from "./window-feature-state";
   import { bindVisualViewportHeight } from "./viewport-height.ts";
   import {
@@ -60,6 +60,7 @@
   const BUILD_MODE = typeof __MSO_BUILD_MODE__ === "string" ? __MSO_BUILD_MODE__ : "dev";
   const DEMO_ACTIVE = typeof window !== "undefined" && isDemoMode(window.location, BUILD_MODE);
   if (DEMO_ACTIVE) installDemoFetch();
+  setContext("mso-demo", DEMO_ACTIVE);
   const APP_BY_ID = new Map(DOCK_APPS.map((item) => [item.app, item]));
 
   const winStore = createWindowStore();
@@ -331,22 +332,11 @@
 
   function openApp(app: string, title: string, payload?: unknown, multi = false) {
     closeShellOverlays();
-    const isMac = resolvedChrome === "macos";
-    const viewW = isMac ? effectiveViewportWidth : viewportWidth;
-    const maxW = isMac ? Math.min(1120, Math.max(340, viewW - 140)) : 980;
-    const maxH = isMac ? Math.max(320, viewportHeight - 200) : 680;
-    const w = Math.min(maxW, Math.max(340, viewW - 110));
-    const h = Math.min(maxH, Math.max(320, viewportHeight - 148));
+    const { w, h, x, y } = initialWindowRect(app, desktopBounds);
     const before = winStore.getState().order.length;
     const id = winStore.openWindow(app, title, { w, h }, payload, multi ? { multi: true } : undefined);
     const next = winStore.getState();
-    if (!isMac || next.order.length === before) return;
-    // Window-store new windows cascade from the top-left, so center them and keep a margin.
-    winStore.moveWindow(
-      id,
-      Math.max(88, Math.round((viewW - w) / 2)),
-      Math.max(24, Math.round((viewportHeight - 120 - h) / 2)),
-    );
+    if (next.order.length > before) winStore.moveWindow(id, x, y);
   }
 
   function openAppById(app: string, payload?: unknown) {
@@ -737,7 +727,7 @@
               {layout}
               {chromeChoice}
               {resolvedChrome}
-              {viewportWidth}
+              viewportWidth={effectiveViewportWidth}
               {shellPrefs}
               {wallpaper}
               onFilesPathChange={(winId, p) => winStore.setWindowPayload(winId, p)}

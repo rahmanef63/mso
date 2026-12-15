@@ -61,14 +61,14 @@
       <div class="device-group">
         <h3>Pending requests ({pendingList.length})</h3>
         {#if pendingList.length === 0}
-          <p>No devices waiting for approval.</p>
+          <p class="device-meta">No devices waiting for approval.</p>
         {:else}
           <ul class="device-list">
             {#each pendingList as [id, item] (id)}
               <li class="device-row">
                 <div class="device-info">
                   <strong>{item.label}</strong>
-                  <span><code>{id.slice(0, 12)}</code> · {item.ip} · {item.attempts} attempt(s)</span>
+                  <span class="device-meta"><code>{id.slice(0, 12)}</code> · {item.ip} · {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}</span>
                 </div>
                 <div class="device-controls">
                   <label class="sr-only" for={`pending-role-${id}`}>Role for {item.label}</label>
@@ -107,7 +107,10 @@
               <li class="device-row">
                 <div class="device-info">
                   <strong>{item.label}{#if isSelf}{" (This device)"}{/if}</strong>
-                  <span><code>{id.slice(0, 12)}</code> · approved {formatTime(item.approvedAt)}</span>
+                  <span class="device-meta"><code>{id.slice(0, 12)}</code> · Approved {formatTime(item.approvedAt)}</span>
+                  {#if isSelf}
+                    <span class="device-meta">To change your role, use another owner device or the CLI.</span>
+                  {/if}
                 </div>
                 <div class="device-controls">
                   <label class="sr-only" for={`approved-role-${id}`}>Role for {item.label}</label>
@@ -151,6 +154,7 @@
 </section>
 
 <style>
+  .device-meta { margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
   .device-group {
     display: grid;
     gap: 0.5rem;
@@ -193,7 +197,12 @@
     gap: 0.5rem;
   }
 
-  @media (pointer: coarse), (max-width: 640px) {
+  @container feature (max-width: 34rem) {
+    .device-info { flex-basis: 100%; }
+    .device-controls { width: 100%; min-width: 0; }
+    .device-controls :is(select, button) { flex: 1 1 auto; max-width: 100%; min-height: 44px; }
+  }
+  @media (pointer: coarse) {
     .device-controls button,
     .device-controls select {
       min-height: 44px;

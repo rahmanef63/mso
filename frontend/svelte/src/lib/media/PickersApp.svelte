@@ -46,6 +46,7 @@
 </section>
 
 <style>
+  [role="tabpanel"] { margin-top: var(--feature-gap, 0.75rem); }
   .picker-tabs { display: inline-flex; gap: 0.375rem; flex-wrap: wrap; }
   .notice-slot { min-height: 0; }
   .notice-slot p { margin: 0.75rem 0 0; }

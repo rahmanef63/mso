@@ -261,7 +261,7 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (min-width: 640px) {
+  @container feature (min-width: 640px) {
     .mcp-target { grid-template-columns: auto minmax(0, 1fr) auto; }
     .mcp-target-label { grid-column: 1 / -1; }
   }

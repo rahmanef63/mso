@@ -21,7 +21,7 @@
   let sortBy = $state<ProcessSortKey>("cpu");
   let direction = $state<SortDirection>("desc");
   let autoRefresh = $state(true);
-  let selected = $state<Process | null>(null);
+  let selectedPid = $state<number | null>(null);
   let controller: ReturnType<typeof createProcessesController> | undefined;
   let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
@@ -135,23 +135,25 @@
           </thead>
           <tbody>
             {#each visibleProcesses as proc (proc.pid)}
-              <tr data-selected={selected?.pid === proc.pid}>
+              <tr data-selected={selectedPid === proc.pid}>
                 <td class="proc-name" title={proc.name}>{proc.name}</td>
-                <td class="num" class:cpu-hot={proc.cpu > 50}>{proc.cpu.toFixed(1)}%</td>
-                <td class="num">{proc.mem.toFixed(0)} MiB</td>
-                <td class="num"><code>{proc.pid}</code></td>
-                <td><span class="status-pill">{proc.status || "-"}</span></td>
+                <td class="num usage" class:cpu-hot={proc.cpu > 50}
+                  style:--usage={Math.min(100, Math.max(0, proc.cpu)) + "%"}>{proc.cpu.toFixed(1)}%</td>
+                <td class="num usage" style:--usage={100 * proc.mem / (summary.totalRssMiB || 1) + "%"}
+                  title="Share of total process RSS">{proc.mem.toFixed(0)} MiB</td>
+                <td class="num pid"><code>{proc.pid}</code></td>
+                <td class="state"><span class="status-pill">{proc.status || "-"}</span></td>
                 <td class="num">
                   <button
                     type="button"
                     class="detail-btn"
                     aria-label="Process detail for {proc.name}"
-                    aria-expanded={selected?.pid === proc.pid}
-                    onclick={() => { selected = selected?.pid === proc.pid ? null : proc; }}
-                  >{selected?.pid === proc.pid ? "Hide" : "Show"}</button>
+                    aria-expanded={selectedPid === proc.pid}
+                    onclick={() => { selectedPid = selectedPid === proc.pid ? null : proc.pid; }}
+                  >{selectedPid === proc.pid ? "Hide" : "Show"}</button>
                 </td>
               </tr>
-              {#if selected?.pid === proc.pid}
+              {#if selectedPid === proc.pid}
                 <tr class="detail-row">
                   <td colspan={DETAIL_ROWS}>
                     <div class="drawer" role="region" aria-label="Process detail">

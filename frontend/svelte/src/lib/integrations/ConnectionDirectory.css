@@ -1,0 +1,139 @@
+/* One named workspace selector and its provider navigation share a sidebar.
+   The directory keeps the remaining width for connection health and descriptions. */
+.workspace .int-console {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.int-workspace-name { display: none; }
+.int-console .int-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.int-console .int-dir { gap: 0.7rem; }
+.int-console .int-dir-head { align-items: center; }
+.int-console .int-dir-title-group { flex: 1 1 12rem; }
+.int-console .int-scope-note { overflow-wrap: anywhere; }
+.int-console .int-card + .int-card { border-top: 1px solid var(--sep); }
+.int-console .int-card { border-radius: 0; }
+.int-console .int-card-hit:focus-visible { outline-offset: -3px; }
+.int-console .int-card-pill[data-tone="warn"] .int-card-pill-icon { display: none; }
+.int-console .int-card-desc { white-space: normal; overflow-wrap: anywhere; }
+.int-console .int-review { font-weight: 600; }
+.int-console .int-more-menu { left: auto; right: 0; }
+.int-console .int-searchbar input::placeholder { color: var(--muted); }
+
+@container integrations (min-width: 821px) {
+  .int-console .int-shell {
+    grid-template-columns: clamp(210px, 23%, 264px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .int-console .int-main { grid-area: 1 / 2 / 3; padding: 1rem 1.25rem 2rem; }
+  .int-console .int-rail {
+    grid-area: 1 / 1;
+    align-items: stretch;
+    background: var(--sidebar, var(--surface));
+    border-bottom: 1px solid var(--sep);
+    padding: 0.5rem 0.65rem;
+  }
+  .int-console .int-rail-sticky { flex-direction: row; }
+  .int-console .int-rail-list {
+    min-width: 0;
+    max-height: 9rem;
+    overflow-y: auto;
+    padding: 3px;
+  }
+  .int-console .int-rail-add { flex: none; }
+  .int-console .int-rail-btn {
+    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.55rem;
+    height: auto;
+    text-align: left;
+  }
+  .int-console .int-rail-btn[aria-pressed=true]::before { display: none; }
+  .int-console .int-rail-count { left: 1.35rem; right: auto; }
+  .int-console .int-rail-default { left: 1.92rem; }
+  .int-console .int-workspace-name {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .int-console .int-sidebar { grid-area: 2 / 1; padding: 0.75rem 0.6rem; }
+  .int-console .int-sidebar-sticky { gap: 0.55rem; }
+  .int-console .int-sidebar-head { display: none; }
+  .int-console .int-nav-btn { font-size: 0.8rem; min-height: 2rem; }
+  .workspace[data-chrome="macos"] .int-nav-btn[aria-current=page] {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .workspace[data-chrome="macos"] .int-nav-btn[aria-current=page] > span { color: inherit; }
+  .workspace[data-chrome="windows"] .int-nav-btn[aria-current=page] {
+    border-radius: 4px;
+    box-shadow: inset 3px 0 var(--accent);
+  }
+}
+@container integrations (min-width: 561px) {
+  .int-console .int-dir-title-group h2 { font-size: 1.2rem; }
+  .int-console .int-dir-actions button {
+    min-height: 1.9rem;
+    font-size: 0.75rem;
+    border-radius: var(--shell-radius-ui, 6px);
+  }
+  .int-console .int-tabs { gap: 0.25rem; }
+  .int-console .int-tabs > button,
+  .int-console .int-more-wrap > button {
+    min-height: 1.85rem;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.73rem;
+    background: transparent;
+    color: var(--muted);
+    border-radius: var(--shell-radius-ui, 6px);
+  }
+  .int-console .int-tabs button:hover { background: var(--fill); color: var(--text); }
+  .int-console .int-tabs button[aria-pressed="true"] {
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel-solid));
+  }
+  .int-console .int-grid {
+    background: var(--card);
+    border-radius: var(--shell-radius-ui, 8px);
+    border: 1px solid var(--sep);
+  }
+  .int-console .int-card-hit { padding: 0.75rem; }
+  .int-console .int-card-desc { font-size: 0.75rem; }
+  .int-console .int-card-pill {
+    border: 0;
+    border-radius: var(--shell-radius-ui, 6px);
+    font-size: 0.72rem;
+    padding: 0.4rem 0.6rem;
+  }
+  .int-console .int-card-pill[data-tone=warn] { display: grid; grid-template-columns: auto auto; gap: 0 0.3rem; }
+  .int-console .int-review { grid-column: 1 / -1; text-align: center; font-weight: 400; }
+  .int-console .int-card-pill[data-tone=neutral] { color: var(--accent-text); background: var(--accent); }
+  .int-console .int-section { gap: 0.3rem; }
+  .int-console .int-sections { gap: 0.8rem; }
+}
+@container integrations (max-width: 560px) {
+  .int-console .int-dir-head h2 { font-size: 1.05rem; }
+  .int-console .int-scope-note { padding: 0; font-size: 0.72rem; }
+  .int-console .int-rail { padding-block: 6px; }
+  .int-console .int-refresh-btn { font-size: 0.76rem; min-height: 44px; }
+  .int-console .int-card-hit { gap: 0.55rem; padding: 0.7rem 0.5rem; }
+  .int-console .int-card-id strong { font-size: 0.84rem; }
+  .int-console .int-review { padding: 0.2rem 0.4rem; font-size: 0.65rem; }
+  .int-console .int-card-desc { font-size: 0.7rem; }
+  .workspace[data-chrome="ios"] .int-nav-btn {
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    padding-inline: 0.55rem;
+  }
+  .workspace[data-chrome="ios"] .int-nav-btn[aria-current="page"] {
+    background: var(--fill);
+    color: var(--text);
+  }
+  .workspace[data-chrome="android"] .int-grid { border-radius: 1.25rem; }
+}

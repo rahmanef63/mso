@@ -2,7 +2,7 @@
 
 > **Implementation contract & post-cutover record (2026-11-24).**
 > **Next.js and React have been completely removed from `main`** (pre-removal checkpoint archived to private repo `rahmanef63/mso-nextjs-checkpoint`).
-> **Svelte 5 (`frontend/svelte/`, 22 modules covering all 33 workspace slices, 5 OS chromes, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining item, in progress: real-device iPhone PWA proof. Stage R1 bundles and the Stage R3 cockpit cutover landed on 2026-12-13.
+> **Svelte 5 (`frontend/svelte/`, [current module coverage](./MIGRATION-STATUS.md), 5 OS shells, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining item, in progress: real-device iPhone PWA proof. Stage R1 bundles and the Stage R3 cockpit cutover landed on 2026-12-13.
 
 ## 1. Progress percentage tracker (formula-based, 2026-11-22)
 
@@ -45,7 +45,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 |---|---|---|
 | HTTP runtime | **Bun** (`bun scripts/server.mjs --hostname 0.0.0.0 --port 4005`) | `MSO_RUNTIME` unset, so `scripts/hybrid-runtime.mjs` resolves the default `"bun"` |
 | UI | **Svelte 5 static build** (`frontend/svelte/build/`) served by that Bun process | always on `main` |
-| Rust shell host | **`[not enabled]`** | opt-in via `MSO_RUNTIME=hybrid` |
+| Rust shell host | **`[not enabled]`** | launch with `bun run start:rust` |
 
 Every Rust-shell RSS/latency number in this document is a standalone `mso-shell-host` process
 **[measured in isolation]**, not what a default install runs. Measured on the reference host at
@@ -66,10 +66,45 @@ ps -o rss= -p <pid>                            # 3.47 MiB idle, 2.51 MiB after 5
 curl -s -o /dev/null -w '%{time_starttransfer}\n' http://127.0.0.1:4199/   # p50 0.903 ms over 20 samples
 ```
 
-### Hybrid is a front door, not a replacement
+### Run the Rust host
 
-Enabling `MSO_RUNTIME=hybrid` does not remove Node. `mso-shell-host` sits **in front of** the
-existing Node backend and forwards almost everything to it.
+MSO v0.3.0 streams static assets from disk, keeping large images and bundles out of
+the Rust process heap. HTML uses a separate response path. Run from a source checkout
+with frontend dependencies, Bun and a stable Rust toolchain installed. Use Cargo's default
+target directory. In one terminal, build and start the application API on loopback.
+
+```sh
+bun run svelte:build
+bun run build:rust
+bun run start --hostname 127.0.0.1 --port 4005
+```
+
+In a second terminal, run `bun run start:rust`. Visit `http://127.0.0.1:4174/healthz`
+and then `http://127.0.0.1:4174/`. Keep Bun running. The Rust host forwards an
+allowlist of routes to Bun. Use the Bun endpoint for the full API and MCP.
+`MSO_RUNTIME=hybrid` selects a plan in `scripts/hybrid-runtime.mjs`. A supervisor
+or the command above must launch the binary. Keep native filesystem and metrics
+handlers disabled on authenticated deployments. See the [cutover checks](./CUTOVER-RUNBOOK.md).
+
+### Static asset memory measurement
+
+On Linux x86_64 with rustc 1.100.1, run
+`python3 rust-shell/bench-static.py rust-shell/target/release/mso-shell-host`.
+The script starts a fresh release binary five times per method and records median
+peak resident memory from `/proc/<pid>/status` (VmHWM). Each run overlaps two requests
+for the same synthetic 8 MiB asset. A second build of the parent revision with the
+same toolchain supplies the baseline.
+
+| Rust process | Before (673621b5) | Streaming |
+|---|---:|---:|
+| GET | 17,664 KiB | 1,496 KiB |
+| HEAD | 9,672 KiB | 1,464 KiB |
+
+The measurement excludes Bun, the browser, kernel buffers and page cache.
+A typical smaller asset yields a smaller difference. This test measures memory
+under a specific load and cannot predict total deployment RAM.
+
+### API coverage
 
 | Fact | Evidence |
 |---|---|

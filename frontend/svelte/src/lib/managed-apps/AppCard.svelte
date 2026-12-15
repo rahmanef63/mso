@@ -90,8 +90,8 @@
 
 <style>
   .app-card {
-    display: grid; gap: 0.625rem; min-width: 0; padding: 0.875rem;
-    border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel);
+    display: grid; gap: 0.625rem; min-width: 0; padding: var(--feature-padding, 0.875rem);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.75rem); background: var(--feature-panel, var(--panel));
   }
   .app-card[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
   .card-head { display: flex; align-items: flex-start; gap: 0.625rem; min-width: 0; }
@@ -119,7 +119,7 @@
   .diag { margin: 0; font-size: 0.8125rem; color: var(--warn); }
   .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .card-actions button, .link {
-    display: inline-flex; align-items: center; justify-content: center; min-height: 2rem;
+    display: inline-flex; align-items: center; justify-content: center; min-height: var(--ui-control-height, 2rem);
     padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem;
     background: var(--panel-solid); color: var(--text); font-size: 0.8125rem; font-weight: 600;
     text-decoration: none; cursor: pointer;
@@ -128,7 +128,8 @@
   .card-actions .danger { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
   .card-actions .ghost { background: transparent; }
   .card-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
-  @media (max-width: 400px) {
+  @container feature (max-width: 400px) {
+    .card-actions > :is(button, a) { flex: 1 1 auto; }
     .card-head { flex-wrap: wrap; }
     .health { order: 3; }
   }

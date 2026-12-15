@@ -98,11 +98,11 @@
   .tb-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   /* The shell already prints the app name on a phone, so the duplicate heading goes
      visually hidden and stays as the accessible label for aria-labelledby. */
-  @media (pointer: coarse), (max-width: 640px) {
+  @container feature (max-width: 40rem) {
     .toolbar-brand h2 {
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
-    .tb-btn { min-height: 36px; padding: 0 10px; }
+    .tb-btn { padding: 0 var(--ui-control-padding); }
   }
 </style>

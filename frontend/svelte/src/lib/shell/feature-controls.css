@@ -1,0 +1,128 @@
+.win-body :where(button, select, input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"])) {
+  border-radius: var(--ui-control-radius);
+  padding-inline-start: var(--ui-control-padding);
+}
+
+.win-body :where(button, input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"])) {
+  padding-inline-end: var(--ui-control-padding);
+  padding-block: 0.25rem;
+}
+
+.win-body :where(.field, .cmd-search, .feature-header) :where(input, select, textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.win-body :where(.field, .cmd-search, .feature-header) :where(input[type="search"], input[type="text"], textarea) {
+  background: var(--feature-panel);
+  color: var(--text);
+  border: var(--feature-rule);
+  border-radius: var(--ui-control-radius);
+}
+
+.win-frame[data-chrome="windows"] .win-body :where(.field, .cmd-search) :where(input[type="text"], input[type="search"], textarea) {
+  background: var(--panel-solid);
+  border-block-end-color: var(--muted);
+}
+
+.win-frame[data-chrome="windows"] .win-body :where(.field, .cmd-search) :where(input, textarea):focus-visible {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.win-body :where(.feature-header, .field) :where(input[type="checkbox"], input[type="radio"]):not([role="switch"]) {
+  min-height: 0;
+  padding: 0;
+}
+
+.win-body :where(.field, .feature-header) label:has(input:is([type="checkbox"], [type="radio"]):not([role="switch"])) {
+  min-height: var(--ui-control-height);
+}
+
+.win-body .feature-header {
+  flex-wrap: wrap;
+  gap: calc(var(--feature-gap) * 0.625);
+}
+
+.win-body .feature-header button {
+  min-height: var(--ui-control-height);
+  transition: background-color var(--durF) ease;
+  padding: 0.25rem var(--ui-control-padding);
+  font-size: calc(var(--feature-command-type) * var(--font-scale, 1));
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.win-body .feature-header input[type="search"] {
+  min-height: var(--ui-control-height);
+  font-size: calc(var(--feature-command-type) * var(--font-scale, 1));
+}
+
+.win-body .cmd-search {
+  width: min(14rem, 100%);
+}
+
+.win-body .cmd-search input[type="search"] {
+  width: 100%;
+}
+
+.win-frame:is([data-chrome="macos"], [data-chrome="windows"], [data-chrome="dashboard"]) .win-body .feature-header {
+  padding-block: 0.25rem;
+  border-bottom: var(--feature-rule);
+}
+
+.win-frame[data-chrome="macos"] .feature-header :where(button:not(.primary, .danger)) {
+  border: var(--feature-rule);
+  background: var(--panel-solid);
+}
+
+.win-frame[data-chrome="windows"] .feature-header :where(button:not(.primary, .danger)) {
+  background: transparent;
+}
+
+.win-frame[data-chrome="ios"] .feature-header :where(button:not(.primary, .danger)) {
+  color: color-mix(in srgb, var(--accent) 50%, var(--text));
+  background: transparent;
+  font-weight: 600;
+}
+
+.win-frame[data-chrome="android"] .feature-header :where(button) {
+  border-radius: 1.5rem;
+}
+
+.win-frame[data-chrome="android"] .feature-header :where(button:not(.primary, .danger)) {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid));
+}
+
+.win-body .feature-header button.primary,
+.win-body .actions button.primary {
+  background: var(--feature-action);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+
+.win-body .feature-header button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  background: var(--fill2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .win-body .feature-header button:not(.primary, .danger, :disabled, [aria-pressed="true"]):hover {
+    background: var(--fill);
+  }
+}
+
+@media (any-pointer: coarse) {
+  .win-body .feature-header :is(input[type="search"], textarea, select) {
+    font-size: max(16px, 1rem);
+  }
+}
+
+.win-body :where(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:root[data-high-contrast="true"] .win-body .feature-header button {
+  border: var(--feature-rule);
+}

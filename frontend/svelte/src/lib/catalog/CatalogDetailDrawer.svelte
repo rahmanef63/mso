@@ -199,7 +199,7 @@
   }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (min-width: 640px) {
+  @container feature (min-width: 640px) {
     .drawer-layer {
       place-items: center;
       padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))

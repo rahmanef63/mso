@@ -1,5 +1,7 @@
 <script lang="ts">
   import "./SettingsApp.css";
+  import "./SettingsNavigation.css";
+  import { resolveWallpaperBackground } from "../shell/wallpaper-store.ts";
   import { onMount, untrack } from "svelte";
   import { fly } from "svelte/transition";
   import {
@@ -113,6 +115,11 @@
   let quicklinks = $derived<Quicklink[]>(view.kind === "ready" ? (view.prefs.quicklinks ?? []) : []);
 
   let filteredSections = $derived(filterSections(query));
+  const groupTitles: Partial<Record<SettingsSectionId, string>> = {
+    appearance: "Personalization",
+    models: "Agents and tools",
+    system: "System and account",
+  };
 
   let effectiveDesktopSection = $derived<SettingsSectionId>(activeSection ?? "appearance");
   let activeMeta = $derived(sectionById(isMobileStack ? activeSection : effectiveDesktopSection));
@@ -355,9 +362,32 @@
         {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
 
         {#if section === "appearance"}
+          <div class="settings-card appearance-summary">
+            <div class="mode-preview"
+              style:--preview-light={resolveWallpaperBackground(activeWallpaper, resolvedChrome, false)}
+              style:--preview-dark={resolveWallpaperBackground(activeWallpaper, resolvedChrome, true)}
+            >
+              <h3 class="card-heading" id="settings-theme-label">Theme mode</h3>
+              <AppleSegmented
+                options={THEME_OPTIONS}
+                value={themeMode}
+                ariaLabel="Theme mode"
+                disabled={!isOwner || view.saving}
+                onChange={(next) => handleThemeChange(next as ThemeMode)}
+              />
+            </div>
+            <div class="accent-choice">
+              <span class="field-label" id="settings-accent-label">Accent color</span>
+              <AppleAccentPicker
+                value={activeAccent}
+                disabled={!isOwner || view.saving}
+                onChange={handleAccentChange}
+              />
+            </div>
+          </div>
           <div class="settings-card">
             <h3 class="card-heading">Shell &amp; Display</h3>
-            <div class="settings-grid" onclick={onSettingsChoice}>
+            <div class="settings-grid">
               <div class="field">
                 <label for="settings-desktop-shell">Desktop shell</label>
                 <select id="settings-desktop-shell" value={shellPrefs.desktop} onchange={handleDesktopShell}>
@@ -365,7 +395,7 @@
                   <option value="windows">Windows</option>
                   <option value="dashboard">Dashboard</option>
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-mobile-shell">Mobile shell</label>
@@ -373,7 +403,7 @@
                   <option value="ios">iOS</option>
                   <option value="android">Android</option>
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-shell-override">Shell override</label>
@@ -383,7 +413,7 @@
                     <option value={p.id}>Pin {p.label}</option>
                   {/each}
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-ios-style">iOS presentation</label>
@@ -391,14 +421,14 @@
                   <option value="classic">iOS Classic</option>
                   <option value="modern">iOS Modern</option>
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
           </div>
 
           <div class="settings-card">
             <h3 class="card-heading">Dock &amp; Menu Bar</h3>
-            <div class="settings-grid" onclick={onSettingsChoice}>
+            <div class="settings-grid">
               <div class="field">
                 <label for="settings-dock-position">Dock position</label>
                 <select id="settings-dock-position" value={shellPrefs.dockPosition} disabled={view.saving} onchange={handleDockPosition}>
@@ -406,7 +436,7 @@
                   <option value="left">Left edge</option>
                   <option value="right">Right edge</option>
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
               <div class="field">
                 <label for="settings-dock-visibility">Dock visibility</label>
@@ -415,7 +445,7 @@
                   <option value="auto">Auto-hide</option>
                   <option value="smart">Smart-hide (hide on window overlap)</option>
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
             <div class="toggle-list">
@@ -462,26 +492,8 @@
           </div>
 
           <div class="settings-card">
-            <h3 class="card-heading">Theme &amp; Accessibility</h3>
-            <div class="settings-grid" onclick={onSettingsChoice}>
-              <div class="field field-wide">
-                <span class="field-label" id="settings-theme-label">Theme mode</span>
-                <AppleSegmented
-                  options={THEME_OPTIONS}
-                  value={themeMode}
-                  ariaLabel="Theme mode"
-                  disabled={!isOwner || view.saving}
-                  onChange={(next) => handleThemeChange(next as ThemeMode)}
-                />
-              </div>
-              <div class="field field-wide">
-                <span class="field-label" id="settings-accent-label">Accent color</span>
-                <AppleAccentPicker
-                  value={activeAccent}
-                  disabled={!isOwner || view.saving}
-                  onChange={handleAccentChange}
-                />
-              </div>
+            <h3 class="card-heading">Wallpaper &amp; Accessibility</h3>
+            <div class="settings-grid">
               <div class="field">
                 <label for="settings-wallpaper">Wallpaper</label>
                 <select
@@ -494,7 +506,7 @@
                     <option value={wp.id}>{wp.label}</option>
                   {/each}
                 </select>
-                <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
 
@@ -605,13 +617,19 @@
             </div>
             <nav class="ios-inset-group" aria-label="Settings sections">
               {#each filteredSections as sec (sec.id)}
+                {#if !query.trim() && groupTitles[sec.id]}
+                  <p class="settings-group-heading">{groupTitles[sec.id]}</p>
+                {/if}
                 <button type="button" class="ios-group-row" data-settings-section={sec.id} onclick={() => selectSection(sec.id)}>
                   <span class="ios-row-icon" style:background={sec.tint} aria-hidden="true">
                     <svg class="ios-row-glyph" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
                   </span>
                   <span class="ios-row-label">{sec.label}</span>
+                  {#if sectionValues[sec.id]}<span class="settings-current">{sectionValues[sec.id]}</span>{/if}
                   <span class="ios-row-chevron" aria-hidden="true">&#8250;</span>
                 </button>
+              {:else}
+                <p class="sidebar-empty" role="status">No settings match your search.</p>
               {/each}
             </nav>
           </div>
@@ -632,6 +650,9 @@
         </div>
         <nav class="m3-settings-list" aria-label="Settings sections">
           {#each filteredSections as sec (sec.id)}
+            {#if !query.trim() && groupTitles[sec.id]}
+              <p class="settings-group-heading">{groupTitles[sec.id]}</p>
+            {/if}
             <button type="button" class="m3-list-row" data-settings-section={sec.id} onclick={() => selectSection(sec.id)}>
               <span class="m3-tonal-icon" style:--m3-tint={sec.tint} aria-hidden="true">
                 <svg class="m3-tonal-glyph" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
@@ -641,6 +662,8 @@
                 <span class="m3-row-sub">{sec.subtitle}</span>
               </span>
             </button>
+          {:else}
+            <p class="sidebar-empty" role="status">No settings match your search.</p>
           {/each}
         </nav>
       {:else}
@@ -695,6 +718,9 @@
         <nav class="sidebar-nav" id="settings-narrow-list" aria-label="Settings sections">
           {#each filteredSections as sec (sec.id)}
             {@const selected = effectiveDesktopSection === sec.id}
+            {#if !query.trim() && groupTitles[sec.id]}
+              <p class="settings-group-heading">{groupTitles[sec.id]}</p>
+            {/if}
             <button
               type="button"
               class="sidebar-item"

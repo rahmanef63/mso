@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `ui` adapt 37 launchers and feature controls across five Svelte shells
 - prepare MSO 0.3.0 preview with responsive shells and MCP walkthrough
 - `mcp` consolidate 129 tools into 20 V3 public tools and improve HTTP protocol diagnostics
 - `capabilities` add V3 action-aware capability registry and system snapshot
@@ -18,8 +19,17 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `mcp` avoid Semgrep partial parse syntax in tools-v3-infra test
 - `config` document MCP V3 env vars and re-review expired CVE-2026-112366 Trivy waiver
 
+**Faster**
+
+- `rust` stream static assets and add local shell host commands
+
+**Tests**
+
+- wait for shell opening geometry and reuse the Chromium launcher
+
 **Docs**
 
+- show MSO v0.3.0 on desktop, mobile and CLI with MCP V3 examples
 - `mcp` add MCP V3 audit, architecture, mapping, security, benchmark, and rollback docs
 
 ## 2026-12-13

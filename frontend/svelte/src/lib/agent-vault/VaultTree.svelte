@@ -54,7 +54,7 @@
       <button type="button" onclick={() => { searchOpen = !searchOpen; }} aria-pressed={searchOpen}>
         {searchOpen ? "Hide search" : "Search"}
       </button>
-      <button type="button" onclick={collapseAll} disabled={dirCount === 0}>Collapse</button>
+      {#if dirCount > 0}<button type="button" onclick={collapseAll}>Collapse</button>{/if}
       <button type="button" class="primary" disabled={syncing} onclick={onsync}>
         {syncing ? "Syncing..." : "Sync Vault"}
       </button>
@@ -64,7 +64,7 @@
         <input
           type="search"
           aria-label="Search vault notes"
-          placeholder="Search title, path, or source"
+          placeholder="Title, path or source"
           value={filter}
           oninput={(event) => onfilter(event.currentTarget.value)}
         />
@@ -129,4 +129,10 @@
   .vault-caret { width: 0.75rem; flex: 0 0 auto; color: var(--muted); font-size: 0.7rem; }
   .vault-dir-name, .vault-note-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .vault-dir-count, .vault-note-kind { flex: 0 0 auto; font-size: 0.65rem; color: var(--muted); }
+  @container feature (max-width: 40rem) {
+    .vault-tree-actions button { flex: 1 1 auto; }
+    .vault-tree-actions button, .vault-note, .vault-dir, .vault-tree-filters :is(input, select) {
+      min-height: 44px; font-size: 0.875rem;
+    }
+  }
 </style>

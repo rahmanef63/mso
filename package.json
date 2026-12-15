@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "cd frontend/svelte && bun run dev -- --host 0.0.0.0 --port 3000",
     "build": "bash scripts/build-safe.sh",
+    "build:rust": "cargo build --manifest-path rust-shell/Cargo.toml --release --locked --bin mso-shell-host",
+    "start:rust": "rust-shell/target/release/mso-shell-host --assets frontend/svelte/build --api-origin http://127.0.0.1:4005 --port 4174",
     "start": "bun scripts/server.mjs",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",

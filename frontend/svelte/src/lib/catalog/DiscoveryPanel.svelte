@@ -163,5 +163,5 @@
   .checks li { font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .checks li[data-status="error"] { color: var(--danger); }
   .checks li[data-status="warn"] { color: var(--warn); }
-  @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container feature (min-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

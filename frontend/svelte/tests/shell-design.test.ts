@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { designProfileFor, SHELL_DESIGN_PROFILES } from "../src/lib/shell/shell-design.ts";
+import { DOCK_APPS } from "../src/lib/shell/shell-registry.ts";
+import { designProfileFor, initialWindowRect, SHELL_DESIGN_PROFILES, WINDOW_ROLES } from "../src/lib/shell/shell-design.ts";
 import {
   clearAllWinState,
   clearWinState,
@@ -50,4 +51,17 @@ test("window-feature-state isolates two Files windows and preserves drafts until
   assert.equal(getWinState(w1, "files.path", "~"), "~");
   assert.equal(getWinState(w2, "files.path", "~"), "/home/b/docs");
   clearAllWinState();
+});
+
+test("each launcher has an opening size that fits the available work area", () => {
+  assert.deepEqual(Object.keys(WINDOW_ROLES).sort(), DOCK_APPS.map(({ app }) => app).sort());
+  for (const { app } of DOCK_APPS) {
+    for (const bounds of [{ width: 720, height: 320 }, { width: 1366, height: 740 }, { width: 1920, height: 980 }]) {
+      const { x, y, w, h } = initialWindowRect(app, bounds);
+      assert.ok(x >= 0 && y >= 0 && x + w <= bounds.width && y + h <= bounds.height, app);
+    }
+  }
+  const bounds = { width: 1600, height: 1000 };
+  assert.ok(initialWindowRect("workflows", bounds).w > initialWindowRect("files", bounds).w);
+  assert.ok(initialWindowRect("files", bounds).w > initialWindowRect("clipboard", bounds).w);
 });

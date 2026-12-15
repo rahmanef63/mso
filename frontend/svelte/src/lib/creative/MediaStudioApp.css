@@ -1,11 +1,37 @@
-  .studio-root { display: grid; gap: 0.75rem; min-width: 0; }
-  .title-wrap, .summary-badges, .header-actions, .kind-tabs, .view-toggle { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
-  .project-title { width: min(14rem, 100%); font-weight: 600; }
-  .studio-form { display: flex; align-items: flex-end; gap: 0.625rem; flex-wrap: wrap; }
-  .grow { flex: 1 1 13rem; }
-  .dur-field { flex: 0 1 7rem; }
-  .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-  .search-box { flex: 1 1 11rem; min-width: 0; }
-  button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
-  .studio-workspace { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1.2fr) minmax(17rem, 0.8fr); align-items: start; }
-  @media (max-width: 52rem) { .studio-workspace { grid-template-columns: 1fr; } }
+.studio-root, .studio-root .studio-workspace {
+  display: grid;
+  gap: var(--feature-gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.studio-root { padding: var(--feature-padding); }
+.studio-root :is(.title-wrap, .summary-badges, .header-actions, .kind-tabs, .view-toggle) {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.studio-root .project-title { width: min(14rem, 100%); font-weight: 600; }
+.studio-root .studio-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--feature-gap);
+  flex-wrap: wrap;
+  padding: var(--feature-gap);
+  border-radius: var(--feature-panel-radius);
+  background: var(--feature-panel);
+}
+.studio-root .grow { flex: 1 1 14rem; min-width: 0; }
+.studio-root .dur-field { flex: 1 1 8rem; min-width: 0; }
+.studio-root .field input { width: 100%; min-width: 0; }
+.studio-root .filter-bar { display: flex; align-items: center; gap: var(--feature-gap); flex-wrap: wrap; }
+.studio-root .search-box { flex: 1 1 11rem; min-width: 0; }
+.studio-root button.active { background: var(--feature-action); color: var(--accent-text); border-color: transparent; font-weight: 600; }
+.studio-root :is(.bin-pane, .inspector-pane) { background: var(--feature-panel); border-radius: var(--feature-panel-radius); }
+.studio-root button { min-height: var(--ui-control-height); }
+.studio-root .asset-collection.mode-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); }
+@container feature (min-width: 45rem) {
+  .studio-root .studio-workspace { grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 1fr); }
+}

@@ -165,7 +165,7 @@
 </section>
 
 <style>
-  .ob-browser { display: grid; gap: 0.75rem; min-width: 0; }
+  .ob-browser { display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; }
   .ob-head h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
   /* The phone shell already prints the app name in its own bar, so the in-panel heading is
      kept for assistive tech instead of repeating the title. */
@@ -174,22 +174,24 @@
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
   .ob-head p { margin: 0.2rem 0 0; font-size: 0.875rem; color: var(--muted); }
-  .ob-frame { display: grid; min-width: 0; border-radius: 0.75rem; overflow: hidden; background: var(--panel-solid, var(--card)); box-shadow: inset 0 0 0 0.5px var(--sep); }
+  .ob-frame { display: grid; min-width: 0; border-radius: var(--feature-panel-radius, 0.75rem); overflow: hidden; background: var(--panel-solid, var(--card)); box-shadow: inset 0 0 0 0.5px var(--sep); }
   .ob-tabs { display: flex; align-items: flex-end; gap: 0.35rem; min-width: 0; padding: 0.4rem 0.45rem 0; background: var(--fill); }
   .ob-tab { display: flex; align-items: center; gap: 0.4rem; height: 2rem; max-width: 13rem; padding: 0 0.7rem; border-radius: 0.625rem 0.625rem 0 0; background: var(--panel-solid, var(--bg)); color: var(--text); font-size: 0.8rem; }
   .ob-globe { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: var(--muted); opacity: 0.7; }
   .ob-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ob-tab-state { margin: 0 0.45rem 0.35rem auto; font-size: 0.75rem; color: var(--muted); }
   .ob-bar { display: flex; align-items: center; gap: 0.25rem; min-width: 0; padding: 0.35rem 0.45rem; background: var(--panel-solid, var(--bg)); }
-  .ob-icon { border: 0; background: transparent; border-radius: 999px; min-height: 2rem; padding: 0.2rem 0.65rem; font-size: 0.8125rem; }
+  .ob-icon { border: 0; background: transparent; border-radius: 999px; min-height: var(--ui-control-height, 2rem); padding: 0.2rem 0.65rem; font-size: 0.8125rem; }
   .ob-icon:hover:not(:disabled) { background: var(--fill); }
   .ob-icon.danger { color: var(--danger); }
   .ob-address { flex: 1 1 auto; min-width: 0; margin-left: 0.35rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--fill) 75%, transparent); color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (max-width: 640px) {
+  @container feature (max-width: 640px) {
     /* Edge to edge on phones: no nested rounded card around the browser. */
     .ob-frame { border: 0; border-radius: 0; box-shadow: none; }
     .ob-bar { flex-wrap: wrap; }
-    .ob-address { flex: 1 1 100%; margin-left: 0; }
+  }
+  @container feature (max-width: 320px) {
+    .ob-address { flex-basis: 100%; margin-left: 0; }
   }
   .ob-stage { min-width: 0; padding: 0 0.15rem 0.15rem; }
   .cf-detail { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }

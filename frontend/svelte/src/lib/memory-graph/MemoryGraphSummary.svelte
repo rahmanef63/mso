@@ -5,11 +5,11 @@
 </script>
 
 <div class="mg-counts" aria-label="Memory graph counts">
-  <span class="pill" data-tone="ok">{graph.counts.notes} notes</span>
-  <span class="pill">{graph.counts.memories} memories</span>
-  <span class="pill" data-tone={graph.counts.ghosts > 0 ? "warn" : "neutral"}>{graph.counts.ghosts} ghosts</span>
-  <span class="pill">{graph.nodes.length} nodes</span>
-  <span class="pill">{graph.edges.length} links</span>
+  <span class="pill" data-tone="ok">{graph.counts.notes} {graph.counts.notes === 1 ? 'note' : 'notes'}</span>
+  <span class="pill">{graph.counts.memories} {graph.counts.memories === 1 ? 'memory' : 'memories'}</span>
+  <span class="pill" data-tone={graph.counts.ghosts > 0 ? "warn" : "neutral"}>{graph.counts.ghosts} {graph.counts.ghosts === 1 ? 'ghost' : 'ghosts'}</span>
+  <span class="pill">{graph.nodes.length} {graph.nodes.length === 1 ? 'node' : 'nodes'}</span>
+  <span class="pill">{graph.edges.length} {graph.edges.length === 1 ? 'link' : 'links'}</span>
   {#if graph.truncated}<span class="pill" data-tone="warn">truncated</span>{/if}
 </div>
 {#if graph.root}<p class="mg-meta">Root: <code>{graph.root}</code></p>{/if}

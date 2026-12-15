@@ -25,4 +25,5 @@
 
 <style>
   label { display: grid; gap: 0.45rem; min-width: 0; font-size: 0.875rem; }
+  input, select { min-width: 0; width: 100%; }
 </style>

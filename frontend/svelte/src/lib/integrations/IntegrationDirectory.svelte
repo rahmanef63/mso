@@ -83,7 +83,10 @@
   let visibleCards = $derived(
     mode === "connected" ? filteredCards.filter((card) => card.connected > 0) : filteredCards,
   );
-  let useGrouped = $derived(mode === "apps" && category === "all" && !appliedQuery && !mobileListExpanded);
+  let useGrouped = $derived(mode === "apps" && category === "all" && !appliedQuery && !mobileListExpanded && visibleCards.length > 6);
+  let categories = $derived([...PRIMARY_CATEGORY_IDS, ...OVERFLOW_CATEGORY_IDS].filter(
+    id => id === "all" || id === category || allCards.some(card => card.category === id),
+  ));
   let groups = $derived.by(() => (useGrouped ? groupProviderCards(visibleCards) : []));
   let showcaseCards = $derived(buildMobileShowcaseCards(allCards));
   let mobileFiltered = $derived(hasMobileActiveFilter(mode, category, appliedQuery, mobileListExpanded));
@@ -95,7 +98,7 @@
     const workspaces = plural(userCount, "workspace", "workspaces");
     if (viewKind !== "ready") return `${providers} · ${workspaces}`;
     const connections = plural(connectedTotal, "connection", "connections");
-    return `${providers} · ${connections} for ${activeUserLabel} · ${workspaces}`;
+    return `${providers} · ${connections}`;
   });
 
   function pickCategory(id: IntegrationCategoryId) {
@@ -170,8 +173,9 @@
       </span>
       <span class="int-card-pill" data-tone={providerTone(card)}>
         {#if card.connected > 0}
-          <span class="int-card-pill-desktop-mark" aria-hidden="true">&#10003; </span>
+          <span class="int-card-pill-desktop-mark" aria-hidden="true">{card.healthy ? "✓" : "!"}</span>
           <span class="int-card-pill-text">{card.connected} connected</span>
+          {#if !card.healthy}<span class="int-review">Review</span>{/if}
           <span class="int-card-pill-icon" aria-hidden="true">
             <svg viewBox="0 0 16 16" fill="none" width="12" height="12" focusable="false">
               <path
@@ -196,10 +200,9 @@
   <header class="int-dir-head">
     <div class="int-dir-title-group">
       <h2 id="integrations-title">Connections</h2>
-      <p class="int-dir-sub">
-        {mode === "connected" ? `Connected apps in ${activeUserLabel}.` : "Connect the tools and services that your agents work with."}
+      <p class="int-scope-note" role="status">
+        Showing {activeUserLabel}. <span class="int-scope-extra">{summaryLine}</span>
       </p>
-      <p class="int-dir-count">{summaryLine}</p>
     </div>
     <div class="int-dir-actions">
       <button
@@ -255,7 +258,7 @@
         type="search"
         value={searchDraft}
         oninput={(event) => onSearchDraftChange(event.currentTarget.value)}
-        placeholder="Search connections and providers"
+        placeholder="Search providers"
         autocomplete="off"
       />
       <button type="submit" class="int-search-submit">Search</button>
@@ -281,18 +284,14 @@
     </p>
   {/if}
 
-  <p class="int-scope-note" role="status">
-    Showing {activeUserLabel}.<span class="int-scope-extra">{" "}The console loads one credential owner at a time; switching reloads their connections.</span>
-  </p>
-
   {#if mode === "apps"}
     <div class="int-tabs" role="group" aria-label="Provider categories">
-      {#each PRIMARY_CATEGORY_IDS as tabId (tabId)}
+      {#each categories.slice(0, 4) as tabId (tabId)}
         <button type="button" aria-pressed={category === tabId} onclick={() => pickCategory(tabId)}>
           {categoryLabel(tabId)}
         </button>
       {/each}
-      {#each OVERFLOW_CATEGORY_IDS as tabId (tabId)}
+      {#each categories.slice(4) as tabId (tabId)}
         <button
           type="button"
           class="int-tab-overflow"
@@ -303,13 +302,14 @@
           {categoryLabel(tabId)}
         </button>
       {/each}
+      {#if categories.length > 4}
       <div class="int-more-wrap" bind:this={moreWrap}>
         <button type="button" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}>
           More &#8964;
         </button>
         {#if moreOpen}
           <div class="int-more-menu" role="group" aria-label="More categories">
-            {#each OVERFLOW_CATEGORY_IDS as tabId (tabId)}
+            {#each categories.slice(4) as tabId (tabId)}
               <button type="button" aria-pressed={category === tabId} onclick={() => pickCategory(tabId)}>
                 {categoryLabel(tabId)}
               </button>
@@ -317,6 +317,7 @@
           </div>
         {/if}
       </div>
+      {/if}
     </div>
   {/if}
 

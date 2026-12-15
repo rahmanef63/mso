@@ -118,7 +118,7 @@
   }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  @media (min-width: 640px) {
+  @container feature (min-width: 640px) {
     .inspector-layer {
       place-items: center;
       padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))

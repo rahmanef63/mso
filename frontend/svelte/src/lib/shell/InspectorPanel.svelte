@@ -53,8 +53,8 @@
 <div class="inspector-panel">
   <header class="feature-header">
     <div>
-      <h3>Shell inspector</h3>
-      <p class="insp-sub">Live runtime bridge and workspace window state</p>
+      <h3 class="sr-only">Shell inspector</h3>
+      <p class="insp-sub">Runtime and open windows</p>
     </div>
     <button type="button" onclick={refreshBridge}>Refresh bridge</button>
   </header>
@@ -124,21 +124,22 @@
 </div>
 
 <style>
-  .inspector-panel { display: grid; gap: 1rem; min-width: 0; }
+  .inspector-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 1rem); min-width: 0; }
   .insp-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--muted); }
   .insp-metrics {
     margin: 0;
-    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
     gap: 0.625rem;
   }
-  .insp-metrics .metric { padding: 0.625rem 0.75rem; background: var(--surface); }
+  .insp-metrics .metric { padding: var(--feature-gap, 0.75rem); min-width: 0; overflow-wrap: anywhere; }
+  .insp-metrics .metric:last-child { grid-column: 1 / -1; }
   .insp-metrics dd { font-size: 0.9375rem; }
   .insp-section { display: grid; gap: 0.5rem; min-width: 0; }
   .insp-section h4 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .insp-empty { margin: 0; font-size: 0.875rem; color: var(--muted); }
   .table-wrap {
-    overflow-x: auto; border: 1px solid var(--border); border-radius: 0.5rem;
-    background: var(--surface);
+    overflow-x: auto; border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem);
+    background: var(--feature-panel, var(--surface));
   }
   .insp-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
   .insp-table th, .insp-table td {
@@ -149,4 +150,8 @@
   .insp-table tr.is-focused td { font-weight: 600; }
   .insp-table .num { font-variant-numeric: tabular-nums; }
   .insp-table code { font-size: 0.8125rem; }
+  @container feature (max-width: 34rem) {
+    .insp-table th, .insp-table td { padding: 0.5rem; }
+    .insp-table :is(th, td):first-child { overflow-wrap: anywhere; min-width: 6rem; }
+  }
 </style>

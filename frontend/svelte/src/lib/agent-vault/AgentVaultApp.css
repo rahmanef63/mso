@@ -1,22 +1,28 @@
   .av-title-wrap { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .av-source { margin: 0.75rem 0 0.5rem; font-size: 0.8125rem; color: var(--muted); }
-  .av-source summary { cursor: pointer; min-height: 1.75rem; }
+  .av-source summary { cursor: pointer; min-height: var(--ui-control-height); overflow-wrap: anywhere; padding-block: 0.5rem; }
   .av-controls { display: flex; gap: 0.5rem; align-items: end; flex-wrap: wrap; padding: 0.5rem 0; }
   .av-controls .field { flex: 1 1 12rem; min-width: 0; }
   .av-controls input { width: 100%; min-width: 0; }
   .av-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .av-empty { display: grid; justify-items: start; gap: 0.75rem; }
   .av-empty p { margin: 0; }
-  .av-workspace { display: grid; grid-template-columns: minmax(12rem, 0.95fr) minmax(0, 2.1fr) minmax(12rem, 0.85fr); gap: 0.75rem; align-items: stretch; min-height: 26rem; }
-  .av-workspace.collapsed { grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 2.4fr) minmax(11rem, 0.7fr); }
-  @media (max-width: 62rem) {
-    .av-workspace, .av-workspace.collapsed { grid-template-columns: minmax(11rem, 0.9fr) minmax(0, 2fr); }
+  .av-workspace {
+    display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.1fr) minmax(12rem, 0.85fr);
+    gap: var(--feature-gap, 0.75rem); align-items: start; min-width: 0;
+  }
+  .av-back { display: none; justify-self: start; }
+  .av-workspace > .vault-tree { max-height: min(70dvh, 34rem); }
+  @container feature (max-width: 57rem) {
+    .av-workspace { grid-template-columns: minmax(12rem, 0.9fr) minmax(0, 2fr); }
     .av-workspace > .vault-panel { grid-column: 1 / -1; }
   }
-  @media (max-width: 44rem) {
-    .av-workspace, .av-workspace.collapsed { grid-template-columns: 1fr; }
-    .av-workspace > .vault-tree { max-height: none; overflow-y: visible; }
-    .av-workspace > .av-reader { min-height: 18rem; }
+  @container feature (max-width: 40rem) {
+    .av-workspace { grid-template-columns: minmax(0, 1fr); }
+    .av-workspace.reading > .vault-tree,
+    .av-workspace:not(.reading) > :is(.av-reader, .vault-panel) { display: none; }
+    .av-workspace.reading > .av-back { display: inline-flex; }
+    .av-workspace > .vault-tree, .av-workspace > .av-reader { max-height: none; overflow: visible; }
   }
   .av-reader {
     display: grid; gap: 0.75rem; align-content: start; padding: 0.875rem; border: 1px solid var(--border);

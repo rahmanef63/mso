@@ -69,7 +69,7 @@ Deleting the host API would remove Files, Terminal, and MCP.
 
 | Layer | Default | Rust |
 |---|---|---|
-| HTTP process | Bun `scripts/server.mjs` | off unless `MSO_RUNTIME=hybrid` |
+| HTTP process | Bun `scripts/server.mjs` | start the [Rust host](./RUST-SHELL-PLAN.md#run-the-rust-host) separately |
 | UI bytes | Svelte 5 static build | none |
 | API | the 129 route modules | 6 paths, and only with flags |
 

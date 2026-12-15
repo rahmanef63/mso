@@ -23,7 +23,7 @@
     <h2 id="org-title">{title}</h2>
     {#if revision}<code class="org-rev" title={revision}>rev {revision.slice(0, 12)}</code>{/if}
   </div>
-  <div class="actions">
+  <div class="actions org-actions">
     <div class="org-mode" role="group" aria-label="Organization view mode">
       <button type="button" class:primary={mode === "chart"} aria-pressed={mode === "chart"} onclick={() => onmode("chart")}>Chart</button>
       <button type="button" class:primary={mode === "list"} aria-pressed={mode === "list"} onclick={() => onmode("list")}>List</button>
@@ -54,4 +54,11 @@
   .org-scope { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0 0.5rem; }
   .org-summary { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .org-pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
+  @container feature (max-width: 35rem) {
+    .org-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+    .org-mode { display: flex; flex-basis: 100%; }
+    .org-actions button { flex: 1 1 auto; min-height: 44px; }
+    .org-rev { display: none; }
+    .org-scope { margin-block: 0.5rem; }
+  }
 </style>

@@ -111,7 +111,7 @@
   .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
   .tab-btn { min-height: 2rem; padding: 0.25rem 0.4rem; font-size: 0.78rem; }
   .tab-body { overflow-y: auto; max-height: 34rem; padding-right: 0.15rem; }
-  @media (max-width: 960px) {
+  @container feature (width < 67rem) {
     .tab-body { max-height: none; }
   }
 </style>

@@ -267,13 +267,13 @@
   .store-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .spotlight {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--feature-gap, 0.75rem);
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-    padding: 1rem;
+    padding: var(--feature-padding, 1rem);
     margin-bottom: 1rem;
     border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: 0.875rem;
+    border-radius: var(--feature-panel-radius, 0.875rem);
     background: color-mix(in srgb, var(--accent) 10%, var(--panel-solid));
   }
   .spotlight-glyph {
@@ -289,17 +289,17 @@
   }
   .spotlight-body { display: grid; gap: 0.375rem; min-width: 0; justify-items: start; }
   .spotlight-kicker { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text); }
-  .spotlight-body h3 { font-size: 1.125rem; }
-  .spotlight-body p { margin: 0; font-size: 0.875rem; }
+  .spotlight-body h3 { margin: 0; overflow-wrap: anywhere; font-size: 1.125rem; }
+  .spotlight-body p { overflow-wrap: anywhere; margin: 0; font-size: 0.875rem; }
   .spotlight-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .spotlight-meta { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
-  .store-toolbar { display: grid; gap: 0.75rem; grid-template-columns: 1fr; margin-bottom: 0.75rem; }
+  .store-toolbar { display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: 1fr; margin-bottom: 0.75rem; }
   .store-search input, .store-sort select { width: 100%; min-width: 0; }
   label { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
   .store-pills { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 1rem; }
   .pill-button { min-height: var(--ui-control-height); border-radius: 999px; font-size: 0.8125rem; }
   .pill-button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
-  .store-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+  .store-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: 1fr; }
   .pill {
     display: inline-block;
     padding: 0.125rem 0.5rem;
@@ -311,11 +311,19 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (min-width: 560px) {
+  @container feature (min-width: 560px) {
+    .spotlight-body { grid-template-columns: minmax(0, 1fr) auto; }
+    .spotlight-body > :is(span, h3, p, div) { grid-column: 1; }
+    .spotlight-body button { grid-column: 2; grid-row: 1 / 5; align-self: center; }
     .store-toolbar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: end; }
     .store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (min-width: 900px) {
+  @container feature (min-width: 900px) {
     .store-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container feature (max-width: 559px) {
+    .store-actions { width: 100%; }
+    .store-actions button { flex: 1 1 auto; }
+    .spotlight-glyph { width: 2.5rem; height: 2.5rem; font-size: 1.125rem; }
   }
 </style>

@@ -77,7 +77,7 @@
 </aside>
 
 <style>
-  .mg-inspector { padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); display: grid; gap: 0.5rem; min-width: 0; }
+  .mg-inspector { padding: var(--feature-padding, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); display: grid; gap: 0.5rem; min-width: 0; }
   .mg-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .mg-meta-grid { margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr)); }
   .mg-inspector h3 { overflow-wrap: anywhere; }

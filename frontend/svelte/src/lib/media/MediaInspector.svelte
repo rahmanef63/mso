@@ -58,7 +58,7 @@
   .tag[data-kind="image"] { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
   .tag[data-kind="error"], .tag[data-kind="unsupported"] { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
   .path { font-size: 0.75rem; }
-  @media (max-width: 420px) {
+  @container feature (max-width: 420px) {
     dl { grid-template-columns: 1fr; }
     dt { font-weight: 600; }
   }

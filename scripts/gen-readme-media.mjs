@@ -14,8 +14,8 @@ const browser = await launchChromium();
 const frames = [];
 const delays = [];
 const errors = [];
-async function demo(width, height) {
-  const page = await browser.newPage({ viewport: { width, height }, colorScheme: "dark" });
+async function demo(width, height, colorScheme = "dark") {
+  const page = await browser.newPage({ viewport: { width, height }, colorScheme, reducedMotion: "reduce" });
   page.setDefaultTimeout(15000);
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", route => {
@@ -34,6 +34,21 @@ async function snapshot(page) {
     await Promise.all([...document.querySelectorAll("[data-app-icon] img")].filter(img => img.offsetWidth).map(img => img.decode()));
   });
   return page.screenshot({ animations: "disabled" });
+}
+
+async function openApp(page, app, ready) {
+  // Use the same deep-link handler as Back and Forward, retaining the offline session.
+  await page.evaluate(id => {
+    history.pushState({}, "", "/" + id);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, app);
+  const win = page.locator(`[data-win-app="${app}"]`).first();
+  await win.locator(ready).first().waitFor();
+}
+
+async function encode(frames, delay) {
+  return sharp(frames, { join: { animated: true } })
+    .gif({ delay, loop: 0, effort: 7, dither: 0.35 }).toBuffer();
 }
 
 try {
@@ -59,6 +74,16 @@ try {
   await projects.click();
   await page.locator('[data-entry-open="mso-status.md"]').first().waitFor();
   await frame(1400);
+  await openApp(page, "settings", '[data-settings-section="mcp"]');
+  await frame(2000);
+  await openApp(page, "integrations", ".int-console");
+  await page.getByText("Stripe", { exact: true }).first().waitFor();
+  await frame(2000);
+  await openApp(page, "workflows", 'text="Host Health Check"');
+  await frame(2200);
+  for (const app of ["workflows", "integrations", "settings"]) {
+    await page.locator(`[data-win-app="${app}"] button[aria-label^="Close "]`).first().click();
+  }
   await change("windows");
   await page.locator('[data-entry-open="mso-status.md"]').first().waitFor();
   await frame(1600);
@@ -69,17 +94,38 @@ try {
   await page.getByRole("dialog", { name: "Start menu" }).waitFor();
   await frame(1800);
 
-  const phones = [];
-  for (const shell of ["ios", "android"]) {
-    const mobile = await demo(414, 896);
-    if (shell === "android") await mobile.locator('[aria-label="Shell chrome"]').first().selectOption(shell);
+  const devices = await Promise.all([demo(414, 896, "light"), demo(414, 896, "dark")]);
+  for (const [index, shell] of ["ios", "android"].entries()) {
+    const mobile = devices[index];
+    await mobile.locator('select[aria-label="Shell chrome"]').first().selectOption(shell, { force: true });
     await mobile.locator(`.workspace[data-chrome="${shell}"] [data-app-icon="files"]`).first().waitFor();
-    phones.push(await snapshot(mobile));
-    await mobile.close();
   }
+  const phones = await Promise.all(devices.map(snapshot));
+  const mobileFrames = [];
+  const capturePair = async () => {
+    const inputs = await Promise.all(devices.map(snapshot));
+    const pair = sharp({ create: { width: 844, height: 896, channels: 3, background: "#12141b" } });
+    mobileFrames.push(await pair.composite(inputs.map((input, i) => ({ input, left: 430 * i, top: 0 }))).png().toBuffer());
+  };
+  const both = action => Promise.all(devices.map(action));
+  const projectsButton = '[data-entry-open="projects"]';
+  await capturePair();
+  await both(p => openApp(p, "files", projectsButton));
+  await capturePair();
+  await both(async p => {
+    await p.locator(projectsButton).first().click();
+    await p.locator('[data-entry-open="mso-status.md"]').first().waitFor();
+  });
+  await capturePair();
+  await both(p => openApp(p, "settings", '[data-settings-section="mcp"]'));
+  await capturePair();
+  await both(p => openApp(p, "integrations", ".int-console"));
+  await both(p => p.getByText("Stripe", { exact: true }).first().waitFor());
+  await capturePair();
   assert.deepEqual(errors, []);
-  const gif = await sharp(frames, { join: { animated: true } })
-    .gif({ delay: delays, loop: 0, effort: 7, dither: 0.4 }).toBuffer();
+  const gif = await encode(frames, delays);
+  const mobileGif = await encode(mobileFrames, [1800, 1800, 1500, 2200, 2300]);
+  await writeFile(path.join(out, "mobile.gif"), mobileGif);
   await sharp({ create: { width: 2324, height: 920, channels: 3, background: "#12141b" } })
     .composite([{ input: desktop, left: 0, top: 0 }, { input: phones[0], left: 1460, top: 12 },
       { input: phones[1], left: 1890, top: 12 }])

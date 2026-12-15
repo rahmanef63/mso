@@ -57,13 +57,11 @@ Tokens with real declared values, all in the token sheet:
 | `--blur` | `26px` | `26px` | `:19`, `:68`, `:115` |
 | `--ui-control-height` | `2.5rem` | `2.5rem` | `:47` |
 
-Four spacing tokens are read but never declared: `--feature-padding`, `--feature-gap`,
-`--ui-control-padding` and `--feature-sidebar-width`. The first three are consumed with
-inline fallbacks at `shell/WindowFrame.svelte:1082` and
-`runtime-apps/T3Workspace.svelte:66-77`; `--feature-sidebar-width` has no consumer at all.
-Treat this as current fact, not as a contract to extend: a feature that needs spacing uses
-the existing scale or its own local value, and a new global layout token needs a decision
-made at the shell layer, not another fallback string.
+Each window overrides the base control height and declares `--feature-padding`,
+`--feature-gap`, `--ui-control-padding` and `--feature-sidebar-width` in
+`shell/feature-surface.css`. Use the [presentation rules](./FRONTEND-CONTRACT.md)
+for sizing and navigation. A feature can change the arrangement of its tools
+when the user resizes a window without changing the active OS profile.
 
 ### Per-shell presentation
 
@@ -166,9 +164,6 @@ Stated plainly because a green gate does not cover them:
 - **`AppFrame` is not a thing here.** `scripts/check-features.mjs` reports
   `frameSlicesWithoutAppFrame`, `slicesWithoutBarrel` and `slicesWithoutTests` as zero
   without computing them. A passing run proves contract coverage and three ratchets only.
-- **`--feature-sidebar-width` has no consumer**, and three other feature tokens exist only
-  as fallback strings. Either declare them or drop them; do not document them as a working
-  scale.
 - **Most modules keep local `$state`.** Three modules use the exact-window store. Do not
   infer whole-product migration from that.
 - **Settings has 10 sections, not 4.** The earlier four-tab description (Preferences,

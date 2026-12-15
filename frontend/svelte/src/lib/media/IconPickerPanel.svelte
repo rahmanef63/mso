@@ -110,9 +110,9 @@
 </div>
 
 <style>
-  .icon-picker { display: grid; gap: 0.75rem; min-width: 0; }
-  .picker-toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
-  .picker-search { flex: 1 1 14rem; }
+  .icon-picker { display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; }
+  .picker-toolbar { display: flex; gap: var(--feature-gap, 0.75rem); flex-wrap: wrap; align-items: flex-end; }
+  .picker-search { min-width: 0; flex: 1 1 14rem; }
   .preview-controls { display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap; }
   .size-field, .color-field { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--muted); }
   .size-field input { width: 6rem; accent-color: var(--accent); }
@@ -122,8 +122,8 @@
   .cat-row button { font-size: 0.75rem; padding: 0.25rem 0.5rem; white-space: nowrap; text-transform: capitalize; }
   .cat-row button.active { border-color: var(--accent); color: var(--accent); }
   .icon-preview-card {
-    display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
-    padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    display: flex; align-items: center; gap: var(--feature-gap, 0.75rem); flex-wrap: wrap;
+    padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--panel));
   }
   .glyph-box { display: grid; place-items: center; width: 4rem; height: 4rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); }
   .glyph-meta { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 8rem; }
@@ -136,9 +136,9 @@
     background: var(--surface); color: var(--text); text-align: center;
   }
   .icon-tile.selected { border-color: var(--accent); background: var(--panel); color: var(--accent); }
-  .tile-label { font-size: 0.6875rem; }
+  .tile-label { overflow-wrap: anywhere; font-size: 0.6875rem; }
   .tile-id { font-size: 0.625rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (max-width: 380px) {
+  @container feature (max-width: 380px) {
     .icon-grid { grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr)); }
     .tile-label { display: none; }
   }

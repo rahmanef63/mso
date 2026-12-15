@@ -196,13 +196,16 @@
   .bd-filter-wrap { display: grid; gap: 0.375rem; margin: 1rem 0; }
   .bd-filter-wrap label { font-size: 0.875rem; font-weight: 600; }
   .bd-filter-wrap input { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
-  .bd-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); }
+  .bd-grid { display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); }
   .bd-small { font-size: 0.75rem; padding: 0.1875rem 0.5rem; }
   .bd-logs { margin-top: 0.875rem; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); }
   .bd-logs pre { margin: 0.5rem 0 0; max-height: 14rem; overflow: auto; font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  @media (max-width: 640px) {
+  @container feature (max-width: 640px) {
+    .bd-bar > .bd-flex:last-child { width: 100%; justify-content: space-between; }
+    .bd-interval { flex: 1; min-width: 0; flex-wrap: wrap; }
+    .bd-interval select { width: auto; min-width: 0; }
     /* Long log lines scroll inside their own box instead of widening the phone page. */
     .bd-logs pre { max-width: 100%; overflow-x: auto; }
   }

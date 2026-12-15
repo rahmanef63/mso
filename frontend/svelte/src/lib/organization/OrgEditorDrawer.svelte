@@ -201,13 +201,13 @@
 
 <style>
   .org-drawer {
-    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    position: fixed; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
     background: color-mix(in srgb, var(--text) 35%, transparent);
     padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
       max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
   }
   .org-drawer-body {
-    width: min(100%, 34rem); max-height: min(88dvh, 42rem); overflow-y: auto; display: grid;
+    width: min(100%, 34rem); min-width: 0; max-height: min(100%, 88dvh, 42rem); overflow-y: auto; display: grid;
     gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem;
     background: var(--panel-solid);
   }
@@ -216,7 +216,7 @@
   .org-fields .field input, .org-fields .field select, .org-fields .field textarea { width: 100%; min-width: 0; }
   .org-wide { grid-column: 1 / -1; }
   .org-hint { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  @media (max-width: 26rem) {
+  @container feature (max-width: 26rem) {
     .org-fields { grid-template-columns: 1fr; }
   }
 </style>

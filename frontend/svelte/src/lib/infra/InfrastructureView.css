@@ -1,7 +1,7 @@
 /* Every rule is scoped to .infra-view so this stylesheet cannot leak onto other features. */
 .infra-view {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--feature-gap, 0.75rem);
   align-content: start;
 }
 .infra-view .infra-title-group {
@@ -14,7 +14,7 @@
   display: flex;
   gap: 0.375rem;
   flex-wrap: wrap;
-  margin: 0.875rem 0 0;
+  margin: 0;
 }
 .infra-view .infra-tabs button {
   font-size: 0.8125rem;
@@ -110,11 +110,14 @@
   background: var(--danger-bg);
   border-color: var(--danger);
 }
-@media (max-width: 420px) {
+@container feature (max-width: 420px) {
   .infra-view .infra-tabs button {
     flex: 1 1 auto;
   }
-  .infra-view .actions button {
-    flex: 1 1 100%;
+  .infra-view .feature-header .actions {
+    width: 100%;
+  }
+  .infra-view .feature-header .actions button {
+    flex: 1 1 7rem;
   }
 }

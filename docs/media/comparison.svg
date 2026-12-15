@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1103" height="610" viewBox="0 0 1103 610" role="img" aria-labelledby="title description">
+<title id="title">MSO and other self-hosted tools by capability</title>
+<desc id="description">Each row is one product. Strong indicates a core strength, Partial indicates limited coverage, and Not offered indicates a capability outside the core scope.</desc>
+<rect width="1103" height="610" rx="18" fill="#101a2b"/>
+<g font-family="system-ui, sans-serif" font-size="17" fill="#ecf2ff">
+<text x="26" y="43" font-weight="600" fill="#bdcbe2">Product</text>
+<text x="300" y="43" text-anchor="middle" fill="#bdcbe2">Workspace</text>
+<text x="442" y="43" text-anchor="middle" fill="#bdcbe2">Linux admin</text>
+<text x="584" y="43" text-anchor="middle" fill="#bdcbe2">App delivery</text>
+<text x="726" y="43" text-anchor="middle" fill="#bdcbe2">Monitoring</text>
+<text x="868" y="43" text-anchor="middle" fill="#bdcbe2">Roles</text>
+<text x="1010" y="43" text-anchor="middle" fill="#bdcbe2">AI and MCP</text>
+<rect x="10" y="64" width="1083" height="52" rx="9" fill="#243c61"/>
+<text x="26" y="96" font-weight="600">MSO</text>
+<rect x="235" y="71" width="130" height="38" rx="7" fill="#90ead6"/><text x="300" y="96" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="377" y="71" width="130" height="38" rx="7" fill="#304666"/><text x="442" y="96" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="519" y="71" width="130" height="38" rx="7" fill="#304666"/><text x="584" y="96" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="661" y="71" width="130" height="38" rx="7" fill="#304666"/><text x="726" y="96" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="803" y="71" width="130" height="38" rx="7" fill="#304666"/><text x="868" y="96" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="945" y="71" width="130" height="38" rx="7" fill="#90ead6"/><text x="1010" y="96" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="10" y="116" width="1083" height="52" rx="9" fill="#152236"/>
+<text x="26" y="148" font-weight="600">Cockpit</text>
+<rect x="235" y="123" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="148" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="123" width="130" height="38" rx="7" fill="#90ead6"/><text x="442" y="148" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="519" y="123" width="130" height="38" rx="7" fill="#304666"/><text x="584" y="148" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="661" y="123" width="130" height="38" rx="7" fill="#304666"/><text x="726" y="148" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="803" y="123" width="130" height="38" rx="7" fill="#90ead6"/><text x="868" y="148" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="945" y="123" width="130" height="38" rx="7" fill="#152236"/><text x="1010" y="148" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="10" y="168" width="1083" height="52" rx="9" fill="#101a2b"/>
+<text x="26" y="200" font-weight="600">Coolify</text>
+<rect x="235" y="175" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="200" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="175" width="130" height="38" rx="7" fill="#304666"/><text x="442" y="200" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="519" y="175" width="130" height="38" rx="7" fill="#90ead6"/><text x="584" y="200" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="661" y="175" width="130" height="38" rx="7" fill="#304666"/><text x="726" y="200" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="803" y="175" width="130" height="38" rx="7" fill="#90ead6"/><text x="868" y="200" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="945" y="175" width="130" height="38" rx="7" fill="#304666"/><text x="1010" y="200" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="10" y="220" width="1083" height="52" rx="9" fill="#152236"/>
+<text x="26" y="252" font-weight="600">Portainer</text>
+<rect x="235" y="227" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="252" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="227" width="130" height="38" rx="7" fill="#304666"/><text x="442" y="252" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="519" y="227" width="130" height="38" rx="7" fill="#90ead6"/><text x="584" y="252" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="661" y="227" width="130" height="38" rx="7" fill="#304666"/><text x="726" y="252" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="803" y="227" width="130" height="38" rx="7" fill="#304666"/><text x="868" y="252" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="945" y="227" width="130" height="38" rx="7" fill="#304666"/><text x="1010" y="252" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="10" y="272" width="1083" height="52" rx="9" fill="#101a2b"/>
+<text x="26" y="304" font-weight="600">Netdata</text>
+<rect x="235" y="279" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="304" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="279" width="130" height="38" rx="7" fill="#101a2b"/><text x="442" y="304" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="519" y="279" width="130" height="38" rx="7" fill="#101a2b"/><text x="584" y="304" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="661" y="279" width="130" height="38" rx="7" fill="#90ead6"/><text x="726" y="304" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="803" y="279" width="130" height="38" rx="7" fill="#304666"/><text x="868" y="304" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="945" y="279" width="130" height="38" rx="7" fill="#90ead6"/><text x="1010" y="304" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="10" y="324" width="1083" height="52" rx="9" fill="#152236"/>
+<text x="26" y="356" font-weight="600">Tailscale SSH</text>
+<rect x="235" y="331" width="130" height="38" rx="7" fill="#152236"/><text x="300" y="356" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="377" y="331" width="130" height="38" rx="7" fill="#304666"/><text x="442" y="356" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="519" y="331" width="130" height="38" rx="7" fill="#152236"/><text x="584" y="356" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="661" y="331" width="130" height="38" rx="7" fill="#152236"/><text x="726" y="356" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="803" y="331" width="130" height="38" rx="7" fill="#90ead6"/><text x="868" y="356" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="945" y="331" width="130" height="38" rx="7" fill="#304666"/><text x="1010" y="356" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="10" y="376" width="1083" height="52" rx="9" fill="#101a2b"/>
+<text x="26" y="408" font-weight="600">File Browser</text>
+<rect x="235" y="383" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="408" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="383" width="130" height="38" rx="7" fill="#101a2b"/><text x="442" y="408" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="519" y="383" width="130" height="38" rx="7" fill="#101a2b"/><text x="584" y="408" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="661" y="383" width="130" height="38" rx="7" fill="#101a2b"/><text x="726" y="408" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="803" y="383" width="130" height="38" rx="7" fill="#304666"/><text x="868" y="408" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="945" y="383" width="130" height="38" rx="7" fill="#101a2b"/><text x="1010" y="408" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="10" y="428" width="1083" height="52" rx="9" fill="#152236"/>
+<text x="26" y="460" font-weight="600">ttyd</text>
+<rect x="235" y="435" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="460" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="435" width="130" height="38" rx="7" fill="#152236"/><text x="442" y="460" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="519" y="435" width="130" height="38" rx="7" fill="#152236"/><text x="584" y="460" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="661" y="435" width="130" height="38" rx="7" fill="#152236"/><text x="726" y="460" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="803" y="435" width="130" height="38" rx="7" fill="#304666"/><text x="868" y="460" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="945" y="435" width="130" height="38" rx="7" fill="#152236"/><text x="1010" y="460" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="10" y="480" width="1083" height="52" rx="9" fill="#101a2b"/>
+<text x="26" y="512" font-weight="600">CasaOS</text>
+<rect x="235" y="487" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="512" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="487" width="130" height="38" rx="7" fill="#304666"/><text x="442" y="512" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="519" y="487" width="130" height="38" rx="7" fill="#304666"/><text x="584" y="512" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="661" y="487" width="130" height="38" rx="7" fill="#304666"/><text x="726" y="512" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="803" y="487" width="130" height="38" rx="7" fill="#101a2b"/><text x="868" y="512" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="945" y="487" width="130" height="38" rx="7" fill="#101a2b"/><text x="1010" y="512" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="10" y="532" width="1083" height="52" rx="9" fill="#152236"/>
+<text x="26" y="564" font-weight="600">Runtipi</text>
+<rect x="235" y="539" width="130" height="38" rx="7" fill="#304666"/><text x="300" y="564" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="377" y="539" width="130" height="38" rx="7" fill="#152236"/><text x="442" y="564" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="519" y="539" width="130" height="38" rx="7" fill="#90ead6"/><text x="584" y="564" fill="#072f33" text-anchor="middle">Strong</text>
+<rect x="661" y="539" width="130" height="38" rx="7" fill="#304666"/><text x="726" y="564" fill="#ecf2ff" text-anchor="middle">Partial</text>
+<rect x="803" y="539" width="130" height="38" rx="7" fill="#152236"/><text x="868" y="564" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+<rect x="945" y="539" width="130" height="38" rx="7" fill="#152236"/><text x="1010" y="564" fill="#b3c2d8" text-anchor="middle">Not offered</text>
+</g></svg>

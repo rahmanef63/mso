@@ -24,6 +24,14 @@ enables it. Both cap new installations at `read` and preserve existing MCP setti
 When MCP is off or demo mode is active, `/mcp` and both OAuth discovery documents return 404.
 When enabled, operational calls require a valid bearer token.
 
+## Tool names in v0.3.0
+
+Discovery defaults to [MCP V3](./mcp/README.md). For example, use
+`mso_system` with `{"action":"snapshot"}` for a read-only host summary.
+References to individual operations below use the [legacy names](./mcp/TOOL-MAPPING.md).
+Legacy calls remain available unless the operator disables them. Use the names and
+schemas returned by the authenticated client's `tools/list`.
+
 ## Settings navigation
 
 `agent_session_open` requires write scope because it can create, rename and relocate a durable session. Read tokens use their automatically conversation-bound session and `agent_session_current`. `local_agent_inbox` never acknowledges messages; its legacy `acknowledge:true` argument is rejected. Use write-scoped `local_agent_inbox_acknowledge` with exact message IDs. These mailbox/session operations are MCP-only conversation capabilities, not host file APIs. Refresh cached client actions after a toolset signature change; existing tokens retain their original scope.

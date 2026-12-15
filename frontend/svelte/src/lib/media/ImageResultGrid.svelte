@@ -38,7 +38,7 @@
   .name { font-size: 0.75rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { font-size: 0.6875rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   figcaption button { font-size: 0.6875rem; padding: 0.125rem 0.375rem; justify-self: start; }
-  @media (max-width: 380px) {
+  @container feature (max-width: 380px) {
     .grid { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); }
   }
 </style>

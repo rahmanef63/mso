@@ -16,7 +16,6 @@
     parent,
     parentTitle,
     sidebarOpen = false,
-    filterText = $bindable(""),
     pathSegments = [],
     roots = [],
     bookmarks = [],
@@ -51,7 +50,6 @@
     parent: string | null;
     parentTitle: string;
     sidebarOpen?: boolean;
-    filterText?: string;
     pathSegments?: readonly PathCrumb[];
     roots?: readonly { label: string; path: string }[];
     bookmarks?: readonly FolderBookmark[];
@@ -133,12 +131,14 @@
     class:open={sidebarOpen}
     aria-label={variant === "finder" ? "Finder Favourites" : "Quick access"}
   >
-    {#if variant === "finder"}
-      <label class="sidebar-search">
-        <span class="sr-only">Filter current folder</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
-        <input type="search" bind:value={filterText} placeholder="Search" />
-      </label>
+    {#if variant === "finder" && onOpenQuickJump}
+      <button type="button" class="place-item folder-jump" onclick={onOpenQuickJump}>
+        <span class="place-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><use href="#g-search" /></svg>
+        </span>
+        <span class="place-label">Quick Jump</span>
+        <span class="sidebar-kbd">Ctrl+K</span>
+      </button>
     {/if}
 
     <p class="sidebar-group-title">{variant === "finder" ? "Favourites" : "Quick access"}</p>
@@ -196,22 +196,21 @@
 
     {#if variant !== "explorer"}
     <p class="sidebar-group-title">Workspace</p>
-    {#if onOpenQuickJump}
-      <button type="button" class="place-item" onclick={onOpenQuickJump}>
-        <span class="sidebar-dot is-blue" aria-hidden="true"></span>
-        <span class="place-label">Quick Jump</span>
-        <span class="sidebar-kbd">Ctrl+K</span>
-      </button>
-    {/if}
     {#if onToggleSplit}
       <button type="button" class="place-item" class:active={splitOpen} onclick={onToggleSplit}>
-        <span class="sidebar-dot is-green" aria-hidden="true"></span>
+        <span class="place-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" />
+          </svg>
+        </span>
         <span class="place-label">Split View</span>
       </button>
     {/if}
     {#if onOpenCommandPalette}
       <button type="button" class="place-item" onclick={onOpenCommandPalette}>
-        <span class="sidebar-dot is-coral" aria-hidden="true"></span>
+        <span class="place-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><use href="#g-sliders" /></svg>
+        </span>
         <span class="place-label">Commands</span>
         <span class="sidebar-kbd">Ctrl+Shift+P</span>
       </button>

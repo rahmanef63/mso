@@ -82,8 +82,13 @@
 
 <style>
   .schedule-form, fieldset, label { display: grid; gap: 0.45rem; min-width: 0; }
-  .schedule-form { gap: 0.85rem; max-width: 38rem; }
-  fieldset { margin: 0; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.85rem; }
+  .schedule-form { gap: var(--feature-gap, 0.85rem); }
+  fieldset {
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--feature-panel-radius, 0.6rem);
+    padding: var(--feature-gap, 0.85rem);
+  }
   legend { padding-inline: 0.25rem; font-weight: 600; }
   label { font-size: 0.875rem; }
   .check { display: flex; align-items: center; gap: 0.5rem; }

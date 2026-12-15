@@ -11,7 +11,7 @@
   .service-hint { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); }
   .service-list {
     list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.625rem;
-    max-height: 26rem; overflow-y: auto;
+    min-width: 0;
   }
   .service-row {
     display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
@@ -31,9 +31,23 @@
   }
   .pill[data-active="on"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-active="failed"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (max-width: 26rem) {
-    .service-actions { width: 100%; }
+  [data-services-state] .service-list {
+    border-radius: var(--feature-panel-radius);
+    background: var(--feature-panel);
+    border: 1px solid var(--border);
+    padding: 0 var(--feature-gap);
+    gap: 0;
   }
-  @media (max-width: 640px) {
-    .service-list { max-height: none; overflow-y: visible; }
+  [data-services-state] .service-list .service-row {
+    padding: var(--feature-gap) 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  [data-services-state] .service-list .service-row + .service-row { border-top: 1px solid var(--border); }
+  .service-info .service-desc { overflow-wrap: anywhere; }
+  @container feature (max-width: 32rem) {
+    .service-actions { width: 100%; }
+    .service-actions button { flex: 1 1 auto; }
+    .service-controls .chip { flex: 1 1 auto; justify-content: center; }
   }

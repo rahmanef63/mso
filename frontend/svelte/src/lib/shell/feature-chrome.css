@@ -1,10 +1,11 @@
-/* Per-shell feature chrome. Files already owns its own bar. Other features
-   use one flat command row on macOS and Windows, and no second title on phones. */
+@import "./feature-frame.css";
+@import "./feature-surface.css";
+@import "./feature-controls.css";
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header h2.app-title,
-.workspace:is([data-chrome="ios"], [data-chrome="android"]) .feature-header h2.app-title,
-.workspace:is([data-chrome="ios"], [data-chrome="android"]) .win-body > section > .feature-header > h2,
-.workspace:is([data-chrome="ios"], [data-chrome="android"]) .win-body > section > .feature-header > div > h2 {
+/* Hide only a repeated app title. Nested section headings still identify their own content. */
+.win-frame:is([data-chrome="macos"], [data-chrome="windows"]) .win-body > section > .feature-header h2.app-title,
+.win-frame:is([data-chrome="ios"], [data-chrome="android"]) .win-body > section > .feature-header > h2,
+.win-frame:is([data-chrome="ios"], [data-chrome="android"]) .win-body > section > .feature-header > div > h2 {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -16,64 +17,56 @@
   border: 0;
 }
 
-.workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header {
-  gap: 2px;
-  flex-wrap: nowrap;
-  min-height: 40px;
-  padding: 2px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header h2 {
-  font-size: 13px;
+  font-size: var(--feature-command-type);
   font-weight: 600;
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
-  :is(.feature-header, .service-actions, .terminal-shell .toolbar, .terminal-shell .pane-head)
+  :is(.service-actions, .terminal-shell .toolbar, .terminal-shell .pane-head)
   button {
-  min-height: 32px;
+  min-height: var(--ui-control-height);
   padding: 0 10px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--feature-command-type);
   font-weight: 400;
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
-  :is(.feature-header, .service-actions, .terminal-shell .toolbar) button:hover:not(:disabled) {
+  :is(.service-actions, .terminal-shell .toolbar) button:hover:not(:disabled) {
   background: var(--fill);
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
-  :is(.feature-header, .service-actions, .terminal-shell) button.danger {
+  :is(.service-actions, .terminal-shell) button.danger {
   color: var(--danger);
   background: transparent;
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
-  :is(.feature-header, .terminal-shell) button.primary {
-  background: var(--accent);
+  .terminal-shell button.primary {
+  background: var(--feature-action);
   color: var(--accent-text);
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header .cmd-search {
-  margin-left: auto;
+  margin-inline-start: auto;
   min-width: 0;
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
-  :is(.feature-header, .terminal-shell .toolbar) input[type="search"] {
-  width: min(14rem, 42vw);
-  min-height: 32px;
+  .terminal-shell .toolbar input[type="search"] {
+  width: min(14rem, 100%);
+  min-height: var(--ui-control-height);
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: var(--bg);
-  font-size: 13px;
+  font-size: var(--feature-command-type);
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-scroll {
@@ -90,13 +83,13 @@
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-table button {
-  min-height: 28px;
+  min-height: var(--ui-control-height);
   padding: 0 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--feature-command-type);
   font-weight: 400;
 }
 
@@ -128,9 +121,9 @@
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .chip {
-  min-height: 32px;
+  min-height: var(--ui-control-height);
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text);
 }
@@ -196,17 +189,11 @@
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .add {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .xterm-host {
   border: 0;
   border-radius: 0;
-}
-
-@media (max-width: 640px) {
-  .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .feature-header {
-    flex-wrap: wrap;
-  }
 }

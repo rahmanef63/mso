@@ -166,7 +166,8 @@
     position: absolute; right: 0; bottom: calc(100% + 0.25rem); z-index: 20;
     min-width: 14rem; max-width: min(20rem, 90vw); margin: 0; padding: 0.25rem;
     list-style: none; background: var(--panel-solid); border: 1px solid var(--border);
-    border-radius: 0.5rem; box-shadow: var(--shadow-pop);
+    max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: var(--feature-panel-radius, 0.5rem); box-shadow: var(--shadow-pop);
   }
   .menu-item {
     display: grid; gap: 0.125rem; width: 100%; padding: 0.375rem 0.5rem; text-align: left;
@@ -175,8 +176,9 @@
   .menu-item:hover, .menu-item:focus-visible { background: var(--surface); }
   .menu-label { font-size: 0.8125rem; font-weight: 600; }
   .menu-hint { font-size: 0.6875rem; color: var(--muted); }
-  @media (max-width: 640px), (pointer: coarse) {
+  @container feature (max-width: 640px) {
     .search { flex: 1 1 100%; }
-    .menu { left: 0; right: auto; }
+    .snippets { position: static; }
+    .menu { left: 0; right: auto; min-width: 0; width: min(100%, 20rem); max-width: 100%; }
   }
 </style>

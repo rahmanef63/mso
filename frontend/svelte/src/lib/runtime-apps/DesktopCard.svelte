@@ -86,7 +86,7 @@
 
 <style>
   .bd-flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .bd-card { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); min-width: 0; }
+  .bd-card { display: grid; gap: 0.5rem; padding: var(--feature-padding, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; }
   .bd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .bd-info { display: grid; gap: 0.25rem; min-width: 0; flex: 1 1 12rem; }
   .bd-name { font-family: var(--font-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
@@ -102,7 +102,7 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  @media (max-width: 400px) {
+  @container feature (max-width: 400px) {
     .bd-actions button { flex: 1 1 calc(50% - 0.25rem); }
   }
 </style>

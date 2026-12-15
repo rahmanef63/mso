@@ -124,12 +124,7 @@
 </section>
 
 <style>
-  .task-manager { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-  .task-content { overflow: auto; min-height: 0; padding: 0.75rem; }
-  .task-content > .wf-tabs { margin-bottom: 0.75rem; }
-  .task-content > button { margin-top: 0.75rem; }
-  @media (max-width: 640px) {
-    .task-manager { height: auto; overflow: visible; }
-    .task-content { overflow: visible; padding: 0; }
-  }
+  .task-manager { display: grid; align-content: start; gap: var(--feature-gap, 0.75rem); }
+  .task-content { min-width: 0; display: grid; gap: var(--feature-gap, 0.75rem); }
+  .task-content > button { justify-self: start; }
 </style>

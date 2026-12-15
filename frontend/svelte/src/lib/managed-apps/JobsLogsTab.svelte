@@ -152,7 +152,7 @@
     border-radius: 0.5rem; background: var(--panel-solid); color: var(--text);
     font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  @media (max-width: 400px) {
+  @container feature (max-width: 400px) {
     .block-head { align-items: flex-start; }
   }
 </style>

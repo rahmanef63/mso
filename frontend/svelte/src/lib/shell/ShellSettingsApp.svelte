@@ -118,10 +118,9 @@
   }
 
   function onGridChoice(event: MouseEvent) {
-    const hit = (event.target as HTMLElement | null)?.closest?.(".os-choice-hit");
-    if (!hit) return;
+    const hit = event.currentTarget as HTMLButtonElement;
     const select = hit.parentElement?.querySelector("select");
-    if (!(select instanceof HTMLSelectElement)) return;
+    if (!select || select.disabled) return;
     const apply = {
       "ss-desktop-shell": handleDesktopSelect,
       "ss-mobile-shell": handleMobileSelect,
@@ -261,7 +260,7 @@
       {#if view.notice}<p class="feedback ok">{view.notice}</p>{/if}
       {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
 
-      <div class="ss-grid" onclick={onGridChoice}>
+      <div class="ss-grid">
         <div class="field">
           <label for="ss-desktop-shell">Desktop shell (over 640px)</label>
           <select id="ss-desktop-shell" value={selectedDesktop} disabled={view.saving} onchange={handleDesktopSelect}>
@@ -269,7 +268,7 @@
             <option value="windows">Windows</option>
             <option value="dashboard">Dashboard</option>
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-mobile-shell">Mobile shell (up to 640px)</label>
@@ -277,17 +276,17 @@
             <option value="ios">iOS</option>
             <option value="android">Android</option>
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-chrome">Active shell override</label>
           <select id="ss-chrome" value={selectedOverride} disabled={view.saving} onchange={handleOverrideSelect}>
-            <option value="auto">Auto (use desktop / mobile choice)</option>
+            <option value="auto">Auto by screen width</option>
             {#each CHROME_PROFILES as profile (profile.id)}
               <option value={profile.id}>Pin {profile.label}</option>
             {/each}
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-ios-style">iOS presentation</label>
@@ -295,7 +294,7 @@
             <option value="classic">iOS Classic</option>
             <option value="modern">iOS Modern (glass controls)</option>
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-theme">Theme</label>
@@ -304,7 +303,7 @@
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-wallpaper">Wallpaper</label>
@@ -313,7 +312,7 @@
               <option value={wp.id}>{wp.label}</option>
             {/each}
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-dock-position">Dock position</label>
@@ -322,7 +321,7 @@
             <option value="left">Left edge</option>
             <option value="right">Right edge</option>
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
         <div class="field">
           <label for="ss-dock-visibility">Dock visibility</label>
@@ -331,7 +330,7 @@
             <option value="auto">Auto-hide</option>
             <option value="smart">Smart-hide (hide on window overlap)</option>
           </select>
-          <button type="button" class="os-choice-hit" tabindex="-1" aria-hidden="true"></button>
+          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
         </div>
       </div>
 
@@ -381,7 +380,7 @@
 </section>
 
 <style>
-  .ss-grid { margin-top: 1rem; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+  .ss-grid { margin-top: var(--feature-gap, 1rem); align-items: end; display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
   .ss-grid > * { min-width: 0; }
   .ss-grid .field { position: relative; }
   .ss-grid select { width: 100%; pointer-events: none; }
@@ -416,7 +415,17 @@
   .ss-scale-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ss-scale-head label { font-size: 0.875rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
   .ss-scale input[type="range"] { width: 100%; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
-  .ss-toggles { margin: 1rem 0 0; padding: 0.75rem; border: 1px solid transparent; border-radius: 0.5rem; display: grid; gap: 0.5rem; background: color-mix(in srgb, var(--panel-solid) 72%, transparent); }
+  .ss-toggles {
+    display: grid; gap: var(--feature-gap, 0.5rem); min-width: 0;
+    margin: 1rem 0 0; padding: var(--feature-padding, 0.75rem);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem);
+    background: var(--feature-panel, var(--panel-solid));
+  }
+  @container feature (max-width: 32rem) {
+    .ss-grid { grid-template-columns: minmax(0, 1fr); }
+    .ss-toggle { justify-content: space-between; }
+    .ss-toggle input { order: 1; }
+  }
   .ss-toggles legend { padding: 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .ss-toggle { display: inline-flex; align-items: center; gap: 0.625rem; min-height: var(--ui-control-height); font-weight: 600; color: var(--text); cursor: pointer; }
   .ss-toggle input { min-height: 1.25rem; width: 1.25rem; padding: 0; margin: 0; }

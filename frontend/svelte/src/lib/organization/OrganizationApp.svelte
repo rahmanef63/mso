@@ -30,9 +30,8 @@
   let notice = $state("");
   let controller: ReturnType<typeof createOrganizationController> | undefined;
 
-  // The shell does not pass a role to this app, so edits stay visible and the server decides.
   // Organization writes require operator (seat execution bindings require Owner).
-  let canEdit = $derived(role !== "viewer");
+  let canEdit = $derived(role === "operator" || role === "owner");
 
   let runtimeBySeat = $derived.by(() => {
     if (view.kind !== "ready") return new Map<string, OrganizationSeatRuntime>();
@@ -69,7 +68,8 @@
   let filteredUnits = $derived.by<OrganizationUnit[]>(() => {
     const query = filterQuery.trim().toLowerCase();
     if (!query) return units;
-    return units.filter((unit) =>
+    const matching = new Set(filteredSeats.map((seat) => seat.unitId));
+    return units.filter((unit) => matching.has(unit.id) ||
       `${unit.name} ${unit.key} ${unit.kind} ${unit.status} ${unit.description ?? ""}`.toLowerCase().includes(query));
   });
 
@@ -83,7 +83,7 @@
   function selectUnit(id: string) {
     unitId = id;
     selectedSeatId = null;
-    mode = "chart";
+    if (!filteredSeats.some((seat) => seat.unitId === id)) filterQuery = "";
   }
 
   function clearScope() {
@@ -163,7 +163,7 @@
 
   <div class="org-filter-wrap">
     <label for="org-filter">Filter units and seats</label>
-    <input id="org-filter" type="search" bind:value={filterQuery} placeholder="Unit, seat name, role, target, or runtime status" />
+    <input id="org-filter" type="search" bind:value={filterQuery} placeholder="Unit, seat, role or status" />
   </div>
 
   {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
@@ -179,7 +179,9 @@
     {:else}
       <div class="org-workspace">
         <div class="org-main">
-          {#if mode === "chart"}
+          {#if filterQuery.trim() && stateTag === "no-filter-matches"}
+            <p>No units or seats match "{filterQuery.trim()}".</p>
+          {:else if mode === "chart"}
             <OrgChartCanvas
               chart={{ ...view.chart, units: filteredUnits, seats: filteredSeats }}
               runtime={view.runtime}
@@ -190,7 +192,7 @@
               onopenseat={(seat) => { selectedSeatId = seat.id; }}
             />
           {:else if (unitId ? filteredSeats.length : filteredUnits.length) === 0}
-            <p>No units or seats match "{filterQuery.trim()}".</p>
+            <p>No seats assigned to this unit.</p>
           {:else}
             <OrgRecordList
               scopedToUnit={Boolean(unitId)}

@@ -74,10 +74,10 @@
     list-style: none;
     display: grid;
     gap: 0.375rem;
-    padding: 0.875rem;
+    padding: var(--feature-padding, 0.875rem);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    background: var(--panel-solid);
+    border-radius: var(--feature-panel-radius, 0.75rem);
+    background: var(--feature-panel, var(--panel-solid));
     min-width: 0;
   }
   .feat-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }

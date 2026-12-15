@@ -130,6 +130,7 @@
             onclick={() => onSelectOwner(facet.id)}
           >
             <span class="int-rail-avatar" aria-hidden="true">{userInitials(facet.id)}</span>
+            <span class="int-workspace-name">{facet.label}</span>
             {#if facet.isDefault}
               <span class="int-rail-default" aria-hidden="true"></span>
             {/if}

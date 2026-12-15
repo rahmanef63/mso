@@ -6,7 +6,7 @@
   // raw escape handling that a span-based renderer cannot provide. Panes stay
   // mounted while hidden so switching tabs never kills a shell; the PTY opens
   // on first activation to save host slots.
-  import { onMount } from "svelte";
+  import { getContext, onMount } from "svelte";
   import { createTerminalController, initialTerminalState, type TerminalState } from "./term-controller";
   import { bufferText, searchLines, stepMatch, type LineMatch } from "./term-buffer";
   import { documentThemeMode, watchTheme, createXtermSession } from "./term-xterm";
@@ -39,6 +39,8 @@
     tabCount?: number;
   } = $props();
 
+  // The shell retains demo mode when navigation replaces the original query string.
+  const offline = getContext<boolean>("mso-demo") === true;
   const MIN_FONT = 10;
   const MAX_FONT = 22;
   const COPY_FEEDBACK_MS = 1600;
@@ -232,7 +234,18 @@
       if (active) session.focus();
     })();
 
-    controller = createTerminalController(
+    if (offline) {
+      writeChunk(new TextEncoder().encode([
+        "MSO  /  Offline demo",
+        "Read-only example. No commands run on the host.",
+        "",
+        "demo@localhost:~$ ls",
+        "docs  notes  projects  README.md",
+        "",
+        "demo@localhost:~$ ls projects",
+        "mso-status.md",
+      ].join("\r\n")));
+    } else controller = createTerminalController(
       (next) => { view = next; },
       { onChunk: writeChunk },
     );
@@ -260,7 +273,7 @@
 
   // Lazy start: a tab that is created but never opened does not consume a PTY.
   $effect(() => {
-    if (active && !started && autoConnect && ready) {
+    if (!offline && active && !started && autoConnect && ready) {
       started = true;
       void controller?.connect(initialCwd);
     }
@@ -290,7 +303,9 @@
 
   <div class="dock">
     <TerminalSessionBar title={sessionTitle} count={tabCount} {keyboardOpen} onkeyboard={toggleKeyboard} />
-    {#if view.status !== "connected" && view.status !== "connecting"}
+    {#if offline}
+      <span class="sr-only">Read-only terminal example. No commands run on the host.</span>
+    {:else if view.status !== "connected" && view.status !== "connecting"}
       <button type="button" class="reconnect" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
     {/if}
     <span class="sr-only" role="status" aria-live="polite">{statusText}{cols > 0 ? `, ${cols} by ${rows}` : ""}{copied ? ", copied scrollback" : ""}</span>
