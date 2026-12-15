@@ -4,6 +4,7 @@
   import {
     entryBadgeText, entryKindLabel, formatMtime, type SortDir, type SortField,
   } from "./files-meta.ts";
+  import { focusEntryAction } from "./files-entry-focus.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
 
   let {
@@ -70,31 +71,35 @@
 
 <div class="explorer-table" data-view-mode="details">
   <div class="exp-head">
-    <input
-      type="checkbox"
-      class="entry-check"
-      aria-label="Select all entries"
-      checked={allSelected}
-      disabled={busy || entries.length === 0}
-      onchange={onToggleSelectAll}
-    />
+    <label class="file-selection">
+      <input
+        type="checkbox"
+        class="entry-check"
+        aria-label="Select all entries"
+        checked={allSelected}
+        disabled={busy || entries.length === 0}
+        onchange={onToggleSelectAll}
+      />
+    </label>
     <button type="button" class="exp-sort-btn" onclick={() => onSortColumn("name")}>Name{sortMark("name")}</button>
     <button type="button" class="exp-sort-btn exp-col-mtime" onclick={() => onSortColumn("mtime")}>Modified{sortMark("mtime")}</button>
     <button type="button" class="exp-sort-btn exp-col-type" onclick={() => onSortColumn("kind")}>Type{sortMark("kind")}</button>
     <button type="button" class="exp-sort-btn exp-col-size" onclick={() => onSortColumn("size")}>Size{sortMark("size")}</button>
-    <span class="exp-actions-head">Actions</span>
+    <span class="exp-actions-head sr-only">Actions</span>
   </div>
   {#each entries as entry (entry.name)}
     {@const checked = selectedNames.has(entry.name)}
     <div class="exp-row" class:selected={checked || selectedName === entry.name || previewName === entry.name}>
-      <input
-        type="checkbox"
-        class="entry-check"
-        aria-label={`Select ${entry.name}`}
-        checked={checked}
-        disabled={busy}
-        onchange={() => onToggleSelect(entry.name)}
-      />
+      <label class="file-selection">
+        <input
+          type="checkbox"
+          class="entry-check"
+          aria-label={`Select ${entry.name}`}
+          checked={checked}
+          disabled={busy}
+          onchange={() => onToggleSelect(entry.name)}
+        />
+      </label>
       {#if renamingName === entry.name}
         <form
           class="rename-inline-row"
@@ -107,7 +112,7 @@
             bind:value={renameDraft}
             disabled={busy}
             autocomplete="off"
-            onkeydown={(e) => { if (e.key === "Escape") onCancelRename(); }}
+            use:focusEntryAction={onCancelRename}
           />
           <button type="submit" class="compact-btn primary" disabled={busy}>Save</button>
           <button type="button" class="compact-btn" disabled={busy} onclick={onCancelRename}>Cancel</button>
@@ -117,7 +122,7 @@
           type="button"
           class="exp-open"
           disabled={busy}
-          data-entry-open={entry.name}
+          title={entry.name} data-entry-open={entry.name}
           onclick={(e) => onActivate(entry, e)}
         >
           <span class="exp-glyph" class:dir={entry.kind === "dir"} aria-hidden="true">
@@ -134,7 +139,7 @@
           <button type="button" class="compact-btn danger" disabled={busy} onclick={() => onConfirmDelete(entry.name)}>
             Confirm delete
           </button>
-          <button type="button" class="compact-btn" disabled={busy} onclick={onCancelDelete}>Cancel</button>
+          <button type="button" class="compact-btn" disabled={busy} use:focusEntryAction={onCancelDelete} onclick={onCancelDelete}>Cancel</button>
         {:else}
           <FilesEntryMenu
             {entry}
@@ -150,16 +155,6 @@
             onZip={() => onZipEntry(entry.name)}
             onDelete={() => onStartDelete(entry.name)}
           />
-          <button
-            type="button"
-            class="entry-delete"
-            disabled={busy}
-            data-delete-entry={entry.name}
-            aria-label={`Delete ${entry.name}`}
-            onclick={() => onStartDelete(entry.name)}
-          >
-            Delete
-          </button>
         {/if}
       </div>
     </div>

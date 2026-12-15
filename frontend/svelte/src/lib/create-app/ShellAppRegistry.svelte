@@ -53,13 +53,10 @@
     </ul>
   {/if}
 
-  {#if !snapshot.configurable}
-    <p class="feedback pending">This app registry is managed by deployment configuration and cannot be edited here.</p>
-  {/if}
 </div>
 
 <style>
-  .ca-registry { display: grid; gap: 0.75rem; align-content: start; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); }
+  .ca-registry { display: grid; gap: 0.75rem; align-content: start; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .ca-registry h3 { margin: 0; font-size: 0.875rem; }
   .ca-flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .ca-hint { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }

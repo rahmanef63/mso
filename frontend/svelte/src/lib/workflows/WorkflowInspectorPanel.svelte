@@ -9,6 +9,7 @@
     draft: WorkflowGraphDraft | null;
     selectedNode: WorkflowNode | null;
     selectedEdge: WorkflowEdge | null;
+    onSelectNode: (id: string) => void;
     onAddNode: (item: WorkflowPaletteItem) => void;
     onUpdateNode: (nodeId: string, patch: Partial<WorkflowNode>) => void;
     onDeleteNode: (nodeId: string) => void;
@@ -18,11 +19,13 @@
   };
 
   let {
-    draft, selectedNode, selectedEdge, onAddNode, onUpdateNode,
+    draft, selectedNode, selectedEdge, onSelectNode, onAddNode, onUpdateNode,
     onDeleteNode, onUpdateEdge, onDeleteEdge, onUpdateDraftMeta,
   }: Props = $props();
 
   let subTab = $state<SubTab>("inspector");
+  let selection = $derived(selectedNode?.id ?? selectedEdge?.id);
+  $effect(() => { if (selection) subTab = "inspector"; });
   let confirmDeleteNodeId = $state<string | null>(null);
 
   const editableNodeTypes: readonly { value: WorkflowNodeType; label: string }[] = [
@@ -59,6 +62,15 @@
     <button type="button" role="tab" class="wf-subtab" aria-selected={subTab === "palette"} class:primary={subTab === "palette"} onclick={() => { subTab = "palette"; }}>Add Nodes</button>
     <button type="button" role="tab" class="wf-subtab" aria-selected={subTab === "settings"} class:primary={subTab === "settings"} onclick={() => { subTab = "settings"; }}>Workflow</button>
   </div>
+
+  {#if draft?.nodes.length && subTab === "inspector"}
+    <select aria-label="Inspect node" value={selectedNode?.id ?? ""} onchange={e => onSelectNode(e.currentTarget.value)}>
+      <option value="" disabled>Choose a node</option>
+      {#each draft.nodes as item (item.id)}
+        <option value={item.id}>{item.name}</option>
+      {/each}
+    </select>
+  {/if}
 
   {#if !draft}
     <p class="wf-note">Select or create a workflow to edit nodes and metadata.</p>
@@ -173,17 +185,14 @@
       <button type="button" class="danger wf-chip" onclick={() => onDeleteEdge(selectedEdge.id)}>Delete edge</button>
     </div>
   {:else}
-    <div class="wf-pane-body">
-      <p class="wf-note">Click a node or edge on the canvas to inspect and edit its configuration, or add a new node from the palette.</p>
-      <button type="button" class="primary wf-chip" onclick={() => { subTab = "palette"; }}>Open node palette</button>
-      <button type="button" class="wf-chip" onclick={() => { subTab = "settings"; }}>Edit workflow metadata</button>
-    </div>
+    <p class="wf-note">{draft.nodes.length ? "Select a connection on the graph to edit it." : "Choose Add Nodes to start this workflow."}</p>
   {/if}
 </aside>
 
 <style>
   .wf-inspector { display: grid; gap: 0.625rem; align-content: start; min-width: 0; border: 1px solid var(--border); border-radius: 0.625rem; padding: 0.625rem; background: var(--surface); }
   .wf-subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
+  .wf-inspector > select { width: 100%; min-width: 0; }
   .wf-subtab { min-height: 2rem; padding: 0.25rem 0.4rem; font-size: 0.78rem; }
   .wf-pane-body { display: grid; gap: 0.55rem; min-width: 0; max-height: 30rem; overflow-y: auto; }
   .wf-pane-body textarea { width: 100%; min-width: 0; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); color: var(--text); font: inherit; font-size: 0.82rem; resize: vertical; }

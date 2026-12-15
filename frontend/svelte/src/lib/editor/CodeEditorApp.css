@@ -16,7 +16,12 @@
   .workspace-split.split-active { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .preview-slot { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--border); }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.65rem; padding: 1.5rem 1rem; text-align: center; color: var(--muted); background: var(--panel-solid); }
-  .empty-btn { min-height: 1.95rem; padding: 0.25rem 0.65rem; font-size: 0.78rem; }
+  .ide-root .empty-state h3 { color: var(--text); font-size: 1.125rem; }
+  .ide-root .empty-state p { margin: 0 0 var(--feature-gap); max-width: 36ch; }
+  .empty-btn { min-height: var(--ui-control-height); font-size: var(--feature-command-type); }
+  .ide-root .tab-close, .ide-root .tab-add { min-inline-size: var(--ui-control-height); min-block-size: var(--ui-control-height); }
+  .ide-root .toolbar-tools, .ide-root .status-right { min-width: 0; }
+  .ide-root .lang-select { padding-inline-end: 1.65rem; }
   .error-text { color: var(--danger); margin: 0; }
   .inline-feedback { margin: 0; padding: 0.35rem 0.65rem; font-size: 0.78rem; border-bottom: 1px solid var(--border); }
   .inline-feedback.ok { background: var(--ok-bg); color: var(--ok); }
@@ -25,10 +30,17 @@
     .workspace-split.split-active { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(7rem, 1fr)); overflow: auto; }
     .preview-slot { border-left: 0; border-top: var(--feature-rule); }
   }
-  @container feature (max-width: 40rem) {
-    .ide-body.with-sidebar { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(12rem, 1fr); }
+  @container feature (max-width: 640px) {
+    .ide-body.with-sidebar { grid-template-columns: minmax(0, 1fr); }
+    .ide-body.with-sidebar .ide-main { display: none; }
+    .ide-body.with-sidebar .explorer { max-height: none; }
     .ide-main { min-height: 12rem; overflow: auto; }
     .ide-root .toolbar-tools { max-width: 100%; }
     .ide-root .empty-btn, .ide-root .tab-add { min-height: var(--ui-control-height); min-width: var(--ui-control-height); }
     .ide-root .explorer .tree-row { min-height: var(--ui-control-height); }
+    .ide-root .status-path, .ide-root .status-item { display: none; }
+    .ide-root .status-right { width: 100%; }
+    .ide-root .status-right :is(select, button) { min-height: var(--ui-control-height); font-family: var(--font-sans); font-size: 0.8125rem; }
+    .ide-root .status-right button { padding-inline: 0.35rem; }
+    .ide-root .status-right select { flex: 1; min-width: 5rem; width: 0; }
   }

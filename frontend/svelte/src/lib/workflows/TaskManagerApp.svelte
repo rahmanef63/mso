@@ -95,17 +95,17 @@
 <section class="task-manager" aria-label="Task Manager">
   <header class="feature-header">
     <h2>Task Manager</h2>
+    {#if role === "owner"}
+      <div class="wf-tabs" role="group" aria-label="Task views">
+        <button type="button" aria-pressed={tab === "runs"} class:primary={tab === "runs"} onclick={() => tab = "runs"} aria-label="Workflow runs">Runs</button>
+        <button type="button" aria-pressed={tab === "inbox"} class:primary={tab === "inbox"} onclick={() => tab = "inbox"}>Local inbox</button>
+      </div>
+    {/if}
     {#if tab === "runs"}
       <button type="button" disabled={busy || loading} onclick={() => { void refresh(); if (selectedId) void inspect(selectedId); }}>Refresh</button>
     {/if}
   </header>
   <div class="task-content">
-    {#if role === "owner"}
-      <div class="wf-tabs" role="group" aria-label="Task views">
-        <button type="button" aria-pressed={tab === "runs"} class:primary={tab === "runs"} onclick={() => tab = "runs"}>Workflow runs</button>
-        <button type="button" aria-pressed={tab === "inbox"} class:primary={tab === "inbox"} onclick={() => tab = "inbox"}>Local inbox</button>
-      </div>
-    {/if}
     {#if tab === "inbox" && role === "owner"}
       <LocalTaskInbox />
     {:else}
@@ -127,4 +127,9 @@
   .task-manager { display: grid; align-content: start; gap: var(--feature-gap, 0.75rem); }
   .task-content { min-width: 0; display: grid; gap: var(--feature-gap, 0.75rem); }
   .task-content > button { justify-self: start; }
+  .task-manager .feature-header { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+  .feature-header h2 { margin-inline-end: auto; }
+  @container feature (max-width: 32rem) {
+    .task-manager .feature-header button { padding-inline: 0.4rem; font-size: 0.875rem; }
+  }
 </style>

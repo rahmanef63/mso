@@ -17,8 +17,14 @@
   margin: 0;
 }
 .infra-view .infra-tabs button {
-  font-size: 0.8125rem;
-  padding: 0.25rem 0.625rem;
+  min-width: 0;
+  font-size: var(--feature-command-type);
+  padding-inline: .5rem;
+  overflow-wrap: anywhere;
+}
+.infra-view .infra-tabs button[aria-pressed="true"] {
+  background: var(--feature-action);
+  color: var(--accent-text);
 }
 .infra-view .infra-meta {
   margin: 0;
@@ -111,13 +117,18 @@
   border-color: var(--danger);
 }
 @container feature (max-width: 420px) {
+  .infra-view .infra-tabs { min-width: 100%; }
   .infra-view .infra-tabs button {
+    padding-inline: .125rem;
     flex: 1 1 auto;
   }
   .infra-view .feature-header .actions {
     width: 100%;
   }
   .infra-view .feature-header .actions button {
-    flex: 1 1 7rem;
+    flex: 1 1 auto;
   }
+}
+@container feature (max-width: 17.5rem) {
+  .infra-view .infra-tabs button { flex-basis: 100%; }
 }

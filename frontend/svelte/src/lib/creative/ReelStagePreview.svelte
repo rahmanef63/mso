@@ -99,7 +99,7 @@
     >
       {#if active}
         <div class="stage-hud">
-          <span>Clip {active.index + 1}/{clipCount}: {active.clip.title}</span>
+          <span title={active.clip.title}>Clip {active.index + 1}/{clipCount}{#if mediaSrc} · {active.clip.title}{/if}</span>
           <span class="mono">{active.clip.transition.toUpperCase()}</span>
         </div>
 
@@ -138,7 +138,7 @@
           <p
             class="stage-caption pos-{captionPos} style-{captionStyle}"
             class:no-pill={!captionPill}
-            style:font-size="{captionSize}px"
+            style:font-size="min({captionSize}px, max(12px, 5cqh))"
           >
             {fallbackText}
           </p>
@@ -155,9 +155,9 @@
     </div>
   </div>
 
-  <div class="transport-bar" role="toolbar" aria-label="Playback transport">
+  <div class="transport-bar" role="group" aria-label="Playback transport">
     <div class="transport-group">
-      <button type="button" onclick={onPrevClip} disabled={clipCount === 0} aria-label="Previous clip">Prev</button>
+      <button type="button" onclick={onPrevClip} disabled={!active || active.index === 0} title="Previous clip" aria-label="Previous clip"><svg width="18" height="18" aria-hidden="true"><use href="#g-skip-back"/></svg></button>
       <button
         type="button"
         class="primary"
@@ -167,7 +167,7 @@
       >
         {playing ? "Pause" : "Play"}
       </button>
-      <button type="button" onclick={onNextClip} disabled={clipCount === 0} aria-label="Next clip">Next</button>
+      <button type="button" onclick={onNextClip} disabled={!active || active.index >= clipCount - 1} title="Next clip" aria-label="Next clip"><svg width="18" height="18" aria-hidden="true"><use href="#g-skip-fwd"/></svg></button>
     </div>
 
     <span class="timecode mono" aria-label="Current timecode">
@@ -188,19 +188,19 @@
 <style>
   .stage-wrap { display: grid; gap: 0.625rem; min-width: 0; }
   .stage-well {
-    display: grid; place-items: center; padding: 0.75rem; min-height: 15rem;
+    display: grid; place-items: center; container: reel-preview / size; min-height: 0;
     border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface);
   }
   .stage-frame {
-    position: relative; width: 100%; max-width: 28rem; max-height: 22rem;
+    position: relative; width: 100%; min-height: 0; max-width: min(100%, 177.778cqh);
     display: grid; place-items: center; overflow: hidden; border-radius: 0.625rem;
     border: 1px solid var(--border); color: #f5f5f7;
   }
-  .stage-frame.portrait { max-width: 13.5rem; }
-  .stage-frame.square { max-width: 19rem; }
+  .stage-frame.portrait { max-width: min(100%, 56.25cqh); }
+  .stage-frame.square { max-width: min(100%, 100cqh); }
   .media-layer { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity 120ms ease, transform 120ms ease; }
   .stage-media { width: 100%; height: 100%; }
-  .stage-card { display: grid; gap: 0.35rem; padding: 1.25rem; text-align: center; overflow-wrap: anywhere; }
+  .stage-card { display: grid; gap: 0.35rem; padding: 0.4rem; text-align: center; overflow-wrap: anywhere; }
   .stage-card strong { font-size: 1.05rem; color: #ffffff; }
   .card-meta { font-family: var(--font-mono); font-size: 0.75rem; color: #d4d4dc; }
   .stage-empty { margin: 0; padding: 1rem; text-align: center; color: #d4d4dc; font-size: 0.875rem; }

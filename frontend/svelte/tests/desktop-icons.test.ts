@@ -139,3 +139,12 @@ test("icon positions round-trip and ignore a blocked store", () => {
   assert.deepEqual(readDesktopIconPositions(["files"], null).files, { x: 0, y: 0 });
   assert.deepEqual(readSavedIconPositions(["files"], null), {});
 });
+
+test("placing a shortcut exchanges occupied cells and leaves unoccupied positions alone", async () => {
+  const { placeShortcuts, gridPoint } = await import("../src/lib/shell/desktop-icon-pos.ts");
+  const origins = { files: gridPoint(0) };
+  const layout = { files: gridPoint(1), editor: gridPoint(1), docs: gridPoint(2) };
+  assert.deepEqual(placeShortcuts(layout, origins), { files: gridPoint(1), editor: gridPoint(0), docs: gridPoint(2) });
+  const free = { ...layout, files: gridPoint(3) };
+  assert.deepEqual(placeShortcuts(free, origins), free);
+});

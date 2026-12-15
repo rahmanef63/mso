@@ -183,6 +183,12 @@ try {
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export Image" });
   await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  const exportButton = root.getByRole("button", { name: "Export", exact: true });
+  assert.ok(await exportButton.evaluate((button) => document.activeElement === button), "closing export restores focus");
+  await exportButton.click();
+  await dialog.waitFor();
   await page.getByLabel("Save to VPS path (/api/v1/fs/write)").fill("~/Pictures/out.png.dataurl");
   await dialog.getByRole("button", { name: "Save to VPS" }).click();
   await dialog.waitFor({ state: "detached" });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import type { OrganizationSeat, OrganizationUnit } from "./org-api.ts";
   import {
     draftTarget, emptySeatDraft, emptyUnitDraft, seatDraftFrom, unitDraftFrom,
@@ -22,6 +22,12 @@
 
   let draftUnit = $state<UnitDraft>(untrack(() => (unit ? unitDraftFrom(unit) : emptyUnitDraft())));
   let draftSeat = $state<SeatDraft>(untrack(() => (seat ? seatDraftFrom(seat) : emptySeatDraft())));
+  let dialog: HTMLDialogElement;
+  onMount(() => {
+    dialog.showModal();
+    dialog.querySelector("input")?.focus();
+    return () => dialog.close();
+  });
   let localError = $state("");
 
   let unitKinds: OrganizationUnit["kind"][] = ["holding", "company", "division", "team", "client", "other"];
@@ -69,11 +75,12 @@
   }
 </script>
 
-<div class="org-drawer" role="dialog" aria-modal="true" aria-labelledby="org-drawer-title">
+<dialog class="org-drawer" bind:this={dialog} aria-labelledby="org-drawer-title"
+  oncancel={event => { event.preventDefault(); if (!busy) onclose(); }}>
   <form class="org-drawer-body" onsubmit={submit}>
     <header class="org-drawer-head">
       <h3 id="org-drawer-title">{title}</h3>
-      <button type="button" onclick={onclose} aria-label="Close editor">Close</button>
+      <button type="button" onclick={onclose} disabled={busy} aria-label="Close editor">Close</button>
     </header>
 
     {#if localError}<p class="feedback error" role="alert">{localError}</p>{/if}
@@ -197,12 +204,13 @@
       <button type="button" onclick={onclose} disabled={busy}>Cancel</button>
     </footer>
   </form>
-</div>
+</dialog>
 
 <style>
-  .org-drawer {
+  .org-drawer::backdrop { background: color-mix(in srgb, var(--text) 35%, transparent); }
+  .org-drawer[open] {
     position: fixed; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
-    background: color-mix(in srgb, var(--text) 35%, transparent);
+    width: 100%; height: 100%; max-width: none; max-height: none; color: var(--text); background: transparent; border: 0;
     padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
       max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
   }

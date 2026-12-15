@@ -186,7 +186,9 @@ async function runFullSuite(base, previewPort) {
 
   // Verify Files Search + Copy/Move UI (FilesOpsPanel opens on demand from the toolbar)
   await page.locator(".app-dock").getByRole("button", { name: "Open Files" }).click();
-  await page.getByRole("button", { name: "Host search and transfer" }).click();
+  const filesWindow = page.locator('[data-win-app="files"]');
+  await filesWindow.getByRole("button", { name: "More commands", exact: true }).click();
+  await filesWindow.getByRole("button", { name: "Search and transfer", exact: true }).click();
   await page.getByLabel(/Search files in/).fill("notes");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByText("/home/demo/notes.txt").waitFor();
@@ -200,7 +202,7 @@ async function runFullSuite(base, previewPort) {
 
   // Verify Workflows SVG topology preview (WorkflowGraphCanvas)
   await page.locator(".app-dock").getByRole("button", { name: "Workflows" }).click();
-  await page.getByRole("img", { name: /Workflow topology preview for Deploy Check/ }).waitFor();
+  await page.getByRole("group", { name: /Workflow topology preview for Deploy Check/ }).waitFor();
   await page.getByRole("button", { name: "Close Workflows" }).click();
 
   await page.getByRole("button", { name: "Sign out" }).click();

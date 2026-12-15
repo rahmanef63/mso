@@ -7,6 +7,7 @@
   import { channelHealth, healthLabel } from "./channels-draft.ts";
   import ChannelCard from "./ChannelCard.svelte";
   import ChannelEditor from "./ChannelEditor.svelte";
+  import NoMatches from "../shell/NoMatches.svelte";
 
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
@@ -116,13 +117,22 @@
 
 <section aria-labelledby="channels-title" aria-busy={view.kind === "loading"} data-channels-state={stateTag}>
   <header class="feature-header ch-header">
-    <h2 id="channels-title">Channels</h2>
+    <h2 id="channels-title" class="app-title">Channels</h2>
     {#if isOwner}
+      {#if channels.length}
+        <label class="utility-search">
+          <span class="sr-only">Filter channels</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><use href="#g-search" /></svg>
+          <input id="channels-filter" type="search" bind:value={filterQuery} placeholder="Search channels or workflows" />
+        </label>
+      {/if}
       <div class="actions">
         <button type="button" disabled={view.kind === "loading" || !!pending || editorBusy} onclick={refresh}>
-          {view.kind === "loading" ? "Loading..." : "Refresh"}
+          {view.kind === "error" ? "Retry" : "Refresh"}
         </button>
-        <button type="button" class="primary" disabled={view.kind !== "ready" || !!pending || !!editor} onclick={() => openEditor("new")}>Add channel</button>
+        {#if view.kind === "ready"}
+          <button type="button" class="primary" disabled={!!pending} onclick={() => openEditor("new")}>Add channel</button>
+        {/if}
       </div>
     {/if}
   </header>
@@ -143,36 +153,27 @@
         workflows={view.kind === "ready" ? view.workspace.workflows : []}
         groups={view.kind === "ready" ? view.workspace.groups : []}
         busy={editorBusy}
-        error={editorError}
+        error={view.kind === "error" ? view.message : editorError}
+        onRefresh={view.kind === "error" ? refresh : undefined}
         onSave={(draft) => void save(draft)}
         onCancel={closeEditor}
       />
     {/if}
 
-    <div class="ch-filter-wrap">
-      <label for="channels-filter" class="sr-only">Filter channels</label>
-      <input id="channels-filter" type="search" bind:value={filterQuery} placeholder="Search channels or workflows" />
-    </div>
-
-    <div role="status" aria-live="polite">
+    <div>
       {#if view.kind === "loading"}
-        <p>Loading configured channels...</p>
+        <p role="status">Loading configured channels...</p>
       {:else if view.kind === "error"}
         <p class="feedback error" role="alert">{view.message}</p>
-        <div class="actions"><button type="button" onclick={refresh}>Retry</button></div>
       {:else if channels.length === 0}
         <div class="ch-empty">
           <h3>Connect MSO to a conversation channel</h3>
           <p>
             Add your Telegram or Discord bot in Integrations. Then select its credentials here to route messages to a workflow.
           </p>
-          <div class="actions">
-            <button type="button" class="primary" disabled={!!editor} onclick={() => openEditor("new")}>Add channel</button>
-          </div>
         </div>
       {:else if visible.length === 0}
-        <p>No channels match "{filterQuery.trim()}".</p>
-        <button type="button" onclick={() => { filterQuery = ""; }}>Clear search</button>
+        <NoMatches message="No channels match your search." reset={() => { filterQuery = ""; }} />
       {:else}
         <div class="ch-grid" aria-label="Configured messaging channels">
           {#each visible as row (row.id)}
@@ -181,7 +182,7 @@
               {row}
               workflowName={row.workflowId ? workflowNames.get(row.workflowId) ?? null : null}
               {feedback}
-              busy={!!pending || !!editor}
+              busy={!!pending}
               onEdit={() => openEditor(row)}
               onToggle={(enabled) => void runAction(`Updating ${row.name}…`, () => controller?.toggle(row.id, enabled))}
               onDelete={() => void runAction(`Deleting ${row.name}…`, () => controller?.remove(row.id))}
@@ -196,18 +197,12 @@
 </section>
 
 <style>
-  .ch-filter-wrap { display: grid; min-width: 0; }
-
-  .ch-filter-wrap input { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
-  .ch-grid { display: grid; gap: 0.625rem; grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr)); min-width: 0; }
-  .ch-empty { display: grid; gap: 0.5rem; padding: 0.875rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); }
+  .utility-search { flex: 1 1 17rem; }
+  .ch-grid { display: grid; gap: var(--feature-gap); grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr)); min-width: 0; }
+  .ch-empty { display: grid; gap: var(--feature-gap); padding: var(--feature-padding); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .ch-empty h3 { margin: 0; }
   .ch-empty p { margin: 0; font-size: 0.875rem; color: var(--muted); }
-  section { display: grid; gap: 0.75rem; align-content: start; }
+  section { display: grid; gap: var(--feature-gap); align-content: start; min-width: 0; }
   .ch-header { margin: 0; }
-  .ch-header .actions { display: flex; align-items: center; flex-wrap: wrap; }
-  @container feature (max-width: 560px) {
-    .ch-header .actions { width: 100%; max-width: none; }
-    .ch-header .actions button { flex: 1 1 auto; min-height: var(--ui-control-height); }
-  }
+  .ch-header .actions { margin-inline-start: auto; }
 </style>

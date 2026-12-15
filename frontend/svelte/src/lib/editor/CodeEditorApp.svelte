@@ -23,8 +23,6 @@
 
   let ws = $state<MultiTabState>({ tabs: [], activePath: null, anyDirty: false, globalError: null });
   let pathInput = $state("");
-  /* Phones must open on the code surface: a column layout plus an expanded sidebar
-     pushed the editor and the status bar out of the window body. */
   let editorWidth = $state(0);
   let explorerPreference = $state<boolean | undefined>();
   let explorerOpen = $derived(explorerPreference ?? editorWidth > 640);
@@ -126,7 +124,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="ide-root" aria-labelledby="editor-title" aria-busy={editorStateKind === "loading" || Boolean(activeTab?.saving)} data-editor-state={editorStateKind} data-editor-dirty={String(ws.anyDirty)} onkeydown={handleKeydown}
+<section class="ide-root" aria-label="Code Editor" aria-busy={editorStateKind === "loading" || Boolean(activeTab?.saving)} data-editor-state={editorStateKind} data-editor-dirty={String(ws.anyDirty)} onkeydown={handleKeydown}
   bind:clientWidth={editorWidth}
 >
   <EditorToolbar
@@ -137,11 +135,11 @@
     {isMarkdown}
     {showPreview}
     {terminalOpen}
-    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => void editor?.openTab(pathInput)}
+    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => { if (editorWidth <= 640) explorerPreference = false; void editor?.openTab(pathInput); }}
     onToggleExplorer={() => { explorerPreference = !explorerOpen; }} onToggleWrap={() => { wordWrap = !wordWrap; }}
     onDecreaseFont={() => { fontSize = Math.max(11, fontSize - 1); }} onIncreaseFont={() => { fontSize = Math.min(20, fontSize + 1); }}
-    onToggleFind={() => { barMode = barMode === "find" ? null : "find"; }} onToggleGoto={() => { barMode = barMode === "goto" ? null : "goto"; }} onTogglePreview={() => { showPreview = !showPreview; }}
-    onToggleTerminal={() => { terminalOpen = !terminalOpen; }}
+    onToggleFind={() => { barMode = barMode === "find" ? null : "find"; }} onTogglePreview={() => { showPreview = !showPreview; }}
+    onToggleTerminal={() => { if (editorWidth <= 640) explorerPreference = false; terminalOpen = !terminalOpen; }}
   />
 
   <div class="ide-body" class:with-sidebar={explorerOpen}>
@@ -153,9 +151,9 @@
     {/if}
 
     <div class="ide-main" class:terminal-open={terminalOpen}>
-      <TabBar tabs={ws.tabs} activePath={ws.activePath}
+      {#if ws.tabs.length}<TabBar tabs={ws.tabs} activePath={ws.activePath}
         {pendingClosePath} onSelect={(p) => { editor?.selectTab(p); pendingClosePath = null; }} onRequestClose={handleRequestClose} onSaveAndClose={(p) => void handleSaveAndClose(p)} onDiscardClose={(p) => { editor?.closeTab(p, true); pendingClosePath = null; }} onCancelClose={() => { pendingClosePath = null; }} onNewFile={() => handleCreateTab()}
-      />
+      />{/if}
 
       {#if barMode && activeTab && editorStateKind === "ready"}
         <FindReplaceBar mode={barMode} query={findQuery} replacement={replaceText} {caseSensitive} matchCount={matches.length} activeIndex={clampedMatchIndex} lineCount={stats.lines} onQueryChange={(q) => { findQuery = q; matchIndex = 0; }} onReplacementChange={(r) => { replaceText = r; }} onToggleCase={() => { caseSensitive = !caseSensitive; matchIndex = 0; }}
@@ -170,7 +168,8 @@
       <div class="workspace-split" class:split-active={showPreview && isMarkdown && editorStateKind === "ready"}>
         {#if !activeTab}
           <div class="empty-state">
-            <p>Open a file from Explorer or enter its path above.</p>
+            <h3>Start editing</h3>
+            <p>Choose a file in Explorer or enter a path above.</p>
             <button type="button" class="primary empty-btn" onclick={() => handleCreateTab()}>New file</button>
           </div>
         {:else if activeTab.loading}
@@ -193,8 +192,9 @@
         <EditorTerminalDrawer cwd={terminalCwd} onClose={() => { terminalOpen = false; }} />
       {/if}
 
-      <StatusBar path={activeTab?.path ?? null} language={activeTab?.language ?? "Plain Text"} cursor={activeTab?.cursor ?? { ln: 1, col: 1 }} {stats} dirty={Boolean(activeTab?.dirty)} saving={Boolean(activeTab?.saving)} onLanguageChange={(lang) => editor?.setLanguage(lang)} onOpenGoto={() => { barMode = "goto"; }} onSave={() => void editor?.saveTab()} onRevert={() => editor?.revertTab()}
-      />
+      {#if activeTab && editorStateKind === "ready"}
+        <StatusBar path={activeTab.path} language={activeTab.language} cursor={activeTab.cursor} {stats} dirty={activeTab.dirty} saving={activeTab.saving} onLanguageChange={(lang) => editor?.setLanguage(lang)} onOpenGoto={() => { barMode = "goto"; }} onSave={() => void editor?.saveTab()} onRevert={() => editor?.revertTab()} />
+      {/if}
     </div>
   </div>
 </section>

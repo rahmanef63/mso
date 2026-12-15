@@ -16,14 +16,12 @@
   let view = $state<CamoufoxView>({ kind: "loading" });
   let busy = $state(false);
   let confirmStop = $state(false);
-  let showPassword = $state(false);
   let frameTick = $state(0);
   let frameError = $state<string | null>(null);
   let notice = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let activeController: AbortController | undefined;
   let generation = 0;
-  let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
   let canControl = $derived(role === "operator" || role === "owner");
   let viewerHref = $derived.by<string | null>(() =>
@@ -31,12 +29,6 @@
       ? safeViewerHref(view.session.viewerOrigin, view.session.viewerPathPrefix)
       : null);
   let embedSrc = $derived(viewerEmbedSrc(viewerHref));
-
-  function revealPassword() {
-    showPassword = !showPassword;
-    if (hideTimer) clearTimeout(hideTimer);
-    if (showPassword) hideTimer = setTimeout(() => { showPassword = false; }, 12_000);
-  }
 
   async function loadCamoufox() {
     const run = ++generation;
@@ -96,31 +88,24 @@
     return () => {
       generation++;
       activeController?.abort();
-      if (hideTimer) clearTimeout(hideTimer);
     };
   });
 </script>
 
 <section class="ob-browser" aria-labelledby="camoufox-title" aria-busy={view.kind === "loading" || busy} data-camoufox-state={view.kind}>
-  <header class="ob-head">
-    <h2 id="camoufox-title">Browser</h2>
-    <p>This host's own browser. Logins stay on the host.</p>
-  </header>
-  <div class="ob-frame">
-    <div class="ob-tabs">
-      <div class="ob-tab">
-        <span class="ob-globe" aria-hidden="true"></span>
-        <span class="ob-tab-name">Camoufox</span>
-      </div>
-      {#if view.kind === "ready" && view.status.bus !== "unavailable"}
-        <span class="ob-tab-state" role="status">{view.status.running ? "Running" : "Off"}</span>
+  <header class="feature-header">
+    <div class="ob-summary">
+      <h2 id="camoufox-title" class="app-title">Camoufox Browser</h2>
+      {#if view.kind === "ready"}
+        <strong role="status">{view.status.bus === "unavailable" ? "Service unavailable" : view.status.installed === false
+          ? "Browser unavailable" : view.status.running ? "Running" : "Stopped"}</strong>
       {/if}
     </div>
-    <div class="ob-bar" role="toolbar" aria-label="Browser controls">
+    <div class="actions" role="group" aria-label="Browser controls">
       <button type="button" class="ob-icon" disabled={view.kind === "loading" || busy} onclick={refresh}>
         {view.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
-      {#if canControl && view.kind === "ready" && view.status.installed !== false}
+      {#if canControl && view.kind === "ready" && view.status.installed !== false && view.status.bus !== "unavailable"}
         {#if view.status.running}
           {#if confirmStop}
             <button type="button" class="ob-icon danger" disabled={busy} onclick={() => void handlePower("stop")}>Confirm stop</button>
@@ -129,13 +114,13 @@
             <button type="button" class="ob-icon" disabled={busy} onclick={() => { confirmStop = true; }}>Stop</button>
           {/if}
         {:else}
-          <button type="button" class="ob-icon" disabled={busy} onclick={() => void handlePower("start")}>
+          <button type="button" class="primary" disabled={busy} onclick={() => void handlePower("start")}>
             {busy ? "Starting..." : "Start"}
           </button>
         {/if}
       {/if}
-      <span class="ob-address" aria-label="Viewer address">{viewerHref ?? "Host browser"}</span>
     </div>
+  </header>
 
   <div class="ob-stage" role="status" aria-live="polite">
     {#if view.kind === "loading"}
@@ -154,45 +139,18 @@
         status={view.status}
         session={view.session}
         sessionNote={view.sessionNote}
-        {viewerHref} {embedSrc} {canControl} {showPassword} {frameTick} {frameError}
-        onRevealPassword={revealPassword}
+        {viewerHref} {embedSrc} {canControl} {frameTick} {frameError}
         onReload={reloadFrame}
         onFrameError={(message) => { frameError = message || null; }}
       />
     {/if}
   </div>
-  </div>
 </section>
 
 <style>
-  .ob-browser { display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; }
-  .ob-head h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
-  /* The phone shell already prints the app name in its own bar, so the in-panel heading is
-     kept for assistive tech instead of repeating the title. */
-  :global(.workspace:is([data-chrome="ios"], [data-chrome="android"])) .ob-head h2 {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  .ob-head p { margin: 0.2rem 0 0; font-size: 0.875rem; color: var(--muted); }
-  .ob-frame { display: grid; min-width: 0; border-radius: var(--feature-panel-radius, 0.75rem); overflow: hidden; background: var(--panel-solid, var(--card)); box-shadow: inset 0 0 0 0.5px var(--sep); }
-  .ob-tabs { display: flex; align-items: flex-end; gap: 0.35rem; min-width: 0; padding: 0.4rem 0.45rem 0; background: var(--fill); }
-  .ob-tab { display: flex; align-items: center; gap: 0.4rem; height: 2rem; max-width: 13rem; padding: 0 0.7rem; border-radius: 0.625rem 0.625rem 0 0; background: var(--panel-solid, var(--bg)); color: var(--text); font-size: 0.8rem; }
-  .ob-globe { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: var(--muted); opacity: 0.7; }
-  .ob-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ob-tab-state { margin: 0 0.45rem 0.35rem auto; font-size: 0.75rem; color: var(--muted); }
-  .ob-bar { display: flex; align-items: center; gap: 0.25rem; min-width: 0; padding: 0.35rem 0.45rem; background: var(--panel-solid, var(--bg)); }
-  .ob-icon { border: 0; background: transparent; border-radius: 999px; min-height: var(--ui-control-height, 2rem); padding: 0.2rem 0.65rem; font-size: 0.8125rem; }
-  .ob-icon:hover:not(:disabled) { background: var(--fill); }
-  .ob-icon.danger { color: var(--danger); }
-  .ob-address { flex: 1 1 auto; min-width: 0; margin-left: 0.35rem; padding: 0.35rem 0.8rem; border-radius: 999px; background: color-mix(in srgb, var(--fill) 75%, transparent); color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @container feature (max-width: 640px) {
-    /* Edge to edge on phones: no nested rounded card around the browser. */
-    .ob-frame { border: 0; border-radius: 0; box-shadow: none; }
-    .ob-bar { flex-wrap: wrap; }
-  }
-  @container feature (max-width: 320px) {
-    .ob-address { flex-basis: 100%; margin-left: 0; }
-  }
-  .ob-stage { min-width: 0; padding: 0 0.15rem 0.15rem; }
-  .cf-detail { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+  .ob-browser { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); }
+  .feature-header { margin: var(--feature-gap) var(--feature-padding) 0; }
+  .ob-summary { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .ob-stage { min-width: 0; padding-inline: var(--feature-padding); }
+  .cf-detail { margin: 0; font-size: .875em; color: var(--muted); overflow-wrap: anywhere; }
 </style>

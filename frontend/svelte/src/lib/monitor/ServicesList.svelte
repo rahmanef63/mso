@@ -112,9 +112,9 @@
     <h2 id="services-title" class="app-title">Services</h2>
     <label class="cmd-search">
       <span class="sr-only" id="service-filter-label">Search services</span>
-      <input id="service-filter" type="search" bind:value={filterQuery} aria-labelledby="service-filter-label" placeholder="Search services" />
+      <input id="service-filter" oninput={() => { pending = null; }} type="search" bind:value={filterQuery} aria-labelledby="service-filter-label" placeholder="Search services" />
     </label>
-    <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+    <button type="button" disabled={view.kind === "loading" || (view.kind === "ready" && view.busyKey !== null)} onclick={refresh}>
       {view.kind === "loading" ? "Loading..." : "Refresh"}
     </button>
   </header>
@@ -126,7 +126,7 @@
           type="button"
           class="chip"
           aria-pressed={statusFilter === filter.id}
-          onclick={() => { statusFilter = filter.id; }}
+          onclick={() => { pending = null; statusFilter = filter.id; }}
         >{filter.label}<span class="chip-count">{counts[filter.id]}</span></button>
       {/each}
     </div>
@@ -158,7 +158,7 @@
         <ul class="service-list" aria-label="Service inventory">
           {#each visibleServices as svc (serviceKey(svc.scope, svc.unit))}
             {@const key = serviceKey(svc.scope, svc.unit)}
-            {@const isBusy = view.kind === "ready" && view.busyKey === key}
+            {@const isBusy = view.kind === "ready" && view.busyKey !== null}
             {@const activeConfirm = pending?.key === key ? pending : null}
             <li class="service-row" data-status={serviceStatus(svc)}>
               <div class="service-info">
@@ -169,7 +169,7 @@
                   <span class="pill" data-active={svc.active === "active" ? "on" : svc.active === "failed" ? "failed" : "off"}>
                     {svc.active}/{svc.sub}
                   </span>
-                  {#if svc.controllable}<span class="pill" data-active="on">allowlisted</span>{/if}
+
                 </div>
                 <p class="service-desc">{svc.description || "No description"}</p>
               </div>

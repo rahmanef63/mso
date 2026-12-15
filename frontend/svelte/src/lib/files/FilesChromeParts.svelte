@@ -1,22 +1,18 @@
 <script lang="ts">
   import { bytes } from "../format.ts";
   import type { FilesPresentation } from "../shell/shell-design.ts";
-  import type { PathCrumb } from "./FilesChromeHeader.svelte";
   import type { FsUsageInfo } from "./files-extended-api.ts";
   import type { FolderBookmark } from "./files-bookmarks.ts";
-  import type { SortDir, SortField } from "./files-meta.ts";
 
   const PLACE_GLYPHS = ["g-folder", "g-disk", "g-share", "g-clock"] as const;
 
   let {
     mode,
-    uid = "files",
     variant,
     currentPath,
     parent,
     parentTitle,
     sidebarOpen = false,
-    pathSegments = [],
     roots = [],
     bookmarks = [],
     itemCount = 0,
@@ -26,12 +22,6 @@
     usageLoading = false,
     shelfCount = 0,
     splitOpen = false,
-    sortField = "name",
-    sortDir = "asc",
-    showHidden = true,
-    onSortField,
-    onToggleSortDir,
-    onToggleHidden,
     onToggleShelf,
     onToggleSplit,
     onOpenQuickJump,
@@ -44,13 +34,11 @@
     onGoParent,
   }: {
     mode: "sidebar" | "footer";
-    uid?: string;
     variant: FilesPresentation;
     currentPath: string;
     parent: string | null;
     parentTitle: string;
     sidebarOpen?: boolean;
-    pathSegments?: readonly PathCrumb[];
     roots?: readonly { label: string; path: string }[];
     bookmarks?: readonly FolderBookmark[];
     itemCount?: number;
@@ -60,12 +48,6 @@
     usageLoading?: boolean;
     shelfCount?: number;
     splitOpen?: boolean;
-    sortField?: SortField;
-    sortDir?: SortDir;
-    showHidden?: boolean;
-    onSortField?: (field: SortField) => void;
-    onToggleSortDir?: () => void;
-    onToggleHidden?: () => void;
     onToggleShelf?: () => void;
     onToggleSplit?: () => void;
     onOpenQuickJump?: () => void;
@@ -274,60 +256,11 @@
     {/if}
   </aside>
 {:else if variant === "finder"}
-  <footer class="finder-pathbar" aria-label="Finder path bar">
-    <div class="finder-crumbs">
-      {#each pathSegments as crumb, i (crumb.path)}
-        {#if i > 0}<span class="crumb-sep" aria-hidden="true">&#8250;</span>{/if}
-        <button type="button" class="crumb-btn" onclick={() => onNavigate(crumb.path)}>
-          {crumb.label}
-        </button>
-      {/each}
-    </div>
+  <footer class="finder-pathbar" aria-label="Folder summary">
     <div class="footer-meta">
       <span class="status-count">{itemCount} {itemCount === 1 ? "item" : "items"}</span>
       {#if selectedCount > 0}<span class="status-count">{selectedCount} selected</span>{/if}
       {#if diskUsage}<span class="status-usage" data-footer-usage>{usageLabel}</span>{/if}
-      {#if onSortField && onToggleSortDir && onToggleHidden}
-        <details class="finder-overflow finder-footer-view">
-          <summary aria-label="Sort and filter options" title="Sort and filter options">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-sliders" /></svg>
-            <span>View</span>
-          </summary>
-          <div class="overflow-panel" role="group" aria-label="Sort and filter options">
-            <div class="sort-group">
-              <label class="sort-label" for={`${uid}-sort-field`}>Sort</label>
-              <select
-                id={`${uid}-sort-field`}
-                class="sort-select"
-                value={sortField}
-                onchange={(e) => onSortField((e.currentTarget as HTMLSelectElement).value as SortField)}
-              >
-                <option value="name">Name</option>
-                <option value="size">Size</option>
-                <option value="mtime">Modified</option>
-                <option value="kind">Kind</option>
-              </select>
-              <button
-                type="button"
-                class="compact-btn"
-                aria-label={`Sort order: ${sortDir === "asc" ? "ascending" : "descending"}`}
-                onclick={onToggleSortDir}
-              >
-                {sortDir === "asc" ? "Asc" : "Desc"}
-              </button>
-            </div>
-            <button
-              type="button"
-              class="compact-btn"
-              class:active={showHidden}
-              aria-pressed={!showHidden}
-              onclick={onToggleHidden}
-            >
-              {showHidden ? "Hide dotfiles" : "Show dotfiles"}
-            </button>
-          </div>
-        </details>
-      {/if}
     </div>
   </footer>
 {:else if variant === "explorer"}
@@ -336,7 +269,7 @@
     {#if selectedCount > 1}
       <span>{selectedCount} selected</span>
     {:else if selectedName}
-      <span>Selected: {selectedName}</span>
+      <span class="status-name" title={selectedName}>{selectedName}</span>
     {/if}
     {#if diskUsage}<span class="status-usage" data-footer-usage>{usageLabel}</span>{/if}
   </footer>
@@ -352,8 +285,13 @@
       {/if}
       <span>{diskUsage ? usageLabel : "Storage"}</span>
       {#if onRefreshUsage}
-        <button type="button" class="usage-refresh-btn" disabled={usageLoading} onclick={onRefreshUsage}>
-          {usageLoading ? "..." : diskUsage ? "Refresh" : "Check"}
+        <button type="button" class="usage-refresh-btn" aria-label="Refresh storage usage" title="Refresh storage usage" disabled={usageLoading} onclick={onRefreshUsage}>
+          {#if usageLoading}…
+          {:else}
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 5v6h-6M20 11a8 8 0 1 0-1 5"/>
+            </svg>
+          {/if}
         </button>
       {/if}
     </span>

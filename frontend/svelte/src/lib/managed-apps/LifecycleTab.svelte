@@ -151,8 +151,8 @@
   .block-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   h4 { margin: 0; font-size: 0.9375rem; color: var(--text); }
   button {
-    min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem;
-    background: var(--panel-solid); color: var(--text); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+    min-height: var(--ui-control-height); padding: 0 0.75rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius);
+    background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }

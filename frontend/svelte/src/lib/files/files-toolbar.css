@@ -1,0 +1,166 @@
+.files-shell {
+  position: relative;
+  --file-action: var(--ui-control-height, 2rem);
+}
+.files-shell .files-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(14rem, .8fr);
+  gap: calc(var(--feature-gap) / 2) var(--feature-gap);
+  align-items: center;
+  min-width: 0;
+  padding: calc(var(--feature-gap) / 2) var(--ui-control-padding);
+  border-bottom: var(--feature-rule);
+  background: var(--panel-solid);
+  font-size: calc(var(--feature-command-type) * var(--font-scale, 1));
+}
+.files-shell .files-toolbar :is(.files-tools, .files-nav, .folder-search, .file-modes) {
+  display: flex;
+  gap: .125rem;
+  align-items: center;
+  min-width: 0;
+}
+.files-shell .files-toolbar .files-tools { flex-wrap: wrap; }
+.files-shell .files-toolbar .folder-search { gap: calc(var(--feature-gap) / 2); }
+.files-shell .files-toolbar :is(input, select, .file-command, .files-tools > button) {
+  min-height: var(--file-action);
+  border-radius: var(--ui-control-radius);
+  font-size: inherit;
+  padding-block: .25rem;
+}
+.files-shell .files-toolbar :is(.file-command, .files-tools > button) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .25rem;
+  min-width: var(--file-action);
+  padding-inline: .375rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.files-shell .files-toolbar :is(button:not(:disabled):hover, button[aria-expanded=true]) {
+  background: var(--fill);
+}
+.files-shell .files-toolbar svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.files-shell .files-toolbar svg[fill=currentColor] { fill: currentColor; stroke: none; }
+.files-shell .files-toolbar .folder-search input { min-width: 0; width: 100%; flex: 1; }
+.files-shell .files-toolbar .folder-type { max-width: 43%; width: auto; min-width: 0; }
+.files-shell.is-finder .file-modes {
+  border-radius: var(--ui-control-radius);
+  background: var(--fill);
+  padding: .125rem;
+}
+.files-shell.is-finder .file-modes .file-command[aria-pressed=true] {
+  color: var(--feature-action);
+  background: var(--panel-solid);
+}
+.files-shell.is-finder .files-toolbar .files-tools > button[aria-haspopup=dialog] { color: var(--feature-action); }
+.files-shell.is-explorer { padding: 0; gap: 0; }
+.files-shell.is-explorer .files-toolbar { grid-template-columns: minmax(0, 1fr) minmax(15rem, .55fr); }
+.files-shell.is-explorer .files-nav { grid-row: 2; grid-column: 1 / -1; }
+.files-shell.is-explorer .files-tools > button { padding-inline: var(--ui-control-padding); }
+.files-shell.is-explorer .explorer-statusbar { padding-block: .45rem; }
+.files-shell .status-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; flex: 1; }
+.files-shell.is-finder .footer-meta { flex: 1; color: var(--muted); }
+.files-shell.is-finder .status-usage { margin-inline-start: auto; }
+.files-shell.is-finder .files-main { padding: var(--feature-gap); }
+.files-shell:is(.is-finder, .is-explorer) .files-body.has-sidebar {
+  grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr);
+}
+.files-shell .files-toolbar button.file-command.sidebar-switch { display: none; }
+.files-shell .files-controls-wrap, .files-shell .files-inline-drawer {
+  flex-shrink: 0;
+  max-height: 40%;
+  overflow-y: auto;
+}
+.files-shell.is-dashboard { display: flex; flex-direction: column; padding: 0; gap: 0; height: 100%; }
+.files-shell.is-dashboard .files-body { overflow-y: auto; flex: 1; align-content: start; }
+.files-shell.is-dashboard .files-compact-footer { padding-inline: var(--feature-padding); }
+.files-shell:is(.is-ios-files, .is-android-files) .files-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+.files-shell:is(.is-ios-files, .is-android-files) .files-toolbar .folder-search { grid-column: 1 / -1; }
+.files-shell:is(.is-ios-files, .is-android-files) .files-nav button[aria-label="Copy path"] { display: none; }
+.files-shell.is-ios-files .files-tools > button { color: var(--feature-action); }
+.files-shell.is-android-files .files-toolbar input[type=search] { border-radius: var(--file-action); }
+.files-shell.is-android-files .files-toolbar button[aria-haspopup=dialog] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+@container (max-width: 56rem) {
+  .files-shell:is(.is-finder, .is-dashboard, .is-explorer) .files-toolbar { grid-template-columns: auto minmax(0, 1fr); }
+  .files-shell:is(.is-finder, .is-dashboard, .is-explorer) .files-nav { grid-column: 1 / -1; }
+  .files-shell.is-finder .files-toolbar .file-modes { display: none; }
+}
+@container (max-width: 44rem) {
+  .files-shell:is(.is-finder, .is-explorer) .files-body.has-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
+  }
+  .files-shell:is(.is-finder, .is-explorer) .files-sidebar:not(.open) { display: none; }
+  .files-shell:is(.is-finder, .is-explorer) .files-sidebar.open {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(90%, var(--feature-sidebar-width));
+    z-index: 4;
+    background: var(--panel-solid);
+    box-shadow: var(--shadow-pop);
+  }
+  .files-shell .files-toolbar button.file-command.sidebar-switch { display: inline-flex; }
+}
+@container (max-width: 36rem) {
+  .files-shell:is(.is-dashboard, .is-explorer) .files-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .files-shell.is-explorer .files-tools { grid-row: 2; }
+  .files-shell.is-explorer .files-nav { grid-row: 1; }
+}
+@container (max-width: 28rem) {
+  .files-shell.is-finder .files-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .files-shell:not(.is-ios-files, .is-android-files) .files-nav { flex-wrap: wrap; }
+  .files-shell .files-nav .files-location { flex: 1 1 8rem; }
+  .files-shell .files-toolbar .folder-search { min-width: 0; }
+  .files-shell .files-toolbar .folder-search :is(input, select) { font-size: 1rem; }
+}
+@container (max-width: 17rem) {
+  .files-shell:is(.is-ios-files, .is-android-files) .files-toolbar { grid-template-columns: minmax(0, 1fr); }
+}
+.files-shell .files-toolbar .files-popover fieldset {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.files-shell .files-toolbar .files-popover legend {
+  padding: .5rem var(--ui-control-padding) .25rem;
+  font-size: .875em;
+  font-weight: 600;
+  color: var(--muted);
+}
+.files-shell .files-compact-footer .usage-refresh-btn {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  min-width: var(--file-action);
+  min-height: var(--file-action);
+}
+.files-shell .files-compact-footer .usage-refresh-btn:hover { background: var(--fill); }
+@container (min-width: 56.01rem) {
+  .files-shell .files-toolbar .files-popover fieldset.compact-views { display: none; }
+}
+@container (max-width: 28rem) {
+  .files-shell .files-toolbar .folder-type { padding-inline-start: .5rem; }
+  .files-shell .files-toolbar:has(form.files-location) .files-nav { grid-column: 1 / -1; }
+}

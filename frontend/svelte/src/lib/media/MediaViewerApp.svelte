@@ -94,7 +94,7 @@
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (browsing) return;
+    if (browsing || !hasSiblings) return;
     const target = event.target as HTMLElement | null;
     const frame = viewerEl?.closest<HTMLElement>(".win-frame") ?? null;
     const delta = mediaPageDelta({
@@ -127,59 +127,51 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<section bind:this={viewerEl} aria-labelledby="media-viewer-title" data-media-kind={activePath ? mediaKind : "idle"}>
+<section bind:this={viewerEl} aria-label="Media Viewer" data-media-kind={activePath ? mediaKind : "idle"}>
+  <form class="mv-bar" onsubmit={submitPath}>
+    <div class="field mv-input">
+      <label class="sr-only" for="media-path-input">File path</label>
+      <input id="media-path-input" type="text" bind:value={pathInput} placeholder="Enter a file path" autocomplete="off" />
+    </div>
+    <button type="submit" class:primary={!!pathInput.trim()} disabled={!pathInput.trim()}>Open</button>
+    {#if activePath}<button type="button" aria-expanded={browsing} onclick={() => browsing = !browsing}>{browsing ? "Close browser" : "Browse"}</button>{/if}
+  </form>
+  {#if browsing || !activePath}<MediaFolder start={parentDir || "~"} onOpen={openPath} />{/if}
+  {#if loadError}<p class="feedback error" role="alert">{loadError}</p>{/if}
+  {#if activePath}
   <header class="feature-header mv-header">
     <div class="mv-title-group">
-      <h2 id="media-viewer-title" class="app-title">Media Viewer</h2>
-      {#if activePath}<span class="pill">{mediaKind}</span>{/if}
-      {#if hasSiblings}<span class="pill">{currentIndex + 1} of {siblings.length}</span>{/if}
+      <strong title={activePath}>{fileNameOf(activePath)}</strong>
+      {#if hasSiblings}<span>{currentIndex + 1} of {siblings.length}</span>{/if}
     </div>
-    {#if activePath}
       <MediaToolbar
         {zoom} {rotation} {mediaKind} {hasSiblings}
-        canReset={Boolean(activePath)}
         inspectorOpen={showInspector}
         {downloadHref}
         onZoomOut={() => { zoom = clampZoom(zoom - ZOOM_STEP); }}
         onZoomIn={() => { zoom = clampZoom(zoom + ZOOM_STEP); }}
-        onFit={() => { zoom = 1; }}
         onReset={resetView}
         onRotate={() => { rotation = (rotation + 90) % 360; }}
         onPrev={() => step(-1)}
         onNext={() => step(1)}
         onToggleInspector={() => { showInspector = !showInspector; }}
       />
-    {/if}
   </header>
-
-  <form class="mv-bar" onsubmit={submitPath}>
-    <div class="field mv-input">
-      <label for="media-path-input">File path</label>
-      <input id="media-path-input" type="text" bind:value={pathInput} placeholder="~/photo.png" autocomplete="off" />
-    </div>
-    <button type="submit" class="primary">Open</button>
-    <button type="button" aria-expanded={browsing} onclick={() => browsing = !browsing}>{browsing ? "Close browser" : "Browse"}</button>
-  </form>
-  {#if browsing}<MediaFolder start={parentDir || "~"} onOpen={openPath} />{/if}
-
-  {#if loadError}<p class="feedback error" role="alert">{loadError}</p>{/if}
   {#if mediaError}<p class="feedback error" role="alert">{mediaError}</p>{/if}
 
   <div class="mv-layout" class:with-inspector={showInspector}>
     <div class="mv-stage-wrap">
       <div class="mv-stage" role="region" aria-label="Media preview" aria-live="polite" data-kind={activePath ? mediaKind : "idle"}>
-        {#if !activePath}
-          <p class="mv-hint">Browse host files or enter a path to preview an image, document, audio or video file.</p>
-        {:else}
+        {#key activePath}
           <MediaStage
             path={activePath} {mediaKind} {mediaUrl} {zoom} {rotation}
             onDimensions={(size) => { dimensions = size; }}
             onError={(message) => { mediaError = message; }}
           />
-        {/if}
+        {/key}
       </div>
 
-      {#if siblings.length > 0}
+      {#if hasSiblings}
         <div class="mv-filmstrip" role="group" aria-label={`Files in ${parentDir}`}>
           {#each siblings as item, index (item.path)}
             <button type="button" class="mv-frame" class:current={index === currentIndex}
@@ -187,7 +179,6 @@
               onclick={() => selectSibling(item.path)}>
               <span class="mv-frame-kind">{item.kind}</span>
               <span class="mv-frame-name">{item.name}</span>
-              <span class="mv-frame-index">{index + 1}</span>
             </button>
           {/each}
         </div>
@@ -199,17 +190,20 @@
         onClose={() => { showInspector = false; }} />
     {/if}
   </div>
+  {/if}
 </section>
 
 <style>
   .mv-header { flex-wrap: wrap; gap: 0.5rem; }
   .mv-input input { width: 100%; min-width: 0; }
   @container feature (width < 30rem) {
-    .mv-bar .mv-input { flex-basis: 100%; }
-    .mv-bar button { flex: 1; }
+    .mv-bar:has(button[aria-expanded]) .mv-input { flex-basis: 100%; }
+    .mv-bar:has(button[aria-expanded]) button { flex: 1; }
   }
-  .mv-title-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .mv-bar { display: flex; align-items: flex-end; gap: 0.625rem; flex-wrap: wrap; margin: var(--feature-gap, 0.75rem) 0; }
+  .mv-title-group { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+  .mv-title-group strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mv-title-group span { color: var(--muted); flex: none; }
+  .mv-bar { display: flex; align-items: flex-end; gap: 0.625rem; flex-wrap: wrap; margin-block-end: var(--feature-gap); }
   .mv-input { flex: 1 1 10rem; min-width: 0; }
   .mv-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 0.75rem); min-width: 0; }
   .mv-layout.with-inspector { grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem); }
@@ -220,7 +214,6 @@
   }
   .mv-stage[data-kind="image"] { background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 24px 24px; }
   .mv-stage[data-kind="video"], .mv-stage[data-kind="audio"] { background: #0c0d10; place-items: stretch; }
-  .mv-hint { margin: 0; font-size: 0.875rem; color: var(--muted); max-width: 34rem; text-align: center; }
   .mv-filmstrip { display: flex; gap: 0.375rem; overflow-x: auto; padding-bottom: 0.25rem; }
   .mv-frame {
     display: grid; gap: 0.125rem; min-width: 6.5rem; max-width: 9rem; padding: 0.375rem 0.5rem;
@@ -229,10 +222,9 @@
   .mv-frame.current { border-color: var(--accent); background: var(--panel); }
   .mv-frame-kind { font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
   .mv-frame-name { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mv-frame-index { font-size: 0.625rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   @container feature (max-width: 720px) {
     .mv-layout.with-inspector { grid-template-columns: minmax(0, 1fr); }
+    .mv-layout.with-inspector .mv-stage-wrap { order: 1; }
   }
   @container feature (max-width: 640px) {
     /* The stage tracks the phone width and never becomes a vertical scroll trap; the

@@ -11,17 +11,47 @@
 }
 
 /* Shared content cards */
+.settings-root :is(.mcp-section, .a2a-section, .ai-models-section, .memory-section,
+  .system-section, .preferences, .detail-body) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--feature-gap);
+  overflow-wrap: anywhere;
+}
+.settings-root :is(.card-head-row, .action-row, .badge-row) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.settings-root .card-head-row { justify-content: space-between; }
+.settings-root .pill {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--ui-control-radius);
+  border: var(--feature-rule);
+  font-size: var(--feature-command-type);
+  color: var(--muted);
+  white-space: normal;
+}
+.settings-root .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); }
+.settings-root .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); }
+.settings-root :is(.inline-check, .field input:not([type="checkbox"]), .field select) {
+  min-height: var(--ui-control-height);
+}
 .settings-card {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  background: color-mix(in srgb, var(--fill) 55%, var(--panel-solid));
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--feature-gap);
+  padding: var(--feature-gap) var(--feature-padding);
+  background: var(--feature-panel);
   border: 0;
-  border-radius: var(--shell-radius-ui, 8px);
+  border-radius: var(--feature-panel-radius);
   box-shadow: none;
   min-width: 0;
 }
-.settings-card + .settings-card { margin-top: 0.875rem; }
 .card-heading { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--label); }
 .status-msg { margin: 0; font-size: 0.875rem; color: var(--muted); }
 .settings-grid {
@@ -78,7 +108,7 @@
 /* 1. Desktop Split: macOS System Settings vs Windows 11 NavigationView */
 .split-settings {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr);
   /* Fill the window body and let each pane own its scroll, so the last row is
      reachable in both panes without the titlebar or dock covering it. */
   flex: 1 1 auto;
@@ -103,7 +133,6 @@
 }
 
 .split-settings.is-macos .settings-sidebar {
-  width: 240px;
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -140,16 +169,6 @@
   color: var(--label);
 }
 
-.split-settings.is-windows {
-  grid-template-columns: 13.75rem minmax(0, 1fr);
-}
-
-.split-settings.is-windows .settings-sidebar {
-  border-right: 0;
-  padding: 0.75rem;
-  background: color-mix(in srgb, var(--surface) 92%, var(--accent) 4%);
-}
-
 .sidebar-search input {
   width: 100%;
   min-height: 2rem;
@@ -174,11 +193,6 @@
 
 .split-settings.is-macos .sidebar-search input::placeholder {
   color: var(--label2);
-}
-
-.split-settings.is-windows .sidebar-search input {
-  border-radius: 0.25rem;
-  border-bottom: 2px solid color-mix(in srgb, var(--text) 30%, transparent);
 }
 
 .sidebar-nav {
@@ -259,12 +273,6 @@
   opacity: 0.75;
 }
 
-.sidebar-empty {
-  margin: 0.25rem 0.5rem;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
 /* Narrow-only close affordance for the single-pane fallback. */
 .sidebar-narrow-close {
   display: none;
@@ -283,56 +291,6 @@
 }
 
 .sidebar-narrow-close svg { width: 13px; height: 13px; }
-
-.split-settings.is-windows .sidebar-item {
-  min-height: 2.5rem;
-  border-radius: 0.25rem;
-  padding-left: 0.875rem;
-  color: var(--text);
-}
-
-.split-settings.is-windows .sidebar-item:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-}
-
-.split-settings.is-windows .sidebar-item.active {
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-  font-weight: 600;
-}
-
-.win-nav-indicator {
-  position: absolute;
-  left: 0.125rem;
-  top: 0.5rem;
-  bottom: 0.5rem;
-  width: 3px;
-  border-radius: 999px;
-  background: transparent;
-}
-
-.split-settings.is-windows .sidebar-item.active .win-nav-indicator {
-  background: #0078d4;
-}
-
-.split-settings.is-windows .sidebar-glyph {
-  display: grid;
-  place-items: center;
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 0.2rem;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
-  font-size: 0.68rem;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.split-settings.is-windows .settings-card {
-  border-radius: 4px;
-  border: 0;
-  box-shadow: none;
-  background: var(--elev);
-}
 
 .settings-main {
   display: flex;
@@ -365,13 +323,6 @@
   scroll-padding-block-end: 1rem;
 }
 
-.split-settings.is-windows .settings-main {
-  background: var(--surface);
-}
-
-.split-settings.is-windows .split-header { padding: 0.875rem 1rem 0.5rem; }
-.split-settings.is-windows .split-detail { padding: 0 1rem 1rem; }
-
 .split-title-group { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 
 .macos-section-title {
@@ -388,8 +339,7 @@
 
 @container (max-width: 40rem) {
   /* Genuine one-pane fallback: a single scroll surface, never a squeezed split. */
-  .split-settings,
-  .split-settings.is-windows {
+  .split-settings {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
@@ -500,8 +450,7 @@
 
 .ios-search-input {
   width: 100%;
-  height: 38px;
-  min-height: 38px;
+  min-height: var(--ui-control-height);
   border-radius: 9px;
   border: 0;
   background: var(--fill);
@@ -561,7 +510,9 @@
 
 .ios-row-label {
   flex: 1 1 auto;
-  font-size: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--feature-type);
   font-weight: 500;
   color: var(--label);
 }

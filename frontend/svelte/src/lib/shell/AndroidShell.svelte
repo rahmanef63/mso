@@ -9,6 +9,7 @@
     type ChromeChoice,
     type ChromeProfile,
   } from "./chrome-profile.ts";
+  import { windowLabels } from "./taskbar-preview.ts";
   import { androidHotseat } from "./android-hotseat.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
@@ -86,7 +87,7 @@
     activeNow.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }),
   );
   let activeWindows = $derived(openWindows.filter((win) => !win.minimized));
-  let minimizedWindows = $derived(openWindows.filter((win) => win.minimized));
+  let labels = $derived(windowLabels(openWindows));
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
   let showingWindows = $derived(authenticated && activeWindows.length > 0 && !localHome);
 
@@ -207,7 +208,7 @@
   class="android-shell"
   class:signed-out={!authenticated}
   class:is-app-open={showingWindows}
-  style:background-image={backgroundImage}
+  style:background-image={showingWindows ? "none" : backgroundImage}
   data-shell-view={showingWindows ? "app" : "home"}
 >
   <header class="workspace-header android-status-bar">
@@ -215,11 +216,15 @@
     <button
       type="button"
       class="android-shade-trigger"
+      aria-label="Quick settings"
+      title="Quick settings"
       aria-expanded={shadeOpen}
       aria-controls="android-shade-panel"
       onclick={() => { shadeOpen = !shadeOpen; drawerOpen = false; recentsOpen = false; }}
     >
-      Shade{openWindows.length > 0 ? ` (${openWindows.length})` : ""}
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <use href="#g-sliders" />
+      </svg>
     </button>
   </header>
 
@@ -439,38 +444,26 @@
 
   {#if authenticated}
     <div class="android-bottom-chrome">
-      <nav class="app-dock android-dock" aria-label="Workspace apps">
-        {#each hotseatApps as item (item.app)}
-          <button
-            type="button"
-            class="dock-item android-dock-item"
-            aria-label={item.label}
-            title={item.title}
-            onclick={() => launchApp(item)}
-          >
-            <span class="dock-icon-box android-dock-icon">
-              <AppSquircleIcon app={item.app} chrome="android" />
-            </span>
-            <span class="dock-label android-dock-label" aria-hidden="true">{item.title}</span>
-            {#if openAppSet.has(item.app)}
-              <span class="dock-running-dot" aria-hidden="true"></span>
-            {/if}
-          </button>
-        {/each}
-      </nav>
-
-      {#if minimizedWindows.length}
-        <div class="android-min-row">
-          {#each minimizedWindows as win (win.id)}
+      {#if !showingWindows}
+        <nav class="app-dock android-dock" aria-label="Workspace apps">
+          {#each hotseatApps as item (item.app)}
             <button
               type="button"
-              class="minimized-chip android-min-chip"
-              onclick={() => resumeWindow(win)}
+              class="dock-item android-dock-item"
+              aria-label={item.label}
+              title={item.title}
+              onclick={() => launchApp(item)}
             >
-              Restore {win.title}
+              <span class="dock-icon-box android-dock-icon">
+                <AppSquircleIcon app={item.app} chrome="android" />
+              </span>
+              <span class="dock-label android-dock-label" aria-hidden="true">{item.title}</span>
+              {#if openAppSet.has(item.app)}
+                <span class="dock-running-dot" aria-hidden="true"></span>
+              {/if}
             </button>
           {/each}
-        </div>
+        </nav>
       {/if}
 
       <div class="android-sys-nav" role="group" aria-label="System navigation">
@@ -590,7 +583,7 @@
                     <AppSquircleIcon app={win.app} chrome="android" />
                   </span>
                   <span class="android-recent-copy">
-                    <span class="android-recent-title">{win.title}</span>
+                    <span class="android-recent-title">{labels.get(win.id) ?? win.title}</span>
                     <span class="android-recent-state">{win.minimized ? "Minimized" : "Active"}</span>
                   </span>
                 </button>
@@ -598,7 +591,7 @@
                   <button
                     type="button"
                     class="android-recent-close"
-                    aria-label={`Close ${win.title}`}
+                    aria-label={`Close ${labels.get(win.id) ?? win.title}`}
                     onclick={() => onCloseWindow(win.id)}
                   >
                     Close
@@ -640,8 +633,7 @@
     justify-content: space-between;
     gap: 6px;
     flex-wrap: nowrap;
-    padding: 6px 10px;
-    padding-top: max(6px, env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 0.5rem 0 1rem;
     background: rgba(14, 20, 28, 0.78);
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
     color: #f8fafc;
@@ -660,21 +652,29 @@
   }
 
 
-  .android-shell .android-status-bar button {
-    min-height: 30px;
-    padding: 4px 8px;
-    font-size: 0.75rem;
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
-    max-width: 100%;
-    min-width: 0;
+  .android-shell.is-app-open,
+  .android-shell.is-app-open .android-status-bar.workspace-header {
+    color: var(--text);
+    background: var(--panel-solid);
+    border-bottom: 0;
   }
 
+  .android-shell.is-app-open .android-time { color: var(--text); }
 
-  .android-shade-trigger {
-    font-weight: 600;
+  .android-shell .android-status-bar .android-shade-trigger {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    min-width: 48px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .android-shell .android-status-bar .android-shade-trigger:hover {
+    background: var(--fill);
   }
 
   .android-main {
@@ -735,6 +735,7 @@
   }
 
   .android-shell.is-app-open .android-window-list :global(.win-frame) {
+    border-radius: 0;
     flex: 1 1 auto;
     min-height: 0;
     height: 100%;
@@ -1028,15 +1029,6 @@
     color: #ffffff;
   }
 
-  .android-min-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-    min-width: 0;
-  }
-
   .android-dock-icon {
     width: 38px;
     height: 38px;
@@ -1049,15 +1041,16 @@
     color: #ffffff;
   }
 
-  .android-min-chip {
-    background: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    border: 1px dashed rgba(255, 255, 255, 0.4);
-    border-radius: 999px;
-    padding: 4px 10px;
-    font-size: 0.72rem;
-    white-space: nowrap;
+  .android-shell.is-app-open .android-bottom-chrome {
+    background: var(--panel-solid);
+    color: var(--text);
+    border-top: var(--feature-rule, 1px solid var(--border));
+    padding-block: 0 env(safe-area-inset-bottom, 0px);
+    backdrop-filter: none;
   }
+
+  .android-shell.is-app-open .android-nav-btn { color: var(--text); }
+  .android-shell.is-app-open .android-nav-btn:hover { background: var(--fill); }
 
   .android-sys-nav {
     display: flex;
@@ -1070,8 +1063,8 @@
   .android-nav-btn {
     display: grid;
     place-items: center;
-    min-width: 44px;
-    min-height: 34px;
+    min-width: 48px;
+    min-height: 48px;
     padding: 4px 12px;
     background: transparent;
     border: 0;

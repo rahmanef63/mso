@@ -12,7 +12,7 @@
 .image-editor-root .top-bar { padding: var(--feature-gap); border-bottom: none; }
 .image-editor-root .path-form { min-width: 0; max-width: none; }
 .image-editor-root .seg-group { flex-wrap: wrap; }
-.image-editor-root .rail-slot {
+.image-editor-root .rail-slot:not([hidden]) {
   display: grid;
   gap: var(--feature-gap);
   grid-template-columns: minmax(0, 1fr);
@@ -24,7 +24,7 @@
   background: var(--feature-panel);
 }
 .image-editor-root .stage-viewport {
-  height: max(20rem, 55dvh);
+  height: 100%;
   min-height: 0;
   place-items: safe center;
 }
@@ -32,22 +32,59 @@
   min-height: var(--ui-control-height);
 }
 .image-editor-root .rail-btn { border-radius: var(--ui-control-radius); }
-@container feature (width < 47rem) {
-  .image-editor-root .stage-slot { grid-row: 2; }
-  .image-editor-root:has(> .feedback) .stage-slot { grid-row: 3; }
-  .image-editor-root .stage-viewport { height: clamp(14rem, 37dvh, 24rem); }
-  .image-editor-root .action-cluster :is(button, select) { flex-grow: 1; }
+.image-editor-root { height: 100%; }
+.image-editor-root .tool-rail .rail-btn:not(.primary) { background: transparent; }
+.image-editor-root .tool-rail .rail-btn:not(.primary):hover { background: var(--fill); }
+.image-editor-root .rail-slot, .image-editor-root .inspector-slot {
+  align-content: start; min-height: 0; max-height: 100%; overflow: auto;
 }
-[data-chrome="android"] .image-editor-root .rail-btn { border-radius: 1.5rem; }
+.image-editor-root .inspector .tab-body { overflow: visible; max-height: none; }
+.image-editor-root .top-slot .top-bar { padding-block: 0.25rem; }
+.image-editor-root .stage-slot { height: 100%; min-height: 0; }
+.image-editor-root .shape-pills { flex-wrap: wrap; }
+.image-editor-root.compact {
+  grid-template-rows: auto minmax(9rem, 1fr) minmax(7rem, 30%);
+  gap: calc(var(--feature-gap) / 2);
+  padding: calc(var(--feature-gap) / 2);
+}
+.image-editor-root.compact:has(> .feedback) {
+  grid-template-rows: auto auto minmax(9rem, 1fr) minmax(7rem, 30%);
+}
+.image-editor-root.compact .top-slot .top-bar { padding-inline: 0.25rem; }
+.image-editor-root.compact .stage-slot .stage-viewport { min-height: 0; padding: 0.25rem; }
+.image-editor-root.compact .top-bar .compact-zoom { width: 4.5rem; padding-inline-start: 0.35rem; }
+.image-editor-root.compact .top-bar input { min-height: var(--ui-control-height); }
+.image-editor-root.compact .rail-slot { gap: 0.25rem; }
+.image-editor-root.compact .tool-options { padding: 0.2rem; }
+.image-editor-root.compact .stage-slot { grid-row: 2; }
+.image-editor-root.compact:has(> .feedback) .stage-slot { grid-row: 3; }
+.image-editor-root.compact .tool-rail {
+  flex-direction: row; overflow-x: auto; align-items: center; padding: 0.25rem;
+}
+.image-editor-root.compact .tool-group { flex-direction: row; }
+.image-editor-root.compact .rail-btn kbd { display: none; }
+.image-editor-root.compact .slider-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.image-editor-root.compact .action-cluster { gap: 0.25rem; }
+.image-editor-root.compact .action-cluster .compact-btn { padding-inline: 0.375rem; }
+.image-editor-root.compact input[type="range"] { min-height: var(--ui-control-height); }
+@media (any-pointer: coarse) {
+  .image-editor-root :is(.rail-slot, .inspector-slot, .modal-card, .top-slot) :is(button, select, input) {
+    min-height: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+  }
+  .image-editor-root .inspector-slot .layer-top { flex-wrap: wrap; }
+  .image-editor-root .inspector-slot .layer-top .name-btn { flex-basis: 7rem; }
+  .image-editor-root .inspector-slot .layer-top .kind-pill { display: none; }
+}
+.image-editor-root:not(.compact) {
+  grid-template-columns: minmax(11rem, 16%) minmax(0, 1fr);
+  grid-template-rows: auto minmax(15rem, 1fr);
+}
+.image-editor-root:not(.compact):has(> .feedback) { grid-template-rows: auto auto minmax(15rem, 1fr); }
+.image-editor-root:not(.compact):has(.inspector-slot) {
+  grid-template-columns: minmax(11rem, 16%) minmax(0, 1fr) minmax(18rem, 26%);
+}
 @container feature (min-width: 47rem) {
-  .image-editor-root { grid-template-columns: minmax(11rem, 21%) minmax(0, 1fr); }
-  .image-editor-root .inspector-slot { grid-column: 1 / -1; }
   .image-editor-root .opt-field { max-width: 100%; flex-wrap: wrap; }
   .image-editor-root .text-input { max-width: 100%; }
-}
-@container feature (min-width: 67rem) {
-  .image-editor-root:has(.inspector-slot) {
-    grid-template-columns: minmax(11rem, 18%) minmax(0, 1fr) minmax(20rem, 28%);
-  }
-  .image-editor-root .inspector-slot { grid-column: auto; }
 }

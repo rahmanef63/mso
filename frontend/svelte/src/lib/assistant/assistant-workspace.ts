@@ -134,9 +134,13 @@ export function createWorkspaceActions(deps: WorkspaceControllerDeps) {
     const loaded = await loadThreadById(id, ctrl.signal, deps.fetcher, deps.getBridge()).catch(() => null);
     if (deps.isDisposed() || !deps.isChatCurrent(activeChat)) return;
     const record = loaded ?? local ?? null;
-    if (!record) return;
+    if (!record) {
+      deps.emit({ threadsNote: "Could not open this chat. Select it again to retry." });
+      return;
+    }
     localThreads.set(record.id, record);
     deps.emit({
+      threadsNote: null,
       activeThreadId: record.id, activeThreadTitle: record.title, activeThreadCreatedAt: record.createdAt,
       messages: record.messages, streaming: false, error: null, liveActivity: null,
     });

@@ -55,18 +55,21 @@
 
 <style>
   .ag-sidebar { min-width: 0; }
-  .ag-groups { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; max-height: 30rem; overflow-y: auto; }
-  .ag-group-btn { width: 100%; display: grid; gap: 0.375rem; text-align: left; }
-  .ag-group-btn.selected { border-color: var(--accent); background: var(--surface); }
+  .ag-groups { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .ag-group-btn { width: 100%; display: grid; gap: .5rem; text-align: left; padding: var(--feature-gap); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); grid-template-columns: minmax(0,1fr); }
+  .ag-group-btn.selected { border-color: var(--accent); background: color-mix(in srgb,var(--accent) 10%,var(--panel-solid)); }
   .ag-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .ag-group-name { overflow-wrap: anywhere; }
   .ag-members-row { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-  .ag-member-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.375rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); max-width: 100%; }
+  .ag-member-chip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: .875em; color: var(--muted); max-width: 100%; }
   .ag-member-label { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ag-member-profile { opacity: 0.8; }
+  .ag-member-profile { overflow-wrap: anywhere; }
   .ag-mini-avatar { width: 1.05rem; height: 1.05rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.55rem; font-weight: 700; background: color-mix(in srgb, var(--accent) 24%, var(--panel-solid)); color: var(--text); }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+  @container feature (max-width: 44rem) {
+    .ag-group-btn.selected { border: var(--feature-rule); background: var(--feature-panel); }
+  }
 </style>

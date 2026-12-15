@@ -164,15 +164,16 @@
 <section class="task-scheduler" aria-label="Task Scheduler">
   <header class="feature-header">
     <h2>Task Scheduler</h2>
+    {#if !loading && !error && !schedules.length}<span>No saved schedules.</span>{/if}
     <button type="button" disabled={loading || busy} onclick={() => void refresh()}>Refresh</button>
   </header>
   {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
   {#if notice}<p class="feedback success" role="status">{notice}</p>{/if}
   <div class="schedule-content" aria-busy={loading}>
+    {#if loading || schedules.length}
     <section aria-label="Saved schedules">
       <h3>Saved schedules</h3>
       {#if loading}<p role="status">Loading schedules…</p>
-      {:else if !schedules.length}<p>No saved schedules.</p>
       {:else}
         <ul>
           {#each schedules as { graph, node } (`${graph.id}:${node.id}`)}
@@ -201,6 +202,7 @@
         </ul>
       {/if}
     </section>
+    {/if}
     <section aria-label="New schedule">
       <h3>New schedule</h3>
       {#if agentError}<p class="feedback error" role="alert">Agents could not be loaded. {agentError}</p>{/if}
@@ -212,6 +214,9 @@
 
 <style>
   .task-scheduler { container: scheduler / inline-size; overflow-wrap: anywhere; }
+  .feature-header span { font-size: var(--feature-type); color: var(--muted); }
+  .task-scheduler .feature-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .schedule-content > section:only-child { grid-column: 1 / -1; width: 100%; max-width: 45rem; justify-self: center; }
   .schedule-content {
     display: grid;
     align-items: start;

@@ -34,8 +34,8 @@
     flex-wrap: wrap;
     justify-content: center;
     align-content: flex-start;
-    gap: 0.45rem;
-    padding: 0.35rem;
+    gap: 0.25rem;
+    padding: 0.2rem;
     overflow: auto;
     max-width: 100%;
   }
@@ -45,21 +45,17 @@
     gap: 0.4rem;
     font-size: 0.875em;
     min-height: var(--ui-control-height);
-    padding: 0.45rem 0.8rem;
-    border-radius: 1.5rem;
-    border: var(--feature-rule);
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--ui-control-radius);
     color: var(--muted);
     background: transparent;
     text-align: left;
   }
   .starter-grid svg { flex: none; }
   .starter-grid button:hover { background: var(--fill); color: var(--text); }
-  @container conversation (width < 25rem) {
-    .starter-grid { flex-direction: column; flex-wrap: nowrap; align-items: start; justify-content: start; gap: 0; }
-    .starter-grid button { border-color: transparent; flex-shrink: 0; }
-  }
-  @container conversation (width < 25rem) and (height < 26rem) {
-    .starter-grid { flex-direction: row; flex-wrap: wrap; }
-    .starter-grid button { font-size: 0.8em; padding-inline: 0.45rem; }
+  @container conversation (width < 30rem) {
+    .starter-grid { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: start; gap: 0; }
+    .starter-grid button { border-bottom: var(--feature-rule); flex-shrink: 0; color: var(--text); }
+    .starter-grid button:last-child { border-bottom: none; color: var(--feature-action); }
   }
 </style>

@@ -83,7 +83,13 @@ try {
     await explorer.getByRole("button", { name: /Present report/ }).waitFor({ timeout: 15_000 });
 
     // Present artifact still downloads its real bytes.
-    await explorer.getByRole("button", { name: /Present report/ }).click();
+    const presentRow = explorer.getByRole("button", { name: /Present report/ });
+    await presentRow.press("Enter");
+    const closePreview = explorer.getByRole("button", { name: "Close preview" });
+    await expect(closePreview).toBeFocused();
+    await closePreview.press("Enter");
+    await expect(presentRow).toBeFocused();
+    await presentRow.click();
     const [live] = await Promise.all([page.waitForEvent("download"), explorer.getByRole("link", { name: "Download" }).click()]);
     const livePath = await live.path();
     assert.equal(live.suggestedFilename(), "live.json");

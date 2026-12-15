@@ -45,7 +45,7 @@
     <ScheduleTimingFields bind:kind bind:dateTime bind:time bind:minutes bind:timezone {deviceTimezone} disabled={busy} />
   </fieldset>
   <fieldset disabled={busy}>
-    <legend>Then</legend>
+    <legend>What to run</legend>
     <label>Action
       <select bind:value={action}>
         <option value="workflow">Run a saved workflow</option>
@@ -104,8 +104,12 @@
   }
   legend { padding-inline: 0.25rem; font-weight: 600; }
   label { font-size: 0.875rem; }
-  .check { display: flex; align-items: center; gap: 0.5rem; }
+  .check { display: flex; min-height: var(--ui-control-height); align-items: center; gap: 0.5rem; }
   input, select, textarea { width: 100%; min-width: 0; }
+  @container schedules (min-width: 36rem) {
+    .schedule-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .schedule-form > :not(fieldset) { grid-column: 1 / -1; }
+  }
   .check input { width: auto; flex: none; }
   button { justify-self: start; }
   .review { display: grid; padding: var(--feature-gap); gap: 0.25rem; background: var(--feature-panel); border-radius: var(--feature-panel-radius); }

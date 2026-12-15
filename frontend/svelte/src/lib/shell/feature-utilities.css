@@ -1,0 +1,106 @@
+/* Top-layer dialogs escape a scrolled or transformed window. The browser owns
+   modality, focus containment and Escape. Each feature owns its form state. */
+:where(.win-body) dialog.feature-dialog {
+  box-sizing: border-box;
+  max-inline-size: calc(100dvw - 2rem);
+  max-block-size: calc(100dvh - 2rem - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overscroll-behavior: contain;
+  margin: auto;
+  border: var(--feature-rule);
+  border-radius: var(--feature-panel-radius);
+  color: var(--text);
+  background: var(--panel-solid);
+  box-shadow: 0 12px 42px rgb(0 0 0 / 24%);
+  padding: var(--feature-padding);
+}
+dialog.feature-dialog::backdrop { background: rgb(0 0 0 / 32%); }
+:where([data-chrome="android"]) dialog.feature-dialog { border-radius: 1.5rem; }
+
+.utility-panel {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--feature-gap);
+  align-content: start;
+}
+.utility-toolbar, .utility-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--feature-gap);
+}
+.utility-toolbar { flex-wrap: wrap; }
+.utility-toolbar h2, .utility-heading {
+  font: inherit;
+  margin: 0;
+  font-weight: 600;
+}
+.utility-heading { margin-block-end: 0.5rem; }
+.utility-heading small, .utility-caption {
+  color: var(--muted);
+  font-size: var(--feature-command-type);
+  font-weight: 400;
+  margin: 0;
+}
+.utility-group {
+  background: var(--feature-panel);
+  border-radius: var(--feature-panel-radius);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.utility-group > * + * { border-block-start: var(--feature-rule); }
+.win-frame:is([data-chrome="windows"], [data-chrome="dashboard"]) .utility-group {
+  border: var(--feature-rule);
+  background: var(--panel-solid);
+}
+.win-frame[data-chrome="ios"] .utility-group { background: var(--fill); }
+.utility-search { position: relative; min-width: 0; flex: 1; }
+.utility-search svg {
+  color: var(--muted);
+  position: absolute;
+  inset: 50% auto auto 0.625rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.utility-search input[type="search"] { width: 100%; padding-inline-start: 2rem; }
+button.utility-icon {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--ui-control-height);
+  min-block-size: var(--ui-control-height);
+  padding: 0;
+  color: var(--feature-action);
+  background: transparent;
+}
+button.utility-icon:hover:enabled { background: var(--fill); }
+.utility-panel :is(button, input, select):focus-visible { outline-offset: -2px; }
+
+/* Semantic sections and term/value pairs inside a list share one surface. */
+.utility-panel > section { padding: 0; background: transparent; }
+.win-body dl.utility-properties {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+.win-frame .win-body dl.utility-properties > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--feature-gap);
+  padding: 0.55rem 0;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--feature-rule);
+  border-radius: 0;
+}
+.utility-properties dt, .utility-properties dd {
+  font: inherit;
+  margin: 0;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.utility-properties dt { color: var(--muted); flex: none; }
+.utility-properties dd { min-width: 0; text-align: end; }
+.utility-properties code { font-size: 0.875em; }

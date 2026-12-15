@@ -30,8 +30,8 @@ test("SettingsApp saves through buildShellTweaksPatch, not a bare tweaks write",
   assert.match(settings, /onShellPrefsChange\?\.\(next\)/);
 });
 
-test("ShellSettingsApp uses the same patch and extraction contract", () => {
+test("ShellSettingsApp saves explicit choices and leaves bootstrap to WorkspaceRoot", () => {
   const shellSettings = read("shell/ShellSettingsApp.svelte");
   assert.match(shellSettings, /const patch = buildShellTweaksPatch\(next, tweaks\)/);
-  assert.match(shellSettings, /extractShellPrefsFromTweaks\(t, shellPrefs\)/);
+  assert.doesNotMatch(shellSettings, /extractShellPrefsFromTweaks/);
 });

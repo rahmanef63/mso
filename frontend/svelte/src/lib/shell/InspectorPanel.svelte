@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtilityIcon from "./UtilityIcon.svelte";
   import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { ShellLayoutState, WindowState } from "./window-store.ts";
@@ -50,125 +51,50 @@
   }
 </script>
 
-<div class="inspector-panel">
-  <header class="feature-header">
-    <div>
-      <h3 class="sr-only">Shell inspector</h3>
-      <p class="insp-sub">Runtime and open windows</p>
-    </div>
-    <button type="button" onclick={refreshBridge}>Refresh bridge</button>
+<div class="utility-panel">
+  <header class="utility-toolbar">
+    <h2>Runtime</h2>
+    <button class="utility-icon" aria-label="Refresh bridge" title="Refresh bridge" onclick={refreshBridge}>
+      <UtilityIcon name="refresh" />
+    </button>
   </header>
-
-  <dl class="insp-metrics" aria-label="Runtime metrics">
-    <div class="metric">
-      <dt>Runtime mode</dt>
-      <dd>{runtimeLabel}</dd>
-    </div>
-    <div class="metric">
-      <dt>API origin</dt>
-      <dd>{view.bridge.apiBaseOrigin ?? "Same origin"}</dd>
-    </div>
-    <div class="metric">
-      <dt>Chrome profile</dt>
-      <dd>{resolvedChrome}</dd>
-    </div>
-    <div class="metric">
-      <dt>Viewport width</dt>
-      <dd>{Number.isFinite(viewportWidth) ? `${Math.round(viewportWidth)} px` : "Unknown"}</dd>
-    </div>
-    <div class="metric">
-      <dt>Session role</dt>
-      <dd>{role ?? "Signed out"}</dd>
-    </div>
-    <div class="metric">
-      <dt>Open windows</dt>
-      <dd>{rows.length}</dd>
-    </div>
-    <div class="metric">
-      <dt>Focused window</dt>
-      <dd>{focusedWindow ? `${focusedWindow.id} (${focusedWindow.app})` : "None"}</dd>
-    </div>
+  <span class="sr-only" role="status">{view.refreshCount ? `Bridge refreshed (${view.refreshCount})` : ""}</span>
+  <dl class="utility-properties" aria-label="Runtime metrics">
+    <div><dt>Surface</dt><dd>{runtimeLabel}</dd></div>
+    <div><dt>API origin</dt><dd>{view.bridge.apiBaseOrigin ?? "Same origin"}</dd></div>
+    <div><dt>Shell</dt><dd>{resolvedChrome}</dd></div>
+    <div><dt>Viewport width</dt><dd>{Number.isFinite(viewportWidth) ? `${Math.round(viewportWidth)} px` : "Unknown"}</dd></div>
+    <div><dt>Session role</dt><dd>{role ?? "Signed out"}</dd></div>
+    <div><dt>Focused window</dt><dd>{focusedWindow ? `${focusedWindow.title} (${focusedWindow.id})` : "None"}</dd></div>
   </dl>
 
-  <div class="insp-section">
-    <h4>Window stack</h4>
-    {#if rows.length === 0}
-      <p class="insp-empty">No open windows in the current workspace layout.</p>
-    {:else}
-      <ul class="window-list" aria-label="Open windows">
-        {#each rows as win (win.id)}
-          <li>
+  <section aria-labelledby="inspector-stack">
+    <h3 class="utility-heading" id="inspector-stack">Window stack <small>{rows.length} open</small></h3>
+    <ol class="utility-group" aria-label="Open windows">
+      {#each rows as win (win.id)}
+        <li class:focused={layout.focused === win.id}>
+          <div>
             <strong>{win.title}</strong>
-            <span>{windowFlags(win)}</span>
-            <small>{win.app} · ID {win.id} · Z {win.z}</small>
-          </li>
-        {/each}
-      </ul>
-      <div class="table-wrap">
-        <table class="insp-table">
-          <thead>
-            <tr>
-              <th scope="col">ID</th>
-              <th scope="col">App</th>
-              <th scope="col">Title</th>
-              <th scope="col">Z</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows as win (win.id)}
-              <tr class:is-focused={layout.focused === win.id}>
-                <td><code>{win.id}</code></td>
-                <td>{win.app}</td>
-                <td>{win.title}</td>
-                <td class="num">{win.z}</td>
-                <td>{windowFlags(win)}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-    {/if}
-  </div>
+            <p class="utility-caption">{win.app} · ID {win.id} · Z {win.z}</p>
+          </div>
+          <span>{windowFlags(win)}</span>
+        </li>
+      {:else}
+        <li>No open windows.</li>
+      {/each}
+    </ol>
+  </section>
 </div>
 
 <style>
-  .inspector-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 1rem); min-width: 0; }
-  .insp-sub { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--muted); }
-  .insp-metrics {
-    margin: 0;
-    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
-    gap: 0.625rem;
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--feature-gap);
+    padding: var(--feature-gap);
+    overflow-wrap: anywhere;
   }
-  .insp-metrics .metric { padding: var(--feature-gap, 0.75rem); min-width: 0; overflow-wrap: anywhere; }
-  .insp-metrics .metric:last-child { grid-column: 1 / -1; }
-  .insp-metrics dd { font-size: 0.9375rem; }
-  .insp-section { display: grid; gap: 0.5rem; min-width: 0; }
-  .insp-section h4 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
-  .insp-empty { margin: 0; font-size: 0.875rem; color: var(--muted); }
-  .table-wrap {
-    overflow-x: auto; border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem);
-    background: var(--feature-panel, var(--surface));
-  }
-  .insp-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  .insp-table th, .insp-table td {
-    padding: 0.5rem 0.625rem; text-align: left; border-bottom: 1px solid var(--border);
-  }
-  .insp-table th { font-weight: 600; color: var(--muted); background: var(--panel); }
-  .insp-table tbody tr:last-child td { border-bottom: 0; }
-  .insp-table tr.is-focused td { font-weight: 600; }
-  .insp-table .num { font-variant-numeric: tabular-nums; }
-  .insp-table code { font-size: 0.8125rem; }
-  .window-list { display: none; }
-  @container feature (max-width: 34rem) {
-    .table-wrap { display: none; }
-    .window-list { display: block; padding: 0; margin: 0; list-style: none; }
-    .window-list li {
-      display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem;
-      overflow-wrap: anywhere; padding: 0.75rem 0; border-top: 1px solid var(--border);
-    }
-    .window-list strong { flex: 1 1 8rem; }
-    .window-list span { font-size: 0.875rem; }
-    .window-list small { width: 100%; color: var(--muted); }
-  }
+  li span { text-align: end; font-size: var(--feature-command-type); }
+  li.focused span { color: var(--feature-action); font-weight: 600; }
 </style>

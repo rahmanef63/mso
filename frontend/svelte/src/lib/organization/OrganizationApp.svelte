@@ -66,6 +66,12 @@
     });
   });
 
+  let chartSeats = $derived.by(() => {
+    if (!unitId) return filteredSeats;
+    const parents = new Set(filteredSeats.map(seat => seat.reportsToSeatId));
+    return [...filteredSeats, ...seats.filter(seat => seat.unitId !== unitId && parents.has(seat.id))];
+  });
+
   let filteredUnits = $derived.by<OrganizationUnit[]>(() => {
     const query = filterQuery.trim().toLowerCase();
     if (!query) return units;
@@ -163,16 +169,16 @@
   />
 
   <div class="org-filter-wrap">
-    <label for="org-filter">Filter units and seats</label>
-    <input id="org-filter" type="search" bind:value={filterQuery} placeholder="Unit, seat, role or status" />
+    <label class="sr-only" for="org-filter">Filter units and seats</label>
+    <input id="org-filter" type="search" bind:value={filterQuery} placeholder="Search units and seats" />
   </div>
 
   {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
   {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 
-  <div role="status" aria-live="polite">
+  <div>
     {#if view.kind === "loading"}
-      <p>Loading organization chart...</p>
+      <p role="status">Loading organization chart...</p>
     {:else if view.kind === "error"}
       <p class="feedback error" role="alert">{view.message}</p>
     {:else if units.length === 0 && seats.length === 0}
@@ -184,7 +190,7 @@
             <NoMatches message={`No units or seats match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
           {:else if mode === "chart"}
             <OrgChartCanvas
-              chart={{ ...view.chart, units: filteredUnits, seats: filteredSeats }}
+              chart={{ ...view.chart, units: filteredUnits, seats: chartSeats }}
               runtime={view.runtime}
               {unitId}
               {selectedSeatId}
@@ -207,6 +213,7 @@
           {/if}
         </div>
 
+        {#if selectedSeat || scopedUnit}
         <OrgInspector
           seat={selectedSeat}
           unit={scopedUnit}
@@ -219,6 +226,7 @@
           oneditunit={(unit) => { editor = { mode: "unit", unit }; }}
           ondelete={(kind, id) => void removeRecord(kind, id)}
         />
+        {/if}
       </div>
     {/if}
   </div>

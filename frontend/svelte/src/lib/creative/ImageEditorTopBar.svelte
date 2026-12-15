@@ -85,54 +85,35 @@
         placeholder="/path/to/photo.png"
         autocomplete="off"
       />
-      <button type="submit" class="compact-btn">Open</button>
+      <button type="submit" class="compact-btn" disabled={!pathInput.trim()}>Open</button>
+      <button type="button" class="compact-btn" aria-label="New canvas" title="New canvas" aria-expanded={blankMenuOpen} onclick={() => { blankMenuOpen = !blankMenuOpen; }}>
+        New<span> canvas</span>
+      </button>
     </form>
 
     <div class="action-cluster">
-      <button
-        type="button"
-        class="compact-btn"
-        aria-expanded={blankMenuOpen}
-        onclick={() => { blankMenuOpen = !blankMenuOpen; }}
-      >
-        New Canvas
-      </button>
-
       <div class="seg-group" role="group" aria-label="History controls">
-        <button type="button" class="compact-btn" disabled={!canUndo} onclick={onUndo} title="Undo (Ctrl+Z)">
-          Undo
+        <button type="button" class="compact-btn history" disabled={!canUndo} onclick={onUndo} aria-label="Undo" title="Undo (Ctrl+Z)">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h9a6 6 0 0 1 6 6v2"/></svg>
         </button>
-        <button type="button" class="compact-btn" disabled={!canRedo} onclick={onRedo} title="Redo (Ctrl+Shift+Z)">
-          Redo
+        <button type="button" class="compact-btn history" disabled={!canRedo} onclick={onRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M13 3l5 5-5 5m5-5H9a6 6 0 0 0-6 6v2"/></svg>
         </button>
       </div>
 
       <select class="compact-zoom" aria-label="Canvas zoom" value={zoomMode} onchange={(e) => onZoomChange(e.currentTarget.value as ZoomMode)}>
         {#each ZOOM_OPTIONS as opt (opt.mode)}<option value={opt.mode}>{opt.label}</option>{/each}
       </select>
-      <div class="seg-group zoom-buttons" role="group" aria-label="Zoom controls">
-        {#each ZOOM_OPTIONS as opt (opt.mode)}
-          <button
-            type="button"
-            class="compact-btn"
-            class:primary={zoomMode === opt.mode}
-            aria-pressed={zoomMode === opt.mode}
-            onclick={() => onZoomChange(opt.mode)}
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
-
-      <button type="button" class="compact-btn primary" onclick={onOpenExport}>Export</button>
       <button
         type="button"
         class="compact-btn inspector-toggle"
-        aria-pressed={inspectorOpen}
+        title="Inspector" aria-label="Inspector"
+        aria-expanded={inspectorOpen}
         onclick={onToggleInspector}
       >
-        Inspector
+        <svg width="18" height="18" aria-hidden="true"><use href="#g-sliders"/></svg><span>Inspector</span>
       </button>
+      <button type="button" class="compact-btn primary" onclick={onOpenExport}>Export</button>
     </div>
   </div>
 
@@ -162,23 +143,25 @@
 </div>
 
 <style>
-  .top-bar { display: grid; gap: 0.5rem; padding-bottom: 0.625rem; border-bottom: 1px solid var(--border); }
+  .top-bar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .top-bar .top-row, .top-bar .action-cluster { min-width: 0; }
+  .top-row .path-form { max-width: none; min-width: 0; }
+  .top-row .action-cluster .inspector-toggle { min-width: var(--ui-control-height); justify-content: center; gap: 0.3rem; }
   .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: space-between; }
   .dimensions { font: 0.8rem var(--font-mono); color: var(--muted); }
-  .compact-zoom { display: none; }
+  .compact-zoom { width: 5.2rem; font-size: 0.8125rem; }
   .path-form button, .action-cluster button { flex-shrink: 0; white-space: nowrap; }
-  .inspector-toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
-  @container feature (width < 67rem) {
-    .action-cluster .zoom-buttons { display: none; }
-    .compact-zoom { display: inline-block; min-width: 5rem; font-size: 0.8125rem; }
-  }
+  .inspector-toggle[aria-expanded="true"] { background: var(--fill2); color: var(--feature-action); }
+  .seg-group .history { display: grid; place-items: center; min-width: var(--ui-control-height); padding: 0; background: transparent; }
+  .seg-group .history:hover:not(:disabled) { background: var(--fill); }
   @container feature (width < 47rem) {
+    .top-bar .compact-btn span { display: none; }
     .top-row .title-group { display: none; }
     .top-row .path-form, .top-row .action-cluster { flex-basis: 100%; }
     .action-cluster { justify-content: space-between; }
   }
   .title-group { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
-  .path-form { display: flex; align-items: center; gap: 0.375rem; flex: 1 1 13rem; max-width: 24rem; min-width: 10rem; }
+  .path-form { display: flex; align-items: center; gap: 0.375rem; flex: 1 1 13rem; }
   .path-form input { flex: 1 1 auto; min-width: 0; min-height: 2rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; font-family: var(--font-mono); }
   .action-cluster { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .seg-group { display: inline-flex; gap: 0.2rem; align-items: center; }

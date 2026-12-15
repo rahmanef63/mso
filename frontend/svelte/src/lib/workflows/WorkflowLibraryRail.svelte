@@ -60,7 +60,7 @@
 
     {#if showTemplates}
       <div class="wf-templates" role="region" aria-label="Starter templates">
-        <p class="wf-tpl-hint">Start from a blank graph or starter template:</p>
+        <p class="wf-tpl-hint">Choose a starting point.</p>
         {#each WORKFLOW_STARTER_TEMPLATES as tpl (tpl.id)}
           <button type="button" class="wf-tpl-btn" disabled={busy} onclick={() => pickTemplate(tpl)}>
             <strong>{tpl.title}</strong>
@@ -76,7 +76,7 @@
         id="workflows-filter"
         type="search"
         value={filterQuery}
-        placeholder="Search name, status, or tag"
+        placeholder="Search workflows"
         oninput={(e) => onFilterChange((e.currentTarget as HTMLInputElement).value)}
       />
     </div>
@@ -99,7 +99,8 @@
   {#if totalCount === 0}
     <p class="wf-empty">No workflow graphs saved for this workspace.</p>
   {:else if graphs.length === 0}
-    <p class="wf-empty">No workflow graphs match "{filterQuery.trim() || statusFilter}".</p>
+    <p class="wf-empty">No workflows match "{filterQuery.trim() || statusFilter}".</p>
+    <button type="button" onclick={() => { onStatusChange("all"); onFilterChange(""); }}>Clear filters</button>
   {:else}
     <ul class="wf-lib-list" aria-label="Workflow graphs">
       {#each graphs as graph (graph.id)}
@@ -130,15 +131,6 @@
           </button>
 
           <div class="wf-lib-actions">
-            <button
-              type="button"
-              class="wf-xs-btn"
-              class:primary={selected}
-              disabled={busy}
-              onclick={() => onSelect(graph.id)}
-            >
-              {selected ? "Inspecting" : "Inspect graph"}
-            </button>
             <button type="button" class="wf-xs-btn" disabled={busy} onclick={() => onDuplicate(graph)}>
               Duplicate
             </button>
@@ -179,7 +171,7 @@
   .wf-tpl-btn span { font-size: 0.74rem; color: var(--muted); }
   .wf-search-field input { width: 100%; min-width: 0; min-height: 2.1rem; font-size: 0.84rem; }
   .wf-status-pills { display: flex; gap: 0.3rem; flex-wrap: wrap; }
-  .wf-pill-btn { min-height: 1.8rem; padding: 0.15rem 0.5rem; font-size: 0.74rem; border-radius: 999px; text-transform: capitalize; }
+  .wf-pill-btn { min-height: 1.8rem; padding: 0.15rem 0.5rem; font-size: 0.74rem; border-radius: var(--ui-control-radius); text-transform: capitalize; }
   .wf-empty { margin: 0.25rem 0; font-size: 0.82rem; color: var(--muted); }
   .wf-lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-height: 28rem; overflow-y: auto; }
   .wf-lib-card { border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); overflow: hidden; min-width: 0; }

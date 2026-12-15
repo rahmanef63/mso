@@ -3,8 +3,8 @@
 
   let {
     status, session, sessionNote, viewerHref, embedSrc, canControl,
-    showPassword, frameTick, frameError,
-    onRevealPassword, onReload, onFrameError,
+    frameTick, frameError,
+    onReload, onFrameError,
   }: {
     status: CamoufoxStatus;
     session: CamoufoxSession | null;
@@ -12,10 +12,8 @@
     viewerHref: string | null;
     embedSrc: string | null;
     canControl: boolean;
-    showPassword: boolean;
     frameTick: number;
     frameError: string | null;
-    onRevealPassword: () => void;
     onReload: () => void;
     onFrameError: (message: string) => void;
   } = $props();
@@ -33,15 +31,7 @@
   {:else if session}
     <div class="cf-rowline">
       <span class="cf-label">Password</span>
-      {#if session.hasPassword}
-        <code class="cf-secret">{showPassword ? "stored-on-host" : "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"}</code>
-        <button type="button" aria-pressed={showPassword} onclick={onRevealPassword}>
-          {showPassword ? "Hide" : "Reveal"}
-        </button>
-        {#if showPassword}<span class="cf-note cf-inline">The credential stays on the host. MSO never sends it to this page.</span>{/if}
-      {:else}
-        <span class="cf-note">Not configured</span>
-      {/if}
+      <span>{session.hasPassword ? "Stored on host" : "Not configured"}</span>
     </div>
     {#if viewerHref}
       <div class="cf-rowline">
@@ -58,6 +48,11 @@
 
 {#if !canControl}
   <div class="cf-placeholder">Viewer embed is hidden for this role.</div>
+{:else if status.installed === false || status.bus === "unavailable"}
+  <div class="cf-placeholder">
+    <strong>Camoufox cannot start on this host.</strong>
+    <p>Check the Camoufox service on the host, then refresh its status.</p>
+  </div>
 {:else if !status.running}
   <div class="cf-placeholder">
     <strong>The browser session is off.</strong>
@@ -66,7 +61,7 @@
 {:else if !embedSrc}
   <div class="cf-placeholder">
     <strong>Secure embedding is unavailable.</strong>
-    <p>The split-origin noVNC host template is not configured here. Use the viewer link above instead.</p>
+    <p>Check the noVNC host configuration, then refresh the session.</p>
   </div>
 {:else}
   {#if frameError}<p class="feedback error" role="alert">{frameError}</p>{/if}
@@ -86,24 +81,21 @@
 
 <style>
   .cf-session { margin: 0.35rem 0.5rem 0.15rem; font-size: 0.8125rem; }
-  .cf-session summary { cursor: pointer; color: var(--muted); }
+  .cf-session summary { cursor: pointer; min-height: var(--ui-control-height); padding-block: .5rem; color: var(--muted); }
   .cf-session[open] { display: grid; gap: 0.4rem; }
   .cf-rowline { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .cf-label { color: var(--muted); }
-  .cf-rowline code { font-size: 0.75rem; overflow-wrap: anywhere; }
-  .cf-secret { letter-spacing: 0.15em; }
-  .cf-inline { flex: 1 1 100%; }
   .cf-note { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .cf-session button, .cf-link {
-    border: 0; background: transparent; border-radius: 999px; color: var(--accent);
-    min-height: 2rem; padding: 0.15rem 0.55rem; font-size: 0.8125rem; text-decoration: none;
+    display: inline-flex; align-items: center; color: var(--feature-action);
+    min-height: var(--ui-control-height); padding: 0.15rem 0.55rem; font-size: 0.8125rem; text-decoration: none;
   }
   .cf-session button:hover, .cf-link:hover { background: var(--fill); }
-  .cf-embed { overflow: hidden; background: #0c0d10; }
+  .cf-embed { overflow: hidden; background: var(--surface); }
   .cf-embed iframe { display: block; width: 100%; height: clamp(18rem, 60dvh, 46rem); border: 0; }
   .cf-placeholder {
     display: grid; gap: 0.375rem; justify-items: center; text-align: center;
-    padding: 3rem 1rem; background: var(--surface);
+    padding: 2rem var(--feature-padding); background: var(--feature-panel); border-radius: var(--feature-panel-radius);
   }
   .cf-placeholder p { margin: 0; font-size: 0.875rem; color: var(--muted); max-width: 28rem; }
 </style>

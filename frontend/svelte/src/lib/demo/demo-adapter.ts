@@ -1,4 +1,12 @@
+import { demoDevices } from "./demo-devices.ts";
+
 export type PreviewDevice = "desktop" | "tablet" | "phone";
+export const PREVIEW_WIDTHS = { tablet: 820, phone: 390 };
+
+export function previewWidth(device: PreviewDevice, available: number): number {
+  return device === "desktop" ? available : Math.min(available, PREVIEW_WIDTHS[device]);
+}
+
 type LocationLike = { search?: string } | null | undefined;
 type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string; mtime?: number };
 const HOME = "/home/demo", TS = "2026-11-24T00:00:00.000Z", EPOCH = 1_795_478_400_000;
@@ -142,7 +150,6 @@ function buildStaticGetMap(): Record<string, unknown> {
     { id: "n-status", title: "MSO Status", kind: "memory", group: "projects", degree: 1, path: `${HOME}/projects/mso-status.md` }];
   return {
     "/api/auth/me": { authenticated: true, deviceId: "demo-visitor", deviceLabel: "MSO Interactive Demo", role: "owner" },
-    "/api/auth/devices": { approved: { "demo-visitor": { label: "MSO Interactive Demo", approvedAt: EPOCH, lastSeen: EPOCH, role: "owner" } }, pending: {} },
     "/api/v1/sys/stats": { cpu: { pct: 18, cores: 4 }, mem: { used: 2_450_000_000, total: 8_589_934_592 }, disk: { used: 28_400_000_000, total: 85_899_345_920 }, net: { rx: 42_000, tx: 18_500 }, uptime: 412_380 },
     "/api/v1/sys/ai-usage": {
       enabled: true,
@@ -189,6 +196,7 @@ function buildStaticGetMap(): Record<string, unknown> {
 
 export function createDemoFetch(baseFetch?: typeof fetch): typeof fetch {
   const fs = createVirtualFs(), staticGet = buildStaticGetMap();
+  const devices = demoDevices(EPOCH);
   let prefs: Record<string, unknown> = {
     tweaks: { theme: "system", reducedMotion: false, reduceGlass: false, highContrast: false, fontScale: 100, shell: { desktop: "macos", mobile: "ios" }, wallpaper: "auto" },
     quicklinks: [{ id: "ql-docs", title: "MSO Docs", url: "https://example.com/mso-docs" }], updates: { auto: false, channel: "stable" }, updatedAt: EPOCH,
@@ -202,6 +210,10 @@ export function createDemoFetch(baseFetch?: typeof fetch): typeof fetch {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), p = url.pathname;
     if (method === "GET" && p === "/api/v1/agent-sessions" && url.searchParams.get("view") === "resources") {
       return demoResources(url.searchParams);
+    }
+    if (p === "/api/auth/devices") {
+      const status = method === "POST" ? devices.update(await parseBody(input, init)) : 200;
+      return status === 200 ? json(devices.inventory) : json({ error: "Unavailable device action." }, status);
     }
     if (p === "/api/prefs") {
       if (method !== "POST") return json(prefs);

@@ -25,6 +25,14 @@
   let format = $state<ExportFormat>("png");
   let quality = $state(90);
   let vpsPath = $state("");
+  let dialog = $state<HTMLDialogElement>();
+
+  $effect(() => {
+    const current = dialog;
+    if (!open || !current) return;
+    current.showModal();
+    return () => current.close();
+  });
 
   $effect(() => {
     if (open) {
@@ -44,18 +52,10 @@
   }
 </script>
 
-{#if open}
-  <div class="modal-layer">
-    <button
-      type="button"
-      class="modal-backdrop"
-      aria-label="Close export dialog"
-      onclick={onClose}
-    ></button>
-    <div
+    <dialog
+      bind:this={dialog}
+      oncancel={(event) => { event.preventDefault(); onClose(); }}
       class="modal-card"
-      role="dialog"
-      aria-modal="true"
       aria-labelledby="export-dialog-title"
     >
       <header class="modal-head">
@@ -116,22 +116,13 @@
           {savingVps ? "Saving..." : "Save to VPS"}
         </button>
       </form>
-    </div>
-  </div>
-{/if}
+    </dialog>
 
 <style>
-  .modal-layer {
-    position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center;
-    padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
-      max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
-  }
-  .modal-backdrop {
-    position: absolute; inset: 0; border: 0; border-radius: 0; padding: 0;
-    background: rgba(0, 0, 0, 0.52); cursor: default;
-  }
-  .modal-card {
-    position: relative; z-index: 1; width: min(27rem, 100%); display: grid; gap: 0.875rem;
+  .modal-card::backdrop { background: color-mix(in srgb, var(--text) 30%, transparent); }
+  .modal-card[open] {
+    color: var(--text); width: min(27rem, calc(100% - 2rem)); display: grid; gap: var(--feature-gap);
+    grid-template-columns: minmax(0, 1fr);
     max-height: 86dvh; overflow-y: auto;
     padding: 1.125rem; border: 1px solid var(--border); border-radius: 0.75rem;
     background: var(--panel-solid); box-shadow: var(--shadow-pop);
@@ -140,7 +131,7 @@
   .close-btn { min-height: 2rem; padding: 0.2rem 0.6rem; font-size: 0.8125rem; }
   .dim-note { margin: 0; font-size: 0.8125rem; font-family: var(--font-mono); color: var(--muted); }
   .label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
-  .format-row { display: flex; gap: 0.4rem; }
+  .format-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
   .format-row button { flex: 1 1 0; }
   input[type="range"] { min-height: 1.75rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .vps-form { display: grid; gap: 0.5rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }

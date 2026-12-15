@@ -29,7 +29,8 @@ test("WindowsTaskbar exposes Task View accessible name and optional onToggleApp 
     true,
     "WindowsTaskbar must fall back to onOpenApp when onToggleApp is omitted",
   );
-  assert.equal(src.includes("onclick={() => handleAppClick(item)}"), true);
+  assert.equal(src.includes("onClick={handleAppClick}"), true);
+  assert.equal(readRel("../src/lib/shell/TaskbarApps.svelte").includes("onclick={() => onClick(item)}"), true);
 });
 
 test("MacosDock exposes optional onFocusOrOpenApp fallback and respects reducedMotion", () => {
@@ -52,7 +53,7 @@ test("MacosDock exposes optional onFocusOrOpenApp fallback and respects reducedM
 test("LockScreen sits above dock/menu bar, auto-focuses Unlock, traps Tab, supports Enter/Space, and has no em dashes", () => {
   const lockSrc = readRel("../src/lib/shell/LockScreen.svelte");
   const dockSrc = readRel("../src/lib/shell/MacosDock.svelte");
-  const taskbarSrc = readRel("../src/lib/shell/WindowsTaskbar.svelte");
+  const taskbarSrc = readRel("../src/lib/shell/WindowsTaskbar.css");
   const menuSrc = readRel("../src/lib/shell/MacosMenuBar.svelte");
 
   const lockZ = maxZIndex(lockSrc);
@@ -121,6 +122,10 @@ test("All shell-modern-polish owned files keep line length <= 400 and zero em da
   const files = [
     "../src/lib/files/FilesManager.svelte",
     "../src/lib/shell/WindowsTaskbar.svelte",
+    "../src/lib/shell/WindowsTaskbar.css",
+    "../src/lib/shell/TaskbarApps.svelte",
+    "../src/lib/shell/WindowsStartMenu.svelte",
+    "../src/lib/shell/WindowsStartMenu.css",
     "../src/lib/shell/MacosDock.svelte",
     "../src/lib/shell/LockScreen.svelte",
     "../src/lib/shell/IosHomeScreen.svelte",

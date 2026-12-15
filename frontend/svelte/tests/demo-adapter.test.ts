@@ -6,7 +6,7 @@ import { readModels } from "../src/lib/assistant/assistant-api.ts";
 import { readAccountProfile, updateAccountProfile } from "../src/lib/auth/account-api.ts";
 import { readAppCatalog, readModularFeatures, readSkills } from "../src/lib/catalog/catalog-api.ts";
 import { readShellApps } from "../src/lib/create-app/create-app-api.ts";
-import { createDemoFetch, installDemoFetch, isDemoMode, uninstallDemoFetch } from "../src/lib/demo/demo-adapter.ts";
+import { createDemoFetch, installDemoFetch, isDemoMode, previewWidth, uninstallDemoFetch } from "../src/lib/demo/demo-adapter.ts";
 import { readChangelog } from "../src/lib/docs/docs-api.ts";
 import { createDirectory, deleteFsEntry, listDirectory, readTextFile, writeTextFile } from "../src/lib/files/files-api.ts";
 import { copyFsEntry, moveFsEntry, searchFs } from "../src/lib/files/files-ops-api.ts";
@@ -206,4 +206,12 @@ test("installDemoFetch patches globalThis.fetch idempotently and uninstallDemoFe
     uninstallDemoFetch();
   }
   assert.equal(globalThis.fetch, original);
+});
+
+test("viewport preview uses available space on a narrow device", () => {
+  assert.equal(previewWidth("desktop", 360), 360);
+  assert.equal(previewWidth("phone", 320), 320);
+  assert.equal(previewWidth("tablet", 390), 390);
+  assert.equal(previewWidth("tablet", 1366), 820);
+  assert.equal(previewWidth("phone", 1366), 390);
 });

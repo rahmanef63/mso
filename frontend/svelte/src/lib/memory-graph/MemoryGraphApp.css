@@ -3,6 +3,12 @@
   .mg-workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); gap: var(--feature-gap, 0.75rem); align-items: start; }
   @container feature (max-width: 52rem) { .mg-workspace { grid-template-columns: minmax(0, 1fr); } }
   .mg-canvas-slot { display: grid; gap: 0.375rem; min-width: 0; }
-  .mg-canvas-slot .mg-canvas { min-height: 24rem; height: min(58dvh, 32rem); }
+  .mg-canvas-slot .mg-canvas { min-height: 18rem; height: min(42dvh, 32rem); }
   @container feature (max-width: 52rem) { .mg-canvas-slot .mg-canvas { min-height: 16rem; height: clamp(16rem, 45dvh, 24rem); } }
   .mg-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
+
+[data-memory-graph-state] { padding: var(--feature-padding); }
+@container feature (max-width: 35rem) {
+  [data-memory-graph-state] .feature-header .actions { width: 100%; justify-content: space-between; gap: 0.25rem; }
+  [data-memory-graph-state] .feature-header .actions button { padding-inline: 0.4rem; font-size: 0.875rem; }
+}

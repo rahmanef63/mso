@@ -86,18 +86,18 @@
 
 <style>
   .bd-flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .bd-card { display: grid; gap: 0.5rem; padding: var(--feature-padding, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; }
+  .bd-card { display: grid; gap: 0.5rem; padding: var(--feature-padding, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
   .bd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .bd-info { display: grid; gap: 0.25rem; min-width: 0; flex: 1 1 12rem; }
   .bd-name { font-family: var(--font-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
   .bd-meta { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .bd-screen-pick { display: grid; gap: 0.125rem; font-size: 0.6875rem; color: var(--muted); }
   .bd-live { display: grid; gap: 0.375rem; }
-  .bd-shot { width: 100%; max-height: 16rem; object-fit: contain; border-radius: 0.375rem; border: 1px solid var(--border); background: #0c0d10; }
+  .bd-shot { width: 100%; max-height: 16rem; object-fit: contain; border-radius: 0.375rem; border: 1px solid var(--border); background: var(--surface); }
   .bd-live.expanded .bd-shot { max-height: 34rem; }
   .bd-offline { margin: 0; padding: 1rem 0.5rem; text-align: center; font-size: 0.75rem; color: var(--muted); border: 1px dashed var(--border); border-radius: 0.375rem; }
   .bd-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
-  .bd-small { font-size: 0.75rem; padding: 0.1875rem 0.5rem; }
+  .bd-small { font-size: var(--feature-command-type); padding: .25rem var(--ui-control-padding); }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }

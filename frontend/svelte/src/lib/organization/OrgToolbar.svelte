@@ -57,7 +57,7 @@
   @container feature (max-width: 35rem) {
     .org-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 0.375rem; }
     .org-mode { display: flex; flex-basis: 100%; }
-    .org-actions button { flex: 1 1 auto; min-height: 44px; }
+    .org-actions button { flex: 1 1 auto; min-height: var(--ui-control-height); padding-inline: 0.375rem; font-size: 0.875rem; white-space: nowrap; }
     .org-rev { display: none; }
     .org-scope { margin-block: 0.5rem; }
   }

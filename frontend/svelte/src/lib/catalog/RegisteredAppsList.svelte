@@ -1,15 +1,18 @@
 <script lang="ts">
   import type { ShellAppRegistry, ShellAppRegistryRow } from "./catalog-registry-api.ts";
+  import { safeExternalUrl, type CatalogCard } from "./catalog-model.ts";
 
   let {
     registry,
+    catalog,
     busy,
     onDetails,
     onDisable,
   }: {
     registry: ShellAppRegistry;
+    catalog: CatalogCard[];
     busy: boolean;
-    onDetails: (id: string) => void;
+    onDetails: (card: CatalogCard) => void;
     onDisable: (id: string) => void;
   } = $props();
 
@@ -24,12 +27,10 @@
 
 <section class="registered" aria-labelledby="registered-apps-title">
   <h3 id="registered-apps-title">Connected apps on this host</h3>
-  <p class="hint">
-    Registering an app binds its address here. Disabling is the same honest action as uninstalling: it removes the
-    entry from the shell registry and leaves the remote application and its data untouched.
-  </p>
   <ul class="list">
     {#each apps as app (app.id)}
+      {@const card = catalog.find(row => row.kind === "connected" && row.id === app.id)}
+      {@const url = safeExternalUrl(app.url ?? app.origin)}
       <li>
         <div class="head">
           <strong>{app.title}</strong>
@@ -41,10 +42,10 @@
         <code class="mono">{app.url ?? app.origin}</code>
         {#if app.reason}<p class="hint">{app.reason}</p>{/if}
         <div class="actions">
-          {#if app.renderer === "remote" && (app.url ?? app.origin)}
-            <a class="link" href={app.url ?? app.origin} target="_blank" rel="noopener noreferrer">Open</a>
+          {#if app.renderer === "remote" && url && !app.blocked}
+            <a class="link" href={url} target="_blank" rel="noopener noreferrer">Open</a>
           {/if}
-          <button type="button" onclick={() => onDetails(app.id)}>Details</button>
+          {#if card}<button type="button" onclick={() => onDetails(card)}>Details</button>{/if}
           {#if registry.configurable}
             <button type="button" class="danger" disabled={busy} onclick={() => ask(app)}>
               {pending === app.id ? "Confirm disable" : "Disable"}

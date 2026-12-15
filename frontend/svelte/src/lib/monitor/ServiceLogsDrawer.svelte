@@ -46,7 +46,7 @@
 
 <style>
   .log-drawer {
-    flex: 1 1 100%; min-width: 0; display: grid; gap: 0.5rem; margin-top: 0.25rem;
+    flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; margin-top: 0.25rem;
     padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem;
     background: color-mix(in srgb, var(--panel-solid) 70%, transparent);
   }

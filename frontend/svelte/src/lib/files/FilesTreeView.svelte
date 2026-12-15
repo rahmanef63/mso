@@ -121,7 +121,7 @@
 </script>
 
 <div class="finder-table-shell" data-view-mode="tree">
-  <div class="finder-list-head" role="row">
+  <div class="finder-list-head" role="group" aria-label="Sort files">
     <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn("name")}>Name{sortArrow("name")}</button>
     <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn("mtime")}>Date Modified{sortArrow("mtime")}</button>
     <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn("size")}>Size{sortArrow("size")}</button>

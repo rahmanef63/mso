@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import type { AgentGroupView } from "./agent-group-api.ts";
   import { draftFrom, emptyDraft, validateDraft, type AgentGroupDraft } from "./agent-group-mutations.ts";
 
@@ -13,11 +13,18 @@
 
   let draft = $state<AgentGroupDraft>(untrack(() => (group ? draftFrom(group) : emptyDraft())));
   let localError = $state("");
+  let dialog: HTMLDialogElement;
+  onMount(() => {
+    dialog.showModal();
+    dialog.querySelector<HTMLInputElement>("#ag-name")?.focus();
+    return () => dialog.close();
+  });
 
   let title = $derived(group ? `Edit group: ${group.name}` : "New agent group");
 
   function addMember() {
     draft = { ...draft, members: [...draft.members, { name: "", profile: "" }] };
+    void tick().then(() => dialog.querySelector<HTMLInputElement>(`#ag-member-name-${draft.members.length - 1}`)?.focus());
   }
 
   function removeMember(index: number) {
@@ -41,11 +48,12 @@
   }
 </script>
 
-<div class="ag-editor" role="dialog" aria-modal="true" aria-labelledby="ag-editor-title">
+<dialog class="feature-dialog ag-editor" bind:this={dialog} aria-labelledby="ag-editor-title"
+  onclose={onclose} oncancel={(event) => { if (busy) event.preventDefault(); }}>
   <form class="ag-editor-body" onsubmit={submit}>
     <header class="ag-editor-head">
       <h3 id="ag-editor-title">{title}</h3>
-      <button type="button" onclick={onclose} aria-label="Close group editor">Close</button>
+      <button type="button" disabled={busy} onclick={() => dialog.close()} aria-label="Close group editor">Close</button>
     </header>
 
     {#if localError}<p class="feedback error" role="alert">{localError}</p>{/if}
@@ -54,7 +62,7 @@
     <div class="ag-editor-fields">
       <div class="field">
         <label for="ag-name">Group name</label>
-        <input id="ag-name" bind:value={draft.name} maxlength="120" required />
+        <input id="ag-name" type="text" bind:value={draft.name} maxlength="120" required />
       </div>
       <div class="field">
         <label for="ag-rounds">Max rounds</label>
@@ -74,6 +82,7 @@
             <label for={`ag-member-name-${index}`}>Name</label>
             <input
               id={`ag-member-name-${index}`}
+              type="text" required
               value={member.name}
               oninput={(event) => patchMember(index, { name: event.currentTarget.value })}
               placeholder="Architect"
@@ -83,38 +92,33 @@
             <label for={`ag-member-profile-${index}`}>Hermes profile</label>
             <input
               id={`ag-member-profile-${index}`}
+              type="text" required
               value={member.profile}
               oninput={(event) => patchMember(index, { profile: event.currentTarget.value })}
               placeholder="architect"
             />
           </div>
-          <button type="button" class="danger" disabled={draft.members.length <= 1} onclick={() => removeMember(index)}>Remove</button>
+          <button type="button" class="danger" aria-label={`Remove agent ${member.name || index + 1}`}
+            disabled={draft.members.length <= 1 || busy} onclick={() => removeMember(index)}>Remove</button>
         </div>
       {/each}
-      <button type="button" onclick={addMember}>Add agent</button>
+      <button type="button" disabled={busy} onclick={addMember}>Add agent</button>
     </fieldset>
 
     <p class="ag-hint">Each member runs as its own Hermes profile. Telegram mirroring is configured from Channels.</p>
 
     <footer class="ag-editor-foot">
+      <button type="button" onclick={() => dialog.close()} disabled={busy}>Cancel</button>
       <button type="submit" class="primary" disabled={busy}>{busy ? "Saving..." : "Save group"}</button>
-      <button type="button" onclick={onclose} disabled={busy}>Cancel</button>
     </footer>
   </form>
-</div>
+</dialog>
 
 <style>
-  .ag-editor {
-    position: fixed; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
-    background: color-mix(in srgb, var(--text) 35%, transparent);
-    padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
-      max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
-  }
-  .ag-editor-body {
-    width: min(100%, 36rem); min-width: 0; max-height: min(100%, 88dvh, 44rem); overflow-y: auto; display: grid;
-    gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem;
-    background: var(--panel-solid);
-  }
+  .ag-editor { width: min(38rem, 94vw); }
+  .ag-editor-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); overflow-wrap: anywhere; }
+  .ag-editor-body .field { display: grid; gap: .25rem; min-width: 0; }
+  .ag-editor-body .field label { font-weight: 600; }
   .ag-editor-head, .ag-editor-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ag-editor-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.625rem; align-items: end; }
   .ag-editor-fields .field input { width: 100%; min-width: 0; }
@@ -125,7 +129,8 @@
   .ag-member-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }
   .ag-member-row .field input { width: 100%; min-width: 0; }
   .ag-hint { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  @container feature (max-width: 30rem) {
-    .ag-member-row { grid-template-columns: 1fr; }
+  .ag-members { container-type: inline-size; }
+  @container (max-width: 26rem) {
+    .ag-member-row { grid-template-columns: minmax(0,1fr); border-bottom: var(--feature-rule); padding-bottom: var(--feature-gap); }
   }
 </style>

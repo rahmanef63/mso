@@ -34,6 +34,7 @@
     if (next >= 0) {
       event.preventDefault();
       onSelect(tabs[next].path);
+      (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>(".tab-item")[next]?.focus();
     }
   }
 </script>
@@ -61,7 +62,8 @@
           class="tab-close"
           aria-label={`Close ${baseName(tab.path)}`}
           onclick={(e) => { e.stopPropagation(); onRequestClose(tab.path); }}
-        >x</button>
+          title="Close file"
+        ><svg width="14" height="14" aria-hidden="true"><use href="#g-xmark" /></svg></button>
       </div>
     {/each}
     <button

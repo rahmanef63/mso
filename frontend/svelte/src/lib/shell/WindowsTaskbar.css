@@ -1,0 +1,167 @@
+.win-taskbar-shell {
+  position: sticky;
+  bottom: 0;
+  z-index: 8100;
+  width: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--panel);
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(var(--blur)) saturate(150%);
+  font-family: var(--shell-font);
+}
+
+.win-taskbar-shell .win-taskbar {
+  height: 47px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 4px;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0 4px;
+}
+
+.tb-main { grid-column: 2; }
+.tb-tray { grid-column: 3; justify-self: end; }
+.tb-main, .tb-tray, .tb-apps, .tb-launchers, .tb-app-wrap {
+  display: flex;
+  align-items: center;
+}
+.tb-app-wrap, .clock-anchor { position: relative; }
+.win-taskbar :is(.tb-icon-btn, .tb-search-btn, .tray-clock, .tb-show-desktop) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--shell-radius-ui);
+  background: transparent;
+  color: inherit;
+  transition: background var(--shell-dur) var(--shell-ease);
+}
+
+.win-taskbar :is(.tb-icon-btn, .tb-search-btn, .tray-clock):is(:hover, :focus-visible, .focused, [aria-expanded=true]) {
+  background: var(--fill);
+  border-color: var(--border);
+}
+
+.win-taskbar button:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.win-taskbar button:active > :is(svg, .tb-app-icon) { transform: scale(.92); }
+.win-logo { width: 26px; height: 26px; }
+.tb-glyph, .tb-search-btn svg { width: 20px; height: 20px; }
+.tb-search-text { display: none; }
+.tb-app-icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  flex: none;
+}
+
+.tb-pill {
+  position: absolute;
+  bottom: 2px;
+  width: 7px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--muted);
+  transition: width var(--shell-dur) var(--shell-ease);
+}
+
+.tb-pill.focused { width: 18px; background: var(--accent); }
+
+.tb-flyout {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  width: min(18rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 6rem);
+  padding: 5px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+
+.tb-overflow { right: min(20vw, max(12px, 100vw - 19rem), 12rem); }
+.tb-tools { right: 10px; }
+.tb-flyout button {
+  display: flex;
+  gap: .625rem;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border-radius: var(--shell-radius-ui);
+  background: transparent;
+  color: inherit;
+  padding: .45rem .65rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+  border: none;
+}
+
+.tb-flyout button:hover { background: var(--fill); }
+.tb-tools small { margin-left: auto; color: var(--muted); }
+
+.win-taskbar .tray-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  width: auto;
+  padding: 0 .4rem;
+  font-size: .75rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.win-taskbar .tb-show-desktop { width: 16px; }
+.tb-show-desktop::before {
+  content: "";
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background: var(--border);
+}
+.tb-show-desktop:hover::before { background: var(--muted); }
+.tb-tools label { display: flex; align-items: center; justify-content: space-between; padding: .45rem .65rem; font-size: .875rem; }
+.tb-tools select { max-width: 72%; min-height: 44px; }
+.win-taskbar .win-calendar {
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+}
+
+@media (min-width: 72rem) {
+  .win-taskbar .tb-search-btn {
+    display: flex;
+    gap: .45rem;
+    width: auto;
+    margin: 0 .25rem;
+    height: 32px;
+    padding-inline: .85rem;
+    border-radius: 1rem;
+    background: var(--fill);
+    border-color: var(--border);
+    font-weight: 400;
+    font-size: .8125rem;
+  }
+  .tb-search-text { display: inline; }
+  .tb-search-btn svg { width: 16px; height: 16px; }
+}
+@media (max-width: 560px) {
+  .win-taskbar-shell .win-taskbar { grid-template-columns: auto 1fr auto; }
+  .tb-main { grid-column: 1; }
+  .tray-clock span:last-child { display: none; }
+}

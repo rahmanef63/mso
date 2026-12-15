@@ -40,6 +40,9 @@
     return "";
   }
 
+  let confirming = $state(false);
+  $effect(() => { if (seat || unit) confirming = false; });
+
   let scoped = $derived.by(() => {
     if (seat) {
       const status = seatRuntime(seat);
@@ -85,7 +88,7 @@
     {#if canEdit}
       <div class="actions">
         <button type="button" onclick={() => oneditseat(current.seat)}>Edit seat</button>
-        <button type="button" class="danger" disabled={saving} onclick={() => ondelete("seat", current.seat.id)}>Delete seat</button>
+        <button type="button" class="danger" disabled={saving || confirming} onclick={() => confirming = true}>Delete seat</button>
       </div>
     {/if}
   {:else if scoped?.kind === "unit"}
@@ -103,11 +106,22 @@
     {#if canEdit}
       <div class="actions">
         <button type="button" onclick={() => oneditunit(current.unit)}>Edit unit</button>
-        <button type="button" class="danger" disabled={saving} onclick={() => ondelete("unit", current.unit.id)}>Delete unit</button>
+        <button type="button" class="danger" disabled={saving || confirming} onclick={() => confirming = true}>Delete unit</button>
       </div>
     {/if}
-  {:else}
-    <p class="org-meta">Select a unit or seat to inspect its execution binding.</p>
+  {/if}
+  {#if canEdit && confirming && scoped}
+    {@const record = scoped.kind === "seat" ? scoped.seat : scoped.unit}
+    <div class="feedback" role="alert">
+      Delete {record.name}? You can’t undo this.
+      <div class="actions">
+        <button type="button" disabled={saving} onclick={() => confirming = false}>Cancel</button>
+        <button type="button" class="danger" disabled={saving} onclick={() => {
+          if (scoped) ondelete(scoped.kind, record.id);
+          confirming = false;
+        }}>Confirm delete</button>
+      </div>
+    </div>
   {/if}
 </aside>
 

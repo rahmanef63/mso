@@ -84,6 +84,10 @@
   }
 
   function requestAction(container: DesktopContainerItem, action: DesktopLifecycleAction) {
+    if (pending?.id === container.id && pending.action === action) {
+      void act(container, action);
+      return;
+    }
     if (action === "stop" || action === "restart") {
       pending = { id: container.id, action };
       return;
@@ -103,7 +107,7 @@
   });
 
   $effect(() => {
-    if (refreshSeconds <= 0 || !windowVisible) return;
+    if (refreshSeconds <= 0 || !windowVisible || pending || busyId) return;
     const poller = createVisibilityPoller({
       intervalMs: refreshSeconds * 1000,
       onTick: () => { tick += 1; void loadContainers(true); },
@@ -119,7 +123,7 @@
   <header class="feature-header bd-bar">
     <div class="bd-flex">
       <h2 id="bot-desktops-title" class="app-title">Bot Desktops</h2>
-      {#if view.kind === "ready"}
+      {#if view.kind === "ready" && view.containers.length}
         <span class="pill">{view.containers.length} found</span>
         <span class="pill" data-tone={runningCount > 0 ? "ok" : "neutral"}>{runningCount} running</span>
       {/if}
@@ -139,11 +143,13 @@
     </div>
   </header>
 
-  <div class="bd-filter-wrap">
+  {#if view.kind === "ready" && view.containers.length}
+  <div class="bd-filter-wrap field">
     <label for="bot-desktops-filter">Filter containers</label>
-    <input id="bot-desktops-filter" type="search" bind:value={filterQuery} placeholder="Name, ID, state, bot, or user" />
+    <input id="bot-desktops-filter" oninput={() => { pending = null; }} type="search" bind:value={filterQuery} placeholder="Name, ID, state, bot, or user" />
   </div>
 
+  {/if}
   <div role="status" aria-live="polite">
     {#if view.kind === "loading"}
       <p>Loading bot desktop containers...</p>
@@ -154,7 +160,10 @@
       {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
       {#if previewError}<p class="feedback error" role="alert">{previewError}</p>{/if}
       {#if view.containers.length === 0}
-        <p>No bot desktops on this host. They appear once the bot runtime runs with a container backend and creates one.</p>
+        <div class="bd-empty">
+          <h3>No desktop containers</h3>
+          <p>Start a bot with a container desktop, then refresh to see its display and logs.</p>
+        </div>
       {:else if visible.length === 0}
         <NoMatches message={`No containers match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
       {:else}
@@ -163,7 +172,7 @@
             <DesktopCard
               container={c}
               {canControl}
-              busy={busyId === c.id}
+              busy={busyId !== null}
               pendingAction={pending?.id === c.id ? pending.action : null}
               expanded={expandedId === c.id}
               {screen} {tick}
@@ -190,10 +199,12 @@
 </section>
 
 <style>
+  .bd-empty { margin-block: var(--feature-padding); padding: var(--feature-padding); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
+  .bd-empty p { margin: .25rem 0 0; max-width: 55ch; }
   .bd-bar { flex-wrap: wrap; gap: 0.5rem; }
   .bd-flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .bd-between { justify-content: space-between; }
-  .bd-interval { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--muted); }
+  .bd-interval { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--feature-command-type); color: var(--muted); }
   .bd-filter-wrap { display: grid; gap: 0.375rem; margin: 1rem 0; }
   .bd-filter-wrap label { font-size: 0.875rem; font-weight: 600; }
   .bd-filter-wrap input { width: 100%; min-width: 0; min-height: var(--ui-control-height); }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import NoMatches from "../shell/NoMatches.svelte";
   import {
     createAgentGroupController,
@@ -21,7 +22,8 @@
   let view = $state<AgentGroupViewState>({ kind: "loading" });
   let filterQuery = $state("");
   let selectedGroupId = $state<string | null>(null);
-  let topicInput = $state("");
+  let topics = $state<Record<string, string>>({});
+  let space = $state<HTMLDivElement>();
   let controller: ReturnType<typeof createAgentGroupController> | undefined;
   let editorOpen = $state(false);
   let editing = $state<AgentGroupView | null>(null);
@@ -64,12 +66,14 @@
     return visibleGroups.length === 0 ? "no-filter-matches" : "ready";
   });
 
-  function handleStart(event: Event) {
+  async function handleStart(event: Event) {
     event.preventDefault();
-    if (!isOwner || !selectedGroup || !topicInput.trim() || busy) return;
-    const topic = topicInput.trim();
-    topicInput = "";
-    void controller?.startRun(selectedGroup.id, topic);
+    if (!isOwner || !selectedGroup?.enabled || running || busy || mutationBusy) return;
+    const id = selectedGroup.id;
+    const topic = topics[id]?.trim();
+    if (!topic) return;
+    await controller?.startRun(id, topic);
+    if (view.kind === "ready" && view.notice) delete topics[id];
   }
 
   function handleStop(runId: string) {
@@ -99,7 +103,8 @@
     mutationError = "";
     try {
       await deleteAgentGroup(group.id, view.snapshot.revision, new AbortController().signal);
-      if (selectedGroupId === group.id) selectedGroupId = null;
+      delete topics[group.id];
+      if (selectedGroupId === group.id) { selectedGroupId = null; showRoom = false; }
       void controller?.refresh();
     } catch (cause) {
       mutationError = cause instanceof Error ? cause.message : "Could not delete the agent group.";
@@ -114,6 +119,7 @@
 
   $effect(() => {
     if (!isOwner) {
+      topics = {}; editorOpen = false; editing = null;
       controller?.dispose();
       controller = undefined;
       return;
@@ -128,7 +134,7 @@
 
   // Live transcript: poll only while a run is in flight and the window/tab is visible.
   $effect(() => {
-    if (!isOwner || !running || !windowVisible) return;
+    if (!isOwner || !running || !windowVisible || busy || mutationBusy) return;
     const poller = createVisibilityPoller({
       intervalMs: 4000,
       onTick: () => { void controller?.poll(); },
@@ -144,12 +150,12 @@
   <header class="feature-header">
     <div class="ag-row">
       <h2 class="app-title" id="agent-group-title">Agent Groups</h2>
-      {#if isOwner && view.kind === "ready"}<code class="ag-rev">rev {view.snapshot.revision}</code>{/if}
+      {#if isOwner && view.kind === "ready"}<span class="ag-count">{view.snapshot.groups.length} {view.snapshot.groups.length === 1 ? "group" : "groups"}</span>{/if}
     </div>
     {#if isOwner}
       <div class="actions">
         {#if view.kind === "ready"}
-          <button type="button" onclick={() => { editing = null; editorOpen = true; mutationError = ""; }}>New group</button>
+          <button type="button" class="primary" disabled={busy || mutationBusy} onclick={() => { editing = null; editorOpen = true; mutationError = ""; }}>New group</button>
         {/if}
         <button type="button" disabled={busy} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
@@ -169,7 +175,7 @@
   {:else}
     {#if view.notice}<p class="feedback ok" role="status">{view.notice}</p>{/if}
     {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
-    {#if mutationError}<p class="feedback error" role="alert">{mutationError}</p>{/if}
+    {#if mutationError && !editorOpen}<p class="feedback error" role="alert">{mutationError}</p>{/if}
 
     {#if view.snapshot.groups.length === 0}
       <div class="ag-empty">
@@ -178,7 +184,7 @@
         <button type="button" class="primary" onclick={() => { editing = null; editorOpen = true; }}>Create the first group</button>
       </div>
     {:else}
-      <div class="ag-field" class:in-room={showRoom && !!selectedGroup}>
+      <div class="ag-field field" class:in-room={showRoom && !!selectedGroup}>
         <label for="ag-filter">Filter groups</label>
         <input id="ag-filter" type="search" bind:value={filterQuery} placeholder="Name, member or profile" />
       </div>
@@ -186,24 +192,35 @@
       {#if visibleGroups.length === 0}
         <NoMatches message={`No agent groups match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
       {:else}
-        <div class="ag-workspace" class:in-room={showRoom && !!selectedGroup}>
+        <div bind:this={space} class="ag-workspace" class:in-room={showRoom && !!selectedGroup}>
           <AgentGroupSidebar groups={visibleGroups} selectedGroupId={selectedGroup?.id ?? null}
-            onselect={(id) => { selectedGroupId = id; showRoom = true; }} />
+            onselect={async (id) => {
+              selectedGroupId = id;
+              showRoom = true;
+              await tick();
+              space?.querySelector<HTMLButtonElement>(".ag-back")?.focus();
+            }} />
           {#if selectedGroup}
-            <button type="button" class="ag-back" onclick={() => { showRoom = false; }}>Back to groups</button>
+            <button type="button" class="ag-back" onclick={async () => {
+              showRoom = false;
+              await tick();
+              space?.querySelector<HTMLButtonElement>(".ag-group-btn.selected")?.focus();
+            }}>Back to groups</button>
+            {#key selectedGroup.id}
             <AgentGroupRoom
               group={selectedGroup}
               run={activeRun}
-              topic={topicInput}
+              topic={topics[selectedGroup.id] ?? ""}
               {busy}
               busyAction={view.busyAction}
               mutationBusy={mutationBusy}
-              ontopic={(value) => { topicInput = value; }}
+              ontopic={(value) => { if (selectedGroup) topics[selectedGroup.id] = value; }}
               onstart={handleStart}
               onstop={handleStop}
               onedit={() => { editing = selectedGroup; editorOpen = true; mutationError = ""; }}
               ondelete={() => void removeGroup(selectedGroup!)}
             />
+            {/key}
           {/if}
         </div>
       {/if}
@@ -211,7 +228,7 @@
   {/if}
 </section>
 
-{#if editorOpen && view.kind === "ready"}
+{#if isOwner && editorOpen && view.kind === "ready"}
   <AgentGroupEditorDrawer
     group={editing}
     busy={mutationBusy}
@@ -222,20 +239,19 @@
 {/if}
 
 <style>
-  .ag-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
-  .ag-rev { font-size: 0.75rem; color: var(--muted); padding: 0.125rem 0.375rem; border: 1px solid var(--border); border-radius: 0.25rem; }
-  .ag-field { display: grid; gap: 0.375rem; margin: 0.75rem 0; }
-  .ag-field label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
-  .ag-field input { width: 100%; min-width: 0; }
-  .ag-empty { display: grid; gap: 0.5rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface); }
-  .ag-empty h3 { margin: 0; }
-  .ag-empty p { margin: 0; font-size: 0.875rem; }
-  .ag-workspace { display: grid; grid-template-columns: minmax(13rem, 0.85fr) minmax(0, 1.9fr); gap: 0.75rem; align-items: start; }
+  .ag-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; min-width: 0; }
+  .ag-count { color: var(--muted); }
+  .ag-field { display: grid; gap: .375rem; margin: var(--feature-gap) 0; }
+  .ag-field label { font-weight: 600; }
+  .ag-field input { width: 100%; }
+  .ag-empty { display: grid; gap: .5rem; padding: var(--feature-padding); }
+  .ag-empty p { margin: 0; }
+  .ag-workspace { display: grid; grid-template-columns: minmax(13rem, var(--feature-sidebar-width)) minmax(0, 1fr); gap: var(--feature-gap); align-items: start; }
   .ag-back { display: none; justify-self: start; }
   @container feature (max-width: 44rem) {
     .ag-workspace { grid-template-columns: minmax(0, 1fr); }
     .ag-field.in-room, .ag-workspace.in-room :global(.ag-sidebar),
     .ag-workspace:not(.in-room) :global(.ag-room) { display: none; }
-    .ag-workspace.in-room .ag-back { display: inline-flex; margin-top: 0.5rem; }
+    .ag-workspace.in-room .ag-back { display: inline-flex; margin-top: .5rem; }
   }
 </style>

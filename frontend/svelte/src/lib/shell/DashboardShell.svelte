@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import { windowLabels } from "./taskbar-preview.ts";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import {
     CHROME_PROFILES,
@@ -67,6 +68,7 @@
     activeNow.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
   );
   let activeWindows = $derived(openWindows.filter((win) => !win.minimized));
+  let labels = $derived(windowLabels(openWindows));
   let minimizedWindows = $derived(openWindows.filter((win) => win.minimized));
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
 
@@ -207,11 +209,19 @@
           {/if}
         </div>
 
-        {#if !sidebarCollapsed}
-          <div class="dash-section-label">Apps ({filteredApps.length})</div>
-        {/if}
-
         <nav class="app-dock dash-nav" aria-label="Workspace apps">
+          {#if minimizedWindows.length}
+            {#if !sidebarCollapsed}<div class="dash-section-label">Minimized</div>{/if}
+            {#each minimizedWindows as win (win.id)}
+              {@const label = labels.get(win.id) ?? win.title}
+              <button type="button" class="dash-nav-item" aria-label={`Restore ${label}`} title={`Restore ${label}`}
+                onclick={() => onRestoreWindow?.(win.id)}>
+                <span class="dash-nav-icon"><AppSquircleIcon app={win.app} chrome="dashboard" /></span>
+                {#if !sidebarCollapsed}<span class="dash-nav-title">{label}</span>{/if}
+              </button>
+            {/each}
+          {/if}
+          {#if !sidebarCollapsed}<div class="dash-section-label">Apps ({filteredApps.length})</div>{/if}
           {#each filteredApps as item (item.app)}
             {@const isRunning = openAppSet.has(item.app)}
             <div class="dash-nav-row" class:running={isRunning}>
@@ -253,20 +263,6 @@
             <p class="dash-empty-nav">No matching apps</p>
           {/if}
 
-          {#if minimizedWindows.length > 0}
-            {#if !sidebarCollapsed}
-              <div class="dash-section-label">Minimized</div>
-            {/if}
-            {#each minimizedWindows as win (win.id)}
-              <button
-                type="button"
-                class="minimized-chip dash-min-chip"
-                onclick={() => onRestoreWindow?.(win.id)}
-              >
-                Restore {win.title}
-              </button>
-            {/each}
-          {/if}
         </nav>
       </aside>
     {/if}
@@ -675,21 +671,6 @@
     margin: 6px 10px;
     font-size: 0.8rem;
     color: var(--muted);
-  }
-
-  .dash-min-chip {
-    flex: 0 0 auto;
-    min-height: 32px;
-    padding: 4px 10px;
-    font-size: 0.75rem;
-    text-align: left;
-    background: var(--surface);
-    color: var(--text);
-    border: 1px dashed var(--border);
-    border-radius: 8px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .dash-main {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { ApiError } from "./infra-api.ts";
   import { openIntegrationSetup, type IntegrationSetupGrant } from "../integrations/integrations-setup-api.ts";
   import type { IntegrationCatalogField, IntegrationCatalogProvider } from "../integrations/integrations-workspace-api.ts";
@@ -34,7 +34,12 @@
     return methods.find((method) => method.id === id)?.label ?? id;
   }
 
-  $effect(() => () => { grant = null; error = ""; });
+  let dialog: HTMLDialogElement;
+  const request = new AbortController();
+  onMount(() => {
+    dialog.showModal();
+    return () => { request.abort(); dialog.close(); };
+  });
 
   async function begin() {
     if (busy || !selected) return;
@@ -43,7 +48,7 @@
     try {
       grant = await openIntegrationSetup({
         provider: provider.id, method: selected.id, user: profile, connection: connectionId.trim() || "default",
-      }, new AbortController().signal);
+      }, request.signal);
     } catch (cause) {
       error = cause instanceof ApiError
         ? cause.message
@@ -57,12 +62,14 @@
     fields.map((field) => `${field.label}${field.required ? " *" : ""}`).join(", ");
 </script>
 
-<section class="drawer" aria-labelledby="infra-setup-title">
+<dialog class="feature-dialog" bind:this={dialog} aria-labelledby="infra-setup-title" onclose={onClose}
+  oncancel={(event) => { if (grant) event.preventDefault(); }}>
+<div class="drawer">
   <header class="feature-header">
     <h3 id="infra-setup-title">Configure {provider.title}</h3>
-    <button type="button" onclick={onClose}>Close</button>
+    {#if !grant}<button type="button" onclick={() => dialog.close()}>Close</button>{/if}
   </header>
-  <p class="drawer-desc">{provider.description}</p>
+  {#if !grant}<p class="drawer-desc">{provider.description}</p>{/if}
 
   {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
 
@@ -73,11 +80,9 @@
       onSaved={(message) => { grant = null; onSaved(message); }}
     />
   {:else if methods.length === 0}
-    <p class="drawer-note">
-      {provider.title} is authorized through {provider.sources.map((source) => source.label).join(" or ")}. MSO keeps the
-      routing identifiers and never stores those provider tokens.
-    </p>
+    <p class="drawer-note">Use Integrations to configure {provider.title}.</p>
   {:else}
+    <fieldset class="drawer-choices" disabled={busy}>
     {#if convexMethods.length > 1}
       <fieldset class="drawer-methods">
         <legend>Deployment</legend>
@@ -110,7 +115,7 @@
       </div>
       <div class="field">
         <label for="infra-connection">Connection</label>
-        <input id="infra-connection" bind:value={connectionId} placeholder="default" autocomplete="off" />
+        <input type="text" id="infra-connection" bind:value={connectionId} placeholder="default" autocomplete="off" />
       </div>
     </div>
 
@@ -125,20 +130,23 @@
       </dl>
     {/if}
 
+    </fieldset>
     <div class="actions">
       <button type="button" class="primary" disabled={busy || !selected} onclick={() => void begin()}>
         {busy ? "Opening..." : `Open secure setup for ${methodLabel(methodId)}`}
       </button>
     </div>
     <p class="drawer-note">
-      The setup session targets an existing named connection and expires in about ten minutes. Values are typed into
-      this panel and never leave it in plain text.
+      Use an existing named connection. Cancel to discard your changes.
     </p>
   {/if}
-</section>
+</div>
+</dialog>
 
 <style>
-  .drawer { border: 1px solid var(--accent); border-radius: 0.5rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.625rem; min-width: 0; }
+  .drawer, .drawer-choices { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--feature-gap); min-width: 0; border: 0; padding: 0; margin: 0; overflow-wrap: anywhere; }
+  .drawer-method { min-height: var(--ui-control-height); }
+  .drawer-method input { min-height: 0; }
   .drawer-desc { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .drawer-note { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .drawer-row { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }

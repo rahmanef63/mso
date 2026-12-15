@@ -26,7 +26,7 @@
   <input id="wf-palette-search" type="search" bind:value={paletteQuery} placeholder="Search node types..." />
   <div class="wf-chip-row">
     {#each categories as cat (cat)}
-      <button type="button" class="wf-chip" class:primary={paletteCat === cat} onclick={() => { paletteCat = cat; }}>
+      <button type="button" class="wf-chip" aria-pressed={paletteCat === cat} class:primary={paletteCat === cat} onclick={() => { paletteCat = cat; }}>
         {cat}
       </button>
     {/each}
@@ -40,6 +40,9 @@
         </span>
         <span class="wf-palette-desc">{item.description}</span>
       </button>
+    {:else}
+      <p role="status">No matching nodes.</p>
+      <button type="button" onclick={() => { paletteQuery = ""; paletteCat = "All"; }}>Clear filters</button>
     {/each}
   </div>
 </div>

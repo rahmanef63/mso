@@ -11,6 +11,11 @@
   let { initialPath = "" }: { initialPath?: string } = $props();
   const s = new ImageEditorSession();
   const ed = createImageEditorActions(s);
+  let root: HTMLElement;
+  let width = $state(0);
+  let compact = $derived(width < 960);
+  let compactInspector = $state(false);
+  let inspectorVisible = $derived(compact ? compactInspector : s.inspectorOpen);
 
   let lastInitial = "";
   $effect(() => {
@@ -22,13 +27,17 @@
   });
 
   $effect(() => {
-    const onKey = (event: KeyboardEvent) => ed.handleKey(event);
+    const onKey = (event: KeyboardEvent) => {
+      if (s.exportOpen || event.defaultPrevented || root?.closest(".win-frame")?.getAttribute("data-focused") === "false") return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.tagName === "SELECT")) return;
+      ed.handleKey(event);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 </script>
 
-<section class="image-editor-root" aria-labelledby="image-editor-title" data-image-loaded={s.hasImage ? "true" : "false"}>
+<section class="image-editor-root" bind:this={root} bind:clientWidth={width} class:compact aria-labelledby="image-editor-title" data-image-loaded={s.hasImage ? "true" : "false"}>
   <div class="top-slot">
     <ImageEditorTopBar
       bind:pathInput={s.pathInput}
@@ -38,14 +47,14 @@
       canUndo={s.canUndo}
       canRedo={s.canRedo}
       zoomMode={s.zoomMode}
-      inspectorOpen={s.inspectorOpen}
+      inspectorOpen={inspectorVisible}
       onLoadPath={(path) => void ed.openPath(path)}
       onNewBlank={(w, h) => ed.newBlank(w, h)}
       onUndo={() => ed.undo()}
       onRedo={() => ed.redo()}
       onZoomChange={(mode) => s.setZoom(mode)}
       onOpenExport={() => s.openExport()}
-      onToggleInspector={() => s.toggleInspector()}
+      onToggleInspector={() => { if (compact) compactInspector = !compactInspector; else s.toggleInspector(); }}
     />
   </div>
 
@@ -53,7 +62,7 @@
     <p class="feedback {s.notice.tone}" role={s.notice.tone === "error" ? "alert" : "status"}>{s.notice.text}</p>
   {/if}
 
-  <div class="rail-slot">
+  <div class="rail-slot" hidden={compact && inspectorVisible}>
     <ImageEditorToolbar
       activeTool={s.activeTool}
       flipH={s.doc.transform.flipH}
@@ -93,7 +102,7 @@
     />
   </div>
 
-  {#if s.inspectorOpen}
+  {#if inspectorVisible}
     <div class="inspector-slot">
       <ImageEditorInspector
         bind:activeTab={s.inspectorTab}

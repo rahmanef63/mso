@@ -1,6 +1,7 @@
 @import "./feature-frame.css";
 @import "./feature-surface.css";
 @import "./feature-controls.css";
+@import "./feature-utilities.css";
 
 /* Hide only a repeated app title. Nested section headings still identify their own content. */
 .win-frame:is([data-chrome="macos"], [data-chrome="windows"]) .win-body > section > .feature-header h2.app-title,

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { OrganizationChart, OrganizationSeat, OrganizationSeatRuntime, OrganizationUnit } from "./org-api.ts";
+  import { graphGestures, fitCamera, scaleCamera, type Camera } from "../graph-camera.ts";
   import { connector, layoutSeats, layoutUnits } from "./org-layout.ts";
 
   let {
@@ -14,16 +15,31 @@
     onopenseat: (seat: OrganizationSeat) => void;
   } = $props();
 
-  const UNIT_W = 176, UNIT_H = 62, SEAT_W = 186, SEAT_H = 58;
+  const UNIT_W = 206, UNIT_H = 76, SEAT_W = 206, SEAT_H = 76;
 
   let runtimeBySeat = $derived(new Map(runtime.map((row) => [row.seatId, row])));
-  let unitById = $derived(new Map(chart.units.map((unit) => [unit.id, unit])));
+
 
   let unitNodes = $derived(layoutUnits(chart, { maxColumns: 3, startX: 20, startY: 16 }));
   let seatNodes = $derived(unitId ? layoutSeats(chart, unitId, { maxColumns: 3, startX: 20, startY: 16 }) : []);
 
-  let width = $derived(Math.max(...[...unitNodes, ...seatNodes].map((p) => p.x + SEAT_W), 260) + 24);
-  let height = $derived(Math.max(...[...unitNodes, ...seatNodes].map((p) => p.y + SEAT_H), 90) + 28);
+  let width = $state(0), height = $state(0);
+  let view = $state<Camera | null>(null);
+  let visible = $derived(unitId ? seatNodes : unitNodes);
+  let bounds = $derived({
+    x: 0, y: 0,
+    w: Math.max(...visible.map(p => p.x + UNIT_W), UNIT_W) + 20,
+    h: Math.max(...visible.map(p => p.y + UNIT_H), UNIT_H) + 16,
+  });
+  let current = $derived(view ?? fitCamera(bounds, width, height, 1.1));
+
+  function zoom(factor: number) {
+    view = scaleCamera(current, { x: width / 2, y: height / 2 }, factor);
+  }
+
+  function fit() { view = null; }
+
+  $effect(() => { if (visible) fit(); });
 
   let unitEdges = $derived.by(() => {
     const visible = new Set(unitNodes.map((node) => node.item.id));
@@ -55,7 +71,17 @@
 </script>
 
 <div class="org-canvas" data-org-canvas={unitId || "units"}>
-  <svg viewBox={`0 0 ${width} ${height}`} role="group" style:min-width={width + "px"} aria-label={unitId ? "Seats in the selected unit" : "Organization units tree"}>
+  <div class="org-zoom" role="group" aria-label="Chart zoom controls">
+    <button type="button" aria-label="Zoom out" onclick={() => zoom(0.8)}>−</button>
+    <button type="button" aria-label="Zoom to actual size" onclick={() => zoom(1 / current.zoom)}>{Math.round(current.zoom * 100)}%</button>
+    <button type="button" aria-label="Zoom in" onclick={() => zoom(1.25)}>+</button>
+    <button type="button" onclick={fit}>Fit</button>
+  </div>
+  <div class="org-viewport" bind:clientWidth={width} bind:clientHeight={height}>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <svg role="group" tabindex="0" aria-label={unitId ? "Seats in the selected unit" : "Organization units tree"}
+    use:graphGestures={{ read: () => current, write: value => view = value, fit }}>
+    <g transform={`translate(${current.x} ${current.y}) scale(${current.zoom})`}>
     <g class="org-edges">
       {#if unitId}
         {#each seatEdges as edge (edge.id)}
@@ -103,13 +129,13 @@
         >
           <rect width={SEAT_W} height={SEAT_H} rx="10" fill="var(--panel-solid)" stroke={selectedSeatId === node.item.id ? "var(--accent)" : "var(--border)"} stroke-width={selectedSeatId === node.item.id ? 2 : 1} />
           <circle cx="14" cy="18" r="4.5" fill={`var(--${tone === "ok" ? "ok" : tone === "warn" ? "warn" : tone === "danger" ? "danger" : "muted"})`} />
-          <text x="26" y="22" font-size="11" font-weight="600" fill="var(--text)">{node.item.title.slice(0, 24)}</text>
-          <text x="12" y="37" font-size="10" fill="var(--muted)">{node.item.name.slice(0, 26)}</text>
-          <text x="12" y="50" font-size="9.5" fill="var(--muted)">{node.item.role.slice(0, 18)}{node.external ? " · parent unit" : ""}</text>
+          <text x="26" y="22" font-size="14" font-weight="600" fill="var(--text)">{node.item.title.slice(0, 20)}</text>
+          <text x="12" y="42" font-size="12" fill="var(--muted)">{node.item.name.slice(0, 26)}</text>
+          <text x="12" y="60" font-size="12" fill="var(--muted)">{node.item.role.slice(0, node.external ? 10 : 18)}{node.external ? " · parent unit" : ""}</text>
         </g>
       {/each}
       {#if seatNodes.length === 0}
-        <text x={width / 2} y="46" text-anchor="middle" font-size="12" fill="var(--muted)">No seats assigned to this unit</text>
+        <text x={bounds.w / 2} y="46" text-anchor="middle" font-size="12" fill="var(--muted)">No seats assigned to this unit</text>
       {/if}
     {:else}
       {#each unitNodes as node (node.item.id)}
@@ -124,18 +150,23 @@
           }}
         >
           <rect width={UNIT_W} height={UNIT_H} rx="10" fill="var(--panel-solid)" stroke="var(--border)" />
-          <text x="12" y="22" font-size="11.5" font-weight="600" fill="var(--text)">{node.item.name.slice(0, 24)}</text>
-          <text x="12" y="37" font-size="9.5" fill="var(--muted)">{node.item.kind} · {node.item.status}</text>
-          <text x="12" y="50" font-size="9.5" fill="var(--muted)">{seatCount(node.item)} {seatCount(node.item) === 1 ? "seat" : "seats"} · {node.item.key}</text>
+          <text x="12" y="22" font-size="14" font-weight="600" fill="var(--text)">{node.item.name.slice(0, 24)}</text>
+          <text x="12" y="42" font-size="12" fill="var(--muted)">{node.item.kind} · {node.item.status}</text>
+          <text x="12" y="60" font-size="12" fill="var(--muted)">{seatCount(node.item)} {seatCount(node.item) === 1 ? "seat" : "seats"} · {node.item.key}</text>
         </g>
       {/each}
     {/if}
+    </g>
   </svg>
+  </div>
 </div>
 
 <style>
-  .org-canvas { min-width: 0; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); overflow: auto; max-height: min(65dvh, 26rem); }
-  .org-canvas svg { display: block; width: 100%; height: auto; min-height: 8rem; max-height: none; }
+  .org-canvas { min-width: 0; border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--panel-solid); overflow: hidden; }
+  .org-zoom { display: flex; justify-content: end; gap: 0.25rem; padding: 0.375rem; }
+  .org-zoom button { min-width: var(--ui-control-height); min-height: var(--ui-control-height); padding-inline: 0.5rem; }
+  .org-viewport { height: clamp(12rem, 32dvh, 28rem); background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 24px 24px; }
+  .org-canvas svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
   .org-card { cursor: pointer; }
   .org-card.external { opacity: 0.72; }
   .org-card text { pointer-events: none; }

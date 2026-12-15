@@ -53,4 +53,4 @@ globalThis.fetch = async (input, init) => {
   return Response.json({ error: "synthetic fixture: unexpected endpoint" }, { status: 404 });
 };
 
-mount(App, { target: document.getElementById("app")! });
+mount(App, { target: document.getElementById("app")!, props: { initial: readServer().tweaks } });

@@ -2,7 +2,8 @@
   import "./SettingsApp.css";
   import "./SettingsNavigation.css";
   import { resolveWallpaperBackground } from "../shell/wallpaper-store.ts";
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import NoMatches from "../shell/NoMatches.svelte";
   import { fly } from "svelte/transition";
   import {
     createPrefsController,
@@ -90,6 +91,7 @@
   let activeSection = $state<SettingsSectionId | null>(null);
   let query = $state("");
   let sidebarOpen = $state(false);
+  let settingsRoot: HTMLElement;
   let view = $state<PrefsState>({ kind: "loading" });
   let newTitle = $state("");
   let newUrl = $state("");
@@ -144,10 +146,27 @@
     if (first) selectSection(first.id);
   }
 
-  function selectSection(next: SettingsSectionId | null) {
+  async function toggleNavigation(open: boolean) {
+    sidebarOpen = open;
+    await tick();
+    settingsRoot?.querySelector<HTMLElement>(open ? "#desktop-settings-search" : ".narrow-nav-toggle")?.focus();
+  }
+
+  async function selectSection(next: SettingsSectionId | null) {
+    const previous = activeSection;
+    const fromNarrowNav = sidebarOpen;
     activeSection = next;
     sidebarOpen = false;
     setWinState(winId, "settings.section", next);
+    await tick();
+    if (!settingsRoot) return;
+    settingsRoot.querySelector(".split-detail")?.scrollTo(0, 0);
+    if (fromNarrowNav) settingsRoot.querySelector<HTMLElement>(".narrow-nav-toggle")?.focus();
+    if (isMobileStack) {
+      const target = next ? ".ios-detail-pane,.m3-detail-pane" : `[data-settings-section="${previous}"]`;
+      if (next) settingsRoot.closest(".win-body")?.scrollTo(0, 0);
+      settingsRoot.querySelector<HTMLElement>(target)?.focus();
+    }
   }
 
   $effect(() => {
@@ -355,16 +374,16 @@
     {#if !isOwner}
       <p class="feedback pending">Local shell preferences save on this device. Owner role is required to sync shared workspace settings.</p>
     {/if}
-    <div role="status" aria-live="polite">
+    <div class="preferences">
       {#if view.kind === "loading"}
-        <p class="status-msg">Loading workspace preferences...</p>
+        <p class="status-msg" role="status">Loading workspace preferences...</p>
       {:else if view.kind === "error"}
         <div class="feedback error" role="alert">
           <p>{view.message}</p>
           <button type="button" onclick={refresh}>Retry</button>
         </div>
       {:else}
-        {#if view.notice}<p class="feedback ok">{view.notice}</p>{/if}
+        {#if view.notice}<p class="feedback ok" role="status">{view.notice}</p>{/if}
         {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
 
         {#if section === "appearance"}
@@ -603,6 +622,7 @@
 
 <section
   class="settings-root"
+  bind:this={settingsRoot}
   data-settings-state={view.kind}
   data-settings-variant={navMode}
   data-shell-family={design.family}
@@ -635,12 +655,12 @@
                   <span class="ios-row-chevron" aria-hidden="true">&#8250;</span>
                 </button>
               {:else}
-                <p class="sidebar-empty" role="status">No settings match your search.</p>
+                <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
               {/each}
             </nav>
           </div>
         {:else}
-          <div class="ios-detail-pane" in:fly={{ x: 28, duration: 220 }}>
+          <div class="ios-detail-pane" tabindex="-1" in:fly={{ x: 28, duration: 220 }}>
             {@render sectionContent(activeSection)}
           </div>
         {/if}
@@ -669,11 +689,11 @@
               </span>
             </button>
           {:else}
-            <p class="sidebar-empty" role="status">No settings match your search.</p>
+            <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
           {/each}
         </nav>
       {:else}
-        <div class="m3-detail-pane">
+        <div class="m3-detail-pane" tabindex="-1">
           {@render sectionContent(activeSection)}
         </div>
       {/if}
@@ -712,7 +732,7 @@
         <button
           type="button"
           class="sidebar-narrow-close"
-          onclick={() => { sidebarOpen = false; }}
+          onclick={() => toggleNavigation(false)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
           Done
@@ -746,7 +766,7 @@
             </button>
           {/each}
           {#if filteredSections.length === 0}
-            <p class="sidebar-empty" role="status">No settings match "{query.trim()}".</p>
+            <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
           {/if}
         </nav>
       </aside>
@@ -759,14 +779,14 @@
               class="narrow-nav-toggle"
               aria-expanded={sidebarOpen}
               aria-controls="settings-narrow-list"
-              onclick={() => { sidebarOpen = !sidebarOpen; }}
+              onclick={() => toggleNavigation(!sidebarOpen)}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
               Sections
             </button>
             <h2 class="macos-section-title">{activeMeta.label}</h2>
           </div>
-          {#if effectiveDesktopSection !== "mcp"}
+          {#if effectiveDesktopSection === "appearance" || effectiveDesktopSection === "quicklinks"}
             <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
               {view.kind === "loading" ? "Loading..." : "Refresh"}
             </button>
@@ -782,19 +802,18 @@
     <div class="dash-settings">
       <header class="feature-header dash-settings-head">
         <h2>Settings</h2>
-        {#if effectiveDesktopSection !== "mcp"}
+        {#if effectiveDesktopSection === "appearance" || effectiveDesktopSection === "quicklinks"}
           <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
             {view.kind === "loading" ? "Loading..." : "Refresh"}
           </button>
         {/if}
       </header>
-      <div class="dash-tabs" role="tablist" aria-label="Settings sections">
+      <nav class="dash-tabs" aria-label="Settings sections">
         {#each SETTINGS_SECTIONS as sec (sec.id)}
           <button
             type="button"
-            role="tab"
             class="dash-tab"
-            aria-selected={effectiveDesktopSection === sec.id}
+            aria-current={effectiveDesktopSection === sec.id ? "page" : undefined}
             class:active={effectiveDesktopSection === sec.id}
             data-settings-section={sec.id}
             onclick={() => selectSection(sec.id)}
@@ -802,7 +821,7 @@
             {sec.label}
           </button>
         {/each}
-      </div>
+      </nav>
       <div class="dash-detail">
         {@render sectionContent(effectiveDesktopSection)}
       </div>

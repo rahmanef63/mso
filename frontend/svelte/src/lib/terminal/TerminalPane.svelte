@@ -49,7 +49,8 @@
   let fontSize = $state(13);
   let query = $state("");
   let activeMatch = $state(-1);
-  let copied = $state(false);
+  let clipboardNote = $state("");
+  let feedbackTimer: ReturnType<typeof setTimeout>;
   let hasContent = $state(false);
   let ready = $state(false);
   let ctrlArmed = $state(false);
@@ -128,11 +129,12 @@
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      copied = true;
-      window.setTimeout(() => (copied = false), COPY_FEEDBACK_MS);
+      clipboardNote = "Output copied";
     } catch {
-      copied = false;
+      clipboardNote = "Clipboard access denied";
     }
+    clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => clipboardNote = "", COPY_FEEDBACK_MS);
   }
 
   async function pasteFromClipboard() {
@@ -146,7 +148,7 @@
   }
 
   function insertSnippet(text: string) {
-    send(`${text}\r`);
+    if (canType) send(text);
     refocus();
   }
 
@@ -236,9 +238,6 @@
 
     if (offline) {
       writeChunk(new TextEncoder().encode([
-        "MSO  /  Offline demo",
-        "Read-only example. No commands run on the host.",
-        "",
         "demo@localhost:~$ ls",
         "docs  notes  projects  README.md",
         "",
@@ -252,6 +251,7 @@
 
     return () => {
       disposed = true;
+      clearTimeout(feedbackTimer);
       ro.disconnect();
       stopTheme();
       controller?.dispose();
@@ -303,14 +303,15 @@
 
   <div class="dock">
     {#if offline}
-      <span class="hint">Read-only terminal example. No commands run on the host.</span>
+      <span class="hint">Read-only demo</span>
     {:else}
       <TerminalSessionBar title={sessionTitle} count={tabCount} {keyboardOpen} onkeyboard={toggleKeyboard} />
       {#if view.status !== "connected" && view.status !== "connecting"}
         <button type="button" class="reconnect" onclick={() => void controller?.connect(initialCwd)}>Reconnect</button>
       {/if}
     {/if}
-    <span class="sr-only" role="status" aria-live="polite">{statusText}{cols > 0 ? `, ${cols} by ${rows}` : ""}{copied ? ", copied scrollback" : ""}</span>
+    <span class="sr-only" role="status">{offline ? "Demo" : statusText}{cols > 0 ? `, ${cols} by ${rows}` : ""}</span>
+    {#if clipboardNote}<span class="clipboard-note" role="status">{clipboardNote}</span>{/if}
     <TerminalToolbar
       matchCount={matches.length}
       {activeMatch}

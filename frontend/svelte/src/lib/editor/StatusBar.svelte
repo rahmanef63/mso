@@ -41,9 +41,8 @@
       <span class="status-item">{stats.lines} lines, {stats.chars} chars</span>
       <span class="status-item">UTF-8</span>
 
-      <label class="sr-only" for="editor-lang-select">Syntax language</label>
       <select
-        id="editor-lang-select"
+        aria-label="Syntax language"
         class="lang-select"
         value={language}
         onchange={(e) => onLanguageChange((e.currentTarget as HTMLSelectElement).value)}

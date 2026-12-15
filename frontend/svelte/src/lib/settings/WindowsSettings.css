@@ -1,6 +1,7 @@
 .win-settings {
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
+  grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr);
+  overflow-wrap: anywhere;
   height: 100%;
   min-height: 0;
   background: var(--surface);
@@ -10,6 +11,7 @@
 
 .win-nav {
   display: flex;
+  overflow: auto;
   flex-direction: column;
   gap: 2px;
   min-height: 0;
@@ -122,7 +124,7 @@
 .win-search svg {
   position: absolute;
   left: 12px;
-  top: 9px;
+  top: calc(50% - 8px);
   width: 16px;
   height: 16px;
   color: var(--muted);
@@ -131,8 +133,7 @@
 
 .win-search input {
   width: 100%;
-  height: 34px;
-  min-height: 34px;
+  min-height: var(--ui-control-height);
   padding: 0 16px 0 36px;
   border: 0;
   border-radius: 999px;
@@ -143,6 +144,7 @@
 
 .win-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0 0 16px;
@@ -191,8 +193,8 @@
   min-height: 84px;
   padding: 12px;
   border-radius: 8px;
-  background: #1a1a1a;
-  color: #f5f5f5;
+  background: var(--feature-panel);
+  color: var(--text);
 }
 
 .win-device-mark {
@@ -201,15 +203,15 @@
   width: 92px;
   height: 60px;
   border-radius: 6px;
-  background: #2a2a2a;
-  color: #e4e4e7;
+  background: var(--fill);
+  color: var(--text);
   flex-shrink: 0;
 }
 
 .win-device-mark svg { width: 28px; height: 28px; }
 
 .win-device strong { display: block; font-size: 14px; }
-.win-device span { display: block; margin-top: 2px; font-size: 12px; color: #d4d4d8; }
+.win-device div span { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--muted); }
 
 .win-device-link {
   margin-top: 4px;
@@ -329,6 +331,7 @@
 
 .win-choice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -372,13 +375,6 @@
 
 .win-detail { display: grid; gap: 12px; min-width: 0; }
 
-.win-settings :global(.settings-card) {
-  background: var(--elev);
-  border: 1px solid transparent;
-  border-radius: 8px;
-  box-shadow: none;
-}
-
 .win-nav-btn:focus-visible,
 .win-row:focus-visible,
 .win-profile:focus-visible,
@@ -394,7 +390,7 @@
 
 :root[data-high-contrast="true"] .win-card,
 :root[data-high-contrast="true"] .win-device,
-:root[data-high-contrast="true"] .win-settings :global(.settings-card) {
+:root[data-high-contrast="true"] .win-settings .settings-card {
   border-color: var(--border);
   border-style: solid;
   border-width: 1.5px;

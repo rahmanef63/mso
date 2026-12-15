@@ -82,17 +82,24 @@
 
   let zIndex = $derived(win.pinned ? 200 + win.z : 10 + win.z);
   let frameHidden = $derived(win.minimized || (framelessMobile && !focused));
-  let displayX = $derived(liveRect ? liveRect.x : win.x);
-  let displayY = $derived(liveRect ? liveRect.y : win.y);
-  let displayW = $derived(liveRect ? liveRect.w : win.w);
-  let displayH = $derived(liveRect ? liveRect.h : win.h);
+  // Changing the work area must not overwrite the user's preferred size or position.
+  function fitWindow(rect: WindowRect): WindowRect {
+    const w = Math.min(rect.w, desktopBounds.width);
+    const h = Math.min(rect.h, desktopBounds.height);
+    const x = Math.max(0, Math.min(rect.x, desktopBounds.width - w));
+    const y = Math.max(0, Math.min(rect.y, desktopBounds.height - h));
+    return { x, y, w, h };
+  }
+
+  let displayed = $derived(fitWindow(liveRect ?? win));
 
   setWindowVisibilityContext(() => !frameHidden);
 
   let frameStyle = $derived.by(() => {
     if (!floating) return "";
     if (win.maximized) return `z-index: ${zIndex};`;
-    return `left: ${displayX}px; top: ${displayY}px; width: ${displayW}px; height: ${displayH}px; z-index: ${zIndex};`;
+    const { x, y, w, h } = displayed;
+    return `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; z-index: ${zIndex};`;
   });
 
   let snapPreviewRect = $derived(
@@ -186,10 +193,7 @@
     const startX = event.clientX;
     const startY = event.clientY;
     const wasMaximized = win.maximized;
-    let originX = win.x;
-    let originY = win.y;
-    let width = win.w;
-    let height = win.h;
+    let { x: originX, y: originY, w: width, h: height } = displayed;
     let unmaximized = false;
     let moved = false;
     let currentX = originX;
@@ -211,7 +215,7 @@
 
       if (wasMaximized && !unmaximized) {
         unmaximized = true;
-        const restoreRect = win.prevRect ?? { x: win.x, y: win.y, w: win.w, h: win.h };
+        const restoreRect = fitWindow(win.prevRect ?? win);
         width = restoreRect.w;
         height = restoreRect.h;
         const parentRect = (frameEl?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
@@ -221,11 +225,9 @@
         onMaximize(win.id);
       }
 
-      const maxX = Math.max(0, desktopBounds.width - 80);
-      const minX = -Math.max(0, width - 80);
-      currentX = Math.round(Math.max(minX, Math.min(maxX, originX + (unmaximized ? pointerX - startX : dx))));
-      currentY = Math.round(Math.max(0, originY + (unmaximized ? pointerY - startY : dy)));
-      liveRect = { x: currentX, y: currentY, w: width, h: height };
+      liveRect = fitWindow({ x: Math.round(originX + dx), y: Math.round(originY + dy), w: width, h: height });
+      currentX = liveRect.x;
+      currentY = liveRect.y;
       currentZone = detectSnapZone(pointerX, pointerY);
       dragSnapZone = currentZone;
     };
@@ -282,10 +284,7 @@
 
     const startX = event.clientX;
     const startY = event.clientY;
-    const origX = win.x;
-    const origY = win.y;
-    const origW = win.w;
-    const origH = win.h;
+    const { x: origX, y: origY, w: origW, h: origH } = displayed;
 
     let nextX = origX;
     let nextY = origY;
@@ -307,13 +306,13 @@
       let h = origH;
 
       if (dir.includes("e")) {
-        w = Math.max(MIN_W, Math.round(origW + dx));
+        w = Math.min(desktopBounds.width - origX, Math.max(MIN_W, Math.round(origW + dx)));
       }
       if (dir.includes("s")) {
-        h = Math.max(MIN_H, Math.round(origH + dy));
+        h = Math.min(desktopBounds.height - origY, Math.max(MIN_H, Math.round(origH + dy)));
       }
       if (dir.includes("w")) {
-        w = Math.max(MIN_W, Math.round(origW - dx));
+        w = Math.min(origX + origW, Math.max(MIN_W, Math.round(origW - dx)));
         x = Math.round(origX + (origW - w));
       }
       if (dir.includes("n")) {
@@ -345,11 +344,11 @@
       cleanup();
       liveRect = null;
       interacting = false;
-      if (nextX !== origX || nextY !== origY) {
-        onMove?.(win.id, nextX, nextY);
-      }
       if (nextW !== origW || nextH !== origH) {
-        onResize?.(win.id, nextW, nextH);
+        const x = nextW !== origW ? nextX : win.x;
+        const y = nextH !== origH ? nextY : win.y;
+        if (x !== win.x || y !== win.y) onMove?.(win.id, x, y);
+        onResize?.(win.id, nextW !== origW ? nextW : win.w, nextH !== origH ? nextH : win.h);
       }
     };
 

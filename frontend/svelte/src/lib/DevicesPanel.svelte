@@ -1,236 +1,161 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { createDevicesController, type DevicesState } from "./devices-controller";
+  import { accessGroups, deviceDate, deviceGlyph, type AccessEntry } from "./device-list";
   import type { DeviceRole } from "./host-api";
+  import UtilityIcon from "./shell/UtilityIcon.svelte";
+  import "./devices.css";
 
   let { currentDeviceId }: { currentDeviceId: string | null } = $props();
-
   let view = $state<DevicesState>({ kind: "loading" });
-  let pendingRoles = $state<Record<string, DeviceRole>>({});
-  let roleChange = $state<{ id: string; role: DeviceRole } | null>(null);
+  let query = $state("");
+  let search: HTMLInputElement;
+  let dialog: HTMLDialogElement;
+  let selected = $state<AccessEntry | null>(null);
+  let role = $state<DeviceRole>("viewer");
+  let revoking = $state(false);
+  let failure = $state<string | null>(null);
+  let controller: ReturnType<typeof createDevicesController> | undefined;
+  let busy = $derived(view.kind === "loading" || (view.kind === "ready" && !!view.busyId));
+  let groups = $derived(view.kind === "ready" ? accessGroups(view.inventory, currentDeviceId, query) : []);
   const permissions = {
     viewer: "Can inspect the workspace.",
     operator: "Can change workloads and run permitted operations.",
     owner: "Full host access including Terminal, secrets and device approvals.",
   };
-  let confirmRevokeId = $state<string | null>(null);
-  let controller: ReturnType<typeof createDevicesController> | undefined;
 
   onMount(() => {
     controller = createDevicesController((next) => {
+      if (next.kind === "ready" && next.notice) {
+        const trigger = dialog.open;
+        dialog.close();
+        if (trigger) void tick().then(() => {
+          if (document.activeElement === document.body) search?.focus();
+        });
+      }
+      failure = next.kind === "ready" ? next.error : null;
       view = next;
-      roleChange = null;
-      confirmRevokeId = null;
-      pendingRoles = {};
     });
     void controller.refresh();
     return () => controller?.dispose();
   });
 
-  function chosenRole(id: string): DeviceRole {
-    return pendingRoles[id] ?? "viewer";
-  }
-
-  function formatTime(ms: number): string {
-    if (!ms) return "Unknown";
-    return new Date(ms).toLocaleString();
-  }
-
-  function roleFrom(target: EventTarget | null): DeviceRole {
-    return (target as HTMLSelectElement).value as DeviceRole;
-  }
-
-  function setPendingRole(id: string, role: DeviceRole) {
-    pendingRoles = { ...pendingRoles, [id]: role };
+  async function inspect(entry: AccessEntry) {
+    failure = null;
+    selected = entry;
+    role = "role" in entry.item ? entry.item.role : "viewer";
+    revoking = false;
+    await tick();
+    dialog.showModal();
   }
 </script>
 
-<section aria-labelledby="devices-title" aria-busy={view.kind === "loading"} data-devices-state={view.kind}>
-  <header class="feature-header">
-    <h2 id="devices-title" class="app-title">Devices &amp; Approvals</h2>
-    <button disabled={view.kind === "loading" || (view.kind === "ready" && !!view.busyId)} onclick={() => void controller?.refresh()}>
-      {view.kind === "loading" ? "Loading..." : "Refresh devices"}
+<section class="utility-panel devices" aria-labelledby="devices-title" aria-busy={busy} data-devices-state={view.kind}>
+  <h2 id="devices-title" class="sr-only">Devices &amp; Approvals</h2>
+  <header class="utility-toolbar">
+    <label class="utility-search">
+      <UtilityIcon name="search" size={16} />
+      <input type="search" aria-label="Search devices" placeholder="Search devices" bind:value={query} bind:this={search} />
+    </label>
+    <button class="utility-icon" title="Refresh devices" aria-label="Refresh devices" disabled={busy} onclick={() => void controller?.refresh()}>
+      <UtilityIcon name="refresh" />
     </button>
   </header>
 
-  <div role="status" aria-live="polite">
-    {#if view.kind === "loading"}
-      <p>Loading approved and pending devices...</p>
-    {:else if view.kind === "error"}
-      <p class="feedback error">{view.message}</p>
-    {:else}
-      {#if view.notice}
-        <p class="feedback ok">{view.notice}</p>
-      {/if}
-      {#if view.error}
-        <p class="feedback error" role="alert">{view.error}</p>
-      {/if}
-
-      {@const pendingList = Object.entries(view.inventory.pending)}
-      {@const approvedList = Object.entries(view.inventory.approved)}
-
-      <div class="device-group">
-        <h3>Pending requests ({pendingList.length})</h3>
-        {#if pendingList.length === 0}
-          <p class="device-meta">No devices waiting for approval.</p>
-        {:else}
-          <ul class="device-list">
-            {#each pendingList as [id, item] (id)}
-              <li class="device-row">
-                <div class="device-info">
+  {#if view.kind === "loading"}
+    <p role="status">Loading devices…</p>
+  {:else if view.kind === "error"}
+    <p class="feedback error" role="alert">{view.message}</p>
+  {:else}
+    {#if view.notice}<p class="feedback ok" role="status">{view.notice}</p>{/if}
+    {#each groups as group (group.name)}
+      <section aria-label={group.name}>
+        <h3 class="utility-heading">{group.name} <small>{group.rows.length} {group.rows.length === 1 ? "device" : "devices"}</small></h3>
+        <ul class="utility-group">
+          {#each group.rows as entry (entry.id)}
+            {@const { id, item } = entry}
+            <li>
+              <button class="access-row" aria-haspopup="dialog" onclick={() => void inspect(entry)}>
+                <span class="access-symbol"><UtilityIcon name={deviceGlyph(item.label)} size={23} /></span>
+                <span class="access-name">
                   <strong>{item.label}</strong>
-                  <span class="device-meta">{permissions[chosenRole(id)]}</span>
-                  <span class="device-meta"><code>{id.slice(0, 12)}</code> · {item.ip} · {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}</span>
-                </div>
-                <div class="device-controls">
-                  <label class="sr-only" for={`pending-role-${id}`}>Role for {item.label}</label>
-                  <select
-                    id={`pending-role-${id}`}
-                    value={chosenRole(id)}
-                    disabled={!!view.busyId}
-                    onchange={(e) => setPendingRole(id, roleFrom(e.currentTarget))}
-                  >
-                    <option value="viewer">viewer</option>
-                    <option value="operator">operator</option>
-                    <option value="owner">owner</option>
-                  </select>
-                  <button
-                    class="primary"
-                    disabled={!!view.busyId}
-                    onclick={() => void controller?.approve(id, item.label, chosenRole(id))}
-                  >
-                    Approve as {chosenRole(id)}
-                  </button>
-                </div>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </div>
-
-      <div class="device-group">
-        <h3>Approved devices ({approvedList.length})</h3>
-        {#if approvedList.length === 0}
-          <p>No approved devices recorded.</p>
-        {:else}
-          <ul class="device-list">
-            {#each approvedList as [id, item] (id)}
-              {@const isSelf = id === currentDeviceId}
-              <li class="device-row">
-                <div class="device-info">
-                  <strong>{item.label}{#if isSelf}{" (This device)"}{/if}</strong>
-                  <span class="device-meta"><code>{id.slice(0, 12)}</code> · Approved {formatTime(item.approvedAt)}</span>
-                  {#if isSelf}
-                    <span class="device-meta">To change your role, use another owner device or the CLI.</span>
-                  {/if}
-                </div>
-                <div class="device-controls">
-                  <label class="sr-only" for={`approved-role-${id}`}>Role for {item.label}</label>
-                  <select
-                    id={`approved-role-${id}`}
-                    value={roleChange?.id === id ? roleChange.role : item.role}
-                    disabled={isSelf || !!view.busyId}
-                    title={isSelf ? "Use another owner device or CLI to change this device" : "Change device role"}
-                    onchange={(e) => {
-                      confirmRevokeId = null;
-                      const role = roleFrom(e.currentTarget);
-                      roleChange = role === item.role ? null : { id, role };
-                    }}
-                  >
-                    <option value="viewer">viewer</option>
-                    <option value="operator">operator</option>
-                    <option value="owner">owner</option>
-                  </select>
-                  {#if !isSelf}
-                    {#if roleChange?.id === id}
-                      {@const role = roleChange.role}
-                      <span class="device-meta" role="status">{permissions[role]}</span>
-                      <button disabled={!!view.busyId} onclick={() => { roleChange = null; }}>Cancel</button>
-                      <button class="primary" disabled={!!view.busyId} onclick={() => void controller?.setRole(id, role)}>
-                        Change to {role}
-                      </button>
-                    {:else if confirmRevokeId === id}
-                      <button
-                        class="danger"
-                        disabled={!!view.busyId}
-                        onclick={() => { confirmRevokeId = null; void controller?.revoke(id); }}
-                      >
-                        Confirm revoke
-                      </button>
-                      <button disabled={!!view.busyId} onclick={() => { confirmRevokeId = null; }}>
-                        Cancel
-                      </button>
+                  <span class="access-meta">
+                    {#if id === currentDeviceId}
+                      This device
+                    {:else if "role" in item}
+                      {item.lastSeen ? "Last seen" : "Approved"} {deviceDate(item.lastSeen ?? item.approvedAt)}
+                      <span class="access-id"> · {id.slice(-6)}</span>
                     {:else}
-                      <button disabled={!!view.busyId} onclick={() => { roleChange = null; confirmRevokeId = id; }}>
-                        Revoke
-                      </button>
+                      {item.ip} · {deviceDate(item.firstSeen)}
                     {/if}
-                  {/if}
-                </div>
-              </li>
-            {/each}
-          </ul>
+                  </span>
+                </span>
+                <span class="access-level">{"role" in item ? item.role : "Review"}</span>
+                <UtilityIcon name="chevron-right" size={15} />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else}
+      <p role="status">{query.trim() ? "No matching devices." : "No devices have requested access."}</p>
+      {#if query.trim()}<button onclick={() => { query = ""; search.focus(); }}>Clear search</button>{/if}
+    {/each}
+  {/if}
+
+  <dialog class="feature-dialog access-dialog" bind:this={dialog} aria-labelledby="access-title"
+    oncancel={(event) => { if (busy) event.preventDefault(); }} onclose={() => { selected = null; }}>
+    {#if selected}
+      {@const { item, id } = selected}
+      {@const approved = "role" in item}
+      {@const self = id === currentDeviceId}
+      <header class="utility-toolbar">
+        <span class="access-symbol"><UtilityIcon name={deviceGlyph(item.label)} size={23} /></span>
+        <h2 id="access-title">{item.label}</h2>
+        <button class="utility-icon" aria-label="Close device details" disabled={busy} onclick={() => dialog.close()}><UtilityIcon name="xmark" /></button>
+      </header>
+      <dl class="utility-properties">
+        <div><dt>Device ID</dt><dd><code>{id}</code></dd></div>
+        {#if "approvedAt" in item}
+          <div><dt>Approved</dt><dd>{deviceDate(item.approvedAt, true)}</dd></div>
+        {:else}
+          <div><dt>IP address</dt><dd>{item.ip}</dd></div>
+          <div><dt>First request</dt><dd>{deviceDate(item.firstSeen, true)}</dd></div>
+          <div><dt>Attempts</dt><dd>{item.attempts}</dd></div>
         {/if}
-      </div>
+        {#if item.lastSeen}<div><dt>Last seen</dt><dd>{deviceDate(item.lastSeen, true)}</dd></div>{/if}
+      </dl>
+      {#if self && "role" in item}
+        <p>This device has {item.role} access. Use another owner device or the CLI to change it.</p>
+      {:else}
+        <label class="utility-toolbar">Role
+          <select id={`${approved ? "approved" : "pending"}-role-${id}`} bind:value={role} disabled={busy || revoking}>
+            <option value="viewer">Viewer</option>
+            <option value="operator">Operator</option>
+            <option value="owner">Owner</option>
+          </select>
+        </label>
+        <p class="utility-caption" role="status">{revoking ? "This device will lose access to the workspace." : permissions[role]}</p>
+        {#if failure}<p class="feedback error" role="alert">{failure}</p>{/if}
+        <footer>
+          {#if "role" in item}
+            {#if revoking || role !== item.role}
+              {@const previous = item.role}
+              <button disabled={busy} onclick={() => { failure = null; revoking = false; role = previous; }}>Cancel</button>
+              {#if revoking}
+                <button class="danger" disabled={busy} onclick={() => void controller?.revoke(id)}>Confirm revoke</button>
+              {:else}
+                <button class="primary" disabled={busy} onclick={() => void controller?.setRole(id, role)}>Change to {role}</button>
+              {/if}
+            {:else}
+              <button class="danger" disabled={busy} onclick={() => { revoking = true; }}>Revoke access</button>
+            {/if}
+          {:else}
+            <button disabled={busy} onclick={() => dialog.close()}>Cancel</button>
+            <button class="primary" disabled={busy} onclick={() => void controller?.approve(id, item.label, role)}>Approve as {role}</button>
+          {/if}
+        </footer>
+      {/if}
     {/if}
-  </div>
+  </dialog>
 </section>
-
-<style>
-  .device-meta { margin: 0; color: var(--muted); font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
-  .device-group {
-    display: grid;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-  }
-
-  .device-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-  }
-
-  .device-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    padding: 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--feature-panel-radius);
-    background: var(--feature-panel);
-    min-width: 0;
-  }
-
-  .device-info {
-    display: grid;
-    gap: 0.15rem;
-    min-width: 0;
-    flex: 1 1 12rem;
-    overflow-wrap: anywhere;
-  }
-
-  .device-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .device-controls .device-meta { flex: 1 1 100%; }
-  .device-group h3 { margin-block: 0.5rem 0.125rem; }
-  @container feature (max-width: 34rem) {
-    .device-info { flex-basis: 100%; }
-    .device-controls { width: 100%; min-width: 0; }
-    .device-controls :is(select, button) { flex: 1 1 auto; max-width: 100%; min-height: 44px; }
-  }
-  @media (pointer: coarse) {
-    .device-controls button,
-    .device-controls select {
-      min-height: 44px;
-    }
-  }
-</style>

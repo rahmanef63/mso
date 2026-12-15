@@ -1,0 +1,188 @@
+.files-shell .finder-table-shell, .files-shell .explorer-table {
+  container: file-table / inline-size;
+  min-width: 0;
+}
+.files-shell .finder-table-shell {
+  --file-columns: minmax(0, 1fr) 8rem 4.5rem 6rem;
+  --file-gap: .875rem;
+  --file-indent: .5rem;
+}
+.files-shell .finder-table-shell.is-explorer-table {
+  --file-columns: minmax(0, 1fr) 8rem 6rem 4.5rem;
+}
+.files-shell .finder-table-shell:is(.is-finder-table, [data-view-mode="tree"]) {
+  background: var(--panel-solid);
+  border: var(--feature-rule);
+  border-radius: var(--feature-panel-radius);
+  overflow: clip;
+}
+.files-shell .finder-table-shell .finder-list-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: auto;
+  min-height: var(--file-action);
+  background: var(--feature-panel);
+}
+.files-shell .finder-table-shell .finder-col-btn {
+  color: var(--muted);
+  font-size: .75rem;
+  min-height: var(--file-action);
+}
+.files-shell .finder-table-shell :is(.finder-cell-date, .finder-cell-kind, .finder-cell-size) {
+  font-size: .75rem;
+  color: var(--muted);
+}
+.files-shell.is-finder .is-finder-table :is(.finder-list-head, .entry-row),
+.files-shell .finder-table-shell[data-view-mode="tree"] :is(.finder-list-head, .tree-row-grid) {
+  grid-template-columns: var(--file-columns);
+  gap: var(--file-gap);
+}
+.files-shell.is-finder .is-finder-table .finder-list-head {
+  padding-left: calc(var(--file-check) + var(--file-indent));
+  padding-right: calc(var(--file-action) + var(--file-indent));
+}
+.files-shell.is-finder .is-finder-table .entry-row {
+  padding-inline: var(--file-indent);
+  min-height: var(--file-action);
+}
+.files-shell { --file-check: max(44px, var(--file-action)); }
+.files-shell :is(.file-selection, .batch-check, .zip-check) {
+  min-width: var(--file-check);
+  min-height: var(--file-check);
+  cursor: pointer;
+}
+.files-shell .file-selection { display: grid; place-items: center; margin: 0; }
+.files-shell.is-finder .is-finder-table .file-selection { flex: 0 0 var(--file-check); }
+.files-shell.is-finder .is-finder-table .entry-check {
+  display: block;
+  margin: 0;
+  opacity: 1;
+  width: 1.05rem;
+  pointer-events: auto;
+}
+.files-shell.is-explorer .is-explorer-table :is(.finder-list-head, .entry-item) {
+  grid-template-columns: var(--file-check) var(--file-columns) var(--file-action);
+  gap: var(--file-gap);
+}
+.files-shell.is-explorer .is-explorer-table .entry-actions {
+  position: static;
+  opacity: 1;
+}
+.files-shell .entry-menu-btn {
+  display: grid;
+  place-items: center;
+  width: var(--file-action);
+  height: var(--file-action);
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+.files-shell .entry-menu-btn:is(:hover, [aria-expanded=true]) { background: var(--fill); color: var(--text); }
+.files-shell.is-finder .is-finder-table .entry-item.selected {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.files-shell.is-finder .is-finder-table .entry-item.selected :is(.entry-menu-btn, .entry-row, .finder-cell-date, .finder-cell-kind, .finder-cell-size) {
+  color: inherit;
+}
+.files-shell.is-finder .is-finder-table .entry-item.selected .folder-glyph { fill: currentColor; }
+.files-shell .finder-table-shell .entry-label { font-size: var(--feature-type); }
+.files-shell .finder-table-shell .entry-item:not(.tree-item) { flex-wrap: nowrap; }
+.files-shell:is(.is-dashboard, .is-android-files, .is-ios-files) .entry-list { gap: 0; }
+.files-shell:is(.is-dashboard, .is-android-files, .is-ios-files) .entry-item:not(.tree-item) {
+  gap: 0;
+  border-bottom: var(--feature-rule);
+  padding: 0 var(--file-indent);
+}
+.files-shell:is(.is-dashboard, .is-android-files, .is-ios-files) .entry-item:not(.tree-item) .entry-row {
+  border-radius: 0;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  min-height: var(--file-action);
+  padding: .375rem;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.files-shell:is(.is-dashboard, .is-android-files, .is-ios-files) .entry-item:is(:hover, .selected) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.files-shell .entry-row .entry-trailing :is(.size-badge, .mtime-badge, .kind-col-badge) {
+  background: transparent;
+  border: 0;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.files-shell.is-dashboard .entry-trailing {
+  display: grid;
+  grid-template-columns: 8rem 5rem 6rem;
+  gap: 1rem;
+}
+.files-shell.is-dashboard .kind-col-badge { grid-column: 3; }
+.files-shell .explorer-table :is(.exp-row, .exp-head) {
+  grid-template-columns: var(--file-check) minmax(0, 1fr) 8rem 6rem 5rem var(--file-action);
+}
+.files-shell :is(.entry-item, .exp-row):has(.rename-inline-row) :is(.entry-actions, .exp-size, .exp-type, .exp-mtime) { display: none; }
+.files-shell .rename-inline-row { grid-column: 2 / -1; }
+.files-shell .entry-actions:has(> .danger) {
+  grid-column: 2 / -1;
+  flex: auto;
+  justify-content: end;
+  padding-block: .25rem;
+}
+.files-shell .entry-item:not(.tree-item):has(.entry-actions > .danger) { flex-wrap: wrap; }
+.files-shell .files-main :is(.entry-row, .entry-menu-btn, .entry-check, .finder-col-btn):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+@container file-table (max-width: 38rem) {
+  .files-shell .finder-table-shell :is(.finder-list-head, .entry-row, .entry-item, .tree-row-grid) {
+    --file-columns: minmax(0, 1fr) 4.5rem;
+    --file-gap: .5rem;
+  }
+  .files-shell .finder-table-shell :is(.finder-col-btn.is-date, .finder-col-btn.is-kind, .finder-cell-date, .finder-cell-kind, .mtime-badge) { display: none; }
+  .files-shell.is-dashboard .entry-trailing { display: flex; gap: .25rem; }
+  .files-shell .explorer-table :is(.exp-row, .exp-head) { grid-template-columns: var(--file-check) minmax(0, 1fr) var(--file-action); }
+  .files-shell .explorer-table :is(.exp-size, .exp-type, .exp-mtime, .exp-col-size, .exp-col-type, .exp-col-mtime) { display: none; }
+}
+@container file-table (max-width: 24rem) {
+  .files-shell .finder-table-shell :is(.finder-list-head, .entry-row, .entry-item, .tree-row-grid) { --file-columns: minmax(0, 1fr); }
+  .files-shell .finder-table-shell :is(.finder-col-btn.is-size, .finder-cell-size, .kind-col-badge) { display: none; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .files-shell.is-finder .is-finder-table:not(.has-selection) .entry-item:not(:hover,:focus-within,.menu-open) :is(.entry-check, .entry-menu-btn) {
+    opacity: 0;
+  }
+}
+.files-shell .files-main .icon-cell.selected {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.files-shell .files-main .icon-cell.selected :is(.entry-menu-btn, .icon-label) { color: inherit; }
+.files-shell:is(.is-ios-files, .is-android-files) .icon-cell-top {
+  opacity: 1;
+  pointer-events: auto;
+  position: static;
+  width: 100%;
+}
+.files-shell:is(.is-ios-files, .is-android-files) .icon-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(2 * var(--file-action) + 1rem)), 1fr));
+}
+.files-shell:is(.is-ios-files, .is-android-files) :is(.compact-btn, .exp-sort-btn, .tree-twist) {
+  min-width: var(--file-action);
+  min-height: var(--file-action);
+}
+@media (any-pointer: coarse) {
+  .files-shell .files-main .icon-cell-top {
+    opacity: 1;
+    pointer-events: auto;
+    position: static;
+    width: 100%;
+  }
+}

@@ -171,7 +171,7 @@
       {/each}
     {/if}
   </div>
-  {#if note && status !== "ready"}
+  {#if note}
     <p class="pane-note" role="status">{note}</p>
   {/if}
 </aside>

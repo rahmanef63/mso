@@ -37,14 +37,14 @@ export function computeFitViewport(
   viewH: number,
 ): { panX: number; panY: number; zoom: number } {
   if (nodes.length === 0) return { panX: 0, panY: 0, zoom: 1 };
-  const pad = 44;
+  const pad = 22;
   const minX = Math.min(...nodes.map((n) => n.position.x));
   const minY = Math.min(...nodes.map((n) => n.position.y));
   const maxX = Math.max(...nodes.map((n) => n.position.x + STUDIO_NODE_W));
   const maxY = Math.max(...nodes.map((n) => n.position.y + STUDIO_NODE_H));
   const contentW = Math.max(1, maxX - minX + pad * 2);
   const contentH = Math.max(1, maxY - minY + pad * 2);
-  const zoom = clampZoom(Math.min(1.15, viewW / contentW, viewH / contentH));
+  const zoom = Math.min(1.15, Math.max(viewW, 1) / contentW, Math.max(viewH, 1) / contentH);
   const panX = Math.round((viewW - (maxX - minX) * zoom) / 2 - minX * zoom);
   const panY = Math.round((viewH - (maxY - minY) * zoom) / 2 - minY * zoom);
   return { panX, panY, zoom };

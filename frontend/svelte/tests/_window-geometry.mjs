@@ -40,6 +40,8 @@ export const measureDesktop = (page) => page.evaluate(() => {
     hits,
     iconHits,
     monitorHits,
+    gridLeft: grid ? Math.round(grid.getBoundingClientRect().left) : 0,
+    usableLeft: layer ? Math.round(layer.getBoundingClientRect().left + parseFloat(getComputedStyle(layer).paddingLeft)) : 0,
     gridRight: grid ? Math.round(grid.getBoundingClientRect().right) : 0,
     usableRight: layer ? Math.round(layer.getBoundingClientRect().right - paddingRight) : 0,
     overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -67,15 +69,16 @@ export async function runDesktopSweep({ browser, base, chrome, widths }) {
       assert.deepEqual(m.iconHits, [], `${tag} shortcut overlaps another icon or the monitor`);
       assert.deepEqual(m.monitorHits, [], `${tag} monitor/card overlaps ${m.monitorHits.join(",")}`);
       assert.equal(m.overflowX, false, `${tag} horizontal overflow`);
+      // Shortcuts grow from the leading edge on Windows and the trailing edge on macOS.
+      const gap = chrome === "windows" ? m.gridLeft - m.usableLeft : m.usableRight - m.gridRight;
+      assert.ok(Math.abs(gap) <= 2, `${tag} leaves a ${gap}px band`);
       if (widgetsOn) {
         assert.ok(m.cards > 0, `${tag} expected widget cards`);
         assert.ok(m.columns >= 3, `${tag} icon grid floor collapsed to ${m.columns} column(s)`);
-      } else {
-        assert.ok(m.usableRight - m.gridRight <= 2, `${tag} leaves a ${m.usableRight - m.gridRight}px band`);
       }
       if (width === 1440 && widgetsOn) {
         const first = page.locator(".desktop-icon-tile").first();
-        await first.press("Shift+ArrowLeft");
+        await first.press(chrome === "windows" ? "Shift+ArrowRight" : "Shift+ArrowLeft");
         const placed = await first.boundingBox();
         await page.setViewportSize({ width: width - 88, height });
         await page.waitForFunction((right) => document.querySelector(".desktop-icons-grid").getBoundingClientRect().right < right, m.gridRight);

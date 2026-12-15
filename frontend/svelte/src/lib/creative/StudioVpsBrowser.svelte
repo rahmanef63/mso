@@ -73,15 +73,15 @@
       <button type="button" disabled={loading} onclick={() => loadFolder(currentPath)}>
         {loading ? "Loading..." : "Refresh"}
       </button>
-      <button type="button" class="primary" disabled={loading || mediaFiles.length === 0} onclick={importAllMedia}>
+      {#if mediaFiles.length > 1}<button type="button" class="primary" disabled={loading} onclick={importAllMedia}>
         Import all ({mediaFiles.length})
-      </button>
+      </button>{/if}
     </div>
 
     {#if listing?.roots && listing.roots.length > 0}
       <div class="roots-row">
         {#each listing.roots as root (root.path)}
-          <button type="button" class="root-chip" onclick={() => loadFolder(root.path)}>{root.label}</button>
+          <button type="button" class="root-chip" aria-pressed={currentPath === root.path} onclick={() => loadFolder(root.path)}>{root.label}</button>
         {/each}
       </div>
     {/if}
@@ -98,7 +98,7 @@
         class="dir-row"
         onclick={() => loadFolder(joinHostPath(currentPath, dir.name))}
       >
-        <span class="kind-pill">DIR</span>
+        <svg width="18" height="18" aria-hidden="true"><use href="#g-folder"/></svg>
         <span class="entry-name">{dir.name}</span>
       </button>
     {/each}
@@ -136,7 +136,7 @@
     flex: 1 1 10rem; min-width: 0; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem;
     background: var(--panel-solid); font-family: var(--font-mono); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .root-chip { min-height: 2rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; }
+  .root-chip { min-height: var(--ui-control-height); padding: 0.2rem 0.55rem; font-size: var(--feature-command-type); }
   .browser-list { display: grid; gap: 0.375rem; max-height: 15rem; overflow-y: auto; }
   .dir-row, .media-row {
     display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.55rem;

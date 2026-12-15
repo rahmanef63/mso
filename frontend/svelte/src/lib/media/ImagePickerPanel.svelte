@@ -28,7 +28,6 @@
   let stockQuery = $state("");
   let stock = $state<StockState>({ kind: "idle" });
   let selectedKey = $state<string | null>(null);
-  let selectedLabel = $state("");
   let folderController: AbortController | undefined;
   let stockController: AbortController | undefined;
 
@@ -55,6 +54,8 @@
       meta: `${item.creator || "Unknown creator"}${item.license ? ` (${item.license})` : ""}`,
     }));
   });
+
+  let selected = $derived((source === "folder" ? folderItems : stockItems).find(item => item.key === selectedKey));
 
   async function browse(path: string) {
     folderController?.abort();
@@ -122,7 +123,6 @@
 
   function select(item: ImageGridItem) {
     selectedKey = item.key;
-    selectedLabel = item.name;
   }
 
   onDestroy(() => {
@@ -132,11 +132,11 @@
 </script>
 
 <div class="image-picker">
-  <div class="source-row" role="tablist" aria-label="Image source">
-    <button type="button" role="tab" aria-selected={source === "folder"} class:active={source === "folder"}
-      onclick={() => { source = "folder"; }}>VPS Folder</button>
-    <button type="button" role="tab" aria-selected={source === "stock"} class:active={source === "stock"}
-      onclick={() => { source = "stock"; }}>Stock Search</button>
+  <div class="source-row filter-chips" role="group" aria-label="Image source">
+    <button type="button" aria-pressed={source === "folder"} class:active={source === "folder"}
+      onclick={() => { source = "folder"; selectedKey = null; }}>VPS folder</button>
+    <button type="button" aria-pressed={source === "stock"} class:active={source === "stock"}
+      onclick={() => { source = "stock"; selectedKey = null; }}>Stock search</button>
   </div>
 
   {#if source === "folder"}
@@ -205,15 +205,14 @@
     </div>
   {/if}
 
-  {#if selectedKey}
+  {#if selected}
     <div class="selected-card">
-      <img src={selectedKey} alt={selectedLabel} />
+      <img src={source === "folder" ? selected.thumb : selected.key} alt={selected.name} />
       <div class="selected-meta">
-        <strong>{selectedLabel || "Selected image"}</strong>
-        <code>{fileNameOf(selectedKey)}</code>
+        <strong>{selected.name}</strong>
+        <code>{fileNameOf(selected.key)}</code>
         <div class="selected-actions">
-          <button type="button" onclick={() => void copy(selectedKey ?? "", "image URL")}>Copy URL</button>
-          <button type="button" onclick={() => { selectedKey = null; selectedLabel = ""; }}>Clear</button>
+          <button type="button" onclick={() => { selectedKey = null; }}>Clear</button>
         </div>
       </div>
     </div>

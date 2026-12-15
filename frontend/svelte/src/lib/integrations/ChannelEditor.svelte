@@ -5,7 +5,7 @@
     targetHint, type ChannelDraftState,
   } from "./channels-draft.ts";
   import type { ChannelRecordView } from "./channels-api.ts";
-  import { untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
 
   let {
     row = null,
@@ -16,6 +16,7 @@
     error = "",
     onSave,
     onCancel,
+    onRefresh,
   }: {
     row?: ChannelRecordView | null;
     credentials: ChannelCredentialOption[];
@@ -25,6 +26,7 @@
     error?: string;
     onSave: (draft: ChannelDraft) => void;
     onCancel: () => void;
+    onRefresh?: () => void;
   } = $props();
 
   // The draft is seeded once from the row the editor was opened for: remounting on a new
@@ -41,6 +43,13 @@
   let draft = $state<ChannelDraftState>({ ...initial });
   let confirmDiscard = $state(false);
   let attempted = $state(false);
+  let modal: HTMLDialogElement;
+  let keep = $state<HTMLButtonElement>();
+  let cancelButton: HTMLButtonElement;
+  onMount(() => {
+    modal.showModal();
+    return () => modal?.close();
+  });
 
   let options = $derived(credentials.filter((option) => option.provider === draft.provider));
   let hint = $derived(targetHint(draft.provider));
@@ -52,7 +61,12 @@
   }
 
   function cancel() {
-    if (dirty && !confirmDiscard) { confirmDiscard = true; return; }
+    if (busy) return;
+    if (dirty) {
+      confirmDiscard = true;
+      void tick().then(() => keep?.focus());
+      return;
+    }
     confirmDiscard = false;
     onCancel();
   }
@@ -61,7 +75,7 @@
     event.preventDefault();
     attempted = true;
     const parts = splitCredential(draft.credential);
-    if (!valid || !parts) return;
+    if (!valid || !parts || busy || onRefresh || confirmDiscard || !options.length) return;
     onSave({
       name: draft.name, provider: draft.provider,
       credentialUser: parts.user, credentialConnection: parts.connection,
@@ -77,18 +91,17 @@
       })
     : null);
 </script>
-<form class="editor" aria-labelledby="channel-editor-title" onsubmit={submit}>
+<dialog class="feature-dialog" bind:this={modal} aria-labelledby="channel-editor-title" oncancel={event => { event.preventDefault(); cancel(); }}>
+<form class="editor" onsubmit={submit}>
   <header class="feature-header">
     <h3 id="channel-editor-title">{row ? "Edit channel" : "Add channel"}</h3>
     {#if health}<span class="pill" data-tone={healthTone(health)}>{healthLabel(health)}</span>{/if}
   </header>
-  <p class="editor-note">
-    A channel stores a reference to an Integration connection. Bot tokens never live in a channel record.
-  </p>
-
+  <div class="fields">
   <div class="field">
     <label for="channel-name">Name</label>
     <input id="channel-name" bind:value={draft.name} maxlength="120" placeholder="Support bot" autocomplete="off" aria-invalid={attempted && !draft.name.trim()} />
+    {#if attempted && !draft.name.trim()}<span class="invalid" role="alert">Enter a channel name.</span>{/if}
   </div>
 
   <div class="field">
@@ -100,13 +113,13 @@
   </div>
 
   <div class="field">
-    <label for="channel-credential">Integration connection</label>
     {#if options.length === 0}
       <p class="editor-empty">
         No {draft.provider} bot connection is available. Create and verify one in Integrations first.
       </p>
     {:else}
-      <select id="channel-credential" bind:value={draft.credential}>
+      <label for="channel-credential">Integration connection</label>
+      <select id="channel-credential" bind:value={draft.credential} required>
         <option value="">Choose a connection</option>
         {#each options as option (`${option.user}:${option.connection}`)}
           <option value={`${option.user}::${option.connection}`}>{option.userLabel} / {option.label} · {option.state}</option>
@@ -137,6 +150,7 @@
     </select>
   </div>
 
+  </div>
   <label class="editor-toggle" for="channel-enabled">
     <span>
       <span class="editor-toggle-title">Enabled</span>
@@ -152,25 +166,29 @@
   {/if}
 
   {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+  {#if onRefresh}<button type="button" onclick={onRefresh}>Reload channels</button>{/if}
   {#if confirmDiscard}
     <p class="feedback pending" role="alert">
       Discard unsaved changes to this channel?
       <span class="editor-confirm-actions">
         <button type="button" class="danger" onclick={() => { confirmDiscard = false; onCancel(); }}>Discard</button>
-        <button type="button" onclick={() => { confirmDiscard = false; }}>Keep editing</button>
+        <button type="button" bind:this={keep} onclick={() => { confirmDiscard = false; cancelButton.focus(); }}>Keep editing</button>
       </span>
     </p>
   {/if}
 
   <div class="actions">
-    <button type="submit" class="primary" disabled={busy || !valid}>{busy ? "Saving..." : row ? "Save channel" : "Create channel"}</button>
-    <button type="button" disabled={busy} onclick={cancel}>Cancel</button>
+    <button type="submit" class="primary" disabled={busy || !options.length || !!onRefresh || confirmDiscard}>{busy ? "Saving..." : row ? "Save channel" : "Create channel"}</button>
+    <button type="button" bind:this={cancelButton} disabled={busy} onclick={cancel}>Cancel</button>
   </div>
 </form>
+</dialog>
 
 <style>
-  .editor { border: 1px solid var(--accent); border-radius: 0.5rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.625rem; min-width: 0; }
-  .editor-note { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+  dialog { width: 39rem; }
+  .editor { display: grid; gap: var(--feature-gap); min-width: 0; overflow-wrap: anywhere; }
+  .fields { display: grid; gap: var(--feature-gap); grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); align-items: start; }
+  .invalid { color: var(--danger); }
   .editor-help { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .editor-help code { font-size: 0.7rem; overflow-wrap: anywhere; }
   .editor-empty { margin: 0; padding: 0.5rem; border: 1px dashed var(--border); border-radius: 0.375rem; font-size: 0.8125rem; color: var(--muted); }
@@ -183,8 +201,4 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (max-width: 420px) {
-    .editor { padding: 0.625rem; }
-    .actions button, .editor-confirm-actions button { flex: 1 1 100%; }
-  }
 </style>
