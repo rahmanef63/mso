@@ -1,6 +1,7 @@
 import type { Scope } from "./scope";
 import { MCP_SERVER_VERSION, toolsetInfo } from "./toolset";
 import { TOOLS } from "./tools";
+import { V3_TOOLS, mcpCatalogMode } from "./v3/catalog";
 import { MCP_APP_MIME_TYPE, MCP_UI_EXTENSION, MCP_UI_EXTENSION_CAPABILITY, listUiResources, readUiResource } from "./ui-resources";
 import { MCP_SKILLS_EXTENSION, getMcpSkill, listMcpSkills, readMcpSkillResource } from "./skills-extension";
 import { dispatchToolCall } from "./dispatch-tools";
@@ -8,7 +9,7 @@ import { readMcpFileResource } from "./file-transfer-resource";
 import { ReadBusyError } from "@/lib/read-admission";
 import { toolDescriptor, visibleToolsForProfile, type McpToolProfile } from "./tool-contract";
 import { MCP_PROTOCOL_LATEST, MCP_PROTOCOLS, negotiateMcpProtocol } from "./protocol";
-import { mcpInstructions } from "./instructions";
+import { mcpInstructions, mcpV3Instructions } from "./instructions";
 import { rpcFail, rpcOk, type McpAgentContext, type RpcRequest } from "./dispatch-types";
 import { newActivityId, recordMcpActivity } from "./activity";
 export type { McpAgentContext, RpcRequest } from "./dispatch-types";
@@ -22,12 +23,14 @@ export function isNotification(body: unknown): boolean {
 }
 
 const toolAllowed = (name: string, allowedTools?: readonly string[]) => !allowedTools || allowedTools.includes(name);
+const discoveryCatalog = () => (mcpCatalogMode() === "legacy" ? TOOLS : V3_TOOLS);
 const visibleTools = (scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]) =>
-  visibleToolsForProfile(TOOLS, scope, profile).filter((tool) => toolAllowed(tool.name, allowedTools));
+  visibleToolsForProfile(discoveryCatalog(), scope, profile).filter((tool) => toolAllowed(tool.name, allowedTools));
 const toolList = (scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]) =>
-  visibleTools(scope, profile, allowedTools).map((tool) => toolDescriptor(tool, profile));
+  visibleTools(scope, profile, allowedTools).map((tool) => toolDescriptor(tool, profile, scope));
 
-const instructions = mcpInstructions;
+const instructions = (scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]) =>
+  mcpCatalogMode() === "legacy" ? mcpInstructions(scope, profile, allowedTools) : mcpV3Instructions(scope, allowedTools);
 
 const object = (value: unknown): value is Record<string, unknown> =>
   Boolean(value && typeof value === "object" && !Array.isArray(value));

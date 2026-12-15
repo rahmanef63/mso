@@ -3,6 +3,7 @@ export { sessionDetail, recordAgentEvent, flowFields, workflowFromResult } from 
 import { isMcpDirectResult } from "./tool-kit";
 import { boundedResultText } from "./result-budget";
 import { TOOLS_BY_NAME } from "./tools";
+import type { McpTool } from "./tool-kit";
 import type { McpToolProfile } from "./tool-contract";
 
 function boundedStructuredValue(result: unknown, policy?: { maxTextBytes?: number; overflowHint?: string }): unknown {
@@ -11,8 +12,8 @@ function boundedStructuredValue(result: unknown, policy?: { maxTextBytes?: numbe
 }
 
 /** MCP/profile serialization only. Execution policy lives in lib/capabilities. */
-export function structuredResult(toolName: string, result: unknown, profile: McpToolProfile = "full") {
-  const tool = TOOLS_BY_NAME.get(toolName);
+export function structuredResult(toolName: string, result: unknown, profile: McpToolProfile = "full", resolvedTool?: McpTool) {
+  const tool = resolvedTool ?? TOOLS_BY_NAME.get(toolName);
   if (isMcpDirectResult(result)) {
     return {
       content: result.content,

@@ -1,9 +1,33 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { TOOLS } = await import("./tools");
+const { V3_TOOLS } = await import("./v3/catalog");
 const { dispatch } = await import("./dispatch");
 const { allows, clampScope, defaultConsentScope, maxScope, parseScope, SCOPES } = await import("./scope");
 const { toolsetInfo } = await import("./toolset");
+
+describe("V3 default compact catalog invariants", () => {
+  it("advertises 20 consolidated V3 tools at exec scope and narrows actions cleanly by scope", async () => {
+    vi.stubEnv("MSO_MCP_CATALOG_MODE", "v3");
+    try {
+      const readRes = await dispatch({ id: 1, method: "tools/list" }, "read");
+      const execRes = await dispatch({ id: 2, method: "tools/list" }, "exec");
+      const readTools = (readRes.result as { tools: Array<{ name: string; inputSchema: { properties: { action?: { enum?: string[] } } } }> }).tools;
+      const execTools = (execRes.result as { tools: Array<{ name: string; inputSchema: { properties: { action?: { enum?: string[] } } } }> }).tools;
+      expect(execTools.map((t) => t.name).sort()).toEqual(V3_TOOLS.map((t) => t.name).sort());
+      expect(readTools.some((t) => t.name === "mso_database")).toBe(false);
+      const readTermActions = readTools.find((t) => t.name === "mso_terminal")?.inputSchema.properties.action?.enum ?? [];
+      expect(readTermActions).toContain("read");
+      expect(readTermActions).not.toContain("write");
+      expect(readTermActions).not.toContain("execute");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+beforeEach(() => vi.stubEnv("MSO_MCP_CATALOG_MODE", "legacy"));
+afterEach(() => vi.unstubAllEnvs());
 
 // THE GLOBAL-CAPABILITY INVARIANT.
 //

@@ -1,5 +1,7 @@
 type AuditApiModule = typeof import("@/lib/host/audit-api");
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+beforeAll(() => vi.stubEnv("MSO_MCP_CATALOG_MODE", "legacy"));
+afterAll(() => vi.unstubAllEnvs());
 const localSessionMock = vi.hoisted(() => ({ handoffOwnerLocalSession: vi.fn() }));
 vi.mock("@/lib/a2a/local-session", () => localSessionMock);
 
