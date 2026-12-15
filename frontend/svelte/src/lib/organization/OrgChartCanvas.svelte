@@ -55,7 +55,7 @@
 </script>
 
 <div class="org-canvas" data-org-canvas={unitId || "units"}>
-  <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={unitId ? "Seats in the selected unit" : "Organization units tree"}>
+  <svg viewBox={`0 0 ${width} ${height}`} role="group" style:min-width={width + "px"} aria-label={unitId ? "Seats in the selected unit" : "Organization units tree"}>
     <g class="org-edges">
       {#if unitId}
         {#each seatEdges as edge (edge.id)}
@@ -134,8 +134,8 @@
 </div>
 
 <style>
-  .org-canvas { min-width: 0; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); overflow: auto; }
-  .org-canvas svg { display: block; width: 100%; height: auto; min-height: 8rem; max-height: 26rem; }
+  .org-canvas { min-width: 0; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); overflow: auto; max-height: min(65dvh, 26rem); }
+  .org-canvas svg { display: block; width: 100%; height: auto; min-height: 8rem; max-height: none; }
   .org-card { cursor: pointer; }
   .org-card.external { opacity: 0.72; }
   .org-card text { pointer-events: none; }

@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import "./IntegrationsView.css";
   import "./IntegrationsMobile.css";
+  import "./ConnectionDirectory.css";
   import {
     createIntegrationsController,
     type IntegrationConnectionSummary,

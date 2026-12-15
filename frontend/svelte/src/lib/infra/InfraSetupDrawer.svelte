@@ -153,5 +153,5 @@
   .drawer-fields dt { font-size: 0.7rem; font-weight: 600; color: var(--text); }
   .drawer-fields dd { margin: 0.1rem 0 0; font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }
   .field input, .field select { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
-  @media (max-width: 420px) { .actions button { flex: 1 1 100%; } }
+  @container feature (max-width: 420px) { .actions button { flex: 1 1 100%; } }
 </style>

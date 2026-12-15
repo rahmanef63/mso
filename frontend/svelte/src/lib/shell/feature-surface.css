@@ -1,0 +1,143 @@
+/* Values belong to a window so app controls never change dock or menu geometry. */
+.win-frame[data-chrome="macos"] {
+  --feature-padding: 1rem;
+  --feature-gap: 0.75rem;
+  --feature-sidebar-width: 15rem;
+  --feature-panel-radius: 0.75rem;
+  --ui-control-height: 2rem;
+  --ui-control-padding: 0.6875rem;
+  --ui-control-radius: 0.4375rem;
+  --feature-type: 0.875rem;
+  --feature-command-type: 0.8125rem;
+}
+
+.win-frame[data-chrome="windows"] {
+  --feature-padding: 1.125rem;
+  --feature-gap: 0.875rem;
+  --feature-sidebar-width: 16rem;
+  --feature-panel-radius: 0.5rem;
+  --ui-control-height: 2.125rem;
+  --ui-control-padding: 0.75rem;
+  --ui-control-radius: 0.25rem;
+  --feature-type: 0.875rem;
+  --feature-command-type: 0.875rem;
+  letter-spacing: normal;
+}
+
+.win-frame[data-chrome="ios"] {
+  --feature-padding: 1rem;
+  --feature-gap: 0.875rem;
+  --feature-sidebar-width: 18.75rem;
+  --feature-panel-radius: 0.875rem;
+  --ui-control-height: max(44px, 2.75rem);
+  --ui-control-padding: 0.875rem;
+  --ui-control-radius: 0.625rem;
+  --feature-type: 1rem;
+  --feature-command-type: 1rem;
+}
+
+.win-frame[data-chrome="android"] {
+  --feature-padding: 1rem;
+  --feature-gap: 1rem;
+  --feature-sidebar-width: 18rem;
+  --feature-panel-radius: 1rem;
+  --ui-control-height: max(48px, 3rem);
+  --ui-control-padding: 1rem;
+  --ui-control-radius: 0.75rem;
+  --feature-type: 1rem;
+  --feature-command-type: 0.9375rem;
+  letter-spacing: normal;
+}
+
+.win-frame[data-chrome="dashboard"] {
+  --feature-padding: 0.75rem;
+  --feature-gap: 0.5rem;
+  --feature-sidebar-width: 13rem;
+  --feature-panel-radius: 0.375rem;
+  --ui-control-height: 2rem;
+  --ui-control-padding: 0.625rem;
+  --ui-control-radius: 0.25rem;
+  --feature-type: 0.875rem;
+  --feature-command-type: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--feature-panel-radius);
+  background: var(--panel-solid);
+}
+
+@media (any-pointer: coarse) {
+  .win-frame:is([data-chrome="macos"], [data-chrome="windows"], [data-chrome="dashboard"]) {
+    --ui-control-height: max(44px, 2.75rem);
+  }
+}
+
+.win-body {
+  --feature-panel: color-mix(in srgb, var(--fill) 50%, var(--panel-solid));
+  --feature-rule: 1px solid var(--border);
+  --feature-action: color-mix(in srgb, var(--accent) 70%, var(--text));
+  font-size: calc(var(--feature-type) * var(--font-scale, 1));
+  accent-color: var(--accent);
+  scroll-padding-block: var(--feature-gap);
+}
+
+.win-frame[data-chrome="ios"] .win-body {
+  --feature-panel: var(--panel-solid);
+}
+
+.win-frame[data-chrome="android"] .win-body {
+  --feature-panel: color-mix(in srgb, var(--accent) 5%, var(--panel-solid));
+}
+
+.win-body :where(.feature-header, .actions, .field, .feedback, dl) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.win-body :where(.feature-header, .actions, .field) > * {
+  min-inline-size: 0;
+}
+
+.win-body :where(.feature-header, .actions, .feedback, .field label, h2, h3) {
+  overflow-wrap: anywhere;
+}
+
+.win-body .feedback {
+  border-radius: var(--feature-panel-radius);
+  margin-block-start: var(--feature-gap);
+}
+
+.win-body .feedback :where(p) {
+  color: inherit;
+}
+
+.win-body dl {
+  gap: var(--feature-gap);
+}
+
+.win-body dl > div {
+  background: var(--feature-panel);
+  border-radius: var(--feature-panel-radius);
+}
+
+.win-frame[data-chrome="dashboard"] .win-body dl > div {
+  border: var(--feature-rule);
+  background: transparent;
+}
+
+@container feature (max-width: 30rem) {
+  .feature-header > .cmd-search,
+  .feature-header > .head-actions {
+    flex: 1 1 100%;
+  }
+
+  .feature-header > .head-actions {
+    justify-content: space-between;
+  }
+
+  .win-body .field > :is(input:not([type="checkbox"], [type="radio"], [type="color"]), select, textarea) {
+    width: 100%;
+  }
+
+  .win-body .actions {
+    gap: 0.5rem;
+  }
+}

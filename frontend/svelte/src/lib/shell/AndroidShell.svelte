@@ -651,13 +651,6 @@
     max-width: 100%;
   }
 
-  .android-status-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    flex-wrap: wrap;
-  }
 
   .android-time {
     font-size: 0.875rem;
@@ -666,17 +659,8 @@
     color: #ffffff;
   }
 
-  .android-status-actions {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-  }
 
-  .android-shell .android-status-bar button,
-  .android-shell .android-status-bar select {
+  .android-shell .android-status-bar button {
     min-height: 30px;
     padding: 4px 8px;
     font-size: 0.75rem;
@@ -688,10 +672,6 @@
     min-width: 0;
   }
 
-  .android-shell .android-status-bar select option {
-    background: #141a24;
-    color: #f8fafc;
-  }
 
   .android-shade-trigger {
     font-weight: 600;

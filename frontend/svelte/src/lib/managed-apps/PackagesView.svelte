@@ -183,17 +183,17 @@
   }
   .summaries li {
     display: grid; gap: 0.125rem; min-width: 0; padding: 0.625rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--panel));
   }
   .summaries .num { font-size: 1.25rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
   .summaries .label { font-size: 0.75rem; color: var(--muted); }
   .summaries li[data-tone="warn"] .num { color: var(--warn); }
   .summaries li[data-tone="muted"] .num { color: var(--muted); }
-  .filters { display: grid; gap: 0.75rem; margin: 1rem 0; }
+  .filters { display: grid; gap: var(--feature-gap, 0.75rem); margin: 1rem 0; }
   .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; }
   .tabs button {
-    min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 999px;
-    background: var(--panel-solid); color: var(--muted); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+    min-height: var(--ui-control-height, 2rem); padding: 0 0.75rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius, 0.5rem);
+    background: var(--feature-panel, var(--panel-solid)); color: var(--muted); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
   }
   .tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .search { display: grid; gap: 0.375rem; }
@@ -211,13 +211,13 @@
   .pill[data-tone="warn"] { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
   .pkg-scroll {
     width: 100%; max-width: 100%; overflow: auto; max-height: 22rem; margin-top: 0.5rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--panel));
   }
   .pkg-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; color: var(--text); }
   .pkg-table th, .pkg-table td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
   .pkg-table thead th {
     position: sticky; top: 0; z-index: 1;
-    background: var(--panel); color: var(--muted); font-weight: 600;
+    background: var(--panel-solid); color: var(--muted); font-weight: 600;
   }
   .pkg-table tbody tr:last-child td { border-bottom: 0; }
   .sort {
@@ -228,10 +228,19 @@
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
-  @media (max-width: 400px) {
-    .tabs button { flex: 1 1 auto; justify-content: center; }
+  @container feature (min-width: 780px) {
+    .filters { grid-template-columns: auto minmax(14rem, 1fr); align-items: end; }
   }
-  @media (max-width: 640px) {
+  @container feature (max-width: 500px) {
+    .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tabs button {
+      justify-content: center; padding-inline: 0.375rem; min-width: 0;
+      white-space: normal; overflow-wrap: anywhere;
+    }
+  }
+  @container feature (max-width: 640px) {
+    .pkg-table th, .pkg-table td { padding-inline: 0.5rem; }
+    .pkg-table .sort { min-height: var(--ui-control-height, 2rem); }
     .pkg-scroll { max-height: none; overflow-y: visible; overflow-x: auto; }
   }
   @media (pointer: coarse) {

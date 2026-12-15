@@ -81,14 +81,17 @@
 {/if}
 
 <style>
-  .infra-filter-wrap { display: grid; gap: 0.375rem; margin: 0.75rem 0; }
+  .infra-filter-wrap { display: grid; gap: 0.375rem; margin: 0; }
   .infra-filter-wrap label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .infra-filter-wrap input { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
   .infra-list { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.625rem; }
-  .infra-row { display: flex; gap: 0.625rem; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); }
+  .infra-row {
+    display: flex; gap: 0.625rem; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;
+    padding: var(--feature-padding, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--panel));
+  }
   .infra-info { display: grid; gap: 0.25rem; min-width: 0; flex: 1 1 14rem; }
   .infra-heading { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
-  .infra-heading code { font-size: 0.75rem; color: var(--muted); }
+  .infra-heading code { overflow-wrap: anywhere; font-size: 0.75rem; color: var(--muted); }
   .infra-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .infra-warn { margin: 0; font-size: 0.8125rem; color: var(--warn); }
   .infra-row-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
@@ -96,5 +99,8 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (max-width: 420px) { .infra-row-actions button { flex: 1 1 100%; } }
+  @container feature (max-width: 420px) {
+    .infra-row-actions { width: 100%; }
+    .infra-row-actions button { flex: 1 1 auto; }
+  }
 </style>

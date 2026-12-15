@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { LaunchMode, TileCategory } from "./create-app-draft.ts";
-  import { LAUNCH_MODES, TILE_CATEGORIES, tileGlyphPath } from "./create-app-draft.ts";
+  import { LAUNCH_MODES, TILE_CATEGORIES, slugifyAppId, tileGlyphPath } from "./create-app-draft.ts";
 
   let {
     appId, title, description, url, mode, categoryId, issues, touched,
@@ -20,7 +20,7 @@
   } = $props();
 
   let category = $derived(TILE_CATEGORIES.find((c: TileCategory) => c.id === categoryId) ?? TILE_CATEGORIES[0]!);
-  let slug = $derived.by(() => appId.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""));
+  let slug = $derived(slugifyAppId(appId || title));
   let issueOf = $derived((field: string) => issues.find((issue) => issue.field === field)?.message ?? null);
   let modeHint = $derived(LAUNCH_MODES.find((option) => option.id === mode)?.hint ?? "");
 </script>
@@ -61,7 +61,7 @@
 
   <div class="ca-field">
     <label for="ca-desc">Description</label>
-    <input id="ca-desc" type="text" value={description} placeholder="Short summary shown in the launcher"
+    <input id="ca-desc" type="text" value={description} placeholder="Launcher summary"
       oninput={(event) => onChange("description", event.currentTarget.value)}
       aria-invalid={touched && issueOf("description") ? "true" : undefined} />
     <span class="ca-hint">{description.trim().length} / 240 characters</span>
@@ -77,7 +77,7 @@
   </div>
 
   <div class="ca-field">
-    <span class="ca-legend" id="ca-cat-label">Tile category</span>
+    <span class="ca-legend" id="ca-cat-label">Tile category (preview only)</span>
     <div class="ca-cats" role="radiogroup" aria-labelledby="ca-cat-label">
       {#each TILE_CATEGORIES as option (option.id)}
         <button type="button" role="radio" aria-checked={categoryId === option.id}
@@ -117,7 +117,7 @@
   .ca-mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-field { display: grid; gap: 0.25rem; min-width: 0; }
   .ca-field label, .ca-legend { font-size: 0.875rem; font-weight: 600; }
-  .ca-field input { width: 100%; min-height: var(--ui-control-height); }
+  .ca-field input { min-width: 0; width: 100%; min-height: var(--ui-control-height); }
   .ca-field input[aria-invalid="true"] { border-color: var(--danger); }
   .ca-hint { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-error { font-size: 0.75rem; color: var(--danger); overflow-wrap: anywhere; }
@@ -128,7 +128,7 @@
   .ca-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 0.375rem; }
   .ca-modes button { display: grid; gap: 0.125rem; text-align: left; font-size: 0.8125rem; padding: 0.5rem 0.625rem; }
   .ca-modes button.active { border-color: var(--accent); background: var(--surface); }
-  @media (max-width: 400px) {
+  @container feature (max-width: 32rem) {
     .ca-cats button { flex: 1 1 calc(50% - 0.25rem); justify-content: center; }
   }
 </style>

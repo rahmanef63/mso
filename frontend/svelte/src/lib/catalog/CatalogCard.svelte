@@ -35,10 +35,10 @@
     grid-template-columns: auto minmax(0, 1fr);
     width: 100%;
     text-align: left;
-    padding: 0.875rem;
+    padding: var(--feature-padding, 0.875rem);
     border: 1px solid var(--border);
-    border-radius: 0.875rem;
-    background: var(--panel-solid);
+    border-radius: var(--feature-panel-radius, 0.875rem);
+    background: var(--feature-panel, var(--panel-solid));
     color: var(--text);
     min-height: 0;
   }

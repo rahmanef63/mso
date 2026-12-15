@@ -127,7 +127,13 @@
 </div>
 
 <style>
-  .panel-body, .asset-form, .sub-block { display: grid; gap: 0.6rem; min-width: 0; }
+  .panel-body, .asset-form, .sub-block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .sub-block { padding-top: 0.5rem; border-top: 1px solid var(--border); }
   h4 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .grid-2 { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }

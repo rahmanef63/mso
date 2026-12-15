@@ -120,8 +120,12 @@
   }
   .add:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
   .add:disabled { opacity: 0.5; cursor: not-allowed; }
+  @container feature (max-width: 40rem) {
+    .tab-select, .tab-x, .add { min-height: var(--ui-control-height); }
+    .tab-x, .add { min-width: var(--ui-control-height); }
+  }
   @media (pointer: coarse) {
     .tab-select, .tab-x, .add { min-height: 2.75rem; }
-    .tab-x { min-width: 2.75rem; }
+    .tab-x, .add { min-width: 2.75rem; }
   }
 </style>

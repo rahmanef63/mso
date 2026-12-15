@@ -39,7 +39,7 @@
   p { margin: 0.25rem 0; }
   .next-run { font-size: 0.8125rem; }
   .manual-cadence { font-size: 0.75rem; }
-  @media (max-width: 30rem) {
+  @container schedules (width < 30rem) {
     .schedule-row-main { grid-template-columns: minmax(0, 1fr); }
     .schedule-actions { justify-content: flex-start; }
   }

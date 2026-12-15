@@ -69,7 +69,14 @@
   .ag-room-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ag-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .ag-topic-form { display: grid; gap: 0.5rem; }
-  .ag-topic-form textarea { width: 100%; min-width: 0; }
+  .ag-room-head h3 { overflow-wrap: anywhere; }
+  .ag-topic-form .field { display: grid; min-width: 0; gap: 0.375rem; }
+  .ag-topic-form textarea {
+    width: 100%; min-width: 0; min-height: 6rem; resize: vertical;
+    background: var(--panel-solid); color: var(--text); font: inherit;
+    padding: 0.625rem; border: var(--feature-rule, 1px solid var(--border));
+    border-radius: var(--ui-control-radius, 0.5rem);
+  }
   .ag-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }
 </style>

@@ -10,6 +10,7 @@
   let error = $state(""), previewError = $state(""), unavailable = $state(0), loading = $state(false);
   let downloading = $state(false), missing = $state(false);
   let listRequest: AbortController | undefined, previewRequest: AbortController | undefined;
+  let downloadRequest: AbortController | undefined;
   const message = (cause: unknown) => cause instanceof Error ? cause.message : "Explorer is unavailable.";
 
   async function load(before?: string) {
@@ -28,7 +29,7 @@
   }
 
   function closePreview() {
-    previewRequest?.abort();
+    previewRequest?.abort(); downloadRequest?.abort(); downloading = false;
     selected = null; report = null; previewError = ""; missing = false;
   }
 
@@ -53,7 +54,7 @@
   async function download(row: Resource) {
     if (downloading) return;
     downloading = true; previewError = "";
-    const request = previewRequest = new AbortController();
+    const request = downloadRequest = new AbortController();
     try {
       const blob = await readResourceFile(row, request.signal);
       if (request.signal.aborted) return;
@@ -64,12 +65,13 @@
     finally { if (!request.signal.aborted) downloading = false; }
   }
 
-  onMount(() => { void load(); return () => { listRequest?.abort(); previewRequest?.abort(); }; });
+  onMount(() => { void load(); return () => { listRequest?.abort(); previewRequest?.abort(); downloadRequest?.abort(); }; });
 </script>
 
 <section class="explorer" aria-label="Explorer">
   <header class="feature-header">
-    <h2>Explorer</h2>
+    <h2 class="app-title">Explorer</h2>
+    {#if !error && !loading}<span>{resources.length} {resources.length === 1 ? "resource" : "resources"}</span>{/if}
     <button type="button" disabled={loading} onclick={() => void load()}>Refresh</button>
   </header>
   <div class="explorer-content">
@@ -80,7 +82,7 @@
           <option value="">All resources</option><option value="report">Reports</option><option value="screenshot">Screenshots</option>
         </select>
       </label>
-      <button type="submit">Search</button>
+      <button type="submit" class="primary">Search</button>
     </form>
     {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
     {#if unavailable && !error}<p role="status">Some sessions could not be read ({unavailable}).</p>{/if}
@@ -136,7 +138,19 @@
 
 <style>
   .explorer { height: 100%; min-height: 0; display: flex; flex-direction: column; }
-  .explorer-content { overflow: auto; padding: 0.85rem; }
+  .explorer-content { overflow: auto; padding-block: var(--feature-gap, 0.75rem); }
+  .resource-search label { font-size: var(--feature-type, 0.875rem); font-weight: 600; }
+  .resource-search label:nth-child(2) { flex: 0 1 auto; }
+  .resource strong { overflow-wrap: anywhere; }
+  .resource span, .resource small, .resource-preview p { font-size: 0.8125rem; }
+  .resource-preview p { margin-block: 0.35rem; }
+  .resource-preview pre { padding: 0.75rem; background: var(--surface); border-radius: var(--ui-control-radius, 0.5rem); }
+  .download { display: inline-flex; align-items: center; min-height: var(--ui-control-height); }
+  @container feature (max-width: 40rem) {
+    .resource-search label:first-child { flex-basis: 100%; }
+    .resource-search label:nth-child(2) { flex: 1; }
+    .resource-preview { grid-row: 1; }
+  }
   .resource-search { display: flex; align-items: end; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.85rem; }
   label { display: grid; min-width: 0; gap: 0.35rem; }
   label:first-child { flex: 1 1 12rem; }
@@ -156,6 +170,6 @@
   .resource-preview .feedback { margin: 0.5rem 0; }
   @media (max-width: 640px) {
     .explorer { height: auto; overflow: visible; }
-    .explorer-content { overflow: visible; padding: 0; }
+    .explorer-content { overflow: visible; }
   }
 </style>

@@ -252,14 +252,14 @@
   .ext-filter-wrap { margin-bottom: 0.75rem; }
   .ext-filter-wrap input { width: 100%; min-width: 0; }
   label { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
-  .ext-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+  .ext-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: 1fr; }
   .ext-card {
     display: grid;
     gap: 0.375rem;
-    padding: 0.875rem;
+    padding: var(--feature-padding, 0.875rem);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    background: var(--panel-solid);
+    border-radius: var(--feature-panel-radius, 0.75rem);
+    background: var(--feature-panel, var(--panel-solid));
     min-width: 0;
   }
   .ext-heading { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
@@ -278,7 +278,14 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (min-width: 720px) {
+  @container feature (min-width: 720px) {
     .ext-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container feature (max-width: 640px) {
+    .ext-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ext-tabs button {
+      justify-content: center; padding-inline: 0.375rem; min-width: 0;
+      white-space: normal; overflow-wrap: anywhere;
+    }
   }
 </style>

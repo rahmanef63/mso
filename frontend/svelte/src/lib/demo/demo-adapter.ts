@@ -16,6 +16,31 @@ const json = (data: unknown, status = 200): Response => new Response(JSON.string
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
 
+function demoResources(params: URLSearchParams): Response {
+  const text = JSON.stringify({
+    project: "MSO Demo", workflow: "Host Health Check", status: "completed",
+    checkedAt: TS, cpuPercent: 18, cores: 4,
+  }, null, 2);
+  const report = {
+    id: "demo-health", filename: "host-health.json", kind: "report", project: "MSO Demo",
+    feature: "Host Health Check", createdAt: TS, bytes: new TextEncoder().encode(text).length,
+    sessionId: "demo-ops", sessionName: "ops", sessionTitle: "Platform Ops", source: "workflow",
+  };
+  if (params.has("artifact")) {
+    if (params.get("artifact") !== report.id || params.get("session") !== report.sessionId) {
+      return json({ error: "Resource unavailable" }, 404);
+    }
+    if (params.get("mode") === "preview") return json({ text, truncated: false });
+    return new Response(text, { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  }
+  const kind = params.get("kind");
+  const query = params.get("q")?.trim().toLowerCase() ?? "";
+  const match = [report.feature, report.filename, report.project, report.sessionTitle, report.sessionName]
+    .some(value => value.toLowerCase().includes(query));
+  const include = match && (!kind || kind === report.kind) && !params.has("before");
+  return json({ resources: include ? [report] : [], unavailableSources: 0, nextBefore: null });
+}
+
 function normPath(raw: string | null | undefined): string {
   const input = (raw ?? "~").trim();
   const exp = !input || input === "~" ? HOME : input.startsWith("~/") ? `${HOME}/${input.slice(2)}` : input;
@@ -34,7 +59,7 @@ function createVirtualFs() {
   const files = new Map<string, string>([
     [`${HOME}/README.md`, "# MSO Demo Workspace\n\nOffline interactive preview using in-memory synthetic data.\n"],
     [`${HOME}/notes.txt`, "Session changes stay in memory and reset on reload.\n"],
-    [`${HOME}/projects/mso-status.md`, "# MSO Status\n\n- Svelte 5 static UI\n- 5 OS shells\n- 33 app routes\n"],
+    [`${HOME}/projects/mso-status.md`, "# MSO Status\n\n- Svelte 5 static UI\n- 5 OS shells\n- 37 app routes\n"],
     [`${HOME}/notes/welcome.md`, "# Welcome\n\nEdit files, create folders, or switch OS shells offline.\n"],
     [`${HOME}/docs/shortcuts.md`, "# Shortcuts\n\n- Ctrl/Cmd + K: Command palette\n- Shift + ?: Shortcuts\n"],
   ]);
@@ -154,7 +179,7 @@ function buildStaticGetMap(): Record<string, unknown> {
     "/api/v1/camoufox/session": { password: null, viewerOrigin: null, viewerPathPrefix: null },
     "/api/v1/desktop/containers": { containers: [] },
     "/api/v1/stock/search": { results: [] },
-    "/api/changelog": { generated: true, markdown: "## Demo Build\n- Offline synthetic workspace active.\n- All 33 app routes render with in-memory data." },
+    "/api/changelog": { generated: true, markdown: "## Demo Build\n- Offline synthetic workspace active.\n- Demo data stays in memory during this session." },
     "/api/health": { ok: true, mode: "demo", status: "healthy" },
     "/api/status": { ok: true, mode: "demo", status: "healthy" },
   };
@@ -173,6 +198,9 @@ export function createDemoFetch(baseFetch?: typeof fetch): typeof fetch {
     const url = new URL(rawUrl, "http://demo.local");
     if (!url.pathname.startsWith("/api/")) return baseFetch ? baseFetch(input, init) : new Response("Not Found", { status: 404 });
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), p = url.pathname;
+    if (method === "GET" && p === "/api/v1/agent-sessions" && url.searchParams.get("view") === "resources") {
+      return demoResources(url.searchParams);
+    }
     if (p === "/api/prefs") {
       if (method !== "POST") return json(prefs);
       const b = await parseBody(input, init), cur = (prefs.tweaks as Record<string, unknown>) ?? {};

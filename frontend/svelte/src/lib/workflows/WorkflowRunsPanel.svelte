@@ -190,7 +190,7 @@
 </div>
 
 <style>
-  .wf-runs-shell { display: grid; gap: 0.75rem; min-width: 0; }
+  .wf-runs-shell { container: runs / inline-size; display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; overflow-wrap: anywhere; }
   .wf-runs-toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   .wf-search-wrap { flex: 1 1 12rem; min-width: 0; }
   .wf-search-wrap input { width: 100%; min-width: 0; min-height: 2.1rem; font-size: 0.85rem; }
@@ -198,13 +198,13 @@
   .wf-pill-btn { min-height: 1.9rem; padding: 0.2rem 0.55rem; font-size: 0.75rem; border-radius: 999px; text-transform: capitalize; }
   .wf-summary, .wf-empty { margin: 0; font-size: 0.84rem; color: var(--muted); }
   .wf-runs-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); min-width: 0; }
-  @media (min-width: 820px) { .wf-runs-grid { grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); } }
-  .wf-run-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; align-content: start; max-height: 28rem; overflow-y: auto; }
+  @container runs (min-width: 42rem) { .wf-runs-grid { grid-template-columns: minmax(15rem, 38%) minmax(0, 1fr); } }
+  .wf-run-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; align-content: start; max-height: max(14rem, 55dvh); overflow-y: auto; }
   .wf-run-card { border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); overflow: hidden; }
   .wf-run-card.active { border-color: var(--accent); }
   .wf-run-select { width: 100%; border: 0; border-radius: 0; background: transparent; text-align: left; display: grid; gap: 0.25rem; padding: 0.6rem; min-height: 0; }
   .wf-run-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-  .wf-run-inspector { border: 1px solid var(--border); border-radius: 0.625rem; padding: 0.75rem; background: var(--surface); display: grid; gap: 0.625rem; align-content: start; min-width: 0; }
+  .wf-run-inspector { border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.625rem); padding: var(--feature-gap, 0.75rem); background: var(--feature-panel, var(--surface)); display: grid; gap: 0.625rem; align-content: start; min-width: 0; }
   .wf-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .wf-detail-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .wf-xs-btn { min-height: 1.9rem; padding: 0.2rem 0.55rem; font-size: 0.76rem; }

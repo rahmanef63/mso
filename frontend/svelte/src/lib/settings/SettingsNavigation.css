@@ -1,0 +1,84 @@
+.settings-group-heading {
+  margin: 0;
+  padding: 0.7rem 0.6rem 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.settings-root .sidebar-nav .settings-group-heading { font-size: 12px; }
+.settings-root .sidebar-item .sidebar-label { flex: 1; min-width: 0; }
+.settings-root .sidebar-item .sidebar-chevron { display: none; }
+.settings-root .ios-inset-group {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+}
+.settings-root .ios-group-row { background: var(--card); }
+.settings-group-heading + .ios-group-row,
+.ios-group-row:first-child { border-radius: 12px 12px 0 0; }
+.ios-group-row:has(+ .settings-group-heading),
+.ios-group-row:last-child { border-radius: 0 0 12px 12px; border: 0; }
+.settings-root .ios-group-row:only-child { border-radius: 12px; }
+.settings-current { font-size: 0.75rem; color: var(--muted); }
+.settings-root .m3-settings-list .settings-group-heading { color: var(--text); }
+.settings-root .appearance-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  align-items: center;
+  gap: 1rem;
+}
+.mode-preview,
+.accent-choice { display: grid; min-width: 0; gap: 0.5rem; }
+.settings-root .appearance-summary .field-label { font-size: 0.9rem; color: var(--text); }
+.settings-root .mode-preview .aos-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: none;
+  gap: 6px;
+  padding: 3px;
+}
+.settings-root .mode-preview .aos-seg-btn {
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+  color: var(--text);
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+}
+.settings-root .mode-preview .aos-seg-btn.is-active {
+  outline: 2px solid var(--accent);
+  background: var(--fill);
+}
+/* The two halves of System show how the active wallpaper follows the device. */
+.mode-preview .aos-seg-btn::before {
+  content: "";
+  height: 44px;
+  background-color: var(--surface);
+  background-image: var(--preview-light);
+  background-size: cover;
+  background-position: center;
+  border-radius: 4px;
+  box-shadow: inset 0 10px rgba(255,255,255,0.8), inset 0 -4px rgba(255,255,255,0.45);
+}
+.mode-preview .aos-seg-btn:last-child::before {
+  background-image: var(--preview-dark);
+  box-shadow: inset 0 10px rgba(0,0,0,0.8), inset 0 -4px rgba(0,0,0,0.45);
+}
+.mode-preview .aos-seg-btn:first-child::before {
+  background-image: linear-gradient(90deg, transparent 50%, rgba(0,0,0,0.52) 50%), var(--preview-light);
+}
+.settings-root .split-detail .settings-card { padding: 12px 16px; gap: 10px; }
+.settings-root .split-detail .settings-grid { gap: 10px 16px; }
+.settings-root .split-detail .settings-grid select {
+  min-height: 34px;
+  padding-block: 5px;
+  font-size: 14px;
+}
+.settings-root .split-detail .field label,
+.settings-root .split-detail .toggle-row { font-size: 14px; }
+.settings-root .split-detail .card-heading { font-size: 16px; }
+.settings-root .split-settings .macos-section-title { font-size: 17px; }
+@media (pointer: coarse) {
+  .settings-root .split-detail .settings-grid select { min-height: 44px; }
+}

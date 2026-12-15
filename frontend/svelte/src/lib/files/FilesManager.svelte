@@ -19,7 +19,7 @@
   import FilesSortBar from "./FilesSortBar.svelte";
   import FilesUploadBar from "./FilesUploadBar.svelte";
   import FilesZipPanel from "./FilesZipPanel.svelte";
-  import ExplorerQuickAccess from "./ExplorerQuickAccess.svelte";
+  import FolderOverview from "./FolderOverview.svelte";
   import FilesEntryPane from "./FilesEntryPane.svelte";
   import FilesPreviewPane from "./FilesPreviewPane.svelte";
   import FilesNewFolderForm from "./FilesNewFolderForm.svelte";
@@ -166,7 +166,7 @@
     {/if}
     <div class="files-body" class:has-sidebar={variant === "finder" || variant === "explorer"}>
       {#if variant === "finder" || variant === "explorer"}
-        <FilesChromeParts mode="sidebar" {uid} {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {sidebarOpen} bind:filterText roots={ready.roots}
+        <FilesChromeParts mode="sidebar" {uid} {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {sidebarOpen} roots={ready.roots}
           bookmarks={atlasUi.bookmarks} {diskUsage} {usageLoading} shelfCount={atlasUi.shelfItems.length} splitOpen={atlasUi.workspace.splitOpen}
           onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }} onToggleSplit={() => atlas.toggleSplit()} onOpenQuickJump={() => { atlasUi.quickJumpOpen = true; }}
           onOpenStorage={openStorage} onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = true; }} onRemoveBookmark={atlas.removeBookmarkPath}
@@ -175,9 +175,9 @@
       <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}>
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
           <div class="entry-pane">
-            {#if variant === "explorer"}<ExplorerQuickAccess roots={ready.roots} currentPath={ready.path} onNavigate={actions.navigateTo} />{/if}
-            {#if filteredEntries.length === 0}<p class="empty-msg">{filterText.trim() || !showHidden ? "No matching files in this folder." : "This directory is empty."}</p>
-            {:else}
+            <FolderOverview {variant} {folderTitle} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
+              onCopy={actions.copyPathText} onNavigate={actions.navigateTo} bind:filterText bind:showHidden />
+            {#if filteredEntries.length > 0}
               <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}

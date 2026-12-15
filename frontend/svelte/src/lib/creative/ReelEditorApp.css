@@ -1,3 +1,39 @@
-  .reel-root { display: grid; gap: 0.75rem; min-width: 0; }
-  .workspace-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1.15fr) minmax(17rem, 0.85fr); align-items: start; }
-  @media (max-width: 52rem) { .workspace-grid { grid-template-columns: 1fr; } }
+.reel-root, .reel-root .workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--feature-gap);
+  align-items: start;
+}
+.reel-root { padding: var(--feature-gap); }
+.reel-root :is(.project-bar, .inspector-panel, .timeline-shell, .transport-bar, .stage-well) {
+  padding: var(--feature-gap);
+  border-radius: var(--feature-panel-radius);
+  background: var(--feature-panel);
+}
+.reel-root :is(.project-bar, .inspector-panel, .transport-bar) :is(button, select, input) {
+  min-height: var(--ui-control-height);
+  min-width: 0;
+  max-width: 100%;
+}
+.reel-root .inspector-panel .tab-bar { display: flex; flex-wrap: wrap; }
+.reel-root .inspector-panel .tab-bar button { flex: 1 1 auto; }
+.reel-root .stage-frame { max-height: none; max-width: min(100%, 90dvh); }
+.reel-root .stage-frame.portrait { max-width: min(100%, 30dvh); }
+.reel-root .stage-frame.square { max-width: min(100%, 52dvh); }
+.reel-root .scrub-row input { margin-inline: 0; }
+.reel-root .clip-dur { overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .reel-root .video-lane .clip-block {
+    display: grid;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  }
+  .reel-root .clip-mini-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: center;
+  }
+  .reel-root .clip-mini-actions button { min-width: 44px; min-height: 44px; }
+}
+@container feature (min-width: 47rem) {
+  .reel-root .workspace-grid { grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 1fr); }
+}

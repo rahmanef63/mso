@@ -215,7 +215,7 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (min-width: 720px) {
+  @container feature (min-width: 720px) {
     .market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

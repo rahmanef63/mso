@@ -22,7 +22,7 @@
   let filter = $state("");
   let kind = $state("all");
   let selectedPath = $state<string | null>(null);
-  let collapsed = $state(true);
+  let reading = $state(false);
   let backlinks = $state<AgentVaultNote[]>([]);
   let controller: ReturnType<typeof createAgentVaultController> | undefined;
 
@@ -65,6 +65,7 @@
     event?.preventDefault();
     if (!isOwner) return;
     selectedPath = null;
+    reading = false;
     backlinks = [];
     void controller?.load({ project: projectInput });
   }
@@ -77,7 +78,7 @@
     if (!isOwner || view.kind !== "ready") return;
     const project = projectInput.trim() || view.vault.state.project.id;
     selectedPath = path;
-    collapsed = false;
+    reading = true;
     void controller?.load({ project, note: path });
   }
 
@@ -180,10 +181,11 @@
           </button>
         </div>
       {:else}
-        <div class="av-workspace" class:collapsed>
+        <div class="av-workspace" class:reading>
+          <button type="button" class="av-back" onclick={() => { reading = false; }}>Back to notes</button>
           <VaultTree
             notes={activeSnapshot.notes}
-            selectedPath={selectedPath}
+            selectedPath={selectedPath ?? note?.path ?? null}
             {filter}
             {kind}
             kinds={KINDS}

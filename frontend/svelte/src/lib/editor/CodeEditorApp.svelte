@@ -25,7 +25,9 @@
   let pathInput = $state("");
   /* Phones must open on the code surface: a column layout plus an expanded sidebar
      pushed the editor and the status bar out of the window body. */
-  let explorerOpen = $state(typeof window === "undefined" ? true : window.innerWidth > 640);
+  let editorWidth = $state(0);
+  let explorerPreference = $state<boolean | undefined>();
+  let explorerOpen = $derived(explorerPreference ?? editorWidth > 640);
   let wordWrap = $state(false);
   let fontSize = $state(13);
   let showPreview = $state(false);
@@ -125,6 +127,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="ide-root" aria-labelledby="editor-title" aria-busy={editorStateKind === "loading" || Boolean(activeTab?.saving)} data-editor-state={editorStateKind} data-editor-dirty={String(ws.anyDirty)} onkeydown={handleKeydown}
+  bind:clientWidth={editorWidth}
 >
   <EditorToolbar
     {pathInput} loading={editorStateKind === "loading"}
@@ -134,14 +137,16 @@
     {isMarkdown}
     {showPreview}
     {terminalOpen}
-    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => void editor?.openTab(pathInput)} onToggleExplorer={() => { explorerOpen = !explorerOpen; }} onToggleWrap={() => { wordWrap = !wordWrap; }} onDecreaseFont={() => { fontSize = Math.max(11, fontSize - 1); }} onIncreaseFont={() => { fontSize = Math.min(20, fontSize + 1); }}
+    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => void editor?.openTab(pathInput)}
+    onToggleExplorer={() => { explorerPreference = !explorerOpen; }} onToggleWrap={() => { wordWrap = !wordWrap; }}
+    onDecreaseFont={() => { fontSize = Math.max(11, fontSize - 1); }} onIncreaseFont={() => { fontSize = Math.min(20, fontSize + 1); }}
     onToggleFind={() => { barMode = barMode === "find" ? null : "find"; }} onToggleGoto={() => { barMode = barMode === "goto" ? null : "goto"; }} onTogglePreview={() => { showPreview = !showPreview; }}
     onToggleTerminal={() => { terminalOpen = !terminalOpen; }}
   />
 
   <div class="ide-body" class:with-sidebar={explorerOpen}>
     {#if explorerOpen}
-      <FileExplorerSidebar activePath={ws.activePath} onOpenFile={(p) => void editor?.openTab(p)} onCreateFile={(p) => handleCreateTab(p)} onClose={() => { explorerOpen = false; }}
+      <FileExplorerSidebar activePath={ws.activePath} onOpenFile={(p) => void editor?.openTab(p)} onCreateFile={(p) => handleCreateTab(p)} onClose={() => { explorerPreference = false; }}
       />
     {/if}
 

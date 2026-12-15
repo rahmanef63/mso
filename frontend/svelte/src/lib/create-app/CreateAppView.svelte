@@ -23,6 +23,8 @@
   let isOwner = $derived(role === "owner");
   let slug = $derived(slugifyAppId(appId || title));
   let issues = $derived(validateDraft({ id: slug, title, description, url, mode }));
+  let registryOpen = $state(false);
+  let canSave = $derived(view.kind === "ready" && view.snapshot.configurable && !view.busy);
   let canSubmit = $derived(issues.length === 0);
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
@@ -58,6 +60,7 @@
 
   async function handleCreate(event: SubmitEvent) {
     event.preventDefault();
+    if (!canSave) return;
     touched = true;
     formError = null;
     const found = validateDraft({ id: slug, title, description, url, mode });
@@ -68,14 +71,14 @@
     const before = view.kind === "ready" ? view.snapshot.revision : "";
     await controller?.create({ id: slug, title: title.trim(), description: description.trim(), url: url.trim(), mode });
     const after = view.kind === "ready" ? view.snapshot.revision : "";
-    if (after !== before) resetDraft();
+    if (after && after !== before) { resetDraft(); registryOpen = true; }
   }
 </script>
 
 <section aria-labelledby="create-app-title" aria-busy={isOwner && view.kind === "loading"} data-create-app-state={stateTag}>
   <header class="feature-header ca-bar">
     <div class="ca-flex">
-      <h2 id="create-app-title">Create App</h2>
+      <h2 class="app-title" id="create-app-title">Create App</h2>
       {#if isOwner && view.kind === "ready"}<span class="pill">{view.snapshot.apps.length} registered</span>{/if}
     </div>
     {#if isOwner}
@@ -90,8 +93,15 @@
       Owner role is required to register or remove shell apps. Sign in from an Owner device to manage external apps.
     </p>
   {:else}
-    <div class="ca-layout">
+    <div class="ca-switch" role="group" aria-label="App registry view">
+      <button type="button" aria-pressed={!registryOpen} onclick={() => { registryOpen = false; }}>App draft</button>
+      <button type="button" aria-pressed={registryOpen} onclick={() => { registryOpen = true; }}>Installed apps</button>
+    </div>
+    <div class="ca-layout" class:show-registry={registryOpen}>
       <form onsubmit={handleCreate} novalidate class="ca-form">
+        {#if view.kind === "ready" && !view.snapshot.configurable}
+          <p class="ca-hint" role="status">Preview only. Your deployment manages installed apps.</p>
+        {/if}
         <AppDraftForm
           {appId} {title} {description} {url} {mode} {categoryId} {issues} {touched}
           onCategorySelect={(id) => { categoryId = id; }}
@@ -108,10 +118,10 @@
         {#if view.kind === "ready" && view.error}<p class="feedback error" role="alert">{view.error}</p>{/if}
 
         <div class="ca-actions">
-          <button type="submit" class="primary" disabled={view.kind === "ready" && view.busy}>
+          <button type="submit" class="primary" disabled={!canSave}>
             {view.kind === "ready" && view.busy ? "Saving..." : "Create app"}
           </button>
-          {#if !canSubmit}<span class="ca-hint">{issues.length} field{issues.length === 1 ? "" : "s"} need attention</span>{/if}
+          {#if touched && !canSubmit}<span class="ca-hint">{issues.length} field{issues.length === 1 ? "" : "s"} need attention</span>{/if}
         </div>
       </form>
 
@@ -143,7 +153,12 @@
   .ca-hint { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
-  @media (max-width: 760px) {
+  .ca-switch { display: none; }
+  @container feature (max-width: 47rem) {
     .ca-layout { grid-template-columns: minmax(0, 1fr); }
+    .ca-switch { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block-start: 0.5rem; }
+    .ca-switch button { flex: 1 1 auto; }
+    .ca-switch [aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+    .ca-layout.show-registry .ca-form, .ca-layout:not(.show-registry) :global(.ca-registry) { display: none; }
   }
 </style>

@@ -238,7 +238,7 @@
     border-color: var(--border); background: var(--panel-solid); color: var(--text);
   }
   .panel { min-width: 0; }
-  @media (max-width: 400px) {
+  @container feature (max-width: 400px) {
     .drawer {
       padding: 0.75rem 0.625rem;
       padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));

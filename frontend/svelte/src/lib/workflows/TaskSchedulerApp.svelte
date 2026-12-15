@@ -211,15 +211,25 @@
 </section>
 
 <style>
-  .task-scheduler { height: 100%; display: flex; flex-direction: column; min-height: 0; }
-  .schedule-content { padding: 1rem; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 1.5rem; }
-  h3 { margin: 0 0 0.65rem; }
-  ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; max-width: 38rem; }
-  li.schedule-row { display: grid; gap: 0.75rem; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.75rem; }
-  .task-scheduler > .feedback { margin: 0.75rem 1rem 0; }
-  @media (max-width: 640px) {
-    .task-scheduler { height: auto; overflow: visible; }
-    .schedule-content { overflow: visible; padding: 0; }
-    .schedule-content > section { padding: 0; }
+  .task-scheduler { container: scheduler / inline-size; overflow-wrap: anywhere; }
+  .schedule-content {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--feature-gap, 0.75rem);
+    gap: var(--feature-padding, 1rem);
   }
+  .schedule-content > section {
+    container: schedules / inline-size;
+    padding: 0;
+    background: transparent;
+  }
+  @container scheduler (min-width: 48rem) {
+    .schedule-content { grid-template-columns: minmax(0, 1.2fr) minmax(22rem, 1fr); }
+  }
+  h3 { margin: 0 0 0.65rem; }
+  ul { list-style: none; padding: 0; margin: 0; border-radius: var(--feature-panel-radius, 0.6rem); background: var(--feature-panel, var(--surface)); }
+  .schedule-row { display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-padding, 0.75rem); }
+  .schedule-row + .schedule-row { border-top: 1px solid var(--border); }
+  .task-scheduler > .feedback { margin: var(--feature-gap, 0.75rem) 0 0; }
 </style>

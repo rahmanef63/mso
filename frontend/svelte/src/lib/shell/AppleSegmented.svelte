@@ -12,6 +12,9 @@
 <script lang="ts">
   let { options, value, ariaLabel, disabled = false, onChange }: AppleSegmentedProps = $props();
 
+  let buttons = $state<HTMLButtonElement[]>([]);
+  let tabIndex = $derived(Math.max(0, options.findIndex((option) => option.value === value)));
+
   function selectValue(next: string) {
     if (disabled || next === value) return;
     onChange(next);
@@ -33,6 +36,7 @@
     event.preventDefault();
     const target = options[nextIndex];
     if (target) {
+      buttons[nextIndex]?.focus();
       selectValue(target.value);
     }
   }
@@ -43,6 +47,8 @@
     <button
       type="button"
       role="radio"
+      bind:this={buttons[index]}
+      tabindex={index === tabIndex ? 0 : -1}
       class="aos-seg-btn"
       class:is-active={option.value === value}
       aria-checked={option.value === value}
@@ -60,7 +66,7 @@
     display: inline-flex;
     align-items: center;
     background: var(--fill);
-    border-radius: 9px;
+    border-radius: var(--ui-control-radius, 9px);
     padding: 2px;
     gap: 2px;
     max-width: 100%;
@@ -76,10 +82,10 @@
     min-height: 28px;
     padding: 4px 11px;
     border: 0;
-    border-radius: 7px;
+    border-radius: calc(var(--ui-control-radius, 9px) - 2px);
     background: transparent;
-    color: var(--label2);
-    font-size: 13px;
+    color: var(--muted);
+    font-size: var(--feature-command-type, 0.8125rem);
     font-weight: 500;
     line-height: 1.25;
     white-space: nowrap;
@@ -99,6 +105,14 @@
     color: var(--label);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+
+  .aos-seg-btn:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (any-pointer: coarse) {
+    .aos-seg-btn { min-height: 44px; min-width: 44px; }
   }
 
   .aos-seg-btn:disabled {

@@ -188,8 +188,9 @@
   .tree-meta { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
   .explorer-msg { margin: 0.5rem; font-size: 0.78rem; color: var(--muted); }
   .explorer-msg.error { color: var(--danger); }
-  @media (max-width: 40rem) {
-    .explorer { border-right: 0; border-bottom: 1px solid var(--border); max-height: 14rem; }
+  @container feature (max-width: 40rem) {
+    .explorer { border-right: 0; border-bottom: var(--feature-rule); max-height: 16rem; overflow-y: auto; }
+    .explorer button { min-height: var(--ui-control-height); }
     .mobile-close { display: inline-flex; align-items: center; justify-content: center; }
   }
 </style>

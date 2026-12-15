@@ -168,7 +168,7 @@
   .action-cluster { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .seg-group { display: inline-flex; gap: 0.2rem; align-items: center; }
   .compact-btn { min-height: 2rem; padding: 0.25rem 0.55rem; font-size: 0.8125rem; border-radius: 0.4rem; }
-  .inspector-toggle { display: none; }
+  .inspector-toggle { display: inline-flex; align-items: center; }
   .blank-panel {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem;
     padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface);
@@ -177,7 +177,4 @@
   .mini-label { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
   .mini-field { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; color: var(--muted); }
   .mini-field input { width: 5.25rem; min-height: 2rem; padding: 0.2rem 0.4rem; font-size: 0.8125rem; }
-  @media (max-width: 960px) {
-    .inspector-toggle { display: inline-flex; }
-  }
 </style>

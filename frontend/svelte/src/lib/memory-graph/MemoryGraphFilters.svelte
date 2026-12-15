@@ -2,6 +2,7 @@
   import type { MemoryNodeKind } from "./memory-graph-api.ts";
   import { groupColor } from "./memory-graph-layout.ts";
 
+  let expanded = $state(false);
   let {
     query, kind, kinds, showGhosts, showTags, showOrphans, focusMode, depth, groups, hiddenGroups,
     onquery, onkind, ontoggles, ondepth, ontoggle, onreset,
@@ -36,7 +37,8 @@
       oninput={(event) => onquery(event.currentTarget.value)}
     />
   </div>
-  <div class="field mg-kind">
+  <button type="button" class="mg-expand" aria-expanded={expanded} onclick={() => { expanded = !expanded; }}>Filters</button>
+  <div class="field mg-kind" class:expanded>
     <label for="mg-kind">Kind</label>
     <select id="mg-kind" value={kind} onchange={(event) => onkind(event.currentTarget.value as "all" | MemoryNodeKind)}>
       <option value="all">All kinds</option>
@@ -45,7 +47,7 @@
   </div>
 </div>
 
-<div class="mg-filters" role="group" aria-label="Graph filters">
+<div class="mg-filters" class:expanded role="group" aria-label="Graph filters">
   <label class="mg-toggle"><input type="checkbox" checked={showGhosts} onchange={() => ontoggles({ ghosts: !showGhosts })} /> Ghosts</label>
   <label class="mg-toggle"><input type="checkbox" checked={showTags} onchange={() => ontoggles({ tags: !showTags })} /> Tags</label>
   <label class="mg-toggle"><input type="checkbox" checked={showOrphans} onchange={() => ontoggles({ orphans: !showOrphans })} /> Orphans</label>
@@ -60,7 +62,7 @@
 </div>
 
 {#if groups.length > 0}
-  <div class="mg-groups" role="group" aria-label="Group visibility">
+  <div class="mg-groups" class:expanded role="group" aria-label="Group visibility">
     {#each groups as group (group)}
       {@const hidden = hiddenGroups.includes(group)}
       <button
@@ -75,16 +77,22 @@
 {/if}
 
 <style>
-  .mg-controls { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: 0.75rem; margin: 0.75rem 0 0.5rem; align-items: start; }
+  .mg-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 30%); gap: var(--feature-gap, 0.75rem); margin: 0.75rem 0 0.5rem; align-items: start; }
   .mg-search, .mg-kind { display: flex; flex-direction: column; align-items: stretch; gap: 0.375rem; min-width: 0; }
   .mg-search label, .mg-kind label, .mg-search input, .mg-kind select { position: static; margin: 0; }
   .mg-search input, .mg-kind select { width: 100%; min-width: 0; max-width: 100%; }
-  @media (max-width: 34rem) { .mg-controls { grid-template-columns: minmax(0, 1fr); } }
+  .mg-expand { display: none; }
   .mg-filters, .mg-groups { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
   .mg-toggle { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--muted); min-height: var(--ui-control-height); }
   .mg-toggle input[type="checkbox"] { min-height: 0; padding: 0; width: 1rem; height: 1rem; }
-  .mg-depth input { width: 3.5rem; min-height: 1.9rem; padding: 0.1rem 0.375rem; }
-  .mg-group-pill { border-radius: 999px; font-size: 0.75rem; padding: 0.125rem 0.625rem; min-height: 1.9rem; color: var(--muted); }
+  .mg-depth input { width: 3.5rem; min-height: var(--ui-control-height); padding: 0.1rem 0.375rem; }
+  .mg-group-pill { border-radius: 999px; font-size: 0.75rem; padding: 0.125rem 0.625rem; min-height: var(--ui-control-height); color: var(--muted); }
   .mg-group-pill[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .mg-group-pill[aria-pressed="false"] { opacity: 0.5; text-decoration: line-through; }
+  @container feature (max-width: 34rem) {
+    .mg-controls { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+    .mg-expand { display: inline-flex; }
+    .mg-kind { grid-column: 1 / -1; }
+    .mg-kind:not(.expanded), .mg-filters:not(.expanded), .mg-groups:not(.expanded) { display: none; }
+  }
 </style>

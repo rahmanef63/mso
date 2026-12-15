@@ -23,6 +23,8 @@
   let topicInput = $state("");
   let controller: ReturnType<typeof createAgentGroupController> | undefined;
   let editorOpen = $state(false);
+  let editing = $state<AgentGroupView | null>(null);
+  let showRoom = $state(false);
   let mutationBusy = $state(false);
   let mutationError = $state("");
 
@@ -40,7 +42,7 @@
   let selectedGroup = $derived.by<AgentGroupView | null>(() => {
     if (view.kind !== "ready") return null;
     if (selectedGroupId) {
-      const exact = view.snapshot.groups.find((group) => group.id === selectedGroupId);
+      const exact = visibleGroups.find((group) => group.id === selectedGroupId);
       if (exact) return exact;
     }
     return visibleGroups[0] ?? null;
@@ -140,13 +142,13 @@
 <section aria-labelledby="agent-group-title" aria-busy={isOwner && busy} data-agent-group-state={stateTag}>
   <header class="feature-header">
     <div class="ag-row">
-      <h2 id="agent-group-title">Agent Groups</h2>
+      <h2 class="app-title" id="agent-group-title">Agent Groups</h2>
       {#if isOwner && view.kind === "ready"}<code class="ag-rev">rev {view.snapshot.revision}</code>{/if}
     </div>
     {#if isOwner}
       <div class="actions">
         {#if view.kind === "ready"}
-          <button type="button" onclick={() => { editorOpen = true; mutationError = ""; }}>New group</button>
+          <button type="button" onclick={() => { editing = null; editorOpen = true; mutationError = ""; }}>New group</button>
         {/if}
         <button type="button" disabled={busy} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
@@ -172,20 +174,22 @@
       <div class="ag-empty">
         <h3>Let your agents talk to each other</h3>
         <p>Group several Hermes profiles into one discussion. Each agent keeps its persona and replies in turn.</p>
-        <button type="button" class="primary" onclick={() => { editorOpen = true; }}>Create the first group</button>
+        <button type="button" class="primary" onclick={() => { editing = null; editorOpen = true; }}>Create the first group</button>
       </div>
     {:else}
-      <div class="ag-field">
+      <div class="ag-field" class:in-room={showRoom && !!selectedGroup}>
         <label for="ag-filter">Filter groups</label>
-        <input id="ag-filter" type="search" bind:value={filterQuery} placeholder="Group name, member, profile, or status" />
+        <input id="ag-filter" type="search" bind:value={filterQuery} placeholder="Name, member or profile" />
       </div>
 
       {#if visibleGroups.length === 0}
         <p>No agent groups match "{filterQuery.trim()}".</p>
       {:else}
-        <div class="ag-workspace">
-          <AgentGroupSidebar groups={visibleGroups} {selectedGroupId} onselect={(id) => { selectedGroupId = id; }} />
+        <div class="ag-workspace" class:in-room={showRoom && !!selectedGroup}>
+          <AgentGroupSidebar groups={visibleGroups} selectedGroupId={selectedGroup?.id ?? null}
+            onselect={(id) => { selectedGroupId = id; showRoom = true; }} />
           {#if selectedGroup}
+            <button type="button" class="ag-back" onclick={() => { showRoom = false; }}>Back to groups</button>
             <AgentGroupRoom
               group={selectedGroup}
               run={activeRun}
@@ -196,7 +200,7 @@
               ontopic={(value) => { topicInput = value; }}
               onstart={handleStart}
               onstop={handleStop}
-              onedit={() => { editorOpen = true; mutationError = ""; }}
+              onedit={() => { editing = selectedGroup; editorOpen = true; mutationError = ""; }}
               ondelete={() => void removeGroup(selectedGroup!)}
             />
           {/if}
@@ -208,7 +212,7 @@
 
 {#if editorOpen && view.kind === "ready"}
   <AgentGroupEditorDrawer
-    group={selectedGroup}
+    group={editing}
     busy={mutationBusy}
     error={mutationError}
     onsubmit={(draft) => void saveGroup(draft)}
@@ -226,5 +230,11 @@
   .ag-empty h3 { margin: 0; }
   .ag-empty p { margin: 0; font-size: 0.875rem; }
   .ag-workspace { display: grid; grid-template-columns: minmax(13rem, 0.85fr) minmax(0, 1.9fr); gap: 0.75rem; align-items: start; }
-  @media (max-width: 52rem) { .ag-workspace { grid-template-columns: 1fr; } }
+  .ag-back { display: none; justify-self: start; }
+  @container feature (max-width: 44rem) {
+    .ag-workspace { grid-template-columns: minmax(0, 1fr); }
+    .ag-field.in-room, .ag-workspace.in-room :global(.ag-sidebar),
+    .ag-workspace:not(.in-room) :global(.ag-room) { display: none; }
+    .ag-workspace.in-room .ag-back { display: inline-flex; margin-top: 0.5rem; }
+  }
 </style>

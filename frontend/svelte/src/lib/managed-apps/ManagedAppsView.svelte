@@ -169,11 +169,12 @@
     font-size: 0.75rem; color: var(--muted);
   }
   .tunnel-pill[data-tone="warn"] { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
-  .controls { display: grid; gap: 0.75rem; margin: 1rem 0; }
+  .controls { display: grid; gap: var(--feature-gap, 0.75rem); margin: 1rem 0; }
   .tabs { display: flex; gap: 0.25rem; flex-wrap: wrap; }
   .tabs button {
-    display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2rem; padding: 0 0.75rem;
-    border: 1px solid var(--border); border-radius: 999px; background: var(--panel-solid);
+    display: inline-flex; align-items: center; gap: 0.375rem; min-height: var(--ui-control-height, 2rem); padding: 0 0.75rem;
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius, 0.5rem);
+    background: var(--feature-panel, var(--panel-solid));
     color: var(--muted); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
   }
   .tabs button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
@@ -190,7 +191,14 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   }
   .grid li { min-width: 0; display: grid; }
-  @media (max-width: 400px) {
-    .tabs button { flex: 1 1 auto; justify-content: center; }
+  @container feature (min-width: 780px) {
+    .controls { grid-template-columns: auto minmax(14rem, 1fr); align-items: end; }
+  }
+  @container feature (max-width: 500px) {
+    .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tabs button {
+      justify-content: center; padding-inline: 0.375rem; min-width: 0;
+      white-space: normal; overflow-wrap: anywhere;
+    }
   }
 </style>

@@ -78,6 +78,14 @@
     appearance: none;
   }
 
+  @media (any-pointer: coarse) {
+    .aos-switch-input {
+      top: 50%;
+      height: 44px;
+      transform: translateY(-50%);
+    }
+  }
+
   .aos-switch-knob {
     width: 25px;
     height: 25px;

@@ -127,26 +127,28 @@
       {#if activePath}<span class="pill">{mediaKind}</span>{/if}
       {#if hasSiblings}<span class="pill">{currentIndex + 1} of {siblings.length}</span>{/if}
     </div>
-    <MediaToolbar
-      {zoom} {rotation} {mediaKind} {hasSiblings}
-      canReset={Boolean(activePath)}
-      inspectorOpen={showInspector}
-      {downloadHref}
-      onZoomOut={() => { zoom = clampZoom(zoom - ZOOM_STEP); }}
-      onZoomIn={() => { zoom = clampZoom(zoom + ZOOM_STEP); }}
-      onFit={() => { zoom = 1; }}
-      onReset={resetView}
-      onRotate={() => { rotation = (rotation + 90) % 360; }}
-      onPrev={() => step(-1)}
-      onNext={() => step(1)}
-      onToggleInspector={() => { showInspector = !showInspector; }}
-    />
+    {#if activePath}
+      <MediaToolbar
+        {zoom} {rotation} {mediaKind} {hasSiblings}
+        canReset={Boolean(activePath)}
+        inspectorOpen={showInspector}
+        {downloadHref}
+        onZoomOut={() => { zoom = clampZoom(zoom - ZOOM_STEP); }}
+        onZoomIn={() => { zoom = clampZoom(zoom + ZOOM_STEP); }}
+        onFit={() => { zoom = 1; }}
+        onReset={resetView}
+        onRotate={() => { rotation = (rotation + 90) % 360; }}
+        onPrev={() => step(-1)}
+        onNext={() => step(1)}
+        onToggleInspector={() => { showInspector = !showInspector; }}
+      />
+    {/if}
   </header>
 
   <form class="mv-bar" onsubmit={submitPath}>
     <div class="field mv-input">
       <label for="media-path-input">File path</label>
-      <input id="media-path-input" type="text" bind:value={pathInput} placeholder="/path/to/photo.png or ~/audio.mp3" autocomplete="off" />
+      <input id="media-path-input" type="text" bind:value={pathInput} placeholder="~/photo.png" autocomplete="off" />
     </div>
     <button type="submit" class="primary">Open</button>
   </form>
@@ -158,7 +160,7 @@
     <div class="mv-stage-wrap">
       <div class="mv-stage" role="region" aria-label="Media preview" aria-live="polite" data-kind={activePath ? mediaKind : "idle"}>
         {#if !activePath}
-          <p class="mv-hint">Enter a workspace or host file path above, then Open. Use the arrow keys to page through the folder.</p>
+          <p class="mv-hint">Enter a file path and choose Open. Use the left and right arrow keys to browse the folder.</p>
         {:else}
           <MediaStage
             path={activePath} {mediaKind} {mediaUrl} {zoom} {rotation}
@@ -193,14 +195,14 @@
 <style>
   .mv-header { flex-wrap: wrap; gap: 0.5rem; }
   .mv-title-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .mv-bar { display: flex; align-items: flex-end; gap: 0.625rem; flex-wrap: wrap; margin: 1rem 0 0.75rem; }
-  .mv-input { flex: 1 1 16rem; }
-  .mv-layout { display: grid; gap: 0.75rem; min-width: 0; }
+  .mv-bar { display: flex; align-items: flex-end; gap: 0.625rem; flex-wrap: wrap; margin: var(--feature-gap, 0.75rem) 0; }
+  .mv-input { flex: 1 1 10rem; min-width: 0; }
+  .mv-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 0.75rem); min-width: 0; }
   .mv-layout.with-inspector { grid-template-columns: minmax(0, 1fr) minmax(13rem, 17rem); }
-  .mv-stage-wrap { display: grid; gap: 0.625rem; min-width: 0; }
+  .mv-stage-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; min-width: 0; }
   .mv-stage {
     display: grid; place-items: center; padding: 1rem; min-height: 10rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); overflow: auto;
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); overflow: auto;
   }
   .mv-stage[data-kind="image"] { background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 24px 24px; }
   .mv-stage[data-kind="video"], .mv-stage[data-kind="audio"] { background: #0c0d10; place-items: stretch; }
@@ -215,10 +217,10 @@
   .mv-frame-name { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mv-frame-index { font-size: 0.625rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
-  @media (max-width: 720px) {
+  @container feature (max-width: 720px) {
     .mv-layout.with-inspector { grid-template-columns: minmax(0, 1fr); }
   }
-  @media (max-width: 640px) {
+  @container feature (max-width: 640px) {
     /* The stage tracks the phone width and never becomes a vertical scroll trap; the
        page (or the phone window body) keeps owning vertical scrolling. */
     .mv-stage { max-width: 100%; min-width: 0; max-height: none; }

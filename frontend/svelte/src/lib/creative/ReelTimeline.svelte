@@ -104,7 +104,7 @@
   </div>
 
   <div class="tracks-scroll">
-    <div class="tracks-stage">
+    <div class="tracks-stage" style:--clip-count={clips.length}>
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="ruler-row" onclick={scrubFromClick} title="Click ruler to scrub playhead">
@@ -213,7 +213,7 @@
   .timeline-tools { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .scrub-row input[type="range"] { width: 100%; min-height: 1.75rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .tracks-scroll { overflow-x: auto; min-width: 0; }
-  .tracks-stage { display: grid; gap: 0.45rem; min-width: 30rem; }
+  .tracks-stage { display: grid; gap: 0.45rem; min-width: max(30rem, 8rem + var(--clip-count) * 20rem); }
   .ruler-row, .track-row { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0.5rem; align-items: stretch; }
   .lane-label { display: flex; align-items: center; padding: 0.35rem 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel-solid); }
   .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel); overflow: hidden; }

@@ -105,13 +105,13 @@
 
 <style>
   .ag-editor {
-    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+    position: fixed; inset: 0; z-index: 60; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
     background: color-mix(in srgb, var(--text) 35%, transparent);
     padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px))
       max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
   }
   .ag-editor-body {
-    width: min(100%, 36rem); max-height: min(88dvh, 44rem); overflow-y: auto; display: grid;
+    width: min(100%, 36rem); min-width: 0; max-height: min(100%, 88dvh, 44rem); overflow-y: auto; display: grid;
     gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem;
     background: var(--panel-solid);
   }
@@ -125,7 +125,7 @@
   .ag-member-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }
   .ag-member-row .field input { width: 100%; min-width: 0; }
   .ag-hint { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  @media (max-width: 30rem) {
+  @container feature (max-width: 30rem) {
     .ag-member-row { grid-template-columns: 1fr; }
   }
 </style>

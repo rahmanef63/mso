@@ -39,7 +39,9 @@
       </button>
       <a href={T3_CONNECT_URL} target="_blank" rel="noopener noreferrer">Open T3 Connect in a new tab</a>
     </div>
-    <p>If the frame stays blank or sign-in is blocked, use the new tab and connect from T3 directly.</p>
+    {#if showing}
+      <p>If the frame stays blank or sign-in is blocked, use the new tab and connect from T3 directly.</p>
+    {/if}
     <div class="managed">
       {#if dashboard}
         <a href={dashboard} target="_blank" rel="noopener noreferrer">Open managed T3 dashboard in a new tab</a>
@@ -66,23 +68,24 @@
     block-size: 100%; gap: var(--feature-gap, 0.75rem); color: var(--text);
   }
   .intro { display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-padding, 0.75rem); }
-  p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+  p { margin: 0; max-width: 65ch; color: var(--muted); overflow-wrap: anywhere; }
   .actions, .managed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--feature-gap, 0.75rem); }
   button, a {
     display: inline-flex; align-items: center; min-height: var(--ui-control-height, 2.25rem);
     min-width: 0; overflow-wrap: anywhere;
   }
   button {
-    border: 1px solid var(--border); color: var(--text); background: var(--panel-solid);
-    border-radius: 0.375rem; padding-inline: var(--ui-control-padding, 0.625rem); cursor: pointer;
+    border: 1px solid var(--accent); color: var(--accent-text); background: var(--accent);
+    border-radius: var(--ui-control-radius, 0.375rem); padding-inline: var(--ui-control-padding, 0.625rem); cursor: pointer;
   }
   a { color: var(--accent); text-decoration: underline; }
   iframe { border: 0; display: block; flex: 1 0 17rem; inline-size: 100%; min-block-size: 17rem; }
   @media (pointer: coarse) { button, a { min-height: 44px; } }
-  @media (max-width: 640px) {
+  @container feature (max-width: 640px) {
     /* Phones: the intro keeps the full width and drops the extra outer padding so the
        frame is not nested inside a second padded box. */
     section { min-width: 0; max-width: 100%; }
-    .intro { min-width: 0; max-width: 100%; padding: 0.5rem 0.75rem; }
+    .intro { min-width: 0; max-width: 100%; padding: 0; }
+    .actions > :is(button, a) { width: 100%; justify-content: center; text-align: center; }
   }
 </style>

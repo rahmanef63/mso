@@ -79,7 +79,7 @@
   };
 
   const cache = new Map<string, Promise<AnySliceComponent>>();
-  const ROLE_PROPS = new Set(["task-manager", "task-scheduler", "integrations", "channels", "store", "extensions", "infra", "agent-vault", "agent-group", "create-app", "camoufox", "bot-desktops"]);
+  const ROLE_PROPS = new Set(["organization", "task-manager", "task-scheduler", "integrations", "channels", "store", "extensions", "infra", "agent-vault", "agent-group", "create-app", "camoufox", "bot-desktops"]);
 
   function getSlice(app: string): Promise<AnySliceComponent> | null {
     const loader = LOADERS[app];

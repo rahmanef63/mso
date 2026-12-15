@@ -280,6 +280,16 @@
   </div>
 {:else if variant === "ios-files"}
   <div class="ios-files-top">
+    <nav class="ios-folder-path" aria-label="Folder breadcrumbs">
+      {#each pathSegments as crumb, index (crumb.path)}
+        {#if index > 0}<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-right" /></svg>{/if}
+        {#if index === pathSegments.length - 1}
+          <strong aria-current="location">{crumb.label}</strong>
+        {:else}
+          <button type="button" disabled={busy} onclick={() => onNavigate(crumb.path)}>{crumb.label}</button>
+        {/if}
+      {/each}
+    </nav>
     <div class="ios-files-bar">
       <button type="button" class="ios-pill-btn" aria-label="Go to parent folder" disabled={!canGoParent || busy} onclick={onGoParent}>Up</button>
       <div class="ios-seg" role="group" aria-label="View style">
@@ -291,7 +301,7 @@
     <label class="ios-search-pill">
       <span class="sr-only">Filter {folderTitle}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
-      <input bind:this={filterEl} type="search" bind:value={filterText} placeholder="Search" />
+      <input bind:this={filterEl} type="search" bind:value={filterText} placeholder={`Search ${folderTitle}`} />
     </label>
   </div>
   {#if actionsOpen}

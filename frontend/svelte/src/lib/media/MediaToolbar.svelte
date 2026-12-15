@@ -47,11 +47,12 @@
     border: 1px solid var(--border);
     border-radius: 0.25rem;
     color: var(--text);
-    text-decoration: none;
+    text-decoration: none; display: grid; place-items: center; min-height: var(--ui-control-height);
   }
   .mv-zoom { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); min-width: 2.5rem; text-align: center; }
-  @media (max-width: 400px) {
-    .mv-toolbar button { flex: 1 1 calc(50% - 0.375rem); }
-    .mv-zoom { flex: 1 0 100%; text-align: left; }
+  @container feature (max-width: 400px) {
+    .mv-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+    .mv-toolbar button { overflow-wrap: anywhere; padding-inline: 0.25rem; }
+    .mv-toolbar .mv-download-btn { grid-column: 1 / -1; text-align: center; }
   }
 </style>

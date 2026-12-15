@@ -17,7 +17,9 @@
 
   let view = $state.raw<AssistantState>(initialAssistantState());
   let draft = $state("");
-  let showThreads = $state(false);
+  let paneWidth = $state(0);
+  let threadsPreference = $state<boolean | undefined>();
+  let showThreads = $derived(threadsPreference ?? paneWidth >= 760);
   let showInspector = $state(false);
   let logEl = $state<HTMLDivElement | undefined>(undefined);
   let controller: ReturnType<typeof createAssistantController> | undefined;
@@ -44,7 +46,6 @@
   });
 
   onMount(() => {
-    if (typeof window !== "undefined" && window.innerWidth >= 900) showThreads = true;
     controller = createAssistantController((next) => { view = next; });
     if (autoLoadModels) {
       void controller.loadModels();
@@ -68,12 +69,13 @@
 
   function handleSelectThread(id: string) {
     void controller?.selectThread(id);
-    if (typeof window !== "undefined" && window.innerWidth < 760) showThreads = false;
+    if (paneWidth < 760) threadsPreference = false;
   }
 </script>
 
 <section
   class="assistant-shell"
+  bind:clientWidth={paneWidth}
   aria-labelledby="assistant-title"
   aria-busy={view.streaming || view.modelsLoading}
   data-assistant-streaming={view.streaming ? "true" : "false"}
@@ -86,7 +88,7 @@
       {/if}
     </div>
     <div class="assistant-controls">
-      <button type="button" class="toolbar-btn" aria-pressed={showThreads} onclick={() => { showThreads = !showThreads; }}>
+      <button type="button" class="toolbar-btn" aria-pressed={showThreads} onclick={() => { threadsPreference = !showThreads; }}>
         Threads ({view.threads.length})
       </button>
       <button type="button" class="toolbar-btn" aria-pressed={showInspector} onclick={() => { showInspector = !showInspector; }}>
@@ -120,7 +122,7 @@
         onNew={() => controller?.newChat()}
         onRename={(id, title) => void controller?.renameThread(id, title)}
         onDelete={(id) => void controller?.deleteThread(id)}
-        onClose={() => { showThreads = false; }}
+        onClose={() => { threadsPreference = false; }}
       />
     {/if}
 

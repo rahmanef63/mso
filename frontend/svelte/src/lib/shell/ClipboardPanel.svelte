@@ -94,7 +94,7 @@
     <label class="sr-only" for="clipboard-snippet-input">New clipboard snippet</label>
     <textarea
       id="clipboard-snippet-input"
-      rows="2"
+      rows="3"
       placeholder="Paste or type a snippet to store..."
       bind:value={view.draft}
     ></textarea>
@@ -106,18 +106,20 @@
     </div>
   </form>
 
-  <div class="clip-search">
-    <label class="sr-only" for="clipboard-search-input">Search snippets</label>
-    <input
-      id="clipboard-search-input"
-      type="search"
-      placeholder="Filter snippets..."
-      bind:value={view.query}
-    />
-    {#if view.query}
-      <button type="button" onclick={() => { view.query = ""; }}>Reset</button>
-    {/if}
-  </div>
+  {#if view.items.length || view.query}
+    <div class="clip-search">
+      <label class="sr-only" for="clipboard-search-input">Search snippets</label>
+      <input
+        id="clipboard-search-input"
+        type="search"
+        placeholder="Filter snippets..."
+        bind:value={view.query}
+      />
+      {#if view.query}
+        <button type="button" onclick={() => { view.query = ""; }}>Reset</button>
+      {/if}
+    </div>
+  {/if}
 
   {#if view.statusText}
     <p class="feedback" class:ok={view.statusTone === "ok"} class:error={view.statusTone === "error"} role="status">
@@ -128,7 +130,7 @@
   {#if filtered.length === 0}
     <p class="clip-empty">
       {view.items.length === 0
-        ? "No snippets saved yet. Add one above to keep it ready."
+        ? "Snippets stay available until this session ends."
         : `No snippets match "${view.query.trim()}".`}
     </p>
   {:else}
@@ -150,21 +152,21 @@
 </div>
 
 <style>
-  .clipboard-panel { display: grid; gap: 0.75rem; min-width: 0; }
+  .clipboard-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 0.75rem); min-width: 0; }
   .clip-meta { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--muted); }
   .clip-form { display: grid; gap: 0.5rem; }
   .clip-form textarea {
     width: 100%; padding: 0.5rem 0.75rem; font: inherit; resize: vertical;
     background: var(--panel); color: var(--text);
-    border: 1px solid var(--border); border-radius: 0.375rem;
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius, 0.375rem);
   }
   .clip-search { display: flex; gap: 0.5rem; align-items: center; }
   .clip-search input { flex: 1 1 auto; min-width: 0; }
-  .clip-empty { margin: 0; color: var(--muted); font-size: 0.875rem; }
-  .clip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .clip-empty { overflow-wrap: anywhere; margin: 0; color: var(--muted); font-size: 0.875rem; }
+  .clip-list { grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .clip-item {
-    display: grid; gap: 0.5rem; padding: 0.625rem 0.75rem;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 0.5rem;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding: var(--feature-padding, 0.75rem);
+    background: var(--feature-panel, var(--surface)); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem);
   }
   .clip-text {
     margin: 0; font-family: inherit; font-size: 0.875rem; color: var(--text);
@@ -180,7 +182,7 @@
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
-  @media (max-width: 640px) {
+  @container feature (max-width: 640px) {
     /* Readable snippets on touch: a taller box instead of a cramped nested scroller. */
     .clip-text { max-height: 12rem; }
   }

@@ -207,7 +207,7 @@
   .text-input { width: 10rem; min-height: 2rem; padding: 0.2rem 0.45rem; font-size: 0.8125rem; }
   .opt-btn { min-height: 1.95rem; padding: 0.2rem 0.55rem; font-size: 0.8125rem; border-radius: 0.375rem; }
   .shape-pills { display: inline-flex; gap: 0.25rem; }
-  @media (max-width: 760px) {
+  @container feature (width < 47rem) {
     .tool-rail { flex-direction: row; overflow-x: auto; align-items: center; }
     .tool-group { flex-direction: row; }
     .divider { width: 1px; height: 1.5rem; margin: 0 0.15rem; }

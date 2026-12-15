@@ -60,7 +60,7 @@
 >
   <header class="docs-bar">
     <div class="docs-id">
-      <h2 id="docs-title">Docs</h2>
+      <h2 id="docs-title" class="sr-only">Docs</h2>
       {#if totalEntries > 0}<span class="pill">{totalEntries} entries</span>{/if}
       <button type="button" class="docs-nav-toggle" aria-expanded={navOpen} aria-controls="docs-nav"
         onclick={() => { navOpen = !navOpen; }}>Sections</button>
@@ -92,7 +92,6 @@
           <span class="nav-summary">{section.summary}</span>
         </button>
       {/each}
-      <p class="nav-foot">Rendered as structured text. No raw markup is injected.</p>
     </nav>
 
     <div class="docs-body" role="region" aria-live="polite">
@@ -105,30 +104,30 @@
 </section>
 
 <style>
-  .docs { display: grid; gap: 0.75rem; min-width: 0; }
+  .docs { display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; }
   .docs-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .docs-id, .docs-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .docs-bar h2 { margin: 0; font-size: 1rem; }
   .docs-tools input { min-height: 2rem; width: 13rem; max-width: 100%; }
   .docs-nav-toggle { display: none; font-size: 0.75rem; padding: 0.1875rem 0.5rem; }
-  .docs-layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: 0.875rem; min-width: 0; }
+  .docs-layout { display: grid; grid-template-columns: minmax(11rem, var(--feature-sidebar-width, 15rem)) minmax(0, 1fr); gap: 0.875rem; min-width: 0; }
   .docs-nav {
     display: grid; gap: 0.25rem; align-content: start; padding: 0.625rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--panel));
   }
   .docs-nav button { display: grid; gap: 0.125rem; text-align: left; font-size: 0.8125rem; padding: 0.375rem 0.5rem; background: transparent; border-color: transparent; }
   .docs-nav button.active { border-color: var(--accent); background: var(--surface); color: var(--accent); }
   .nav-label { font-weight: 600; }
-  .nav-summary { font-size: 0.6875rem; color: var(--muted); }
-  .nav-foot { margin: 0.375rem 0 0; font-size: 0.6875rem; color: var(--muted); }
-  .docs-body { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+  .nav-summary { font-size: 0.75rem; color: var(--muted); }
+  .docs-body { display: grid; gap: var(--feature-gap, 0.75rem); align-content: start; min-width: 0; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
-  @media (max-width: 620px) {
+  @container feature (max-width: 620px) {
     .docs-layout { grid-template-columns: minmax(0, 1fr); }
     .docs-nav-toggle { display: inline-flex; }
     .docs-nav { display: none; }
     .docs-layout.nav-open .docs-nav { display: grid; }
-    .docs-tools input { width: 100%; }
+    .docs-tools { flex: 1 1 16rem; }
+    .docs-tools input { flex: 1 1 9rem; min-width: 0; }
   }
 </style>

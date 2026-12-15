@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import {
     orderDesktopIcons,
     readDesktopIconOrder,
@@ -39,7 +39,7 @@
   // The shell is client-only (`ssr = false`); the guarded store accessor keeps this
   // safe even if that changes, and reading here avoids a default-order flash on reload.
   let order = $state<readonly string[]>(readDesktopIconOrder());
-  let positions = $state<Record<string, IconPoint>>(readSavedIconPositions(visibleDesktopIcons(role).map((icon) => icon.app)));
+  let positions = $state<Record<string, IconPoint>>(readSavedIconPositions(visibleDesktopIcons(untrack(() => role)).map((icon) => icon.app)));
   let draggingApp = $state<string | null>(null);
   let selected = $state<string[]>([]);
   let band = $state<ScreenRect | null>(null);
@@ -316,7 +316,6 @@
     role="list"
     data-dragging-app={draggingApp ?? undefined}
     style:min-height={`${layerH}px`}
-    onclick={(event) => { if (event.target === gridEl) selected = []; }}
   >
     {#each icons as icon, index (icon.app)}
       {@const visual = resolveAppIcon(icon.app, chrome)}
