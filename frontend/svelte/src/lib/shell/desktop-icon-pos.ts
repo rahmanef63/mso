@@ -126,3 +126,30 @@ export function writeDesktopIconPositions(
     return false;
   }
 }
+
+/** Preserve the requested drop point. A shortcut already there takes the
+ * vacated cell, or the next free row if several tiles were displaced. */
+export function placeShortcuts(
+  layout: Record<string, IconPoint>,
+  origins: Record<string, IconPoint>,
+): Record<string, IconPoint> {
+  const result = { ...layout };
+  const occupied: IconPoint[] = [];
+  const free = (point: IconPoint) => occupied.every(other =>
+    Math.abs(other.x - point.x) >= ICON_CELL_W || Math.abs(other.y - point.y) >= ICON_CELL_H);
+  const pending: string[] = [];
+  const moving = Object.keys(origins);
+  for (const app of [...moving, ...Object.keys(layout).filter(app => !Object.hasOwn(origins, app))]) {
+    if (!layout[app]) continue;
+    if (free(layout[app])) occupied.push(layout[app]);
+    else pending.push(app);
+  }
+  const vacated = Object.values(origins);
+  for (const app of pending) {
+    let point = vacated.find(free) ?? layout[app];
+    while (!free(point)) point = { ...point, y: point.y + ICON_CELL_H };
+    result[app] = point;
+    occupied.push(point);
+  }
+  return result;
+}

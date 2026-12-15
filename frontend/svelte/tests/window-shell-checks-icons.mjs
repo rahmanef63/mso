@@ -111,11 +111,13 @@ export async function runIconChecks({ check, openSeededPage }) {
       const source = tiles.first();
       const target = tiles.last();
       const sourceApp = await source.getAttribute("data-app");
+      const targetApp = await target.getAttribute("data-app");
       const targetSpot = await iconCellOrigin(target);
       const before = await iconCellOrigin(source);
       assert.notDeepEqual(before, targetSpot, "the first and last icons must start in different spots");
       await pointerDrag(page, source, target);
       const saved = parseIconPositions(await readStorage(page, ICON_POS_STORAGE_KEY));
+      assert.deepEqual(await iconCellOrigin(page.locator(`.desktop-icon-tile[data-app="${targetApp}"]`)), before);
       const spot = saved?.[sourceApp];
       assert.ok(spot, `last-spot drag did not persist a place for ${sourceApp}`);
       const after = await iconCellOrigin(page.locator(`.desktop-icon-tile[data-app="${sourceApp}"]`));

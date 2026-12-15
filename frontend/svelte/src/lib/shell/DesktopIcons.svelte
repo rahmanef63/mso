@@ -8,6 +8,7 @@
   } from "./desktop-icons-data.ts";
   import {
     clampIconPoint,
+    placeShortcuts,
     dragRect,
     gridPoint,
     ICON_CELL_H,
@@ -178,7 +179,7 @@
       draggingApp = null;
       if (moved) {
         suppressOpen(icon.app);
-        persistPositions(placedMap(), group.length > 1 ? `Moved ${group.length} items.` : `Moved ${icon.title}.`);
+        persistPositions(placeShortcuts(placedMap(), origins), group.length > 1 ? `Moved ${group.length} items.` : `Moved ${icon.title}.`);
         return;
       }
       if (additive) {
@@ -291,7 +292,7 @@
       status = "Already at the edge.";
       return;
     }
-    persistPositions(placedMap({ [icon.app]: next }), `Moved ${icon.title}.`);
+    persistPositions(placeShortcuts(placedMap({ [icon.app]: next }), { [icon.app]: origin }), `Moved ${icon.title}.`);
     await tick();
     focusTile(icon.app);
   }
