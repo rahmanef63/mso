@@ -1,0 +1,1034 @@
+{
+  "a2a_agent_discover": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "discover",
+    "capability_id": "a2a.discover",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_agent_register": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "register",
+    "capability_id": "a2a.register",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_agent_remove": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "remove",
+    "capability_id": "a2a.remove",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_agents_list": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "list",
+    "capability_id": "a2a.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_handoff": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "handoff",
+    "capability_id": "a2a.handoff",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_message_send": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "send",
+    "capability_id": "a2a.send",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_task_cancel": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "task_cancel",
+    "capability_id": "a2a.task_cancel",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "a2a_task_get": {
+    "v3_tool": "mso_a2a",
+    "v3_action": "task_get",
+    "capability_id": "a2a.task_get",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_memory_forget": {
+    "v3_tool": "mso_memory",
+    "v3_action": "agent.forget",
+    "capability_id": "memory.agent.forget",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_memory_read": {
+    "v3_tool": "mso_memory",
+    "v3_action": "agent.read",
+    "capability_id": "memory.agent.read",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_memory_remember": {
+    "v3_tool": "mso_memory",
+    "v3_action": "agent.remember",
+    "capability_id": "memory.agent.remember",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_memory_search": {
+    "v3_tool": "mso_memory",
+    "v3_action": "agent.search",
+    "capability_id": "memory.agent.search",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_action_resolve": {
+    "v3_tool": "mso_session",
+    "v3_action": "action_resolve",
+    "capability_id": "session.action_resolve",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_current": {
+    "v3_tool": "mso_session",
+    "v3_action": "current",
+    "capability_id": "session.current",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_flow": {
+    "v3_tool": "mso_session",
+    "v3_action": "flow",
+    "capability_id": "session.flow",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_note": {
+    "v3_tool": "mso_session",
+    "v3_action": "note",
+    "capability_id": "session.note",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_open": {
+    "v3_tool": "mso_session",
+    "v3_action": "open",
+    "capability_id": "session.open",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_rename": {
+    "v3_tool": "mso_session",
+    "v3_action": "rename",
+    "capability_id": "session.rename",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_session_resume": {
+    "v3_tool": "mso_session",
+    "v3_action": "resume",
+    "capability_id": "session.resume",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_sessions_list": {
+    "v3_tool": "mso_session",
+    "v3_action": "list",
+    "capability_id": "session.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_subagent_cancel": {
+    "v3_tool": "mso_agent",
+    "v3_action": "subagent.cancel",
+    "capability_id": "agent.subagent.cancel",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_subagent_run": {
+    "v3_tool": "mso_agent",
+    "v3_action": "subagent.run",
+    "capability_id": "agent.subagent.run",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_subagent_start": {
+    "v3_tool": "mso_agent",
+    "v3_action": "subagent.start",
+    "capability_id": "agent.subagent.start",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "agent_subagent_status": {
+    "v3_tool": "mso_agent",
+    "v3_action": "subagent.status",
+    "capability_id": "agent.subagent.status",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "apps_list": {
+    "v3_tool": "mso_apps",
+    "v3_action": "list",
+    "capability_id": "apps.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "apps_logs": {
+    "v3_tool": "mso_apps",
+    "v3_action": "logs",
+    "capability_id": "apps.logs",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "apps_power": {
+    "v3_tool": "mso_apps",
+    "v3_action": "power",
+    "capability_id": "apps.power",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "browser_power": {
+    "v3_tool": "mso_browser",
+    "v3_action": "power",
+    "capability_id": "browser.power",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "browser_status": {
+    "v3_tool": "mso_browser",
+    "v3_action": "status",
+    "capability_id": "browser.status",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "cloudflare_dns_upsert": {
+    "v3_tool": "mso_infra",
+    "v3_action": "cloudflare.dns_upsert",
+    "capability_id": "infra.cloudflare.dns_upsert",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "cloudflare_zones_list": {
+    "v3_tool": "mso_infra",
+    "v3_action": "cloudflare.zones",
+    "capability_id": "infra.cloudflare.zones",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "connections_list": {
+    "v3_tool": "mso_integration",
+    "v3_action": "connections",
+    "capability_id": "integration.connections",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "dokploy_application_public_env_upsert": {
+    "v3_tool": "mso_infra",
+    "v3_action": "dokploy.env_upsert",
+    "capability_id": "infra.dokploy.env_upsert",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "dokploy_applications_list": {
+    "v3_tool": "mso_infra",
+    "v3_action": "dokploy.apps",
+    "capability_id": "infra.dokploy.apps",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "dokploy_project_ensure": {
+    "v3_tool": "mso_infra",
+    "v3_action": "dokploy.project_ensure",
+    "capability_id": "infra.dokploy.project_ensure",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "dokploy_projects_list": {
+    "v3_tool": "mso_infra",
+    "v3_action": "dokploy.projects",
+    "capability_id": "infra.dokploy.projects",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "exec_job_cancel": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "job.cancel",
+    "capability_id": "terminal.job.cancel",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "exec_job_start": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "job.start",
+    "capability_id": "terminal.job.start",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "exec_job_status": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "job.status",
+    "capability_id": "terminal.job.status",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "exec_run": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "execute",
+    "capability_id": "terminal.execute",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "flow_catalog": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "flow.catalog",
+    "capability_id": "workflow.flow.catalog",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "flow_manage": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "flow.manage",
+    "capability_id": "workflow.flow.manage",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "flow_run": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "flow.run",
+    "capability_id": "workflow.flow.run",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "flow_status": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "flow.status",
+    "capability_id": "workflow.flow.status",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_copy": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "copy",
+    "capability_id": "terminal.copy",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_delete": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "delete",
+    "capability_id": "terminal.delete",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_edit": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "edit",
+    "capability_id": "terminal.edit",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_export_file": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "export",
+    "capability_id": "terminal.export",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_glob": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "glob",
+    "capability_id": "terminal.glob",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_grep": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "grep",
+    "capability_id": "terminal.grep",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_list": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "list",
+    "capability_id": "terminal.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_mkdir": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "mkdir",
+    "capability_id": "terminal.mkdir",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_move": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "move",
+    "capability_id": "terminal.move",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_read": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "read",
+    "capability_id": "terminal.read",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_search": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "search",
+    "capability_id": "terminal.search",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_stat": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "stat",
+    "capability_id": "terminal.stat",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_upload_file": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "upload",
+    "capability_id": "terminal.upload",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_usage": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "usage",
+    "capability_id": "terminal.usage",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "fs_write": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "write",
+    "capability_id": "terminal.write",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "hostinger_dns_upsert": {
+    "v3_tool": "mso_infra",
+    "v3_action": "hostinger.dns_upsert",
+    "capability_id": "infra.hostinger.dns_upsert",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "infra_provider_doctor": {
+    "v3_tool": "mso_infra",
+    "v3_action": "doctor",
+    "capability_id": "infra.doctor",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "infra_providers_list": {
+    "v3_tool": "mso_infra",
+    "v3_action": "providers",
+    "capability_id": "infra.providers",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "integration_execute": {
+    "v3_tool": "mso_integration",
+    "v3_action": "execute",
+    "capability_id": "integration.execute",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "integration_manage": {
+    "v3_tool": "mso_integration",
+    "v3_action": "manage",
+    "capability_id": "integration.manage",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "integration_query": {
+    "v3_tool": "mso_integration",
+    "v3_action": "query",
+    "capability_id": "integration.query",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "integration_setup_open": {
+    "v3_tool": "mso_integration",
+    "v3_action": "setup_open",
+    "capability_id": "integration.setup_open",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "jev_action": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "jev.propose",
+    "capability_id": "workflow.jev.propose",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_inbox": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.inbox",
+    "capability_id": "agent.local.inbox",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_inbox_acknowledge": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.inbox_ack",
+    "capability_id": "agent.local.inbox_ack",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_message_send": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.send",
+    "capability_id": "agent.local.send",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_reply": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.reply",
+    "capability_id": "agent.local.reply",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_request": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.request",
+    "capability_id": "agent.local.request",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_request_wait": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.request_wait",
+    "capability_id": "agent.local.request_wait",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agent_standby": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.standby",
+    "capability_id": "agent.local.standby",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "local_agents_list": {
+    "v3_tool": "mso_agent",
+    "v3_action": "local.list",
+    "capability_id": "agent.local.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "mso_native_ui_probe": {
+    "v3_tool": "mso_ui",
+    "v3_action": "native_probe",
+    "capability_id": "ui.native_probe",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "mso_surface_apps_list": {
+    "v3_tool": "mso_ui",
+    "v3_action": "surface_apps",
+    "capability_id": "ui.surface_apps",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "organization_chart": {
+    "v3_tool": "mso_organization",
+    "v3_action": "chart",
+    "capability_id": "organization.chart",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "organization_manage": {
+    "v3_tool": "mso_organization",
+    "v3_action": "manage",
+    "capability_id": "organization.manage",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_agent_run": {
+    "v3_tool": "mso_agent",
+    "v3_action": "project.run",
+    "capability_id": "agent.project.run",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_agent_status": {
+    "v3_tool": "mso_agent",
+    "v3_action": "project.status",
+    "capability_id": "agent.project.status",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_agent_vault_read": {
+    "v3_tool": "mso_vault",
+    "v3_action": "read",
+    "capability_id": "vault.read",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_agent_vault_sync": {
+    "v3_tool": "mso_vault",
+    "v3_action": "sync",
+    "capability_id": "vault.sync",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_asset_attach": {
+    "v3_tool": "mso_project",
+    "v3_action": "asset_attach",
+    "capability_id": "project.asset_attach",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_candidate_search": {
+    "v3_tool": "mso_project",
+    "v3_action": "search_candidates",
+    "capability_id": "project.search_candidates",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_capabilities": {
+    "v3_tool": "mso_project",
+    "v3_action": "capabilities",
+    "capability_id": "project.capabilities",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_changes_list": {
+    "v3_tool": "mso_project",
+    "v3_action": "changes",
+    "capability_id": "project.changes",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_database_call": {
+    "v3_tool": "mso_database",
+    "v3_action": "call",
+    "capability_id": "database.call",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_database_query": {
+    "v3_tool": "mso_database",
+    "v3_action": "query",
+    "capability_id": "database.query",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_database_status": {
+    "v3_tool": "mso_database",
+    "v3_action": "status",
+    "capability_id": "database.status",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_database_tools": {
+    "v3_tool": "mso_database",
+    "v3_action": "tools",
+    "capability_id": "database.tools",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_diff": {
+    "v3_tool": "mso_project",
+    "v3_action": "diff",
+    "capability_id": "project.diff",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_function_call": {
+    "v3_tool": "mso_project",
+    "v3_action": "function_call",
+    "capability_id": "project.function_call",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_get": {
+    "v3_tool": "mso_project",
+    "v3_action": "get",
+    "capability_id": "project.get",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_knowledge_get": {
+    "v3_tool": "mso_memory",
+    "v3_action": "knowledge.get",
+    "capability_id": "memory.knowledge.get",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_knowledge_set": {
+    "v3_tool": "mso_memory",
+    "v3_action": "knowledge.set",
+    "capability_id": "memory.knowledge.set",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_mcp_call": {
+    "v3_tool": "mso_mcp",
+    "v3_action": "call",
+    "capability_id": "mcp.call",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_mcp_manage": {
+    "v3_tool": "mso_mcp",
+    "v3_action": "inspect",
+    "capability_id": "mcp.inspect",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_mcp_tools": {
+    "v3_tool": "mso_mcp",
+    "v3_action": "tools",
+    "capability_id": "mcp.tools",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_memory_search": {
+    "v3_tool": "mso_memory",
+    "v3_action": "project.search",
+    "capability_id": "memory.project.search",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_memory_upsert": {
+    "v3_tool": "mso_memory",
+    "v3_action": "project.upsert",
+    "capability_id": "memory.project.upsert",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "project_script_run": {
+    "v3_tool": "mso_project",
+    "v3_action": "script_run",
+    "capability_id": "project.script_run",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "projects_list": {
+    "v3_tool": "mso_project",
+    "v3_action": "list",
+    "capability_id": "project.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "pty_session": {
+    "v3_tool": "mso_terminal",
+    "v3_action": "pty.open",
+    "capability_id": "terminal.pty.open",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "read_pipeline": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "pipeline.read",
+    "capability_id": "workflow.pipeline.read",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "render_mso_block": {
+    "v3_tool": "mso_ui",
+    "v3_action": "render_block",
+    "capability_id": "ui.render_block",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "render_mso_list": {
+    "v3_tool": "mso_ui",
+    "v3_action": "render_list",
+    "capability_id": "ui.render_list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "render_mso_page": {
+    "v3_tool": "mso_ui",
+    "v3_action": "render_page",
+    "capability_id": "ui.render_page",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "render_mso_surface": {
+    "v3_tool": "mso_ui",
+    "v3_action": "render_surface",
+    "capability_id": "ui.render_surface",
+    "scope": "read",
+    "disposition": "INTERNALIZE",
+    "legacy_callable": true
+  },
+  "screen_capture": {
+    "v3_tool": "mso_browser",
+    "v3_action": "capture",
+    "capability_id": "browser.capture",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "session_artifact_register": {
+    "v3_tool": "mso_session",
+    "v3_action": "artifacts.register",
+    "capability_id": "session.artifacts.register",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "session_artifacts": {
+    "v3_tool": "mso_session",
+    "v3_action": "artifacts.list",
+    "capability_id": "session.artifacts.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "session_artifacts_cleanup": {
+    "v3_tool": "mso_session",
+    "v3_action": "artifacts.cleanup",
+    "capability_id": "session.artifacts.cleanup",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "skills_list": {
+    "v3_tool": "mso_skill",
+    "v3_action": "list",
+    "capability_id": "skill.list",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "skills_read": {
+    "v3_tool": "mso_skill",
+    "v3_action": "read",
+    "capability_id": "skill.read",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "skills_search": {
+    "v3_tool": "mso_skill",
+    "v3_action": "search",
+    "capability_id": "skill.search",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "sys_processes": {
+    "v3_tool": "mso_system",
+    "v3_action": "processes",
+    "capability_id": "system.processes",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "sys_stats": {
+    "v3_tool": "mso_system",
+    "v3_action": "stats",
+    "capability_id": "system.stats",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "todo_write": {
+    "v3_tool": "mso_session",
+    "v3_action": "todo_write",
+    "capability_id": "session.todo_write",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "tool_forge_candidates": {
+    "v3_tool": "mso_forge",
+    "v3_action": "candidates",
+    "capability_id": "forge.candidates",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "tool_forge_evaluate": {
+    "v3_tool": "mso_forge",
+    "v3_action": "evaluate",
+    "capability_id": "forge.evaluate",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "tool_forge_promote": {
+    "v3_tool": "mso_forge",
+    "v3_action": "promote",
+    "capability_id": "forge.promote",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "tool_forge_propose": {
+    "v3_tool": "mso_forge",
+    "v3_action": "propose",
+    "capability_id": "forge.propose",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "vps_status": {
+    "v3_tool": "mso_system",
+    "v3_action": "vps_status",
+    "capability_id": "system.vps_status",
+    "scope": "read",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "workflow_cancel": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "cancel",
+    "capability_id": "workflow.cancel",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "workflow_finish": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "finish",
+    "capability_id": "workflow.finish",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "workflow_graph": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "graph",
+    "capability_id": "workflow.graph",
+    "scope": "exec",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "workflow_start": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "start",
+    "capability_id": "workflow.start",
+    "scope": "write",
+    "disposition": "MERGE",
+    "legacy_callable": true
+  },
+  "workflow_status": {
+    "v3_tool": "mso_workflow",
+    "v3_action": "status",
+    "capability_id": "workflow.status",
+    "scope": "read",
+    "disposition": "INTERNALIZE",
+    "legacy_callable": true
+  }
+}
