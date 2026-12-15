@@ -4,6 +4,22 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-15
+
+**Added**
+
+- `mcp` consolidate 129 tools into 20 V3 public tools and improve HTTP protocol diagnostics
+- `capabilities` add V3 action-aware capability registry and system snapshot
+
+**Fixed**
+
+- `mcp` avoid Semgrep partial parse syntax in tools-v3-infra test
+- `config` document MCP V3 env vars and re-review expired CVE-2026-112366 Trivy waiver
+
+**Docs**
+
+- `mcp` add MCP V3 audit, architecture, mapping, security, benchmark, and rollback docs
+
 ## 2026-12-13
 
 **Added**
@@ -1237,9 +1253,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - reconcile reviewed 9Router app-host proposal
-
-## 2026-10-05
-
-**CI**
-
-- preserve strict audit and require native audit and shell journeys

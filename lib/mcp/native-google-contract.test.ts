@@ -28,6 +28,7 @@ async function call(name: string, args: Record<string, unknown>, profile: "full"
   return { error: response.error, result: response.result as Wire | undefined };
 }
 it.each(["full", "chatgpt"] as const)("publishes every native Google operation and setup method in the actual %s descriptor", async profile => {
+  vi.stubEnv("MSO_MCP_CATALOG_MODE", "legacy");
   const { dispatch } = await import("./dispatch"), { GOOGLE_READ_OPERATIONS } = await import("@/lib/infra/google-api-catalog");
   const listed = await dispatch({ id: 1, method: "tools/list" }, "exec", "test", { principal: "mcp-client:native-google-contract", sessionId: "native-google-contract", toolProfile: profile });
   const tools = (listed.result as { tools: { name: string; inputSchema: { properties: Record<string, { enum?: string[] }> } }[] }).tools;

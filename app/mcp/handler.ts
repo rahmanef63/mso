@@ -10,9 +10,10 @@ import { clampScope, mcpEnabled } from "@/lib/mcp/scope";
 import { publicOrigin, clientIp, mcpCorsHeaders, mcpRequestOriginAllowed } from "@/lib/mcp/origin";
 import { rateLimited, rateLimitedUntrusted } from "@/lib/host/limits-api";
 import { TOOLS } from "@/lib/mcp/tools";
+import { mcpCatalogMode } from "@/lib/mcp/v3/mode";
 import { toolsetInfo } from "@/lib/mcp/toolset";
 import { detectMcpToolProfile } from "@/lib/mcp/client-profile";
-import { validateMcpRequest, modernMcpResult } from "@/lib/mcp/modern-http";
+import { validateMcpRequest, modernMcpResult, isCacheableMcpMethod } from "@/lib/mcp/modern-http";
 import { MCP_SERVER_VERSION } from "@/lib/mcp/toolset";
 import { visibleToolsForProfile } from "@/lib/mcp/tool-contract";
 import { mcpSessionHeaders, resolveMcpSession } from "@/lib/mcp/session-context";
@@ -52,35 +53,40 @@ async function parseBoundedJson(req: Request): Promise<unknown> {
 export async function handlePostMcp(req: Request): Promise<Response> {
   const origin = publicOrigin(req);
   const challenge = `Bearer realm="mso", resource_metadata="${origin}/.well-known/oauth-protected-resource"`;
-  const unauthorized = (msg: string) => Response.json(rpcError(null, UNAUTHORIZED, msg), { status: 401, headers: responseHeaders(req, { "WWW-Authenticate": challenge }) });
+  const unauthorized = (msg: string) => Response.json(rpcError(null, UNAUTHORIZED, msg), { status: 401, headers: responseHeaders(req, { "WWW-Authenticate": challenge, "Cache-Control": "no-store" }) });
   if (!mcpEnabled()) return new Response("Not Found", { status: 404 });
   if (!mcpRequestOriginAllowed(req)) return Response.json({ error: "forbidden_origin" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   const token = bearer && bearer.length <= 512 ? await validateToken(bearer) : null;
   if (!token) {
     if (rateLimitedUntrusted(`mcp:ip:${clientIp(req)}`, PREAUTH_PER_MIN, 60_000)) {
-      return Response.json(rpcError(null, RATE_LIMITED, "rate limited"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60" }) });
+      return Response.json(rpcError(null, RATE_LIMITED, "rate limited"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60", "Cache-Control": "no-store" }) });
     }
     return unauthorized(bearer ? "invalid, revoked or expired MCP token" : "missing bearer token");
   }
   const effectiveScope = clampScope(token.scope);
   if (rateLimited(`mcp:tok:${token.hash}`, CALLS_PER_MIN, 60_000)) {
-    return Response.json(rpcError(null, RATE_LIMITED, "rate limited; retry in 60s"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60" }) });
+    return Response.json(rpcError(null, RATE_LIMITED, "rate limited; retry in 60s"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60", "Cache-Control": "no-store" }) });
   }
   if (rateLimited(`mcp:day:${token.hash}`, CALLS_PER_DAY, 86_400_000)) {
-    return Response.json(rpcError(null, RATE_LIMITED, "daily call limit reached for this token"), { status: 429, headers: responseHeaders(req, { "Retry-After": "3600" }) });
+    return Response.json(rpcError(null, RATE_LIMITED, "daily call limit reached for this token"), { status: 429, headers: responseHeaders(req, { "Retry-After": "3600", "Cache-Control": "no-store" }) });
   }
 
   let body: unknown;
   try { body = await parseBoundedJson(req); }
   catch (error) {
     if (error instanceof BodyTooLarge) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "request body too large" } }, { status: 413, headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
-    return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, { status: 400, headers: responseHeaders(req) });
+    return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, { status: 400, headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
   }
 
   const rpc = body as RpcRequest;
   const wire = validateMcpRequest(req, body);
   if (wire.error) return Response.json(wire.error, { status: 400, headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
+  const responseCacheHeaders = (result: unknown, status: number): Record<string, string> => {
+    const payload = result as { error?: unknown; result?: { error?: unknown } } | null;
+    const ok = wire.modern && status === 200 && isCacheableMcpMethod(rpc.method) && !payload?.error && !payload?.result?.error;
+    return ok ? { "Cache-Control": "private, max-age=60", Vary: "Authorization, Origin" } : { "Cache-Control": "no-store" };
+  };
   const principal = token.clientId ? `mcp-client:${token.clientId}` : `mcp-token:${token.hash}`;
   const expectedResource = `${origin}/mcp`;
   if (token.resource && token.resource !== expectedResource) return unauthorized("token was minted for a different MCP resource");
@@ -92,17 +98,18 @@ export async function handlePostMcp(req: Request): Promise<Response> {
       tenantContext, toolProfile: token.profile ?? "full",
       allowedTools: token.allowedTools, toolArgumentConstraints: token.toolArgumentConstraints,
     });
-    if (isNotification(body)) return new Response(null, { status: 202, headers: responseHeaders(req) });
+    if (isNotification(body)) return new Response(null, { status: 202, headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
+    const code = (result.error as { code?: number } | undefined)?.code;
+    const status = wire.modern && code === -32601 ? 404 : 200;
     return Response.json(wire.modern ? modernMcpResult(result, MCP_SERVER_VERSION, rpc.method) : result,
-      { status: wire.modern && (result.error as { code?: number } | undefined)?.code === -32601 ? 404 : 200,
-        headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
+      { status, headers: responseHeaders(req, responseCacheHeaders(result, status)) });
   }
   const client = token.clientId ? await getClient(token.clientId).catch(() => null) : null;
   const toolProfile = token.profile ?? client?.profile ?? detectMcpToolProfile({ clientId: token.clientId, name: client?.name, redirectUris: client?.redirectUris });
   const resolved = await resolveMcpSession(req, rpc, principal, token.label);
   if ("response" in resolved) return resolved.response;
-  const headers = responseHeaders(req, mcpSessionHeaders(wire.modern ? undefined : resolved.responseSessionId));
-  if (isNotification(body)) return new Response(null, { status: 202, headers });
+  const sessionHeaders = mcpSessionHeaders(wire.modern ? undefined : resolved.responseSessionId);
+  if (isNotification(body)) return new Response(null, { status: 202, headers: responseHeaders(req, sessionHeaders) });
 
   void touchToken(token.hash).catch(() => {});
   const actor = `mcp:${token.hash.slice(0, 16)}`;
@@ -127,14 +134,22 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   // persisted control-plane state and schedules eligible work; it never keeps
   // the current MCP request open for model execution.
   await ensureLocalAgentStandbyRuntime(msoCapabilityRuntime).catch(() => undefined);
-  const isWait=rpc.method==="tools/call" && ["local_agent_inbox","local_agent_request_wait"].includes(rpc.params?.name ?? "");
+  const calledName = rpc.params?.name ?? "";
+  const calledAction = typeof rpc.params?.arguments?.action === "string" ? rpc.params.arguments.action : "";
+  const isWait = rpc.method === "tools/call" && (
+    ["local_agent_inbox", "local_agent_request_wait"].includes(calledName)
+    || (calledName === "mso_agent" && ["local.inbox", "local.request_wait"].includes(calledAction))
+  );
   const wait=isWait ? registerMcpTokenWait(token.hash,req.signal) : undefined;
   try {
     if (isWait && !await liveAuthorization().then(()=>true,()=>false)) return unauthorized("invalid, revoked or expired MCP token");
     const result = await dispatch(rpc, effectiveScope, actor, {...agentContext,signal:wait?.signal ?? req.signal});
     if (isWait && !await liveAuthorization().then(()=>true,()=>false)) return unauthorized("invalid, revoked or expired MCP token");
     const code = (result.error as { code?: number } | undefined)?.code;
-    return Response.json(wire.modern ? modernMcpResult(result, MCP_SERVER_VERSION, rpc.method) : result, { status: code === RATE_LIMITED ? 429 : wire.modern && code === -32601 ? 404 : 200, headers });
+    const status = code === RATE_LIMITED ? 429 : wire.modern && code === -32601 ? 404 : 200;
+    return Response.json(wire.modern ? modernMcpResult(result, MCP_SERVER_VERSION, rpc.method) : result, {
+      status, headers: responseHeaders(req, { ...sessionHeaders, ...responseCacheHeaders(result, status) }),
+    });
   } finally {wait?.release();}
 }
 
@@ -154,12 +169,17 @@ export async function handleGetMcp(req: Request): Promise<Response> {
       storageRootConfigured: tenantRuntimeConfigurationPresent(), productionTenantIsolationReady: false },
       { headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
   } catch { return Response.json({ error: "invalid tenancy mode" }, { status: 503, headers: responseHeaders(req) }); }
-  const full = toolsetInfo(TOOLS, undefined, "full");
-  const chatgptTools = visibleToolsForProfile(TOOLS, "exec", "chatgpt");
+  const catalogMode = mcpCatalogMode();
+  const active = catalogMode === "legacy" || TOOLS.length === 0
+    ? TOOLS
+    : (await import("@/lib/mcp/v3/catalog")).V3_TOOLS;
+  const full = toolsetInfo(active, undefined, "full");
+  const chatgptTools = visibleToolsForProfile(active, "exec", "chatgpt");
   return Response.json({
-    name: "mso MCP", transport: "streamable-http", auth: "OAuth 2.1 + PKCE + resource binding",
+    name: "mso MCP", transport: "streamable-http", catalogMode, auth: "OAuth 2.1 + PKCE + resource binding",
     sessions: "ChatGPT conversations bind through hashed _meta[openai/session]; Mcp-Session-Id is legacy transport compatibility only",
     authorization_servers: [publicOrigin(req)], toolset: full, chatgptToolset: toolsetInfo(chatgptTools, "exec", "chatgpt"),
+    legacyToolsetCount: TOOLS.length,
   }, { headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
 }
 

@@ -50,6 +50,7 @@ const NOT_A_KNOB: Record<string, string> = {
   SHELL: "the OS's",
   PATH: "standard executable search path inherited by the lifecycle test harness",
   HOME: "the OS's",
+  WSL_DISTRO_NAME: "injected by Windows Subsystem for Linux; read-only runtime host detection",
   // Standard OS temp-root variables. vitest.setup.ts repoints them at a harmless
   // directory on shared hosts; they are never MSO configuration.
   TMPDIR: "standard OS temp root; vitest.setup.ts repoints it per test worker, never MSO config",

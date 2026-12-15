@@ -9,6 +9,7 @@ import { activeWorkflowForActor, recordWorkflowStep, replayHandlesFromResult } f
 import { allows, type Scope } from "./scope";
 import type { CapabilityRuntime } from "./runtime";
 import type { CapabilityTool } from "./tool";
+import { actionProtocolErrorMessage, invalidActionArgs, resolveCapabilityAction, validateActionArgs } from "./action-resolve";
 import { activityTarget, newActivityId, recordCapabilityActivity } from "./activity";
 import { recipeActor, workflowActor, type CapabilityAgentContext } from "./actors";
 import { capabilityRateLimited } from "./rate-limit";
@@ -77,11 +78,13 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
   if (context?.allowedTools && !context.allowedTools.includes(name)) return { kind: "error", message: "tool is not allowed for this token" };
   const constraints = context?.toolArgumentConstraints?.[name];
   if (constraints && Object.entries(constraints).some(([key, allowed]) => typeof args[key] !== "string" || !allowed.includes(args[key] as string))) return { kind: "error", message: "tool input is not allowed for this token" };
+  const resolved = resolveCapabilityAction(tool, args);
+  if (!resolved.ok) return invalidActionArgs({ tool, args, scope, actor, message: resolved.message });
   try {
     const tenantPlan = await tenantCapabilityPlan(context?.tenantContext, name);
     if (tenantPlan) {
-      if (!allows(scope, tool.scope)) return { kind: "error", message: "error: insufficient tenant tool scope" };
-      if (capabilityRateLimited(tool, args, tenantPlan.principal)) return { kind: "error", message: "error: tenant tool is rate limited" };
+      if (!allows(scope, resolved.scope)) return { kind: "error", message: "error: insufficient tenant tool scope" };
+      if (resolved.actionName === undefined ? capabilityRateLimited(tool, args, tenantPlan.principal) : capabilityRateLimited(tool, args, tenantPlan.principal, resolved.limit, resolved.actionName)) return { kind: "error", message: "error: tenant tool is rate limited" };
       return { kind: "success", result: await tenantPlan.run(args) };
     }
   } catch (error) {
@@ -101,17 +104,19 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
   const lifecycle = name === "workflow_finish" || name === "workflow_cancel";
   const activeWorkflow = requestedWorkflowId ? await activeWorkflowForActor(flowActor, requestedWorkflowId) : null;
   const initialFlow = flowFields(activeWorkflow), target = activityTarget(args);
+  const effectiveScope = resolved.scope, actionLabel = resolved.actionName ? `${name}.${resolved.actionName}` : name;
 
-  if (!allows(scope, tool.scope)) {
-    void audit({ action: "mcp.denied", actor, target: name, ok: false, detail: `scope ${scope} < ${tool.scope}` });
+  if (!allows(scope, effectiveScope)) {
+    void audit({ action: "mcp.denied", actor, target: actionLabel, ok: false, detail: `scope ${scope} < ${effectiveScope}` });
     const activityId = newActivityId();
     if (!workflowProbe) {
-      void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "denied", scope, ...initialFlow, target, detail: `scope ${scope} < ${tool.scope}` });
+      void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "denied", scope, ...initialFlow, target, detail: `scope ${scope} < ${effectiveScope}` });
       await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "denied", target, args, ts: new Date().toISOString() });
       await recordAgentEvent(context, name, "denied", args, activeWorkflow?.id, target);
     }
-    return { kind: "error", message: `error: this token holds scope "${scope}"; ${name} needs "${tool.scope}".` };
+    return { kind: "error", message: `error: this token holds scope "${scope}"; ${actionLabel} needs "${effectiveScope}".` };
   }
+  if (resolved.spec) { const validation = validateActionArgs(resolved.spec, args); if (!validation.ok) return invalidActionArgs({ tool, args, scope, actor, message: validation.message }); }
 
   for (const key of tool.inputSchema.required ?? []) {
     if (args[key] != null) continue;
@@ -131,7 +136,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     return { kind: "error", message: `error: ${message}. Use this conversation's exact workflow_id.` };
   }
 
-  if (capabilityRateLimited(tool, args, actor)) {
+  if (resolved.actionName === undefined ? capabilityRateLimited(tool, args, actor) : capabilityRateLimited(tool, args, actor, resolved.limit, resolved.actionName)) {
     void audit({ action: "mcp.denied", actor, target: name, ok: false, detail: "rate limited" });
     const activityId = newActivityId();
     if (!workflowProbe) {
@@ -142,7 +147,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     return { kind: "error", message: `error: ${name} is rate limited.` };
   }
 
-  const trail = tool.audit, auditTarget = trail?.targetArg != null ? String(args[trail.targetArg] ?? "") : undefined;
+  const trail = resolved.audit, auditTarget = trail?.targetArg != null ? String(args[trail.targetArg] ?? "") : undefined;
   const activityId = newActivityId();
   if (!workflowProbe) void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "started", scope, ...initialFlow, target });
   try {
@@ -159,7 +164,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
 
     const needsIsolation = !lifecycle && activeWorkflow?.orchestration?.isolation === "isolated-worktree";
     const isolatedRoot = needsIsolation ? activeWorkflow?.orchestration?.workspacePath : undefined;
-    if (needsIsolation && tool.scope !== "read" && !isolatedRoot) throw new Error("isolated workflow has no verified workspace");
+    if (needsIsolation && effectiveScope !== "read" && !isolatedRoot) throw new Error("isolated workflow has no verified workspace");
     const result = await withIsolatedFilesystem(isolatedRoot, () => tool.run(args, {
       signal:context?.signal,
       liveAuthorization:context?.liveAuthorization,
@@ -176,7 +181,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
       capabilities: context?.capabilities,
       authorizationGrant: context?.authorizationGrant,
       toolProfile: context?.toolProfile,
-    }), { readOnly: tool.scope === "read" });
+    }), { readOnly: effectiveScope === "read" });
     const reportedFailure = capabilityReportedFailure(result) || trail?.outcome?.(result)?.ok === false;
     const completedState = reportedFailure ? "failed" : "completed";
     if (trail) {
@@ -206,6 +211,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     }
     if (presence)
       await touchLocalAgentPresence(presence.principal, presence.sessionId, "idle", presence.instanceId).catch(() => undefined);
-    return { kind: "error", message: "error: " + message.slice(0, 500) };
+    const protocolMessage = actionProtocolErrorMessage(error);
+    return protocolMessage ? { kind: "protocol_error", code: -32602, message: protocolMessage } : { kind: "error", message: "error: " + message.slice(0, 500) };
   }
 }

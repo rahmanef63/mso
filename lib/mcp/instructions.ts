@@ -58,6 +58,22 @@ export function workflowStartPolicy(classification: { risk: string; isolation: s
   };
 }
 
+export function mcpV3Instructions(scope: Scope, allowedTools?: readonly string[]): string {
+  if (allowedTools) return `Restricted MSO token. Allowed tools: ${allowedTools.join(", ")}.`;
+  const readNote = scope === "read"
+    ? "Read-only token: write and exec actions are disabled."
+    : "Check action scope; use mso_workflow for multi-step isolated changes.";
+  return [
+    "MSO MCP V3 compact catalog.",
+    "Call tools directly with an explicit action: mso_system(action='snapshot') for CPU/RAM/swap/disk/GPU/processes,",
+    "mso_terminal for files/commands/jobs/PTY, mso_project/mso_database/mso_mcp for project work,",
+    "mso_session/mso_agent/mso_a2a for sessions and agents, mso_infra/mso_integration for cloud and services,",
+    "and mso_help(query=...) to inspect any action or arguments on demand.",
+    readNote,
+    "Never put secrets in chat or tool arguments.",
+  ].join(" ");
+}
+
 export function mcpInstructions(scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]): string {
   const bootstrap = formatAgentBootstrapSteps(scope);
   const startup = allowedTools

@@ -33,7 +33,14 @@ function maxTimeoutMs(): number {
   return intEnv("OS_SUBAGENT_MAX_TIMEOUT_MS", MAX_TIMEOUT_MS, 1_000, 7_200_000);
 }
 const DENY_PREFIXES = ["agent_session_", "agent_memory_", "local_agent_", "a2a_"];
-const DENY_EXACT = new Set(["agent_subagent_run", "project_agent_run"]);
+const DENY_EXACT = new Set([
+  "agent_subagent_run",
+  "project_agent_run",
+  "mso_agent",
+  "mso_session",
+  "mso_a2a",
+  "mso_memory",
+]);
 
 /** Production wiring for the optional exact-model check; tests inject their own. */
 const defaultModelBindingDeps: ModelBindingDeps = {

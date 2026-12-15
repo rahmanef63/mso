@@ -4,6 +4,7 @@ import { inlineScripts } from "../../scripts/test-support/inline-scripts";
 vi.stubEnv("OS_PUBLIC_ORIGIN", "https://mso.example.test");
 vi.stubEnv("OS_MCP_UI_ORIGIN", "");
 vi.stubEnv("MSO_SURFACE_APPS_JSON", "");
+vi.stubEnv("MSO_MCP_CATALOG_MODE", "legacy");
 afterAll(() => vi.unstubAllEnvs());
 
 const { dispatch } = await import("./dispatch");

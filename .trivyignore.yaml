@@ -24,8 +24,12 @@ vulnerabilities:
     paths:
       - scripts/install/node-gyp/package-lock.json
     statement: >-
-      picomatch ReDoS (HIGH). 4.0.7 is the latest npm release, so no patched
-      version exists to upgrade to. The copy sits only in the isolated node-gyp
-      bootstrap lockfile, which is install-time tooling that never ships to the
-      server and never globs untrusted runtime input.
-    expired_at: 2026-12-14T00:00:00Z
+      Re-reviewed 2026-12-15: picomatch ReDoS (HIGH). 4.0.7 remains the latest
+      npm release (last published 2026-08-24) and upstream maintainer closed
+      micromatch/picomatch#235 unmerged as non-vulnerability; GHSA-fc5q-39xc-vjpf
+      was withdrawn 2026-11-18 so OSV/npm audit report 0 findings, while Trivy
+      still matches published CVE-2026-112366. Both node-gyp 12.4.0 and 13.2.0
+      pull tinyglobby@0.2.17 -> picomatch@^4.0.4, so no upgrade clears it.
+      Isolated install-time-only lockfile; never ships to the server or globs
+      untrusted runtime input.
+    expired_at: 2027-01-15T00:00:00Z

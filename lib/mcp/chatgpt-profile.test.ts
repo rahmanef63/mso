@@ -1,14 +1,37 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 const { dispatch } = await import("./dispatch");
 const { CHATGPT_APP_ONLY_TOOL_NAMES, toolAllowedForProfile } = await import("./tool-contract");
 const { TOOLS } = await import("./tools");
+const { V3_TOOLS } = await import("./v3/catalog");
 const { MSO_NATIVE_UI_PROBE_URI } = await import("./ui-native-probe");
 
 const context = { principal: "mcp-client:chatgpt-test", sessionId: "session-profile", toolProfile: "chatgpt" as const };
 
-describe("ChatGPT full generic MCP profile", () => {
+describe("ChatGPT default V3 compact MCP profile", () => {
+  it("advertises the 20 consolidated V3 tools under 30 KiB with full readable descriptions and OpenAI metadata", async () => {
+    vi.stubEnv("MSO_MCP_CATALOG_MODE", "v3");
+    try {
+      const response = await dispatch({ id: 1, method: "tools/list" }, "exec", "test", context);
+      const tools = (response.result as { tools: Array<Record<string, unknown>> }).tools;
+      expect(tools.map((t) => t.name).sort()).toEqual(V3_TOOLS.map((t) => t.name).sort());
+      expect(tools).toHaveLength(20);
+      for (const tool of tools) {
+        expect(String(tool.description).length, String(tool.name)).toBeGreaterThan(40);
+        expect(tool.outputSchema, `${String(tool.name)}.outputSchema`).toBeDefined();
+        expect(Buffer.byteLength(JSON.stringify(tool)), String(tool.name)).toBeLessThan(8 * 1024);
+      }
+      expect(Buffer.byteLength(JSON.stringify({ tools }))).toBeLessThan(30 * 1024);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("ChatGPT legacy compatibility MCP profile", () => {
+  afterAll(() => vi.unstubAllEnvs());
   it("advertises every MSO-owned generic model tool with complete OpenAI metadata and bounded scanner size", async () => {
+    vi.stubEnv("MSO_MCP_CATALOG_MODE", "legacy");
     const response = await dispatch({ id: 1, method: "tools/list" }, "exec", "test", context);
     const tools = (response.result as { tools: Array<Record<string, unknown>> }).tools;
     const expected = TOOLS.filter((tool) => !CHATGPT_APP_ONLY_TOOL_NAMES.has(tool.name as never)).map((tool) => tool.name).sort();

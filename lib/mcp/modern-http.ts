@@ -3,6 +3,10 @@ import type { RpcRequest } from "./dispatch-types";
 const VERSION = "io.modelcontextprotocol/protocolVersion";
 const CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
 const object = (v: unknown): v is Record<string, unknown> => Boolean(v && typeof v === "object" && !Array.isArray(v));
+const trimmedHeader = (req: Request, name: string): string | undefined => {
+  const value = req.headers.get(name)?.trim();
+  return value ? value : undefined;
+};
 export function decodeMcpHeader(value: string | null): string | null {
   if (value === null || !value.startsWith("=?base64?") || !value.endsWith("?=")) return value;
   const data = value.slice(9, -2);
@@ -15,16 +19,24 @@ export function validateMcpRequest(req: Request, body: unknown): { modern: boole
   if (!object(body) || (rpc.jsonrpc !== undefined && rpc.jsonrpc !== "2.0") || typeof rpc.method !== "string" || !rpc.method ||
     rpc.params !== undefined && !object(rpc.params) || rpc.id !== undefined && rpc.id !== null && !["number", "string"].includes(typeof rpc.id)) return fail(-32600, "invalid JSON-RPC request");
   if (rpc.method === "tools/call" && rpc.params?.arguments !== undefined && !object(rpc.params.arguments)) return fail(-32602, "tool arguments must be an object");
-  const header = req.headers.get("MCP-Protocol-Version"), meta = rpc.params?._meta;
+  const header = trimmedHeader(req, "MCP-Protocol-Version");
+  const rawMethod = trimmedHeader(req, "Mcp-Method");
+  const methodHeader = rawMethod === undefined ? undefined : decodeMcpHeader(rawMethod);
+  const rawName = trimmedHeader(req, "Mcp-Name");
+  const decodedName = rawName === undefined ? undefined : decodeMcpHeader(rawName);
+  const meta = rpc.params?._meta;
   const version = object(meta) ? meta[VERSION] : undefined;
-  const modern = header === MCP_PROTOCOL_LATEST || version === MCP_PROTOCOL_LATEST;
+  // A legacy initialize may probe with a modern header; only modern _meta opts into the modern era.
+  const modern = version === MCP_PROTOCOL_LATEST || (rpc.method !== "initialize" && header === MCP_PROTOCOL_LATEST);
   if (header && !(MCP_PROTOCOLS as readonly string[]).includes(header) && rpc.method !== "initialize") return fail(-32022, "unsupported MCP protocol version", { supported: [...MCP_PROTOCOLS], requested: header });
   if (version !== undefined && !(MCP_PROTOCOLS as readonly unknown[]).includes(version)) return fail(-32022, "unsupported MCP protocol version", { supported: [...MCP_PROTOCOLS], requested: version });
   if (!modern) return { modern: false };
   if (rpc.jsonrpc !== "2.0" || typeof version !== "string" || !object(meta?.[CAPABILITIES])) return fail(-32602, "modern requests require protocolVersion and clientCapabilities in params._meta");
-  if (version !== header || req.headers.get("Mcp-Method") !== rpc.method) return fail(-32020, "MCP protocol/method header does not match the request body");
+  if (version !== header) return fail(-32020, "MCP protocol version header does not match the request body", { mismatch: "protocol_version", header: header ?? null, body: version });
+  if (methodHeader !== rpc.method) return fail(-32020, "Mcp-Method header does not match the request body", { mismatch: "method", header: methodHeader ?? null, body: rpc.method });
   const name = rpc.method === "resources/read" ? rpc.params?.uri : ["tools/call", "prompts/get"].includes(rpc.method) ? rpc.params?.name : undefined;
-  if (["tools/call", "resources/read", "prompts/get"].includes(rpc.method) && (typeof name !== "string" || decodeMcpHeader(req.headers.get("Mcp-Name")) !== name)) return fail(-32020, "Mcp-Name header does not match the request body");
+  if (["tools/call", "resources/read", "prompts/get"].includes(rpc.method) && (typeof name !== "string" || decodedName !== name))
+    return fail(-32020, "Mcp-Name header does not match the request body", { mismatch: "name", header: decodedName ?? null, body: typeof name === "string" ? name : null });
   return { modern: true };
 }
 const CACHEABLE_METHODS = new Set([
@@ -35,11 +47,14 @@ const CACHEABLE_METHODS = new Set([
   "resources/read",
   "resources/templates/list",
 ]);
+export function isCacheableMcpMethod(method?: string): boolean {
+  return Boolean(method && CACHEABLE_METHODS.has(method));
+}
 
 export function modernMcpResult(value: Record<string, unknown>, serverVersion: string, method?: string) {
   if (!object(value.result)) return value;
   const result = value.result;
-  const cacheable = Boolean(method && CACHEABLE_METHODS.has(method));
+  const cacheable = isCacheableMcpMethod(method);
   return {
     ...value,
     result: {

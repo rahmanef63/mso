@@ -1,0 +1,2205 @@
+{
+  "summary": {
+    "legacy_count": 129,
+    "v3_tool_count": 20,
+    "v3_action_count": 138,
+    "unmapped_count": 0
+  },
+  "tools": [
+    {
+      "name": "a2a_agent_discover",
+      "description": "Discover and validate an A2A v1 Agent Card. Public HTTPS discovery is read-scoped; exact loopback HTTP additionally requires exec authority and the host opt-in. Private/LAN targets and DNS rebinding are blocked.",
+      "domain": "a2a",
+      "scope": "read",
+      "required_args": [
+        "url"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "discover",
+      "v3_capability_id": "a2a.discover",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_agent_register",
+      "description": "Register or refresh one public A2A v1 agent in MSO's private host registry. This stores the Agent Card and alias only; credentials are deliberately unsupported in this phase.",
+      "domain": "a2a",
+      "scope": "write",
+      "required_args": [
+        "url"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "register",
+      "v3_capability_id": "a2a.register",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_agent_remove",
+      "description": "Remove one registered A2A agent alias/id from MSO. This does not contact or modify the remote agent.",
+      "domain": "a2a",
+      "scope": "write",
+      "required_args": [
+        "target"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "remove",
+      "v3_capability_id": "a2a.remove",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_agents_list",
+      "description": "List A2A v1 agents registered on this MSO host. The registry stores only public Agent Card metadata, never agent credentials or private conversation context.",
+      "domain": "a2a",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "list",
+      "v3_capability_id": "a2a.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_handoff",
+      "description": "Delegate an explicit objective plus optional caller-supplied context to another A2A v1 agent. Hidden MSO history, memory and tool state are NEVER copied; the handoff includes only these arguments and anonymous source hashes.",
+      "domain": "a2a",
+      "scope": "exec",
+      "required_args": [
+        "target",
+        "objective"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "handoff",
+      "v3_capability_id": "a2a.handoff",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_message_send",
+      "description": "Send one text message to a public A2A v1 agent via its advertised JSONRPC or HTTP+JSON interface. Does not expose this MSO session history; only the explicit message and optional A2A context/task ids are transmitted.",
+      "domain": "a2a",
+      "scope": "exec",
+      "required_args": [
+        "target",
+        "message"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "send",
+      "v3_capability_id": "a2a.send",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_task_cancel",
+      "description": "Request cancellation of one in-progress A2A v1 task. The remote agent remains authoritative about whether cancellation is allowed.",
+      "domain": "a2a",
+      "scope": "exec",
+      "required_args": [
+        "target",
+        "task_id"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "task_cancel",
+      "v3_capability_id": "a2a.task_cancel",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "a2a_task_get",
+      "description": "Read the latest state of an A2A v1 task. Public peers are read-scoped; registered peers using stored credentials require exec authority.",
+      "domain": "a2a",
+      "scope": "read",
+      "required_args": [
+        "target",
+        "task_id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_a2a",
+      "v3_action": "task_get",
+      "v3_capability_id": "a2a.task_get",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_memory_forget",
+      "description": "Remove one keyed entry from this MCP client's USER.md or MEMORY.md.",
+      "domain": "memory",
+      "scope": "write",
+      "required_args": [
+        "document",
+        "key"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "agent.forget",
+      "v3_capability_id": "memory.agent.forget",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_memory_read",
+      "description": "Read this MCP client's resolved persistent USER.md and MEMORY.md compatibility view. New sessions capture a frozen snapshot.",
+      "domain": "memory",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "agent.read",
+      "v3_capability_id": "memory.agent.read",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_memory_remember",
+      "description": "Persist one typed memory claim. replace (default) supersedes the currently resolved value for the key; claim keeps parallel evidence so conflicts remain inspectable. Never store secrets.",
+      "domain": "memory",
+      "scope": "write",
+      "required_args": [
+        "document",
+        "key",
+        "value"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "agent.remember",
+      "v3_capability_id": "memory.agent.remember",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_memory_search",
+      "description": "Search typed persistent memory claims with provenance, confidence, temporal validity and conflict evidence. Defaults to currently resolved records; include_history=true also returns superseded/retracted claims.",
+      "domain": "memory",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "agent.search",
+      "v3_capability_id": "memory.agent.search",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_action_resolve",
+      "description": "Resolve one stable human session action reference such as S3.A4 (or E217) to its exact sanitized semantic step/action receipt. The lookup is owner-scoped and never exposes the internal session id.",
+      "domain": "session",
+      "scope": "read",
+      "required_args": [
+        "session_ref",
+        "action_ref"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "action_resolve",
+      "v3_capability_id": "session.action_resolve",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_current",
+      "description": "Return this conversation's durable session, context budget and dynamic temp/screenshot/manifest locations. Use session_artifacts to list/read saved files.",
+      "domain": "session",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "current",
+      "v3_capability_id": "session.current",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_flow",
+      "description": "Read one session as a compact semantic flow for humans and agents. Returns intent-level steps with human-readable Sx.Ay action references, sanitized execution receipts, commands/code hints, and artifacts without exposing the internal session id. Pass action_ref to jump directly to one action.",
+      "domain": "session",
+      "scope": "read",
+      "required_args": [
+        "session_ref"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "flow",
+      "v3_capability_id": "session.flow",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_note",
+      "description": "Attach one concise durable note to the current MSO session for later resume. Never store secrets.",
+      "domain": "session",
+      "scope": "write",
+      "required_args": [
+        "note"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "note",
+      "v3_capability_id": "session.note",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_open",
+      "description": "Bootstrap an MSO application session for any AI provider. Reuse a unique conversation_key per conversation; this is metadata, never a secret. Send returned session.id as params._meta[mso/sessionId] or Mso-Session-Id on later calls. Optional exact project binds its working directory. The session is isolated to the authenticated principal.",
+      "domain": "session",
+      "scope": "write",
+      "required_args": [],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "open",
+      "v3_capability_id": "session.open",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_rename",
+      "description": "Manually rename the current MSO session. Manual names are locked and will not be replaced by automatic workflow-based naming.",
+      "domain": "session",
+      "scope": "write",
+      "required_args": [
+        "title"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "rename",
+      "v3_capability_id": "session.rename",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_session_resume",
+      "description": "Recover prior work without requiring a session id. Pass session_ref for an exact session, or omit it and optionally pass project to auto-select the newest relevant prior session/unfinished workflow. Returns safe recent context plus a fresh-workflow continuation recipe; never ChatGPT hidden transcript.",
+      "domain": "session",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "resume",
+      "v3_capability_id": "session.resume",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_sessions_list",
+      "description": "List durable MSO sessions owned by this MCP client, newest first. Each ChatGPT conversation is a separate session.",
+      "domain": "session",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "list",
+      "v3_capability_id": "session.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_subagent_cancel",
+      "description": "Cancel one still-running background subagent job owned by this client. Aborts the worker via AbortSignal. Repeated cancellation is idempotent.",
+      "domain": "agent",
+      "scope": "exec",
+      "required_args": [
+        "job_id"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "subagent.cancel",
+      "v3_capability_id": "agent.subagent.cancel",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_subagent_run",
+      "description": "Spawn one foreground focused subagent inside the current durable MSO Agent session. The worker gets an isolated context window and only the explicit objective/context supplied here; intermediate tool calls stay out of the parent conversation and only the final result returns. It does not create a Local Agent peer, does not run after this call returns, cannot recursively spawn subagents, and cannot use session/memory/local-agent/A2A tools. Use subagents for independent research/review/workstreams where isolation helps; do simple sequential work directly.",
+      "domain": "agent",
+      "scope": "exec",
+      "required_args": [
+        "objective"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "subagent.run",
+      "v3_capability_id": "agent.subagent.run",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_subagent_start",
+      "description": "Start one background focused subagent inside the current durable MSO Agent session and return immediately with a job ID. The worker gets an isolated context window with the same scope, turn, and tool restrictions as foreground subagents. It cannot recursively spawn subagents and cannot use session/memory/local-agent/A2A tools. Bounded to 4 concurrent jobs per principal and retained in-memory for 30 minutes after completion; process restart discards jobs. Read status with agent_subagent_status.",
+      "domain": "agent",
+      "scope": "exec",
+      "required_args": [
+        "objective"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "subagent.start",
+      "v3_capability_id": "agent.subagent.start",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "agent_subagent_status",
+      "description": "Read status of one background subagent job owned by this client, or list all recent jobs when job_id is omitted. Completed results are retained in-memory for 30 minutes after completion, after which status transitions to expired and result is discarded. Jobs disappear if the process restarts.",
+      "domain": "agent",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "subagent.status",
+      "v3_capability_id": "agent.subagent.status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "apps_list",
+      "description": "List the managed applications mso can install and control on this VPS, with install and running state. This is NOT the mso app list (Files, Terminal, …) — those are UI surfaces with no server state.",
+      "domain": "apps",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_apps",
+      "v3_action": "list",
+      "v3_capability_id": "apps.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "apps_logs",
+      "description": "Recent log output for a managed application (hermes, openclaw). USE THIS to answer 'why is X down' — it needs only read scope, where the same question via exec_run would need a full shell. Call apps_list first for the valid ids and their state.",
+      "domain": "apps",
+      "scope": "read",
+      "required_args": [
+        "id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_apps",
+      "v3_action": "logs",
+      "v3_capability_id": "apps.logs",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "apps_power",
+      "description": "Start, stop, restart or back up a managed application on the VPS. Bounded to the known apps and those four verbs — restarting a daemon should not require handing over a shell, so this sits at write scope rather than exec. Check apps_list or apps_logs first.",
+      "domain": "apps",
+      "scope": "write",
+      "required_args": [
+        "id",
+        "action"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_apps",
+      "v3_action": "power",
+      "v3_capability_id": "apps.power",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "browser_power",
+      "description": "Start or stop the persistent Camoufox/noVNC session used by the human-facing MSO Browser app. Starting boots the saved-profile Firefox on a headless X display; the session self-terminates after 2h. Do not start it merely for automated public-site inspection: use the verified camoufox-browse skill with a disposable profile instead. If an agent explicitly starts this persistent session for a task and it was previously off, stop it when done — it holds a live logged-in profile.",
+      "domain": "browser",
+      "scope": "exec",
+      "required_args": [
+        "on"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_browser",
+      "v3_action": "power",
+      "v3_capability_id": "browser.power",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "browser_status",
+      "description": "State of the persistent Camoufox/noVNC browser session used by the human-facing MSO Browser app. Off is a healthy idle state. Automated website inspection should prefer the verified camoufox-browse skill with a disposable profile and should not start this persistent session just to inspect a public site. Returns installed/running/autostart only. The viewer URL and its one-time VNC password are DELIBERATELY not returned here — that session holds live Google and LinkedIn logins, so its credentials never leave the box through a tool result. Open Settings in mso to get them.",
+      "domain": "browser",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_browser",
+      "v3_action": "status",
+      "v3_capability_id": "browser.status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "cloudflare_dns_upsert",
+      "description": "Create or PATCH exactly one Cloudflare DNS record. Never performs bulk zone writes, never uses PUT, refuses ambiguous or conflicting record sets, and defaults Cloudflare proxying off unless proxied=true is explicit.",
+      "domain": "infra",
+      "scope": "write",
+      "required_args": [
+        "name",
+        "type",
+        "content"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "cloudflare.dns_upsert",
+      "v3_capability_id": "infra.cloudflare.dns_upsert",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "cloudflare_zones_list",
+      "description": "List zones accessible to the configured Cloudflare token. Read-only and paginated with a hard cap.",
+      "domain": "infra",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "cloudflare.zones",
+      "v3_capability_id": "infra.cloudflare.zones",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "connections_list",
+      "description": "List MSO's safe connection inventory: masked infrastructure providers plus, when a project is selected, project MCP aliases and Convex database detection. Credentials, headers and raw provider secrets are never returned.",
+      "domain": "integration",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_integration",
+      "v3_action": "connections",
+      "v3_capability_id": "integration.connections",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "dokploy_application_public_env_upsert",
+      "description": "Idempotently set one public browser build environment variable (NEXT_PUBLIC_/VITE_/PUBLIC_/REACT_APP_/EXPO_PUBLIC_) on one Dokploy application, verify it privately, and queue a redeploy only when the value changed. Secret/server-only variables are refused.",
+      "domain": "infra",
+      "scope": "write",
+      "required_args": [
+        "applicationId",
+        "key",
+        "value"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "dokploy.env_upsert",
+      "v3_capability_id": "infra.dokploy.env_upsert",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "dokploy_applications_list",
+      "description": "List Dokploy applications inside one exact project without returning environment values or provider credentials.",
+      "domain": "infra",
+      "scope": "read",
+      "required_args": [
+        "projectId"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "dokploy.apps",
+      "v3_capability_id": "infra.dokploy.apps",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "dokploy_project_ensure",
+      "description": "Idempotently ensure a Dokploy project exists by exact name. Creates it only when absent.",
+      "domain": "infra",
+      "scope": "write",
+      "required_args": [
+        "name"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "dokploy.project_ensure",
+      "v3_capability_id": "infra.dokploy.project_ensure",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "dokploy_projects_list",
+      "description": "List projects from the configured Dokploy API. Credentials stay in the private provider store.",
+      "domain": "infra",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "dokploy.projects",
+      "v3_capability_id": "infra.dokploy.projects",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "exec_job_cancel",
+      "description": "Cancel one still-running asynchronous exec job owned by this MCP client. Repeated cancellation is idempotent.",
+      "domain": "terminal",
+      "scope": "exec",
+      "required_args": [
+        "job_id"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "job.cancel",
+      "v3_capability_id": "terminal.job.cancel",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "exec_job_start",
+      "description": "Start one bounded asynchronous shell job for legitimate test/build pipelines that exceed exec_run's 30s request budget. The job is client/workflow-bound, capped at 20 minutes and 1 MiB per output stream, limited to four concurrent jobs per client, and uses the same cwd jail and catastrophic-command filter as exec_run. Use exec_job_status to read it and exec_job_cancel to stop it.",
+      "domain": "terminal",
+      "scope": "exec",
+      "required_args": [
+        "command"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "job.start",
+      "v3_capability_id": "terminal.job.start",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "exec_job_status",
+      "description": "Read one asynchronous exec job owned by this MCP client. Returns state, bounded stdout/stderr, exit code when finished, and whether output was truncated.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "job_id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "job.status",
+      "v3_capability_id": "terminal.job.status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "exec_run",
+      "description": "Run a shell command on the VPS as the owner and return stdout, stderr and exit code. Do not use this as the first call: start multi-step work with workflow_start and prefer bounded reads or read_pipeline. FULL HOST POWER — prefer fs_* and sys_* tools whenever they cover the task; they are bounded and this is not. Catastrophic patterns (rm -rf /, fork bombs, disk wipes) are refused by the server. Long-running or interactive commands will time out: this is not a terminal session.",
+      "domain": "terminal",
+      "scope": "exec",
+      "required_args": [
+        "command"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "execute",
+      "v3_capability_id": "terminal.execute",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "flow_catalog",
+      "description": "Discover project API/MCP flows, schemas and ordered steps. Inspect before flow_run.",
+      "domain": "workflow",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "flow.catalog",
+      "v3_capability_id": "workflow.flow.catalog",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "flow_manage",
+      "description": "Create/update/delete a project flow with flow_catalog revision. Built-ins are immutable; credentials are forbidden.",
+      "domain": "workflow",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "flow",
+        "action",
+        "revision"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "flow.manage",
+      "v3_capability_id": "workflow.flow.manage",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "flow_run",
+      "description": "Run an inspected project flow with exact input/idempotency key. Returns a durable receipt; failed writes are not auto-retried.",
+      "domain": "workflow",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "flow",
+        "input",
+        "idempotency_key"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "flow.run",
+      "v3_capability_id": "workflow.flow.run",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "flow_status",
+      "description": "Read this principal's flow receipt; wait_ms may reduce polling.",
+      "domain": "workflow",
+      "scope": "read",
+      "required_args": [
+        "run_id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "flow.status",
+      "v3_capability_id": "workflow.flow.status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_copy",
+      "description": "Copy a file or directory. The cockpit's own secrets are skipped rather than duplicated.",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "from",
+        "to"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "copy",
+      "v3_capability_id": "terminal.copy",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_delete",
+      "description": "Delete a file or directory on the VPS. PERMANENT — there is no trash and no undo. Confirm with the user before calling this on anything you did not create in this conversation.",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "delete",
+      "v3_capability_id": "terminal.delete",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_edit",
+      "description": "Edit a file by replacing exact old_string occurrences with new_string. Always returns a diff; dry_run previews without writing. Fails on zero matches or on multiple matches unless replace_all is true. Read first, pass its SHA-256 as expected_sha256 to refuse stale edits. Bounded to OS_FS_WRITE_ROOTS.",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "path",
+        "old_string",
+        "new_string"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "edit",
+      "v3_capability_id": "terminal.edit",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_export_file",
+      "description": "Export one original VPS file (max 10 MiB) from OS_FS_READ_ROOTS. Returns an owner-bound 15-minute MCP binary resource plus an approved-device browser download; bytes are never decoded or recompressed.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "export",
+      "v3_capability_id": "terminal.export",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_glob",
+      "description": "Find files matching a glob pattern across a directory tree. Bounded to OS_FS_READ_ROOTS, skips node_modules, .git, .next, coverage, and credential paths. Returns sorted file paths.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "pattern"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "glob",
+      "v3_capability_id": "terminal.glob",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_grep",
+      "description": "Search file contents across a directory tree using a JavaScript regular expression. Bounded to OS_FS_READ_ROOTS, skips files > 1 MiB, binary files, node_modules, .git, .next, coverage, and credential paths. Returns matching lines with 1-based line numbers.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "pattern"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "grep",
+      "v3_capability_id": "terminal.grep",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_list",
+      "description": "List a directory on the VPS. Returns entries with name and type. Size is reported as 0 for every entry and is NOT a real size — never conclude a file is empty from it. USE THIS FIRST to discover paths before reading or writing — guessing a path wastes a call. Reads are bounded to OS_FS_READ_ROOTS and credential paths (~/.ssh, ~/.mso, cloud tokens) are refused.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "list",
+      "v3_capability_id": "terminal.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_mkdir",
+      "description": "Create a directory (and any missing parents) on the VPS.",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "mkdir",
+      "v3_capability_id": "terminal.mkdir",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_move",
+      "description": "Move or rename a file or directory. Refuses when the source holds credential paths.",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "from",
+        "to"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "move",
+      "v3_capability_id": "terminal.move",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_read",
+      "description": "Read a text file on the VPS and return its contents plus UTF-8 byte count and SHA-256. Use that hash as fs_write.expected_sha256 to avoid overwriting a file changed since inspection. For binary files this will be garbage — check the extension from fs_list first. NOT for finding a file: use fs_search.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "read",
+      "v3_capability_id": "terminal.read",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_search",
+      "description": "Find DIRECTORIES whose name contains a fragment, recursively, under a root. Use it to locate a project folder before fs_list — it is bounded and needs no shell scope, unlike exec_run with find. It does NOT match file names or file contents; fs_list the directory it returns.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "query"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "search",
+      "v3_capability_id": "terminal.search",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_stat",
+      "description": "Get bounded metadata for a file or directory on the VPS (kind, true sizeBytes, mtimeMs, ctimeMs, mode). Use this for true file size or modification time without reading file contents or launching a shell. Reads are bounded to OS_FS_READ_ROOTS and credential paths (~/.ssh, ~/.mso, cloud tokens) are refused.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "stat",
+      "v3_capability_id": "terminal.stat",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_upload_file",
+      "description": "Import one ChatGPT conversation/generated PNG, WebP, JPEG, JSON or ZIP file through openai/fileParams. MSO validates temporary URL host, type, size and content before writing inside OS_FS_WRITE_ROOTS. All Azure file hosts require exact Owner allowlisting; DCR metadata never grants host trust. Same bytes are idempotent; different existing bytes fail by default. conflict=rename is deterministic; conflict=replace requires expected_sha256.",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "file",
+        "dest"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "upload",
+      "v3_capability_id": "terminal.upload",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_usage",
+      "description": "Disk usage for a path: total, used and free bytes. Use for 'is the VPS full?'.",
+      "domain": "terminal",
+      "scope": "read",
+      "required_args": [
+        "path"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "usage",
+      "v3_capability_id": "terminal.usage",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "fs_write",
+      "description": "Create or overwrite a text file on the VPS. Inspect with fs_read first and pass its SHA-256 as expected_sha256 to refuse a stale overwrite when another process changed the file. Omitting the hash keeps legacy overwrite behaviour. Bounded to OS_FS_WRITE_ROOTS (home + ~/projects by default).",
+      "domain": "terminal",
+      "scope": "write",
+      "required_args": [
+        "path",
+        "content"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "write",
+      "v3_capability_id": "terminal.write",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "hostinger_dns_upsert",
+      "description": "Idempotently replace one exact Hostinger DNS name/type RR-set. The provider request contains only that RR-set, so unrelated zone records are never part of the mutation payload; ambiguity/conflicts are refused.",
+      "domain": "infra",
+      "scope": "write",
+      "required_args": [
+        "name",
+        "type",
+        "content"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "hostinger.dns_upsert",
+      "v3_capability_id": "infra.hostinger.dns_upsert",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "infra_provider_doctor",
+      "description": "Live-check one configured infrastructure provider against its real API. Use infra_providers_list first. Tokens are read from MSO private state and never passed in tool arguments. Doctor/health before mutating infra.",
+      "domain": "infra",
+      "scope": "read",
+      "required_args": [
+        "id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "doctor",
+      "v3_capability_id": "infra.doctor",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "infra_providers_list",
+      "description": "List native MSO integrations and infrastructure providers, showing masked configuration state and missing required fields. Raw credentials are never returned.",
+      "domain": "infra",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_infra",
+      "v3_action": "providers",
+      "v3_capability_id": "infra.providers",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "integration_execute",
+      "description": "Execute using an explicit user/provider/named connection. Verify or inspect its route; bounded direct operations reject external backends. Composio tool execution requires an ACTIVE connected account and a toolkit-prefixed tool. Native-MCP returns the provider route without copying OAuth tokens. Native Google supports the bounded read operations listed in its catalog without Composio. Non-verification operations require confirm=true. No credentials in arguments.",
+      "domain": "integration",
+      "scope": "exec",
+      "required_args": [
+        "user",
+        "provider",
+        "connection",
+        "operation"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_integration",
+      "v3_action": "execute",
+      "v3_capability_id": "integration.execute",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "integration_manage",
+      "description": "Manage native credential users, directory bindings and named provider connections. Actions require confirm=true. Direct credential values are forbidden: use integration_setup_open with user/provider/connection. Composio authorization keeps only external IDs/status and returns its transient URL privately to the UI. Native Google connection.authorize returns an Owner-browser entrypoint without requiring Composio. Native MCP authorization stays provider-owned.",
+      "domain": "integration",
+      "scope": "write",
+      "required_args": [
+        "action",
+        "confirm"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_integration",
+      "v3_action": "manage",
+      "v3_capability_id": "integration.manage",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "integration_query",
+      "description": "Read native MSO credential users, providers, named connections, source/auth guidance and directory resolution. Never returns keys. view=broker reads Connect tool schemas or Platform account metadata from the exact named Composio connection; paginate with cursor. Before asking the user for a credential or creating new setup, inspect Integrations for the exact project/context and resolve the intended user/provider/connection. User profiles are credential owners, not device roles. Resolve before acting when multiple accounts or deployments exist. Native Google read-operation schemas are discoverable in view=catalog.",
+      "domain": "integration",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_integration",
+      "v3_action": "query",
+      "v3_capability_id": "integration.query",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "integration_setup_open",
+      "description": "Open a native MSO Integrations credential form in ChatGPT. Requires write scope. The user enters a key directly in the form, which sends it only to the MSO HTTPS server for validation and owner-only storage. Never pass credentials in tool arguments or chat. The provider-bound session expires after ten minutes and is consumed after a successful save. MSO needs no external credential plugin. Composio project and organization keys use different methods. Native Google OAuth app setup stores client configuration only; Google account consent uses the native browser authorization flow.",
+      "domain": "integration",
+      "scope": "write",
+      "required_args": [
+        "user",
+        "provider",
+        "connection"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_integration",
+      "v3_action": "setup_open",
+      "v3_capability_id": "integration.setup_open",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "jev_action",
+      "description": "Score bounded host-generated action candidates with JEV, explicitly execute a previously selected safe read action through MSO Capability Runtime, or inspect decision telemetry. Proposal never executes; write/destructive/review actions cannot use this execution path.",
+      "domain": "workflow",
+      "scope": "read",
+      "required_args": [
+        "action"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "jev.propose",
+      "v3_capability_id": "workflow.jev.propose",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_inbox",
+      "description": "Read durable local-agent messages for this exact session. With wait_ms > 0, keep this foreground MCP call open for a bounded interval and return as soon as a peer message arrives; this legacy receiver remains separate from server-native standby. Each item carries explicit intent/correlation metadata. If intent=request, answer it with local_agent_reply. By default only unread items are returned.",
+      "domain": "agent",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.inbox",
+      "v3_capability_id": "agent.local.inbox",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_inbox_acknowledge",
+      "description": "Mark exact messages in this conversation's inbox read. Requires write scope; read local_agent_inbox first and pass its exact message ids.",
+      "domain": "agent",
+      "scope": "write",
+      "required_args": [
+        "message_ids"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.inbox_ack",
+      "v3_capability_id": "agent.local.inbox_ack",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_message_send",
+      "description": "Send one explicit text message/task to another same-owner MSO session agent. Defaults to notify-only semantics. intent=request creates correlation metadata; when the target has durable standby armed, only an exec-scoped caller authorizes automatic execution. A write-scoped caller can enqueue the same request but cannot grant execution. No hidden transcript, memory, credentials, tool arguments, or extra permissions are copied.",
+      "domain": "agent",
+      "scope": "write",
+      "required_args": [
+        "target",
+        "message"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.send",
+      "v3_capability_id": "agent.local.send",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_reply",
+      "description": "Reply to one exact correlated local-agent request in this session's inbox. The original sender, correlation id, and user-relay requirement are inherited from the request, preventing replies from being attached to the wrong turn. Use this instead of local_agent_message_send when answering an inbox item with intent=request.",
+      "domain": "agent",
+      "scope": "write",
+      "required_args": [
+        "reply_to_message_id",
+        "message"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.reply",
+      "v3_capability_id": "agent.local.reply",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_request",
+      "description": "Run an explicit objective against another same-owner durable MSO session and return its result. Unlike mailbox delivery, it works when that session's terminal receiver is offline: MSO starts a fresh bounded worker using the target session's saved context. It is the on-demand primitive also reused by durable standby; it never wakes or controls a ChatGPT/terminal process and copies no hidden live transcript.",
+      "domain": "agent",
+      "scope": "exec",
+      "required_args": [
+        "target",
+        "objective"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.request",
+      "v3_capability_id": "agent.local.request",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_request_wait",
+      "description": "Wait a bounded foreground interval for the correlated reply to one exact request previously sent by this session. Returns replied, target_offline, consumer_absent, or timeout with current receiver/standby observability. This never starts a background loop and never resends the request.",
+      "domain": "agent",
+      "scope": "read",
+      "required_args": [
+        "request_message_id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.request_wait",
+      "v3_capability_id": "agent.local.request_wait",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agent_standby",
+      "description": "Arm or stop durable server-native standby for this exact conversation-bound session and workflow. listen returns immediately; MSO keeps the saved session actionable after this tool call ends, executes only explicitly authorized correlated requests sequentially, replies, and returns to waiting. This does not keep an HTTP call open and does not make consumerConnected true.",
+      "domain": "agent",
+      "scope": "exec",
+      "required_args": [
+        "mode"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.standby",
+      "v3_capability_id": "agent.local.standby",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "local_agents_list",
+      "description": "List same-owner MSO session agents on this host. status reflects the presence lease; consumerConnected/consumerCount report only foreground inbound receivers. standbyArmed/standbyState/actionable separately report durable server-native standby, so an offline ChatGPT tab is never mislabeled connected.",
+      "domain": "agent",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "local.list",
+      "v3_capability_id": "agent.local.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "mso_native_ui_probe",
+      "description": "Render one minimal static MCP App resource with no routing, iframe, network access, app shell, or bridge logic. Use only to distinguish server resource binding from ChatGPT host-side native UI mounting.",
+      "domain": "ui",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_ui",
+      "v3_action": "native_probe",
+      "v3_capability_id": "ui.native_probe",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "mso_surface_apps_list",
+      "description": "List the server-owned catalog of development or production apps available from the ChatGPT MSO Page. The model cannot add URLs or HTML. Reviewed iframe apps render sandboxed previews; remote apps retain a browser handoff. Use the returned project identity when opening a project demo.",
+      "domain": "ui",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_ui",
+      "v3_action": "surface_apps",
+      "v3_capability_id": "ui.surface_apps",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "organization_chart",
+      "description": "Read the private MSO organization hierarchy: units, reporting seats, execution bindings and live target status. Each unit may include an internal projectFlow (nodes, edges, notes). These are context maps, not executable workflows.",
+      "domain": "organization",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_organization",
+      "v3_action": "chart",
+      "v3_capability_id": "organization.chart",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "organization_manage",
+      "description": "Create/update/delete organization units and seats with optimistic revision checks. Seat targets reference existing project agents, local sessions, or A2A peers; no credentials or hidden context are copied. Custom grouping: flow_custom_nodes (data.unitId,customNodes=[{id,name,nodeIds,collapsed}]); flow_nodes_move (data.unitId,positions=[{id,position:{x,y}}]). Members and execution identities are preserved. Internal project flow actions: flow_update (data.unitId,title?,notes?), flow_replace (data.unitId,flow), flow_node_upsert (data.unitId,node), flow_node_delete (data.unitId,id), flow_edge_upsert (data.unitId,edge), flow_edge_delete (data.unitId,id). Node fields: id?,title,kind=project|activity|group|note,status=unconfirmed|planned|active|blocked|done,summary,notes,position={x,y},projectRef?. Edge fields: id?,source,target,label. Node deletion removes its incident edges. No action executes graph content.",
+      "domain": "organization",
+      "scope": "write",
+      "required_args": [
+        "action",
+        "expected_revision"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_organization",
+      "v3_action": "manage",
+      "v3_capability_id": "organization.manage",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_agent_run",
+      "description": "Send one focused task to MSO's existing project subagent runtime. wait=true (default) returns the bounded result; wait=false returns message_id immediately and project_agent_status can retrieve it. Plan mode forces read-only. Task records are durable and client-owned; the execution worker remains bounded to the current MSO service lifecycle.",
+      "domain": "agent",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "message"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "project.run",
+      "v3_capability_id": "agent.project.run",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_agent_status",
+      "description": "Get the status/result of one project_agent_run message owned by this authenticated MSO client. in_progress means the bounded worker is still running; completed/partial/timeout/failed are terminal.",
+      "domain": "agent",
+      "scope": "read",
+      "required_args": [
+        "message_id"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_agent",
+      "v3_action": "project.status",
+      "v3_capability_id": "agent.project.status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_agent_vault_read",
+      "description": "Read one repository's separate Obsidian-compatible agent-progress vault, snapshots and note metadata. Optional note must be an exact path returned by this tool. No refresh, raw transcripts or owner recall.",
+      "domain": "vault",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_vault",
+      "v3_action": "read",
+      "v3_capability_id": "vault.read",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_agent_vault_sync",
+      "description": "Capture a bounded agent-progress snapshot from one selected repository into its separate private Markdown vault. Sources: wiki agent/project pages, top-level platform inbox summaries, progress log, compact .agent memory, latest 20 commits. Preserves previous snapshots; does not edit the source repository or run agents.",
+      "domain": "vault",
+      "scope": "write",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_vault",
+      "v3_action": "sync",
+      "v3_capability_id": "vault.sync",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_asset_attach",
+      "description": "Copy one owned session image/JSON artifact into an exact project at relative_path. Verifies source checksum and creates the destination atomically; same bytes are idempotent, different existing bytes are refused. Project copy survives session cleanup. Preview with session_artifacts; manage project files with fs_*.",
+      "domain": "project",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "artifact_id",
+        "relative_path"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "asset_attach",
+      "v3_capability_id": "project.asset_attach",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_candidate_search",
+      "description": "Search a bounded owner-local candidate index for ONE validated project. Stage one ranks only path/skill metadata; stage two searches file content only inside the returned candidate pool. The index is revision-invalidated, excludes Git/build/dependency/credential paths, returns truncation/cursor state, and is never an authorization or source-control authority.",
+      "domain": "project",
+      "scope": "read",
+      "required_args": [
+        "project",
+        "query"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "search_candidates",
+      "v3_capability_id": "project.search_candidates",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_capabilities",
+      "description": "Inspect ONE validated project for opt-in automation capabilities without exposing secrets. Reports whether a regular .mcp.json exists and, when present, the public name/description/schema metadata from .mso/functions.json. Project function commands are deliberately withheld; execution is only through project_function_call at exec scope. Nothing is enabled globally: projects without these files return an empty capability object.",
+      "domain": "project",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "capabilities",
+      "v3_capability_id": "project.capabilities",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_changes_list",
+      "description": "List bounded Git edit history for one project, newest first. Each row exposes a commit SHA usable by project_diff. Cursor pagination is SHA-based and deterministic.",
+      "domain": "project",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "changes",
+      "v3_capability_id": "project.changes",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_database_call",
+      "description": "Call one supported official Convex MCP tool for the selected project. Dynamic arguments must match project_database_tools. MSO removes projectDir overrides and refuses cross-project deployment selectors; Convex production PII/write restrictions remain fail-closed because MSO never enables dangerous production flags automatically.",
+      "domain": "database",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "tool"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_database",
+      "v3_action": "call",
+      "v3_capability_id": "database.call",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_database_query",
+      "description": "Run Convex's official read-only runOneoffQuery MCP capability for the selected project. This is JavaScript/Convex query semantics, not SQL. Pass arguments matching the current runOneoffQuery schema returned by project_database_tools.",
+      "domain": "database",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "arguments"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_database",
+      "v3_action": "query",
+      "v3_capability_id": "database.query",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_database_status",
+      "description": "Get Convex status for one validated project through the project's installed official Convex MCP server. Supports cloud/local/self-hosted project configuration. MSO pins --project-dir to the selected project and refuses cross-project deployment selectors.",
+      "domain": "database",
+      "scope": "exec",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_database",
+      "v3_action": "status",
+      "v3_capability_id": "database.status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_database_tools",
+      "description": "List the supported official Convex MCP schemas for one selected project/deployment. Use this before project_database_call so dynamic Convex schemas stay out of MSO's global ChatGPT catalog.",
+      "domain": "database",
+      "scope": "exec",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_database",
+      "v3_action": "tools",
+      "v3_capability_id": "database.tools",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_diff",
+      "description": "Get a bounded unified Git diff plus per-file additions/deletions. With sha, compares that commit to base_sha or its parent; without sha, reads the working tree or staged changes.",
+      "domain": "project",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "diff",
+      "v3_capability_id": "project.diff",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_function_call",
+      "description": "Execute ONE function explicitly declared by a validated project's .mso/functions.json. This is project code execution and therefore requires exec scope. The manifest supplies fixed argv; model/user input is passed only as JSON on stdin and is NEVER interpolated into a shell command. Call project_capabilities first for function names and schemas. Projects without an opt-in manifest expose nothing. A function may return a validated bounded direct-image envelope for visual debugging; invalid envelopes remain ordinary text output.",
+      "domain": "project",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "name",
+        "input"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "function_call",
+      "v3_capability_id": "project.function_call",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_get",
+      "description": "Get one canonical MSO project snapshot: identity, package metadata, bounded Git state, safe capability metadata, project MCP aliases, Convex detection, and project-knowledge presence. This is the first read for project status/preview-style experiences.",
+      "domain": "project",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "get",
+      "v3_capability_id": "project.get",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_knowledge_get",
+      "description": "Read the project's always-on MSO knowledge file (.mso/KNOWLEDGE.md). Knowledge is project-wide background context; use skills for on-demand workflows.",
+      "domain": "memory",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "knowledge.get",
+      "v3_capability_id": "memory.knowledge.get",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_knowledge_set",
+      "description": "Replace .mso/KNOWLEDGE.md for one project (max 10000 UTF-8 bytes). Read project_knowledge_get first and pass expected_sha256 to avoid overwriting concurrent changes. Empty content clears the knowledge text but keeps the canonical file.",
+      "domain": "memory",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "content"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "knowledge.set",
+      "v3_capability_id": "memory.knowledge.set",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_mcp_call",
+      "description": "Call one exact tool on one MCP server declared by a validated project's .mcp.json. The project MCP configuration stays server-side; MSO launches/calls it with credential-scrubbed process environment or a guarded remote transport and returns only the MCP tool result.",
+      "domain": "mcp",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "server",
+        "tool"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_mcp",
+      "v3_action": "call",
+      "v3_capability_id": "mcp.call",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_mcp_manage",
+      "description": "Inspect/install/update/uninstall an MCP binding on one exact project, or project=@host for this MSO host. Host installations never propagate to projects. Fresh projects have no plugin binding and nothing is inherited from parent projects. For reviewed project plugins set plugin=si-coder or plugin=batonly; Batonly also requires an exact MSO credential user/connection. Arbitrary HTTP MCPs still use url. Inspect first for revision; mutations preserve other servers.",
+      "domain": "mcp",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "action"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_mcp",
+      "v3_action": "inspect",
+      "v3_capability_id": "mcp.inspect",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_mcp_tools",
+      "description": "Discover tools from one MCP server declared by an explicitly selected project's .mcp.json. Server aliases and tool schemas are returned on demand; config, env, headers, and credentials are never returned and project tools never join MSO's global catalog.",
+      "domain": "mcp",
+      "scope": "exec",
+      "required_args": [
+        "project",
+        "server"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_mcp",
+      "v3_action": "tools",
+      "v3_capability_id": "mcp.tools",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_memory_search",
+      "description": "Read compact repo-local .agent memory through one token-efficient surface: ranked search, deterministic related-memory graph, or chronological timeline. Never reads raw chat transcripts.",
+      "domain": "memory",
+      "scope": "read",
+      "required_args": [
+        "project"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "project.search",
+      "v3_capability_id": "memory.project.search",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_memory_upsert",
+      "description": "Create or update one compact repo-local task/debug/test/decision/failure memory. Use source=user-manual for the user's own test result so manual evidence can override an automated healthy assumption. Secrets are redacted before persistence.",
+      "domain": "memory",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "kind",
+        "title",
+        "summary"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_memory",
+      "v3_action": "project.upsert",
+      "v3_capability_id": "memory.project.upsert",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "project_script_run",
+      "description": "Execute one repo-local RASMIC automation script produced from a repeated stable recipe. Runtime re-validates every step and permits bounded read-only tools only; write/exec steps are refused even if a manifest was tampered. A successful candidate replay is promoted to tested.",
+      "domain": "project",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "script_id"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "script_run",
+      "v3_capability_id": "project.script_run",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "projects_list",
+      "description": "Enumerate the owner's projects across EVERY configured project container (each OS_FS_READ_ROOTS entry and its projects/ subdirectory), not just ~/projects. Returns a globally unique id (<rootId>/<name>, so two roots may hold a project of the same name), absolute path, its container root, package name/version, bounded Git branch/head, and opt-in MCP/function capability summary. USE THIS FIRST when the user names a project you have not located — it is one call, needs no shell scope, and its id or path is the input to workflow_start. After orientation (mso-agent-bootstrap), this is the project-resolution step. Hidden directories, symlinks, credential paths and directories not owned by the MSO user are excluded. ALWAYS check `scan.truncated`: when true the listing is incomplete and `scan.truncationReasons` says which cap was hit — do not report that a project is absent from a truncated scan. Every cap is resumable: pass `scan.continuation.cursor` back as `cursor` to continue, and use `nextOffset`/`hasMore` for ordinary paging within one scan.",
+      "domain": "project",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_project",
+      "v3_action": "list",
+      "v3_capability_id": "project.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "pty_session",
+      "description": "Interactive PTY session for commands requiring a real terminal. Bounded polling over absolute-offset replay ring. Actions: open, write, read, list, close.",
+      "domain": "terminal",
+      "scope": "exec",
+      "required_args": [
+        "action"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_terminal",
+      "v3_action": "pty.open",
+      "v3_capability_id": "terminal.pty.open",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "read_pipeline",
+      "description": "Execute 1-6 independent READ-ONLY MSO tool calls server-side, then deterministically filter/project/sort/unique/limit/aggregate their results before returning them to the model. Prefer this over exec_run when several reads can be batched or raw lists/log metadata would waste context. It cannot call write/exec tools, workflow_status, screenshots, wait/poll tools, arbitrary code, shell, or nested pipelines. Child calls inherit this session/workflow and retain their own rate limits.",
+      "domain": "workflow",
+      "scope": "read",
+      "required_args": [
+        "calls"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "pipeline.read",
+      "v3_capability_id": "workflow.pipeline.read",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "render_mso_block",
+      "description": "Render a compact MCP App block only when a visible interaction helps: validation state, action buttons, or CRUD input-output. workflow_start is headless and never opens this automatically. Buttons send a user-approved follow-up to ChatGPT; the actual read/write/exec operation still uses the normal scoped tool, approval, and audit path. Raw HTML and arbitrary executable actions are not accepted.",
+      "domain": "ui",
+      "scope": "read",
+      "required_args": [
+        "kind",
+        "title"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_ui",
+      "v3_action": "render_block",
+      "v3_capability_id": "ui.render_block",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "render_mso_list",
+      "description": "Render a compact searchable MCP App list/grid after a data tool has returned the relevant items. Use it for projects, files, sessions, workflows, apps, integrations, agents, or other bounded collections. Keep data tools headless; this render tool only presents model-selected data. Item/global buttons send follow-up prompts and never execute mutations directly.",
+      "domain": "ui",
+      "scope": "read",
+      "required_args": [
+        "title",
+        "items"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_ui",
+      "v3_action": "render_list",
+      "v3_capability_id": "ui.render_list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "render_mso_page",
+      "description": "Render the full MSO Page MCP App for native operator views or registry-backed external app handoff. Use an MSO-style route such as /, /integrations, /monitor, /project, /diff, /sessions, /assets, /browser, or /apps/<reviewed-app-id>. For project/diff views pass project separately. This tool never accepts raw HTML or arbitrary external URLs; external apps are resolved from the server-owned registry, embedded only when renderer=iframe, otherwise handed to the browser.",
+      "domain": "ui",
+      "scope": "read",
+      "required_args": [
+        "route"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_ui",
+      "v3_action": "render_page",
+      "v3_capability_id": "ui.render_page",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "render_mso_surface",
+      "description": "Compatibility alias for older MSO Page widgets. New model calls must use render_mso_page.",
+      "domain": "ui",
+      "scope": "read",
+      "required_args": [
+        "route"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": false,
+      "v3_tool": "mso_ui",
+      "v3_action": "render_surface",
+      "v3_capability_id": "ui.render_surface",
+      "disposition": "INTERNALIZE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "screen_capture",
+      "description": "Capture the authenticated MSO desktop and return it as an image. This is intentionally limited to MSO itself (no arbitrary URL capture), so it can be used to show visual progress without turning a read token into a browser exfiltration primitive. It saves a session-scoped artifact when a durable session exists, plus a 15-minute authenticated preview/download link. Choose macos, windows or dashboard; default macos.",
+      "domain": "browser",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_browser",
+      "v3_action": "capture",
+      "v3_capability_id": "browser.capture",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "session_artifact_register",
+      "description": "Register 1-40 Playwright/Camoufox screenshots or JSON reports from this session's MSO_SCREENSHOT_DIR. Use umask 077 when producing files. Assigns descriptive project/feature/locale/viewport/time names, hashes and one session manifest; raw producer files remain until retention cleanup.",
+      "domain": "session",
+      "scope": "write",
+      "required_args": [
+        "project",
+        "files"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "artifacts.register",
+      "v3_capability_id": "session.artifacts.register",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "session_artifacts",
+      "description": "List this session's private screenshots/reports, or read one artifact_id as an image/JSON. Returns exact dynamic paths, checksum and retention; optional session_id must belong to the same authenticated client. No public URL is created.",
+      "domain": "session",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "artifacts.list",
+      "v3_capability_id": "session.artifacts.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "session_artifacts_cleanup",
+      "description": "Preview or remove expired dormant artifact folders owned by this client. Dry-run defaults true. Current session, recent/leased sessions, unknown files, symlinks and unsafe permissions are preserved; durable session records are never removed.",
+      "domain": "session",
+      "scope": "write",
+      "required_args": [],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "artifacts.cleanup",
+      "v3_capability_id": "session.artifacts.cleanup",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "skills_list",
+      "description": "List every SKILL.md MSO can see: the global roots (operator ~/.mso/skills, official MSO skills, hash-verified bundles, generic agent registries) AND the per-project roots (.mso/skills, .claude/skills, .hermes/skills, .agents/skills, .codex/skills) of every project across every configured container. Each row carries the exact catalog id to pass to skills_read — a project skill is <rootId>/<project>/<name>, so two projects may ship the same skill name in the same or different roots — plus trust, source and its project. Trust is earned, not assumed: a project skill is only `local` after realpath containment, owner uid and a regular non-symlink SKILL.md. Check `scan.truncated` before concluding a skill does not exist; when it is true, pass `scan.continuation.cursor` back as `cursor` to resume the scan.",
+      "domain": "skill",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_skill",
+      "v3_action": "list",
+      "v3_capability_id": "skill.list",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "skills_read",
+      "description": "Read one skill's SKILL.md by its EXACT catalog id from skills_list or skills_search (a project skill is <rootId>/<project>/<name>). A bare name is accepted only when it is unambiguous; when several projects ship that name the call is refused and lists the exact ids, rather than guessing which project's instructions you meant. Instructions are returned for official, hash-verified, operator-local and ownership-verified project skills. An untrusted skill returns metadata only — inspect it as a file and move it into ~/.mso/skills after review to promote it. The reader opens only a realpath'd file named SKILL.md, refuses a symlink at that name, and skips anything over the size cap.",
+      "domain": "skill",
+      "scope": "read",
+      "required_args": [
+        "name"
+      ],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_skill",
+      "v3_action": "read",
+      "v3_capability_id": "skill.read",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "skills_search",
+      "description": "Semantic search across trusted SKILL.md files, the live MCP tool catalog and learned successful workflows. For MCP orientation, query mso-agent-bootstrap. Use this alone for capability research or unfamiliar single-step work. For a multi-step task call workflow_start directly — it already performs this search and avoids a duplicate startup call. The embedding runs locally with no API cost; untrusted skill instructions are excluded unless explicitly requested.",
+      "domain": "skill",
+      "scope": "read",
+      "required_args": [
+        "query"
+      ],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_skill",
+      "v3_action": "search",
+      "v3_capability_id": "skill.search",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "sys_processes",
+      "description": "Top processes by CPU with pid, command, cpu% and memory%. Use to find what is eating the box.",
+      "domain": "system",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_system",
+      "v3_action": "processes",
+      "v3_capability_id": "system.processes",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "sys_stats",
+      "description": "Live VPS health: CPU load, memory, disk and uptime. Uptime is returned with explicit units as uptimeMs and uptimeSeconds — never interpret either as days. USE THIS for 'how is the server doing'; it is one cheap call and needs no shell scope.",
+      "domain": "system",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_system",
+      "v3_action": "stats",
+      "v3_capability_id": "system.stats",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "todo_write",
+      "description": "Replace the session todo list with a full updated list, never merge or append: send every pending, in_progress and completed item each time. Keeps long multi-step work visible.",
+      "domain": "session",
+      "scope": "write",
+      "required_args": [
+        "todos"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_session",
+      "v3_action": "todo_write",
+      "v3_capability_id": "session.todo_write",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "tool_forge_candidates",
+      "description": "List this MCP client's private Tool Forge candidates, or inspect one exact candidate id. Commands and fixture payloads stay redacted. A candidate is inert until explicit evaluation and promotion.",
+      "domain": "forge",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_forge",
+      "v3_action": "candidates",
+      "v3_capability_id": "forge.candidates",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "tool_forge_evaluate",
+      "description": "Evaluate one inert Tool Forge candidate against the CURRENT tool catalog and target state. Project-function fixtures execute only in the configured cached Docker sandbox: network none, read-only root/project, no capabilities, no-new-privileges, bounded CPU/memory/PIDs. Evaluation never promotes or executes the candidate on the host.",
+      "domain": "forge",
+      "scope": "exec",
+      "required_args": [
+        "candidate_id"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_forge",
+      "v3_action": "evaluate",
+      "v3_capability_id": "forge.evaluate",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "tool_forge_promote",
+      "description": "Explicitly promote one Tool Forge candidate into its project. Requires confirmation exactly `PROMOTE <candidate_id>`. MSO re-runs the complete evaluation immediately before promotion, refuses target/tool/image drift, never overwrites existing Skills/functions, and verifies the promoted artifact afterward. Use only after reviewing tool_forge_candidates/evaluation evidence.",
+      "domain": "forge",
+      "scope": "exec",
+      "required_args": [
+        "candidate_id",
+        "confirmation"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_forge",
+      "v3_action": "promote",
+      "v3_capability_id": "forge.promote",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "tool_forge_propose",
+      "description": "Create an INERT Tool Forge candidate from one repeated verified learned workflow. Requires P1 quality telemetry, at least two successful runs, >=90% success, and a fully-completed best trace. Skill candidates contain only redacted tool guidance. Project-function candidates must point to an existing project-owned Node script; Tool Forge never generates executable code.",
+      "domain": "forge",
+      "scope": "write",
+      "required_args": [
+        "recipe_id",
+        "kind",
+        "project"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_forge",
+      "v3_action": "propose",
+      "v3_capability_id": "forge.propose",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "vps_status",
+      "description": "Return one bounded operator overview of this VPS: health, top processes, managed apps, Camoufox state and masked infrastructure-provider readiness. This aggregates existing safe primitives without replacing them.",
+      "domain": "system",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": false,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_system",
+      "v3_action": "vps_status",
+      "v3_capability_id": "system.vps_status",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "workflow_cancel",
+      "description": "Cancel one exact active workflow without saving a learned recipe.",
+      "domain": "workflow",
+      "scope": "write",
+      "required_args": [
+        "workflow_id"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "cancel",
+      "v3_capability_id": "workflow.cancel",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "workflow_finish",
+      "description": "Finish one verified workflow. MSO saves redacted evidence, memory, recipe quality and safe automation-learning metadata.",
+      "domain": "workflow",
+      "scope": "write",
+      "required_args": [
+        "workflow_id",
+        "summary",
+        "success"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "finish",
+      "v3_capability_id": "workflow.finish",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "workflow_graph",
+      "description": "Private workflow graph CRUD/run/optimization plus execution controls, history, versions, templates, catalog, variables and data tables. optimize_preview is read-only; optimize_clone creates a new review-first draft and never overwrites the source. Definitions reject embedded secrets. metadata.customNodes supports named collapsible groups [{id,name,nodeIds,collapsed}]; original nodes/edges and execution stay unchanged. Update with the current revision.",
+      "domain": "workflow",
+      "scope": "exec",
+      "required_args": [
+        "action"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "graph",
+      "v3_capability_id": "workflow.graph",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "workflow_start",
+      "description": "First call for multi-step work: resolve project context, search trusted skills/recipes/graphs, and return workflow_id. Carry that exact id on later steps. Read official skill mso-agent-bootstrap when learning the MSO map.",
+      "domain": "workflow",
+      "scope": "write",
+      "required_args": [
+        "intent"
+      ],
+      "has_audit": true,
+      "has_rate_limit": true,
+      "chatgpt_visible": true,
+      "v3_tool": "mso_workflow",
+      "v3_action": "start",
+      "v3_capability_id": "workflow.start",
+      "disposition": "MERGE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    },
+    {
+      "name": "workflow_status",
+      "description": "Return a redacted live status snapshot for one workflow; arguments, file contents and credentials stay hidden.",
+      "domain": "workflow",
+      "scope": "read",
+      "required_args": [],
+      "has_audit": false,
+      "has_rate_limit": true,
+      "chatgpt_visible": false,
+      "v3_tool": "mso_workflow",
+      "v3_action": "status",
+      "v3_capability_id": "workflow.status",
+      "disposition": "INTERNALIZE",
+      "migration_status": "MIGRATED_WITH_LEGACY_ADAPTER"
+    }
+  ]
+}

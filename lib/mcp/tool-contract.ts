@@ -1,5 +1,6 @@
 import type { Scope } from "./scope";
 import type { McpTool } from "./tool-kit";
+import { projectV3Annotations, projectV3InputSchema, projectV3Scopes, v3ToolVisibleForScope } from "./v3/descriptor";
 
 export type McpToolProfile = "full" | "chatgpt";
 export type McpToolAnnotations = {
@@ -131,14 +132,29 @@ const COMPACT_DESCRIPTIONS: Record<string, string> = {
   workflow_start: "First call: multi-step",
 };
 
-export function toolDescriptor(tool: McpTool, profile: McpToolProfile = "full") {
+export function toolDescriptor(tool: McpTool, profile: McpToolProfile = "full", callerScope?: Scope) {
+  const compact = profile === "chatgpt";
+  if (tool.v3) {
+    const securitySchemes: McpSecurityScheme[] = [{ type: "oauth2", scopes: tool.actions ? projectV3Scopes(tool, callerScope) : [tool.scope] }];
+    const meta: { securitySchemes: McpSecurityScheme[]; "mso/actionContract"?: Record<string, unknown>; [k: string]: unknown } = { ...(tool.meta ?? {}), securitySchemes };
+    const outputSchema = outputSchemaForProfile(tool, profile);
+    return {
+      name: tool.name,
+      title: tool.title ?? toolTitle(tool.name),
+      description: compact ? compactText(tool.description, 200) : tool.description,
+      inputSchema: tool.actions ? projectV3InputSchema(tool, compact, callerScope) : (compact ? compactSchema(tool.inputSchema) : tool.inputSchema),
+      ...(outputSchema ? { outputSchema: compact ? compactSchema(outputSchema) : outputSchema } : {}),
+      securitySchemes,
+      annotations: tool.actions ? projectV3Annotations(tool, callerScope) : completeToolAnnotations(tool),
+      _meta: meta,
+    };
+  }
   const securitySchemes = toolSecuritySchemes(tool);
   // ChatGPT already receives the structured contract through published skill resources.
   // Keep action-level contracts on the full MCP descriptor so the compact ChatGPT
   // scanner stays below its deliberately strict byte budget without hiding any tools.
   const actionContract = profile === "full" ? actionContractForTool(tool) : undefined;
   const meta = { ...(tool.meta ?? {}), securitySchemes, ...(actionContract ? { "mso/actionContract": actionContract } : {}) };
-  const compact = profile === "chatgpt";
   const outputSchema = outputSchemaForProfile(tool, profile);
   return {
     name: tool.name,
@@ -154,5 +170,7 @@ export function toolDescriptor(tool: McpTool, profile: McpToolProfile = "full") 
 
 export function visibleToolsForProfile(tools: readonly McpTool[], scope: Scope, profile: McpToolProfile = "full"): McpTool[] {
   const rank: Record<Scope, number> = { read: 0, write: 1, exec: 2 };
-  return tools.filter((tool) => rank[scope] >= rank[tool.scope] && toolAllowedForProfile(tool.name, profile));
+  return tools.filter((tool) => (
+    tool.v3 && tool.actions ? v3ToolVisibleForScope(tool, scope) : rank[scope] >= rank[tool.scope]
+  ) && toolAllowedForProfile(tool.name, profile));
 }
