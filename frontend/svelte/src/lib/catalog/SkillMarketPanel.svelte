@@ -6,6 +6,8 @@
     type SkillMarketState,
   } from "./catalog-market.ts";
   import { marketStateTone, type Tone } from "./catalog-model.ts";
+  import CatalogDialog from "./CatalogDialog.svelte";
+  import NoMatches from "../shell/NoMatches.svelte";
 
   let { isOwner }: { isOwner: boolean } = $props();
 
@@ -28,13 +30,6 @@
     return "neutral";
   }
 
-  function onKeydown(event: KeyboardEvent) {
-    if (inspector && event.key === "Escape") {
-      event.preventDefault();
-      inspector = null;
-    }
-  }
-
   $effect(() => {
     if (!isOwner) return;
     const next = createSkillMarketController((s) => { marketState = s; });
@@ -47,8 +42,6 @@
   });
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
 <section class="market" aria-labelledby="skill-market-title" data-skill-market-state={marketState.kind}>
   <header class="market-head">
     <div class="market-title-group">
@@ -57,9 +50,11 @@
         <span class="pill" data-tone="neutral">{installedCount} of {rows.length} installed</span>
       {/if}
     </div>
-    <button type="button" disabled={marketState.kind === "loading"} onclick={refresh} aria-label="Refresh skill market">
-      {marketState.kind === "loading" ? "Loading..." : "Refresh"}
-    </button>
+    {#if isOwner}
+      <button type="button" disabled={marketState.kind === "loading"} onclick={refresh} aria-label="Refresh skill market">
+        {marketState.kind === "loading" ? "Loading..." : "Refresh"}
+      </button>
+    {/if}
   </header>
 
   {#if !isOwner}
@@ -68,9 +63,7 @@
     </p>
   {:else}
     <p class="market-intro">
-      Reviewed skills install into MSO's local skill directory with a verified checksum. Installing stays a
-      terminal action, because a store button that rewrites ~/.mso/skills would bypass the review that makes the
-      checksum meaningful.
+      Inspect a skill for the terminal command to install it. MSO verifies the checksum before writing the local files.
     </p>
 
     <div class="field market-search">
@@ -78,15 +71,15 @@
       <input id="skill-market-filter" type="search" bind:value={query} placeholder="Name, ID, description, source, or state" />
     </div>
 
-    <div role="status" aria-live="polite">
+    <div>
       {#if marketState.kind === "loading"}
-        <p>Loading skill market...</p>
+        <p role="status">Loading skill market...</p>
       {:else if marketState.kind === "error"}
         <p class="feedback error" role="alert">{marketState.message}</p>
       {:else if rows.length === 0}
         <p>The reviewed skill market published no skills for this installation.</p>
       {:else if visible.length === 0}
-        <p>No market skills match this search.</p>
+        <NoMatches message="No market skills match this search." reset={() => { query = ""; }} />
       {:else}
         {#if marketState.market.root}
           <p class="market-root">Install directory: <code>{marketState.market.root}</code></p>
@@ -113,13 +106,7 @@
     </div>
 
     {#if inspector}
-      <div class="market-layer">
-        <button type="button" class="market-backdrop" aria-label="Close skill details" tabindex="-1" onclick={() => { inspector = null; }}></button>
-        <div class="market-dialog" role="dialog" aria-modal="true" aria-labelledby="market-detail-title">
-          <header class="market-card-head">
-            <h4 id="market-detail-title">{inspector.title}</h4>
-            <button type="button" onclick={() => { inspector = null; }}>Close</button>
-          </header>
+      <CatalogDialog title={inspector.title} onClose={() => { inspector = null; }}>
           <dl class="market-facts">
             <div><dt>Skill ID</dt><dd><code>{inspector.id}</code></dd></div>
             <div><dt>Version</dt><dd>{inspector.version}</dd></div>
@@ -137,8 +124,7 @@
               Local files or unmanaged changes block store actions here. Review the skill directory before changing it.
             {/if}
           </p>
-        </div>
-      </div>
+      </CatalogDialog>
     {/if}
   {/if}
 </section>
@@ -157,10 +143,10 @@
     display: grid;
     gap: 0.375rem;
     justify-items: start;
-    padding: 0.875rem;
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    background: var(--panel-solid);
+    padding: var(--feature-padding);
+    border: var(--feature-rule);
+    border-radius: var(--feature-panel-radius);
+    background: var(--feature-panel);
     min-width: 0;
   }
   .market-card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; width: 100%; }
@@ -172,38 +158,6 @@
   .market-facts dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .market-facts dd { margin: 0; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
   .market-hint { margin: 0; font-size: 0.8125rem; }
-  .market-layer {
-    position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
-    padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px))
-      max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
-  }
-  .market-backdrop {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: rgba(12, 14, 20, 0.48);
-    cursor: default;
-  }
-  .market-dialog {
-    position: relative;
-    display: grid;
-    gap: 0.75rem;
-    align-content: start;
-    width: min(30rem, 100%);
-    max-height: 86dvh;
-    overflow-y: auto;
-    padding: 1rem 1.125rem;
-    border: 1px solid var(--border);
-    border-radius: 0.875rem;
-    background: var(--window-bg);
-    -webkit-backdrop-filter: blur(var(--blur));
-    backdrop-filter: blur(var(--blur));
-    box-shadow: var(--shadow-pop);
-  }
   .pill {
     display: inline-block;
     padding: 0.125rem 0.5rem;

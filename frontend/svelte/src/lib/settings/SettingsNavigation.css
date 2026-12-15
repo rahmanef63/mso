@@ -68,11 +68,17 @@
 .mode-preview .aos-seg-btn:first-child::before {
   background-image: linear-gradient(90deg, transparent 50%, rgba(0,0,0,0.52) 50%), var(--preview-light);
 }
-.settings-root .accent-choice .aos-accent-picker { gap: 0; padding: 0; }
+.settings-root .accent-choice .aos-accent-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(44px, 2rem)), 1fr));
+  gap: 0;
+  padding: 0;
+  max-width: 23rem;
+}
 .settings-root .accent-choice .aos-swatch {
   display: grid;
   place-items: center;
-  width: var(--ui-control-height);
+  width: 100%;
   height: var(--ui-control-height);
   background: transparent;
   box-shadow: none;
@@ -85,7 +91,17 @@
   border-radius: 50%;
   background: var(--swatch);
 }
+.settings-root .accent-choice .aos-swatch.is-active {
+  box-shadow: none;
+  transform: none;
+}
 .settings-root .accent-choice .aos-swatch[aria-checked=true]::before {
   outline: 2px solid var(--swatch);
   outline-offset: 2px;
+}
+@container (max-width: 380px) {
+  .settings-root .accent-choice .aos-accent-picker {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 13rem;
+  }
 }

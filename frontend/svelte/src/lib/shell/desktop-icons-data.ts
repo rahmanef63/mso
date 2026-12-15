@@ -1,43 +1,32 @@
+import { DOCK_APPS, visibleDockApps, type DockAppDef } from "./shell-registry.ts";
 import { getShellStorage, type StorageLike } from "./shell-prefs-store.ts";
 
 export type ShellRole = "viewer" | "operator" | "owner" | null | undefined;
 
-export type DesktopIconDef = {
-  readonly app: string;
-  readonly title: string;
-  readonly badge: string;
-  readonly ownerOnly?: boolean;
-  readonly multi?: boolean;
-  readonly payload?: unknown;
+export type DesktopIconDef = Readonly<Omit<DockAppDef, "label"> & { badge: string }>;
+
+// Only desktop membership, initial order and compact badge belong here.
+// Titles, permissions, payloads and multi-window behavior follow the launcher.
+const desktopBadges: Readonly<Record<string, string>> = {
+  assistant: "AI", files: "FS", editor: "ED", docs: "DC", workflows: "WF",
+  organization: "OR", extensions: "EX", processes: "PR", services: "SV",
+  packages: "PK", apps: "AP", settings: "ST", clipboard: "CB", inspector: "IN",
+  memory: "MG", store: "AS", infra: "IF", integrations: "IG", channels: "CH",
+  terminal: "TM", devices: "DV",
 };
 
-export const DESKTOP_ICONS: readonly DesktopIconDef[] = [
-  { app: "assistant", title: "Alfa Assistant", badge: "AI" },
-  { app: "files", title: "Files", badge: "FS", multi: true, payload: "~" },
-  { app: "editor", title: "Code Editor", badge: "ED", multi: true },
-  { app: "docs", title: "Docs & Changelog", badge: "DC" },
-  { app: "workflows", title: "Workflows", badge: "WF" },
-  { app: "organization", title: "Organization", badge: "OR" },
-  { app: "extensions", title: "Extensions", badge: "EX" },
-  { app: "processes", title: "Processes", badge: "PR" },
-  { app: "services", title: "Services", badge: "SV" },
-  { app: "packages", title: "Packages", badge: "PK" },
-  { app: "apps", title: "Managed Apps", badge: "AP" },
-  { app: "settings", title: "Settings", badge: "ST" },
-  { app: "clipboard", title: "Clipboard", badge: "CB" },
-  { app: "inspector", title: "Inspector", badge: "IN" },
-  { app: "memory", title: "Memory Graph", badge: "MG", ownerOnly: true },
-  { app: "store", title: "App Store", badge: "AS", ownerOnly: true },
-  { app: "infra", title: "Infrastructure", badge: "IF", ownerOnly: true },
-  { app: "integrations", title: "Integrations", badge: "IG", ownerOnly: true },
-  { app: "channels", title: "Channels", badge: "CH", ownerOnly: true },
-  { app: "terminal", title: "Terminal", badge: "TM", ownerOnly: true },
-  { app: "devices", title: "Devices", badge: "DV", ownerOnly: true },
-];
+function desktopIcons(apps: readonly DockAppDef[]): DesktopIconDef[] {
+  const registry = new Map(apps.map(app => [app.app, app]));
+  return Object.entries(desktopBadges).flatMap(([id, badge]) => {
+    const definition = registry.get(id);
+    return definition ? [{ ...definition, badge }] : [];
+  });
+}
+
+export const DESKTOP_ICONS: readonly DesktopIconDef[] = desktopIcons(DOCK_APPS);
 
 export function visibleDesktopIcons(role: ShellRole): DesktopIconDef[] {
-  const isOwner = role === "owner";
-  return DESKTOP_ICONS.filter((item) => !item.ownerOnly || isOwner);
+  return desktopIcons(visibleDockApps(role));
 }
 
 /** Where the user's drag-reorder preference lives. The shell preference store owns

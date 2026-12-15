@@ -1,6 +1,12 @@
 import { demoDevices } from "./demo-devices.ts";
 
 export type PreviewDevice = "desktop" | "tablet" | "phone";
+export const PREVIEW_WIDTHS = { tablet: 820, phone: 390 };
+
+export function previewWidth(device: PreviewDevice, available: number): number {
+  return device === "desktop" ? available : Math.min(available, PREVIEW_WIDTHS[device]);
+}
+
 type LocationLike = { search?: string } | null | undefined;
 type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string; mtime?: number };
 const HOME = "/home/demo", TS = "2026-11-24T00:00:00.000Z", EPOCH = 1_795_478_400_000;

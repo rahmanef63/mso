@@ -396,6 +396,9 @@ export async function waitWorkspaceReady(page) {
 
 export async function switchQuickShell(page, shell) {
   const select = page.locator('select[aria-label="Shell chrome"]').first();
+  if (await page.locator('.workspace[data-chrome="windows"]').count() && !await select.isVisible()) {
+    await page.getByRole("button", { name: "System tray", exact: true }).click();
+  }
   await select.waitFor({ state: "visible", timeout: 8_000 });
   await select.selectOption(shell);
   await page.locator(`.workspace[data-chrome="${shell}"]`).waitFor({ state: "visible", timeout: 8_000 });

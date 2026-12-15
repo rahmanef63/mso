@@ -16,7 +16,7 @@
   import { resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
-  import { installDemoFetch, isDemoMode, uninstallDemoFetch, type PreviewDevice } from "../demo/demo-adapter";
+  import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
   import WindowsSnapAssist from "./WindowsSnapAssist.svelte";
   import { assistCandidates, remainderZone } from "./snap-assist";
@@ -199,7 +199,7 @@
   let viewportHeight = $derived(windowHeight - bannerHeight);
   let effectiveViewportWidth = $derived(
     DEMO_ACTIVE
-      ? (demoPreviewDevice === "phone" ? 390 : demoPreviewDevice === "tablet" ? 820 : viewportWidth)
+      ? previewWidth(demoPreviewDevice, viewportWidth)
       : viewportWidth,
   );
   let clockNow = $state(new Date());
@@ -781,6 +781,7 @@
   bind:height={bannerHeight}
   visible={DEMO_ACTIVE}
   buildSha={BUILD_SHA}
+  {viewportWidth}
   previewDevice={demoPreviewDevice}
   onPreviewDeviceChange={(next) => { demoPreviewDevice = next; }}
 />

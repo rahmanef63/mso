@@ -18,8 +18,6 @@
 .int-console .int-card-pill[data-tone="warn"] .int-card-pill-icon { display: none; }
 .int-console .int-card-desc { white-space: normal; overflow-wrap: anywhere; }
 .int-console .int-review { font-weight: 600; }
-.int-console .int-more-menu { left: auto; right: 0; }
-.int-console .int-searchbar input::placeholder { color: var(--muted); }
 
 @container integrations (min-width: 821px) {
   .int-console .int-shell {
@@ -77,26 +75,6 @@
 }
 @container integrations (min-width: 561px) {
   .int-console .int-dir-title-group h2 { font-size: 1.2rem; }
-  .int-console .int-dir-actions button {
-    min-height: 1.9rem;
-    font-size: 0.75rem;
-    border-radius: var(--shell-radius-ui, 6px);
-  }
-  .int-console .int-tabs { gap: 0.25rem; }
-  .int-console .int-tabs > button,
-  .int-console .int-more-wrap > button {
-    min-height: 1.85rem;
-    padding: 0.15rem 0.5rem;
-    font-size: 0.73rem;
-    background: transparent;
-    color: var(--muted);
-    border-radius: var(--shell-radius-ui, 6px);
-  }
-  .int-console .int-tabs button:hover { background: var(--fill); color: var(--text); }
-  .int-console .int-tabs button[aria-pressed="true"] {
-    color: var(--text);
-    background: color-mix(in srgb, var(--accent) 16%, var(--panel-solid));
-  }
   .int-console .int-grid {
     background: var(--card);
     border-radius: var(--shell-radius-ui, 8px);
@@ -120,11 +98,10 @@
   .int-console .int-dir-head h2 { font-size: 1.05rem; }
   .int-console .int-scope-note { padding: 0; font-size: 0.72rem; }
   .int-console .int-rail { padding-block: 6px; }
-  .int-console .int-refresh-btn { font-size: 0.76rem; min-height: 44px; }
+  .int-console .int-refresh-btn { font-size: var(--feature-command-type); min-height: var(--ui-control-height); }
   .int-console .int-card-hit { gap: 0.55rem; padding: 0.7rem 0.5rem; }
   .int-console .int-card-id strong { font-size: 0.84rem; }
   .int-console .int-review { padding: 0.2rem 0.4rem; font-size: 0.65rem; }
-  .int-console .int-card-desc { font-size: 0.7rem; }
   .workspace[data-chrome="ios"] .int-nav-btn {
     border: 0;
     border-radius: 8px;
@@ -138,15 +115,6 @@
   .workspace[data-chrome="android"] .int-grid { border-radius: 1.25rem; }
 }
 
-.int-console .int-tabs { align-items: center; }
-.int-console .int-status-select {
-  flex: none;
-  width: auto;
-  max-width: 100%;
-  min-height: 2rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-}
 .int-saved-label {
   font-size: 0.78rem;
   color: var(--text);
@@ -158,6 +126,5 @@
   font-weight: 600;
 }
 @container integrations (max-width: 560px) {
-  .int-console .int-status-select { min-height: var(--ui-control-height); }
   .int-console .int-card-desc { font-size: 0.78rem; }
 }

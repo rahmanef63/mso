@@ -132,16 +132,7 @@
   data-extensions-state={stateTag}
   data-extensions-tab={view.tab}
 >
-  <header class="feature-header ext-header">
-    <h2 id="extensions-title" class="app-title">Extensions</h2>
-    <div class="actions">
-      {#if view.tab === "features" || (isOwner && view.tab === "skills")}
-        <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
-          {view.kind === "loading" ? "Loading..." : "Refresh"}
-        </button>
-      {/if}
-    </div>
-  </header>
+  <h2 id="extensions-title" class="sr-only">Extensions</h2>
 
   <div class="ext-tabs" role="tablist" aria-label="Extension categories">
     {#each TABS as tab (tab.id)}
@@ -171,16 +162,19 @@
         Owner role is required to inspect installed agent skills and verified recipes. Sign in from an Owner device to view skill trust metadata.
       </p>
     {:else}
-      <div class="field ext-filter-wrap">
-        <label for="extensions-filter">
+      <div class="ext-filter-wrap">
+        <label class="sr-only" for="extensions-filter">
           Filter {view.tab === "features" ? "modular features" : "skills and recipes"}
         </label>
         <input
           id="extensions-filter"
           type="search"
           bind:value={filterQuery}
-          placeholder={view.tab === "features" ? "Feature ID, title, version, minimum role" : "Skill name, trust level, source, or recipe intent"}
+          placeholder={view.tab === "features" ? "Find features" : "Find skills or recipes"}
         />
+        <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+          {view.kind === "loading" ? "Loading..." : "Refresh"}
+        </button>
       </div>
 
       <div>
@@ -247,14 +241,16 @@
 </section>
 
 <style>
-  .ext-header { margin-bottom: var(--feature-gap); }
-  .ext-header .actions { margin-inline-start: auto; }
-  .ext-header:has(.actions:empty) { display: none; }
   .ext-tabs { display: flex; gap: 0.375rem; flex-wrap: wrap; margin-bottom: 0.875rem; }
   .ext-tabs button { min-height: var(--ui-control-height); font-size: var(--feature-command-type); }
-  .ext-filter-wrap { margin-bottom: 0.75rem; }
+  .ext-filter-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--feature-gap);
+    margin-bottom: var(--feature-gap);
+  }
   .ext-filter-wrap input { width: 100%; min-width: 0; }
-  label { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
   .ext-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: 1fr; }
   .ext-card {
     display: grid;

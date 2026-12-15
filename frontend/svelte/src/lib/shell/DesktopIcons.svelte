@@ -348,7 +348,7 @@
           >
             <AppSquircleIcon app={icon.app} {chrome} />
           </span>
-          <span class="desktop-icon-label">{icon.title}</span>
+          <span class="desktop-icon-label" class:single={!icon.title.includes(" ")}>{icon.title}</span>
         </button>
       </li>
     {/each}
@@ -477,7 +477,14 @@
     color: inherit;
     text-shadow: 0 1px 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 67%);
     overflow: hidden;
-    overflow-wrap: anywhere;
     text-wrap: balance;
+  }
+  .desktop-icon-label.single {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: min(0.75rem, 12px);
+    font-weight: 500;
+    letter-spacing: -0.015em;
   }
 </style>

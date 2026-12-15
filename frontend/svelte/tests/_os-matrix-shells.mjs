@@ -83,14 +83,10 @@ export async function runShellsAndStateSuite({ chromiumBrowser, vite, fixtureSta
             await page.locator('button[data-entry-open="projects"]').click({ timeout: 5_000 });
             await page.locator('button[data-entry-open="app.ts"]').waitFor({ state: "visible", timeout: 8_000 });
 
-            if (spec.filesVariant === "finder") {
-              await page.locator('button[aria-label="Go to parent folder"]').click({ timeout: 5_000 });
-            } else if (spec.filesVariant === "explorer") {
-              await page.locator('button[aria-label="Up one level"]').click({ timeout: 5_000 });
-            } else if (spec.mobile) {
+            if (spec.mobile) {
               await page.locator(".mobile-app-bar .mab-back").click({ timeout: 5_000 });
             } else {
-              await page.locator(".dash-files-head").getByRole("button", { name: "Up", exact: true }).click({ timeout: 5_000 });
+              await page.getByRole("button", { name: "Go to parent folder" }).click({ timeout: 5_000 });
             }
             await page.locator('button[data-entry-open="notes.txt"]').waitFor({ state: "visible", timeout: 8_000 });
           } catch (e) {

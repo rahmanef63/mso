@@ -68,7 +68,7 @@ try {
       results.push(result);
       if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
           || layout.workspace !== shell || layout.frame !== shell || unnamedButtons.length
-          || layout.clipped.length) failures.push(result);
+          || layout.clipped.length || layout.compactTargets.length) failures.push(result);
       const close = phone ? page.locator(".mab-close") : frame.locator(".win-close");
       await close.first().evaluate((button) => button.click());
       await frame.waitFor({ state: "detached" });
