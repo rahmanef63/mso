@@ -4,14 +4,15 @@
 <p align="center"><a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="Tests and build" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a> <a href="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml"><img alt="Actual open security findings" src="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml/badge.svg" /></a> <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a> <a href="./docs/MIGRATION-STATUS.md"><img alt="Svelte 5, Rust host and Bun API" src="https://img.shields.io/badge/runtime-Svelte_5_%2B_Rust_%2B_Bun-orange" /></a></p>
 <table align="center"><tr><th><a href="#desktop">Desktop</a></th><th><a href="#mobile-and-cli">Mobile &amp; CLI</a></th><th><a href="#rust-host">Rust</a></th><th><a href="#mcp-tool-calling">MCP</a></th><th><a href="#install-or-update-mso-from-this-repo">Install</a></th><th><a href="#product-comparison">Compare</a></th></tr></table>
 
+[**Workspace audit** · 37 apps, 5 shells](./docs/progress/2026-12-15-workspace-audit.md) · [**v0.3.0** · 6,192 tests passed](./docs/progress/2026-12-15-adoption-and-assurance.md) · [Local test results](./docs/progress/2026-12-15-adoption-and-assurance.md#check-results-for-the-local-work) · No independent certification claimed · [Download total unavailable](./docs/progress/2026-12-15-adoption-and-assurance.md#downloads)
 ## Desktop
 **MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Apps load on demand, show progress while opening and adapt when you resize their windows.
-[![MSO desktop tour with project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
+[![MSO desktop tour with Alfa, project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
 
 ## Mobile and CLI
 | iOS and Android | Interactive `mso` Agent terminal |
 |:---:|:---:|
-| [![Browse files and settings on two phone layouts](./docs/media/mobile.gif)](./docs/media/mobile.gif) | [![Start the CLI, browse skills and prepare a prompt](./docs/media/mso-cli.gif)](./docs/media/mso-cli.gif) |
+| [![Browse Files, Settings, Integrations and Alfa on iOS and Android](./docs/media/mobile.gif)](./docs/media/mobile.gif) | [![Start the CLI, browse skills and prepare a prompt](./docs/media/mso-cli.gif)](./docs/media/mso-cli.gif) |
 | Open a folder, then use Back to return to the list. | Run `mso` and type `/skills` to inspect available skills. |
 
 The demos use synthetic data. Static previews for [desktop and mobile](./docs/media/mso-hero.webp) and [CLI](./docs/media/mso-cli.webp) are available.

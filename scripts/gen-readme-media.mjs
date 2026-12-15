@@ -74,6 +74,9 @@ try {
   await projects.click();
   await page.locator('[data-entry-open="mso-status.md"]').first().waitFor();
   await frame(1400);
+  await openApp(page, "assistant", ".assistant-shell textarea");
+  await frame(2200);
+  await page.locator('[data-win-app="assistant"] .win-close').click();
   await openApp(page, "settings", '[data-settings-section="mcp"]');
   await frame(2000);
   await openApp(page, "integrations", ".int-console");
@@ -122,9 +125,11 @@ try {
   await both(p => openApp(p, "integrations", ".int-console"));
   await both(p => p.getByText("Stripe", { exact: true }).first().waitFor());
   await capturePair();
+  await both(p => openApp(p, "assistant", ".assistant-shell textarea"));
+  await capturePair();
   assert.deepEqual(errors, []);
   const gif = await encode(frames, delays);
-  const mobileGif = await encode(mobileFrames, [1800, 1800, 1500, 2200, 2300]);
+  const mobileGif = await encode(mobileFrames, [1800, 1800, 1500, 2200, 2300, 2600]);
   await writeFile(path.join(out, "mobile.gif"), mobileGif);
   await sharp({ create: { width: 2324, height: 920, channels: 3, background: "#12141b" } })
     .composite([{ input: desktop, left: 0, top: 0 }, { input: phones[0], left: 1460, top: 12 },

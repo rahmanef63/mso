@@ -147,8 +147,8 @@ until the native handler can enforce the same root, scope and rate limits. With 
 file requests keep the existing authenticated Bun path. Enabling the flag does not silently
 fall back to Bun after a denial.
 
-- Only the isolated test authority permits jailed read-only endpoints in Rust (`X-Mso-Native-Handler: fs_jail`,
-  one session check in Bun per request) for the following routes.
+- Only the isolated test authority permits jailed read-only endpoints in Rust (`X-Mso-Native-Handler: fs_jail`).
+  The fixtures use a synthetic session check for each of these routes.
   - `GET /api/v1/fs/list` (bounded to `MAX_LIST_ENTRIES = 500`, skips sensitive entries and
     escaping symlinks),
   - `GET /api/v1/fs/read` (UTF-8 text reads bounded to `DEFAULT_MAX_READ_BYTES = 512 KiB`),

@@ -81,7 +81,8 @@ Those 6 paths, all inside `try_handle_native_api` in
 
 Keep `--native-fs-root` disabled on real hosts. Bun denies native filesystem access
 while root and rate-limit policies differ. See the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags).
- Write, copy, delete, upload, exec,
+
+Write, copy, delete, upload, exec,
 terminal, auth, and MCP stay on the Bun process. `fs/*` as a whole is not native.
 Hybrid memory is the Bun process plus the shell, not a Rust-only process.
 
