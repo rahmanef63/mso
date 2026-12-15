@@ -208,7 +208,7 @@
   class="android-shell"
   class:signed-out={!authenticated}
   class:is-app-open={showingWindows}
-  style:background-image={backgroundImage}
+  style:background-image={showingWindows ? "none" : backgroundImage}
   data-shell-view={showingWindows ? "app" : "home"}
 >
   <header class="workspace-header android-status-bar">
@@ -216,11 +216,15 @@
     <button
       type="button"
       class="android-shade-trigger"
+      aria-label="Quick settings"
+      title="Quick settings"
       aria-expanded={shadeOpen}
       aria-controls="android-shade-panel"
       onclick={() => { shadeOpen = !shadeOpen; drawerOpen = false; recentsOpen = false; }}
     >
-      Shade{openWindows.length > 0 ? ` (${openWindows.length})` : ""}
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <use href="#g-sliders" />
+      </svg>
     </button>
   </header>
 
@@ -629,8 +633,7 @@
     justify-content: space-between;
     gap: 6px;
     flex-wrap: nowrap;
-    padding: 6px 10px;
-    padding-top: max(6px, env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 0.5rem 0 1rem;
     background: rgba(14, 20, 28, 0.78);
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
     color: #f8fafc;
@@ -649,21 +652,29 @@
   }
 
 
-  .android-shell .android-status-bar button {
-    min-height: 30px;
-    padding: 4px 8px;
-    font-size: 0.75rem;
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 999px;
-    max-width: 100%;
-    min-width: 0;
+  .android-shell.is-app-open,
+  .android-shell.is-app-open .android-status-bar.workspace-header {
+    color: var(--text);
+    background: var(--panel-solid);
+    border-bottom: 0;
   }
 
+  .android-shell.is-app-open .android-time { color: var(--text); }
 
-  .android-shade-trigger {
-    font-weight: 600;
+  .android-shell .android-status-bar .android-shade-trigger {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    min-width: 48px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .android-shell .android-status-bar .android-shade-trigger:hover {
+    background: var(--fill);
   }
 
   .android-main {
@@ -724,6 +735,7 @@
   }
 
   .android-shell.is-app-open .android-window-list :global(.win-frame) {
+    border-radius: 0;
     flex: 1 1 auto;
     min-height: 0;
     height: 100%;

@@ -388,7 +388,8 @@
 
   .desktop-icon-tile {
     width: 100%;
-    min-height: min(5.25rem, 84px);
+    /* Keep a common drag center for one- and two-line labels. */
+    height: 92px;
     padding: 4px 2px;
     display: flex;
     flex-direction: column;

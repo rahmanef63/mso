@@ -33,7 +33,8 @@ function isPoint(value: unknown): value is IconPoint {
   if (!value || typeof value !== "object") return false;
   const point = value as { x?: unknown; y?: unknown };
   return typeof point.x === "number" && typeof point.y === "number"
-    && Number.isFinite(point.x) && Number.isFinite(point.y);
+    && Number.isFinite(point.x) && Number.isFinite(point.y)
+    && Math.abs(point.x) <= Number.MAX_SAFE_INTEGER && Math.abs(point.y) <= Number.MAX_SAFE_INTEGER;
 }
 
 /** Saved spots win. Missing or junk entries fall back to the column grid. */
@@ -146,8 +147,10 @@ export function placeShortcuts(
   }
   const vacated = Object.values(origins);
   for (const app of pending) {
-    let point = vacated.find(free) ?? layout[app];
-    while (!free(point)) point = { ...point, y: point.y + ICON_CELL_H };
+    const point = vacated.find(free) ?? {
+      x: layout[app].x,
+      y: Math.max(0, ...occupied.map(item => item.y + ICON_CELL_H)),
+    };
     result[app] = point;
     occupied.push(point);
   }
