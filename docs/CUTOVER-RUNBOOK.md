@@ -3,9 +3,10 @@
 > **Scope & safety contract (updated 2026-11-24).** Legacy Next.js/React was removed from `main` and
 > archived in private checkpoint repo `rahmanef63/mso-nextjs-checkpoint`. Production now serves the
 > Svelte 5 static UI (`frontend/svelte/build`) via the zero-Next Web Fetch server (`scripts/server.mjs`)
-> or through the Rust shell host (`mso-shell-host`, `MSO_RUNTIME=hybrid`). In `scripts/hybrid-runtime.mjs`,
-> the legacy token `runtime = "next"` refers to the standalone `scripts/server.mjs` fallback when
-> `MSO_RUNTIME` is unset or when Rust host prerequisites are missing. Switching between standalone
+> or through the Rust shell host (`mso-shell-host`). The selector prints a JSON launch plan.
+> Setting `MSO_RUNTIME=hybrid` alone never starts a process. Follow the
+> [local Rust setup](./RUST-SHELL-PLAN.md#run-the-rust-host) before testing a cutover.
+> Switching between standalone
 > `scripts/server.mjs` and `mso-shell-host` is reversible with zero state conversion and never mutates
 > `~/.mso` (sessions, device approvals, secrets, or stored state). See
 > [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md) and [`SVELTE-IMPLEMENTATION.md`](./SVELTE-IMPLEMENTATION.md)
@@ -14,7 +15,7 @@
 ## Scope & safety contract
 
 - **Fallback mode (`scripts/hybrid-runtime.mjs`):** `scripts/hybrid-runtime.mjs` defaults to
-  `runtime: "next"` (the compatibility token for standalone `scripts/server.mjs`) and falls back if
+  `runtime: "bun"` (the compatibility token for standalone `scripts/server.mjs`) and falls back if
   `MSO_RUNTIME` is unset, unknown (`unsupported_runtime`), or if any Rust-shell prerequisite fails
   validation (`missing_rust_binary`, `missing_svelte_build`, `invalid_loopback_api_origin`,
   `invalid_port`, or `missing_native_fs_root`).
@@ -27,7 +28,7 @@
   TLS termination behind the existing operator proxy (for example `https://mso.example.com`).
 - **Cutover gate:** Run every preflight check, automated cutover/rollback drill, and real-device
   verification checklist item below on the target host before switching a live `mso.service` unit
-  to `MSO_RUNTIME=hybrid`.
+  to a two-process configuration.
 
 ## 1. Build & preflight checks
 
@@ -76,7 +77,7 @@ Optional flags supported by `scripts/hybrid-runtime.mjs`:
 
 | Flag | Default / env | Purpose |
 |---|---|---|
-| `--runtime` | `MSO_RUNTIME` or `next` | Selects `next` or `hybrid` |
+| `--runtime` | `MSO_RUNTIME` or `bun` | Selects `bun` or `hybrid` |
 | `--rust-bin` | `MSO_RUST_SHELL_BIN` or `rust-shell/target/release/mso-shell-host` | Path to compiled `mso-shell-host` binary |
 | `--assets` | `MSO_SVELTE_BUILD_DIR` or `frontend/svelte/build` | Path to Svelte static build containing `index.html` |
 | `--api-origin` | `MSO_SVELTE_API_ORIGIN` | Required loopback backend origin (`http(s)://127.0.0.1:<port>`, `[::1]`, or `localhost`) |
@@ -102,7 +103,7 @@ node scripts/bench-hybrid-same-host.mjs
 
 - **`node scripts/cutover-drill.mjs`**: rehearses selecting `hybrid`, verifying live host
   readiness (`/healthz`, static shell response with CSP nonce, API proxy/native boundaries, and
-  blocked endpoints), and rolling back to `next` with zero `~/.mso` state conversion.
+  blocked endpoints), and rolling back to `bun` with zero `~/.mso` state conversion.
 - **`node scripts/bench-hybrid-same-host.mjs`**: spawns `mso-shell-host` against a temporary
   jailed directory and a same-host loopback synthetic Node fixture, reporting JSON with:
   - host metadata (`gitSha`, `nodeVersion`, `cpus`, `totalMemMiB`, `platform`, `arch`),
@@ -147,7 +148,7 @@ rejection (`403` on cross-site requests).
     symlinks),
   - `GET /api/v1/fs/usage` (jailed path usage summary).
 - The directory must exist and resolve to a directory; `scripts/hybrid-runtime.mjs` falls back to
-  `next` (`missing_native_fs_root`) if the path is missing.
+  `bun` (`missing_native_fs_root`) if the path is missing.
 - **`fs_jail` security guarantees:**
   - Rejects absolute paths, NUL bytes, backslashes, `..` segments, and symlinks resolving outside
     the canonicalized `--native-fs-root`.
@@ -244,20 +245,21 @@ node scripts/hybrid-runtime.mjs --check \
 Save the printed `lastKnownGoodSha` and `rollbackPlan` JSON in your operator log before changing
 runtime configuration.
 
-### 5.2 Switch runtime selection back to `next`
+### 5.2 Switch runtime selection back to `bun`
 
-Unset `MSO_RUNTIME` or explicitly set `MSO_RUNTIME=next` in the service environment, then confirm
+Route traffic back to the authenticated Bun service and stop the Rust listener.
+Unset `MSO_RUNTIME` or explicitly set `MSO_RUNTIME=bun` in the service environment, then confirm
 selector resolution:
 
 ```sh
-node scripts/hybrid-runtime.mjs --check --runtime=next
+node scripts/hybrid-runtime.mjs --check --runtime=bun
 ```
 
 Expected output fields:
 
-- `"runtime": "next"`
+- `"runtime": "bun"`
 - `"fallback": false`
-- `"reason": "default_next"`
+- `"reason": "default_bun"`
 
 ### 5.3 Preserve `~/.mso` untouched
 

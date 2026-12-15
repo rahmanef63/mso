@@ -75,17 +75,19 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
 
 ## Layout, padding and responsiveness
 
-- Inherit the semantic tokens from `frontend/svelte/src/styles.css` and shell overrides in
-  `os-chrome.css`. `--ui-control-height` is declared once at `styles.css:47` (`2.5rem`)
-  and 31 usages across 30 Svelte files consume it; it is the control-geometry source.
-- `--feature-padding`, `--feature-gap`, `--ui-control-padding` and
-  `--feature-sidebar-width` are **not** declared in the token sheet. They are read with
-  inline fallbacks at the two call sites that use them
-  (`WindowFrame.svelte:1082`, `runtime-apps/T3Workspace.svelte:66-77`), and
-  `--feature-sidebar-width` currently has zero consumers. Do not build a new layout on a
-  token that has no declared value: either declare it in the shell layer or use the
-  existing spacing scale. Feature-specific spacing belongs in the feature's own CSS, not
-  in every consumer.
+- Choose app presentation once with `designProfileFor` in `shell/shell-design.ts`.
+  macOS uses compact sidebars, Windows uses command rows and rails, iOS pushes
+  detail views with Back, Android uses lists with touch actions and Dashboard
+  uses dense tabs. Share controllers, data, permissions and commands across them.
+- Register every launcher in `WINDOW_ROLES`. Utility, inventory, workspace and canvas
+  define initial desktop geometry only. Restore existing windows without resizing.
+  On narrow windows, respond to `@container feature`, including on a large desktop.
+  Keep primary actions visible. Move secondary actions into reachable rows or menus.
+  Keep local scroll and zoom on canvases, editors and wide tables.
+- Inherit theme colors from `styles.css`. `shell/feature-surface.css` supplies
+  `--feature-padding`, `--feature-gap`, `--feature-sidebar-width`, `--feature-panel`,
+  `--feature-panel-radius` and `--ui-control-padding` per OS. Respect
+  `--ui-control-height` (44px minimum on iOS, 48px on Android) for touch actions.
 - Sidebar and rail widths belong to the shell. Compose the shell chrome component; do not
   restate a shell width inside a feature.
 - Use semantic spacing, type and colour tokens. New literal values need a

@@ -69,25 +69,74 @@ const tableRule = `|---|---|${data.criteria.map(() => ":---:").join("|")}|`;
 const tableRows = data.products.map((product) =>
   `| **${escape(product.name)}** | ${escape(product.bestFor)} | ${data.criteria.map((criterion) => ratingLabel(product.ratings[criterion.id].value)).join(" | ")} |`
 );
-const symbols = { strong: "█", partial: "▒", none: "░" };
+const shortLabels = {
+  workspace: "Workspace",
+  hostOps: "Linux admin",
+  delivery: "App delivery",
+  observability: "Monitoring",
+  delegation: "Roles",
+  aiControl: "AI and MCP",
+};
 const summaryRows = data.products.map((product) => {
-  const counts = { strong: 0, partial: 0, none: 0 };
-  for (const id of criteria) counts[product.ratings[id].value]++;
-  const { strong, partial, none } = counts;
-  const bar = criteria.map(id => symbols[product.ratings[id].value]).join("");
-  return `| ${escape(product.name)} | \`${bar}\` | ${strong} | ${partial} | ${none} |`;
+  const anchor = product.name.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replaceAll(" ", "-");
+  const link = `[**${escape(product.name)}**](docs/COMPARISON.md#${anchor})`;
+  const ratings = criteria.map((id) => {
+    const value = product.ratings[id].value;
+    const label = ratingLabel(value);
+    return value === "strong" ? `**${label}**` : label;
+  });
+  return `| ${link}<br>${escape(product.bestFor)} | ${ratings.join(" | ")} |`;
 });
+// GitHub strips inline CSS. Keep the chart standalone and provide a linked text table below.
+const xml = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const column = (index) => 235 + 142 * index;
+const width = column(criteria.length) + 16;
+const height = 90 + 52 * data.products.length;
+const matrix = [
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description">`,
+  '<title id="title">MSO and other self-hosted tools by capability</title>',
+  '<desc id="description">Each row is one product. Strong indicates a core strength, Partial indicates limited coverage, and Not offered indicates a capability outside the core scope.</desc>',
+  `<rect width="${width}" height="${height}" rx="18" fill="#101a2b"/>`,
+  '<g font-family="system-ui, sans-serif" font-size="17" fill="#ecf2ff">',
+  '<text x="26" y="43" font-weight="600" fill="#bdcbe2">Product</text>',
+  ...data.criteria.map(({ id, label }, i) =>
+    `<text x="${column(i) + 65}" y="43" text-anchor="middle" fill="#bdcbe2">${xml(shortLabels[id] ?? label)}</text>`),
+  ...data.products.flatMap((product, row) => {
+    const y = 64 + row * 52;
+    const fill = product.id === "mso" ? "#243c61" : row % 2 ? "#152236" : "#101a2b";
+    return [
+      `<rect x="10" y="${y}" width="${width - 20}" height="52" rx="9" fill="${fill}"/>`,
+      `<text x="26" y="${y + 32}" font-weight="600">${xml(product.name)}</text>`,
+      ...criteria.map((id, i) => {
+        const value = product.ratings[id].value;
+        const [bg, fg] = { strong: ["#90ead6", "#072f33"], partial: ["#304666", "#ecf2ff"], none: [fill, "#b3c2d8"] }[value];
+        const x = column(i);
+        return `<rect x="${x}" y="${y + 7}" width="130" height="38" rx="7" fill="${bg}"/><text x="${x + 65}" y="${y + 32}" fill="${fg}" text-anchor="middle">${xml(ratingLabel(value))}</text>`;
+      }),
+    ];
+  }),
+  "</g></svg>",
+  "",
+].join("\n");
 const compact = [
   "",
   "## Product comparison",
   "",
-  `${data.criteria.map(c => c.label).join(" · ")}. Read the bars in that order (█ Strong, ▒ Partial, ░ Not offered).`,
+  "MSO combines an agent workspace with MCP access. For Linux administration, compare Cockpit. For app deployment, compare Coolify and Runtipi. For metrics, compare Netdata.",
   "",
-  "| Product | Ratings | Strong | Partial | Not offered |",
-  "|---|---|---:|---:|---:|",
+  "[![MSO compared with nine alternatives across six capabilities. Open the full comparison for sources.](./docs/media/comparison.svg)](./docs/COMPARISON.md)",
+  "",
+  "<details><summary>Compare by use case and open the evidence for each product</summary>",
+  "",
+  "**Strong** marks a core strength. **Partial** means limited coverage. **Not offered** means outside the product’s core scope.",
+  "",
+  `| Product and best fit | ${data.criteria.map(({ id, label }) => escape(shortLabels[id] ?? label)).join(" | ")} |`,
+  `|---|${criteria.map(() => ":---:").join("|")}|`,
   ...summaryRows,
   "",
-  `[Compare individual criteria, evidence and limitations](docs/COMPARISON.md) · reviewed ${data.reviewedAt}.`,
+  "</details>",
+  "",
+  `[Criteria](docs/COMPARISON.md#criteria) · [Method](docs/COMPARISON.md#method) · [Notes and evidence](docs/COMPARISON.md#notes-and-evidence) · Reviewed ${data.reviewedAt}`,
   "",
 ].join("\n");
 
@@ -161,6 +210,7 @@ function writeOrCheck(file, next) {
   }
 }
 
+writeOrCheck(path.join(root, "docs/media/comparison.svg"), matrix);
 writeOrCheck(readmePath, nextReadme);
 writeOrCheck(detailPath, details);
 if (check) console.log(`comparison: current — ${data.products.length} products, ${data.criteria.length} criteria, reviewed ${data.reviewedAt}`);
