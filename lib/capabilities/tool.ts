@@ -1,10 +1,12 @@
-import type { AuthorizationGrant } from "@/lib/capabilities/authorization-grant";
-import type { TenantContext } from "@/lib/tenancy/authority";
-import type { AuditAction } from "@/lib/contracts/audit";
-import type { CapabilityRuntime } from "./runtime";
 import type { Scope } from "./scope";
-
-export type CapabilityToolProfile = "full" | "chatgpt";
+import type {
+  CapabilityActionSpec,
+  CapabilityAuditSpec,
+  CapabilityLimitSpec,
+  CapabilityResultSpec,
+  CapabilityRunContext,
+} from "./v3-types";
+export type { CapabilityRunContext, CapabilityToolProfile } from "./v3-types";
 
 export type { McpContent as CapabilityContent } from "@/lib/contracts/mcp-content";
 import type { McpContent as CapabilityContent } from "@/lib/contracts/mcp-content";
@@ -57,24 +59,6 @@ export type CapabilityActionContract = {
   presentation?: "structured" | "tool-owned" | "ui-owned" | "hybrid";
 };
 
-export interface CapabilityRunContext {
-  signal?:AbortSignal;
-  liveAuthorization?:()=>Promise<void>;
-  tenantContext?: TenantContext;
-  actor?: string;
-  principal?: string;
-  authorizationGrant?: AuthorizationGrant;
-  sessionId?: string;
-  scope: Scope;
-  workflowId?: string;
-  workflowActor?: string;
-  recipeActor?: string;
-  allowedTools?: readonly string[];
-  toolArgumentConstraints?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
-  capabilities?: CapabilityRuntime;
-  toolProfile?: CapabilityToolProfile;
-}
-
 /**
  * Transport-neutral executable capability. MCP-specific metadata is kept as an
  * optional extension because MCP is one adapter over this catalog, not its owner.
@@ -85,6 +69,10 @@ export interface CapabilityTool {
   description: string;
   chatgptDescription?: string;
   scope: Scope;
+  category?: string;
+  v3?: boolean;
+  defaultAction?: string;
+  actions?: Readonly<Record<string, CapabilityActionSpec>>;
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
   outputSchema?: Record<string, unknown>;
   toStructuredContent?: (result: unknown) => Record<string, unknown> | undefined;
@@ -94,13 +82,9 @@ export interface CapabilityTool {
   /** Optional compact lifecycle contract surfaced to clients as mso/actionContract metadata. */
   actionContract?: CapabilityActionContract;
   run: (args: Record<string, unknown>, context: CapabilityRunContext) => Promise<unknown>;
-  audit?: {
-    action: AuditAction;
-    targetArg?: string;
-    outcome?: (result: unknown) => { ok: boolean; action?: AuditAction; detail?: string };
-  };
-  result?: { maxTextBytes?: number; overflowHint?: string };
-  limit?: { max: number; windowMs: number; keyArg?: string; key: string; actionLimits?: Readonly<Record<string, { max: number; windowMs: number }>> };
+  audit?: CapabilityAuditSpec;
+  result?: CapabilityResultSpec;
+  limit?: CapabilityLimitSpec;
 }
 
 export const str = (args: Record<string, unknown>, key: string): string => {
