@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import type { DockAppDef } from "./shell-registry.ts";
 
   let {
@@ -30,7 +30,6 @@
   let query = $state("");
   let showAllApps = $state(false);
   let searchEl = $state<HTMLInputElement | null>(null);
-  let brokenImages = $state<Record<string, boolean>>({});
 
   let trimmedQuery = $derived(query.trim().toLowerCase());
   let searching = $derived(trimmedQuery.length > 0);
@@ -87,10 +86,6 @@
     onClose();
     onSignOut();
   }
-
-  function markBroken(app: string) {
-    brokenImages = { ...brokenImages, [app]: true };
-  }
 </script>
 
 <svelte:window onkeydown={handleWindowKeydown} />
@@ -146,22 +141,10 @@
       {#if listMode}
         <div class="wsm-list" role="list" aria-label="All apps">
           {#each sortedApps as item (item.app)}
-            {@const visual = resolveAppIcon(item.app, "windows")}
-            {@const showImg = Boolean(visual.image) && !brokenImages[item.app]}
             <div role="listitem">
               <button type="button" class="wsm-list-item" onclick={() => launchApp(item)}>
-                <span class="wsm-icon wsm-icon-sm" style:background={visual.gradient} aria-hidden="true">
-                  {#if showImg && visual.image}
-                    <img
-                      src={visual.image}
-                      alt=""
-                      loading="lazy"
-                      draggable="false"
-                      onerror={() => markBroken(item.app)}
-                    />
-                  {:else}
-                    <span>{visual.monogram}</span>
-                  {/if}
+                <span class="wsm-icon wsm-icon-sm">
+                  <AppSquircleIcon app={item.app} chrome="windows" />
                 </span>
                 <span class="wsm-list-title">{item.title}</span>
               </button>
@@ -174,27 +157,10 @@
             <p class="wsm-empty" role="status">No matching apps</p>
           {:else}
             {#each filteredApps as item (item.app)}
-              {@const visual = resolveAppIcon(item.app, "windows")}
-              {@const showImg = Boolean(visual.image) && !brokenImages[item.app]}
               <div role="listitem">
                 <button type="button" class="wsm-tile" onclick={() => launchApp(item)}>
-                  <span
-                    class="wsm-icon"
-                    class:wsm-icon-sm={searching}
-                    style:background={visual.gradient}
-                    aria-hidden="true"
-                  >
-                    {#if showImg && visual.image}
-                      <img
-                        src={visual.image}
-                        alt=""
-                        loading="lazy"
-                        draggable="false"
-                        onerror={() => markBroken(item.app)}
-                      />
-                    {:else}
-                      <span>{visual.monogram}</span>
-                    {/if}
+                  <span class="wsm-icon" class:wsm-icon-sm={searching}>
+                    <AppSquircleIcon app={item.app} chrome="windows" />
                   </span>
                   <span class="wsm-tile-title">{item.title}</span>
                 </button>
@@ -454,13 +420,6 @@
     height: 24px;
     border-radius: 5px;
     font-size: 0.625rem;
-  }
-
-  .wsm-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
   }
 
   .wsm-footer {

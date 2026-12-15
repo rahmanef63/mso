@@ -9,6 +9,7 @@
   import {
     clampIconPoint,
     dragRect,
+    gridPoint,
     ICON_CELL_H,
     ICON_CELL_W,
     ICON_ROWS,
@@ -19,6 +20,7 @@
     type ScreenRect,
   } from "./desktop-icon-pos.ts";
   import type { ContextMenuItem } from "./context-menu-store.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import { resolveAppIcon } from "./app-icons.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
 
@@ -44,6 +46,7 @@
   let status = $state("");
   let storageBlocked = $state(false);
   let gridEl = $state<HTMLUListElement | null>(null);
+  let gridWidth = $state(0);
   let floorH = $state(ICON_ROWS * ICON_CELL_H);
 
   // A drop leaves a click behind in some browsers. Suppress only the apps involved in
@@ -79,13 +82,19 @@
     if (suppressTimer) clearTimeout(suppressTimer);
   });
 
+  // Restore the saved layout as a unit so a clipped column cannot land on its neighbour.
+  let visiblePositions = $derived(
+    Object.values(positions).every(({ x, y }) => x >= 0 && x + ICON_CELL_W <= gridWidth && y >= 0)
+      ? positions : {} as Record<string, IconPoint>,
+  );
+
   function pointFor(app: string, index: number): IconPoint {
-    const saved = positions[app];
+    const saved = visiblePositions[app];
     if (saved) return saved;
-    const base = { x: (Math.floor(index / ICON_ROWS)) * ICON_CELL_W, y: (index % ICON_ROWS) * ICON_CELL_H };
-    const width = gridEl?.clientWidth ?? 0;
-    const cols = Math.max(1, Math.ceil(icons.length / ICON_ROWS));
-    const originX = width > 0 ? Math.max(16, width - 312 - cols * ICON_CELL_W) : 16;
+    const availableCols = Math.max(1, Math.floor(gridWidth / ICON_CELL_W));
+    const rows = Math.max(ICON_ROWS, Math.ceil(icons.length / availableCols));
+    const base = gridPoint(index, ICON_CELL_W, ICON_CELL_H, rows);
+    const originX = Math.max(0, gridWidth - Math.ceil(icons.length / rows) * ICON_CELL_W);
     return { x: originX + base.x, y: base.y + 8 };
   }
 
@@ -104,7 +113,7 @@
   }
 
   function placedMap(overrides?: Record<string, IconPoint>): Record<string, IconPoint> {
-    const next: Record<string, IconPoint> = { ...positions, ...overrides };
+    const next: Record<string, IconPoint> = { ...visiblePositions, ...overrides };
     icons.forEach((icon, index) => {
       if (!next[icon.app]) next[icon.app] = pointFor(icon.app, index);
     });
@@ -153,7 +162,7 @@
       if (!moved && Math.hypot(dx, dy) < 4) return;
       moved = true;
       draggingApp = icon.app;
-      const next = { ...positions };
+      const next = { ...visiblePositions };
       for (const app of group) {
         const raw = { x: origins[app].x + dx, y: origins[app].y + dy };
         if (raw.y + ICON_CELL_H + 24 > floorH) floorH = Math.round(raw.y + ICON_CELL_H + 24);
@@ -199,7 +208,7 @@
   }
 
   function cleanUp(apps: readonly string[]) {
-    const next = { ...positions };
+    const next = { ...visiblePositions };
     for (const app of apps) delete next[app];
     persistPositions(next, "Cleaned up.");
   }
@@ -302,6 +311,7 @@
   <p class="sr-only" role="status" aria-live="polite">{status}</p>
   <ul
     bind:this={gridEl}
+    bind:clientWidth={gridWidth}
     class="desktop-icons-grid"
     role="list"
     data-dragging-app={draggingApp ?? undefined}
@@ -333,25 +343,9 @@
           <span
             class="desktop-icon-art"
             data-art-kind={artKind}
-            style:background={visual.image ? visual.brandBg ?? "transparent" : visual.gradient}
             aria-hidden="true"
           >
-            {#if visual.image}
-              <img
-                class:desktop-icon-brand-mark={Boolean(visual.brandScale)}
-                src={visual.image}
-                alt=""
-                loading="lazy"
-                width="48"
-                height="48"
-                draggable="false"
-                style:width={visual.brandScale ?? "100%"}
-                style:height={visual.brandScale ?? "100%"}
-                style:transform={visual.markScale ? `scale(${visual.markScale})` : undefined}
-              />
-            {:else}
-              <span class="desktop-icon-badge">{icon.badge}</span>
-            {/if}
+            <AppSquircleIcon app={icon.app} {chrome} />
           </span>
           <span class="desktop-icon-label">{icon.title}</span>
         </button>
@@ -386,13 +380,13 @@
 
   .desktop-icon-cell {
     position: absolute;
-    width: 5.25rem;
+    width: min(5.25rem, 84px);
     min-width: 0;
   }
 
   .desktop-icon-tile {
     width: 100%;
-    min-height: 5.25rem;
+    min-height: min(5.25rem, 84px);
     padding: 0.4rem 0.25rem;
     display: flex;
     flex-direction: column;
@@ -446,8 +440,8 @@
   }
 
   .desktop-icon-art {
-    width: 3rem;
-    height: 3rem;
+    width: min(3rem, 48px);
+    height: min(3rem, 48px);
     overflow: hidden;
     display: grid;
     place-items: center;
@@ -466,25 +460,6 @@
   .desktop-icon-cell .desktop-icon-art[data-art-kind="monogram"] {
     border-radius: 22%;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
-  }
-
-  .desktop-icon-art img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transform-origin: center;
-    display: block;
-  }
-
-  .desktop-icon-art img.desktop-icon-brand-mark {
-    object-fit: contain;
-  }
-
-  .desktop-icon-badge {
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #ffffff;
   }
 
   .desktop-icon-label {

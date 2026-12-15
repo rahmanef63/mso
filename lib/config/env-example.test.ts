@@ -100,7 +100,6 @@ const NOT_A_KNOB: Record<string, string> = {
   E2E_HEADED: "test harness",
   MSO_RUNTIME_PROC_ROOT: "test-only fake /proc root for live-runtime ownership tests",
   OS_MEDIA_BASE: "scripts/gen-readme-media.mjs only",
-  OS_MEDIA_DEVICE: "scripts/gen-readme-media.mjs only",
   MSO_RUST_SHELL_BIN: "frontend/svelte/tests/rust-host-smoke.mjs smoke harness override; not production config",
   DISPLAY: "X display inherited by scripts/desktop-session-smoke.mjs; xvfb or the OS sets it",
   MSO_DESKTOP_BIN: "scripts/desktop-session-smoke.mjs binary path; local smoke only",

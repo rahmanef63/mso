@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
 
@@ -20,7 +20,6 @@
 
   let query = $state("");
   let searchEl = $state<HTMLInputElement | null>(null);
-  let brokenImages = $state<Record<string, boolean>>({});
 
   let filteredApps = $derived.by(() => {
     const needle = query.trim().toLowerCase();
@@ -52,10 +51,6 @@
   function launchApp(item: DockAppDef) {
     onOpenApp(item.app, item.title, item.payload, item.multi);
     onClose();
-  }
-
-  function markBroken(app: string) {
-    brokenImages = { ...brokenImages, [app]: true };
   }
 </script>
 
@@ -107,8 +102,6 @@
           <p class="lp-empty" role="status">No matching apps</p>
         {:else}
           {#each filteredApps as item (item.app)}
-            {@const visual = resolveAppIcon(item.app, chrome)}
-            {@const showImg = Boolean(visual.image) && !brokenImages[item.app]}
             <div class="lp-cell" role="listitem">
               <button
                 type="button"
@@ -116,18 +109,8 @@
                 aria-label={item.label}
                 onclick={() => launchApp(item)}
               >
-                <span class="lp-squircle" style:background={visual.gradient} aria-hidden="true">
-                  {#if showImg && visual.image}
-                    <img
-                      src={visual.image}
-                      alt=""
-                      loading="lazy"
-                      draggable="false"
-                      onerror={() => markBroken(item.app)}
-                    />
-                  {:else}
-                    <span class="lp-mono">{visual.monogram}</span>
-                  {/if}
+                <span class="lp-squircle">
+                  <AppSquircleIcon app={item.app} {chrome} />
                 </span>
                 <span class="lp-title">{item.title}</span>
               </button>
@@ -287,20 +270,6 @@
       0 10px 26px rgba(0, 0, 0, 0.36);
     transition: transform 140ms ease;
     flex-shrink: 0;
-  }
-
-  .lp-squircle img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .lp-mono {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: #ffffff;
-    letter-spacing: 0.03em;
   }
 
   .lp-title {

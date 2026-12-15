@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import {
     CHROME_PROFILES,
     isChromeChoice,
@@ -71,7 +71,6 @@
 
   let clockNow = $state(new Date());
   let calendarOpen = $state(false);
-  let brokenImages = $state<Record<string, boolean>>({});
   let hoverApp = $state<string | null>(null);
 
   let timeText = $derived(
@@ -111,10 +110,6 @@
       return;
     }
     onOpenApp(item.app, item.title, item.payload, item.multi);
-  }
-
-  function markBroken(app: string) {
-    brokenImages = { ...brokenImages, [app]: true };
   }
 </script>
 
@@ -167,10 +162,8 @@
 
       <div class="tb-apps" role="group" aria-label="Pinned and open apps">
         {#each dockApps as item (item.app)}
-          {@const visual = resolveAppIcon(item.app, "windows")}
           {@const running = openAppSet.has(item.app)}
           {@const isFocused = focusedApp === item.app && running}
-          {@const showImg = Boolean(visual.image) && !brokenImages[item.app]}
           {@const appWindows = windowsForApp(openWindows, item.app)}
           {@const countLabel = windowCountLabel(appWindows.length)}
           <div class="tb-app-wrap" class:has-preview={appWindows.length > 0}>
@@ -187,18 +180,8 @@
               onpointerleave={() => { if (hoverApp === item.app) hoverApp = null; }}
               oncontextmenu={(e) => handleContextMenu(e, item)}
             >
-              <span class="tb-app-icon" style:background={visual.gradient} aria-hidden="true">
-                {#if showImg && visual.image}
-                  <img
-                    src={visual.image}
-                    alt=""
-                    loading="lazy"
-                    draggable="false"
-                    onerror={() => markBroken(item.app)}
-                  />
-                {:else}
-                  <span class="tb-app-mono">{visual.monogram}</span>
-                {/if}
+              <span class="tb-app-icon">
+                <AppSquircleIcon app={item.app} chrome="windows" />
               </span>
               {#if running}
                 <span class="tb-pill" class:focused={isFocused} aria-hidden="true"></span>
@@ -464,19 +447,6 @@
     display: grid;
     place-items: center;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  }
-
-  .tb-app-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .tb-app-mono {
-    font-size: 10px;
-    font-weight: 700;
-    color: #ffffff;
   }
 
   .tb-pill {

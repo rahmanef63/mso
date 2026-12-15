@@ -1,4 +1,4 @@
-import { promises as fs } from "node:fs";
+import { existsSync, promises as fs } from "node:fs";
 import path from "node:path";
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { ForgeFixture, ForgeFunctionSpec } from "./types";
@@ -6,6 +6,8 @@ import type { ForgeFixture, ForgeFunctionSpec } from "./types";
 const SECRETISH = /(password|passwd|secret|token|authorization|bearer|api[_-]?key)/i;
 const MAX_CAPTURE = 64 * 1024;
 const DEFAULT_NODE_IMAGE = "mso-forge-sandbox:node22-v1";
+// Both locations are system paths. Never select the Docker client from a project PATH.
+const DOCKER_BIN = existsSync("/usr/bin/docker") ? "/usr/bin/docker" : "/usr/local/bin/docker";
 
 function inside(root: string, child: string): boolean {
   const rel = path.relative(root, child);
@@ -51,9 +53,10 @@ export function forgeSandboxImageEvidence(): { image: string; imageId: string } 
   const image = sandboxImage();
   // `docker image inspect` is intentionally local-only. Evaluation never pulls an image or hits a registry.
   const format = '{{.Id}}|{{ index .Config.Labels "org.mso.tool-forge.version" }}|{{ index .Config.Labels "org.mso.tool-forge.runtime" }}';
-  const found = spawnSync("/usr/bin/docker", ["image", "inspect", "--format", format, image], {
+  const found = spawnSync(DOCKER_BIN, ["image", "inspect", "--format", format, image], {
     encoding: "utf8", timeout: 5_000, env: { PATH: "/usr/bin:/bin" } as unknown as NodeJS.ProcessEnv,
   });
+  if (found.error) throw new Error(`Tool Forge cannot run ${DOCKER_BIN}: ${found.error.message}`);
   const [imageId, version, runtime] = String(found.stdout).trim().split("|");
   if (found.status !== 0 || !imageId) {
     throw new Error(`Tool Forge sandbox image is not cached locally: ${image}; run scripts/provision-forge-sandbox.sh explicitly`);
@@ -84,7 +87,7 @@ export async function runForgeFixture(projectPath: string, spec: ForgeFunctionSp
   ];
   const payload = JSON.stringify(fixture.input);
   return new Promise((resolve) => {
-    const child = spawn("/usr/bin/docker", args, {
+    const child = spawn(DOCKER_BIN, args, {
       stdio: ["pipe", "pipe", "pipe"], env: { PATH: "/usr/bin:/bin" } as unknown as NodeJS.ProcessEnv,
     }) as ChildProcessWithoutNullStreams;
     let stdout = "", stderr = "", finished = false;

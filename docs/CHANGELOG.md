@@ -8,11 +8,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- prepare MSO 0.3.0 preview with responsive shells and MCP walkthrough
 - `mcp` consolidate 129 tools into 20 V3 public tools and improve HTTP protocol diagnostics
 - `capabilities` add V3 action-aware capability registry and system snapshot
 
 **Fixed**
 
+- `forge` locate the system Docker client on cloud hosts
 - `mcp` avoid Semgrep partial parse syntax in tools-v3-infra test
 - `config` document MCP V3 env vars and re-review expired CVE-2026-112366 Trivy waiver
 

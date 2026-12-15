@@ -22,9 +22,9 @@ export const WALLPAPERS: ReadonlyArray<WallpaperMeta> = [
   { id: "aurora", label: "Apple Aurora", url: null },
   { id: "graphite", label: "Apple Graphite", url: null },
   { id: "sunset", label: "Apple Sunset", url: null },
-  { id: "aurora-dark", label: "Aurora Photo (Dark)", url: "/wallpapers/aurora-dark.webp" },
-  { id: "win11", label: "Windows Bloom", url: "/wallpapers/win11.webp" },
-  { id: "ios", label: "iOS Photo", url: "/wallpapers/ios.webp" },
+  { id: "aurora-dark", label: "Aurora (Dark)", url: "/wallpapers/aurora-dark.webp" },
+  { id: "win11", label: "Windows Ribbons", url: "/wallpapers/win11.webp" },
+  { id: "ios", label: "iOS Waves", url: "/wallpapers/ios.webp" },
   { id: "material", label: "Material You", url: "/wallpapers/material.webp" },
 ];
 
@@ -56,14 +56,16 @@ export function isWallpaperId(value: unknown): value is WallpaperId {
 export function resolveWallpaperUrl(
   wallpaper: WallpaperId,
   chrome: ChromeProfile,
-  _dark: boolean,
+  dark: boolean,
 ): string | null {
   if (wallpaper === "auto") {
     switch (chrome) {
       case "dashboard":
-      case "macos":
-      case "ios":
         return null;
+      case "macos":
+        return dark ? "/wallpapers/aurora-dark.webp" : "/wallpapers/aurora.webp";
+      case "ios":
+        return "/wallpapers/ios.webp";
       case "windows":
         return "/wallpapers/win11.webp";
       case "android":

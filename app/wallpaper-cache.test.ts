@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 const SHEETS = ["frontend/svelte/src/styles.css", "frontend/svelte/src/lib/shell/os-chrome.css"];
@@ -30,3 +31,16 @@ describe("wallpaper references in shipped style sheets", () => {
     }
   });
 });
+
+it.each(["aurora", "aurora-dark", "win11", "ios", "material"])(
+  "keeps %s sharp on high density screens and below 64 KiB",
+  async (id) => {
+    const bytes = readFileSync(`public/wallpapers/${id}.webp`);
+    const { width, height, format } = await sharp(bytes).metadata();
+    const portrait = id === "ios" || id === "material";
+    expect(format).toBe("webp");
+    expect(width).toBeGreaterThanOrEqual(portrait ? 1200 : 2560);
+    expect(height).toBeGreaterThanOrEqual(portrait ? 2560 : 1440);
+    expect(bytes.length).toBeLessThan(64 * 1024);
+  },
+);

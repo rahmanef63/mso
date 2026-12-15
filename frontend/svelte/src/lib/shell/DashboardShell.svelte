@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import {
     CHROME_PROFILES,
     isChromeChoice,
@@ -213,7 +213,6 @@
 
         <nav class="app-dock dash-nav" aria-label="Workspace apps">
           {#each filteredApps as item (item.app)}
-            {@const visual = resolveAppIcon(item.app, "dashboard")}
             {@const isRunning = openAppSet.has(item.app)}
             <div class="dash-nav-row" class:running={isRunning}>
               <button
@@ -224,12 +223,8 @@
                 title={item.title}
                 onclick={() => onOpenApp(item.app, item.title, item.payload, item.multi)}
               >
-                <span class="dash-nav-icon" style:background={visual.gradient} aria-hidden="true">
-                  {#if visual.image}
-                    <img src={visual.image} alt="" loading="lazy" width="20" height="20" />
-                  {:else}
-                    <span class="dash-nav-mono">{visual.monogram}</span>
-                  {/if}
+                <span class="dash-nav-icon">
+                  <AppSquircleIcon app={item.app} chrome="dashboard" />
                 </span>
                 {#if !sidebarCollapsed}
                   <span class="dash-nav-title">{item.title}</span>
@@ -637,19 +632,6 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-  }
-
-  .dash-nav-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .dash-nav-mono {
-    font-size: 0.625rem;
-    font-weight: 700;
-    color: #ffffff;
   }
 
   .dash-nav-title {

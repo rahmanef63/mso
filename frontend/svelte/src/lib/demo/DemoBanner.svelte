@@ -22,11 +22,13 @@
   }
 
   let {
+    height = $bindable(0),
     visible = true,
     buildSha = resolveDefaultSha(),
     previewDevice = "desktop",
     onPreviewDeviceChange,
   }: {
+    height?: number;
     visible?: boolean;
     buildSha?: string;
     previewDevice?: PreviewDevice;
@@ -41,7 +43,7 @@
 </script>
 
 {#if visible}
-  <aside class="demo-banner" role="region" aria-label="Demo mode banner" data-preview-device={previewDevice}>
+  <aside bind:offsetHeight={height} class="demo-banner" role="region" aria-label="Demo mode banner" data-preview-device={previewDevice}>
     <div class="demo-banner-info">
       <span class="demo-badge">Demo</span>
       <span class="demo-copy">
@@ -70,6 +72,7 @@
 
 <style>
   .demo-banner {
+    position: relative;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 0.5rem 0.875rem; padding: 0.375rem 0.75rem;
     background: var(--panel-solid, #ffffff); color: var(--text, #1c1c1f);
@@ -97,4 +100,9 @@
   }
   .demo-viewport-btn:focus-visible { outline: 2px solid var(--accent, #1f6df0); outline-offset: 2px; }
   .demo-width-hint { opacity: 0.82; font-size: 0.6875rem; }
+  @media (max-width: 540px) {
+    .demo-viewport-label, .demo-width-hint { display: none; }
+    .demo-viewport-controls { width: 100%; }
+    .demo-viewport-btn { flex: 1; justify-content: center; min-height: 44px; }
+  }
 </style>
