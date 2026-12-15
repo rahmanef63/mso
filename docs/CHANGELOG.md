@@ -32,6 +32,11 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - show MSO v0.3.0 on desktop, mobile and CLI with MCP V3 examples
 - `mcp` add MCP V3 audit, architecture, mapping, security, benchmark, and rollback docs
 
+**Other**
+
+- Document the 37-app review, refresh tours and distinguish local tests from release evidence
+- Improve workspace flows across five shells and verify live access to native metrics
+
 ## 2026-12-13
 
 **Added**
