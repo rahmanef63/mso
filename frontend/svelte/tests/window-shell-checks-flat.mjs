@@ -144,7 +144,12 @@ export async function runFlatChecks({ check, openSeededPage }) {
           `${feature.label} root must be a direct child of the edge-to-edge .win-body`,
         );
 
-        const measured = await body.evaluate((el) => {
+        const measured = await body.evaluate(async (el) => {
+          // getBoundingClientRect includes the frame's opening transform.
+          // At scale(0.985) a correct 16px inset would measure just 15.76px.
+          const opening = el.closest(".win-frame").getAnimations()
+            .filter(animation => animation.animationName === "winPopIn");
+          await Promise.all(opening.map(animation => animation.finished));
           const root = el.querySelector("section");
           const first = root?.firstElementChild;
           const bodyRect = el.getBoundingClientRect();

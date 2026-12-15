@@ -8,11 +8,11 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { launchChromium } from "../frontend/svelte/tests/_browser-launch.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const pty = require("node-pty");
-const { chromium } = require("@playwright/test");
 const sharp = require("sharp");
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 const temporaryHome = fs.mkdtempSync(path.join(os.tmpdir(), "mso-cli-capture-"));
@@ -125,7 +125,7 @@ try {
     throw new Error("Actual interactive MSO Agent surface was not captured");
   }
 
-  browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH });
+  browser = await launchChromium();
   const page = await browser.newPage({ viewport: { width: 1120, height: 1100 }, deviceScaleFactor: 1 });
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body><main id="capture"><header><span class="dots">● ● ●</span><span>Manef Shell OS · terminal</span><span class="badge">INTERACTIVE MSO AGENT</span></header><div class="command">$ mso</div><div id="terminal"></div><footer>Local demo · Sample tools and skills</footer></main></body></html>`);
   await page.addStyleTag({ path: path.join(path.dirname(require.resolve("@xterm/xterm")), "../css/xterm.css") });
