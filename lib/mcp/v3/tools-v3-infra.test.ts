@@ -42,7 +42,7 @@ vi.mock("@/lib/host/agent-vault-api", () => ({
   syncAgentVault: state.vaultSync,
 }));
 vi.mock("@/lib/infra/connection-dispatch", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/infra/connection-dispatch")>();
+  const actual = (await importOriginal()) as Record<string, unknown>;
   return { ...actual, manageIntegrationAction: state.manage };
 });
 
