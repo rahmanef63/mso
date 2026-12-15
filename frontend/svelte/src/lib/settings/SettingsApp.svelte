@@ -138,6 +138,12 @@
     updates: updateChannelLabel ?? undefined,
   });
 
+  function openSearchResult(event: KeyboardEvent) {
+    if (event.key !== "Enter" || event.isComposing || !query.trim()) return;
+    const first = filteredSections[0];
+    if (first) selectSection(first.id);
+  }
+
   function selectSection(next: SettingsSectionId | null) {
     activeSection = next;
     sidebarOpen = false;
@@ -613,7 +619,7 @@
                  "Settings" twice on a phone. -->
             <div class="ios-search-wrap">
               <label class="sr-only" for="ios-settings-search">Search settings</label>
-              <input id="ios-settings-search" class="ios-search-input" type="search" bind:value={query} placeholder="Search" />
+              <input id="ios-settings-search" class="ios-search-input" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search" />
             </div>
             <nav class="ios-inset-group" aria-label="Settings sections">
               {#each filteredSections as sec (sec.id)}
@@ -646,7 +652,7 @@
       {#if activeSection === null}
         <div class="m3-search-wrap">
           <label class="sr-only" for="m3-settings-search">Search settings</label>
-          <input id="m3-settings-search" class="m3-search-input" type="search" bind:value={query} placeholder="Search settings" />
+          <input id="m3-settings-search" class="m3-search-input" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search settings" />
         </div>
         <nav class="m3-settings-list" aria-label="Settings sections">
           {#each filteredSections as sec (sec.id)}
@@ -713,7 +719,7 @@
         </button>
         <div class="sidebar-search">
           <label class="sr-only" for="desktop-settings-search">Search settings</label>
-          <input id="desktop-settings-search" type="search" bind:value={query} placeholder="Search" />
+          <input id="desktop-settings-search" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search" />
         </div>
         <nav class="sidebar-nav" id="settings-narrow-list" aria-label="Settings sections">
           {#each filteredSections as sec (sec.id)}
@@ -740,7 +746,7 @@
             </button>
           {/each}
           {#if filteredSections.length === 0}
-            <p class="sidebar-empty">No settings match "{query.trim()}".</p>
+            <p class="sidebar-empty" role="status">No settings match "{query.trim()}".</p>
           {/if}
         </nav>
       </aside>

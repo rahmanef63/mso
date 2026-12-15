@@ -7,10 +7,12 @@
   import MediaStage from "./MediaStage.svelte";
   import MediaToolbar from "./MediaToolbar.svelte";
   import MediaInspector from "./MediaInspector.svelte";
+  import MediaFolder from "./MediaFolder.svelte";
 
   let { initialPath = "" }: { initialPath?: string } = $props();
 
   let pathInput = $state("");
+  let browsing = $state(false);
   let activePath = $state("");
   let loadError = $state<string | null>(null);
   let mediaError = $state<string | null>(null);
@@ -68,7 +70,8 @@
     mediaError = null;
     dimensions = null;
     resetView();
-    activePath = trimmed;
+    browsing = false;
+    pathInput = activePath = trimmed;
     void loadSiblings(trimmed);
   }
 
@@ -80,14 +83,18 @@
   function step(delta: number) {
     const next = stepSibling(siblings, activePath, fileNameOf(activePath), delta);
     if (!next) return;
-    mediaError = null;
-    dimensions = null;
+    selectSibling(next.path);
+  }
+
+  function selectSibling(path: string) {
+    browsing = false;
+    loadError = mediaError = dimensions = null;
     resetView();
-    activePath = next.path;
-    pathInput = next.path;
+    pathInput = activePath = path;
   }
 
   function onKeydown(event: KeyboardEvent) {
+    if (browsing) return;
     const target = event.target as HTMLElement | null;
     const frame = viewerEl?.closest<HTMLElement>(".win-frame") ?? null;
     const delta = mediaPageDelta({
@@ -151,7 +158,9 @@
       <input id="media-path-input" type="text" bind:value={pathInput} placeholder="~/photo.png" autocomplete="off" />
     </div>
     <button type="submit" class="primary">Open</button>
+    <button type="button" aria-expanded={browsing} onclick={() => browsing = !browsing}>{browsing ? "Close browser" : "Browse"}</button>
   </form>
+  {#if browsing}<MediaFolder start={parentDir || "~"} onOpen={openPath} />{/if}
 
   {#if loadError}<p class="feedback error" role="alert">{loadError}</p>{/if}
   {#if mediaError}<p class="feedback error" role="alert">{mediaError}</p>{/if}
@@ -160,7 +169,7 @@
     <div class="mv-stage-wrap">
       <div class="mv-stage" role="region" aria-label="Media preview" aria-live="polite" data-kind={activePath ? mediaKind : "idle"}>
         {#if !activePath}
-          <p class="mv-hint">Enter a file path and choose Open. Use the left and right arrow keys to browse the folder.</p>
+          <p class="mv-hint">Browse host files or enter a path to preview an image, document, audio or video file.</p>
         {:else}
           <MediaStage
             path={activePath} {mediaKind} {mediaUrl} {zoom} {rotation}
@@ -173,9 +182,9 @@
       {#if siblings.length > 0}
         <div class="mv-filmstrip" role="group" aria-label={`Files in ${parentDir}`}>
           {#each siblings as item, index (item.path)}
-            <button type="button" class="mv-frame" class:current={item.path === activePath}
-              aria-current={item.path === activePath ? "true" : undefined} title={item.path}
-              onclick={() => openPath(item.path)}>
+            <button type="button" class="mv-frame" class:current={index === currentIndex}
+              aria-current={index === currentIndex ? "true" : undefined} title={item.path}
+              onclick={() => selectSibling(item.path)}>
               <span class="mv-frame-kind">{item.kind}</span>
               <span class="mv-frame-name">{item.name}</span>
               <span class="mv-frame-index">{index + 1}</span>
@@ -194,6 +203,11 @@
 
 <style>
   .mv-header { flex-wrap: wrap; gap: 0.5rem; }
+  .mv-input input { width: 100%; min-width: 0; }
+  @container feature (width < 30rem) {
+    .mv-bar .mv-input { flex-basis: 100%; }
+    .mv-bar button { flex: 1; }
+  }
   .mv-title-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .mv-bar { display: flex; align-items: flex-end; gap: 0.625rem; flex-wrap: wrap; margin: var(--feature-gap, 0.75rem) 0; }
   .mv-input { flex: 1 1 10rem; min-width: 0; }

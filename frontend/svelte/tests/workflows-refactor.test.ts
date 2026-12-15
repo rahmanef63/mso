@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import {
   bezierEdgePath,
   clampZoom,
+  zoomAtCenter,
   computeFitViewport,
   computeLayoutPreview,
   inputPortPos,
@@ -95,6 +96,9 @@ test("canvas math computes cubic Bezier edges, ports, zoom/fit viewport, tidy la
 
   assert.equal(clampZoom(0.1), 0.4);
   assert.equal(clampZoom(5), 2.0);
+  const zoomed = zoomAtCenter(-20, 40, 1, 0.5, 360, 300);
+  assert.deepEqual(zoomed, { panX: -120, panY: -15, zoom: 1.5 });
+  assert.deepEqual(zoomAtCenter(zoomed.panX, zoomed.panY, zoomed.zoom, -0.5, 360, 300), { panX: -20, panY: 40, zoom: 1 });
   const fit = computeFitViewport(detail.nodes, 860, 380);
   assert.ok(fit.zoom >= 0.4 && fit.zoom <= 1.15);
 

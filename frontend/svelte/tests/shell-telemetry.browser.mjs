@@ -29,8 +29,11 @@ async function freePort() {
 }
 
 let statsDown = true;
+let releaseStats;
+const statsGate = new Promise((resolve) => { releaseStats = resolve; });
+let samples = 0;
 let authMode = "owner";
-const backend = createServer((req, res) => {
+const backend = createServer(async (req, res) => {
   const path = new URL(req.url ?? "/", "http://x").pathname;
   res.setHeader("Content-Type", "application/json");
   res.setHeader("Cache-Control", "no-store");
@@ -40,6 +43,8 @@ const backend = createServer((req, res) => {
     return res.end(JSON.stringify({ error: "unauthorized" }));
   }
   if (path === "/api/v1/sys/stats") {
+    samples++;
+    await statsGate;
     if (statsDown) {
       res.statusCode = 503;
       return res.end(JSON.stringify({ error: "unavailable" }));
@@ -79,7 +84,11 @@ try {
     if (await page.evaluate(() => Boolean(document.querySelector(".dock-shell")))) break;
     await delay(200);
   }
-  await delay(500);
+  assert.equal(await page.locator(".dock-shell").count(), 1, "the dock must open before metrics arrive");
+  assert.equal(await page.locator('[data-monitor-state="loading"]').count(), 1);
+  assert.equal(samples, 1, "desktop consumers must share the initial request");
+  releaseStats();
+  await page.locator('[data-monitor-state="error"]').waitFor();
   const degraded = await page.evaluate(() => ({
     dock: Boolean(document.querySelector(".dock-shell")),
     widgets: Boolean(document.querySelector(".desktop-widgets")),
@@ -106,10 +115,23 @@ try {
   await page.getByRole("button", { name: "Refresh" }).first().click();
   await delay(1200);
   assert.equal((await page.locator(".kpi-value").first().innerText()).trim(), "12.0%");
+  // 4. Losing the session while a private window is open retires that window.
+  await page.evaluate(() => {
+    history.pushState({}, "", "/clipboard");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const input = page.locator("#clipboard-snippet-input");
+  await input.fill("Private fixture draft");
+  authMode = "denied";
+  await page.locator(".monitor-widget .refresh-btn").first().evaluate((button) => button.click());
+  await page.locator('[data-monitor-state="signed-out"]').waitFor();
+  assert.equal(await input.count(), 0);
+  assert.equal(await page.locator(".dock-shell").count(), 0);
   await page.close();
 
   console.log("PASS shell telemetry: degraded unlocks cockpit and recovery restores metrics");
 } finally {
+  releaseStats();
   await browser?.close();
   if (preview && preview.exitCode === null) {
     preview.kill("SIGTERM");

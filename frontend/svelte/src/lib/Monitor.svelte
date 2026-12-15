@@ -25,18 +25,15 @@
 
   let monitorState = $state<MonitorState>({ kind: "loading" });
   let snapshot = $state<Ready | null>(null);
-  let activeSession = $state<Session | null>(null);
   let cpuSeries = $state<number[]>([]);
   let memSeries = $state<number[]>([]);
   let interval = $state<(typeof INTERVALS)[number]["id"]>("10s");
   let lastUpdated = $state<number | null>(null);
   // Compact shells start collapsed; expanding restores every metric and control in place.
   let expanded = $state(false);
-  let monitor: ReturnType<typeof createMonitor> | undefined;
-  let lastAppliedSampleAt = 0;
 
   export function refresh() {
-    void monitor?.refresh();
+    void monitor.refresh();
   }
 
   let collapsed = $derived(compact && !expanded);
@@ -57,68 +54,38 @@
     cpuSeries = pushSample(cpuSeries, stats.cpu.pct);
     memSeries = pushSample(memSeries, pct(stats.mem.used, stats.mem.total));
     lastUpdated = sampledAt;
-    lastAppliedSampleAt = sampledAt;
   }
+
+  const monitor = createMonitor((next) => {
+    monitorState = next;
+    if (next.kind === "authenticated") {
+      onSessionChange?.(next.session);
+    } else if (next.kind === "ready") {
+      recordStats(next.session, next.stats, Date.now());
+    } else if (next.kind === "degraded") {
+      snapshot = null;
+    } else if (next.kind === "signed-out") {
+      snapshot = null;
+      cpuSeries = [];
+      memSeries = [];
+      lastUpdated = null;
+      onSessionChange?.(null);
+    }
+  }, fetch, sharedSysStatsStore);
 
   onMount(() => {
-    monitor = createMonitor((next) => {
-      monitorState = next;
-      if (next.kind === "ready") {
-        activeSession = next.session;
-        const sampledAt = Date.now();
-        recordStats(next.session, next.stats, sampledAt);
-        sharedSysStatsStore.publish(next.stats);
-        onSessionChange?.(next.session);
-      } else if (next.kind === "degraded") {
-        // The session is valid; only telemetry failed. Unlock the cockpit and let the
-        // card explain the missing numbers instead of showing the sign-in surface.
-        activeSession = next.session;
-        snapshot = null;
-        onSessionChange?.(next.session);
-      } else if (next.kind === "signed-out") {
-        activeSession = null;
-        snapshot = null;
-        onSessionChange?.(null);
-      }
-    });
     void monitor.refresh();
-    return () => {
-      monitor?.dispose();
-    };
+    return () => monitor.dispose();
   });
 
-  // Subscribe to the shared ref-counted `/api/v1/sys/stats` poller instead of running a
-  // separate interval timer. Automatically stops when paused, signed out, minimized, or hidden.
   $effect(() => {
-    const session = activeSession;
-    if (!session?.authenticated || intervalMs <= 0 || !windowVisible) return;
-    const sub = sharedSysStatsStore.subscribe(
-      (snap) => {
-        if (snap.errorStatus === 401) {
-          void monitor?.refresh();
-          return;
-        }
-        if (snap.stats && snap.updatedAt && snap.updatedAt > lastAppliedSampleAt) {
-          monitorState = { kind: "ready", session, stats: snap.stats };
-          recordStats(session, snap.stats, snap.updatedAt);
-        }
-      },
-      { pollMs: intervalMs, active: true },
-    );
-    return () => sub.unsubscribe();
+    monitor.setPollMs(windowVisible ? intervalMs : 0);
   });
-
-  function chooseInterval(id: (typeof INTERVALS)[number]["id"]) {
-    interval = id;
-    if (INTERVALS.find((item) => item.id === id)?.ms) {
-      void sharedSysStatsStore.refresh(false);
-    }
-  }
 </script>
 
 {#if view === "signed-out"}
   <div class="lock-host" role="status" aria-live="polite" data-monitor-state="signed-out">
-    <LoginForm onSignedIn={() => void monitor?.refresh()} />
+    <LoginForm onSignedIn={() => void monitor.refresh()} />
   </div>
 {:else}
   <section
@@ -148,12 +115,12 @@
                 type="button"
                 class="interval"
                 aria-pressed={interval === option.id}
-                onclick={() => chooseInterval(option.id)}
+                onclick={() => { interval = option.id; }}
               >{option.label}</button>
             {/each}
           </div>
         {/if}
-        <button class="refresh-btn" disabled={view === "loading"} onclick={() => void monitor?.refresh()}>
+        <button class="refresh-btn" disabled={view === "loading"} onclick={() => void monitor.refresh()}>
           {view === "loading" ? "Loading..." : "Refresh"}
         </button>
         {#if compact}

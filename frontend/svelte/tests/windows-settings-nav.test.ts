@@ -18,3 +18,9 @@ test("windows settings search finds wallpaper and ignores a blank query", () => 
   const hits = filterWinRows("wallpaper");
   assert.ok(hits.some((row) => /wallpaper/i.test(`${row.title} ${row.subtitle}`)));
 });
+
+test("Windows search resolves control names to unique sections with the correct back destination", () => {
+  assert.deepEqual(filterWinRows("dock").map(row => [row.section, row.page]), [["appearance", "personalization"]]);
+  assert.equal(filterWinRows("backup")[0]?.section, "system");
+  assert.equal(filterWinRows("auto-lock").filter(row => row.section === "account").length, 1);
+});

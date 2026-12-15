@@ -1,6 +1,6 @@
 use crate::assets::{AssetError, AssetRoot};
 use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
-use crate::csrf::{has_session_cookie, is_cross_origin_mutation, skips_browser_csrf};
+use crate::csrf::{is_cross_origin_mutation, skips_browser_csrf};
 use crate::fs_jail;
 use crate::http::{
     read_request_with_limit, write_managed_response, write_response, write_response_with_len,
@@ -373,30 +373,33 @@ fn write_native_fs_error(stream: &mut TcpStream, err: fs_jail::FsJailError, fall
 fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &ParsedRequest) -> bool {
     let (path, query_str) = req.target.split_once('?').map_or((req.target.as_str(), ""), |(p, q)| (p, q));
 
+    let enabled = match path {
+        "/api/v1/sys/stats" | "/api/v1/sys/processes" => cfg.native_metrics,
+        "/api/v1/fs/search" | "/api/v1/fs/list" | "/api/v1/fs/read" | "/api/v1/fs/usage" => cfg.native_fs_root.is_some(),
+        _ => false,
+    };
+    if !enabled {
+        return false;
+    }
+    let mut headers = vec![("Cache-Control".into(), "no-store".into())];
+    let denial = if req.method != "GET" {
+        headers.push(("Allow".into(), "GET".into()));
+        Some(405)
+    } else {
+        crate::native_auth::authorize(cfg.api_origin.as_ref(), req.cookie.as_deref(), path).err()
+    };
+    if let Some(status) = denial {
+        let body: &[u8] = match status {
+            401 => br#"{"error":"unauthorized"}"#,
+            403 => br#"{"error":"forbidden"}"#,
+            405 => br#"{"error":"method_not_allowed"}"#,
+            _ => br#"{"error":"native_auth_unavailable"}"#,
+        };
+        let _ = write_response(stream, status, "application/json; charset=utf-8", &headers, body);
+        return true;
+    }
+
     if cfg.native_metrics && path == "/api/v1/sys/stats" {
-        if req.method != "GET" {
-            let _ = write_response(
-                stream,
-                405,
-                "application/json; charset=utf-8",
-                &[
-                    ("Allow".into(), "GET".into()),
-                    ("Cache-Control".into(), "no-store".into()),
-                ],
-                br#"{"error":"method_not_allowed"}"#,
-            );
-            return true;
-        }
-        if !has_session_cookie(req.cookie.as_deref()) {
-            let _ = write_response(
-                stream,
-                401,
-                "application/json; charset=utf-8",
-                &[("Cache-Control".into(), "no-store".into())],
-                br#"{"error":"unauthorized"}"#,
-            );
-            return true;
-        }
         match sys_metrics::read_linux_snapshot() {
             Ok(snap) => {
                 let body = snap.to_json();
@@ -428,29 +431,6 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
     }
 
     if cfg.native_metrics && path == "/api/v1/sys/processes" {
-        if req.method != "GET" {
-            let _ = write_response(
-                stream,
-                405,
-                "application/json; charset=utf-8",
-                &[
-                    ("Allow".into(), "GET".into()),
-                    ("Cache-Control".into(), "no-store".into()),
-                ],
-                br#"{"error":"method_not_allowed"}"#,
-            );
-            return true;
-        }
-        if !has_session_cookie(req.cookie.as_deref()) {
-            let _ = write_response(
-                stream,
-                401,
-                "application/json; charset=utf-8",
-                &[("Cache-Control".into(), "no-store".into())],
-                br#"{"error":"unauthorized"}"#,
-            );
-            return true;
-        }
         let limit = extract_query_param(query_str, "limit")
             .and_then(|v| v.parse::<usize>().ok())
             .filter(|v| *v > 0)
@@ -488,29 +468,6 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
 
     if let Some(root) = &cfg.native_fs_root {
         if path == "/api/v1/fs/search" {
-            if req.method != "GET" {
-                let _ = write_response(
-                    stream,
-                    405,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("Allow".into(), "GET".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    br#"{"error":"method_not_allowed"}"#,
-                );
-                return true;
-            }
-            if !has_session_cookie(req.cookie.as_deref()) {
-                let _ = write_response(
-                    stream,
-                    401,
-                    "application/json; charset=utf-8",
-                    &[("Cache-Control".into(), "no-store".into())],
-                    br#"{"error":"unauthorized"}"#,
-                );
-                return true;
-            }
             let query = extract_query_param(query_str, "q").unwrap_or_default();
             if query.bytes().any(|b| b == 0) {
                 let _ = write_response(
@@ -556,29 +513,6 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
         }
 
         if path == "/api/v1/fs/list" {
-            if req.method != "GET" {
-                let _ = write_response(
-                    stream,
-                    405,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("Allow".into(), "GET".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    br#"{"error":"method_not_allowed"}"#,
-                );
-                return true;
-            }
-            if !has_session_cookie(req.cookie.as_deref()) {
-                let _ = write_response(
-                    stream,
-                    401,
-                    "application/json; charset=utf-8",
-                    &[("Cache-Control".into(), "no-store".into())],
-                    br#"{"error":"unauthorized"}"#,
-                );
-                return true;
-            }
             let rel = extract_query_param(query_str, "path").unwrap_or_default();
             match fs_jail::list_jailed_dir_with_meta(root, &rel) {
                 Ok(listing) => {
@@ -600,29 +534,6 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
         }
 
         if path == "/api/v1/fs/read" {
-            if req.method != "GET" {
-                let _ = write_response(
-                    stream,
-                    405,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("Allow".into(), "GET".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    br#"{"error":"method_not_allowed"}"#,
-                );
-                return true;
-            }
-            if !has_session_cookie(req.cookie.as_deref()) {
-                let _ = write_response(
-                    stream,
-                    401,
-                    "application/json; charset=utf-8",
-                    &[("Cache-Control".into(), "no-store".into())],
-                    br#"{"error":"unauthorized"}"#,
-                );
-                return true;
-            }
             let rel = extract_query_param(query_str, "path").unwrap_or_default();
             match fs_jail::read_jailed_text(root, &rel, fs_jail::DEFAULT_MAX_READ_BYTES) {
                 Ok(content) => {
@@ -644,29 +555,6 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
         }
 
         if path == "/api/v1/fs/usage" {
-            if req.method != "GET" {
-                let _ = write_response(
-                    stream,
-                    405,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("Allow".into(), "GET".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    br#"{"error":"method_not_allowed"}"#,
-                );
-                return true;
-            }
-            if !has_session_cookie(req.cookie.as_deref()) {
-                let _ = write_response(
-                    stream,
-                    401,
-                    "application/json; charset=utf-8",
-                    &[("Cache-Control".into(), "no-store".into())],
-                    br#"{"error":"unauthorized"}"#,
-                );
-                return true;
-            }
             let rel = extract_query_param(query_str, "path").unwrap_or_default();
             match fs_jail::compute_jailed_usage(root, &rel) {
                 Ok(usage) => {
@@ -2373,20 +2261,39 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    fn native_fixture(routes: &'static [&'static str], cookie: &'static str) -> (Option<HostOrigin>, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = parse_loopback_origin(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let join = thread::spawn(move || {
+            for route in routes {
+                let (mut conn, _) = listener.accept().unwrap();
+                conn.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+                let mut raw = Vec::new();
+                let mut buf = [0u8; 512];
+                while !raw.ends_with(b"\r\n\r\n") {
+                    let n = conn.read(&mut buf).unwrap();
+                    assert!(n > 0 && raw.len() < 8192);
+                    raw.extend_from_slice(&buf[..n]);
+                }
+                let request = String::from_utf8(raw).unwrap();
+                assert!(request.starts_with("GET /api/auth/me HTTP/1.1\r\n"));
+                assert!(request.contains(&format!("X-MSO-Native-Route: /api/v1/{route}\r\n")));
+                assert!(request.contains(&format!("Cookie: {cookie}\r\n")));
+                write!(conn, "HTTP/1.1 204 No Content\r\nX-MSO-Native-Authorized: /api/v1/{route}\r\n\r\n").unwrap();
+            }
+        });
+        (Some(origin), join)
+    }
+
     #[test]
-    fn serves_native_sys_metrics_with_cookie_gate_and_never_contacts_upstream() {
+    fn serves_native_sys_metrics_with_live_authorization() {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let dir = std::env::temp_dir().join(format!("mso-rust-srv-r4-metrics-{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("index.html"), "<html>ok</html>").unwrap();
 
-        // Bind a non-blocking upstream listener to prove native metrics never contacts Node upstream.
-        let up_listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        up_listener.set_nonblocking(true).unwrap();
-        let up_port = up_listener.local_addr().unwrap().port();
-
         let assets = AssetRoot::open(&dir).unwrap();
-        let api_origin = Some(parse_loopback_origin(&format!("http://127.0.0.1:{up_port}")).unwrap());
+        let (api_origin, auth) = native_fixture(&["sys/stats"], "theme=dark; __Host-session=r4-tok");
         let mut srv = start_loopback_server(ServerConfig {
             port: 0,
             assets,
@@ -2421,7 +2328,7 @@ mod tests {
         assert!(r_405.starts_with("HTTP/1.1 405 Method Not Allowed") && r_405.contains("Allow: GET\r\n"));
 
         // Valid session= cookie serves native Linux metrics directly.
-        let r_ok = send("GET /api/v1/sys/stats HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: theme=dark; session=r4-tok\r\n\r\n");
+        let r_ok = send("GET /api/v1/sys/stats HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: theme=dark; __Host-session=r4-tok\r\n\r\n");
         if cfg!(target_os = "linux") {
             assert!(r_ok.starts_with("HTTP/1.1 200 OK"), "got: {r_ok}");
             assert!(r_ok.contains("X-MSO-Native-Handler: sys_metrics\r\n"));
@@ -2434,18 +2341,13 @@ mod tests {
             assert!(r_ok.starts_with("HTTP/1.1 503 Service Unavailable"), "got: {r_ok}");
         }
 
-        // Upstream must never have received any connection.
-        assert!(
-            matches!(up_listener.accept(), Err(ref e) if e.kind() == io::ErrorKind::WouldBlock),
-            "native_metrics must never contact upstream"
-        );
-
+        auth.join().unwrap();
         srv.stop();
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn serves_native_fs_search_with_cookie_gate_and_jail_exclusions() {
+    fn serves_native_fs_search_with_live_authorization_and_jail_exclusions() {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let dir = std::env::temp_dir().join(format!("mso-rust-srv-r4-fs-assets-{nanos}"));
         let jail = std::env::temp_dir().join(format!("mso-rust-srv-r4-fs-jail-{nanos}"));
@@ -2469,13 +2371,8 @@ mod tests {
         fs::write(jail.join(".git/hello.txt"), "git").unwrap();
         fs::write(jail.join("node_modules/pkg/hello.js"), "nm").unwrap();
 
-        // Bind a non-blocking upstream listener to prove native fs_jail never contacts Node upstream.
-        let up_listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        up_listener.set_nonblocking(true).unwrap();
-        let up_port = up_listener.local_addr().unwrap().port();
-
         let assets = AssetRoot::open(&dir).unwrap();
-        let api_origin = Some(parse_loopback_origin(&format!("http://127.0.0.1:{up_port}")).unwrap());
+        let (api_origin, auth) = native_fixture(&["fs/search", "fs/search"], "session=r4-fs");
         let mut srv = start_loopback_server(ServerConfig {
             port: 0,
             assets,
@@ -2522,12 +2419,7 @@ mod tests {
         let body_enc = r_enc.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
         assert_eq!(body_enc, r#"{"matches":["src/hello-world.rs"]}"#);
 
-        // Upstream must never have received any connection.
-        assert!(
-            matches!(up_listener.accept(), Err(ref e) if e.kind() == io::ErrorKind::WouldBlock),
-            "native_fs_root must never contact upstream"
-        );
-
+        auth.join().unwrap();
         srv.stop();
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&jail);
@@ -2735,7 +2627,7 @@ mod tests {
     }
 
     #[test]
-    fn serves_native_fs_list_and_read_with_cookie_gate_and_jail_guards() {
+    fn serves_native_fs_list_and_read_with_live_authorization_and_jail_guards() {
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
         let dir = std::env::temp_dir().join(format!("mso-rust-srv-r4-listread-assets-{nanos}"));
         let jail = std::env::temp_dir().join(format!("mso-rust-srv-r4-listread-jail-{nanos}"));
@@ -2762,12 +2654,8 @@ mod tests {
             symlink(outside.join("secret.txt"), jail.join("escape.txt")).unwrap();
         }
 
-        let up_listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        up_listener.set_nonblocking(true).unwrap();
-        let up_port = up_listener.local_addr().unwrap().port();
-
         let assets = AssetRoot::open(&dir).unwrap();
-        let api_origin = Some(parse_loopback_origin(&format!("http://127.0.0.1:{up_port}")).unwrap());
+        let (api_origin, auth) = native_fixture(&["fs/list", "fs/list", "fs/list", "fs/list", "fs/read", "fs/read", "fs/read", "fs/read", "fs/read", "fs/read"], "session=r4-fs");
         let mut srv = start_loopback_server(ServerConfig {
             port: 0,
             assets,
@@ -2840,12 +2728,7 @@ mod tests {
         assert!(send("GET /api/v1/fs/read?path=notes HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: session=r4-fs\r\n\r\n").starts_with("HTTP/1.1 400 Bad Request"));
         assert!(send("GET /api/v1/fs/read?path=huge.txt HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: session=r4-fs\r\n\r\n").starts_with("HTTP/1.1 413 Payload Too Large"));
 
-        // Upstream must never have been contacted
-        assert!(
-            matches!(up_listener.accept(), Err(ref e) if e.kind() == io::ErrorKind::WouldBlock),
-            "native fs/list and fs/read must never contact upstream"
-        );
-
+        auth.join().unwrap();
         srv.stop();
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&jail);
@@ -2968,10 +2851,11 @@ mod tests {
         fs::write(outside.join("secret.txt"), "OUTSIDE").unwrap();
 
         let assets = AssetRoot::open(&dir).unwrap();
+        let (api_origin, auth) = native_fixture(&["sys/processes", "fs/usage", "fs/usage", "fs/usage"], "session=ok");
         let mut srv = start_loopback_server(ServerConfig {
             port: 0,
             assets,
-            api_origin: None,
+            api_origin,
             managed_hosts: ManagedHostConfig::default(),
             native_metrics: true,
             native_fs_root: Some(jail.clone()),
@@ -3024,6 +2908,7 @@ mod tests {
         let usage_ssh = send("GET /api/v1/fs/usage?path=.ssh HTTP/1.1\r\nHost: mso.example.com\r\nCookie: session=ok\r\n\r\n");
         assert!(usage_ssh.starts_with("HTTP/1.1 403 Forbidden") && usage_ssh.contains("sensitive_path_denied"));
 
+        auth.join().unwrap();
         srv.stop();
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&jail);

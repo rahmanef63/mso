@@ -39,10 +39,13 @@
     fn();
   }
 
+  let trigger = $state<HTMLButtonElement>();
+
   function onMenuKeydown(event: KeyboardEvent) {
     if (event.key === "Escape") {
       event.stopPropagation();
       onClose();
+      trigger?.focus();
     }
   }
 </script>
@@ -55,7 +58,8 @@
     type="button"
     class="entry-menu-btn"
     disabled={busy}
-    aria-haspopup="true"
+    bind:this={trigger}
+    title={`Actions for ${entry.name}`}
     aria-expanded={open}
     aria-label={`Actions for ${entry.name}`}
     data-entry-menu={entry.name}

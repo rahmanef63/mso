@@ -78,9 +78,20 @@ export function formatMtime(mtime?: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+export type FileTypeFilter = "all" | "dir" | "file" | "documents" | "image" | "audio" | "video" | "code" | "archive";
+
+function matchesType(entry: FsEntryMeta, filter: FileTypeFilter): boolean {
+  if (filter === "dir" || filter === "file") return entry.kind === filter;
+  if (entry.kind !== "file") return false;
+  if (filter === "archive") return ARCHIVE_EXTS.has(entryExt(entry));
+  const media = mediaKindFor(entry);
+  if (filter === "documents") return media === "text" || media === "pdf" || media === "markdown";
+  return media === filter;
+}
+
 export function filterAndSortEntries(
   entries: readonly FsEntryMeta[],
-  opts: { query?: string; showHidden?: boolean; sort?: SortSpec } = {},
+  opts: { fileType?: FileTypeFilter; query?: string; showHidden?: boolean; sort?: SortSpec } = {},
 ): FsEntryMeta[] {
   const showHidden = opts.showHidden ?? true;
   const needle = (opts.query ?? "").trim().toLowerCase();
@@ -90,7 +101,7 @@ export function filterAndSortEntries(
   const filtered = entries.filter((entry) => {
     if (!showHidden && isHiddenEntry(entry)) return false;
     if (needle && !entry.name.toLowerCase().includes(needle)) return false;
-    return true;
+    return !opts.fileType || opts.fileType === "all" || matchesType(entry, opts.fileType);
   });
 
   return filtered.sort((a, b) => {
@@ -108,4 +119,12 @@ export function filterAndSortEntries(
     }
     return cmp * dirMul;
   });
+}
+
+export function visibleFileSelection(entries: readonly FsEntryMeta[], selected: ReadonlySet<string>): Set<string> {
+  const visible = new Set<string>();
+  if (selected.size) {
+    for (const entry of entries) if (selected.has(entry.name)) visible.add(entry.name);
+  }
+  return visible;
 }

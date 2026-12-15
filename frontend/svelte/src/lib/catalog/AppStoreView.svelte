@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import {
     createAppStoreController,
     type AppStoreState,
@@ -229,7 +230,7 @@
         </div>
 
         {#if visibleCards.length === 0}
-          <p class="feedback pending" role="status">No apps match this search and category filter.</p>
+          <NoMatches message={`No apps match this search and category filter.`} reset={() => { filterQuery = ""; category = "all"; }} />
         {:else}
           <ul class="store-grid" aria-label="App catalog entries">
             {#each visibleCards as card (card.key)}

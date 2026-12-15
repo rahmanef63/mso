@@ -29,12 +29,12 @@
   let selectedGraphId = $state<string | null>(null), draft = $state<WorkflowGraphDraft | null>(null);
   let selectedNodeId = $state<string | null>(null), selectedEdgeId = $state<string | null>(null);
   let activeRun = $state<WorkflowRunDetail | null>(null), loadingRunDetail = $state(false), busy = $state(false);
-  let filterQuery = $state(""), statusFilter = $state<StatusFilter>("all"), runFilter = $state<RunStateFilter>("all");
+  let filterQuery = $state(""), runQuery = $state(""), statusFilter = $state<StatusFilter>("all"), runFilter = $state<RunStateFilter>("all");
   let mobilePane = $state<StudioPane>("canvas");
   let abortCtrl: AbortController | undefined;
   let visibleGraphs = $derived(filterGraphDetails(graphs, filterQuery, statusFilter));
   let activeGraph = $derived(graphs.find((g) => g.id === selectedGraphId) ?? visibleGraphs[0] ?? null);
-  let visibleRuns = $derived(filterRunSummaries(runs, filterQuery, runFilter));
+  let visibleRuns = $derived(filterRunSummaries(runs, runQuery, runFilter));
   let dirty = $derived(isDraftDirty(activeGraph, draft));
   let selectedNode = $derived(draft?.nodes.find((n) => n.id === selectedNodeId) ?? null);
   let selectedEdge = $derived(draft?.edges.find((e) => e.id === selectedEdgeId) ?? null);
@@ -46,7 +46,6 @@
     const list = tab === "graphs" ? graphs : runs, visible = tab === "graphs" ? visibleGraphs : visibleRuns;
     return list.length === 0 ? "empty" : visible.length === 0 ? "no-filter-matches" : "ready";
   });
-
   function syncDraft(target: WorkflowGraphDetail | null) {
     draft = target ? draftFromDetail(target) : null; selectedNodeId = null; selectedEdgeId = null;
   }
@@ -55,6 +54,7 @@
     selectedGraphId = found?.id ?? null; syncDraft(found); mobilePane = "canvas";
   }
   async function loadTab(nextTab: WorkflowsTab) {
+    if (dirty) return;
     tab = nextTab; abortCtrl?.abort(); const ctrl = (abortCtrl = new AbortController());
     loadKind = "loading"; errorMsg = "";
     try {
@@ -148,18 +148,18 @@
     <h2 id="workflows-title">Workflows</h2>
     <div class="actions">
       <div class="wf-tabs" role="tablist" aria-label="Workflow views">
-        <button type="button" role="tab" aria-selected={tab === "graphs"} class:primary={tab === "graphs"} onclick={() => void loadTab("graphs")}>Graphs</button>
-        <button type="button" role="tab" aria-selected={tab === "runs"} class:primary={tab === "runs"} onclick={() => void loadTab("runs")}>Recent Runs</button>
+        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "graphs"} class:primary={tab === "graphs"} onclick={() => void loadTab("graphs")}>Graphs</button>
+        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "runs"} class:primary={tab === "runs"} onclick={() => void loadTab("runs")}>Recent Runs</button>
       </div>
       {#if tab === "graphs" && activeGraph}
         <button type="button" class="primary" disabled={busy || dirty} title={dirty ? "Save draft before running" : "Run workflow"} onclick={triggerRun}>Run Workflow</button>
       {/if}
-      <button type="button" disabled={loadKind === "loading" || busy} onclick={refresh}>{loadKind === "loading" ? "Loading..." : "Refresh"}</button>
+      <button type="button" disabled={loadKind === "loading" || busy || dirty} onclick={refresh}>{loadKind === "loading" ? "Loading..." : "Refresh"}</button>
     </div>
   </header>
   {#if dirty && draft}
     <div class="wf-draft-bar" role="region" aria-label="Unsaved workflow draft">
-      <span class="wf-unsaved-pill">Unsaved changes</span>
+      <span class="wf-unsaved-pill">Unsaved changes. Save or discard before switching workflows.</span>
       <div class="actions">
         <button type="button" class="primary wf-bar-btn" disabled={busy} onclick={saveDraft}>Save changes</button>
         <button type="button" class="wf-bar-btn" disabled={busy} onclick={() => syncDraft(activeGraph)}>Discard</button>
@@ -173,12 +173,12 @@
     {:else if tab === "graphs"}
       <div class="wf-mobile-nav" role="tablist" aria-label="Studio panes">
         <button type="button" role="tab" aria-selected={mobilePane === "library"} class:primary={mobilePane === "library"} onclick={() => { mobilePane = "library"; }}>Library</button>
-        <button type="button" role="tab" aria-selected={mobilePane === "canvas"} class:primary={mobilePane === "canvas"} onclick={() => { mobilePane = "canvas"; }}>Inspect graph</button>
+        <button type="button" role="tab" aria-label="Inspect graph" aria-selected={mobilePane === "canvas"} class:primary={mobilePane === "canvas"} onclick={() => { mobilePane = "canvas"; }}>Graph</button>
         <button type="button" role="tab" aria-selected={mobilePane === "inspector"} class:primary={mobilePane === "inspector"} onclick={() => { mobilePane = "inspector"; }}>Inspector</button>
       </div>
-      <div class="wf-studio" data-mobile-pane={mobilePane}>
+      <div class="wf-studio" data-mobile-pane={mobilePane} inert={busy}>
         <div class="wf-pane-lib">
-          <WorkflowLibraryRail graphs={visibleGraphs} totalCount={graphs.length} activeId={activeGraph?.id ?? null} {filterQuery} {statusFilter} {busy}
+          <WorkflowLibraryRail graphs={visibleGraphs} totalCount={graphs.length} activeId={activeGraph?.id ?? null} {filterQuery} {statusFilter} busy={busy || dirty}
             onFilterChange={(v) => { filterQuery = v; }} onStatusChange={(s) => { statusFilter = s; }}
             onSelect={selectGraph} onCreateFromTemplate={createFromTemplate} onDuplicate={duplicateGraph} onDelete={deleteGraph} />
         </div>
@@ -201,8 +201,8 @@
         </div>
       </div>
     {:else}
-      <WorkflowRunsPanel runs={visibleRuns} {totalRuns} {filterQuery} stateFilter={runFilter} selectedRun={activeRun} loadingDetail={loadingRunDetail} {busy}
-        onFilterChange={(v) => { filterQuery = v; }} onStateFilterChange={(s) => { runFilter = s; }}
+      <WorkflowRunsPanel runs={visibleRuns} {totalRuns} filterQuery={runQuery} stateFilter={runFilter} selectedRun={activeRun} loadingDetail={loadingRunDetail} {busy}
+        onFilterChange={(v) => { runQuery = v; }} onStateFilterChange={(s) => { runFilter = s; }}
         onInspectRun={inspectRun} {onStopRun} {onRetryRun} {onDeleteRun} />
     {/if}
   </div>

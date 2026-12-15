@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import "./ServicesList.css";
   import { onMount } from "svelte";
   import {
@@ -152,7 +153,7 @@
       {#if view.inventory.services.length === 0}
         <p>No systemd services reported by the host.</p>
       {:else if visibleServices.length === 0}
-        <p>No services match the current filter.</p>
+        <NoMatches message={`No services match the current filter.`} reset={() => { filterQuery = ""; statusFilter = "all"; }} />
       {:else}
         <ul class="service-list" aria-label="Service inventory">
           {#each visibleServices as svc (serviceKey(svc.scope, svc.unit))}

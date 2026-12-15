@@ -3,18 +3,9 @@
   import { formatTimecode, moveItem } from "./creative-state.ts";
   import { downloadJsonFile, slugifyFilename } from "./reel-snapshot.ts";
   import {
-    addTagToAsset,
-    buildStudioManifest,
-    computeQueueOffsets,
-    createProjectAsset,
-    duplicateStudioAsset,
-    filterStudioAssets,
-    parseDurationInput,
-    removeTagFromAsset,
-    summarizeStudioBatch,
-    type StudioKindFilter,
-    type StudioProjectAsset,
-    type StudioViewMode,
+    addTagToAsset, buildStudioManifest, computeQueueOffsets, createProjectAsset, duplicateStudioAsset,
+    filterStudioAssets, parseDurationInput, removeTagFromAsset, summarizeStudioBatch,
+    type StudioKindFilter, type StudioProjectAsset, type StudioViewMode,
   } from "./studio-model.ts";
   import StudioAssetBin from "./StudioAssetBin.svelte";
   import StudioInspector from "./StudioInspector.svelte";
@@ -41,7 +32,7 @@
   let summary = $derived(summarizeStudioBatch(assets));
   let offsets = $derived(computeQueueOffsets(assets));
   let filteredAssets = $derived(filterStudioAssets(assets, kindFilter, searchQuery));
-  let selectedAsset = $derived(assets.find((a) => a.id === selectedId) ?? filteredAssets[0] ?? assets[0] ?? null);
+  let selectedAsset = $derived(filteredAssets.find((a) => a.id === selectedId) ?? filteredAssets[0] ?? null);
   let selectedIndex = $derived(selectedAsset ? assets.findIndex((a) => a.id === selectedAsset.id) : -1);
 
   function addManualAsset(event: SubmitEvent) {
@@ -123,24 +114,26 @@
     <div class="title-wrap">
       <h2 id="media-studio-title" class="sr-only">Media Studio</h2>
       <input type="text" class="project-title" aria-label="Studio project title" bind:value={projectTitle} />
+      {#if assets.length}
       <div class="summary-badges" aria-label="Batch duration summary">
         <span class="role-badge">{summary.totalCount} {summary.totalCount === 1 ? "asset" : "assets"}</span>
         <span class="role-badge">Total {formatTimecode(summary.totalDurationSec)} ({summary.totalDurationSec}s)</span>
         <span class="role-badge">Img {summary.counts.image} | Vid {summary.counts.video} | Aud {summary.counts.audio}</span>
       </div>
+      {/if}
     </div>
     <div class="header-actions">
-      <button type="button" class:active={showVpsBrowser} aria-pressed={showVpsBrowser} onclick={() => { showVpsBrowser = !showVpsBrowser; }}>
+      <button type="button" class:primary={!assets.length} aria-expanded={showVpsBrowser} onclick={() => { showVpsBrowser = !showVpsBrowser; }}>
         {showVpsBrowser ? "Hide VPS Browser" : "Browse VPS"}
       </button>
-      <button type="button" class="primary" onclick={exportManifest}>Export Manifest JSON</button>
+      {#if assets.length}<button type="button" class="primary" onclick={exportManifest}>Export Manifest JSON</button>{/if}
     </div>
   </header>
 
   <form class="studio-form" onsubmit={addManualAsset}>
     <div class="field grow">
       <label for="studio-path">Host media path</label>
-      <input id="studio-path" type="text" bind:value={pathInput} placeholder="/path/to/clip.mp4 or ~/photo.png" autocomplete="off" />
+      <input id="studio-path" type="text" bind:value={pathInput} placeholder="~/video/clip.mp4" autocomplete="off" />
     </div>
     <div class="field dur-field">
       <label for="studio-duration">Duration (s)</label>
@@ -157,6 +150,7 @@
     <p class="feedback {notice.tone}" role="status">{notice.text}</p>
   {/if}
 
+  {#if assets.length}
   <div class="filter-bar">
     <div class="kind-tabs" role="group" aria-label="Filter by media kind">
       {#each KIND_FILTERS as f (f.id)}
@@ -172,16 +166,19 @@
     </div>
   </div>
 
+  {#if !filteredAssets.length}
+    <button class="reset" type="button" onclick={() => { kindFilter = "all"; searchQuery = ""; }}>Clear filters</button>
+  {/if}
   <div class="studio-workspace">
     <StudioAssetBin
-      allAssets={assets}
-      {filteredAssets}
+      allAssets={assets} {filteredAssets}
       selectedId={selectedAsset?.id ?? null}
       {viewMode}
       onSelect={(id) => { selectedId = id; }}
       onReorder={reorderAsset}
       onRemove={removeAsset}
     />
+    {#if selectedAsset}
     <StudioInspector
       asset={selectedAsset}
       queueIndex={selectedIndex}
@@ -195,5 +192,9 @@
       onDuplicate={duplicateAsset}
       onRemove={removeAsset}
     />
+    {/if}
   </div>
+  {:else if !showVpsBrowser}
+    <p class="empty-project">Choose files from the VPS or enter a media path. Arrange the assets and set their durations before exporting the project as JSON.</p>
+  {/if}
 </section>

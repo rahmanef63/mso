@@ -6,6 +6,7 @@ pub mod desktop;
 pub mod fs_jail;
 pub mod http;
 pub mod managed;
+mod native_auth;
 pub mod origin;
 pub mod proxy;
 pub mod server;

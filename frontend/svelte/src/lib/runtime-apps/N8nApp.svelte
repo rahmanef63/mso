@@ -2,6 +2,8 @@
   import { onMount } from "svelte";
   import { ApiError, readN8nApp, safeDashboardUrl, type ManagedAppItem } from "./runtime-apps-api.ts";
 
+  let { onOpenManagedApps }: { onOpenManagedApps?: () => void } = $props();
+
   type N8nView =
     | { kind: "loading" }
     | { kind: "ready"; app: ManagedAppItem | null }
@@ -74,6 +76,9 @@
       <button type="button" class="n8n-small" disabled={view.kind === "loading"} onclick={refresh}>
         {view.kind === "loading" ? "Checking..." : "Refresh status"}
       </button>
+      {#if onOpenManagedApps && view.kind === "ready" && (!live || !dashboardHref)}
+        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
+      {/if}
       {#if live && dashboardHref}
         <button type="button" class="n8n-small" onclick={reloadFrame}>Reload editor</button>
         <a class="n8n-link" href={dashboardHref} target="_blank" rel="noopener noreferrer">Open externally</a>
@@ -91,7 +96,7 @@
       <ol>
         <li>Install n8n through a container runtime or a systemd unit registered with MSO managed apps.</li>
         <li>Confirm it appears as installed in Managed Apps and reports a dashboard URL.</li>
-        <li>Refresh status above, then the embedded editor loads in this bar.</li>
+        <li>Refresh status above, then the editor will open in this window.</li>
       </ol>
       {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
     </div>
@@ -105,14 +110,14 @@
   {:else if !live}
     <div class="n8n-fallback">
       <strong>n8n is {app?.state || "not running"}.</strong>
-      <p>Start it from Managed Apps. The embedded editor reloads here once it reports healthy.</p>
+      <p>Start it from Managed Apps. Return here and refresh status when it is healthy.</p>
       {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
     </div>
   {:else}
     {#if frameError}<p class="feedback error" role="alert">{frameError}</p>{/if}
     <div class="n8n-frame">
       {#key frameTick}
-        <iframe
+        <iframe referrerpolicy="no-referrer"
           src={`${dashboardHref}#embed-${frameTick}`}
           title="n8n workflow editor"
           allow="clipboard-read; clipboard-write; fullscreen"

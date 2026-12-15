@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    CLIPBOARD_HARD_MAX,
+    CLIPBOARD_HARD_MAX, SNIPPET_MAX_CHARS,
     filterClipboardItems,
     getSharedClipboardStore,
     type ClipboardItem,
@@ -18,11 +18,13 @@
     statusTone: "" as "" | "ok" | "error",
   });
 
+  let confirming = $state(false);
   let filtered = $derived(filterClipboardItems(view.items, view.query));
 
   $effect(() => {
     const target = activeStore;
     return target.subscribe((next) => {
+      confirming = false;
       view.items = next;
     });
   });
@@ -35,6 +37,10 @@
   function handleAdd(event: SubmitEvent) {
     event.preventDefault();
     const raw = view.draft;
+    if (raw.length > SNIPPET_MAX_CHARS) {
+      setStatus("This snippet exceeds 65,536 characters. Split it before saving.", "error");
+      return;
+    }
     if (!raw.trim()) {
       setStatus("Enter text before adding a snippet.", "error");
       return;
@@ -80,18 +86,18 @@
       <h3 class="app-title">Clipboard history</h3>
       <p class="clip-meta">{view.items.length} / {CLIPBOARD_HARD_MAX} snippets stored in session</p>
     </div>
-    <button
-      type="button"
-      class="danger"
-      disabled={view.items.length === 0}
-      onclick={handleClearAll}
-    >
-      Clear all
-    </button>
+    {#if confirming}
+      <div class="actions">
+        <button type="button" onclick={() => { confirming = false; }}>Cancel</button>
+        <button type="button" class="danger" onclick={handleClearAll}>Confirm clear all ({view.items.length})</button>
+      </div>
+    {:else if view.items.length}
+      <button type="button" class="danger" onclick={() => { confirming = true; }}>Clear all</button>
+    {/if}
   </header>
 
   <form class="clip-form" onsubmit={handleAdd}>
-    <label class="sr-only" for="clipboard-snippet-input">New clipboard snippet</label>
+    <label for="clipboard-snippet-input">New snippet</label>
     <textarea
       id="clipboard-snippet-input"
       rows="3"
@@ -99,7 +105,8 @@
       bind:value={view.draft}
     ></textarea>
     <div class="actions">
-      <button type="submit" class="primary">Add snippet</button>
+      <button type="submit" class="primary" disabled={!view.draft.trim()}>Add snippet</button>
+      {#if view.draft.length > 1000}<span>{view.draft.length.toLocaleString()} / 65,536</span>{/if}
       {#if view.draft}
         <button type="button" onclick={() => { view.draft = ""; }}>Clear input</button>
       {/if}
@@ -130,7 +137,7 @@
   {#if filtered.length === 0}
     <p class="clip-empty">
       {view.items.length === 0
-        ? "Snippets stay available until this session ends."
+        ? "Signing out clears saved snippets. Avoid saving passwords or API keys."
         : `No snippets match "${view.query.trim()}".`}
     </p>
   {:else}
@@ -154,7 +161,14 @@
 <style>
   .clipboard-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 0.75rem); min-width: 0; }
   .clip-meta { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--muted); }
-  .clip-form { display: grid; gap: 0.5rem; }
+  .clip-form {
+    display: grid;
+    padding: var(--feature-gap);
+    background: var(--feature-panel);
+    border-radius: var(--feature-panel-radius);
+    gap: 0.5rem;
+  }
+  .clip-form label { font-weight: 600; }
   .clip-form textarea {
     width: 100%; padding: 0.5rem 0.75rem; font: inherit; resize: vertical;
     background: var(--panel); color: var(--text);

@@ -98,3 +98,37 @@
   .files-shell.is-finder .finder-table-shell .entry-row,
   .files-shell .folder-context button { min-height: 44px; }
 }
+.files-shell .folder-type {
+  min-height: 32px;
+  width: auto;
+  max-width: 8rem;
+  font-size: 0.8125rem;
+}
+.files-shell .folder-context .folder-type { margin-left: auto; }
+.files-shell .folder-context .folder-type + button { margin-left: 0; }
+.files-shell .folder-search {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+.files-shell .folder-search .folder-type {
+  min-height: var(--ui-control-height);
+  max-width: 40%;
+}
+.files-shell .folder-search .ios-search-pill { min-width: 0; }
+.files-shell:is(.is-android-files, .is-ios-files) .entry-item .entry-delete { display: none; }
+.files-shell:is(.is-android-files, .is-ios-files) .entry-menu-btn {
+  min-height: var(--ui-control-height);
+  min-width: var(--ui-control-height);
+  background: transparent;
+  border: 0;
+}
+.files-shell:is(.is-android-files, .is-ios-files) .entry-menu-pop {
+  max-height: 38dvh;
+  overflow-y: auto;
+  background: var(--panel-solid);
+}
+.files-shell:is(.is-android-files, .is-ios-files) .menu-item { min-height: var(--ui-control-height); }

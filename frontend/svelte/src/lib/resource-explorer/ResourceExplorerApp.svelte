@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import { onMount } from "svelte";
   import { ApiError } from "../host-api.ts";
   import { readReportPreview, readResourceFile, readResources, resourceUrl, type Resource, type ResourceKind } from "./resources-api.ts";
@@ -88,7 +89,12 @@
     {#if unavailable && !error}<p role="status">Some sessions could not be read ({unavailable}).</p>{/if}
     {#if loading}<p role="status">Loading resources…</p>
     {:else if !error && !resources.length}
-      <p>{nextBefore ? "No matching resources in these sessions. Search older sessions below." : filters.q || filters.kind ? "No matching resources." : "No resources yet. Save a workflow report or register a session artifact to see it here."}</p>
+      {#if filters.q || filters.kind}
+        <NoMatches message={nextBefore ? "No matching resources in these sessions. Search older sessions below." : "No matching resources."}
+          reset={() => { q = ""; kind = ""; void load(); }} />
+      {:else}
+        <p>{nextBefore ? "No matching resources in these sessions. Search older sessions below." : "No resources yet. Save a workflow report or register a session artifact to see it here."}</p>
+      {/if}
     {/if}
     <div class="resource-grid">
       {#if resources.length}

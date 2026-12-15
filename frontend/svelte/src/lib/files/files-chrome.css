@@ -865,7 +865,7 @@
   font-size: 16px;
 }
 .files-shell.is-ios-files .entry-trailing { min-width: 0; flex-shrink: 0; gap: 6px; }
-.files-shell.is-ios-files .entry-item .entry-actions { display: none; }
+.files-shell.is-ios-files .entry-item .entry-actions { display: flex; }
 .files-shell.is-ios-files .entry-row .folder-glyph { width: 20px; height: 20px; }
 .files-shell.is-ios-files .entry-row.selected .folder-glyph { fill: #ffffff; }
 

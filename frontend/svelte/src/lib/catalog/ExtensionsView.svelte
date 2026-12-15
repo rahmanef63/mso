@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import { onMount } from "svelte";
   import {
     createExtensionsController,
@@ -191,7 +192,7 @@
           {#if view.features.length === 0}
             <p>No modular feature packages installed under ~/.mso/features.</p>
           {:else if visibleFeatures.length === 0}
-            <p>No modular features match this search.</p>
+            <NoMatches message={`No modular features match this search.`} reset={() => { filterQuery = ""; }} />
           {:else}
             <ul class="ext-grid" aria-label="Modular features">
               {#each visibleFeatures as feat (feat.id)}
@@ -202,7 +203,7 @@
         {:else if view.skills.length === 0 && view.recipes.length === 0}
           <p>No skills or recipes registered for this workspace.</p>
         {:else if visibleSkills.length === 0 && visibleRecipes.length === 0}
-          <p>No skills or recipes match this search.</p>
+          <NoMatches message={`No skills or recipes match this search.`} reset={() => { filterQuery = ""; }} />
         {:else}
           {#if visibleSkills.length > 0}
             <ul class="ext-grid" aria-label="Agent skills">

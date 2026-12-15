@@ -28,11 +28,20 @@ export const SETTINGS_SECTIONS: readonly SectionMeta[] = [
   { id: "about", label: "About", subtitle: "Version, changelog, and build provenance", icon: "g-info", tint: "#475569" },
 ];
 
+const controlNames: Partial<Record<SettingsSectionId, string>> = {
+  appearance: "dock position visibility menu bar monitor quota desktop mobile dark light accent color theme presets reduce motion glass transparency high contrast",
+  account: "sign in auto lock timer paired devices",
+  models: "API key connection test",
+  system: "disk space backup restore",
+  mcp: "project MCP",
+  a2a: "A2A",
+};
+
 export function filterSections(query: string): readonly SectionMeta[] {
   const q = query.trim().toLowerCase();
   if (!q) return SETTINGS_SECTIONS;
   return SETTINGS_SECTIONS.filter(
-    (s) => s.label.toLowerCase().includes(q) || s.subtitle.toLowerCase().includes(q),
+    (s) => `${s.label} ${s.subtitle} ${controlNames[s.id] ?? ""}`.toLowerCase().includes(q),
   );
 }
 

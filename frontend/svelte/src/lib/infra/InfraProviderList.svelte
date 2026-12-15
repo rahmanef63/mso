@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import type { ConvexProjectKind, DoctorResult, InfraProviderRow } from "./infra-workspace-api.ts";
 
   let {
@@ -49,7 +50,7 @@
 {#if all.length === 0}
   <p>No infrastructure providers are registered for this installation.</p>
 {:else if visible.length === 0}
-  <p>No providers match "{filterQuery.trim()}".</p>
+  <NoMatches message={`No providers match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
 {:else}
   <ul class="infra-list" aria-label="Infrastructure providers">
     {#each visible as row (row.id)}

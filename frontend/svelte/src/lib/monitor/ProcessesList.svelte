@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import "./ProcessesList.css";
   import { onMount } from "svelte";
   import { createVisibilityPoller, getWindowVisibilityContext } from "../window-visibility.ts";
@@ -111,7 +112,7 @@
     {:else if view.processes.length === 0}
       <p>No active processes reported by the host.</p>
     {:else if visibleProcesses.length === 0}
-      <p>No processes match "{filterQuery.trim()}".</p>
+      <NoMatches message={`No processes match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
     {:else}
       <div class="process-scroll" role="region" aria-label="Process inventory" tabindex="-1">
         <table class="process-table">

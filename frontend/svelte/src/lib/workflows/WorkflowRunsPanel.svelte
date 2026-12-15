@@ -49,6 +49,20 @@
   let confirmDeleteId = $state<string | null>(null);
   let confirmRetryId = $state<string | null>(null);
   const filters: readonly RunStateFilter[] = ["all", "running", "completed", "failed"];
+  let inspector = $state<HTMLDivElement>();
+  let inspecting = $state<string | null>(null);
+  function inspect(id: string) {
+    confirmDeleteId = confirmRetryId = null;
+    inspecting = id;
+    onInspectRun(id);
+  }
+  $effect(() => {
+    if (inspecting && selectedRun?.id === inspecting && !loadingDetail && inspector) {
+      inspector.focus({ preventScroll: true });
+      inspector.scrollIntoView({ block: "nearest" });
+      inspecting = null;
+    }
+  });
 </script>
 
 <div class="wf-runs-shell">
@@ -81,7 +95,8 @@
   {#if totalRuns === 0}
     <p class="wf-empty">No recent workflow runs recorded.</p>
   {:else if runs.length === 0}
-    <p class="wf-empty">No recent workflow runs match "{filterQuery.trim() || stateFilter}".</p>
+    <p class="wf-empty" role="status">No matching runs in the loaded history.</p>
+    <button type="button" class="wf-reset" onclick={() => { onFilterChange(""); onStateFilterChange("all"); }}>Clear filters</button>
   {:else}
     <p class="wf-summary">
       Showing {runs.length} of {totalRuns} recorded {totalRuns === 1 ? "run" : "runs"}.
@@ -91,7 +106,7 @@
         {#each runs as run (run.id)}
           {@const active = selectedRun?.id === run.id}
           <li class="wf-run-card" class:active>
-            <button type="button" class="wf-run-select" aria-pressed={active} onclick={() => onInspectRun(run.id)}>
+            <button type="button" class="wf-run-select" aria-pressed={active} disabled={busy} onclick={() => inspect(run.id)}>
               <div class="wf-run-head">
                 <strong>{run.graphName}</strong>
                 <span class="wf-pill" data-tone={runTone(run.state)}>{run.state.replace(/_/g, " ")}</span>
@@ -106,11 +121,11 @@
         {/each}
       </ul>
 
-      <div class="wf-run-inspector" aria-label="Run step inspector">
+      <div class="wf-run-inspector" bind:this={inspector} tabindex="-1" role="region" aria-label="Run step inspector">
         {#if loadingDetail}
           <p class="wf-empty">Loading step-by-step execution details...</p>
-        {:else if !selectedRun}
-          <p class="wf-empty">Select a run to inspect step timings, status badges, logs, and diagnostics.</p>
+        {:else if !selectedRun || !runs.some(run => run.id === selectedRun?.id)}
+          <p class="wf-empty">Select a run to see its steps, timing and logs.</p>
         {:else}
           <div class="wf-detail-head">
             <div>
@@ -191,6 +206,15 @@
 
 <style>
   .wf-runs-shell { container: runs / inline-size; display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; overflow-wrap: anywhere; }
+  .wf-reset { justify-self: start; }
+  .wf-runs-shell :is(.wf-search-wrap input, .wf-pill-btn, .wf-step-summary) { min-height: var(--ui-control-height); }
+  .wf-step-name::before { content: "▸ "; }
+  details[open] .wf-step-name::before { content: "▾ "; }
+  @container runs (max-width: 42rem) {
+    .wf-runs-grid .wf-run-list { max-height: 35dvh; }
+    .wf-filter-pills { flex: 1 1 100%; }
+    .wf-filter-pills .wf-pill-btn { flex: 1; padding-inline: 0.35rem; }
+  }
   .wf-runs-toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   .wf-search-wrap { flex: 1 1 12rem; min-width: 0; }
   .wf-search-wrap input { width: 100%; min-width: 0; min-height: 2.1rem; font-size: 0.85rem; }

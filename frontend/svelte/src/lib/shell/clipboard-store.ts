@@ -17,6 +17,7 @@ export type ClipboardStore = {
 };
 
 export const CLIPBOARD_HARD_MAX = 20;
+export const SNIPPET_MAX_CHARS = 65_536;
 
 function clampMaxItems(raw?: number): number {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return CLIPBOARD_HARD_MAX;
@@ -45,7 +46,7 @@ export function createClipboardStore(options?: ClipboardStoreOptions): Clipboard
   }
 
   function add(text: string): string {
-    if (typeof text !== "string" || text.trim().length === 0) {
+    if (typeof text !== "string" || text.length > SNIPPET_MAX_CHARS || text.trim().length === 0) {
       return "";
     }
     if (items.length > 0 && items[0].text === text) {
@@ -102,4 +103,11 @@ export function getSharedClipboardStore(): ClipboardStore {
     sharedStore = createClipboardStore();
   }
   return sharedStore;
+}
+
+
+// Drop references on sign-out or a switch to another device. Never read the system clipboard.
+export function clearSessionClipboard(): void {
+  sharedStore?.clear();
+  sharedStore = null;
 }

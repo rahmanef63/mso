@@ -104,6 +104,11 @@ try {
     await expect(scheduler.getByText("No saved schedules.")).toBeVisible();
     await scheduler.getByLabel("Schedule name").fill("Morning review");
     await scheduler.getByLabel("Workflow", { exact: true }).selectOption("check");
+    await expect(scheduler.locator(".review")).toContainText("Daily at 08:00");
+    await scheduler.getByLabel("Frequency").selectOption("interval");
+    await scheduler.getByLabel("Minutes between runs").fill("1");
+    await expect(scheduler.locator(".review")).toContainText("Every minute");
+    await scheduler.getByLabel("Frequency").selectOption("daily");
     await scheduler.getByRole("button", { name: "Save and activate" }).click();
     await expect(scheduler.getByText("Schedule activated.")).toBeVisible();
     await scheduler.getByRole("button", { name: "Pause", exact: true }).click();
@@ -128,6 +133,8 @@ try {
 
     await page.goto(base + "/task-manager");
     const manager = page.getByRole("region", { name: "Task Manager" });
+    await manager.getByLabel("Filter runs", { exact: true }).fill("missing workflow");
+    await manager.getByRole("button", { name: "Clear filters" }).click();
     await manager.getByRole("button", { name: /Daily checks/ }).click();
     await expect(manager.getByText("The peer needs more input.")).toBeVisible();
     await expect(manager.getByText("blocked", { exact: true })).toBeVisible();

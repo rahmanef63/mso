@@ -14,7 +14,7 @@
     filterIcons(query).filter((icon) => category === "all" || icon.category === category),
   );
   let selected = $derived<IconDefinition | null>(
-    matched.find((icon) => icon.id === selectedId) ?? filterIcons(query)[0] ?? null,
+    matched.find((icon) => icon.id === selectedId) ?? matched[0] ?? null,
   );
 
   async function copy(value: string, label: string) {
@@ -66,7 +66,7 @@
 
   {#if selected}
     <div class="icon-preview-card">
-      <div class="glyph-box" style={`color:${color};`}>
+      <div class="glyph-box" style={`color:${color}; --preview-size:${size}px;`}>
         <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
           stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d={iconPath(selected.id)}></path>
@@ -86,6 +86,7 @@
 
   {#if matched.length === 0}
     <p class="feedback pending" role="status">No icons match the current search and category.</p>
+    <button type="button" onclick={() => { query = ""; category = "all"; }}>Clear filters</button>
   {:else}
     <div class="icon-grid" role="group" aria-label="Icon catalog">
       {#each matched as icon (icon.id)}
@@ -110,7 +111,11 @@
 </div>
 
 <style>
-  .icon-picker { display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; }
+  .icon-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap, 0.75rem); min-width: 0; }
+  .icon-picker .glyph-box { width: max(4rem, var(--preview-size) + 0.5rem); height: auto; aspect-ratio: 1; }
+  .icon-picker .color-field input { width: var(--ui-control-height); height: var(--ui-control-height); }
+  .icon-picker .cat-row button { flex: none; min-width: var(--ui-control-height); }
+  .icon-picker .cat-row button.active, .icon-picker .icon-tile.selected { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, var(--feature-panel)); }
   .picker-toolbar { display: flex; gap: var(--feature-gap, 0.75rem); flex-wrap: wrap; align-items: flex-end; }
   .picker-search { min-width: 0; flex: 1 1 14rem; }
   .preview-controls { display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap; }
@@ -140,6 +145,8 @@
   .tile-id { font-size: 0.625rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @container feature (max-width: 380px) {
     .icon-grid { grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr)); }
-    .tile-label { display: none; }
+    .tile-id { display: none; }
+    .glyph-actions { width: 100%; }
+    .glyph-actions button { flex: 1; }
   }
 </style>

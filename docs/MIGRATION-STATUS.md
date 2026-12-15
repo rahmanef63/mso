@@ -71,7 +71,7 @@ Deleting the host API would remove Files, Terminal, and MCP.
 |---|---|---|
 | HTTP process | Bun `scripts/server.mjs` | start the [Rust host](./RUST-SHELL-PLAN.md#run-the-rust-host) separately |
 | UI bytes | Svelte 5 static build | none |
-| API | the 129 route modules | 6 paths, and only with flags |
+| API | the 129 route modules | 2 metrics paths after Bun authorization, 4 filesystem paths in fixtures only |
 
 Those 6 paths, all inside `try_handle_native_api` in
 `rust-shell/crates/mso-shell-core/src/server.rs`:
@@ -79,7 +79,10 @@ Those 6 paths, all inside `try_handle_native_api` in
 - `--native-metrics`: `/api/v1/sys/stats`, `/api/v1/sys/processes`
 - `--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search`, `/api/v1/fs/usage`
 
-That is 6 of 129 route modules (4.7%). Write, copy, delete, upload, exec,
+Keep `--native-fs-root` disabled on real hosts. Bun denies native filesystem access
+while root and rate-limit policies differ. See the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags).
+
+Write, copy, delete, upload, exec,
 terminal, auth, and MCP stay on the Bun process. `fs/*` as a whole is not native.
 Hybrid memory is the Bun process plus the shell, not a Rust-only process.
 

@@ -7,7 +7,7 @@
   import { normalizeViewMode } from "./files-select-actions.ts";
   import { mountFilesWorkspace } from "./files-mount.ts";
   import { type FsUsageInfo, type UploadProgressState } from "./files-extended-api.ts";
-  import { filterAndSortEntries, type SortDir, type SortField } from "./files-meta.ts";
+  import { filterAndSortEntries, visibleFileSelection, type FileTypeFilter, type SortDir, type SortField } from "./files-meta.ts";
   import { buildPathSegments } from "./files-path-utils.ts";
   import { isBookmarked } from "./files-bookmarks.ts";
   import { dispatchFilesCommand, type FilesCommandId } from "./files-commands.ts";
@@ -41,7 +41,7 @@
   let isMobileVariant = $derived(variant === "ios-files" || variant === "android-files");
   let view = $state<FilesState>({ kind: "loading", path: "~" }), viewMode = $state<FilesViewMode>("list");
   let sortField = $state<SortField>("name"), sortDir = $state<SortDir>("asc"), showHidden = $state(true);
-  let filterText = $state(""), selectedName = $state<string | null>(null), selectedNames = $state<Set<string>>(new Set());
+  let fileType = $state<FileTypeFilter>("all"), filterText = $state(""), selectedName = $state<string | null>(null), selectedNames = $state<Set<string>>(new Set());
   let sidebarOpen = $state(false), openMenuName = $state<string | null>(null), dragActive = $state(false);
   let creatingFolder = $state(false), newFolderName = $state(""), confirmDeleteName = $state<string | null>(null);
   let renamingName = $state<string | null>(null), renameDraft = $state(""), zipTargets = $state<string[] | null>(null);
@@ -52,10 +52,10 @@
   let controller: import("./files-mount.ts").FilesController | undefined, hydrated = false;
   let newFolderInput = $state<HTMLInputElement | undefined>(undefined), editorEl = $state<HTMLTextAreaElement | undefined>(undefined);
   let uploadBar = $state<{ openPicker: () => void } | undefined>(undefined), headerApi = $state<{ focusAddressBar: () => void; focusFilterInput: () => void } | undefined>(undefined);
-  let filteredEntries = $derived.by(() => (view.kind === "ready" ? filterAndSortEntries(view.entries, { query: filterText, showHidden, sort: { field: sortField, dir: sortDir } }) : []));
+  let filteredEntries = $derived.by(() => (view.kind === "ready" ? filterAndSortEntries(view.entries, { query: filterText, fileType, showHidden, sort: { field: sortField, dir: sortDir } }) : []));
   let pathSegments = $derived(buildPathSegments(view.path, view.kind === "ready" ? view.roots : []));
   let folderTitle = $derived(pathSegments.at(-1)?.label ?? "Files"), parentTitle = $derived(pathSegments.length > 1 ? pathSegments.at(-2)?.label ?? "Files" : "Home");
-  let visibleSelection = $derived(new Set([...selectedNames].filter((n) => filteredEntries.some((e) => e.name === n))));
+  let visibleSelection = $derived(visibleFileSelection(filteredEntries, selectedNames));
   let activeTab = $derived(getActiveTab(atlasUi.workspace)), currentBookmarked = $derived(isBookmarked(atlasUi.bookmarks, view.path));
   let isDirty = $derived(editing && view.kind === "ready" && view.preview.kind === "ready" && view.preview.path === editPath && draft !== view.preview.content);
   $effect(() => {
@@ -111,7 +111,7 @@
       { winId, initialPath: getActiveTab(atlasUi.workspace).path, loadUsage: actions.loadUsage, onState: (next) => {
         view = next;
         if (next.kind === "ready" && !atlas.shouldSuppressHistory()) atlasUi.workspace = recordTabNavigation(atlasUi.workspace, atlasUi.workspace.activeTabId, next.path);
-      }, onPath: (p) => onPathChange?.(p) },
+      }, onPath: (p) => onPathChange?.(p), onFolderChange: () => { fileType = "all"; filterText = ""; selectedName = null; } },
       {
         get view() { return view; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = normalizeViewMode(v); },
         get editing() { return editing; }, set editing(v) { editing = v; }, get editPath() { return editPath; }, set editPath(v) { editPath = v; },
@@ -135,7 +135,7 @@
     canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind === "loading"} busy={view.kind === "ready" && view.busy} {viewMode}
     previewOpen={view.kind === "ready" && view.preview.kind !== "idle"} splitOpen={atlasUi.workspace.splitOpen} opsOpen={atlasUi.opsOpen} storageOpen={atlasUi.storageOpen}
     bookmarked={currentBookmarked} shelfCount={atlasUi.shelfItems.length} canUndo={atlasUi.undoStack.undo.length > 0} canRedo={atlasUi.undoStack.redo.length > 0}
-    bind:filterText bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
+    bind:filterText bind:fileType bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
     onSortField={(field) => { sortField = field; }} onToggleSortDir={() => { sortDir = sortDir === "asc" ? "desc" : "asc"; }}
     onToggleHidden={() => { showHidden = !showHidden; }}
     onGoParent={() => void controller?.goParent()} onGoBack={() => atlas.goHistory(-1)} onGoForward={() => atlas.goHistory(1)}
@@ -176,7 +176,7 @@
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
           <div class="entry-pane">
             <FolderOverview {variant} {folderTitle} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
-              onCopy={actions.copyPathText} onNavigate={actions.navigateTo} bind:filterText bind:showHidden />
+              onCopy={actions.copyPathText} onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
             {#if filteredEntries.length > 0}
               <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}

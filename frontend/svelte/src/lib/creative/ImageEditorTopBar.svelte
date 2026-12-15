@@ -72,9 +72,8 @@
 <div class="top-bar">
   <div class="top-row">
     <div class="title-group">
-      <h2 id="image-editor-title">Image Editor</h2>
-      <span class="role-badge">{docWidth}x{docHeight}</span>
-      <span class="role-badge">{rotateDeg} deg</span>
+      <h2 id="image-editor-title" class="sr-only">Image Editor</h2>
+      <span class="dimensions">{docWidth} × {docHeight} px{rotateDeg ? ` · ${rotateDeg}°` : ""}</span>
     </div>
 
     <form class="path-form" onsubmit={submitPath}>
@@ -108,7 +107,10 @@
         </button>
       </div>
 
-      <div class="seg-group" role="group" aria-label="Zoom controls">
+      <select class="compact-zoom" aria-label="Canvas zoom" value={zoomMode} onchange={(e) => onZoomChange(e.currentTarget.value as ZoomMode)}>
+        {#each ZOOM_OPTIONS as opt (opt.mode)}<option value={opt.mode}>{opt.label}</option>{/each}
+      </select>
+      <div class="seg-group zoom-buttons" role="group" aria-label="Zoom controls">
         {#each ZOOM_OPTIONS as opt (opt.mode)}
           <button
             type="button"
@@ -129,7 +131,7 @@
         aria-pressed={inspectorOpen}
         onclick={onToggleInspector}
       >
-        {inspectorOpen ? "Hide Panel" : "Inspector"}
+        Inspector
       </button>
     </div>
   </div>
@@ -162,6 +164,19 @@
 <style>
   .top-bar { display: grid; gap: 0.5rem; padding-bottom: 0.625rem; border-bottom: 1px solid var(--border); }
   .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: space-between; }
+  .dimensions { font: 0.8rem var(--font-mono); color: var(--muted); }
+  .compact-zoom { display: none; }
+  .path-form button, .action-cluster button { flex-shrink: 0; white-space: nowrap; }
+  .inspector-toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+  @container feature (width < 67rem) {
+    .action-cluster .zoom-buttons { display: none; }
+    .compact-zoom { display: inline-block; min-width: 5rem; font-size: 0.8125rem; }
+  }
+  @container feature (width < 47rem) {
+    .top-row .title-group { display: none; }
+    .top-row .path-form, .top-row .action-cluster { flex-basis: 100%; }
+    .action-cluster { justify-content: space-between; }
+  }
   .title-group { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .path-form { display: flex; align-items: center; gap: 0.375rem; flex: 1 1 13rem; max-width: 24rem; min-width: 10rem; }
   .path-form input { flex: 1 1 auto; min-width: 0; min-height: 2rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; font-family: var(--font-mono); }

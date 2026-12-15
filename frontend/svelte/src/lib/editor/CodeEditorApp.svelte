@@ -132,7 +132,7 @@
   <EditorToolbar
     {pathInput} loading={editorStateKind === "loading"}
     {explorerOpen}
-    {wordWrap}
+    {wordWrap} ready={editorStateKind === "ready"}
     {barMode}
     {isMarkdown}
     {showPreview}
@@ -146,7 +146,9 @@
 
   <div class="ide-body" class:with-sidebar={explorerOpen}>
     {#if explorerOpen}
-      <FileExplorerSidebar activePath={ws.activePath} onOpenFile={(p) => void editor?.openTab(p)} onCreateFile={(p) => handleCreateTab(p)} onClose={() => { explorerPreference = false; }}
+      <FileExplorerSidebar activePath={ws.activePath}
+        onOpenFile={(p) => { if (editorWidth <= 640) explorerPreference = false; void editor?.openTab(p); }}
+        onCreateFile={(p) => { if (editorWidth <= 640) explorerPreference = false; handleCreateTab(p); }} onClose={() => { explorerPreference = false; }}
       />
     {/if}
 
@@ -168,7 +170,7 @@
       <div class="workspace-split" class:split-active={showPreview && isMarkdown && editorStateKind === "ready"}>
         {#if !activeTab}
           <div class="empty-state">
-            <p>Select a file from the Explorer, open a path above, or create a new buffer.</p>
+            <p>Open a file from Explorer or enter its path above.</p>
             <button type="button" class="primary empty-btn" onclick={() => handleCreateTab()}>New file</button>
           </div>
         {:else if activeTab.loading}

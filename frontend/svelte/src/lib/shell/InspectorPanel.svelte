@@ -95,6 +95,15 @@
     {#if rows.length === 0}
       <p class="insp-empty">No open windows in the current workspace layout.</p>
     {:else}
+      <ul class="window-list" aria-label="Open windows">
+        {#each rows as win (win.id)}
+          <li>
+            <strong>{win.title}</strong>
+            <span>{windowFlags(win)}</span>
+            <small>{win.app} · ID {win.id} · Z {win.z}</small>
+          </li>
+        {/each}
+      </ul>
       <div class="table-wrap">
         <table class="insp-table">
           <thead>
@@ -150,8 +159,16 @@
   .insp-table tr.is-focused td { font-weight: 600; }
   .insp-table .num { font-variant-numeric: tabular-nums; }
   .insp-table code { font-size: 0.8125rem; }
+  .window-list { display: none; }
   @container feature (max-width: 34rem) {
-    .insp-table th, .insp-table td { padding: 0.5rem; }
-    .insp-table :is(th, td):first-child { overflow-wrap: anywhere; min-width: 6rem; }
+    .table-wrap { display: none; }
+    .window-list { display: block; padding: 0; margin: 0; list-style: none; }
+    .window-list li {
+      display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem;
+      overflow-wrap: anywhere; padding: 0.75rem 0; border-top: 1px solid var(--border);
+    }
+    .window-list strong { flex: 1 1 8rem; }
+    .window-list span { font-size: 0.875rem; }
+    .window-list small { width: 100%; color: var(--muted); }
   }
 </style>

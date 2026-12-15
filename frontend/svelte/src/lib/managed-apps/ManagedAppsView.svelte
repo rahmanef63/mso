@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NoMatches from "../shell/NoMatches.svelte";
   import { onMount } from "svelte";
   import AppCard from "./AppCard.svelte";
   import AppDetailDrawer from "./AppDetailDrawer.svelte";
@@ -99,12 +100,12 @@
   </header>
 
   <div class="controls">
-    <div class="tabs" role="tablist" aria-label="Filter managed apps">
+    <div class="tabs" role="group" aria-label="Filter managed apps">
       {#each OVERVIEW_TABS as item (item.id)}
         <button
-          role="tab"
+          type="button"
           id={`deck-tab-${item.id}`}
-          aria-selected={tab === item.id}
+          aria-pressed={tab === item.id}
           class={tab === item.id ? "active" : ""}
           onclick={() => { tab = item.id; }}
         >
@@ -123,7 +124,7 @@
     <p class="feedback error" role="alert">{quickError}</p>
   {/if}
 
-  <div role="tabpanel" aria-label="Managed applications" aria-live="polite">
+  <div role="region" aria-label="Managed applications" aria-live="polite">
     {#if apps.kind === "loading"}
       <p>Loading managed applications...</p>
     {:else if apps.kind === "error"}
@@ -131,7 +132,7 @@
     {:else if apps.apps.length === 0}
       <p>No managed applications reported by the host.</p>
     {:else if visible.length === 0}
-      <p>No managed applications match this view.</p>
+      <NoMatches message={`No managed applications match this view.`} reset={() => { query = ""; tab = "all"; }} />
     {:else}
       <ul class="grid" aria-label="Managed applications">
         {#each visible as app (app.id)}

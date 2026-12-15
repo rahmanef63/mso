@@ -26,19 +26,20 @@
 
   async function loadFolder(targetPath: string) {
     abortCtrl?.abort();
-    abortCtrl = new AbortController();
+    const request = abortCtrl = new AbortController();
     loading = true;
     error = null;
     try {
-      const data = await listDirectory(targetPath, abortCtrl.signal);
+      const data = await listDirectory(targetPath, request.signal);
+      if (request.signal.aborted) return;
       listing = data;
       currentPath = data.path;
     } catch (err) {
-      if ((err as Error).name !== "AbortError") {
+      if (!request.signal.aborted) {
         error = err instanceof Error ? err.message : "Could not list host directory.";
       }
     } finally {
-      loading = false;
+      if (!request.signal.aborted) loading = false;
     }
   }
 
@@ -72,7 +73,7 @@
       <button type="button" disabled={loading} onclick={() => loadFolder(currentPath)}>
         {loading ? "Loading..." : "Refresh"}
       </button>
-      <button type="button" class="primary" disabled={mediaFiles.length === 0} onclick={importAllMedia}>
+      <button type="button" class="primary" disabled={loading || mediaFiles.length === 0} onclick={importAllMedia}>
         Import all ({mediaFiles.length})
       </button>
     </div>
@@ -90,7 +91,7 @@
     <p class="feedback error" role="alert">{error}</p>
   {/if}
 
-  <div class="browser-list">
+  <div class="browser-list" inert={loading}>
     {#each visibleDirs as dir (dir.name)}
       <button
         type="button"

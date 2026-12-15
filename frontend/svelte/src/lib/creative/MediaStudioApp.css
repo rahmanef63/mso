@@ -6,6 +6,17 @@
   overflow-wrap: anywhere;
 }
 .studio-root { padding: var(--feature-padding); }
+.studio-root .empty-project { max-width: 62ch; margin: 0; color: var(--muted); font-size: var(--feature-type); }
+.studio-root .reset { justify-self: start; }
+.studio-root .dur-field { max-width: 10rem; }
+@container feature (width < 35rem) {
+  .studio-root .header-actions, .studio-root .title-wrap, .studio-root .project-title { width: 100%; }
+  .studio-root .header-actions button, .studio-root .studio-form button { flex: 1; }
+  .studio-root .studio-form button { min-width: max-content; }
+  .studio-root .studio-form .dur-field { flex-basis: 6rem; }
+  .studio-root .kind-tabs { width: 100%; }
+  .studio-root .kind-tabs button { flex: 1; padding-inline: 0.35rem; }
+}
 .studio-root :is(.title-wrap, .summary-badges, .header-actions, .kind-tabs, .view-toggle) {
   display: flex;
   align-items: center;

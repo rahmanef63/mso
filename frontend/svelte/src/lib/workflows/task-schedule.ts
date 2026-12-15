@@ -73,7 +73,7 @@ export function scheduleLabel(config: Record<string, unknown>, fallback = "UTC")
     if (daily) return `Daily at ${daily[2].padStart(2, "0")}:${daily[1].padStart(2, "0")} (${timezone})`;
     return `Custom schedule (${timezone})`;
   }
-  return `Every ${config.everyMinutes ?? 60} minutes`;
+  return config.everyMinutes === 1 ? "Every minute" : `Every ${config.everyMinutes ?? 60} minutes`;
 }
 
 export { scheduleConfig as scheduleConfigFor };

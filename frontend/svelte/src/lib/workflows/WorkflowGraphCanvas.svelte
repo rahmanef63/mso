@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-  import { bezierEdgePath, canAcceptInput, clampZoom, computeFitViewport, inputPortPos, outputPortPos, runStateStroke, STUDIO_NODE_H, STUDIO_NODE_W, statusTokens, synthesizeStudioGraph } from "./workflow-canvas-math.ts";
+  import { bezierEdgePath, canAcceptInput, zoomAtCenter, computeFitViewport, inputPortPos, outputPortPos, runStateStroke, STUDIO_NODE_H, STUDIO_NODE_W, statusTokens, synthesizeStudioGraph } from "./workflow-canvas-math.ts";
   import { nodeBadgeOf, sourceHandlesOf, type WorkflowEdge, type WorkflowNode, type WorkflowRunNodeState } from "./workflow-types.ts";
 
   type Props = {
@@ -23,13 +23,14 @@
   };
   let { graph, nodes, edges, selectedNodeId = null, selectedEdgeId = null, runNodeStates = {}, onSelectNode, onSelectEdge, onMoveNode, onConnect, onDeleteSelection, onTidy }: Props = $props();
   const uid = $props.id();
-  const VIEW_W = 860, VIEW_H = 380;
+  let width = $state(860), height = $state(380);
+  let VIEW_W = $derived(width || 860), VIEW_H = $derived(height || 380);
 
   let svgEl: SVGSVGElement | undefined;
   let zoom = $state(1), panX = $state(24), panY = $state(24);
   let dragMode = $state<null | { kind: "pan"; startX: number; startY: number; origX: number; origY: number } | { kind: "node"; nodeId: string; startX: number; startY: number; origX: number; origY: number }>(null);
   let pendingFrom = $state<{ nodeId: string; handle: string } | null>(null);
-  let lastGraphId = $state("");
+  let lastViewport = $state("");
 
   let fallback = $derived(synthesizeStudioGraph(graph));
   let activeNodes = $derived(nodes ?? fallback.nodes);
@@ -39,16 +40,15 @@
   let svgLabel = $derived(`Workflow topology preview for ${graph.name}: ${activeNodes.length} ${activeNodes.length === 1 ? "node" : "nodes"}, ${activeEdges.length} ${activeEdges.length === 1 ? "edge" : "edges"}, status ${graph.status}`);
 
   $effect(() => {
-    if (graph.id !== lastGraphId) {
-      lastGraphId = graph.id; pendingFrom = null;
-      const fit = computeFitViewport(activeNodes, VIEW_W, VIEW_H);
-      zoom = fit.zoom; panX = fit.panX; panY = fit.panY;
+    const viewport = JSON.stringify([graph.id, width, height]);
+    if (width && height && viewport !== lastViewport) {
+      lastViewport = viewport; pendingFrom = null;
+      fitView();
     }
   });
 
-  function fitView() { const fit = computeFitViewport(activeNodes, VIEW_W, VIEW_H); zoom = fit.zoom; panX = fit.panX; panY = fit.panY; }
-  function stepZoom(delta: number) { zoom = clampZoom(zoom + delta); }
-
+  function fitView() { ({ zoom, panX, panY } = computeFitViewport(activeNodes, VIEW_W, VIEW_H)); }
+  function stepZoom(delta: number) { ({ zoom, panX, panY } = zoomAtCenter(panX, panY, zoom, delta, VIEW_W, VIEW_H)); }
   function svgPoint(ev: PointerEvent) {
     const rect = svgEl?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return { x: ev.clientX, y: ev.clientY };
@@ -90,7 +90,7 @@
     <div class="wf-canvas-title">
       <strong>{graph.name}</strong>
       <span class="wf-canvas-badge" data-tone={tokens.tone}>{graph.status}</span>
-      <span class="wf-canvas-count">{activeNodes.length}n / {activeEdges.length}e</span>
+      <span class="wf-canvas-count">{activeNodes.length} {activeNodes.length === 1 ? "node" : "nodes"}</span>
     </div>
     <div class="wf-canvas-controls">
       <button type="button" class="wf-tool-btn" aria-label="Zoom out" onclick={() => stepZoom(-0.15)}>-</button>
@@ -109,7 +109,7 @@
       <button type="button" class="wf-tool-btn" onclick={() => { pendingFrom = null; }}>Cancel</button>
     </div>
   {/if}
-  <div class="wf-svg-wrap">
+  <div class="wf-svg-wrap" bind:clientWidth={width} bind:clientHeight={height}>
     <svg bind:this={svgEl} viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} role="img" aria-label={svgLabel} preserveAspectRatio="xMidYMid meet" onpointermove={onPointerMove} onpointerup={onPointerUp} onpointercancel={onPointerUp}>
       <title>{svgLabel}</title>
       <defs>

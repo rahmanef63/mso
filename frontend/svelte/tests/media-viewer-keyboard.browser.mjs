@@ -71,6 +71,7 @@ try {
 
   // 5. Markdown uses the vetted block parser: structure, no HTML, no network elements.
   await page.click('[data-testid="frame-left"] .mv-frame[title="/media/notes.md"]');
+  assert.equal(await page.inputValue('[data-testid="frame-left"] #media-path-input'), "/media/notes.md");
   await page.waitForFunction(() => document.querySelector('[data-testid="frame-left"] .mv-markdown') !== null, null, { timeout: 10_000 });
   const md = await page.evaluate(() => {
     const frame = document.querySelector('[data-testid="frame-left"]');

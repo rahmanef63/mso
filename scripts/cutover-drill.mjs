@@ -35,9 +35,7 @@ function seedFixtures() {
   const stateDir = mkdtempSync(path.join(os.tmpdir(), "mso-cutover-state-"));
   const jailDir = mkdtempSync(path.join(os.tmpdir(), "mso-cutover-jail-"));
   const fallbackAssetsDir = mkdtempSync(path.join(os.tmpdir(), "mso-cutover-assets-"));
-  chmodSync(stateDir, 0o700);
-  chmodSync(jailDir, 0o700);
-  chmodSync(fallbackAssetsDir, 0o700);
+  for (const dir of [stateDir, jailDir, fallbackAssetsDir]) chmodSync(dir, 0o700);
   const stateFiles = {
     "devices.json": { approved: { "drill-owner": { role: "owner", approvedAt: 1700000000000 } }, pending: {} },
     "prefs.json": { theme: "dark", dockPinned: ["monitor", "files"] },
@@ -113,7 +111,7 @@ async function verifyEndpoints(hostOrigin, upstreamCalls) {
   const envRes = await fetch(`${hostOrigin}/api/v1/fs/read?path=.env`, { headers: DRILL_COOKIE });
   assert.equal(envRes.status, 403);
   assert.equal(envRes.headers.get("x-mso-native-handler"), "fs_jail");
-  assert.equal(upstreamCalls.length, 0, `expected 0 upstream calls, got ${upstreamCalls.join(", ")}`);
+  assert.deepEqual(upstreamCalls, [], "Unexpected upstream data requests");
 
   return {
     healthzRuntime: healthJson.runtime, cspNonceVerified: true,
@@ -138,7 +136,15 @@ export async function runCutoverDrill(opts = {}) {
   const lastKnownGoodSha = opts.lastKnownGoodSha ?? resolveHeadSha(repoRoot);
   const beforeHashes = hashStateDir(stateDir);
   const upstreamCalls = [];
+  const sessionChecks = [];
   const upstream = createServer((req, res) => {
+    const route = req.headers["x-mso-native-route"];
+    if (req.method === "GET" && req.url === "/api/auth/me" && req.headers.cookie === DRILL_COOKIE.cookie
+        && ["/api/v1/sys/stats", "/api/v1/fs/list", "/api/v1/fs/read"].includes(route)) {
+      sessionChecks.push(route);
+      res.writeHead(204, { "X-MSO-Native-Authorized": route });
+      return res.end();
+    }
     upstreamCalls.push(`${req.method} ${req.url ?? "/"}`);
     res.writeHead(404, { "Content-Type": "application/json" });
     res.end('{"error":"unexpected_upstream_call"}');
@@ -167,6 +173,7 @@ export async function runCutoverDrill(opts = {}) {
 
     hostProc = spawn(spawnSel.command, spawnSel.args, { stdio: ["ignore", "pipe", "pipe"] });
     const checks = await verifyEndpoints(await waitForHostReady(hostProc), upstreamCalls);
+    assert.deepEqual(sessionChecks, ["/api/v1/sys/stats", "/api/v1/fs/list", "/api/v1/fs/read", "/api/v1/fs/read"]);
     await stopHost(hostProc);
     hostProc = null;
 
@@ -192,7 +199,7 @@ export async function runCutoverDrill(opts = {}) {
     return {
       pass: true, cutoverVerified: true, nativeEndpointsVerified: true,
       rollbackVerified: true, failSafeFallbackVerified: true, stateChecksumsIdentical: true,
-      upstreamNativeCalls: upstreamCalls.length, checks, rollbackPlan,
+      upstreamNativeCalls: upstreamCalls.length, sessionChecks: sessionChecks.length, checks, rollbackPlan,
       failSafeSelection: { runtime: failSafe.runtime, fallback: failSafe.fallback, reason: failSafe.reason },
       stateFiles: Object.keys(beforeHashes), stateChecksums: afterHashes,
     };
@@ -200,9 +207,7 @@ export async function runCutoverDrill(opts = {}) {
     await stopHost(hostProc);
     upstream.closeAllConnections();
     if (upstream.listening) await new Promise((resolve) => upstream.close(resolve));
-    rmSync(stateDir, { recursive: true, force: true });
-    rmSync(jailDir, { recursive: true, force: true });
-    rmSync(fallbackAssetsDir, { recursive: true, force: true });
+    for (const dir of [stateDir, jailDir, fallbackAssetsDir]) rmSync(dir, { recursive: true, force: true });
   }
 }
 

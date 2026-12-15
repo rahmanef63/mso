@@ -27,7 +27,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | **R1:** Tauri v2 native desktop client (`rust-shell/desktop-tauri/` + `mso-shell-core::desktop`) | 25% | **Done (100%).** Linux session, deb, and AppImage on 2026-12-13, then tag `desktop-v2026-12-13-4` uploaded linux, macOS arm64, and Windows x86_64 bundles. The score lives in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). | 100% | 25.0% |
 | **R2:** Auth/CSRF/body/cookie (R2A) + managed-app split-origin, OAuth/MCP/A2A, & WebSocket tunnel (R2B) | 25% | **Done (100%)** | 100% | 25.0% |
 | **R3:** Retire `next-server` + `scripts/server.mjs` in production (62 route policies + `/healthz` + SSE + WS) | 20% | **Done (100%).** Production-host cutover drill passed on 2026-12-13. The public cockpit hostname is served by `mso-shell-host` and proxies the API to Bun. | 100% | 20.0% |
-| **R4:** Selective native host primitives (aligned with [`NATIVE-HOST-RELAY.md`](./NATIVE-HOST-RELAY.md)) | 15% | **Done (100%):** opt-in `--native-metrics` (`/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`) and `--native-fs-root` (`/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` blocking `.env`/`.ssh`/`.mso` and symlinks) verified live in Chromium without Node | 100% | 15.0% |
+| **R4:** Selective native host primitives (aligned with [`NATIVE-HOST-RELAY.md`](./NATIVE-HOST-RELAY.md)) | 15% | **Done (100%):** opt-in `--native-metrics` (`/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`) and `--native-fs-root` (`/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` blocking `.env`/`.ssh`/`.mso` and symlinks) tested in Chromium with a synthetic authority | 100% | 15.0% |
 | **Total Rust Shell Track** | **100%** | **R0 + R1 + R2 + R3 + R4 complete (100%)** | **100%** | **100%** |
 
 ### C. Combined Hybrid Program
@@ -110,7 +110,7 @@ under a specific load and cannot predict total deployment RAM.
 |---|---|
 | `ROUTE_POLICIES` in `rust-shell/crates/mso-shell-core/src/proxy.rs` forwards matching paths over `std::net::TcpStream` to `api_origin` | The current policy count is only in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). Re-check with `node scripts/check-proxy-parity.mjs`. |
 | Route-file counts and which paths Rust answers itself | [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). That file is the only place those counts are written. |
-| Native handlers are opt-in `--native-metrics` and `--native-fs-root` | `rust-shell/crates/mso-shell-core/src/server.rs` `try_handle_native_api`; the cutover drill asserts `0` upstream calls for the paths it covers (`scripts/cutover-drill.mjs`) |
+| Native Linux metrics require a live Bun session. Native file reads are fixture-only. | `rust-shell/crates/mso-shell-core/src/server.rs` `try_handle_native_api`; the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags) distinguishes the session probe from data requests |
 | Everything else proxies. A request to the Rust host for `/api/health` returns the Node payload | `curl http://127.0.0.1:4201/api/health` -> `{"status":"ok","service":"mso","buildSha":"340d2821",...}` |
 
 **Consequence for memory.** A hybrid deployment's RSS is the Node backend **plus** ~2.5-3.5 MiB for
@@ -234,7 +234,7 @@ cd rust-shell && RUSTFLAGS="-D warnings" cargo test --workspace && cargo build -
 # 2. Svelte static build + 172 unit tests + Chromium E2E + audit
 bun run svelte:check && bun run svelte:build && bun run svelte:e2e && bun run svelte:audit
 
-# 3. Live Rust host (--native-metrics + --native-fs-root) + Chromium + Same-host benchmark + Cutover preflight
+# 3. Rust host with synthetic authorization (--native-metrics + --native-fs-root) + Chromium + Same-host benchmark + Cutover preflight
 (cd frontend/svelte && bun run test:rust-host)
 node scripts/bench-hybrid-same-host.mjs
 node scripts/hybrid-runtime.mjs --check --runtime=hybrid --rust-bin=rust-shell/target/release/mso-shell-host --assets=frontend/svelte/build --api-origin=http://127.0.0.1:4005

@@ -72,7 +72,7 @@
   {#if frameError}<p class="feedback error" role="alert">{frameError}</p>{/if}
   <div class="cf-embed">
     {#key frameTick}
-      <iframe
+      <iframe referrerpolicy="no-referrer"
         src={embedSrc}
         title="Camoufox remote browser"
         allow="clipboard-read; clipboard-write; fullscreen"

@@ -15,7 +15,7 @@
     onRetry: () => void;
   } = $props();
 
-  let copied = $state(false);
+  let copyLabel = $state("Copy");
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   let senderLabel = $derived(
@@ -42,33 +42,21 @@
   async function copyMessage() {
     if (!msg.text) return;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(msg.text);
-        copied = true;
-        if (copyTimer) clearTimeout(copyTimer);
-        copyTimer = setTimeout(() => { copied = false; }, 1600);
-      }
+      await navigator.clipboard.writeText(msg.text);
+      copyLabel = "Copied";
     } catch {
-      copied = false;
+      copyLabel = "Copy failed";
     }
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyLabel = "Copy"; }, 1800);
   }
 </script>
 
 <article class={`chat-msg chat-${msg.role}`} data-role={msg.role}>
-  <header class="msg-head">
-    <div class="msg-ident">
-      <span class="msg-sender">{senderLabel}</span>
-      {#if timeLabel}
-        <span class="msg-time">{timeLabel}</span>
-      {/if}
-    </div>
-    {#if msg.text}
-      <button type="button" class="msg-copy-btn" onclick={() => void copyMessage()}>
-        {copied ? "Copied" : "Copy"}
-      </button>
-    {/if}
+  <header class="msg-head" class:sr-only={msg.role === "user"}>
+    <span class="msg-sender">{senderLabel}</span>
+    {#if timeLabel}<span class="msg-time">{timeLabel}</span>{/if}
   </header>
-
   {#if activitySummary}
     <div class={`activity-row tone-${activitySummary.tone}`} role="status">
       <span class="activity-dot" aria-hidden="true"></span>
@@ -89,61 +77,58 @@
     {:else}
       <p class="msg-user-text">{msg.text}</p>
     {/if}
-  {:else if msg.role === "assistant" && streaming && !msg.error}
-    <p class="msg-pending">Thinking...</p>
   {/if}
 
   {#if msg.error}
     <div class="msg-error" role="alert">
       <span>{msg.error}</span>
-      <button type="button" disabled={streaming} onclick={onRetry}>Retry</button>
+      {#if isLastAssistant}
+        <button type="button" disabled={streaming} onclick={onRetry}>Retry</button>
+      {/if}
     </div>
+  {/if}
+  {#if msg.text}
+    <button type="button" class="msg-copy-btn" aria-live="polite" title={`Copy message from ${senderLabel}`} onclick={copyMessage}>{copyLabel}</button>
   {/if}
 </article>
 
 <style>
   .chat-msg {
     display: grid;
-    gap: 0.45rem;
-    padding: 0.75rem 0.85rem;
-    border: 1px solid var(--border);
-    border-radius: 0.625rem;
-    background: var(--panel-solid);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
     color: var(--text);
     min-width: 0;
     max-width: 100%;
+    line-height: 1.55;
   }
   .chat-user {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, var(--panel-solid));
+    align-self: flex-end;
+    max-width: 85%;
+    justify-items: end;
+  }
+  .chat-user .msg-user-text {
+    padding: 0.65rem 1rem;
+    border-radius: 1.25rem;
+    background: color-mix(in srgb, var(--accent) 10%, var(--panel-solid));
   }
   .msg-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.55rem;
     flex-wrap: wrap;
   }
-  .msg-ident {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-width: 0;
-  }
-  .msg-sender {
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-  .msg-time {
-    font-size: 0.72rem;
-    color: var(--muted);
-  }
+  .msg-sender { font-weight: 600; color: var(--text); }
+  .msg-time { font-size: 0.84em; color: var(--muted); }
   .msg-copy-btn {
-    min-height: 1.75rem;
-    padding: 0.15rem 0.55rem;
-    font-size: 0.75rem;
+    width: fit-content;
+    font-size: 0.85em;
+    padding-inline: 0.4rem;
+    color: var(--muted);
+    background: transparent;
+    min-height: var(--ui-control-height);
   }
+  .msg-copy-btn:hover { background: var(--fill); }
   .activity-row {
     display: flex;
     align-items: center;
@@ -166,12 +151,7 @@
     background: currentColor;
     flex-shrink: 0;
   }
-  .activity-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
+  .activity-label { min-width: 0; overflow-wrap: anywhere; }
   .reasoning-box {
     border: 1px solid var(--border);
     border-radius: 0.4rem;
@@ -198,12 +178,6 @@
     color: var(--text);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-  .msg-pending {
-    margin: 0;
-    color: var(--muted);
-    font-style: italic;
-    font-size: 0.875rem;
   }
   .msg-error {
     display: flex;

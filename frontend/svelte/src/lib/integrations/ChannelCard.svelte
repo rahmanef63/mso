@@ -56,7 +56,7 @@
       <span class="pill" data-tone={healthTone(health)}>{healthLabel(health)}</span>
     </div>
     <label class="card-switch" for={`enabled-${row.id}`}>
-      <span class="sr-only">Enable {row.name}</span>
+      <span>Enabled<span class="sr-only"> for {row.name}</span></span>
       <input
         id={`enabled-${row.id}`}
         type="checkbox"
@@ -74,10 +74,13 @@
     <div><dt>Last activity</dt><dd>{formatTime(row.lastActivityAt)}</dd></div>
   </dl>
 
-  <p class="card-endpoint">
-    <code>{inboundPath(row.provider, row.id)}</code>
-  </p>
-  <p class="card-meta">{row.credentialUser} / {row.credentialConnection}</p>
+  <details class="card-route">
+    <summary>Webhook and credentials</summary>
+    <p class="card-endpoint">
+      <code>{inboundPath(row.provider, row.id)}</code>
+    </p>
+    <p class="card-meta">Credential · {row.credentialUser} / {row.credentialConnection}</p>
+  </details>
   {#if row.connectionError}<p class="card-error">Connection error: {row.connectionError}</p>{/if}
   {#if row.lastCheck}
     <p class="card-check" data-tone={row.lastCheck.ok ? "ok" : "danger"}>
@@ -85,22 +88,26 @@
     </p>
   {/if}
 
-  <div class="card-send">
-    <div class="field">
-      <label for={`target-${row.id}`}>{hint.label}</label>
-      <input id={`target-${row.id}`} bind:value={target} placeholder={row.defaultTarget ?? hint.placeholder} autocomplete="off" />
+  <details class="card-compose">
+    <summary>Send a test message</summary>
+    <div class="card-send">
+      <div class="field">
+        <label for={`target-${row.id}`}>{hint.label}</label>
+        <input id={`target-${row.id}`} bind:value={target} placeholder={row.defaultTarget ?? hint.placeholder} autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for={`text-${row.id}`}>Test message</label>
+        <input
+          id={`text-${row.id}`}
+          bind:value={text}
+          maxlength={row.provider === "telegram" ? 4096 : 2000}
+          autocomplete="off"
+        />
+      </div>
+      <button type="button" disabled={busy || !text.trim() || !(target.trim() || row.defaultTarget) || !row.enabled} onclick={() => onSend(target, text)}>Send message</button>
     </div>
-    <div class="field">
-      <label for={`text-${row.id}`}>Test message</label>
-      <input
-        id={`text-${row.id}`}
-        bind:value={text}
-        maxlength={row.provider === "telegram" ? 4096 : 2000}
-        autocomplete="off"
-      />
-    </div>
-    <button type="button" disabled={busy || !text.trim() || !row.enabled} onclick={() => onSend(target, text)}>Send</button>
-  </div>
+    {#if !row.enabled}<p class="card-meta">Enable the channel to send a test.</p>{/if}
+  </details>
 
   {#if feedback}
     <p
@@ -126,21 +133,24 @@
     <button type="button" disabled={busy || testing} onclick={onTest}>
       {testing ? "Testing..." : "Test connectivity"}
     </button>
-    <button type="button" onclick={onEdit}>Edit</button>
+    <button type="button" disabled={busy} onclick={onEdit}>Edit</button>
     <button type="button" disabled={busy} onclick={() => { confirmDelete = true; }}>Delete</button>
   </footer>
 </article>
 
 <style>
-  .card { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); min-width: 0; }
+  .card { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); min-width: 0; overflow-wrap: anywhere; align-content: start; }
   .card[data-tone="ok"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
   .card[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
-  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .card-title { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
+  .card-switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; cursor: pointer; min-height: var(--ui-control-height); }
+  .card-route, .card-compose { border-top: 1px solid var(--sep); min-width: 0; }
+  summary { cursor: pointer; padding-block: 0.65rem; font-size: 0.875rem; font-weight: 600; min-height: var(--ui-control-height); }
   .card-switch input { width: 1.25rem; height: 1.25rem; min-height: 0; }
-  .card-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: 0.375rem; margin: 0; }
-  .card-facts > div { padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: color-mix(in srgb, var(--panel-solid) 60%, transparent); min-width: 0; }
-  .card-facts dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+  .card-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 0.375rem; margin: 0; }
+  .card-facts > div { padding-block: 0.375rem; min-width: 0; }
+  .card-facts dt { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
   .card-facts dd { margin: 0.1rem 0 0; font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; color: var(--text); }
   .card-endpoint { margin: 0; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); }
   .card-endpoint code { font-size: 0.7rem; overflow-wrap: anywhere; color: var(--muted); }
@@ -159,7 +169,12 @@
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  @media (max-width: 420px) {
-    .card-foot button, .card-confirm-actions button { flex: 1 1 100%; }
+  .card-foot button:last-child { margin-left: auto; color: var(--danger); }
+  .card-foot button:first-child { font-weight: 600; }
+  .card-meta { margin-top: 0.5rem; }
+  .card-send .field { min-width: 0; }
+  @container feature (max-width: 560px) {
+    .card-foot button, .card-confirm-actions button { flex: 1 1 auto; min-height: var(--ui-control-height); }
+    .card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

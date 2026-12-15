@@ -2,6 +2,7 @@
   let {
     pathInput,
     loading,
+    ready,
     explorerOpen,
     wordWrap,
     barMode,
@@ -21,6 +22,7 @@
   }: {
     pathInput: string;
     loading: boolean;
+    ready: boolean;
     explorerOpen: boolean;
     wordWrap: boolean;
     barMode: "find" | "goto" | null;
@@ -50,7 +52,7 @@
     <button type="button" class="tb-btn" aria-pressed={explorerOpen} onclick={onToggleExplorer}>
       Explorer
     </button>
-    <h2 id="editor-title">Code Editor</h2>
+    <h2 id="editor-title" class="sr-only">Code Editor</h2>
   </div>
 
   <form class="path-form" onsubmit={handleSubmit} novalidate>
@@ -69,11 +71,13 @@
   </form>
 
   <div class="toolbar-tools" role="toolbar" aria-label="Editor actions">
+    {#if ready}
     <button type="button" class="tb-btn" class:active={wordWrap} aria-pressed={wordWrap} onclick={onToggleWrap}>Wrap</button>
     <button type="button" class="tb-btn" aria-label="Decrease font size" onclick={onDecreaseFont}>A-</button>
     <button type="button" class="tb-btn" aria-label="Increase font size" onclick={onIncreaseFont}>A+</button>
     <button type="button" class="tb-btn" class:active={barMode === "find"} onclick={onToggleFind}>Find</button>
-    <button type="button" class="tb-btn" class:active={barMode === "goto"} onclick={onToggleGoto}>Line</button>
+    <button type="button" class="tb-btn" class:active={barMode === "goto"} onclick={onToggleGoto}>Go to line</button>
+    {/if}
     <button type="button" class="tb-btn" class:active={terminalOpen} aria-pressed={terminalOpen} onclick={onToggleTerminal}>Terminal</button>
     {#if isMarkdown}
       <button type="button" class="tb-btn" class:active={showPreview} aria-pressed={showPreview} onclick={onTogglePreview}>Preview</button>
@@ -87,7 +91,7 @@
     padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); background: var(--panel);
   }
   .toolbar-brand { display: inline-flex; align-items: center; gap: 0.45rem; }
-  .toolbar-brand h2 { font-size: 0.92rem; white-space: nowrap; }
+  .toolbar-brand button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
   .path-form { display: flex; align-items: center; gap: 0.35rem; flex: 1 1 12rem; min-width: 0; }
   .path-form input {
     flex: 1 1 8rem; min-width: 0; min-height: 1.95rem; padding: 0.2rem 0.45rem;
@@ -96,13 +100,12 @@
   .toolbar-tools { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
   .tb-btn { min-height: 1.95rem; padding: 0.2rem 0.5rem; font-size: 0.76rem; border-radius: 0.375rem; }
   .tb-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-  /* The shell already prints the app name on a phone, so the duplicate heading goes
-     visually hidden and stays as the accessible label for aria-labelledby. */
   @container feature (max-width: 40rem) {
-    .toolbar-brand h2 {
-      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-    }
-    .tb-btn { padding: 0 var(--ui-control-padding); }
+    .tb-btn { padding: 0 0.5rem; min-width: var(--ui-control-height); }
+    .ide-toolbar :is(.tb-btn, .path-form input) { min-height: var(--ui-control-height); }
+    .toolbar-tools:not(:has(.tb-btn:only-child)) { width: 100%; }
+    .ide-toolbar .path-form { flex-basis: 9rem; }
+    .toolbar-tools .tb-btn { flex: 1; }
+    .toolbar-tools .tb-btn:only-child { flex: none; }
   }
 </style>

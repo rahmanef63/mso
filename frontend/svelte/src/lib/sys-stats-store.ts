@@ -50,7 +50,6 @@ const defaultVisibilityListener = (onChange: () => void): (() => void) => {
 };
 
 export function createSysStatsStore(options: SysStatsStoreOptions = {}) {
-  const fetcher = options.fetcher ?? fetch;
   const getBridge = () => options.bridge ?? detectShellBridge();
   const minPollMs = Math.max(250, options.minPollMs ?? MIN_SYS_STATS_POLL_MS);
   const defaultPollMs = Math.max(minPollMs, options.defaultPollMs ?? DEFAULT_SYS_STATS_POLL_MS);
@@ -133,7 +132,7 @@ export function createSysStatsStore(options: SysStatsStoreOptions = {}) {
     let work!: Promise<SysStats | null>;
     work = (async (): Promise<SysStats | null> => {
       try {
-        const stats = await readStats(ctrl.signal, fetcher, getBridge());
+        const stats = await readStats(ctrl.signal, options.fetcher ?? fetch, getBridge());
         if (run !== generation || ctrl.signal.aborted) return snap.stats;
         snap = { stats, updatedAt: now(), loading: false, error: null, errorStatus: null };
         notifyAll();

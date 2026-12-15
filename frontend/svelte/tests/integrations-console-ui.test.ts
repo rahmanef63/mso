@@ -187,3 +187,16 @@ test("MCP showcase rows stay real, non-secret and canonically named", () => {
   }
   assert.doesNotMatch(JSON.stringify([...live, ...discovery]), /convex-cloud/, "ids are canonicalised");
 });
+
+test("status filters, connection metadata and provider search share one owner-scoped result", () => {
+  const cards = buildProviderCards(PROVIDERS, scopeConnections(CONNECTIONS, "alice"));
+  assert.deepEqual(filterProviderCards(cards, "all", "connected").map(c => c.id), ["github"]);
+  assert.deepEqual(filterProviderCards(cards, "all", "staging github", "review").map(c => c.id), ["github"]);
+  assert.deepEqual(filterProviderCards(cards, "all", "work"), []);
+  assert.deepEqual(filterProviderCards(cards, "all", "", "available").map(c => c.id), ["stripe"]);
+  assert.deepEqual(filterProviderCards(cards, "all", "", "ready"), []);
+  const ready = buildProviderCards(PROVIDERS, [conn({ state: "connected", lastCheckResult: "ok" })]);
+  assert.deepEqual(filterProviderCards(ready, "code", "", "ready").map(c => c.id), ["github"]);
+  const failed = buildProviderCards(PROVIDERS, [conn({ state: "connected", lastCheckResult: "invalid" })]);
+  assert.deepEqual(filterProviderCards(failed, "all", "", "review").map(c => c.id), ["github"]);
+});

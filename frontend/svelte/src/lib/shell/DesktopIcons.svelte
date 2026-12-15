@@ -312,6 +312,7 @@
   <ul
     bind:this={gridEl}
     bind:clientWidth={gridWidth}
+    style:visibility={gridWidth > 0 ? undefined : "hidden"}
     class="desktop-icons-grid"
     role="list"
     data-dragging-app={draggingApp ?? undefined}

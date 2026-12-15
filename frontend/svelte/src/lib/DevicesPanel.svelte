@@ -7,11 +7,22 @@
 
   let view = $state<DevicesState>({ kind: "loading" });
   let pendingRoles = $state<Record<string, DeviceRole>>({});
+  let roleChange = $state<{ id: string; role: DeviceRole } | null>(null);
+  const permissions = {
+    viewer: "Can inspect the workspace.",
+    operator: "Can change workloads and run permitted operations.",
+    owner: "Full host access including Terminal, secrets and device approvals.",
+  };
   let confirmRevokeId = $state<string | null>(null);
   let controller: ReturnType<typeof createDevicesController> | undefined;
 
   onMount(() => {
-    controller = createDevicesController((next) => { view = next; });
+    controller = createDevicesController((next) => {
+      view = next;
+      roleChange = null;
+      confirmRevokeId = null;
+      pendingRoles = {};
+    });
     void controller.refresh();
     return () => controller?.dispose();
   });
@@ -37,7 +48,7 @@
 <section aria-labelledby="devices-title" aria-busy={view.kind === "loading"} data-devices-state={view.kind}>
   <header class="feature-header">
     <h2 id="devices-title" class="app-title">Devices &amp; Approvals</h2>
-    <button disabled={view.kind === "loading"} onclick={() => void controller?.refresh()}>
+    <button disabled={view.kind === "loading" || (view.kind === "ready" && !!view.busyId)} onclick={() => void controller?.refresh()}>
       {view.kind === "loading" ? "Loading..." : "Refresh devices"}
     </button>
   </header>
@@ -68,6 +79,7 @@
               <li class="device-row">
                 <div class="device-info">
                   <strong>{item.label}</strong>
+                  <span class="device-meta">{permissions[chosenRole(id)]}</span>
                   <span class="device-meta"><code>{id.slice(0, 12)}</code> · {item.ip} · {item.attempts} {item.attempts === 1 ? "attempt" : "attempts"}</span>
                 </div>
                 <div class="device-controls">
@@ -75,7 +87,7 @@
                   <select
                     id={`pending-role-${id}`}
                     value={chosenRole(id)}
-                    disabled={view.busyId === id}
+                    disabled={!!view.busyId}
                     onchange={(e) => setPendingRole(id, roleFrom(e.currentTarget))}
                   >
                     <option value="viewer">viewer</option>
@@ -84,10 +96,10 @@
                   </select>
                   <button
                     class="primary"
-                    disabled={view.busyId === id}
+                    disabled={!!view.busyId}
                     onclick={() => void controller?.approve(id, item.label, chosenRole(id))}
                   >
-                    Approve
+                    Approve as {chosenRole(id)}
                   </button>
                 </div>
               </li>
@@ -116,29 +128,40 @@
                   <label class="sr-only" for={`approved-role-${id}`}>Role for {item.label}</label>
                   <select
                     id={`approved-role-${id}`}
-                    value={item.role}
-                    disabled={isSelf || view.busyId === id}
+                    value={roleChange?.id === id ? roleChange.role : item.role}
+                    disabled={isSelf || !!view.busyId}
                     title={isSelf ? "Use another owner device or CLI to change this device" : "Change device role"}
-                    onchange={(e) => void controller?.setRole(id, roleFrom(e.currentTarget))}
+                    onchange={(e) => {
+                      confirmRevokeId = null;
+                      const role = roleFrom(e.currentTarget);
+                      roleChange = role === item.role ? null : { id, role };
+                    }}
                   >
                     <option value="viewer">viewer</option>
                     <option value="operator">operator</option>
                     <option value="owner">owner</option>
                   </select>
                   {#if !isSelf}
-                    {#if confirmRevokeId === id}
+                    {#if roleChange?.id === id}
+                      {@const role = roleChange.role}
+                      <span class="device-meta" role="status">{permissions[role]}</span>
+                      <button disabled={!!view.busyId} onclick={() => { roleChange = null; }}>Cancel</button>
+                      <button class="primary" disabled={!!view.busyId} onclick={() => void controller?.setRole(id, role)}>
+                        Change to {role}
+                      </button>
+                    {:else if confirmRevokeId === id}
                       <button
                         class="danger"
-                        disabled={view.busyId === id}
+                        disabled={!!view.busyId}
                         onclick={() => { confirmRevokeId = null; void controller?.revoke(id); }}
                       >
                         Confirm revoke
                       </button>
-                      <button disabled={view.busyId === id} onclick={() => { confirmRevokeId = null; }}>
+                      <button disabled={!!view.busyId} onclick={() => { confirmRevokeId = null; }}>
                         Cancel
                       </button>
                     {:else}
-                      <button disabled={view.busyId === id} onclick={() => { confirmRevokeId = id; }}>
+                      <button disabled={!!view.busyId} onclick={() => { roleChange = null; confirmRevokeId = id; }}>
                         Revoke
                       </button>
                     {/if}
@@ -177,8 +200,8 @@
     gap: 0.5rem 0.75rem;
     padding: 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
-    background: var(--card, var(--panel-solid));
+    border-radius: var(--feature-panel-radius);
+    background: var(--feature-panel);
     min-width: 0;
   }
 
@@ -197,6 +220,8 @@
     gap: 0.5rem;
   }
 
+  .device-controls .device-meta { flex: 1 1 100%; }
+  .device-group h3 { margin-block: 0.5rem 0.125rem; }
   @container feature (max-width: 34rem) {
     .device-info { flex-basis: 100%; }
     .device-controls { width: 100%; min-width: 0; }

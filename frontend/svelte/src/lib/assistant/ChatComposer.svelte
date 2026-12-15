@@ -12,6 +12,10 @@
     onClearMode,
     onSubmit,
     onStop,
+    onTools,
+    toolsOpen = false,
+    profileModel,
+    textareaEl = $bindable(),
   }: {
     draft: string;
     models: AssistantModel[];
@@ -23,9 +27,13 @@
     onClearMode: () => void;
     onSubmit: () => void;
     onStop: () => void;
+    onTools?: () => void;
+    toolsOpen?: boolean;
+    profileModel?: string;
+    textareaEl?: HTMLTextAreaElement;
   } = $props();
 
-  let textareaEl = $state<HTMLTextAreaElement | undefined>(undefined);
+
   let canSend = $derived(draft.trim().length > 0 && !streaming);
 
   $effect(() => {
@@ -46,7 +54,34 @@
 </script>
 
 <form class="composer-shell" onsubmit={(event) => { event.preventDefault(); if (canSend) onSubmit(); }}>
+  {#if activeModeLabel}
+    <button type="button" class="mode-clear" onclick={onClearMode} aria-label={`Clear ${activeModeLabel}`} title={`Clear ${activeModeLabel}`}>
+      <span>{activeModeLabel}</span>
+      <svg width="16" height="16" aria-hidden="true"><use href="#g-xmark" /></svg>
+    </button>
+  {/if}
+  <label for="assistant-prompt" class="sr-only">Message Alfa Assistant</label>
+  <textarea
+    bind:this={textareaEl}
+    id="assistant-prompt"
+    class="composer-input"
+    rows="1"
+    bind:value={draft}
+    onkeydown={handleKeydown}
+    placeholder="Ask Alfa anything"
+    title="Enter to send, Shift+Enter for a new line"
+  ></textarea>
   <div class="composer-bar">
+    {#if onTools}
+      <button type="button" class="tools-toggle" aria-expanded={toolsOpen} aria-label="Profiles & Tools"
+        title="Profiles, playbooks, tools and sessions" onclick={onTools}>
+        <svg width="20" height="20" aria-hidden="true"><use href="#g-sliders" /></svg>
+        <span>Tools</span>
+      </button>
+    {/if}
+    {#if profileModel}
+      <span class="profile-model" title={profileModel}>{profileModel}</span>
+    {:else}
     <label class="model-picker" for="assistant-model">
       <span class="sr-only">Model</span>
       <select
@@ -70,118 +105,93 @@
       </select>
     </label>
 
-    {#if activeModeLabel}
-      <div class="mode-pill">
-        <span>{activeModeLabel}</span>
-        <button type="button" class="mode-clear" onclick={onClearMode} aria-label="Clear active mode">x</button>
-      </div>
     {/if}
-  </div>
-
-  <div class="composer-row">
-    <label for="assistant-prompt" class="sr-only">Message Alfa Assistant</label>
-    <textarea
-      bind:this={textareaEl}
-      id="assistant-prompt"
-      class="composer-input"
-      rows="1"
-      bind:value={draft}
-      onkeydown={handleKeydown}
-      placeholder="Ask Alfa anything (Enter to send, Shift+Enter for newline)"
-      disabled={streaming}
-    ></textarea>
-    <div class="composer-actions">
-      {#if streaming}
-        <button type="button" class="danger" onclick={onStop}>Stop</button>
-      {:else}
-        <button type="submit" class="primary" disabled={!canSend}>Send</button>
-      {/if}
-    </div>
+    {#if streaming}
+      <button type="button" class="send-action" onclick={onStop} aria-label="Stop" title="Stop response">
+        <span class="stop-square" aria-hidden="true"></span>
+      </button>
+    {:else}
+      <button type="submit" class="send-action" disabled={!canSend} aria-label="Send message" title="Send message">
+        <svg width="23" height="23" aria-hidden="true"><use href="#g-arrowup" /></svg>
+      </button>
+    {/if}
   </div>
 </form>
 
 <style>
   .composer-shell {
-    display: grid;
-    gap: 0.45rem;
-    padding: 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 0.625rem;
-    background: var(--surface);
-    min-width: 0;
-    max-width: 100%;
-  }
-  .composer-bar {
     display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-    min-width: 0;
-  }
-  .model-picker {
-    display: inline-flex;
-    min-width: 0;
-    max-width: 100%;
-    flex: 1 1 11rem;
-  }
-  .model-picker select {
+    flex-direction: column;
+    padding: 0.45rem;
+    border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+    border-radius: 1.5rem;
+    background: var(--panel-solid);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 7%, transparent);
     width: 100%;
     min-width: 0;
-    max-width: 100%;
-    min-height: 2.1rem;
-    font-size: 0.82rem;
-    text-overflow: ellipsis;
+    gap: 0.2rem;
   }
-  .mode-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.18rem 0.5rem;
-    border: 1px solid var(--accent);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid));
-    color: var(--text);
-    font-size: 0.75rem;
-    font-weight: 600;
-    max-width: 100%;
+  .composer-shell:has(.composer-input:focus-visible) {
+    outline: 2px solid var(--feature-action);
+    outline-offset: -2px;
   }
-  .mode-clear {
-    min-height: 1.4rem;
-    padding: 0 0.35rem;
-    font-size: 0.72rem;
-    border-radius: 999px;
-  }
-  .composer-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 0.45rem;
-    flex-wrap: wrap;
-    min-width: 0;
-    width: 100%;
-  }
+  .composer-shell:has(.composer-input:focus-visible) .composer-input { outline-color: transparent; }
   .composer-input {
-    flex: 1 1 12rem;
     min-width: 0;
-    max-width: 100%;
-    min-height: var(--ui-control-height);
-    max-height: 11.25rem;
-    padding: 0.5rem 0.7rem;
+    min-height: 44px;
+    max-height: clamp(44px, 25cqh, 11rem);
+    padding: 0.55rem 0.7rem;
     resize: none;
     overflow-y: auto;
-    background: var(--panel-solid);
+    background: transparent;
     color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border: 0;
+    border-radius: 1rem;
     font: inherit;
+    font-size: max(1rem, 1em);
     line-height: 1.45;
   }
-  .composer-actions {
+  .composer-bar, .tools-toggle, .mode-clear {
     display: flex;
-    gap: 0.4rem;
-    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.35rem;
   }
-  @media (pointer: coarse), (max-width: 640px) {
-    .model-picker select { min-height: 44px; }
-    .mode-clear { min-width: 36px; min-height: 36px; }
+  .model-picker, .profile-model { min-width: 0; }
+  .model-picker select, .profile-model, .mode-clear span {
+    font-size: 0.875em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .model-picker select {
+    background-color: transparent;
+    padding-inline-start: 0.375rem;
+    color: var(--muted);
+  }
+  .mode-clear {
+    align-self: flex-start;
+    color: var(--feature-action);
+    background: var(--feature-panel);
+    border-radius: 1.5rem;
+  }
+  .composer-bar button, .mode-clear svg { flex-shrink: 0; }
+  .composer-bar button {
+    border-radius: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: max(2.1rem, var(--ui-control-height));
+    min-height: max(2.1rem, var(--ui-control-height));
+    padding: 0;
+  }
+  .tools-toggle { background: transparent; font-size: 0.875em; }
+  .tools-toggle span { display: none; }
+  .tools-toggle:is(:hover, [aria-expanded="true"]), .model-picker select:hover { background-color: var(--fill); }
+  .send-action { margin-inline-start: auto; background: var(--text); color: var(--panel-solid); }
+  .send-action:disabled { opacity: 0.38; cursor: default; }
+  .stop-square { width: 0.8rem; height: 0.8rem; border-radius: 0.1rem; background: currentColor; }
+  @container conversation (min-width: 25rem) {
+    .composer-bar .tools-toggle { padding-inline: 0.65rem; }
+    .tools-toggle span { display: inline; }
   }
 </style>
