@@ -34,6 +34,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Other**
 
+- Keep shortcut drag centers consistent and simplify Android app chrome
+- Exchange occupied shortcut positions on drop and keyboard moves
+- Align launcher defaults, mobile controls and shell QA with actual viewport geometry
+- Refine five OS shells, feature workflows and access management with browser regressions
 - Document the 37-app review, refresh tours and distinguish local tests from release evidence
 - Improve workspace flows across five shells and verify live access to native metrics
 
