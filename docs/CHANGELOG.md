@@ -23,6 +23,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `rust` stream static assets and add local shell host commands
 
+**Tests**
+
+- wait for shell opening geometry and reuse the Chromium launcher
+
 **Docs**
 
 - show MSO v0.3.0 on desktop, mobile and CLI with MCP V3 examples
