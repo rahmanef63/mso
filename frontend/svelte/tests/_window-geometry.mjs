@@ -21,6 +21,13 @@ export const measureDesktop = (page) => page.evaluate(() => {
   const cards = [...document.querySelectorAll(".desktop-widget-layer .widget-card")].map(box);
   const hits = [];
   for (const i of icons) for (const c of cards) { const area = intersect(i, c); if (area) hits.push(area); }
+  const iconHits = [];
+  for (const [index, icon] of icons.entries()) {
+    for (const other of [...monitor, ...icons.slice(index + 1)]) {
+      const area = intersect(icon, other);
+      if (area) iconHits.push(area);
+    }
+  }
   const monitorHits = [];
   for (const m of monitor) for (const c of cards) { const area = intersect(m, c); if (area) monitorHits.push(area); }
   const grid = document.querySelector(".desktop-icons");
@@ -31,6 +38,7 @@ export const measureDesktop = (page) => page.evaluate(() => {
     cards: cards.length,
     columns: new Set(icons.map((i) => Math.round(i.l))).size,
     hits,
+    iconHits,
     monitorHits,
     gridRight: grid ? Math.round(grid.getBoundingClientRect().right) : 0,
     usableRight: layer ? Math.round(layer.getBoundingClientRect().right - paddingRight) : 0,
@@ -56,6 +64,7 @@ export async function runDesktopSweep({ browser, base, chrome, widths }) {
       const m = await measureDesktop(page);
       const tag = `${chrome} ${width} widgets:${widgetsOn}`;
       assert.deepEqual(m.hits, [], `${tag} icon/card overlaps ${m.hits.join(",")}`);
+      assert.deepEqual(m.iconHits, [], `${tag} shortcut overlaps another icon or the monitor`);
       assert.deepEqual(m.monitorHits, [], `${tag} monitor/card overlaps ${m.monitorHits.join(",")}`);
       assert.equal(m.overflowX, false, `${tag} horizontal overflow`);
       if (widgetsOn) {
@@ -63,6 +72,17 @@ export async function runDesktopSweep({ browser, base, chrome, widths }) {
         assert.ok(m.columns >= 3, `${tag} icon grid floor collapsed to ${m.columns} column(s)`);
       } else {
         assert.ok(m.usableRight - m.gridRight <= 2, `${tag} leaves a ${m.usableRight - m.gridRight}px band`);
+      }
+      if (width === 1440 && widgetsOn) {
+        const first = page.locator(".desktop-icon-tile").first();
+        await first.press("Shift+ArrowLeft");
+        const placed = await first.boundingBox();
+        await page.setViewportSize({ width: width - 88, height });
+        await page.waitForFunction((right) => document.querySelector(".desktop-icons-grid").getBoundingClientRect().right < right, m.gridRight);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.deepEqual((await measureDesktop(page)).iconHits, [], `${tag} saved columns collided after resize`);
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction((x) => document.querySelector(".desktop-icon-tile").getBoundingClientRect().x === x, placed.x);
       }
       console.log(`PASS ${tag} no overlap, ${m.columns} icon columns`);
       await page.close();

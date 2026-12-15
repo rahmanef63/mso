@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
   import MobileAppBar from "./MobileAppBar.svelte";
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import type { MobileNavSpec } from "./shell-design.ts";
   import {
     CHROME_PROFILES,
@@ -385,7 +385,6 @@
         <section class="android-grid-card" aria-label="Home screen apps">
           <div class="android-app-grid">
             {#each dockApps as item (item.app)}
-              {@const visual = resolveAppIcon(item.app, "android")}
               <button
                 type="button"
                 class="android-app-cell"
@@ -393,12 +392,8 @@
                 title={item.title}
                 onclick={() => launchApp(item)}
               >
-                <span class="android-circle-icon" style:background={visual.gradient} aria-hidden="true">
-                  {#if visual.image}
-                    <img src={visual.image} alt="" loading="lazy" width="52" height="52" />
-                  {:else}
-                    <span class="android-circle-mono">{visual.monogram}</span>
-                  {/if}
+                <span class="android-circle-icon">
+                  <AppSquircleIcon app={item.app} chrome="android" />
                 </span>
                 <span class="android-app-label">{item.title}</span>
                 {#if openAppSet.has(item.app)}
@@ -446,7 +441,6 @@
     <div class="android-bottom-chrome">
       <nav class="app-dock android-dock" aria-label="Workspace apps">
         {#each hotseatApps as item (item.app)}
-          {@const visual = resolveAppIcon(item.app, "android")}
           <button
             type="button"
             class="dock-item android-dock-item"
@@ -454,12 +448,8 @@
             title={item.title}
             onclick={() => launchApp(item)}
           >
-            <span class="dock-icon-box android-dock-icon" style:background={visual.gradient} aria-hidden="true">
-              {#if visual.image}
-                <img src={visual.image} alt="" loading="lazy" width="38" height="38" />
-              {:else}
-                <span class="dock-icon-mono">{visual.monogram}</span>
-              {/if}
+            <span class="dock-icon-box android-dock-icon">
+              <AppSquircleIcon app={item.app} chrome="android" />
             </span>
             <span class="dock-label android-dock-label" aria-hidden="true">{item.title}</span>
             {#if openAppSet.has(item.app)}
@@ -551,19 +541,14 @@
 
         <div class="android-drawer-grid">
           {#each filteredDrawerApps as item (item.app)}
-            {@const visual = resolveAppIcon(item.app, "android")}
             <button
               type="button"
               class="android-drawer-cell"
               aria-label={item.label}
               onclick={() => launchApp(item)}
             >
-              <span class="android-circle-icon" style:background={visual.gradient} aria-hidden="true">
-                {#if visual.image}
-                  <img src={visual.image} alt="" loading="lazy" width="52" height="52" />
-                {:else}
-                  <span class="android-circle-mono">{visual.monogram}</span>
-                {/if}
+              <span class="android-circle-icon">
+                <AppSquircleIcon app={item.app} chrome="android" />
               </span>
               <span class="android-drawer-label">{item.title}</span>
             </button>
@@ -599,15 +584,10 @@
         {:else}
           <ul class="android-recents-list" role="list">
             {#each openWindows as win (win.id)}
-              {@const visual = resolveAppIcon(win.app, "android")}
               <li class="android-recent-card">
                 <button type="button" class="android-recent-open" onclick={() => resumeWindow(win)}>
-                  <span class="android-recent-icon" style:background={visual.gradient} aria-hidden="true">
-                    {#if visual.image}
-                      <img src={visual.image} alt="" width="28" height="28" />
-                    {:else}
-                      <span>{visual.monogram}</span>
-                    {/if}
+                  <span class="android-recent-icon">
+                    <AppSquircleIcon app={win.app} chrome="android" />
                   </span>
                   <span class="android-recent-copy">
                     <span class="android-recent-title">{win.title}</span>
@@ -958,19 +938,6 @@
     box-shadow: 0 5px 14px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
     transition: transform 140ms ease;
     flex-shrink: 0;
-  }
-
-  .android-circle-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .android-circle-mono {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #ffffff;
   }
 
   .android-app-label {
@@ -1478,13 +1445,6 @@
     font-size: 0.75rem;
     font-weight: 700;
     flex-shrink: 0;
-  }
-
-  .android-recent-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
   }
 
   .android-recent-copy {

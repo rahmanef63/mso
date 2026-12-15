@@ -6,11 +6,11 @@ Nilai `mso.example.com`, `example-project`, dan `<workflow-id>` hanyalah placeho
 
 ## 1. Pilih arah koneksi
 
-| Menu di Settings → MCP | Arah dan fungsi |
+| Koneksi | Arah dan fungsi |
 |---|---|
-| **Access MSO** | ChatGPT/Codex/klien lain → MSO. Gunakan untuk mengelola server dan proyek melalui AI. |
-| **MSO Access** | MSO → layanan eksternal. Registry plugin dan koneksi proyek tidak otomatis memberikan izin ke layanan tersebut. |
-| **Sessions** | Lihat sesi, aktivitas, dan informasi handover; bukan pengaturan scope token. |
+| **Masuk** | ChatGPT/Codex/klien lain → MSO. Gunakan untuk mengelola server dan proyek melalui AI. |
+| **Keluar** | MSO → layanan eksternal. Registry plugin dan koneksi proyek tidak otomatis memberikan izin ke layanan tersebut. |
+| **Recent MCP Activity** | Periksa aktivitas permintaan klien. |
 
 SI-Coder adalah **plugin opsional MSO**, bukan server MCP utama atau syarat memakai MSO.
 Menambahkan manifest ke **Plugins / Registry** hanya menyimpan deklarasi di browser;
@@ -19,13 +19,15 @@ itu tidak menginstal kode, mengaktifkan koneksi, atau membuat credential.
 ## 2. Siapkan MSO
 
 Masuk ke MSO dengan perangkat Owner yang sudah disetujui. Buka
-**Settings → MCP → Access MSO → Connection details** untuk URL dan pemeriksaan koneksi.
+**Settings → MCP Servers → MCP Server Status** untuk URL dan pemeriksaan koneksi.
 Klien cloud membutuhkan origin HTTPS stabil yang dapat dijangkau, bukan localhost
 atau URL Quick Tunnel sementara. [Panduan instalasi dan HTTPS](./INSTALL.md).
 
-Instalasi baru mengisi `OS_MCP_ENABLED=1` dan `OS_MCP_MAX_SCOPE=exec`.
-Update mempertahankan `.env.local` lama. MCP yang dinonaktifkan atau mode demo menghasilkan 404.
-Untuk membatasi instalasi menjadi observasi saja, ubah **dua nilai terkait saja** di `.env.local`:
+Pada instalasi baru, penginstal standar menonaktifkan MCP (`OS_MCP_ENABLED=0`).
+Penginstal native (`scripts/install-native.mjs`) mengaktifkannya. Keduanya menetapkan
+batas awal `read`. Pembaruan mempertahankan pengaturan MCP yang ada.
+Jika MCP nonaktif atau mode demo aktif, `/mcp` mengembalikan 404.
+Untuk mengaktifkan MCP dengan akses baca saja, atur dua nilai ini di `.env.local`:
 
 ```dotenv
 OS_MCP_ENABLED=1
@@ -49,7 +51,7 @@ Pilih scope sesuai tugas: jangan menyebut seluruh MSO read-only hanya karena sat
 
 ### ChatGPT
 
-1. Di MSO, pilih **Access MSO → Connect an app → ChatGPT** dan salin Server URL.
+1. Di MSO, pilih **Client Setup Guide → ChatGPT → Copy snippet** untuk menyalin URL server.
 2. Aktifkan Developer Mode di ChatGPT bila diperlukan. Dokumentasi OpenAI saat ditinjau
    memakai **Settings → Security and login**, lalu **Plugins → +**; workspace lama bisa
    menampilkan Apps/Create. Izin admin workspace tetap berlaku.
@@ -83,7 +85,7 @@ claude mcp get mso
 
 Di Claude Code, buka `/mcp` untuk menyelesaikan OAuth. Status dari `get` belum membuktikan
 izin setiap tool; tetap uji satu operasi read untuk membuktikan akses. Untuk Cursor, Gemini CLI,
-VS Code, atau klien lain, pilih klien tersebut di **Connect an app** agar mendapat konfigurasi
+VS Code, atau klien lain, pilih klien tersebut di **Client Setup Guide** agar mendapat konfigurasi
 sesuai instalasi. Jangan menaruh bearer/password di config bersama atau argumen shell.
 
 ## 4. Mulai dengan tugas nyata
@@ -183,10 +185,9 @@ credential lintas pemilik. Tool proyek tetap dinamis, bukan tambahan nama global
 | Timeout / hasil terpotong | Pecah tugas, batasi output, dan ikuti pagination. Jangan mengulangi mutation sebelum memeriksa hasil sebelumnya. |
 | Workflow/job tidak ditemukan | Pastikan ID persis dan sesi/principal pemanggil benar. Jangan meminjam ID percakapan lain. |
 
-Sesudah update tool/schema, bandingkan versi/hash pada **Tools & updates**, refresh di klien,
-dan ulangi operasi read. Penanda refresh di MSO hanya pengingat lokal browser, bukan
-konfirmasi bahwa ChatGPT berhasil memindai ulang. Jumlah tool bisa berbeda menurut scope/profil.
-Putuskan akses yang tidak dipakai melalui **Connected apps** atau `mso mcp revoke <id>`;
+Setelah memperbarui tool atau skema, cek versi di **MCP Server Status** dan pindai
+ulang daftar tool di klien. Ulangi operasi baca untuk memastikan koneksi berfungsi.
+Putuskan akses yang tidak dipakai melalui **Access Tokens** atau `mso mcp revoke <id>`;
 `mso mcp list` hanya menampilkan metadata. Service token khusus automation mempunyai
 allowlist terbatas, bukan pengganti umum OAuth: lihat [MCP reference](./MCP.md).
 

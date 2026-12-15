@@ -47,7 +47,12 @@ const backend = createServer(async (req, res) => {
   calls.push(`${req.method} ${url.pathname}`);
   const authed = req.headers.cookie?.includes("session=rust-r4-fs-owner") ?? false;
   res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store");
-  if (url.pathname === "/api/auth/me") res.end(JSON.stringify(authed ? ownerSession : signedOut));
+  if (url.pathname === "/api/sw" && req.method === "GET") {
+    res.setHeader("Content-Type", "application/javascript");
+    res.end("// Fixture worker");
+  } else if (authed && url.pathname === "/api/v1/sys/ai-usage" && req.method === "GET") {
+    res.end(JSON.stringify({ enabled: true, checkedAt: new Date().toISOString(), cacheTtlMs: 300000, cached: false, providers: [] }));
+  } else if (url.pathname === "/api/auth/me") res.end(JSON.stringify(authed ? ownerSession : signedOut));
   else if (url.pathname === "/api/auth/login" && req.method === "POST") {
     const body = await readBody(req);
     if (body.password === "rust-pass") { res.setHeader("Set-Cookie", "session=rust-r4-fs-owner; Path=/; HttpOnly; SameSite=Strict"); res.end(JSON.stringify({ success: true })); }
@@ -118,7 +123,9 @@ try {
   assert.equal(await page.evaluate(() => document.body.innerText.includes(".env")), false);
   await page.getByRole("button", { name: "Close Files" }).click();
 
-  assert.equal(calls.some((c) => c.includes("/api/v1/sys/") || c.includes("/api/v1/fs/")), false);
+  // Provider usage is proxied to Bun even when native Linux metrics are enabled.
+  const forwarded = calls.filter((call) => call.includes("/api/v1/sys/") || call.includes("/api/v1/fs/"));
+  assert.deepEqual(forwarded.filter((call) => call !== "GET /api/v1/sys/ai-usage"), []);
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign in to the existing cockpit" }).waitFor();
   assert.deepEqual(errors, [], `unexpected browser/CSP errors: ${errors.join("; ")}`);
@@ -127,7 +134,7 @@ try {
   const activeRssKiB = readVmRssKiB(hostProc.pid);
   console.log(JSON.stringify({
     pass: true, stage: "R4-100%+Inc4-100%+PWA", origin: ready, idleRssKiB, activeRssKiB, apiCalls: calls.length,
-    routePolicies: 62, healthzVerified: true, pwaManifestVerified: true,
+    healthzVerified: true, pwaManifestVerified: true,
     nativeMetricsAndProcsVerified: true, nativeFsListReadSearchUsageVerified: true, envSecretHidden: true,
   }, null, 2));
 } finally {

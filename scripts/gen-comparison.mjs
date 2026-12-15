@@ -69,7 +69,27 @@ const tableRule = `|---|---|${data.criteria.map(() => ":---:").join("|")}|`;
 const tableRows = data.products.map((product) =>
   `| **${escape(product.name)}** | ${escape(product.bestFor)} | ${data.criteria.map((criterion) => ratingLabel(product.ratings[criterion.id].value)).join(" | ")} |`
 );
-const compact = `[Product comparison, evidence and limitations](docs/COMPARISON.md) · reviewed ${data.reviewedAt}.`;
+const symbols = { strong: "█", partial: "▒", none: "░" };
+const summaryRows = data.products.map((product) => {
+  const counts = { strong: 0, partial: 0, none: 0 };
+  for (const id of criteria) counts[product.ratings[id].value]++;
+  const { strong, partial, none } = counts;
+  const bar = criteria.map(id => symbols[product.ratings[id].value]).join("");
+  return `| ${escape(product.name)} | \`${bar}\` | ${strong} | ${partial} | ${none} |`;
+});
+const compact = [
+  "",
+  "## Product comparison",
+  "",
+  `${data.criteria.map(c => c.label).join(" · ")}. Read the bars in that order (█ Strong, ▒ Partial, ░ Not offered).`,
+  "",
+  "| Product | Ratings | Strong | Partial | Not offered |",
+  "|---|---|---:|---:|---:|",
+  ...summaryRows,
+  "",
+  `[Compare individual criteria, evidence and limitations](docs/COMPARISON.md) · reviewed ${data.reviewedAt}.`,
+  "",
+].join("\n");
 
 const start = "<!-- comparison:start -->";
 const end = "<!-- comparison:end -->";

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   LAZY_CHROME_KEYS,
   createChromeLoaderCache,
+  desktopChromeKeys,
   type LazyChromeKey,
 } from "../src/lib/shell/lazy-chrome-meta.ts";
 
@@ -146,5 +147,16 @@ test("WorkspaceRoot.svelte dynamically imports all five shell chromes and overla
       true,
       `expected dynamic import for ${file} in WorkspaceRoot.svelte`,
     );
+  }
+});
+
+test("desktop progress tracks only the active desktop and authenticated dock", () => {
+  assert.deepEqual(desktopChromeKeys("macos", false), ["macosMenuBar"]);
+  assert.deepEqual(desktopChromeKeys("macos", true), ["macosMenuBar", "macosDock"]);
+  for (const authenticated of [false, true]) {
+    assert.deepEqual(desktopChromeKeys("windows", authenticated), ["windowsTaskbar"]);
+    for (const shell of ["ios", "android", "dashboard"] as const) {
+      assert.deepEqual(desktopChromeKeys(shell, authenticated), []);
+    }
   }
 });

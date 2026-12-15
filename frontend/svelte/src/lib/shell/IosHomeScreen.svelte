@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, type Snippet } from "svelte";
   import MobileAppBar from "./MobileAppBar.svelte";
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   // iPhone Files overrides. This is a static import, so the stylesheet ships with the
   // shell bundle and is present for every chrome. That is safe because every rule in
   // files-ios.css is scoped under
@@ -603,7 +603,6 @@
           <section class="ios-grid-section" aria-label="Home screen apps">
             <div class="ios-app-grid" class:is-pad={isPadMode}>
               {#each primaryApps as item (item.app)}
-                {@const visual = resolveAppIcon(item.app, "ios")}
                 <button
                   type="button"
                   class="ios-app-tile"
@@ -611,12 +610,8 @@
                   title={item.title}
                   onclick={() => launchApp(item)}
                 >
-                  <span class="ios-squircle" style:background={visual.gradient} aria-hidden="true">
-                    {#if visual.image}
-                      <img src={visual.image} alt="" width="58" height="58" />
-                    {:else}
-                      <span class="ios-squircle-mono">{visual.monogram}</span>
-                    {/if}
+                  <span class="ios-squircle">
+                    <AppSquircleIcon app={item.app} chrome="ios" />
                   </span>
                   <span class="ios-app-label">{item.title}</span>
                   {#if openAppSet.has(item.app)}
@@ -702,7 +697,6 @@
       <div class="ios-dock-wrap" class:is-pad={isPadMode} class:is-fluid={!isFramed}>
         <nav class="app-dock ios-dock" class:is-pad={isPadMode} aria-label="Workspace apps">
           {#each pinnedDockApps as item (item.app)}
-            {@const visual = resolveAppIcon(item.app, "ios")}
             <button
               type="button"
               class="dock-item ios-dock-item"
@@ -710,12 +704,8 @@
               title={item.title}
               onclick={() => launchApp(item)}
             >
-              <span class="dock-icon-box ios-dock-icon" style:background={visual.gradient} aria-hidden="true">
-                {#if visual.image}
-                  <img src={visual.image} alt="" width="56" height="56" />
-                {:else}
-                  <span class="dock-icon-mono">{visual.monogram}</span>
-                {/if}
+              <span class="dock-icon-box ios-dock-icon">
+                <AppSquircleIcon app={item.app} chrome="ios" />
               </span>
               {#if openAppSet.has(item.app)}
                 <span class="dock-running-dot ios-dock-dot" aria-hidden="true"></span>
@@ -820,19 +810,14 @@
 
           <div class="ios-library-grid" class:is-pad={isPadMode}>
             {#each filteredLibrary as item (item.app)}
-              {@const visual = resolveAppIcon(item.app, "ios")}
               <button
                 type="button"
                 class="ios-library-tile"
                 aria-label={item.label}
                 onclick={() => launchApp(item)}
               >
-                <span class="ios-squircle ios-library-squircle" style:background={visual.gradient} aria-hidden="true">
-                  {#if visual.image}
-                    <img src={visual.image} alt="" loading="lazy" width="52" height="52" />
-                  {:else}
-                    <span class="ios-squircle-mono">{visual.monogram}</span>
-                  {/if}
+                <span class="ios-squircle ios-library-squircle">
+                  <AppSquircleIcon app={item.app} chrome="ios" />
                 </span>
                 <span class="ios-library-label">{item.title}</span>
               </button>
@@ -1589,20 +1574,6 @@
   .ios-app-grid.is-pad .ios-squircle {
     width: min(68px, 100%);
     max-width: 68px;
-  }
-
-  .ios-squircle img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .ios-squircle-mono {
-    font-size: 16px;
-    font-weight: 700;
-    color: #ffffff;
-    letter-spacing: 0.02em;
   }
 
   .ios-app-label {

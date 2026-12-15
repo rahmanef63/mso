@@ -2,11 +2,11 @@
 
 For first-time setup and copyable usage examples, start with [How to use MSO MCP](./MCP-HOW-TO.md).
 
-> **Current ChatGPT-facing reference.** MSO is one open-source MCP server. ChatGPT receives a deliberately compact static projection of MSO-owned generic tools; project-owned MCP tool names are never copied into the global catalog or ChatGPT scan snapshot.
+> **Current ChatGPT-facing reference.** MSO provides a self-hosted MCP server. ChatGPT receives a deliberately compact static projection of MSO-owned generic tools; project-owned MCP tool names are never copied into the global catalog or ChatGPT scan snapshot.
 >
-> ChatGPT's Developer Mode/App UI can change independently of MSO. Use the current OpenAI MCP/App documentation for exact menu labels, and use MSO Settings → MCP / `GET /mcp` for the live server/profile signatures.
+> ChatGPT's Developer Mode/App UI can change independently of MSO. Use the current OpenAI MCP/App documentation for exact menu labels, and use `GET /mcp` for the live server/profile signatures.
 
-The exact current server/toolset identity plus the full MSO and compact ChatGPT name/scope catalogs are generated from source in [`generated/MCP-CATALOG.md`](./generated/MCP-CATALOG.md). `GET /mcp` and Settings → MCP remain the live deployed signature authority.
+The exact current server/toolset identity plus the full MSO and compact ChatGPT name/scope catalogs are generated from source in [`generated/MCP-CATALOG.md`](./generated/MCP-CATALOG.md). Check the deployed signature with `GET /mcp`.
 
 Browser-hosted MCP probes from ChatGPT are allowed only when they target the configured public `OS_PUBLIC_ORIGIN`; arbitrary origins and ChatGPT-origin requests aimed at loopback remain denied. Additional trusted browser hosts can be added explicitly with comma-separated `OS_MCP_BROWSER_ORIGINS`. Public OAuth discovery and DCR responses carry CORS metadata; authenticated `/mcp` echoes only an approved exact origin.
 
@@ -198,8 +198,8 @@ MSO uses Streamable HTTP JSON-RPC over `POST /mcp`.
 
 ## Setup / refresh sequence
 
-1. Deploy MSO over a stable reachable HTTPS origin. Fresh installs already write `OS_MCP_ENABLED=1`; existing installs preserve their current MCP setting during update.
-2. Set the maximum bearer scope intentionally with `OS_MCP_MAX_SCOPE=read|write|exec`. Fresh installs default to `exec`; lower it when a connector needs less privilege.
+1. Deploy MSO over a stable, reachable HTTPS origin. The standard installer leaves MCP off. The native installer (`scripts/install-native.mjs`) enables it. Updates preserve existing MCP settings.
+2. Check that `.env.local` contains `OS_MCP_ENABLED=1`. Both installers default to `OS_MCP_MAX_SCOPE=read`. Raise the ceiling to `write` or `exec` only if needed. Restart MSO after any changes.
 3. In ChatGPT Developer Mode / Apps, create or edit the MSO custom MCP app using the `/mcp` URL.
 4. Choose OAuth and complete the MSO consent flow on an approved owner device.
 5. Select the lowest useful MSO tier. After changing `OS_MCP_MAX_SCOPE`, rebuild/restart MSO and repeat consent so the connector receives the new ceiling.

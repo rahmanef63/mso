@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Component } from "svelte";
+  import LazyProgress from "./LazyProgress.svelte";
   import { hasOperatorAccess } from "./shell-registry";
   import type { Session } from "../host-api";
   import type { ChromeChoice, ChromeProfile } from "./chrome-profile";
@@ -151,6 +152,11 @@
     return {};
   }
 
+  function retrySlice() {
+    cache.delete(win.app);
+    promise = getSlice(win.app);
+  }
+
   let promise = $derived(
     (["devices", "terminal", "explorer"].includes(win.app) && session.role !== "owner")
     || (["t3", "task-scheduler"].includes(win.app) && !hasOperatorAccess(session.role)) ? null : getSlice(win.app),
@@ -159,11 +165,15 @@
 
 {#if promise}
   {#await promise}
-    <p class="slice-loading" role="status">Loading {win.title}...</p>
+    {#if resolvedChrome === "macos" || resolvedChrome === "windows"}
+      <LazyProgress name={win.title} />
+    {:else}
+      <p class="slice-loading" role="status">Loading {win.title}...</p>
+    {/if}
   {:then SliceComponent}
     <SliceComponent {...sliceProps()} />
   {:catch}
-    <p class="feedback error" role="alert">Could not load {win.title}. Retry or reopen the window.</p>
+    <LazyProgress name={win.title} retry={retrySlice} />
   {/await}
 {:else}
   <p class="feedback pending">This app is unavailable for your current role.</p>

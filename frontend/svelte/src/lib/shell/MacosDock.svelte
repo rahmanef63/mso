@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import { buildDockEntries, windowsForApp } from "./dock-groups.ts";
   import {
     computeDockFootprint,
@@ -481,13 +481,8 @@
                 <span class="macos-icon-squircle dock-folder-squircle" aria-hidden="true">
                   <span class="dock-folder-grid">
                     {#each slot.items.slice(0, 4) as member (member.app)}
-                      {@const mv = resolveAppIcon(member.app, "macos")}
-                      <span class="dock-folder-mini" style:background={mv.gradient}>
-                        {#if mv.image && !brokenImages[member.app]}
-                          <img src={mv.image} alt="" loading="lazy" draggable="false" onerror={() => markImageBroken(member.app)} />
-                        {:else}
-                          <span class="dock-folder-mono">{mv.monogram}</span>
-                        {/if}
+                      <span class="dock-folder-mini">
+                        <AppSquircleIcon app={member.app} />
                       </span>
                     {/each}
                   </span>
@@ -516,7 +511,6 @@
                   </div>
                   <div class="dock-group-items">
                     {#each slot.items as member (member.app)}
-                      {@const mv = resolveAppIcon(member.app, "macos")}
                       {@const memberRunning = openAppSet.has(member.app)}
                       <button
                         type="button"
@@ -524,12 +518,8 @@
                         onclick={() => handleGroupAppClick(member)}
                         oncontextmenu={(e) => handleContextMenu(e, member)}
                       >
-                        <span class="dock-group-app-icon" style:background={mv.gradient} aria-hidden="true">
-                          {#if mv.image && !brokenImages[member.app]}
-                            <img src={mv.image} alt="" loading="lazy" draggable="false" onerror={() => markImageBroken(member.app)} />
-                          {:else}
-                            <span class="macos-icon-mono">{mv.monogram}</span>
-                          {/if}
+                        <span class="dock-group-app-icon">
+                          <AppSquircleIcon app={member.app} />
                         </span>
                         <span class="dock-group-app-label">{member.title}</span>
                         {#if memberRunning}
@@ -543,11 +533,9 @@
             </div>
           </div>
         {:else if slot.kind === "app"}
-          {@const visual = resolveAppIcon(slot.item.app, "macos")}
           {@const running = openAppSet.has(slot.item.app)}
           {@const appWins = running ? windowsForApp(openWindows, slot.item.app) : []}
           {@const showPreview = previewAppId === slot.item.app && appWins.length > 0}
-          {@const showImg = Boolean(visual.image) && !brokenImages[slot.item.app]}
           <div
             class="dock-slot"
             bind:this={slotEls[i]}
@@ -575,18 +563,8 @@
                 onclick={() => handleAppClick(slot.item)}
                 oncontextmenu={(e) => handleContextMenu(e, slot.item)}
               >
-                <span class="macos-icon-squircle" style:background={visual.gradient} aria-hidden="true">
-                  {#if showImg && visual.image}
-                    <img
-                      src={visual.image}
-                      alt=""
-                      loading="lazy"
-                      draggable="false"
-                      onerror={() => markImageBroken(slot.item.app)}
-                    />
-                  {:else}
-                    <span class="macos-icon-mono">{visual.monogram}</span>
-                  {/if}
+                <span class="macos-icon-squircle">
+                  <AppSquircleIcon app={slot.item.app} />
                 </span>
               </button>
               {#if running}
@@ -1089,13 +1067,6 @@
     display: block;
   }
 
-  .macos-icon-mono {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #ffffff;
-    letter-spacing: 0.02em;
-  }
-
   .system-glyph {
     width: 58%;
     height: 58%;
@@ -1258,19 +1229,6 @@
     place-items: center;
   }
 
-  .dock-folder-mini img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .dock-folder-mono {
-    font-size: 0.55rem;
-    font-weight: 700;
-    color: #ffffff;
-  }
-
   .dock-popover {
     position: absolute;
     bottom: calc(100% + 14px);
@@ -1374,12 +1332,6 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-  }
-
-  .dock-group-app-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
 
   .dock-group-app-label {

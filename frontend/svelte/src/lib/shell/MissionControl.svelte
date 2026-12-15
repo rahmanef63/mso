@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { resolveAppIcon } from "./app-icons.ts";
+  import AppSquircleIcon from "./AppSquircleIcon.svelte";
+  import { appGradient } from "./app-icons.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { WindowState } from "./window-store.ts";
 
@@ -29,7 +30,6 @@
   } = $props();
 
   let closeBtn = $state<HTMLButtonElement | null>(null);
-  let brokenImages = $state<Record<string, boolean>>({});
 
   $effect(() => {
     if (!open) return;
@@ -56,10 +56,6 @@
     if (win.id === focusedWinId) return "Focused";
     if (win.maximized) return "Maximized";
     return "Open";
-  }
-
-  function markBroken(key: string) {
-    brokenImages = { ...brokenImages, [key]: true };
   }
 </script>
 
@@ -117,8 +113,6 @@
       {:else}
         <div class="mc-grid" role="list" aria-label="Open windows">
           {#each windows as win (win.id)}
-            {@const visual = resolveAppIcon(win.app, chrome)}
-            {@const showImg = Boolean(visual.image) && !brokenImages[win.app]}
             {@const isFocused = win.id === focusedWinId && !win.minimized}
             <article class="mc-card" class:focused={isFocused} role="listitem">
               <button
@@ -127,7 +121,7 @@
                 aria-label={`Focus ${win.title}`}
                 onclick={() => revealWindow(win.id)}
               >
-                <div class="mc-preview-bar" style:background={visual.gradient} aria-hidden="true">
+                <div class="mc-preview-bar" style:background={appGradient(win.app)} aria-hidden="true">
                   <span class="mc-dots">
                     <span class="mc-dot"></span>
                     <span class="mc-dot"></span>
@@ -135,18 +129,8 @@
                   </span>
                 </div>
                 <div class="mc-preview-body" aria-hidden="true">
-                  <span class="mc-preview-icon" style:background={visual.gradient}>
-                    {#if showImg && visual.image}
-                      <img
-                        src={visual.image}
-                        alt=""
-                        loading="lazy"
-                        draggable="false"
-                        onerror={() => markBroken(win.app)}
-                      />
-                    {:else}
-                      <span class="mc-preview-mono">{visual.monogram}</span>
-                    {/if}
+                  <span class="mc-preview-icon">
+                    <AppSquircleIcon app={win.app} {chrome} />
                   </span>
                 </div>
                 <span class="mc-status-badge" class:minimized={win.minimized}>
@@ -155,12 +139,8 @@
               </button>
 
               <div class="mc-card-footer">
-                <span class="mc-mini-icon" style:background={visual.gradient} aria-hidden="true">
-                  {#if showImg && visual.image}
-                    <img src={visual.image} alt="" loading="lazy" draggable="false" />
-                  {:else}
-                    <span>{visual.monogram}</span>
-                  {/if}
+                <span class="mc-mini-icon">
+                  <AppSquircleIcon app={win.app} {chrome} />
                 </span>
                 <span class="mc-card-title">{win.title}</span>
                 <button
@@ -395,19 +375,6 @@
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   }
 
-  .mc-preview-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .mc-preview-mono {
-    font-size: 1rem;
-    font-weight: 700;
-    color: #ffffff;
-  }
-
   .mc-status-badge {
     position: absolute;
     right: 0.5rem;
@@ -444,13 +411,6 @@
     font-size: 0.55rem;
     font-weight: 700;
     color: #ffffff;
-  }
-
-  .mc-mini-icon img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
   }
 
   .mc-card-title {

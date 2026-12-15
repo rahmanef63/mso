@@ -11,6 +11,11 @@
   overflow: hidden;
 }
 
+.workspace.desktop-fixed[data-build-mode="demo"] {
+  min-height: 0;
+  height: var(--mso-visual-vh, 100dvh);
+}
+
 /* Mobile shells own safe-area insets, so the workspace must not pad twice. */
 .workspace:is([data-chrome="ios"], [data-chrome="android"]) {
   padding: 0;
@@ -341,57 +346,6 @@
 
 .workspace[data-chrome="macos"] .desktop-top-widgets {
   max-width: 26rem;
-}
-
-@media (min-width: 56rem) {
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer {
-    grid-template-columns: minmax(18rem, 25.5rem) minmax(0, 1fr);
-    align-content: start;
-  }
-
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer .desktop-icons {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    max-width: none;
-    width: auto;
-    margin: 0;
-    pointer-events: none;
-  }
-
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer .desktop-icons .desktop-icons-grid {
-    position: absolute;
-    inset: 0;
-  }
-}
-
-/* Below 1150px the reserved band leaves the icon grid 116px at 900 (one column), so the
-   stack drops under the icons instead of standing beside them. */
-@media (min-width: 56rem) and (max-width: 71.875rem) {
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-widget-layer {
-    position: static;
-    grid-column: 2;
-    width: 100%;
-    max-width: 34rem;
-    justify-self: end;
-    margin-top: 0.75rem;
-  }
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-icons {
-    position: absolute;
-    inset: 0;
-    max-width: none;
-    margin: 0;
-  }
-}
-
-@media (max-width: 55.9375rem) {
-  .workspace[data-chrome="macos"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-widget-layer {
-    position: static;
-    width: 100%;
-    max-width: 34rem;
-    justify-self: end;
-    margin-top: 0.75rem;
-  }
 }
 
 .workspace[data-chrome="macos"] .win-frame {
@@ -810,22 +764,48 @@
   }
 }
 
-/* Desktop widget stack: top-right column on the wallpaper layer, behind windows. */
+/* On tablets the stack sits below the monitor so shortcuts keep a full-height column. */
+.desktop-backdrop-layer {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 740px) {
+  .desktop-backdrop-layer {
+    grid-template-columns: minmax(0, min(44%, 26rem)) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .desktop-backdrop-layer .desktop-icons {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .desktop-widget-layer {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+@media (min-width: 1100px) {
+  .desktop-backdrop-layer:has(.widget-card) {
+    grid-template-columns: minmax(0, min(36%, 26rem)) minmax(0, 1fr) max-content;
+  }
+
+  .desktop-backdrop-layer:has(.widget-card) .desktop-widget-layer {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
+
 .desktop-widget-layer {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  bottom: 6rem;
-  width: min(288px, calc(100% - 1.5rem));
+  max-width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  overflow-y: auto;
-  scrollbar-width: none;
+  align-items: flex-start;
   pointer-events: none;
   z-index: 1;
 }
-.desktop-widget-layer::-webkit-scrollbar { display: none; }
 .desktop-widget-layer > * { pointer-events: auto; }
 
 .desktop-marquee {
@@ -835,24 +815,4 @@
   border: 1px solid color-mix(in srgb, var(--accent) 80%, white);
   background: color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: 2px;
-}
-
-/* Windows desktop: icons start top-left and the monitor card is left-aligned, so the
-   widget column only needs the same right band macOS reserves, not a relocated stack.
-   The band is claimed while a card renders and released when the stack is off. */
-.workspace[data-chrome="windows"] .desktop-backdrop-layer .desktop-icons {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  max-width: none;
-  width: auto;
-  margin: 0;
-  pointer-events: none;
-}
-.workspace[data-chrome="windows"] .desktop-backdrop-layer .desktop-icons .desktop-icons-grid {
-  position: absolute;
-  inset: 0;
-}
-.workspace[data-chrome="windows"] .desktop-backdrop-layer:has(.desktop-widget-layer .widget-card) .desktop-top-widgets {
-  max-width: min(44rem, calc(100% - 19.5rem));
 }

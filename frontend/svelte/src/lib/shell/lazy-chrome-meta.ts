@@ -1,3 +1,5 @@
+import type { ChromeProfile } from "./chrome-profile.ts";
+
 // Deduplicated dynamic loader cache for shell chrome modules and shell overlays.
 // Only the active ChromeProfile (macos, windows, dashboard, ios, android) and
 // open overlays load their Svelte components and scoped CSS.
@@ -16,6 +18,12 @@ export const LAZY_CHROME_KEYS = [
 ] as const;
 
 export type LazyChromeKey = (typeof LAZY_CHROME_KEYS)[number];
+
+export function desktopChromeKeys(chrome: ChromeProfile, authenticated: boolean): LazyChromeKey[] {
+  if (chrome === "windows") return ["windowsTaskbar"];
+  if (chrome === "macos") return authenticated ? ["macosMenuBar", "macosDock"] : ["macosMenuBar"];
+  return [];
+}
 
 export type ChromeLoader<T> = () => Promise<T>;
 

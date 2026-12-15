@@ -13,10 +13,12 @@ test("AppSquircleIcon resolves a themed icon and degrades to a glyph", () => {
   // The gradient is painted from the resolved app visual, and the radius is a CSS
   // custom property so a caller can square it off without a new prop surface.
   assert.match(squircle, /resolveAppIcon\(app, chrome\)/);
-  assert.match(squircle, /--squircle-r: \$\{radius\}/);
-  // The tile paints the brand background when the artwork needs one, and the generated
-  // gradient otherwise. Asserting only `gradient` broke the moment brand tiles landed.
-  assert.match(squircle, /background: \$\{visual\.brandBg \?\? visual\.gradient\}/);
+  assert.match(squircle, /style:--squircle-r=\{radius\}/);
+  assert.match(squircle, /showImage \? visual\.brandBg \?\? "transparent" : visual\.gradient/);
+  assert.match(squircle, /style:width=\{visual\.brandScale\}/);
+  assert.match(squircle, /style:height=\{visual\.brandScale\}/);
+  assert.match(squircle, /style:transform=\{visual\.markScale/);
+  assert.match(squircle, /src=\{squircleIconDataUri\(app\)\}/);
   // A broken image must not leave an empty tile: onerror flips to the glyph path.
   assert.match(squircle, /failedSrc = visual\.image/);
   assert.match(squircle, /showImage = \$derived\(Boolean\(visual\.image\) && failedSrc !== visual\.image\)/);

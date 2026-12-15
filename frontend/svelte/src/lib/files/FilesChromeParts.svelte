@@ -333,7 +333,7 @@
   </footer>
 {:else if variant === "explorer"}
   <footer class="explorer-statusbar">
-    <span>{itemCount} items</span>
+    <span>{itemCount} {itemCount === 1 ? "item" : "items"}</span>
     {#if selectedCount > 1}
       <span>{selectedCount} selected</span>
     {:else if selectedName}

@@ -152,3 +152,21 @@ test("extractAppearanceFromTweaks parses theme, wallpaper, fontScale, and access
   });
   assert.equal(extractAppearanceFromTweaks({ fontScale: 1.15 }).fontScale, 1.15);
 });
+
+test("automatic wallpapers follow the shell and retain an offline fallback", async () => {
+  const { resolveWallpaperBackground, resolveWallpaperUrl } = await import("../src/lib/shell/wallpaper-store.ts");
+  for (const [chrome, file] of [
+    ["macos", "aurora"], ["ios", "ios"], ["windows", "win11"], ["android", "material"],
+  ] as const) {
+    for (const dark of [false, true]) {
+      const variant = chrome === "macos" && dark ? "aurora-dark" : file;
+      const url = `/wallpapers/${variant}.webp`;
+      assert.equal(resolveWallpaperUrl("auto", chrome, dark), url);
+      const bg = resolveWallpaperBackground("auto", chrome, dark);
+      assert.ok(bg?.startsWith(`url("${url}"), `));
+      assert.ok(bg?.includes("gradient("));
+    }
+  }
+  assert.equal(resolveWallpaperBackground("auto", "dashboard", false), undefined);
+  assert.equal(resolveWallpaperUrl("material", "macos", true), "/wallpapers/material.webp");
+});

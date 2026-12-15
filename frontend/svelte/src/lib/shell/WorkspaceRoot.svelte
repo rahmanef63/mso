@@ -3,6 +3,7 @@
   import Monitor from "../Monitor.svelte";
   import WindowFrame from "./WindowFrame.svelte";
   import LazyWindowBody from "./LazyWindowBody.svelte";
+  import LazyProgress from "./LazyProgress.svelte";
   import LazyModals from "./LazyModals.svelte";
   import NotificationToast from "./NotificationToast.svelte";
   import DesktopIcons from "./DesktopIcons.svelte";
@@ -10,7 +11,7 @@
   import DesktopWidgets from "./DesktopWidgets.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import AppleIcons from "./AppleIcons.svelte";
-  import { createChromeLoaderCache, type LazyChromeKey } from "./lazy-chrome-meta";
+  import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
   import { resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
@@ -136,7 +137,7 @@
   });
   let runDialogOpen = $state(false);
   let themeMode = $state<"system" | "light" | "dark">("system");
-  let prefersDark = $state(false);
+  let prefersDark = $state(typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   let wallpaper = $state<WallpaperId>("auto");
   let brightness = $state(74);
   let nightShift = $state(false);
@@ -190,8 +191,10 @@
   let hadLocalShellChoice = $state(false);
   let mobileChoiceStored = $state(false);
   let demoPreviewDevice = $state<PreviewDevice>("desktop");
-  let viewportWidth = $state(1440);
-  let viewportHeight = $state(900);
+  let bannerHeight = $state(0);
+  let viewportWidth = $state(typeof window === "undefined" ? 1440 : window.innerWidth);
+  let windowHeight = $state(900);
+  let viewportHeight = $derived(windowHeight - bannerHeight);
   let effectiveViewportWidth = $derived(
     DEMO_ACTIVE
       ? (demoPreviewDevice === "phone" ? 390 : demoPreviewDevice === "tablet" ? 820 : viewportWidth)
@@ -230,6 +233,7 @@
   ]);
   let dockApps = $derived(visibleDockApps(activeSession?.role));
   let pinnedDockApps = $derived(dockApps.filter((item) => PINNED_DOCK_APPS.has(item.app) || openAppSet.has(item.app)));
+  let desktopKeys = $derived(desktopChromeKeys(resolvedChrome, Boolean(activeSession?.authenticated)));
   let isDesktopShell = $derived(resolvedChrome === "macos" || resolvedChrome === "windows");
   let isMobileShell = $derived(resolvedChrome === "ios" || resolvedChrome === "android");
   // The iPad split is the iOS shell at tablet width. It is derived from the resolved
@@ -269,11 +273,7 @@
     if (resolvedChrome === "ios") ensureChromeLoaded("iosShell");
     else if (resolvedChrome === "android") ensureChromeLoaded("androidShell");
     else if (resolvedChrome === "dashboard") ensureChromeLoaded("dashboardShell");
-    else if (resolvedChrome === "windows") ensureChromeLoaded("windowsTaskbar");
-    else if (resolvedChrome === "macos") {
-      ensureChromeLoaded("macosMenuBar");
-      if (activeSession?.authenticated) ensureChromeLoaded("macosDock");
-    }
+    else desktopKeys.forEach(ensureChromeLoaded);
   });
 
   $effect(() => {
@@ -583,7 +583,7 @@
 
   onMount(() => {
     viewportWidth = window.innerWidth;
-    viewportHeight = window.innerHeight;
+    windowHeight = window.innerHeight;
     if (!DEMO_ACTIVE) {
       const storedAccent = readStored(ACCENT_KEY);
       if (storedAccent && /^#[0-9a-f]{6}$/i.test(storedAccent)) accentColor = storedAccent.toLowerCase();
@@ -609,7 +609,7 @@
     prefersDark = mq.matches;
     const onScheme = (e: MediaQueryListEvent) => { prefersDark = e.matches; };
     mq.addEventListener("change", onScheme);
-    const onResize = () => { viewportWidth = window.innerWidth; viewportHeight = window.innerHeight; };
+    const onResize = () => { viewportWidth = window.innerWidth; windowHeight = window.innerHeight; };
     window.addEventListener("resize", onResize, { passive: true });
     const onPopState = () => { restoreFromLocation(window.location.pathname); };
     window.addEventListener("popstate", onPopState);
@@ -777,6 +777,7 @@
 <AppleIcons />
 <a class="skip-link" href="#main-content">Skip to content</a>
 <DemoBanner
+  bind:height={bannerHeight}
   visible={DEMO_ACTIVE}
   buildSha={BUILD_SHA}
   previewDevice={demoPreviewDevice}
@@ -794,6 +795,7 @@
   data-build-sha={BUILD_SHA}
   data-build-mode={DEMO_ACTIVE ? "demo" : BUILD_MODE}
   style:background-image={wallpaperBg}
+  style:--mso-visual-vh={DEMO_ACTIVE ? `calc(100dvh - ${bannerHeight}px)` : undefined}
   style:--tint={accentColor}
   style:--accent={accentColor}
   style:--font-scale={fontScale.toFixed(3)}
@@ -918,6 +920,14 @@
       </main>
     {/if}
   {:else}
+    {#if desktopKeys.some((key) => !chromeView.loaded[key])}
+      {@const failed = desktopKeys.find((key) => chromeView.failed[key])}
+      <LazyProgress
+        placement={resolvedChrome === "macos" && !chromeView.loaded.macosMenuBar ? "top" : "bottom"}
+        name={resolvedChrome === "macos" ? "macOS" : "Windows"}
+        retry={failed ? () => ensureChromeLoaded(failed) : undefined}
+      />
+    {/if}
     {#if resolvedChrome === "macos" && chromeView.loaded.macosMenuBar}
       {@const MacosMenuBar = chromeView.loaded.macosMenuBar}
       <MacosMenuBar
