@@ -66,10 +66,9 @@
   let category = $state<IntegrationCategoryId>(restored.category);
   let status = $state<ProviderStatus>("all");
   let searchDraft = $state("");
-  let appliedQuery = $state("");
+  let appliedQuery = $derived(searchDraft.trim());
   let userFilter = $state<string | null>(restored.userFilter);
   let notice = $state("");
-  let workspaceCreateSeq = $state(0);
   let controller: ReturnType<typeof createIntegrationsController> | undefined;
   let catalogController: ReturnType<typeof createIntegrationCatalogController> | undefined;
   let knownOwners = $state<{ users: IntegrationsSnapshot["users"]; user: string | null }>({ users: [], user: null });
@@ -101,7 +100,6 @@
     ? filterProviderCards(connectedCards, "all", appliedQuery)
     : filterProviderCards(allCards, category, appliedQuery, status));
   let connectedCards = $derived.by(() => connectedProviderCards(allCards));
-  let connectedTotal = $derived(scopedConnections.length);
 
   let selectedProvider = $derived.by<IntegrationCatalogProvider | null>(() =>
     route.kind === "provider" ? (providers.find((p) => p.id === route.providerId) ?? null) : null,
@@ -160,7 +158,6 @@
       knownOwners = { users: [], user: null };
       userFilter = null;
       searchDraft = "";
-      appliedQuery = "";
       notice = "";
       history = createNavHistory();
       category = "all";
@@ -238,16 +235,10 @@
 
   function onSearchDraftChange(value: string) {
     searchDraft = value;
-    appliedQuery = value.trim();
-  }
-
-  function submitSearch() {
-    appliedQuery = searchDraft.trim();
   }
 
   function clearSearch() {
     searchDraft = "";
-    appliedQuery = "";
   }
 
   function onChanged(message: string, owner?: string) {
@@ -283,7 +274,6 @@
         {facets}
         activeOwner={showingOwner}
         loading={view.kind === "loading"}
-        createRequestSeq={workspaceCreateSeq}
         onSelectOwner={pickUser}
         onUserCreated={handleUserCreated}
       />
@@ -350,27 +340,17 @@
             {allCards}
             {filteredCards}
             {connectedCards}
-            {connectedTotal}
-            totalProviders={providers.length}
-            userCount={facets.length}
             {activeUserLabel}
             category={connectedOnly ? "all" : category}
             bind:status
             {searchDraft}
-            {appliedQuery}
             viewKind={view.kind}
             catalogKind={catalog.kind}
             {onSearchDraftChange}
-            onSubmitSearch={submitSearch}
-            onClearSearch={clearSearch}
             onCategoryChange={(next) => { category = next; }}
             onOpenProvider={openProvider}
-            onOpenConnected={() => openSection("connected")}
             onOpenApps={() => openSection("apps")}
             onRefresh={refresh}
-            hasComposio={composioConnections.length > 0}
-            onSelectSection={openSection}
-            onRequestCreateWorkspace={() => { workspaceCreateSeq += 1; }}
           />
           {#if convexConnections.length > 1}
             <p class="int-hint">

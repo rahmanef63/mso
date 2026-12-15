@@ -8,7 +8,7 @@
   .av-empty { display: grid; justify-items: start; gap: 0.75rem; }
   .av-empty p { margin: 0; }
   .av-workspace {
-    display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.1fr) minmax(12rem, 0.85fr);
+    display: grid; grid-template-columns: minmax(13rem, var(--feature-sidebar-width)) minmax(0,1fr) minmax(12rem, .38fr);
     gap: var(--feature-gap, 0.75rem); align-items: start; min-width: 0;
   }
   .av-back { display: none; justify-self: start; }
@@ -26,8 +26,8 @@
   }
   .av-reader {
     display: grid; gap: 0.75rem; align-content: start; padding: 0.875rem; border: 1px solid var(--border);
-    border-radius: 0.5rem; background: var(--panel-solid); min-width: 0; overflow-y: auto;
-    max-height: min(70dvh, 34rem);
+    border-radius: var(--feature-panel-radius); background: var(--panel-solid); min-width: 0; overflow-y: auto;
+    max-height: min(70dvh, 34rem); overflow-wrap: anywhere;
   }
   .av-breadcrumb { margin: 0; font-size: 0.7rem; font-family: var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }

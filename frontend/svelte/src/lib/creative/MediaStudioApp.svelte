@@ -18,13 +18,13 @@
     { id: "audio", label: "Audio" },
   ];
 
-  let projectTitle = $state("Media Studio Project");
+  let projectTitle = $state("Untitled project");
   let assets = $state<StudioProjectAsset[]>([]);
   let selectedId = $state<string | null>(null);
   let kindFilter = $state<StudioKindFilter>("all");
   let searchQuery = $state("");
   let viewMode = $state<StudioViewMode>("grid");
-  let showVpsBrowser = $state(false);
+  let showVpsBrowser = $state(true);
   let pathInput = $state("");
   let durationInput = $state<number | string>(5);
   let notice = $state<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -34,6 +34,12 @@
   let filteredAssets = $derived(filterStudioAssets(assets, kindFilter, searchQuery));
   let selectedAsset = $derived(filteredAssets.find((a) => a.id === selectedId) ?? filteredAssets[0] ?? null);
   let selectedIndex = $derived(selectedAsset ? assets.findIndex((a) => a.id === selectedAsset.id) : -1);
+
+  function revealAddedAsset() {
+    kindFilter = "all";
+    searchQuery = "";
+    showVpsBrowser = false;
+  }
 
   function addManualAsset(event: SubmitEvent) {
     event.preventDefault();
@@ -48,6 +54,7 @@
       assets = [...assets, created];
       selectedId = created.id;
       pathInput = "";
+      revealAddedAsset();
       notice = { tone: "ok", text: `Added "${created.label}" to queue.` };
     } catch (err) {
       notice = { tone: "error", text: err instanceof Error ? err.message : "Could not add media asset." };
@@ -59,6 +66,7 @@
       const created = createProjectAsset(filePath, undefined, sizeBytes);
       assets = [...assets, created];
       selectedId = created.id;
+      revealAddedAsset();
       notice = { tone: "ok", text: `Imported "${created.label}" from VPS.` };
     } catch (err) {
       notice = { tone: "error", text: err instanceof Error ? err.message : "Could not import file." };
@@ -73,6 +81,7 @@
     if (added.length === 0) return;
     assets = [...assets, ...added];
     selectedId = added[0]!.id;
+    revealAddedAsset();
     notice = { tone: "ok", text: `Imported ${added.length} media assets from VPS folder.` };
   }
 
@@ -116,17 +125,15 @@
       <input type="text" class="project-title" aria-label="Studio project title" bind:value={projectTitle} />
       {#if assets.length}
       <div class="summary-badges" aria-label="Batch duration summary">
-        <span class="role-badge">{summary.totalCount} {summary.totalCount === 1 ? "asset" : "assets"}</span>
-        <span class="role-badge">Total {formatTimecode(summary.totalDurationSec)} ({summary.totalDurationSec}s)</span>
-        <span class="role-badge">Img {summary.counts.image} | Vid {summary.counts.video} | Aud {summary.counts.audio}</span>
+        <span>{summary.totalCount} {summary.totalCount === 1 ? "asset" : "assets"} · {formatTimecode(summary.totalDurationSec)}</span>
       </div>
       {/if}
     </div>
     <div class="header-actions">
-      <button type="button" class:primary={!assets.length} aria-expanded={showVpsBrowser} onclick={() => { showVpsBrowser = !showVpsBrowser; }}>
-        {showVpsBrowser ? "Hide VPS Browser" : "Browse VPS"}
+      <button type="button" aria-expanded={showVpsBrowser} onclick={() => { showVpsBrowser = !showVpsBrowser; }}>
+        {showVpsBrowser ? "Close browser" : "Browse VPS"}
       </button>
-      {#if assets.length}<button type="button" class="primary" onclick={exportManifest}>Export Manifest JSON</button>{/if}
+      {#if assets.length}<button type="button" class="primary" onclick={exportManifest}>Export JSON</button>{/if}
     </div>
   </header>
 
@@ -139,7 +146,7 @@
       <label for="studio-duration">Duration (s)</label>
       <input id="studio-duration" type="number" min="0" max="3600" bind:value={durationInput} />
     </div>
-    <button type="submit" class="primary">Add asset</button>
+    <button type="submit" class:primary={!!pathInput.trim()} disabled={!pathInput.trim()}>Add asset</button>
   </form>
 
   {#if showVpsBrowser}
@@ -152,15 +159,15 @@
 
   {#if assets.length}
   <div class="filter-bar">
-    <div class="kind-tabs" role="group" aria-label="Filter by media kind">
+    <div class="kind-tabs filter-chips" role="group" aria-label="Filter by media kind">
       {#each KIND_FILTERS as f (f.id)}
         <button type="button" class:active={kindFilter === f.id} aria-pressed={kindFilter === f.id} onclick={() => { kindFilter = f.id; }}>
-          {f.label}
+          {f.label} {f.id === "all" ? summary.totalCount : summary.counts[f.id]}
         </button>
       {/each}
     </div>
     <input type="search" class="search-box" bind:value={searchQuery} placeholder="Filter by name, tag, or note" aria-label="Filter assets" />
-    <div class="view-toggle" role="group" aria-label="Asset layout">
+    <div class="view-toggle tabs" role="group" aria-label="Asset layout">
       <button type="button" class:active={viewMode === "grid"} aria-pressed={viewMode === "grid"} onclick={() => { viewMode = "grid"; }}>Grid</button>
       <button type="button" class:active={viewMode === "list"} aria-pressed={viewMode === "list"} onclick={() => { viewMode = "list"; }}>List</button>
     </div>
@@ -170,14 +177,7 @@
     <button class="reset" type="button" onclick={() => { kindFilter = "all"; searchQuery = ""; }}>Clear filters</button>
   {/if}
   <div class="studio-workspace">
-    <StudioAssetBin
-      allAssets={assets} {filteredAssets}
-      selectedId={selectedAsset?.id ?? null}
-      {viewMode}
-      onSelect={(id) => { selectedId = id; }}
-      onReorder={reorderAsset}
-      onRemove={removeAsset}
-    />
+    <StudioAssetBin allAssets={assets} {filteredAssets} selectedId={selectedAsset?.id ?? null} {viewMode} onSelect={(id) => { selectedId = id; }} />
     {#if selectedAsset}
     <StudioInspector
       asset={selectedAsset}

@@ -28,11 +28,9 @@
 
   const BOUNCE_MS = 520;
 
-  type DockSlot =
-    | { kind: "app"; item: DockAppDef }
-    | { kind: "group"; id: string; label: string; items: readonly DockAppDef[]; hasRunning: boolean }
-    | { kind: "sep"; key: string }
-    | { kind: "plain"; id: "launchpad" | "mission-control" | "trash"; label: string; image?: string };
+  import { dockSlots, keepDockPopoverVisible } from "./dock-layout.ts";
+  import { windowLabels } from "./taskbar-preview.ts";
+  import { tick } from "svelte";
 
   let {
     dockApps,
@@ -99,29 +97,17 @@
 
   const TRASH_PATH = "~/.local/share/Trash/files";
   let isVertical = $derived(dockPosition === "left" || dockPosition === "right");
+  let labels = $derived(windowLabels(openWindows));
 
-  let slots = $derived.by<DockSlot[]>(() => {
-    const entries = buildDockEntries(dockApps, openAppSet, dockGrouped);
-    const mapped: DockSlot[] = entries.map((entry) =>
-      entry.kind === "group"
-        ? { kind: "group", id: entry.id, label: entry.label, items: entry.items, hasRunning: entry.hasRunning }
-        : { kind: "app", item: entry.item },
-    );
-    return [
-      ...mapped,
-      { kind: "sep", key: "sep-system" },
-      { kind: "plain", id: "launchpad", label: "Launchpad", image: "/app-icons/launchpad.webp" },
-      { kind: "plain", id: "mission-control", label: "Mission Control", image: "/app-icons/mission-control.webp" },
-      { kind: "plain", id: "trash", label: "Trash" },
-    ];
-  });
+  let slots = $derived(dockSlots(
+    buildDockEntries(dockApps, openAppSet, dockGrouped),
+    minimizedWindows, openAppSet, viewportWidth, viewportHeight, isVertical,
+  ));
 
-  let fit = $derived.by(() => {
-    const count = slots.length;
-    const seps = slots.filter((s) => s.kind === "sep").length;
-    const chipReserve = !isVertical && minimizedWindows.length > 0 ? Math.min(260, minimizedWindows.length * 116) : 0;
-    return dockFit({ viewportWidth, viewportHeight, isVertical, count, seps, chipReserve });
-  });
+  let fit = $derived(dockFit({
+    viewportWidth, viewportHeight, isVertical,
+    count: slots.length, seps: 1, chipReserve: 0,
+  }));
 
   // A named v1 size can only lower the fitted base; "auto" is exactly the fit, so the
   // responsive behaviour and the viewport band are untouched.
@@ -216,7 +202,6 @@
     if (event.pointerType !== "mouse" || fit.cramped) return;
     // No magnification work at all when the user turned it off or asked for less motion.
     if (!dockMagnify || prefersReducedMotion()) return;
-    if (prefersReducedMotion()) return;
     pointerAxis = isVertical ? event.clientY : event.clientX;
     magSpring = { ...magSpring, target: 1 };
     scheduleMagnification();
@@ -266,6 +251,9 @@
   function toggleGroup(id: string) {
     previewAppId = null;
     openGroupId = openGroupId === id ? null : id;
+    if (openGroupId) void tick().then(() => {
+      triggerEls[id]?.parentElement?.querySelector<HTMLButtonElement>(".dock-popover button")?.focus();
+    });
   }
 
   function handleGroupAppClick(item: DockAppDef) {
@@ -278,6 +266,7 @@
   }
 
   function handleAppClick(item: DockAppDef) {
+    openGroupId = null;
     previewAppId = null;
     triggerBounce(item.app);
     if (onFocusOrOpenApp) {
@@ -351,7 +340,7 @@
     if (typeof window === "undefined") return;
     const onResize = () => {
       viewportWidth = window.innerWidth;
-      viewportHeight = window.innerHeight;
+      viewportHeight = shellEl?.closest(".workspace")?.clientHeight ?? window.innerHeight;
       pointerAxis = null;
       magSpring = createSpring(0, 28);
       applySlotSizes([]);
@@ -369,11 +358,15 @@
         previewAppId = null;
       }
     };
+    const workspace = shellEl?.closest(".workspace");
+    const observer = new ResizeObserver(onResize);
+    if (workspace) observer.observe(workspace);
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("pointerdown", onDocPointerDown);
     return () => {
       window.removeEventListener("resize", onResize);
+      observer.disconnect();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pointerdown", onDocPointerDown);
       if (rafId) {
@@ -393,7 +386,7 @@
   });
 
   $effect(() => {
-    void slots.length;
+    if (openGroupId && !slots.some(slot => "id" in slot && slot.id === openGroupId)) openGroupId = null;
     void base;
     void fit.base;
     void fit.cramped;
@@ -430,10 +423,9 @@
     if (!shellEl?.contains(e.relatedTarget as Node | null)) dockFocused = false;
   }}
 >
-  <div class="dock-scroll-wrap" class:cramped={fit.cramped && !isVertical}>
+  <div class="dock-scroll-wrap">
     <nav
       class="app-dock macos-dock"
-      class:cramped={fit.cramped && !isVertical}
       class:vertical={isVertical}
       aria-label="Workspace apps"
       bind:this={rowEl}
@@ -494,6 +486,7 @@
               {#if groupOpen}
                 <div
                   class="dock-popover dock-group-popover"
+                  use:keepDockPopoverVisible
                   role="dialog"
                   tabindex="-1"
                   aria-label={`${slot.label} apps`}
@@ -515,6 +508,7 @@
                       <button
                         type="button"
                         class="dock-group-app-btn"
+                        title={member.title}
                         onclick={() => handleGroupAppClick(member)}
                         oncontextmenu={(e) => handleContextMenu(e, member)}
                       >
@@ -525,6 +519,61 @@
                         {#if memberRunning}
                           <span class="dock-group-running-pill">Open</span>
                         {/if}
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if slot.kind === "windows"}
+          {@const win = slot.windows[0]}
+          {@const stack = slot.windows.length > 1}
+          {@const expanded = openGroupId === slot.id}
+          {@const label = stack ? `${slot.windows.length} minimized windows` : `Restore ${labels.get(win.id) ?? win.title}`}
+          <div class="dock-slot" bind:this={slotEls[i]} style:width={`${base}px`} style:height={`${base}px`}>
+            <div class="dock-zone" bind:this={zoneEls[i]} style:height={`${base}px`}>
+              {#if !expanded}
+                <span class="dock-tooltip" aria-hidden="true">{label}</span>
+              {/if}
+              <button
+                type="button"
+                class="macos-dock-btn"
+                class:minimized-chip={!stack}
+                bind:this={triggerEls[slot.id]}
+                title={label}
+                aria-label={label}
+                aria-expanded={stack ? expanded : undefined}
+                aria-haspopup={stack ? "dialog" : undefined}
+                onclick={() => {
+                  if (stack) toggleGroup(slot.id);
+                  else {
+                    openGroupId = null;
+                    onRestoreWindow(win.id);
+                  }
+                }}
+              >
+                <span class="dock-window-preview" class:stacked={stack} aria-hidden="true">
+                  <span class="dock-window-icon"><AppSquircleIcon app={win.app} /></span>
+                  {#if stack}<span class="dock-stack-count">{slot.windows.length}</span>{/if}
+                </span>
+              </button>
+              {#if expanded}
+                <div class="dock-popover dock-window-stack" use:keepDockPopoverVisible role="dialog" aria-label="Minimized windows">
+                  <div class="dock-popover-head">
+                    <span class="dock-popover-title">Minimized windows</span>
+                    <button type="button" class="dock-popover-close" onclick={() => closePopovers(slot.id)}>Close</button>
+                  </div>
+                  <div class="dock-win-list">
+                    {#each slot.windows as item (item.id)}
+                      <button
+                        type="button"
+                        class="dock-win-focus"
+                        aria-label={`Restore ${labels.get(item.id) ?? item.title}`}
+                        onclick={() => { openGroupId = null; onRestoreWindow(item.id); }}
+                      >
+                        <span class="dock-group-app-icon"><AppSquircleIcon app={item.app} /></span>
+                        {labels.get(item.id) ?? item.title}
                       </button>
                     {/each}
                   </div>
@@ -559,6 +608,12 @@
                 aria-label={slot.item.label}
                 title={slot.item.title}
                 onpointerenter={() => openAppPreview(slot.item.app)}
+                onkeydown={(event) => {
+                  if (event.key !== "ArrowUp" || !running) return;
+                  event.preventDefault();
+                  openAppPreview(slot.item.app);
+                  void tick().then(() => triggerEls[slot.item.app]?.parentElement?.querySelector<HTMLButtonElement>(".dock-win-focus")?.focus());
+                }}
                 onpointerleave={schedulePreviewClose}
                 onclick={() => handleAppClick(slot.item)}
                 oncontextmenu={(e) => handleContextMenu(e, slot.item)}
@@ -573,6 +628,7 @@
               {#if showPreview}
                 <div
                   class="dock-popover dock-windows-popover"
+                  use:keepDockPopoverVisible
                   role="dialog"
                   tabindex="-1"
                   aria-label={`${slot.item.title} open windows`}
@@ -606,7 +662,7 @@
                             else onRestoreWindow(win.id);
                           }}
                         >
-                          <span class="dock-win-title">{win.title}</span>
+                          <span class="dock-win-title">{labels.get(win.id)}</span>
                           {#if win.minimized}
                             <span class="dock-win-badge">Minimized</span>
                           {/if}
@@ -615,7 +671,7 @@
                           <button
                             type="button"
                             class="dock-win-close"
-                            aria-label={`Close ${win.title}`}
+                            aria-label={`Close ${labels.get(win.id)}`}
                             onclick={() => onCloseWindow(win.id)}
                           >
                             ×
@@ -698,20 +754,6 @@
         {/if}
       {/each}
 
-      {#if minimizedWindows.length > 0}
-        <div class="dock-sep" style:width={`${SEP_W}px`} aria-hidden="true">
-          <span class="dock-sep-line"></span>
-        </div>
-        {#each minimizedWindows as win (win.id)}
-          <button
-            type="button"
-            class="minimized-chip macos-min-chip"
-            onclick={() => onRestoreWindow(win.id)}
-          >
-            Restore {win.title}
-          </button>
-        {/each}
-      {/if}
     </nav>
     {#if trashToast}
       <div class="dock-toast" role="status">
@@ -764,7 +806,7 @@
 
   .macos-dock-shell.is-vertical {
     position: fixed;
-    top: 26px;
+    top: calc(100dvh - var(--mso-visual-vh, 100dvh) + 26px);
     bottom: 0;
     align-items: center;
     padding: 8px;
@@ -853,21 +895,6 @@
     display: contents;
   }
 
-  .dock-scroll-wrap.cramped {
-    display: block;
-    max-width: calc(100vw - 16px);
-    overflow-x: auto;
-    overflow-y: visible;
-    scrollbar-width: none;
-    margin-top: -3.25rem;
-    padding-top: 3.25rem;
-    pointer-events: none;
-  }
-
-  .dock-scroll-wrap.cramped::-webkit-scrollbar {
-    display: none;
-  }
-
   .macos-dock.app-dock {
     pointer-events: auto;
     display: flex;
@@ -884,10 +911,6 @@
       0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.18));
     -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
     backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
-  }
-
-  .macos-dock.cramped {
-    width: max-content;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -974,6 +997,9 @@
   }
 
   .dock-tooltip {
+    max-width: min(15rem, 44vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
     pointer-events: none;
     position: absolute;
     bottom: calc(100% + 12px);
@@ -1100,36 +1126,46 @@
     background: var(--label2, rgba(235, 235, 245, 0.6));
   }
 
-  .macos-min-chip {
-    min-height: 30px;
-    padding: 0 10px;
-    border-radius: 10px;
-    border: 0.5px solid var(--glass-stroke, rgba(255, 255, 255, 0.45));
-    background: var(--fill, rgba(118, 118, 128, 0.16));
-    color: var(--label, #1c1c1e);
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-    align-self: center;
-    flex-shrink: 0;
+  .dock-window-preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 76%;
+    border-radius: 16% / 21%;
+    border: 1px solid var(--border);
+    background: var(--panel-solid);
+    box-shadow: inset 0 5px var(--fill);
   }
 
-  .macos-min-chip:hover {
-    background: var(--fill2, rgba(118, 118, 128, 0.28));
+  .dock-window-preview.stacked {
+    box-shadow: inset 0 5px var(--fill), 0 -3px var(--muted), 0 -5px var(--surface);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .macos-min-chip {
-      color: var(--label, #ffffff);
-      background: var(--fill, rgba(120, 120, 128, 0.24));
-      border-color: var(--glass-stroke, rgba(255, 255, 255, 0.16));
-    }
+  .dock-window-icon {
+    width: 58%;
+    aspect-ratio: 1;
+    margin-top: 6%;
+    border-radius: 22%;
   }
 
-  :global(:root[data-theme="dark"]) .macos-min-chip {
-    color: var(--label, #ffffff);
-    background: var(--fill, rgba(120, 120, 128, 0.24));
-    border-color: var(--glass-stroke, rgba(255, 255, 255, 0.16));
+  .dock-stack-count {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    min-width: 1.5em;
+    border-radius: 1em;
+    background: var(--accent);
+    color: var(--accent-text);
+    font: 600 0.75rem/1.5 var(--font-sans);
+  }
+
+  .dock-window-stack {
+    width: min(17rem, calc(100vw - 6rem));
+  }
+
+  .dock-window-stack .dock-win-focus {
+    min-height: 44px;
+    overflow-wrap: anywhere;
   }
 
   .dock-toast {
@@ -1230,12 +1266,14 @@
   }
 
   .dock-popover {
+    max-height: calc(100dvh - 9rem);
+    overflow-y: auto;
     position: absolute;
     bottom: calc(100% + 14px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 30;
-    min-width: 220px;
+    min-width: min(16rem, calc(100vw - 6rem));
     max-width: min(20rem, calc(100vw - 24px));
     padding: 8px;
     border-radius: 12px;
@@ -1298,7 +1336,7 @@
 
   .dock-group-items {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     max-height: 240px;
     overflow-y: auto;
@@ -1345,7 +1383,7 @@
     margin-left: auto;
     font-size: 10px;
     font-weight: 600;
-    color: var(--accent, #1f6df0);
+    color: var(--muted);
   }
 
   .dock-win-list {

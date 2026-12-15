@@ -8,8 +8,6 @@
     selectedId: string | null;
     viewMode: StudioViewMode;
     onSelect: (id: string) => void;
-    onReorder: (index: number, delta: number) => void;
-    onRemove: (id: string) => void;
   };
 
   let {
@@ -18,8 +16,6 @@
     selectedId,
     viewMode,
     onSelect,
-    onReorder,
-    onRemove,
   }: Props = $props();
 
   function thumbUrlFor(asset: StudioProjectAsset): string | null {
@@ -62,11 +58,6 @@
               </span>
             </div>
           </button>
-          <div class="card-actions">
-            <button type="button" aria-label="Move {asset.label} up" disabled={idx <= 0} onclick={() => onReorder(idx, -1)}>Up</button>
-            <button type="button" aria-label="Move {asset.label} down" disabled={idx >= allAssets.length - 1} onclick={() => onReorder(idx, 1)}>Down</button>
-            <button type="button" class="danger" aria-label="Remove {asset.label}" onclick={() => onRemove(asset.id)}>x</button>
-          </div>
         </li>
       {/each}
     </ul>
@@ -89,7 +80,5 @@
   .card-info { display: grid; min-width: 0; }
   .card-title { font-size: 0.84rem; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card-sub { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
-  .card-actions { display: flex; gap: 0.25rem; flex-wrap: wrap; }
-  .card-actions button { min-height: 2rem; padding: 0.2rem 0.45rem; font-size: 0.76rem; }
   .empty-msg { margin: 0; font-size: 0.875rem; color: var(--muted); }
 </style>

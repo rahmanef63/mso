@@ -238,7 +238,9 @@
         {@const visual = entryVisualFor(entry)}
         <li class="icon-cell" class:selected={selectedNames.has(entry.name)}>
           <div class="icon-cell-top">
-            <input type="checkbox" class="entry-check" checked={selectedNames.has(entry.name)} aria-label={`Select ${entry.name} in split pane`} onchange={() => toggleItem(entry.name)} />
+            <label class="file-selection">
+              <input type="checkbox" class="entry-check" checked={selectedNames.has(entry.name)} aria-label={`Select ${entry.name} in split pane`} onchange={() => toggleItem(entry.name)} />
+            </label>
           </div>
           <button type="button" class="icon-open" onclick={() => activateItem(entry)}>
             <span class="icon-stage" aria-hidden="true">
@@ -260,13 +262,15 @@
       {#each filteredEntries as entry (entry.name)}
         {@const visual = entryVisualFor(entry)}
         <li class="split-entry-row" class:selected={selectedNames.has(entry.name)}>
-          <input
-            type="checkbox"
-            class="entry-check split-check"
-            checked={selectedNames.has(entry.name)}
-            aria-label={`Select ${entry.name} in split pane`}
-            onchange={() => toggleItem(entry.name)}
-          />
+          <label class="file-selection">
+            <input
+              type="checkbox"
+              class="entry-check split-check"
+              checked={selectedNames.has(entry.name)}
+              aria-label={`Select ${entry.name} in split pane`}
+              onchange={() => toggleItem(entry.name)}
+            />
+          </label>
           <button
             type="button"
             class="split-entry-btn"

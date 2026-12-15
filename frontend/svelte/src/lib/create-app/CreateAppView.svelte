@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import {
     createShellAppsController, isPlainHttpUrl, isValidAppId, type ShellAppsState,
   } from "./create-app-api.ts";
@@ -16,7 +17,7 @@
   let mode = $state<LaunchMode>("embed");
   let categoryId = $state<string>(TILE_CATEGORIES[0]!.id);
   let touched = $state(false);
-  let formError = $state<string | null>(null);
+
   let confirmRemoveId = $state<string | null>(null);
   let controller: ReturnType<typeof createShellAppsController> | undefined;
 
@@ -55,23 +56,23 @@
     mode = "embed";
     categoryId = TILE_CATEGORIES[0]!.id;
     touched = false;
-    formError = null;
   }
 
   async function handleCreate(event: SubmitEvent) {
     event.preventDefault();
     if (!canSave) return;
     touched = true;
-    formError = null;
+
     const found = validateDraft({ id: slug, title, description, url, mode });
     if (found.length > 0 || !isValidAppId(slug) || !isPlainHttpUrl(url.trim())) {
-      formError = found[0]?.message ?? "Check the app ID and URL before saving.";
+      const form = event.currentTarget as HTMLFormElement;
+      await tick();
+      form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
       return;
     }
-    const before = view.kind === "ready" ? view.snapshot.revision : "";
+
     await controller?.create({ id: slug, title: title.trim(), description: description.trim(), url: url.trim(), mode });
-    const after = view.kind === "ready" ? view.snapshot.revision : "";
-    if (after && after !== before) { resetDraft(); registryOpen = true; }
+    if (view.kind === "ready" && view.notice && !view.error) { resetDraft(); registryOpen = true; }
   }
 </script>
 
@@ -93,16 +94,17 @@
       Owner role is required to register or remove shell apps. Sign in from an Owner device to manage external apps.
     </p>
   {:else}
-    <div class="ca-switch" role="group" aria-label="App registry view">
+    {#if view.kind === "ready" && !view.snapshot.configurable}
+      <p class="utility-caption" role="status">Preview only. Your deployment manages installed apps.</p>
+    {/if}
+    <div class="ca-switch tabs" role="group" aria-label="App registry view">
       <button type="button" aria-pressed={!registryOpen} onclick={() => { registryOpen = false; }}>App draft</button>
       <button type="button" aria-pressed={registryOpen} onclick={() => { registryOpen = true; }}>Installed apps</button>
     </div>
     <div class="ca-layout" class:show-registry={registryOpen}>
       <form onsubmit={handleCreate} novalidate class="ca-form">
-        {#if view.kind === "ready" && !view.snapshot.configurable}
-          <p class="ca-hint" role="status">Preview only. Your deployment manages installed apps.</p>
-        {/if}
-        <AppDraftForm
+        <fieldset class="ca-inputs" disabled={view.kind === "ready" && view.busy}>
+          <AppDraftForm
           {appId} {title} {description} {url} {mode} {categoryId} {issues} {touched}
           onCategorySelect={(id) => { categoryId = id; }}
           onModeSelect={(next) => { mode = next; }}
@@ -112,15 +114,17 @@
             if (field === "description") description = value;
             if (field === "url") url = value;
           }}
-        />
+          />
+        </fieldset>
 
-        {#if formError}<p class="feedback error" role="alert">{formError}</p>{/if}
         {#if view.kind === "ready" && view.error}<p class="feedback error" role="alert">{view.error}</p>{/if}
 
         <div class="ca-actions">
+          {#if view.kind === "ready" && view.snapshot.configurable}
           <button type="submit" class="primary" disabled={!canSave}>
             {view.kind === "ready" && view.busy ? "Saving..." : "Create app"}
           </button>
+          {/if}
           {#if touched && !canSubmit}<span class="ca-hint">{issues.length} field{issues.length === 1 ? "" : "s"} need attention</span>{/if}
         </div>
       </form>
@@ -153,10 +157,11 @@
   .ca-hint { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
+  .ca-inputs { margin: 0; padding: 0; border: none; min-width: 0; }
   .ca-switch { display: none; }
   @container feature (max-width: 47rem) {
     .ca-layout { grid-template-columns: minmax(0, 1fr); }
-    .ca-switch { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block-start: 0.5rem; }
+    .ca-switch { min-width: 100%; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block-start: 0.5rem; }
     .ca-switch button { flex: 1 1 auto; }
     .ca-switch [aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
     .ca-layout.show-registry .ca-form, .ca-layout:not(.show-registry) :global(.ca-registry) { display: none; }

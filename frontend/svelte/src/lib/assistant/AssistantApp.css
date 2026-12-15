@@ -71,14 +71,17 @@
 }
 .assistant-shell .chat-controls button:hover { background: var(--fill); }
 .assistant-shell .welcome {
+  margin-block: auto 0;
+  display: grid;
+  gap: var(--feature-gap);
+  min-height: 0;
+}
+.assistant-shell .welcome h2 {
   text-align: center;
-  font-size: clamp(1.375rem, 5cqi, 1.75rem);
+  font-size: clamp(1.125rem, 4.5cqi, 1.5rem);
   font-weight: 550;
   line-height: 1.25;
-  margin-block: auto;
-  letter-spacing: -0.035em;
 }
-.assistant-shell .starter-grid { min-height: min(4rem, 20cqh); }
 .assistant-shell .composer-shell { flex-shrink: 0; }
 .assistant-shell .chat-log {
   display: flex;
@@ -99,10 +102,10 @@
 }
 .assistant-banner p { margin: 0; color: inherit; min-width: 0; flex: 1 1 12rem; }
 @container conversation (min-width: 30rem) and (min-height: 20rem) {
-  .assistant-shell .welcome { margin-bottom: 0.65rem; }
-  .assistant-shell .starter-grid { order: 1; margin-bottom: auto; }
+  .assistant-shell .welcome { margin-bottom: 0.25rem; }
+  .assistant-shell .welcome ~ .composer-shell { margin-bottom: auto; }
 }
 @container conversation (max-height: 17rem) {
-  .assistant-shell .welcome { display: none; }
-  .assistant-shell .starter-grid { flex: 1 1 auto; }
+  .assistant-shell .welcome h2 { display: none; }
+  .assistant-shell .welcome { min-height: var(--ui-control-height); }
 }

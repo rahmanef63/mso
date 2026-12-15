@@ -51,8 +51,10 @@ test("Mobile productivity and utility apps avoid clipped grids and stale insets"
   assert.match(editorSvelte, /bind:clientWidth=\{editorWidth\}/);
   assert.match(editorSvelte, /explorerPreference \?\? editorWidth > 640/);
   assert.doesNotMatch(editorSvelte, /window\.innerWidth/);
-  assert.match(editorCss, /@container feature \(max-width: 40rem\)\s*\{\s*\.ide-body\.with-sidebar\s*\{[^}]*grid-template-rows:\s*auto minmax\(12rem,\s*1fr\)/);
+  assert.match(editorCss, /@container feature \(max-width: 640px\)\s*\{[^@]*\.ide-body\.with-sidebar \.ide-main\s*\{\s*display:\s*none/);
+  assert.match(editorSvelte, /onOpenFile=\{\(p\) => \{ if \(editorWidth <= 640\) explorerPreference = false/);
   assert.doesNotMatch(filesIos, /calc\(118px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(devices, /<style>/);
+  assert.match(devices, /<dialog class="feature-dialog access-dialog"/);
+  assert.match(read("src/lib/devices.css"), /@container feature [^{]+\{[^@]*?\.access-name strong,[^}]*white-space: normal/);
   assert.match(appBar, /border-radius:\s*20px/);
 });

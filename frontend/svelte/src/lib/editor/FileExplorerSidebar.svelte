@@ -192,7 +192,7 @@
   .tree-meta { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
   .explorer-msg { margin: 0.5rem; font-size: 0.78rem; color: var(--muted); }
   .explorer-msg.error { color: var(--danger); }
-  @container feature (max-width: 40rem) {
+  @container feature (max-width: 640px) {
     .explorer { border-right: 0; border-bottom: var(--feature-rule); max-height: 16rem; overflow-y: auto; }
     .explorer button { min-height: var(--ui-control-height); }
     .mobile-close { display: inline-flex; align-items: center; justify-content: center; }

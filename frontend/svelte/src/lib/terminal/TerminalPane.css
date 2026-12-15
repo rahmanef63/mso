@@ -14,14 +14,17 @@
     position: relative;
   }
   .feedback { flex: 0 0 auto; }
-  .pane > .dock > .hint { flex: 1; min-width: 9rem; font-size: 0.875rem; color: var(--muted); }
-  .pane > .dock > .session { flex: 1 1 auto; min-width: min(100%, 16rem); }
+  .pane > .dock > .hint { flex: 1; font-size: var(--feature-command-type); color: var(--muted); }
+  .pane > .dock > .session { flex: 1 1 auto; min-width: 0; }
+  .pane > .dock > .clipboard-note {
+    position: absolute; bottom: 100%; right: var(--feature-gap);
+    padding: var(--feature-gap); background: var(--feature-panel); border: var(--feature-rule); z-index: 7;
+  }
   .pane > .dock > .toolbar { position: static; flex: 0 0 auto; }
   .reconnect { flex: 0 0 auto; min-height: 2.75rem; }
   .workspace[data-chrome="ios"] .pane > .dock,
   .workspace[data-chrome="android"] .pane > .dock { flex-wrap: wrap; }
-  .workspace[data-chrome="ios"] .pane > .dock > .session,
-  .workspace[data-chrome="android"] .pane > .dock > .session { flex: 1 1 100%; }
+  @container feature (width < 61rem) {
   .pane > .dock > .toolbar.tools-open > .extras {
     position: absolute; left: 0.5rem; right: 0.5rem; bottom: 100%; margin-bottom: 0.25rem; z-index: 6;
     padding: 0.5rem; background: var(--panel-solid); border: 1px solid var(--border);
@@ -29,6 +32,11 @@
     /* An expanded More row on a phone can be taller than the shrunken viewport; it
        scrolls itself instead of covering the xterm stage above it. */
     max-height: 45dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  }
+  @container feature (min-width: 61rem) {
+    .pane > .dock > .toolbar { flex: 0 1 auto; }
+    .pane > .dock { padding-block: 0.25rem; }
   }
   .xterm-host :focus,
   .xterm-host :focus-visible { outline: none; }

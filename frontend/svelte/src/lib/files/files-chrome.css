@@ -16,71 +16,6 @@
   padding: 0.625rem;
 }
 
-.files-shell .finder-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: nowrap;
-  min-width: 0;
-  padding: 0 10px;
-  height: 44px;
-  min-height: 44px;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
-  backdrop-filter: blur(var(--blur)) saturate(180%);
-  border: 0;
-  border-bottom: 0.5px solid var(--sep);
-  border-radius: 0;
-}
-
-.files-shell .finder-nav-group,
-.files-shell .finder-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  min-width: 0;
-}
-
-.files-shell .finder-icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  min-width: 28px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0;
-  border-radius: 7px;
-  border: 0;
-  background: transparent;
-  color: var(--label2);
-}
-
-.files-shell .finder-icon-btn:hover:not(:disabled) {
-  background: var(--fill);
-  color: var(--label);
-}
-
-.files-shell .finder-icon-btn.active {
-  background: var(--tint);
-  color: #ffffff;
-}
-
-.files-shell .finder-icon-btn svg,
-.files-shell .finder-toolbar svg,
-.files-shell .finder-search svg,
-.files-shell .folder-glyph,
-.files-shell .ios-files-top svg,
-.files-shell .ios-action-row svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  flex-shrink: 0;
-}
-
 .files-shell .folder-glyph,
 .files-shell .icon-folder {
   width: 17px;
@@ -91,144 +26,6 @@
 }
 
 .files-shell .icon-folder { width: 40px; height: 40px; }
-
-.files-shell .finder-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.files-shell .finder-crumb {
-  min-height: 22px;
-  padding: 1px 5px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--label);
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 11rem;
-}
-
-.files-shell .finder-crumb:hover { background: var(--fill); }
-.files-shell .finder-crumb + .crumb-sep { margin: 0 1px; }
-
-.files-shell .finder-title {
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--label);
-  letter-spacing: -0.01em;
-}
-
-.files-shell .finder-search {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: 1 1 8rem;
-  min-width: 5rem;
-  max-width: 15rem;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 7px;
-  background: var(--fill);
-  color: var(--label2);
-}
-
-.files-shell .finder-search input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  min-height: 0;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--label);
-  font-size: 12.5px;
-}
-
-.files-shell .finder-search input::placeholder { color: var(--label2); }
-
-.files-shell .finder-segment {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--fill);
-  gap: 1px;
-  flex-shrink: 0;
-}
-
-.files-shell .finder-segment button {
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  min-width: 26px;
-  min-height: 22px;
-  height: 22px;
-  padding: 0;
-  font-size: 0.78rem;
-  border: 0;
-  background: transparent;
-  color: var(--label2);
-  border-radius: 5.5px;
-  transition: background var(--durF), color var(--durF);
-}
-
-.files-shell .finder-segment button.active {
-  background: var(--elev);
-  color: var(--tint);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
-  font-weight: 600;
-}
-
-.files-shell.is-finder .files-controls-wrap {
-  justify-self: end;
-  margin-top: -2px;
-  width: auto;
-}
-
-.files-shell.is-finder .finder-overflow {
-  position: relative;
-  justify-self: end;
-  width: auto;
-}
-
-.files-shell .finder-overflow > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 24px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--fill);
-  color: var(--label2);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-
-.files-shell .finder-overflow > summary::-webkit-details-marker { display: none; }
-
-.files-shell .finder-overflow .overflow-panel {
-  position: absolute;
-  right: 0;
-  top: 30px;
-  z-index: 20;
-  display: grid;
-  gap: 6px;
-  min-width: 13rem;
-  padding: 8px;
-  border-radius: 9px;
-  border: 0.5px solid var(--sep);
-  background: var(--card);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.26);
-}
 
 .files-shell.is-finder .files-body.has-sidebar {
   grid-template-columns: 12.5rem minmax(0, 1fr);
@@ -421,8 +218,6 @@
    them so the list keeps a usable, still-scrollable floor. */
 @container (max-width: 40rem) {
   .files-shell.is-finder { gap: 0.375rem; padding: 0.375rem; }
-  .files-shell.is-finder .finder-toolbar { padding: 0.25rem 0.375rem; gap: 0.25rem; }
-  .files-shell .finder-segment button { min-height: 1.5rem; padding: 0.1rem 0.4rem; }
   .files-shell .ops-bar { padding: 0.25rem 0.375rem; gap: 0.25rem; }
   .files-shell .files-controls-wrap { gap: 0.25rem; }
   .files-shell.is-finder .files-body.has-sidebar { min-height: 8rem; }
@@ -460,85 +255,6 @@
   overscroll-behavior: contain;
   align-content: start;
   align-self: stretch;
-}
-.files-shell .explorer-chrome { display: grid; gap: 2px; padding: 0 8px 6px; }
-.files-shell .explorer-cmdbar {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-wrap: wrap;
-  min-height: 40px;
-  padding: 2px 0;
-  background: transparent;
-  border: 0;
-}
-.files-shell .win-cmd,
-.files-shell .win-nav,
-.files-shell .win-menu button {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 400;
-}
-.files-shell .win-cmd:hover,
-.files-shell .win-nav:hover:not(:disabled),
-.files-shell .win-menu button:hover,
-.files-shell .win-cmd.active {
-  background: var(--fill);
-}
-.files-shell .win-nav { width: 32px; padding: 0; }
-.files-shell .win-menu-host { position: relative; }
-.files-shell .win-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 5;
-  display: grid;
-  min-width: 11rem;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-solid);
-  box-shadow: var(--shadow-pop);
-}
-.files-shell .win-menu button { width: 100%; text-align: left; }
-.files-shell .win-menu button[aria-checked="true"] { font-weight: 600; }
-.files-shell .win-search { margin-left: auto; }
-.files-shell .explorer-addr-row { display: flex; align-items: center; gap: 4px; }
-.files-shell .explorer-address {
-  flex: 1 1 14rem;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-height: 32px;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  font-size: 13px;
-}
-.files-shell .explorer-root-tag { font-weight: 600; color: var(--text); }
-.files-shell .addr-edit-btn {
-  margin-left: auto;
-  min-height: 1.65rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.72rem;
-  border-radius: 0.2rem;
-}
-.files-shell .explorer-addr-form { flex: 1 1 14rem; display: flex; gap: 0.375rem; }
-.files-shell .explorer-addr-form input { flex: 1 1 auto; min-height: 2.125rem; border-radius: 0.25rem; }
-.files-shell .explorer-filter {
-  width: 14rem;
-  min-height: 32px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  font-size: 13px;
 }
 .files-shell.is-explorer .files-body.has-sidebar { grid-template-columns: 200px minmax(0, 1fr); gap: 0; }
 .files-shell.is-explorer .files-sidebar {
@@ -658,17 +374,6 @@
 .files-shell.is-explorer .finder-col-btn.is-size,
 .files-shell.is-explorer .finder-cell-size { text-align: left; }
 .files-shell.is-explorer .entry-list { gap: 0; }
-.files-shell.is-explorer .addr-edit-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  min-height: 28px;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.files-shell.is-explorer .addr-edit-btn svg { width: 14px; height: 14px; fill: var(--muted); }
 .files-shell .explorer-table {
   display: grid;
   border: 1px solid var(--border);
@@ -751,79 +456,6 @@
   position: relative;
 }
 
-.files-shell .ios-files-top { display: grid; gap: 8px; }
-
-.files-shell .ios-files-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.files-shell .ios-pill-btn {
-  min-height: 30px;
-  padding: 3px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--fill);
-  color: var(--tint);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.files-shell .ios-seg {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--fill);
-  gap: 2px;
-}
-
-.files-shell .ios-seg button {
-  min-height: 27px;
-  padding: 2px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--label2);
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  transition: background var(--durF), color var(--durF);
-}
-
-.files-shell .ios-seg button.active {
-  background: var(--elev);
-  color: var(--label);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
-  font-weight: 600;
-}
-
-.files-shell .ios-actions-sheet {
-  display: grid;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--card);
-  border: 0.5px solid var(--sep);
-}
-
-.files-shell .ios-action-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 0;
-  border-bottom: 0.5px solid var(--sep);
-  border-radius: 0;
-  background: transparent;
-  color: var(--label);
-  font-size: 16px;
-  text-align: left;
-}
-
-.files-shell .ios-action-row:last-child { border-bottom: 0; }
-.files-shell .ios-action-row svg { color: var(--tint); }
-
 .files-shell.is-ios-files .entry-list {
   border: 0.5px solid var(--sep);
   border-radius: 12px;
@@ -878,27 +510,6 @@
 .files-shell .ios-chev { font-size: 1.1rem; color: var(--label3); }
 
 /* 4. Android Material You Files */
-.files-shell .m3-files-top { display: grid; gap: 0.5rem; }
-.files-shell .m3-crumb-strip { display: flex; gap: 0.375rem; overflow-x: auto; padding-bottom: 0.15rem; }
-.files-shell .m3-crumb-chip {
-  flex: 0 0 auto;
-  min-height: 2.5rem;
-  padding: 0.25rem 0.875rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid));
-  border: 1px solid var(--border);
-  font-size: 0.84rem;
-  font-weight: 500;
-}
-.files-shell .m3-files-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-.files-shell .m3-files-search { flex: 1 1 10rem; min-height: 2.75rem; border-radius: 999px; padding: 0.45rem 1rem; }
-.files-shell .m3-tonal-btn {
-  min-height: 2.75rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 16%, var(--panel-solid));
-  color: var(--text);
-  font-weight: 600;
-}
 .files-shell.is-android-files .entry-row {
   min-height: 3.25rem;
   border-radius: 1.125rem;
@@ -1137,36 +748,6 @@
 .files-shell .rename-inline-actions { display: flex; gap: 0.25rem; justify-content: center; flex-wrap: wrap; }
 .files-shell .entry-menu-wrap { position: relative; }
 .files-shell .entry-menu-btn { min-height: 2rem; min-width: 2rem; padding: 0.15rem 0.45rem; font-size: 0.82rem; font-weight: 700; }
-.files-shell .entry-menu-pop {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.25rem);
-  z-index: 40;
-  min-width: 10.5rem;
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.3rem;
-  border: 0.5px solid var(--glass-stroke);
-  border-radius: 10px;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
-  backdrop-filter: blur(var(--blur)) saturate(180%);
-  box-shadow: var(--shadow-pop);
-}
-.files-shell .menu-item {
-  width: 100%;
-  min-height: 2rem;
-  padding: 0.3rem 0.55rem;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--label);
-  text-align: left;
-  font-size: 0.8rem;
-}
-.files-shell .menu-item:hover { background: var(--fill); }
-.files-shell .menu-item.danger { color: var(--danger); }
-.files-shell .menu-link { display: flex; align-items: center; text-decoration: none; }
 
 /* Preview stays in the viewport. The list scrolls inside .entry-pane.
    Below 44rem the preview is the second row, so a long list cannot push it
@@ -1234,16 +815,6 @@
 }
 
 @container (max-width: 38rem) {
-  .files-shell .files-body.has-sidebar,
-  .files-shell.is-finder .files-body.has-sidebar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .files-shell .files-sidebar { display: none; }
-  .files-shell .files-sidebar.open { display: grid; border-right: 0; border-bottom: 0.5px solid var(--sep); }
-  .files-shell .nav-toggle-btn { display: inline-flex; }
-  .files-shell .finder-toolbar { gap: 6px; padding: 0 8px; }
-  .files-shell .finder-crumbs { display: none; }
-  .files-shell .finder-search { flex: 1 1 4rem; min-width: 3rem; max-width: none; }
   .files-shell .exp-head,
   .files-shell .exp-row { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
   .files-shell .exp-mtime,
@@ -1303,7 +874,6 @@
 .files-shell .entry-actions,
 .files-shell .preview-actions,
 .files-shell .editor-actions { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-.files-shell .entry-delete { padding: 0.35rem 0.625rem; font-size: 0.8rem; }
 .files-shell .entry-name { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 
 .files-shell .entry-label {

@@ -1,11 +1,12 @@
 <script lang="ts">
   import "./MemoryGraphCanvas.css";
+  import { graphGestures, fitCamera, scaleCamera, type Camera } from "../graph-camera.ts";
   import type { MemoryEdgeKind, MemoryGraphEdge, MemoryGraphNode } from "./memory-graph-api.ts";
   import {
     computeBounds,
     groupColor,
     placeNodes,
-    type Bounds,
+
     type GraphLayoutName,
     type Point,
   } from "./memory-graph-layout.ts";
@@ -23,11 +24,9 @@
     onopen: (node: MemoryGraphNode) => void;
   } = $props();
 
-  let stage = $state<HTMLDivElement | null>(null);
+  let width = $state(0), height = $state(0);
   let dragOffsets = $state<Record<string, Point>>({});
-  let view = $state<Bounds | null>(null);
-  let panning = $state<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  let dragging = $state<{ id: string; x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  let view = $state<Camera | null>(null);
 
   let base = $derived(placeNodes(nodes, edges, layout));
   let groups = $derived([...new Set(nodes.map((node) => node.group))]);
@@ -40,7 +39,7 @@
     return next;
   });
   let bounds = $derived(computeBounds(points));
-  let current = $derived(view ?? bounds);
+  let current = $derived(view ?? fitCamera(bounds, width, height, 1.3));
 
   let connected = $derived.by(() => {
     const focus = hoverId ?? selectedId;
@@ -55,41 +54,24 @@
   });
 
   $effect(() => {
-    if (layout && nodes.length >= 0) {
+    if (base) {
       dragOffsets = {};
       view = null;
     }
   });
 
   function zoom(factor: number) {
-    const box = current;
-    const w = Math.min(bounds.w * 4, Math.max(bounds.w / 4, box.w * factor));
-    const ratio = w / box.w;
-    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-    view = { x: cx - w / 2, y: cy - (box.h * ratio) / 2, w, h: box.h * ratio };
+    view = scaleCamera(current, { x: width / 2, y: height / 2 }, factor);
   }
 
-  function fit() {
-    view = null;
-    dragOffsets = {};
-  }
+  function fit() { view = null; }
 
-  function scaleFactor(): number {
-    const rect = stage?.querySelector("svg")?.getBoundingClientRect();
-    return current.w / Math.max(rect?.width ?? 0, 1);
-  }
-
-  function onKeydown(event: KeyboardEvent) {
-    if (event.target !== event.currentTarget) return;
-    const step = current.w * 0.1;
-    const moves: Record<string, Point> = {
-      ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 },
-      ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step },
+  function drag(id: string) {
+    const start = dragOffsets[id] ?? { x: 0, y: 0 };
+    return (dx: number, dy: number) => {
+      view ??= current;
+      dragOffsets[id] = { x: start.x + dx, y: start.y + dy };
     };
-    const move = moves[event.key];
-    if (!move) return;
-    event.preventDefault();
-    view = { ...current, x: current.x + move.x, y: current.y + move.y };
   }
 
   function kindTone(kind: MemoryGraphNode["kind"]): string {
@@ -111,43 +93,24 @@
   }
 </script>
 
-<div class="mg-canvas" bind:this={stage} data-graph-layout={layout}>
+<div class="mg-canvas" bind:clientWidth={width} bind:clientHeight={height} data-graph-layout={layout}>
   <div class="mg-zoom" role="group" aria-label="Graph zoom controls">
-    <button type="button" onclick={() => zoom(0.8)} aria-label="Zoom in">+</button>
-    <button type="button" onclick={() => zoom(1.25)} aria-label="Zoom out">-</button>
+    <button type="button" onclick={() => zoom(0.8)} aria-label="Zoom out">−</button>
+    <button type="button" onclick={() => zoom(1 / current.zoom)} aria-label="Zoom to actual size">{Math.round(current.zoom * 100)}%</button>
+    <button type="button" onclick={() => zoom(1.25)} aria-label="Zoom in">+</button>
     <button type="button" onclick={fit}>Fit</button>
   </div>
-  <!-- The canvas is an application widget: pointer pan/zoom and arrow-key panning are its own interaction model. -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  {#if Object.keys(dragOffsets).length}
+    <button class="mg-reset" type="button" onclick={() => { dragOffsets = {}; fit(); }}>Reset positions</button>
+  {/if}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <svg
-    viewBox={`${current.x} ${current.y} ${current.w} ${current.h}`}
     role="application"
-    aria-label={`Memory graph canvas with ${nodes.length} nodes and ${edges.length} links`}
+    aria-label={`Memory graph canvas with ${nodes.length} nodes and ${edges.length} links. Arrow keys pan, plus and minus zoom, F fits the graph.`}
     tabindex="0"
-    onkeydown={onKeydown}
-    onpointerdown={(event) => {
-      if (event.target !== event.currentTarget) return;
-      panning = { x: event.clientX, y: event.clientY, ox: current.x, oy: current.y };
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }}
-    onpointermove={(event) => {
-      if (dragging) {
-        const scale = scaleFactor();
-        const start = dragging;
-        const dx = (event.clientX - start.x) * scale, dy = (event.clientY - start.y) * scale;
-        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) dragging = { ...dragging, moved: true };
-        dragOffsets = { ...dragOffsets, [start.id]: { x: start.ox + dx, y: start.oy + dy } };
-        return;
-      }
-      if (!panning) return;
-      const scale = scaleFactor();
-      view = { ...current, x: panning.ox - (event.clientX - panning.x) * scale, y: panning.oy - (event.clientY - panning.y) * scale };
-    }}
-    onpointerup={() => { panning = null; dragging = null; }}
-    onpointercancel={() => { panning = null; dragging = null; }}
-    onlostpointercapture={() => { panning = null; dragging = null; }}
-    onwheel={(event) => { event.preventDefault(); zoom(event.deltaY > 0 ? 1.08 : 0.92); }}
+    use:graphGestures={{ read: () => current, write: value => view = value, fit, drag }}
   >
+    <g transform={`translate(${current.x} ${current.y}) scale(${current.zoom})`}>
     <g class="mg-edges">
       {#each edges as edge (`${edge.kind}:${edge.source}:${edge.target}`)}
         {@const source = points.get(edge.source)}
@@ -181,12 +144,8 @@
             data-kind={kindTone(node.kind)}
             class:dimmed={dim}
             class:active
-            onpointerdown={(event) => {
-              event.stopPropagation();
-              const offset = dragOffsets[node.id];
-              dragging = { id: node.id, x: event.clientX, y: event.clientY, ox: offset?.x ?? 0, oy: offset?.y ?? 0, moved: false };
-            }}
-            onclick={() => { if (!dragging?.moved) onselect(node.id); }}
+            data-drag-id={node.id}
+            onclick={() => onselect(node.id)}
             ondblclick={() => onopen(node)}
             onmouseenter={() => onhover(node.id)}
             onmouseleave={() => onhover(null)}
@@ -196,6 +155,8 @@
               if (event.key === " " || event.key === "Enter") { event.preventDefault(); onselect(node.id); }
             }}
           >
+            <title>{node.title}</title>
+            <circle r={Math.max(r, 22 / Math.max(0.75, current.zoom))} fill="transparent" />
             {#if node.kind === "folder"}
               <rect x={-r} y={-r} width={r * 2} height={r * 2} rx="4" fill={groupColor(node.group, groups)} stroke={active ? "var(--accent)" : "var(--border)"} stroke-width={active ? 3 : 1} />
             {:else}
@@ -208,10 +169,11 @@
                 stroke-width={active ? 3 : 1.4}
               />
             {/if}
-            <text y={r + 16} text-anchor="middle" fill="var(--text)" font-size="11" stroke="var(--bg, #ffffff)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">{node.title.slice(0, 22)}</text>
+            <text y={r + 18} text-anchor="middle" fill="var(--text)" font-size="13" stroke="var(--panel-solid)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">{node.title.length > 18 ? node.title.slice(0, 17) + "…" : node.title}</text>
           </g>
         {/if}
       {/each}
+    </g>
     </g>
   </svg>
 </div>

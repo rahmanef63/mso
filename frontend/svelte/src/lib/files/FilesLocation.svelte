@@ -1,0 +1,88 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import type { PathCrumb } from "./FilesChromeHeader.svelte";
+  let { path, pathSegments, busy, onNavigate, onCopyPath }: {
+    path: string;
+    pathSegments: readonly PathCrumb[];
+    busy: boolean;
+    onNavigate: (path: string) => void;
+    onCopyPath: (path: string) => void;
+  } = $props();
+
+  let editing = $state(false);
+  let value = $state("");
+  let input = $state<HTMLInputElement>();
+  let edit = $state<HTMLButtonElement>();
+
+  export async function focusAddressBar() {
+    value = path;
+    editing = true;
+    await tick();
+    input?.select();
+  }
+
+  async function close() {
+    editing = false;
+    await tick();
+    edit?.focus();
+  }
+</script>
+
+{#if editing}
+  <form class="files-location" onsubmit={(event) => {
+    event.preventDefault();
+    if (!value.trim()) return;
+    onNavigate(value.trim());
+    void close();
+  }} onfocusout={(event) => {
+    if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) editing = false;
+  }}>
+    <input type="text" bind:this={input} aria-label="Folder address" bind:value={value}
+      onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); void close(); } }} />
+    <button type="submit" class="file-command" disabled={busy || !value.trim()}>Go</button>
+    <button type="button" class="file-command" title="Cancel" aria-label="Cancel" onclick={close}>×</button>
+  </form>
+{:else}
+  <div class="files-location">
+    <nav aria-label="Folder breadcrumbs">
+      {#each pathSegments as crumb, index (crumb.path)}
+        {#if index > 0}<span aria-hidden="true">/</span>{/if}
+        {#if index === pathSegments.length - 1}
+          <strong aria-current="location" title={path}>{crumb.label}</strong>
+        {:else}
+          <button class="file-command" type="button" title={crumb.path} disabled={busy} onclick={() => onNavigate(crumb.path)}>{crumb.label}</button>
+        {/if}
+      {/each}
+    </nav>
+    <button type="button" class="file-command" title="Edit path" aria-label="Edit path" bind:this={edit} onclick={focusAddressBar}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12H4zm10-10 4 4" /></svg>
+    </button>
+    <button type="button" class="file-command" title="Copy path" aria-label="Copy path" onclick={() => onCopyPath(path)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="8" y="8" width="13" height="13" rx="2" /><path d="M5 16h-2V3h13v2" />
+      </svg>
+    </button>
+  </div>
+{/if}
+
+<style>
+  .files-location, nav { display: flex; min-width: 0; align-items: center; }
+  .files-location { flex: 1 1 10rem; gap: .125rem; }
+  nav { gap: .275rem; color: var(--muted); }
+  nav > :is(button.file-command, strong) {
+    display: block;
+    min-width: 0;
+    max-width: 16rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  strong { color: var(--text); padding-inline-start: .25rem; }
+  input { flex: 1; min-width: 0; font-family: var(--font-mono); }
+  :global(.is-explorer) .files-location { border: var(--feature-rule); background: var(--panel-solid); border-radius: var(--ui-control-radius); }
+  :global(.is-explorer) nav { flex: 1; }
+  @container (max-width: 34rem) {
+    nav > :is(span, button.file-command) { display: none; }
+    nav { flex: 1; }
+  }
+</style>

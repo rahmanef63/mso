@@ -4,6 +4,7 @@
   import type { FsEntryMeta } from "./files-api.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { entryBadgeText, entryKindLabel, formatMtime } from "./files-meta.ts";
+  import { focusEntryAction } from "./files-entry-focus.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
     LIST_WINDOW_THRESHOLD, isScrolledToBottom, rebaseToPitch, scrollMetrics, scrollToBottom,
@@ -134,7 +135,7 @@
 
 <div class="finder-table-shell" class:is-finder-table={isFinder} class:is-explorer-table={variant === "explorer"} class:has-selection={hasAnySelected}>
   {#if variant === "explorer"}
-    <div class="finder-list-head" role="row">
+    <div class="finder-list-head" role="group" aria-label="Sort files">
       <span class="finder-col-check" aria-hidden="true"></span>
       <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn?.("name")}>Name{sortArrow("name")}</button>
       <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn?.("mtime")}>Date modified{sortArrow("mtime")}</button>
@@ -142,7 +143,7 @@
       <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn?.("size")}>Size{sortArrow("size")}</button>
     </div>
   {:else if isFinder}
-    <div class="finder-list-head" role="row">
+    <div class="finder-list-head" role="group" aria-label="Sort files">
       <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn?.("name")}>Name{sortArrow("name")}</button>
       <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn?.("mtime")}>Date Modified{sortArrow("mtime")}</button>
       <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn?.("size")}>Size{sortArrow("size")}</button>
@@ -168,23 +169,25 @@
         ondragstart={(e) => startEntryDrag(e, entry)}
         oncontextmenu={(e) => handleContextMenu(e, entry)}
       >
-        <input
-          type="checkbox"
-          class="entry-check"
-          aria-label={`Select ${entry.name}`}
-          checked={selectedNames.has(entry.name)}
-          disabled={busy}
-          onchange={() => onToggleSelect(entry.name)}
-        />
+        <label class="file-selection">
+          <input
+            type="checkbox"
+            class="entry-check"
+            aria-label={`Select ${entry.name}`}
+            checked={selectedNames.has(entry.name)}
+            disabled={busy}
+            onchange={() => onToggleSelect(entry.name)}
+          />
+        </label>
         {#if renamingName === entry.name}
           <form class="rename-inline-row" onsubmit={(e) => { e.preventDefault(); onSubmitRename(entry.name); }}>
             <label class="sr-only" for={`${uid}-rn-${entry.name}`}>Rename {entry.name}</label>
-            <input id={`${uid}-rn-${entry.name}`} type="text" bind:value={renameDraft} disabled={busy} autocomplete="off" onkeydown={(e) => { if (e.key === "Escape") onCancelRename(); }} />
+            <input id={`${uid}-rn-${entry.name}`} type="text" bind:value={renameDraft} disabled={busy} autocomplete="off" use:focusEntryAction={onCancelRename} />
             <button type="submit" class="compact-btn primary" disabled={busy}>Save</button>
             <button type="button" class="compact-btn" disabled={busy} onclick={onCancelRename}>Cancel</button>
           </form>
         {:else}
-          <button type="button" class="entry-row" class:is-dir={entry.kind === "dir"} class:selected={isRowSelected} disabled={busy} data-entry-open={entry.name} onclick={(e) => onActivate(entry, e)}>
+          <button type="button" class="entry-row" class:is-dir={entry.kind === "dir"} class:selected={isRowSelected} disabled={busy} title={entry.name} data-entry-open={entry.name} onclick={(e) => onActivate(entry, e)}>
             <span class="entry-name">
               {#if visual.kind === "folder"}
                 <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
@@ -219,7 +222,7 @@
         <div class="entry-actions">
           {#if confirmDeleteName === entry.name}
             <button type="button" class="compact-btn danger" disabled={busy} onclick={() => onConfirmDelete(entry.name)}>Confirm delete</button>
-            <button type="button" class="compact-btn" disabled={busy} onclick={onCancelDelete}>Cancel</button>
+            <button type="button" class="compact-btn" disabled={busy} use:focusEntryAction={onCancelDelete} onclick={onCancelDelete}>Cancel</button>
           {:else}
             <FilesEntryMenu
               {entry} {dirPath} {busy}
@@ -233,7 +236,6 @@
               onZip={() => onZipEntry(entry.name)}
               onDelete={() => onStartDelete(entry.name)}
             />
-            <button type="button" class="entry-delete" disabled={busy} data-delete-entry={entry.name} aria-label={`Delete ${entry.name}`} onclick={() => onStartDelete(entry.name)}>Delete</button>
           {/if}
         </div>
       </li>

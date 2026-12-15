@@ -3,9 +3,9 @@
   import { syncFilesMobileNav } from "./files-nav.ts";
   import { createFilesActions } from "./files-actions.ts";
   import { createAtlasActions, type AtlasUiBag } from "./files-atlas-actions.ts";
-  import { joinFsPath, type FilesState } from "./files-controller.ts";
+  import { type FilesState } from "./files-controller.ts";
   import { normalizeViewMode } from "./files-select-actions.ts";
-  import { mountFilesWorkspace } from "./files-mount.ts";
+  import { mountFilesWorkspace, type SavedFilesDraft } from "./files-mount.ts";
   import { type FsUsageInfo, type UploadProgressState } from "./files-extended-api.ts";
   import { filterAndSortEntries, visibleFileSelection, type FileTypeFilter, type SortDir, type SortField } from "./files-meta.ts";
   import { buildPathSegments } from "./files-path-utils.ts";
@@ -22,15 +22,14 @@
   import FolderOverview from "./FolderOverview.svelte";
   import FilesEntryPane from "./FilesEntryPane.svelte";
   import FilesPreviewPane from "./FilesPreviewPane.svelte";
+  import FilesFeedback from "./FilesFeedback.svelte";
   import FilesNewFolderForm from "./FilesNewFolderForm.svelte";
   import FilesWorkspaceBars from "./FilesWorkspaceBars.svelte";
   import FilesSplitPane from "./FilesSplitPane.svelte";
   import { setWinState } from "../shell/window-feature-state.ts";
   import type { ChromeProfile } from "../shell/chrome-profile.ts";
   import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
-  import "./files-chrome.css";
-  import "./files-atlas.css";
-  type SavedDraft = { editing: boolean; editPath: string | null; draft: string };
+  import "./files.css";
   let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: {
     winId?: string; initialPath?: string; resolvedChrome?: ChromeProfile;
     onPathChange?: (path: string) => void; onDirtyChange?: (dirty: boolean) => void;
@@ -61,7 +60,7 @@
   $effect(() => {
     void atlasUi.workspace; void atlasUi.shelfItems; void atlasUi.undoStack; void atlasUi.bookmarks;
     onDirtyChange?.(isDirty);
-    setWinState<SavedDraft>(winId, "files.draft", { editing, editPath, draft });
+    setWinState<SavedFilesDraft>(winId, "files.draft", { editing, editPath, draft });
     if (hydrated) persistAtlasUi(atlasUi, winId);
   });
   $effect(() => {
@@ -128,11 +127,11 @@
 <!-- Row activation hooks stay for E2E: data-entry-open, data-delete-entry. Header actions: "New folder", "Edit", "Save", "Confirm delete". -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <section class={`files-shell is-${variant}`} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
-  data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={atlas.handleKeydown}
+  data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
   onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} ondragover={actions.handleDragOver} ondragleave={actions.handleDragLeave} ondrop={actions.handleDrop}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
-  <FilesChromeHeader bind:this={headerApi} {uid} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
-    canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind === "loading"} busy={view.kind === "ready" && view.busy} {viewMode}
+  <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
+    canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} {viewMode}
     previewOpen={view.kind === "ready" && view.preview.kind !== "idle"} splitOpen={atlasUi.workspace.splitOpen} opsOpen={atlasUi.opsOpen} storageOpen={atlasUi.storageOpen}
     bookmarked={currentBookmarked} shelfCount={atlasUi.shelfItems.length} canUndo={atlasUi.undoStack.undo.length > 0} canRedo={atlasUi.undoStack.redo.length > 0}
     bind:filterText bind:fileType bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
@@ -151,22 +150,24 @@
   {:else if view.kind === "error"}<div class="feedback error" role="alert"><p>{view.message}</p><button type="button" onclick={() => void controller?.refresh()}>Retry</button></div>
   {:else}
     {@const ready = view}
-    {#if ready.notice}<p class="feedback ok files-toast-bar" role="status" aria-live="polite">{ready.notice}</p>{/if}
-    {#if ready.actionError}<p class="feedback error files-toast-bar" role="alert">{ready.actionError}</p>{/if}
-    {#if creatingFolder}<div class="files-inline-drawer"><FilesNewFolderForm {uid} busy={ready.busy} bind:name={newFolderName} bind:inputEl={newFolderInput} onSubmit={(e) => void actions.submitNewFolder(e)}
-      onCancel={() => { creatingFolder = false; newFolderName = ""; }} onEscape={() => { creatingFolder = false; }} /></div>{/if}
+    {#if creatingFolder}
+      <FilesNewFolderForm {uid} path={ready.path} busy={ready.busy} error={ready.actionError} bind:name={newFolderName}
+        bind:inputEl={newFolderInput} onSubmit={(e) => void actions.submitNewFolder(e)} onClearError={() => controller?.clearFeedback()}
+        onCancel={() => { creatingFolder = false; newFolderName = ""; controller?.clearFeedback(); }} />
+    {:else}
+      <FilesFeedback notice={ready.notice} error={ready.actionError} onDismiss={() => controller?.clearFeedback()} />
+    {/if}
     {#if zipTargets && zipTargets.length > 0}<div class="files-inline-drawer"><FilesZipPanel {uid} basePath={ready.path} names={zipTargets} onClose={() => { zipTargets = null; }} /></div>{/if}
     {#if atlasUi.opsOpen && !(isMobileVariant && ready.preview.kind !== "idle")}<div class="files-inline-drawer"><FilesOpsPanel currentPath={ready.path} onOpenResult={actions.handleOpenResult} onMutated={() => void controller?.refresh()} /></div>{/if}
     {#if !(isMobileVariant && ready.preview.kind !== "idle")}
-      <FilesSortBar {uid} {variant} currentPath={ready.path} busy={ready.busy} {sortField} {sortDir} {showHidden} bind:filterText totalCount={filteredEntries.length}
-        selectedCount={visibleSelection.size} onSortField={(f) => { sortField = f; }} onToggleSortDir={() => { sortDir = sortDir === "asc" ? "desc" : "asc"; }}
-        onToggleHidden={() => { showHidden = !showHidden; }} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); }}
+      <FilesSortBar {uid} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
+        selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
         onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
         onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />
     {/if}
     <div class="files-body" class:has-sidebar={variant === "finder" || variant === "explorer"}>
       {#if variant === "finder" || variant === "explorer"}
-        <FilesChromeParts mode="sidebar" {uid} {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {sidebarOpen} roots={ready.roots}
+        <FilesChromeParts mode="sidebar" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {sidebarOpen} roots={ready.roots}
           bookmarks={atlasUi.bookmarks} {diskUsage} {usageLoading} shelfCount={atlasUi.shelfItems.length} splitOpen={atlasUi.workspace.splitOpen}
           onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }} onToggleSplit={() => atlas.toggleSplit()} onOpenQuickJump={() => { atlasUi.quickJumpOpen = true; }}
           onOpenStorage={openStorage} onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = true; }} onRemoveBookmark={atlas.removeBookmarkPath}
@@ -175,15 +176,15 @@
       <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}>
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
           <div class="entry-pane">
-            <FolderOverview {variant} {folderTitle} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
-              onCopy={actions.copyPathText} onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
+            <FolderOverview {variant} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
+              onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
             {#if filteredEntries.length > 0}
               <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}
                 onActivate={actions.handleActivateEntry} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => void controller?.openFile(p)} onPreview={(e) => void controller?.openFile(e)}
                 onToggleMenu={(n) => { openMenuName = openMenuName === n ? null : n; }} onCloseMenu={() => { openMenuName = null; }} onStartRename={actions.startRename}
-                onSubmitRename={(n) => void actions.submitRename(n)} onCancelRename={() => { renamingName = null; }} onCopyPath={(n) => void actions.copyPathText(joinFsPath(ready.path, n))}
+                onSubmitRename={(n) => void actions.submitRename(n)} onCancelRename={() => { renamingName = null; }} onCopyPath={actions.copyPathText}
                 onZipEntry={(n) => { zipTargets = [n]; }} onStartDelete={actions.startDelete} onConfirmDelete={(n) => void actions.confirmDelete(n)} onCancelDelete={() => { confirmDeleteName = null; }} />
             {/if}
           </div>
@@ -202,9 +203,7 @@
         {/if}
       </div>
     </div>
-    <FilesChromeParts mode="footer" {uid} {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {pathSegments} itemCount={filteredEntries.length}
-      selectedCount={visibleSelection.size} {selectedName} {diskUsage} {usageLoading} {sortField} {sortDir} {showHidden}
-      onSortField={(f) => { sortField = f; }} onToggleSortDir={() => { sortDir = sortDir === "asc" ? "desc" : "asc"; }}
-      onToggleHidden={() => { showHidden = !showHidden; }} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={() => void controller?.goParent()} />
+    <FilesChromeParts mode="footer" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} itemCount={filteredEntries.length}
+      selectedCount={visibleSelection.size} {selectedName} {diskUsage} {usageLoading} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={() => void controller?.goParent()} />
   {/if}
 </section>

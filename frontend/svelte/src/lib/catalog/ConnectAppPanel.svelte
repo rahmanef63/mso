@@ -1,22 +1,21 @@
 <script lang="ts">
   import {
-    importShellAppManifest, isValidAppId, isPlainAppUrl, slugifyAppId, validateShellAppDraft,
+    isValidAppId, isPlainAppUrl, slugifyAppId, validateShellAppDraft,
     type ShellAppDraft,
   } from "./catalog-shell-api.ts";
-  import type { ShellAppRegistry } from "./catalog-registry-api.ts";
   import { MANIFEST_MAX_BYTES, parseConnectedAppManifest, type ConnectedAppManifest } from "./catalog-shell-model.ts";
   import DomainBindingPanel from "./DomainBindingPanel.svelte";
   import DiscoveryPanel from "./DiscoveryPanel.svelte";
 
   let {
-    registry,
+    busy,
     onCreate,
     onImport,
     onCancel,
   }: {
-    registry: ShellAppRegistry;
-    onCreate: (draft: ShellAppDraft) => void;
-    onImport: (manifest: ConnectedAppManifest, binding: { id: string; url: string; mode: "embed" | "tab" }) => void;
+    busy: boolean;
+    onCreate: (draft: ShellAppDraft) => Promise<boolean>;
+    onImport: (manifest: ConnectedAppManifest, binding: { id: string; url: string; mode: "embed" | "tab" }) => Promise<boolean>;
     onCancel: () => void;
   } = $props();
 
@@ -46,12 +45,12 @@
     if (autoId) error = null;
   }
 
-  function submit(event: SubmitEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (busy) return;
     if (problem) { error = problem; return; }
     error = null;
-    onCreate(draft);
-    created = { id: draft.id, title: title.trim(), url: url.trim() };
+    if (await onCreate(draft)) created = { id: draft.id, title: title.trim(), url: url.trim() };
   }
 
   function applyManifest() {
@@ -79,14 +78,16 @@
     } finally { reading = false; }
   }
 
-  function submitImport(event: SubmitEvent) {
+  async function submitImport(event: SubmitEvent) {
     event.preventDefault();
+    if (busy) return;
     if (!manifest) { error = "Review a manifest first."; return; }
     if (!isValidAppId(id)) { error = "Use lowercase letters, digits or hyphens for the app ID."; return; }
     if (!isPlainAppUrl(url)) { error = "Enter the app address as http or https without credentials, query or fragment."; return; }
     error = null;
-    onImport(manifest, { id, url: url.trim(), mode: embed ? "embed" : "tab" });
-    created = { id, title: manifest.title, url: url.trim() };
+    if (await onImport(manifest, { id, url: url.trim(), mode: embed ? "embed" : "tab" })) {
+      created = { id, title: manifest.title, url: url.trim() };
+    }
   }
 
   function prefill(next: { id: string; title: string; description: string; url: string; mode: "embed" | "tab" }) {
@@ -100,7 +101,7 @@
   }
 </script>
 
-<section class="connect" aria-labelledby="catalog-connect-title">
+<section class="connect" aria-label="Add an app" aria-busy={busy}>
   {#if created}
     <div class="done">
       <p class="feedback ok" role="status">Registered {created.title} as <code>{created.id}</code>.</p>
@@ -113,19 +114,13 @@
       />
     </div>
   {:else}
-    <header class="head">
-      <h4 id="catalog-connect-title">Add an app to the store</h4>
-      <button type="button" class="ghost" onclick={onCancel}>Close</button>
-    </header>
-    <p class="hint">
-      Connecting links an app that already runs on this computer or a remote host. MSO registers its address; it
-      never starts, stops or deletes that app. {registry.apps.length} {registry.apps.length === 1 ? "app is" : "apps are"} registered.
-    </p>
-
-    <div class="modes" role="tablist" aria-label="Add app mode">
-      <button type="button" role="tab" aria-selected={mode === "connect"} class:active={mode === "connect"} onclick={() => { mode = "connect"; }}>Connect</button>
-      <button type="button" role="tab" aria-selected={mode === "import"} class:active={mode === "import"} onclick={() => { mode = "import"; }}>Import manifest</button>
-      <button type="button" role="tab" aria-selected={mode === "discover"} class:active={mode === "discover"} onclick={() => { mode = "discover"; }}>Find running</button>
+    <p class="hint">Register the address of a running app on this computer or a remote host.</p>
+    <div class="modes tabs" role="group" aria-label="Add app mode">
+      {#each ["connect", "import", "discover"] as item}
+        <button type="button" disabled={busy} aria-pressed={mode === item} class:active={mode === item}
+          onclick={() => { if (mode !== item) { manifest = null; error = null; mode = item as Mode; } }}
+        >{item === "connect" ? "Connect" : item === "import" ? "Import manifest" : "Find running"}</button>
+      {/each}
     </div>
 
     {#if mode === "discover"}
@@ -152,7 +147,7 @@
         </div>
       </form>
     {:else}
-      <form onsubmit={mode === "import" ? submitImport : submit} class="form">
+      <form onsubmit={mode === "import" ? submitImport : submit} class="form" inert={busy}>
         {#if manifest}
           <div class="manifest">
             <p><strong>{manifest.title}</strong> {manifest.version}</p>
@@ -166,10 +161,10 @@
         </div>
         <div class="field">
           <label for="catalog-app-id">App ID</label>
-          <input id="catalog-app-id" bind:value={id} readonly={Boolean(manifest) || autoId}
+          <input id="catalog-app-id" value={resolvedId} oninput={(event) => { id = event.currentTarget.value; }} readonly={Boolean(manifest) || autoId}
             maxlength="64" placeholder="my-analytics" />
           <label class="inline">
-            <input type="checkbox" bind:checked={autoId} disabled={Boolean(manifest)} />
+            <input type="checkbox" bind:checked={autoId} onchange={() => { id = resolvedId; }} disabled={Boolean(manifest)} />
             Derive the ID from the name
           </label>
         </div>
@@ -192,8 +187,8 @@
         {#if !error && problem && (title.trim() || url.trim())}<p class="feedback pending" role="status">{problem}</p>{/if}
 
         <div class="actions">
-          <button type="submit" class="primary" disabled={Boolean(problem)}>
-            {mode === "import" ? "Import and register" : "Register app"}
+          <button type="submit" class="primary" disabled={busy || Boolean(problem)}>
+            {busy ? "Registering..." : mode === "import" ? "Import and register" : "Register app"}
           </button>
           {#if manifest}
             <button type="button" onclick={() => { manifest = null; error = null; }}>Back</button>
@@ -206,9 +201,7 @@
 </section>
 
 <style>
-  .connect { display: grid; gap: 0.625rem; min-width: 0; padding: 0.875rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel-solid); }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-  h4 { margin: 0; font-size: 0.875rem; }
+  .connect { display: grid; gap: var(--feature-gap); min-width: 0; padding: var(--feature-padding); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .hint { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .modes { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .modes button, .actions button { min-height: var(--ui-control-height); font-size: 0.8125rem; }
@@ -216,8 +209,8 @@
   .form { display: grid; gap: 0.5rem; min-width: 0; }
   .field { display: grid; gap: 0.125rem; min-width: 0; }
   label { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
-  label.inline { display: flex; align-items: center; gap: 0.375rem; font-weight: 500; }
-  label.inline input { width: auto; }
+  label.inline { display: flex; align-items: center; gap: 0.375rem; font-weight: 500; min-height: var(--ui-control-height); }
+  label.inline input { width: auto; min-height: 0; }
   input, textarea { width: 100%; min-width: 0; }
   textarea { font-family: var(--font-mono); font-size: 0.75rem; }
   .manifest { display: grid; gap: 0.125rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); }

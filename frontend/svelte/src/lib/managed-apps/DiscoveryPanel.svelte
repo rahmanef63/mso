@@ -115,8 +115,7 @@
   <form class="probe" onsubmit={submit} aria-labelledby="probe-heading">
     <h4 id="probe-heading">Probe a remote host</h4>
     <p class="hint">
-      Checks whether a runtime answers before you save it: reachability, cookie isolation, iframe framing,
-      and, for SSH, that the key and login work.
+      Check reachability, cookie isolation and support for embedding. You can also test your SSH key and login.
     </p>
     <fieldset class="modes">
       <legend>Target</legend>
@@ -164,7 +163,7 @@
       </div>
       <label class="check">
         <input type="checkbox" bind:checked={draft.testSsh} />
-        Test the SSH login too, not just the settings
+        Test the SSH login
       </label>
     {/if}
 
@@ -214,8 +213,8 @@
   h4 { margin: 0; font-size: 0.9375rem; color: var(--text); }
   .actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   button {
-    min-height: 2rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem;
-    background: var(--panel-solid); color: var(--text); font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+    min-height: var(--ui-control-height); padding: 0 0.75rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius);
+    background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
   button.ghost { background: transparent; }
@@ -240,9 +239,10 @@
   .pill[data-on="yes"] { color: var(--ok); border-color: var(--ok); background: var(--ok-bg); }
   .pill[data-on="no"] { color: var(--muted); }
   .probe { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
-  .modes { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
-  .modes legend { padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text); }
-  .modes label, .check { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text); }
+  .modes { min-width: 0; display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
+  .modes legend { padding: 0; font-size: var(--feature-command-type); font-weight: 600; color: var(--text); }
+  .modes input, .check input { min-height: 0; padding: 0; margin: 0; width: 1rem; height: 1rem; flex: none; }
+  .modes label, .check { min-height: var(--ui-control-height); display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text); }
   .grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
   .field { display: grid; gap: 0.25rem; min-width: 0; }
   .field span { font-size: 0.75rem; font-weight: 600; color: var(--muted); }

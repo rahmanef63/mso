@@ -133,9 +133,9 @@
   data-extensions-tab={view.tab}
 >
   <header class="feature-header ext-header">
-    <h2 id="extensions-title">Extensions</h2>
+    <h2 id="extensions-title" class="app-title">Extensions</h2>
     <div class="actions">
-      {#if view.tab !== "market" && view.tab !== "mcp"}
+      {#if view.tab === "features" || (isOwner && view.tab === "skills")}
         <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
         </button>
@@ -183,9 +183,9 @@
         />
       </div>
 
-      <div role="status" aria-live="polite">
+      <div>
         {#if view.kind === "loading"}
-          <p>Loading {view.tab === "features" ? "modular features" : "skills and recipes"}...</p>
+          <p role="status">Loading {view.tab === "features" ? "modular features" : "skills and recipes"}...</p>
         {:else if view.kind === "error"}
           <p class="feedback error" role="alert">{view.message}</p>
         {:else if view.tab === "features"}
@@ -247,9 +247,11 @@
 </section>
 
 <style>
-  .ext-header { margin-bottom: 0.75rem; }
+  .ext-header { margin-bottom: var(--feature-gap); }
+  .ext-header .actions { margin-inline-start: auto; }
+  .ext-header:has(.actions:empty) { display: none; }
   .ext-tabs { display: flex; gap: 0.375rem; flex-wrap: wrap; margin-bottom: 0.875rem; }
-  .ext-tabs button { min-height: var(--ui-control-height); font-size: 0.8125rem; }
+  .ext-tabs button { min-height: var(--ui-control-height); font-size: var(--feature-command-type); }
   .ext-filter-wrap { margin-bottom: 0.75rem; }
   .ext-filter-wrap input { width: 100%; min-width: 0; }
   label { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
@@ -280,7 +282,7 @@
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
   @container feature (min-width: 720px) {
-    .ext-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ext-grid { grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); }
   }
   @container feature (max-width: 640px) {
     .ext-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { AgentGroupRun, AgentGroupView } from "./agent-group-api.ts";
   import AgentGroupTranscript from "./AgentGroupTranscript.svelte";
 
@@ -18,6 +19,9 @@
     onedit: () => void;
     ondelete: () => void;
   } = $props();
+  let confirming = $state(false);
+  let removeButton = $state<HTMLButtonElement>();
+  let cancelButton = $state<HTMLButtonElement>();
 </script>
 
 <div class="ag-room" aria-label="Discussion room">
@@ -28,8 +32,20 @@
       <span class="pill">{group.maxRounds} {group.maxRounds === 1 ? "round" : "rounds"}</span>
     </div>
     <div class="actions">
-      <button type="button" onclick={onedit}>Edit</button>
-      <button type="button" class="danger" disabled={mutationBusy} onclick={ondelete}>Delete</button>
+      {#if confirming}
+        <span>Delete {group.name}?</span>
+        <button type="button" bind:this={cancelButton} onclick={async () => {
+          confirming = false;
+          await tick();
+          removeButton?.focus();
+        }}>Cancel</button>
+        <button type="button" class="danger" disabled={busy || mutationBusy}
+          onclick={() => { confirming = false; ondelete(); }}>Confirm delete</button>
+      {:else}
+        <button type="button" disabled={busy || mutationBusy} onclick={onedit}>Edit</button>
+        <button type="button" class="danger" bind:this={removeButton} disabled={busy || mutationBusy}
+          onclick={async () => { confirming = true; await tick(); cancelButton?.focus(); }}>Delete</button>
+      {/if}
     </div>
   </div>
 
@@ -46,7 +62,7 @@
       ></textarea>
     </div>
     <div class="actions">
-      <button type="submit" class="primary" disabled={!group.enabled || busy || !topic.trim()}>
+      <button type="submit" class="primary" disabled={!group.enabled || busy || mutationBusy || !topic.trim() || run?.state === "running"}>
         {busyAction === "run" ? "Starting..." : "Start run"}
       </button>
       {#if run?.state === "running"}
@@ -65,7 +81,7 @@
 </div>
 
 <style>
-  .ag-room { padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); display: grid; gap: 0.75rem; min-width: 0; }
+  .ag-room { padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); display: grid; gap: var(--feature-gap); min-width: 0; overflow-wrap: anywhere; }
   .ag-room-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ag-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .ag-topic-form { display: grid; gap: 0.5rem; }
@@ -78,5 +94,7 @@
     border-radius: var(--ui-control-radius, 0.5rem);
   }
   .ag-meta { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }
+  .pill { font-size: .875em; color: var(--muted); }
+  .pill + .pill::before { content: "· "; }
+  .ag-topic-form label { font-weight: 600; }
 </style>

@@ -9,6 +9,7 @@
   import { entryBadgeText, mediaKindFor } from "./files-meta.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { joinFsPath } from "./files-path-utils.ts";
+  import { focusEntryAction } from "./files-entry-focus.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
     isScrolledToBottom,
@@ -162,14 +163,16 @@
     {@const visual = entryVisualFor(entry)}
     <li class="icon-cell" class:selected={checked || previewName === entry.name} class:menu-open={openMenuName === entry.name}>
       <div class="icon-cell-top">
-        <input
-          type="checkbox"
-          class="entry-check"
-          aria-label={`Select ${entry.name}`}
-          checked={checked}
-          disabled={busy}
-          onchange={() => onToggleSelect(entry.name)}
-        />
+        <label class="file-selection">
+          <input
+            type="checkbox"
+            class="entry-check"
+            aria-label={`Select ${entry.name}`}
+            checked={checked}
+            disabled={busy}
+            onchange={() => onToggleSelect(entry.name)}
+          />
+        </label>
         <FilesEntryMenu
           {entry}
           {dirPath}
@@ -198,7 +201,7 @@
             bind:value={renameDraft}
             disabled={busy}
             autocomplete="off"
-            onkeydown={(e) => { if (e.key === "Escape") onCancelRename(); }}
+            use:focusEntryAction={onCancelRename}
           />
           <div class="rename-inline-actions">
             <button type="submit" class="compact-btn primary" disabled={busy}>Save</button>
@@ -211,7 +214,7 @@
           class="icon-open"
           class:is-dir={entry.kind === "dir"}
           disabled={busy}
-          data-entry-open={entry.name}
+          title={entry.name} data-entry-open={entry.name}
           onclick={(e) => onActivate(entry, e)}
         >
           <span class="icon-stage" aria-hidden="true">
@@ -254,7 +257,7 @@
           <button type="button" class="compact-btn danger" disabled={busy} onclick={() => onConfirmDelete(entry.name)}>
             Confirm delete
           </button>
-          <button type="button" class="compact-btn" disabled={busy} onclick={onCancelDelete}>Cancel</button>
+          <button type="button" class="compact-btn" disabled={busy} use:focusEntryAction={onCancelDelete} onclick={onCancelDelete}>Cancel</button>
         </div>
       {/if}
     </li>

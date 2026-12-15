@@ -146,8 +146,8 @@
 
 .int-rail-count {
   position: absolute;
-  right: -0.125rem;
-  bottom: -0.125rem;
+  right: 0;
+  bottom: 0;
   min-width: 1.1rem;
   height: 1.1rem;
   padding: 0 0.25rem;

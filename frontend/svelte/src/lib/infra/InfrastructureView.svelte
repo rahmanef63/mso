@@ -27,7 +27,7 @@
   let filterQuery = $state("");
   let setupId = $state<string | null>(null);
   let notice = $state("");
-  let doctorRun = $state<DoctorResult[] | null>(null);
+  const tabs = [["providers", "Providers"], ["dokploy", "Dokploy"], ["cloudflare", "Cloudflare"]] as const;
   let controller: ReturnType<typeof createInfraWorkspaceController> | undefined;
   let catalogController: ReturnType<typeof createIntegrationCatalogController> | undefined;
   let bindingsController: ReturnType<typeof createIntegrationsController> | undefined;
@@ -36,7 +36,7 @@
   let providers = $derived.by<InfraProviderRow[]>(() => (view.kind === "ready" ? view.providers : []));
   let projects = $derived.by<DokployProject[]>(() => (view.kind === "ready" ? view.projects : []));
   let zones = $derived.by<CloudflareZone[]>(() => (view.kind === "ready" ? view.zones : []));
-  let doctor = $derived.by<DoctorResult[]>(() => doctorRun ?? (view.kind === "ready" ? view.doctor : []));
+  let doctor = $derived.by<DoctorResult[]>(() => view.kind === "ready" ? view.doctor : []);
   let profiles = $derived.by<string[]>(() => (
     bindings.kind === "ready" ? bindings.snapshot.users.map((user) => user.id) : []
   ));
@@ -66,7 +66,7 @@
   export function refresh() {
     if (!isOwner) return;
     notice = "";
-    doctorRun = null;
+    setupId = null;
     void controller?.refresh();
     void catalogController?.refresh();
     void bindingsController?.refresh();
@@ -75,17 +75,13 @@
   function switchTab(next: InfraTab) {
     if (tab === next) return;
     tab = next;
-    doctorRun = null;
+    setupId = null;
   }
 
   async function runDiagnostics() {
-    if (!controller || !isOwner) return;
+    if (!controller || !isOwner || view.kind !== "ready" || view.doctorBusy) return;
     notice = "";
-    const results = await controller.runDoctor(null);
-    doctorRun = results;
-    notice = results.length === 0
-      ? "Diagnostics did not return a result. Retry when the backend responds."
-      : `${results.filter((row) => row.ok === true).length} of ${results.length} providers passed diagnostics.`;
+    await controller.runDoctor(null);
   }
 
   function onSetupSaved(message: string) {
@@ -138,23 +134,23 @@
 >
   <header class="feature-header">
     <div class="infra-title-group">
-      <h2 id="infra-title">Infrastructure</h2>
+      <h2 id="infra-title" class="app-title">Infrastructure</h2>
       {#if isOwner && providers.length > 0}
         <span class="pill" data-tone={configuredCount === providers.length ? "ok" : "warn"}>
           {configuredCount} of {providers.length} configured
         </span>
         {#if doctor.length > 0}
-          <span class="pill" data-tone={inventoryTone()}>{doctorFailures} diagnostic failure(s)</span>
+          <span class="pill" data-tone={inventoryTone()}>{doctorFailures} failed checks</span>
         {/if}
       {/if}
     </div>
     {#if isOwner}
       <div class="actions">
-        <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+        <button type="button" disabled={view.kind === "loading" || (view.kind === "ready" && view.doctorBusy)} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
         </button>
-        <button type="button" disabled={view.kind !== "ready"} onclick={() => void runDiagnostics()}>
-          {view.kind === "ready" && view.doctorBusy ? "Running doctor..." : "Run doctor"}
+        <button type="button" disabled={view.kind !== "ready" || view.doctorBusy} onclick={() => void runDiagnostics()}>
+          {view.kind === "ready" && view.doctorBusy ? "Checking..." : "Run diagnostics"}
         </button>
       </div>
     {/if}
@@ -166,34 +162,10 @@
       to view infrastructure.
     </p>
   {:else}
-    <div class="infra-tabs" role="tablist" aria-label="Infrastructure views">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === "providers"}
-        class:primary={tab === "providers"}
-        onclick={() => switchTab("providers")}
-      >
-        Providers
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === "dokploy"}
-        class:primary={tab === "dokploy"}
-        onclick={() => switchTab("dokploy")}
-      >
-        Dokploy
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === "cloudflare"}
-        class:primary={tab === "cloudflare"}
-        onclick={() => switchTab("cloudflare")}
-      >
-        Cloudflare
-      </button>
+    <div class="infra-tabs tabs" role="group" aria-label="Infrastructure views">
+      {#each tabs as [id, label]}
+        <button type="button" aria-pressed={tab === id} onclick={() => switchTab(id)}>{label}</button>
+      {/each}
     </div>
 
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
@@ -208,9 +180,12 @@
         <InfraProviderList
           rows={providers}
           {doctorById}
+          setupProviders={catalogProviders.map((provider) => provider.id)}
+          setupLoading={catalog.kind === "loading"}
           bind:filterQuery
           onSelect={(id) => { setupId = setupId === id ? null : id; }}
         />
+        {#if catalog.kind === "error"}<p class="feedback error" role="alert">{catalog.message}</p>{/if}
       {:else if tab === "dokploy"}
         {#if !providers.some((row) => row.id === "dokploy" && row.configured)}
           <p class="infra-meta">Dokploy is not configured. Configure it in the Providers tab first.</p>
@@ -249,16 +224,15 @@
       />
     {/if}
 
-    {#if doctor.length > 0}
-      <div class="infra-doctor">
-        <h3>Doctor results</h3>
+    {#if view.kind === "ready" && view.doctorBusy}
+      <p role="status">Checking infrastructure providers...</p>
+    {:else if doctor.length > 0}
+      <div class="infra-doctor" role="status">
+        <h3>Diagnostics</h3>
         <ul>
-          {#each doctor as row (`${row.id}:${row.detail}`)}
+          {#each doctor as row}
             <li data-tone={row.ok === true ? "ok" : row.ok === false ? "danger" : "warn"}>
-              <strong>{row.id}</strong>
-              <span class="pill" data-tone={row.ok === true ? "ok" : row.ok === false ? "danger" : "warn"}>
-                {row.ok === true ? "healthy" : row.ok === false ? "failing" : "not configured"}
-              </span>
+              <strong>{row.id}</strong> · {row.ok === true ? "Healthy" : row.ok === false ? "Failed" : "Not configured"}
               <p>{row.detail}</p>
             </li>
           {/each}

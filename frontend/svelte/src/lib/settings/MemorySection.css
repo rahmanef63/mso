@@ -1,42 +1,7 @@
-  .memory-section { display: grid; gap: 0.75rem; min-width: 0; }
-  .memory-section .settings-card {
-    display: grid;
-    gap: 0.75rem;
-    padding: 0.875rem 1rem;
-    background: var(--panel-solid);
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    min-width: 0;
-  }
-  .memory-section .card-heading { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .memory-section .sub-heading { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--text); }
-  .memory-section .card-head-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .memory-section .status-msg { margin: 0; font-size: 0.875rem; color: var(--muted); }
   .memory-section .add-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .memory-section .fact-input { flex: 1 1 13rem; min-width: 0; }
   .memory-section .fact-input input { width: 100%; }
-  .memory-section .action-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .memory-section .badge-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-  .memory-section .pill {
-    display: inline-block;
-    padding: 0.125rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    font-size: 0.72rem;
-    color: var(--muted);
-  }
-  .memory-section .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  .memory-section .pill[data-tone="warn"] {
-    color: var(--warn);
-    background: var(--warn-bg);
-    border-color: var(--warn);
-  }
   .memory-section .metric-grid {
     display: grid;
     gap: 0.625rem;

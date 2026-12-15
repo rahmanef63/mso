@@ -1,0 +1,28 @@
+.app-inventory .inventory-controls {
+  display: flex;
+  align-items: end;
+  gap: var(--feature-gap);
+  flex-wrap: wrap;
+  margin-block: var(--feature-gap);
+}
+.app-inventory .tabs { display: flex; gap: .25rem; flex-wrap: wrap; }
+.app-inventory .tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  padding-inline: var(--ui-control-padding);
+}
+.app-inventory .tabs button.active { background: var(--feature-action); color: var(--accent-text); }
+.app-inventory .count { font-size: .875em; font-variant-numeric: tabular-nums; }
+.app-inventory .search { flex: 1 1 14rem; display: grid; gap: .25rem; min-width: 0; }
+.app-inventory .search label { font-weight: 600; }
+.app-inventory .search input { width: 100%; }
+@container feature (max-width: 32rem) {
+  .app-inventory .inventory-controls .tabs {
+    display: grid;
+    min-width: 100%;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+  .app-inventory .tabs button { padding-inline: .25rem; overflow-wrap: anywhere; min-width: 0; }
+}

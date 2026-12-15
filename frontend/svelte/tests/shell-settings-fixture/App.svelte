@@ -1,7 +1,8 @@
 <script lang="ts">
   import ShellSettingsApp from "../../src/lib/shell/ShellSettingsApp.svelte";
+  import { untrack } from "svelte";
   import {
-    DEFAULT_SHELL_PREFS,
+    resolveBootstrapShellPrefs,
     readLocalShellPrefs,
     writeLocalShellPrefs,
     type ShellPrefs,
@@ -12,9 +13,9 @@
   // origin's storage, and a reload reads it back before the component fetches
   // the synthetic server prefs.
   const storage = typeof localStorage === "undefined" ? null : localStorage;
-  let shellPrefs = $state<ShellPrefs>(
-    storage ? readLocalShellPrefs(storage).prefs : { ...DEFAULT_SHELL_PREFS },
-  );
+  let { initial }: { initial: Parameters<typeof resolveBootstrapShellPrefs>[1] } = $props();
+  const local = readLocalShellPrefs(storage);
+  let shellPrefs = $state<ShellPrefs>(untrack(() => resolveBootstrapShellPrefs(local.prefs, initial, local.hadStored)));
 
   function onChange(next: ShellPrefs) {
     shellPrefs = next;

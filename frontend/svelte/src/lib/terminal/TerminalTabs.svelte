@@ -2,6 +2,7 @@
   // Tab strip: select, rename (inline, no prompt), close, and add. Closing the
   // last tab reopens a fresh one, so the workspace is never empty.
   import { MAX_TABS, type Tab } from "./term-tabs";
+  import { tick } from "svelte";
 
   let {
     tabs,
@@ -24,9 +25,24 @@
   let editingId = $state<number | null>(null);
   let draft = $state("");
 
-  function startRename(tab: Tab) {
+  let strip: HTMLDivElement;
+  async function startRename(tab: Tab) {
     editingId = tab.id;
     draft = tab.title;
+    await tick();
+    strip.querySelector<HTMLInputElement>(".rename")?.select();
+  }
+
+  function navigate(event: KeyboardEvent, tab: Tab) {
+    if (event.key === "F2") { event.preventDefault(); void startRename(tab); return; }
+    const idx = tabs.indexOf(tab);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+      : event.key === "ArrowLeft" ? (idx + tabs.length - 1) % tabs.length
+      : event.key === "ArrowRight" ? (idx + 1) % tabs.length : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    onselect(tabs[next].id);
+    strip.querySelectorAll<HTMLButtonElement>(".tab-select")[next]?.focus();
   }
 
   function commit() {
@@ -41,18 +57,19 @@
   }
 </script>
 
-<div class="tabstrip" role="tablist" aria-label="Terminal windows">
+<div class="tabstrip" bind:this={strip} role="tablist" aria-label="Terminal windows">
   {#each tabs as tab (tab.id)}
     <div class="tab" class:selected={tab.id === activeId}>
       {#if editingId === tab.id}
-        <label class="sr-only" for="term-tab-name">Window name</label>
         <input
-          id="term-tab-name"
+          aria-label="Window name"
           class="rename"
           bind:value={draft}
           onkeydown={(event) => {
             if (event.key === "Enter") { event.preventDefault(); commit(); }
-            else if (event.key === "Escape") { event.preventDefault(); cancel(); }
+            else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); }
+            else return;
+            void tick().then(() => strip.querySelector<HTMLButtonElement>(".selected .tab-select")?.focus());
           }}
           onblur={commit}
           autocomplete="off"
@@ -64,9 +81,11 @@
           role="tab"
           class="tab-select"
           aria-selected={tab.id === activeId}
+          tabindex={tab.id === activeId ? 0 : -1}
+          onkeydown={(event) => navigate(event, tab)}
           onclick={() => onselect(tab.id)}
           ondblclick={() => startRename(tab)}
-          title={`${tab.title}. Double click to rename`}
+          title={`${tab.title}. Double click or press F2 to rename`}
         >
           <span class="dot" data-state={statuses[tab.id] ?? "disconnected"} aria-hidden="true"></span>
           <span class="label">{tab.title}</span>

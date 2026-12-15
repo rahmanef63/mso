@@ -32,7 +32,7 @@
   function close(id: number) {
     const next = closeTab(tabs, id);
     tabs = next.tabs;
-    if (next.activeId !== null) activeId = next.activeId;
+    if (activeId === id && next.activeId !== null) activeId = next.activeId;
     const { [id]: _dropped, ...rest } = statuses;
     statuses = rest;
   }

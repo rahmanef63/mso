@@ -92,7 +92,7 @@
   .toggle { font-size: var(--feature-command-type); font-weight: 600; }
   .bar-actions button { font-size: 0.8rem; }
   .export-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; margin-block-start: var(--feature-gap); }
-  @container feature (min-width: 47rem) {
+  @container feature (min-width: 58rem) {
     .project-settings, .project-settings.expanded { display: contents; }
     .toggle { display: none; }
     .export-actions { margin: 0; order: 2; }

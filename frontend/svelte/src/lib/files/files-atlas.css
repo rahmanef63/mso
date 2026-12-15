@@ -14,64 +14,6 @@
   background: transparent;
 }
 
-.files-shell.is-finder .finder-toolbar {
-  height: 40px;
-  min-height: 40px;
-  padding: 0 12px;
-  gap: 10px;
-  flex: none;
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
-  backdrop-filter: blur(var(--blur)) saturate(180%);
-  border-bottom: 0.5px solid var(--sep);
-}
-
-.files-shell.is-finder .finder-icon-btn.is-primary-plus {
-  color: var(--tint);
-}
-
-.files-shell.is-finder .finder-icon-btn.is-primary-plus:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--tint) 16%, transparent);
-  color: var(--tint);
-}
-
-.files-shell.is-finder .finder-star-btn {
-  opacity: 0.55;
-}
-
-.files-shell.is-finder .finder-star-btn:hover,
-.files-shell.is-finder .finder-star-btn.is-starred {
-  opacity: 1;
-}
-
-.files-shell.is-finder .finder-star-btn.is-starred {
-  color: #f59e0b;
-}
-
-.files-shell .finder-right-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex-shrink: 0;
-}
-
-.files-shell .toolbar-pill-count {
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.files-shell.is-finder .finder-search {
-  width: 11rem;
-  flex: 0 1 11rem;
-  min-width: 6.5rem;
-  height: 27px;
-  border-radius: 8px;
-  background: var(--fill);
-  padding: 0 9px;
-}
-
 .files-shell.is-finder .files-body.has-sidebar {
   flex: 1 1 auto;
   min-height: 0;
@@ -400,20 +342,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.files-shell.is-finder .finder-footer-view {
-  position: relative;
-  top: auto;
-  right: auto;
-  bottom: auto;
-  z-index: 20;
-}
-
-.files-shell.is-finder .finder-footer-view .overflow-panel {
-  top: auto;
-  bottom: calc(100% + 6px);
-  right: 0;
-}
-
 .files-shell.is-finder .files-controls-wrap.has-selection {
   height: auto;
   padding: 6px 14px;
@@ -675,27 +603,6 @@
   background: color-mix(in srgb, var(--fill) 58%, transparent);
 }
 
-/* Hide noisy checkboxes at rest; reveal on hover, focus, or active multi-select */
-.files-shell.is-finder .finder-table-shell .entry-check {
-  width: 0;
-  min-width: 0;
-  margin: 0;
-  opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
-  transition: width 120ms ease, opacity 120ms ease, margin 120ms ease;
-}
-
-.files-shell.is-finder .finder-table-shell.has-selection .entry-check,
-.files-shell.is-finder .finder-table-shell .entry-item:hover .entry-check,
-.files-shell.is-finder .finder-table-shell .entry-item:focus-within .entry-check {
-  width: 15px;
-  min-width: 15px;
-  margin-left: 10px;
-  opacity: 1;
-  pointer-events: auto;
-}
-
 .files-shell.is-finder .finder-table-shell .entry-row {
   flex: 1 1 auto;
   min-width: 0;
@@ -761,34 +668,6 @@
 .files-shell .entry-item.selected .finder-cell-size,
 .files-shell .entry-item.selected .finder-cell-kind {
   color: rgba(255, 255, 255, 0.88);
-}
-
-.files-shell.is-finder .entry-item .entry-actions {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  opacity: 0;
-  pointer-events: none;
-  padding: 2px 4px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  transition: opacity var(--durF);
-  z-index: 4;
-}
-
-.files-shell.is-finder .entry-item.selected .entry-actions {
-  background: color-mix(in srgb, var(--tint) 92%, transparent);
-}
-
-.files-shell.is-finder .entry-item:hover .entry-actions,
-.files-shell.is-finder .entry-item:focus-within .entry-actions,
-.files-shell.is-finder .entry-item.menu-open .entry-actions {
-  opacity: 1;
-  pointer-events: auto;
 }
 
 /* Atlas expandable Tree View */
@@ -1039,13 +918,6 @@
   padding: 8px 14px;
   border-bottom: 0.5px solid var(--sep);
   background: var(--sidebar);
-}
-
-.files-shell.is-finder .files-toast-bar {
-  margin: 6px 14px 0;
-  padding: 6px 12px;
-  font-size: 12.5px;
-  border-radius: 8px;
 }
 
 /* 5. Floating Glass Overlays (Quick Jump Ctrl+K & Batch Rename) */
@@ -1442,23 +1314,6 @@
   padding: 5px 10px;
   border-bottom: 0.5px solid var(--sep);
   min-width: 0;
-}
-
-.files-shell .split-entry-list .split-check {
-  width: 0;
-  min-width: 0;
-  margin: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: width 120ms ease, opacity 120ms ease;
-}
-
-.files-shell .split-entry-list.has-selection .split-check,
-.files-shell .split-entry-row:hover .split-check,
-.files-shell .split-entry-row:focus-within .split-check {
-  width: 14px;
-  min-width: 14px;
-  opacity: 1;
 }
 
 .files-shell .split-entry-row:last-child { border-bottom: 0; }

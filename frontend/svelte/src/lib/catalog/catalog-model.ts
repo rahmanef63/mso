@@ -19,9 +19,9 @@ export const CATALOG_CATEGORIES: ReadonlyArray<{ id: CatalogCategoryId; label: s
 ];
 
 export const CATALOG_SORTS: ReadonlyArray<{ id: CatalogSortId; label: string }> = [
-  { id: "curated", label: "Featured first" },
+  { id: "curated", label: "Catalog order" },
   { id: "name", label: "Name A to Z" },
-  { id: "kind", label: "Managed before connected" },
+  { id: "kind", label: "Managed first" },
 ];
 
 /** Curated copy for the managed adapters MSO ships. Unknown ids fall back to the raw id. */

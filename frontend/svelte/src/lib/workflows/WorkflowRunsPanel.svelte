@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WorkflowRunFilters from "./WorkflowRunFilters.svelte";
   import type { WorkflowRunSummary } from "./workflows-api.ts";
   import {
     formatDurationMs,
@@ -28,27 +29,13 @@
   };
 
   let {
-    runs,
-    totalRuns,
-    filterQuery,
-    stateFilter,
-    selectedRun,
-    loadingDetail,
-    busy,
-    readOnly = false,
-    confirmRetries = false,
-    onFilterChange,
-    onStateFilterChange,
-    onInspectRun,
-    onStopRun,
-    onRetryRun,
-    onDeleteRun,
+    runs, totalRuns, filterQuery, stateFilter, selectedRun, loadingDetail, busy,
+    readOnly = false, confirmRetries = false, onFilterChange, onStateFilterChange,
+    onInspectRun, onStopRun, onRetryRun, onDeleteRun,
   }: Props = $props();
 
-  const filterId = $props.id();
   let confirmDeleteId = $state<string | null>(null);
   let confirmRetryId = $state<string | null>(null);
-  const filters: readonly RunStateFilter[] = ["all", "running", "completed", "failed"];
   let inspector = $state<HTMLDivElement>();
   let inspecting = $state<string | null>(null);
   function inspect(id: string) {
@@ -66,31 +53,7 @@
 </script>
 
 <div class="wf-runs-shell">
-  <div class="wf-runs-toolbar">
-    <div class="wf-search-wrap">
-      <label class="sr-only" for={filterId}>Filter runs</label>
-      <input
-        id={filterId}
-        type="search"
-        value={filterQuery}
-        placeholder="Workflow name, run state, or trigger"
-        oninput={(e) => onFilterChange((e.currentTarget as HTMLInputElement).value)}
-      />
-    </div>
-    <div class="wf-filter-pills" role="group" aria-label="Filter runs by state">
-      {#each filters as f (f)}
-        <button
-          type="button"
-          class="wf-pill-btn"
-          class:primary={stateFilter === f}
-          aria-pressed={stateFilter === f}
-          onclick={() => onStateFilterChange(f)}
-        >
-          {f}
-        </button>
-      {/each}
-    </div>
-  </div>
+  <WorkflowRunFilters {filterQuery} {stateFilter} {onFilterChange} {onStateFilterChange} />
 
   {#if totalRuns === 0}
     <p class="wf-empty">No recent workflow runs recorded.</p>
@@ -114,14 +77,14 @@
               </div>
               {#if run.failedNodeName}<p class="wf-diag">Failed node: {run.failedNodeName}</p>{/if}
               <p class="wf-meta">
-                Started {formatTimestamp(run.startedAt)}{#if run.finishedAt} | Duration {formatDurationMs(run.startedAt, run.finishedAt)}{/if}
+                Started {formatTimestamp(run.startedAt)}{#if run.finishedAt} · <span style="white-space: nowrap">{formatDurationMs(run.startedAt, run.finishedAt)}</span>{/if}
               </p>
             </button>
           </li>
         {/each}
       </ul>
 
-      <div class="wf-run-inspector" bind:this={inspector} tabindex="-1" role="region" aria-label="Run step inspector">
+      <div class="wf-run-inspector" class:empty={!loadingDetail && !runs.some(run => run.id === selectedRun?.id)} bind:this={inspector} tabindex="-1" role="region" aria-label="Run step inspector">
         {#if loadingDetail}
           <p class="wf-empty">Loading step-by-step execution details...</p>
         {:else if !selectedRun || !runs.some(run => run.id === selectedRun?.id)}
@@ -207,19 +170,13 @@
 <style>
   .wf-runs-shell { container: runs / inline-size; display: grid; gap: var(--feature-gap, 0.75rem); min-width: 0; overflow-wrap: anywhere; }
   .wf-reset { justify-self: start; }
-  .wf-runs-shell :is(.wf-search-wrap input, .wf-pill-btn, .wf-step-summary) { min-height: var(--ui-control-height); }
+  .wf-runs-shell .wf-step-summary { min-height: var(--ui-control-height); }
   .wf-step-name::before { content: "▸ "; }
   details[open] .wf-step-name::before { content: "▾ "; }
   @container runs (max-width: 42rem) {
     .wf-runs-grid .wf-run-list { max-height: 35dvh; }
-    .wf-filter-pills { flex: 1 1 100%; }
-    .wf-filter-pills .wf-pill-btn { flex: 1; padding-inline: 0.35rem; }
+    .wf-runs-grid .wf-run-inspector.empty { display: none; }
   }
-  .wf-runs-toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-  .wf-search-wrap { flex: 1 1 12rem; min-width: 0; }
-  .wf-search-wrap input { width: 100%; min-width: 0; min-height: 2.1rem; font-size: 0.85rem; }
-  .wf-filter-pills { display: flex; gap: 0.3rem; flex-wrap: wrap; }
-  .wf-pill-btn { min-height: 1.9rem; padding: 0.2rem 0.55rem; font-size: 0.75rem; border-radius: 999px; text-transform: capitalize; }
   .wf-summary, .wf-empty { margin: 0; font-size: 0.84rem; color: var(--muted); }
   .wf-runs-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   @container runs (min-width: 42rem) { .wf-runs-grid { grid-template-columns: minmax(15rem, 38%) minmax(0, 1fr); } }

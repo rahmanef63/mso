@@ -29,6 +29,16 @@ try {
   // Seed project: 4 + 5 + 3 = 12s across three clips.
   const timecode = page.getByLabel("Current timecode");
   await timecode.waitFor();
+  async function checkPreviewBounds() {
+    const preview = await root.locator(".stage-frame").boundingBox();
+    const well = await root.locator(".stage-well").boundingBox();
+    const transport = await root.locator(".transport-bar").boundingBox();
+    assert.ok(preview && well && transport);
+    assert.ok(preview.y >= well.y - 1, "preview must not cover the project bar");
+    assert.ok(preview.y + preview.height <= transport.y, "playback controls must stay below the preview");
+    assert.ok(transport.y < page.viewportSize().height, "playback controls must be reachable in the initial view");
+  }
+  await checkPreviewBounds();
   assert.match(await timecode.innerText(), /00:00\.0 \/ 00:12\.0/);
 
   const firstClip = page.locator(".clip-block").first();
@@ -64,6 +74,8 @@ try {
 
   await page.setViewportSize({ width: 390, height: 844 });
   await delay(250);
+  await root.locator(".stage-well").scrollIntoViewIfNeeded();
+  await checkPreviewBounds();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "no page overflow at 390px");
   assert.deepEqual(errors, []);
 

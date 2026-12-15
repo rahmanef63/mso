@@ -83,10 +83,10 @@
   .feat-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .feat-title { font-size: 0.9375rem; overflow-wrap: anywhere; }
   .feat-id { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
-  .feat-desc { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+  .feat-desc { margin: 0; overflow-wrap: anywhere; color: var(--muted); }
   .feat-foot { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
   .feat-meta { font-size: 0.75rem; color: var(--muted); }
-  .feat-link { font-size: 0.8125rem; color: var(--text); text-decoration: underline; }
+  .feat-link { display: inline-flex; align-items: center; min-height: var(--ui-control-height); color: var(--text); text-decoration: underline; }
   .feat-preview {
     width: 100%;
     height: 14rem;

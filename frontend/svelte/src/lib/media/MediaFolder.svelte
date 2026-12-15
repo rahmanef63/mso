@@ -44,7 +44,7 @@
       {/each}
     </div>
   {/if}
-  {#if error}<p role="alert" class="feedback error">{error}</p>{/if}
+  {#if error}<p role="alert" class="feedback error">{error}</p><button type="button" onclick={() => browse(start)}>Retry</button>{/if}
   {#if loading}
     <p role="status">Loading folder…</p>
   {:else if listing}
@@ -52,6 +52,11 @@
       {#each items as entry (entry.name)}
         {@const path = joinPath(listing.path, entry.name)}
         <button type="button" onclick={() => entry.kind === "dir" ? browse(path) : onOpen(path)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            {#if entry.kind === "dir"}<use href="#g-folder"/>
+            {:else if classifyMediaKind(entry.name) === "image"}<use href="#g-photo"/>
+            {:else}<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6" stroke="currentColor" stroke-width="1.6" fill="none"/>{/if}
+          </svg>
           {entry.name}<span>{entry.kind === "dir" ? "Folder" : classifyMediaKind(entry.name)}</span>
         </button>
       {:else}
@@ -66,8 +71,10 @@
   .controls, .items button { display: flex; align-items: center; gap: var(--feature-gap); }
   .controls { flex-wrap: wrap; padding-block-end: var(--feature-gap); }
   code { flex: 1; min-width: 0; }
-  .items { max-height: 42dvh; overflow: auto; }
-  .items button { width: 100%; justify-content: space-between; text-align: start; background: transparent; border: 0; border-radius: 0; border-top: var(--feature-rule); }
+  .items { max-height: 60dvh; overflow: auto; }
+  .items button { width: 100%; text-align: start; background: transparent; border: 0; border-radius: 0; border-top: var(--feature-rule); }
+  .items button svg { flex: none; color: var(--feature-action); }
+  .items button span { margin-inline-start: auto; }
   .items button:hover { background: var(--fill); }
   span { font-size: 0.8rem; color: var(--muted); text-transform: capitalize; }
 </style>

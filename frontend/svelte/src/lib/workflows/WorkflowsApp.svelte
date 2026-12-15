@@ -20,7 +20,6 @@
   import WorkflowInspectorPanel from "./WorkflowInspectorPanel.svelte";
   import WorkflowRunsPanel from "./WorkflowRunsPanel.svelte";
   import "./WorkflowsApp.css";
-
   type LoadKind = "loading" | "ready" | "error";
   type Feedback = { kind: "ok" | "error"; text: string };
   let tab = $state<WorkflowsTab>("graphs"), loadKind = $state<LoadKind>("loading");
@@ -148,18 +147,18 @@
     <h2 id="workflows-title">Workflows</h2>
     <div class="actions">
       <div class="wf-tabs" role="tablist" aria-label="Workflow views">
-        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "graphs"} class:primary={tab === "graphs"} onclick={() => void loadTab("graphs")}>Graphs</button>
-        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "runs"} class:primary={tab === "runs"} onclick={() => void loadTab("runs")}>Recent Runs</button>
+        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "graphs"}  onclick={() => void loadTab("graphs")}>Graphs</button>
+        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "runs"}  onclick={() => void loadTab("runs")}>Runs</button>
       </div>
       {#if tab === "graphs" && activeGraph}
-        <button type="button" class="primary" disabled={busy || dirty} title={dirty ? "Save draft before running" : "Run workflow"} onclick={triggerRun}>Run Workflow</button>
+        <button type="button" class="primary" disabled={busy || dirty} title={dirty ? "Save draft before running" : "Run workflow"} onclick={triggerRun} aria-label="Run workflow">Run</button>
       {/if}
       <button type="button" disabled={loadKind === "loading" || busy || dirty} onclick={refresh}>{loadKind === "loading" ? "Loading..." : "Refresh"}</button>
     </div>
   </header>
   {#if dirty && draft}
     <div class="wf-draft-bar" role="region" aria-label="Unsaved workflow draft">
-      <span class="wf-unsaved-pill">Unsaved changes. Save or discard before switching workflows.</span>
+      <span class="wf-unsaved-pill">Unsaved changes</span>
       <div class="actions">
         <button type="button" class="primary wf-bar-btn" disabled={busy} onclick={saveDraft}>Save changes</button>
         <button type="button" class="wf-bar-btn" disabled={busy} onclick={() => syncDraft(activeGraph)}>Discard</button>
@@ -167,7 +166,7 @@
     </div>
   {/if}
   {#if feedback}<p class={`feedback ${feedback.kind}`} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.text}</p>{/if}
-  <div class="wf-body" role="status" aria-live="polite">
+  <div class="wf-body">
     {#if loadKind === "loading"}<p>Loading {tab === "graphs" ? "workflow graphs" : "recent workflow runs"}...</p>
     {:else if loadKind === "error"}<p class="feedback error" role="alert">{errorMsg}</p>
     {:else if tab === "graphs"}
@@ -193,6 +192,7 @@
         </div>
         <div class="wf-pane-insp">
           <WorkflowInspectorPanel {draft} {selectedNode} {selectedEdge} {onAddNode}
+            onSelectNode={id => { selectedNodeId = id; selectedEdgeId = null; }}
             onUpdateNode={(id, p) => { if (draft) draft = updateNodeInDraft(draft, id, p); }}
             onDeleteNode={(id) => { if (draft) { draft = removeNodeFromDraft(draft, id); selectedNodeId = null; } }}
             onUpdateEdge={(id, p) => { if (draft) draft = updateEdgeInDraft(draft, id, p); }}

@@ -39,6 +39,8 @@ import { runDragChecks } from "./window-shell-checks-drag.mjs";
 import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 import { runSurfaceChecks } from "./window-shell-checks-surfaces.mjs";
+import { runOperationsChecks } from "./window-shell-checks-operations.mjs";
+import { runLauncherChecks } from "./window-shell-checks-launchers.mjs";
 
 const buildMeta = JSON.parse(readFileSync("build/build-meta.json", "utf8"));
 // Two producers write this file: public-assets.mjs writes sha/buildSha/buildId, and the
@@ -119,10 +121,12 @@ try {
   }
 
   await runFlatChecks({ check, openSeededPage });
+  await runLauncherChecks({ check, openSeededPage });
   await runDragChecks({ check, openSeededPage });
   await runIconChecks({ check, openSeededPage });
   await runKeyboardChecks({ check, openSeededPage });
   await runSurfaceChecks({ check, browser, base });
+  await runOperationsChecks({ check, browser, base });
   assert.deepEqual(pageErrors, [], `uncaught page errors: ${pageErrors.join(" | ")}`);
 } finally {
   await browser?.close();

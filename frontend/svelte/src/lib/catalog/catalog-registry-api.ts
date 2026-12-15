@@ -85,8 +85,8 @@ export function createShellRegistryController(
   let generation = 0; let active: AbortController | undefined; let disposed = false;
   let current: ShellAppRegistry | null = null;
 
-  async function load(work: ((signal: AbortSignal, revision: string) => Promise<string>) | null) {
-    if (disposed) return;
+  async function load(work: ((signal: AbortSignal, revision: string) => Promise<string>) | null, verify?: (next: ShellAppRegistry) => boolean) {
+    if (disposed) return false;
     const runId = ++generation;
     active?.abort();
     const ctrl = (active = new AbortController());
@@ -96,44 +96,51 @@ export function createShellRegistryController(
     try {
       if (work) {
         notice = await work(ctrl.signal, current?.revision ?? "");
-        if (disposed || runId !== generation) return;
+        if (disposed || runId !== generation) return false;
       }
       const registry = await readShellAppRegistry(ctrl.signal, fetcher, bridge);
-      if (disposed || runId !== generation) return;
+      if (disposed || runId !== generation) return false;
       current = registry;
+      if (verify && !verify(registry)) {
+        update({ kind: "ready", registry, busy: false, notice: null, error: "The app list did not confirm your change. Refresh before retrying." });
+        return false;
+      }
       update({ kind: "ready", registry, busy: false, notice, error: null });
+      return true;
     } catch (error) {
-      if (disposed || runId !== generation || ctrl.signal.aborted) return;
+      if (disposed || runId !== generation || ctrl.signal.aborted) return false;
       const message = error instanceof ApiError ? error.message : "Could not read the shell app registry.";
       const forbidden = error instanceof ApiError && error.status === 403;
-      if (!work || !current) { update({ kind: "error", message, ...(forbidden ? { forbidden: true } : {}) }); return; }
+      if (!work || !current) { update({ kind: "error", message, ...(forbidden ? { forbidden: true } : {}) }); return false; }
       if (error instanceof ApiError && error.status === 409) {
         try {
           const fresh = await readShellAppRegistry(ctrl.signal, fetcher, bridge);
           if (!disposed && runId === generation) current = fresh;
         } catch { /* keep the last known registry */ }
       }
+      if (disposed || runId !== generation || ctrl.signal.aborted) return false;
       update({ kind: "ready", registry: current, busy: false, notice: null, error: message });
+      return false;
     }
   }
 
   return {
     async refresh() { await load(null); },
     async connect(draft: ShellAppDraft) {
-      await load((signal, revision) => connectShellApp(draft, revision, signal, fetcher, bridge)
-        .then(() => `Connected ${draft.id}.`));
+      return load((signal, revision) => connectShellApp(draft, revision, signal, fetcher, bridge)
+        .then(() => `Connected ${draft.id}.`), next => next.apps.some(app => app.id === draft.id));
     },
     async importManifest(manifest: ConnectedAppManifest, binding: { id: string; url: string; mode: ShellAppMode }) {
-      await load((signal, revision) => importShellAppManifest(manifest, binding, revision, signal, fetcher, bridge)
-        .then(() => `Imported ${binding.id}.`));
+      return load((signal, revision) => importShellAppManifest(manifest, binding, revision, signal, fetcher, bridge)
+        .then(() => `Imported ${binding.id}.`), next => next.apps.some(app => app.id === binding.id));
     },
     async updateApp(draft: ShellAppDraft) {
       await load((signal, revision) => updateShellApp(draft, revision, signal, fetcher, bridge)
         .then(() => `Updated ${draft.id}.`));
     },
     async uninstall(id: string) {
-      await load((signal, revision) => uninstallShellApp(id, revision, signal, fetcher, bridge)
-        .then(() => `Uninstalled ${id}.`));
+      return load((signal, revision) => uninstallShellApp(id, revision, signal, fetcher, bridge)
+        .then(() => `Disabled ${id}.`), next => !next.apps.some(app => app.id === id));
     },
     get registry() { return current; },
     dispose() { disposed = true; generation++; active?.abort(); },

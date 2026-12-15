@@ -68,17 +68,24 @@
 .mode-preview .aos-seg-btn:first-child::before {
   background-image: linear-gradient(90deg, transparent 50%, rgba(0,0,0,0.52) 50%), var(--preview-light);
 }
-.settings-root .split-detail .settings-card { padding: 12px 16px; gap: 10px; }
-.settings-root .split-detail .settings-grid { gap: 10px 16px; }
-.settings-root .split-detail .settings-grid select {
-  min-height: 34px;
-  padding-block: 5px;
-  font-size: 14px;
+.settings-root .accent-choice .aos-accent-picker { gap: 0; padding: 0; }
+.settings-root .accent-choice .aos-swatch {
+  display: grid;
+  place-items: center;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
 }
-.settings-root .split-detail .field label,
-.settings-root .split-detail .toggle-row { font-size: 14px; }
-.settings-root .split-detail .card-heading { font-size: 16px; }
-.settings-root .split-settings .macos-section-title { font-size: 17px; }
-@media (pointer: coarse) {
-  .settings-root .split-detail .settings-grid select { min-height: 44px; }
+.settings-root .accent-choice .aos-swatch::before {
+  content: "";
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.settings-root .accent-choice .aos-swatch[aria-checked=true]::before {
+  outline: 2px solid var(--swatch);
+  outline-offset: 2px;
 }

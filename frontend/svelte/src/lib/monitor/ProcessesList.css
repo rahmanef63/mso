@@ -1,5 +1,5 @@
   .head-actions { display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap; }
-  .auto-toggle { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; color: var(--muted); }
+  .auto-toggle { min-height: var(--ui-control-height); display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; color: var(--muted); }
   .auto-toggle input { width: 1.05rem; height: 1.05rem; }
   .process-kpis { margin: 0 0 0.75rem; }
   .process-scroll {
@@ -41,23 +41,47 @@
   .process-table th[aria-sort="descending"] button::after { content: " ↓"; }
   .process-table tbody tr:hover { background-color: var(--fill); }
   .process-table tr:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .sort-options { display: none; }
   @container feature (max-width: 42rem) {
-    .process-table, .process-table thead, .process-table tbody { display: block; }
-    .process-table tr {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto auto;
-      align-items: center;
-      border-bottom: 1px solid var(--border);
-      padding-block: .35rem;
+    [data-processes-state] .sort-options, [data-processes-state] .sort-options label {
+      display: flex; gap: .5rem; align-items: center; flex-wrap: wrap;
     }
-    .process-table :is(td, th) { padding: .25rem; border: 0; }
-    .process-table thead th:nth-last-child(-n + 2) { display: none; }
+    .sort-options select, .sort-options button { font-size: var(--feature-command-type); padding-left: .5rem; }
+    .sort-options button { padding-right: .5rem; }
+    .sort-options { margin-block: var(--feature-gap); justify-content: space-between; }
+    .sort-options label { color: var(--muted); }
+    [data-processes-state] .process-kpis {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start;
+      gap: .5rem; padding: var(--feature-gap); border-bottom: var(--feature-rule);
+    }
+    [data-processes-state] .process-kpis > div { padding: 0; border: 0; background: transparent; min-width: 0; }
+    .process-kpis dd { font-size: .9em; overflow-wrap: anywhere; }
+    .process-kpis dt { font-size: .8em; text-transform: none; letter-spacing: normal; }
+    .process-table, .process-table tbody { display: block; }
+    .process-table thead { display: none; }
+    .process-table tr {
+      display: grid; padding: .5rem; align-items: center; border-bottom: var(--feature-rule);
+      grid-template-columns: repeat(3,minmax(0,1fr)) auto;
+    }
+    .process-table td { padding: .2rem; border: 0; white-space: normal; overflow-wrap: anywhere; }
     .process-table .proc-name { grid-column: 1 / 3; font-weight: 600; }
     .process-table .state { grid-column: 3; grid-row: 1; }
-    .process-table .pid { grid-row: 2; text-align: left; color: var(--muted); }
+    .process-table .pid { grid-row: 2; color: var(--muted); }
     .process-table .pid::before { content: "PID "; }
+    .process-table .cpu::before { content: "CPU "; }
+    .process-table .mem::before { content: "RSS "; }
     .process-table .detail-row td { grid-column: 1 / -1; }
     .process-table tr:not(.detail-row) td:last-child { grid-area: 1 / 4 / 3 / 5; }
     .process-table .detail-btn { min-height: var(--ui-control-height); }
-    .process-table .usage { font-size: .8rem; }
+    .process-table .num { font-size: .9375em; text-align: start; }
+    .status-pill { padding: 0; border: none; }
+  }
+  @container feature (max-width: 25rem) {
+    .process-table tr { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .process-table tr:not(.detail-row) td:last-child { grid-area: 1 / 3; justify-self: end; }
+    .process-table .state { grid-area: 2 / 1; }
+    .process-table .pid { grid-area: 3 / 1; }
+    .process-table .proc-name { grid-area: 1 / 1 / 2 / 3; }
+    .process-table .cpu { grid-area: 2 / 2 / 3 / 4; text-align: right; }
+    .process-table .mem { grid-area: 3 / 2 / 4 / 4; text-align: right; }
   }

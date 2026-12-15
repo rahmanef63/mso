@@ -109,13 +109,12 @@ try {
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
     await page.getByRole("heading", { name: "Connections", level: 2 }).waitFor();
-    await page.getByRole("group", { name: "Provider categories" }).waitFor();
-    assert.equal(await page.getByRole("tablist").count(), 0, "category filters are buttons, not a tab widget");
-    const allProviders = page.getByRole("button", { name: "All providers" });
-    await expect(allProviders).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Code and accounts" }).click();
-    await expect(page.getByRole("button", { name: "Code and accounts" })).toHaveAttribute("aria-pressed", "true");
-    await allProviders.click();
+    const category = page.getByRole("combobox", { name: "Provider category" });
+    await expect(category).toHaveValue("all");
+    await category.selectOption("code");
+    await expect(category).toHaveValue("code");
+    await expect(page.locator("li.int-card", { hasText: "Stripe" })).toHaveCount(0);
+    await category.selectOption("all");
 
     const grid = page.getByRole("list", { name: "Connections" });
     await grid.waitFor();
@@ -159,8 +158,7 @@ try {
 
     // 5. Search still narrows inside the selected owner.
     await page.getByLabel("Search connections").fill("github");
-    await page.getByRole("button", { name: "Search" }).click();
-    await page.waitForTimeout(150);
+    await expect(page.locator("li.int-card")).toHaveCount(1);
     assert.equal(await page.locator("li.int-card").count(), 1, "search should narrow to the one matching provider");
 
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);

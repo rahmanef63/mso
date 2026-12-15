@@ -1,4 +1,4 @@
-  .service-controls { display: grid; gap: 0.75rem; margin: 1rem 0; }
+  .service-controls { margin-block: var(--feature-gap); }
   .filter-chips { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .chip {
     display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.2rem 0.6rem;
@@ -7,7 +7,7 @@
   .chip[aria-pressed="true"] {
     background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600;
   }
-  .chip-count { font-variant-numeric: tabular-nums; opacity: 0.8; }
+  .chip-count { font-variant-numeric: tabular-nums; font-size: .875em; }
   .service-hint { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted); }
   .service-list {
     list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.625rem;
@@ -49,5 +49,9 @@
   @container feature (max-width: 32rem) {
     .service-actions { width: 100%; }
     .service-actions button { flex: 1 1 auto; }
-    .service-controls .chip { flex: 1 1 auto; justify-content: center; }
+    [data-services-state] .service-controls .filter-chips {
+      display: grid; min-width: 100%; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .25rem;
+    }
+    .service-controls .chip { justify-content: center; min-width: 0; overflow-wrap: anywhere; }
+    .service-hint { overflow-wrap: anywhere; }
   }

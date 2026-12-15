@@ -124,9 +124,8 @@
     flex-direction: column;
     padding: 0.45rem;
     border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
-    border-radius: 1.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--panel-solid);
-    box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 7%, transparent);
     width: 100%;
     min-width: 0;
     gap: 0.2rem;
@@ -172,11 +171,12 @@
     align-self: flex-start;
     color: var(--feature-action);
     background: var(--feature-panel);
-    border-radius: 1.5rem;
+    border-radius: var(--ui-control-radius);
+    max-width: 100%;
   }
   .composer-bar button, .mode-clear svg { flex-shrink: 0; }
   .composer-bar button {
-    border-radius: 2rem;
+    border-radius: var(--ui-control-radius);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -187,7 +187,7 @@
   .tools-toggle { background: transparent; font-size: 0.875em; }
   .tools-toggle span { display: none; }
   .tools-toggle:is(:hover, [aria-expanded="true"]), .model-picker select:hover { background-color: var(--fill); }
-  .send-action { margin-inline-start: auto; background: var(--text); color: var(--panel-solid); }
+  .send-action { margin-inline-start: auto; background: var(--feature-action); color: var(--accent-text); }
   .send-action:disabled { opacity: 0.38; cursor: default; }
   .stop-square { width: 0.8rem; height: 0.8rem; border-radius: 0.1rem; background: currentColor; }
   @container conversation (min-width: 25rem) {

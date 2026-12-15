@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./AgentVaultApp.css";
+  import { tick } from "svelte";
   import {
     createAgentVaultController,
     type AgentVaultKind,
@@ -21,7 +22,7 @@
   let projectInput = $state("");
   let filter = $state("");
   let kind = $state("all");
-  let selectedPath = $state<string | null>(null);
+  let space = $state<HTMLDivElement>();
   let reading = $state(false);
   let backlinks = $state<AgentVaultNote[]>([]);
   let controller: ReturnType<typeof createAgentVaultController> | undefined;
@@ -64,22 +65,21 @@
   function handleLoad(event?: Event) {
     event?.preventDefault();
     if (!isOwner) return;
-    selectedPath = null;
+    filter = ""; kind = "all";
     reading = false;
     backlinks = [];
     void controller?.load({ project: projectInput });
   }
 
   function handleSync() {
-    if (isOwner) void controller?.sync(projectInput);
+    if (isOwner && !busy) void controller?.sync();
   }
 
   function openNote(path: string) {
-    if (!isOwner || view.kind !== "ready") return;
-    const project = projectInput.trim() || view.vault.state.project.id;
-    selectedPath = path;
+    if (!isOwner || view.kind !== "ready" || view.syncing) return;
     reading = true;
-    void controller?.load({ project, note: path });
+    void controller?.load({ note: path });
+    void tick().then(() => space?.querySelector<HTMLButtonElement>(".av-back")?.focus());
   }
 
   function resolveLink(target: string, wiki: boolean): string | undefined {
@@ -109,7 +109,7 @@
   // Backlink projection is only fetched where the graph exists; failures degrade to none.
   $effect(() => {
     const snapshot = activeSnapshot;
-    const path = selectedPath;
+    const path = note?.path;
     if (!isOwner || view.kind !== "ready" || !snapshot || !path) { backlinks = []; return; }
     const controllerRef = new AbortController();
     void readVaultBacklinks(view.vault.state.root, view.vault.state.project.path, snapshot.notes, path, controllerRef.signal)
@@ -131,16 +131,15 @@
 <section aria-labelledby="agent-vault-title" aria-busy={isOwner && busy} data-agent-vault-state={stateTag}>
   <header class="feature-header">
     <div class="av-title-wrap">
-      <h2 id="agent-vault-title">{view.kind === "ready" ? view.vault.state.project.name : "Agent Vault"}</h2>
-      {#if activeSnapshot}
-        <span class="pill">{activeSnapshot.notes.length} {activeSnapshot.notes.length === 1 ? "note" : "notes"}</span>
-        <span class="pill">captured {formatTime(activeSnapshot.capturedAt)}</span>
-      {/if}
+      <h2 class="app-title" id="agent-vault-title">Agent Vault</h2>
+      {#if view.kind === "ready"}<strong>{view.vault.state.project.name}</strong>{/if}
       {#if activeSnapshot?.truncated}<span class="pill" data-tone="warn">partial</span>{/if}
     </div>
     {#if isOwner && view.kind === "ready"}
       <div class="actions">
-        <span class="pill">{view.vault.state.snapshots.length} {view.vault.state.snapshots.length === 1 ? "snapshot" : "snapshots"}</span>
+        <button type="button" class="primary" disabled={busy} onclick={handleSync}>
+          {view.syncing ? "Syncing..." : "Sync Vault"}
+        </button>
       </div>
     {/if}
   </header>
@@ -160,6 +159,8 @@
         <button type="submit" disabled={busy}>{view.kind === "loading" ? "Loading..." : "Load"}</button>
       </form>
       {#if view.kind === "ready"}
+        <p class="av-meta">{view.vault.state.snapshots.length} {view.vault.state.snapshots.length === 1 ? "snapshot" : "snapshots"}
+          {#if activeSnapshot} · Captured {formatTime(activeSnapshot.capturedAt)}{/if}</p>
         <p class="av-meta">Vault root: <code>{view.vault.state.root}</code></p>
         <p class="av-meta">Refreshed: {formatTime(view.vault.state.refreshedAt)}</p>
       {/if}
@@ -176,23 +177,23 @@
       {#if !activeSnapshot || activeSnapshot.notes.length === 0}
         <div class="av-empty">
           <p>No snapshots or notes have been captured yet. Press Sync Vault to build one.</p>
-          <button type="button" class="primary" disabled={busy} onclick={handleSync}>
-            {view.syncing ? "Syncing..." : "Sync Vault"}
-          </button>
         </div>
       {:else}
-        <div class="av-workspace" class:reading>
-          <button type="button" class="av-back" onclick={() => { reading = false; }}>Back to notes</button>
+        <div class="av-workspace" bind:this={space} class:reading>
+          <button type="button" class="av-back" onclick={async () => {
+            reading = false;
+            await tick();
+            (space?.querySelector<HTMLButtonElement>(".vault-note.selected") ?? space?.querySelector("input"))?.focus();
+          }}>Back to notes</button>
           <VaultTree
             notes={activeSnapshot.notes}
-            selectedPath={selectedPath ?? note?.path ?? null}
+            selectedPath={note?.path ?? null}
             {filter}
             {kind}
             kinds={KINDS}
             onfilter={(value) => { filter = value; }}
             onkind={(value) => { kind = value; }}
             onopen={openNote}
-            onsync={handleSync}
             syncing={view.syncing}
           />
 

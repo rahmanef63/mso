@@ -40,7 +40,7 @@
   } from "./shell-prefs-store";
   import { applyDockMigration } from "./dock-appearance";
   import { readPrefs } from "../settings/prefs-api";
-  import { APP_SLUGS, DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, type DockAppDef } from "./shell-registry";
+  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, type DockAppDef } from "./shell-registry";
   import { nextWallpaper, resolveWallpaperBackground, resolveWallpaperUrl, type WallpaperId } from "./wallpaper-store";
   import {
     createWindowStore,
@@ -229,10 +229,6 @@
   let openAppSet = $derived(new Set(openWindows.map((w) => w.app)));
   let focusedWin = $derived(layout.focused ? layout.windows[layout.focused] ?? null : null);
   let focusedTitle = $derived(focusedWin?.title ?? "Desktop");
-  const PINNED_DOCK_APPS = new Set([
-    "assistant", "files", "editor", "terminal", "processes", "camoufox", "workflows", "t3",
-    "agent-group", "apps", "integrations", "settings", "devices", "inspector",
-  ]);
   let dockApps = $derived(visibleDockApps(activeSession?.role));
   let pinnedDockApps = $derived(dockApps.filter((item) => PINNED_DOCK_APPS.has(item.app) || openAppSet.has(item.app)));
   let desktopKeys = $derived(desktopChromeKeys(resolvedChrome, Boolean(activeSession?.authenticated)));
@@ -259,9 +255,14 @@
     };
   });
   let isDesktopFloating = $derived(isDesktopShell && effectiveViewportWidth >= 720 && Boolean(activeSession?.authenticated));
+  // Reserve the largest resting Dock plus its padding and edge clearance.
+  let sideDockWidth = $derived(resolvedChrome === "macos" && activeSession?.authenticated
+    && shellPrefs.dockPosition !== "bottom" && shellPrefs.dockVisibility === "always" ? 90 : 0);
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
   let desktopBounds = $derived<DesktopBounds>({
-    width: Math.max(360, effectiveViewportWidth),
-    height: Math.max(
+    width: Math.min(stageWidth || Infinity, Math.max(360, effectiveViewportWidth - sideDockWidth)),
+    height: stageHeight || Math.max(
       320,
       viewportHeight - (resolvedChrome === "macos"
         ? (shellPrefs.dockPosition === "bottom" && shellPrefs.dockVisibility === "always" ? 106 : 36)
@@ -970,6 +971,10 @@
       tabindex="-1"
       data-shell={resolvedChrome}
       class="os-desktop-stage"
+      data-side-dock={sideDockWidth ? shellPrefs.dockPosition : undefined}
+      style:--side-dock-width={sideDockWidth ? `${sideDockWidth}px` : undefined}
+      bind:clientWidth={stageWidth}
+      bind:clientHeight={stageHeight}
       class:signed-out-stage={!activeSession?.authenticated}
       oncontextmenu={openDesktopContextMenu}
     >
@@ -1019,10 +1024,8 @@
         authenticated={Boolean(activeSession?.authenticated)}
         role={activeSession?.role ?? null}
         dockApps={pinnedDockApps}
-        {openAppSet}
         {openWindows}
         focusedApp={focusedWin?.app ?? null}
-        {minimizedWindows}
         startOpen={startMenuOpen}
         {chromeChoice}
         {resolvedChrome}
@@ -1035,7 +1038,6 @@
         onControlCenter={() => { controlOpen = true; }}
         onShortcuts={() => { shortcutsOpen = true; }}
         onChromeChange={setChrome}
-        onShellMenu={openShellMenu}
         onRestoreWindow={(id) => winStore.restoreWindow(id)}
         onMinimizeAll={() => winStore.minimizeAll()}
         onSignOut={() => void handleSignOut()}

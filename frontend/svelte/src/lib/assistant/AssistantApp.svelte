@@ -84,6 +84,7 @@
 
   async function openChat(id?: string) {
     if (id && view.activeThreadId !== id) await controller?.selectThread(id);
+    if (id && view.activeThreadId !== id) return;
     if (!id) controller?.newChat();
     follow = true;
     historyPage = false;
@@ -119,7 +120,7 @@
       {#if !showThreads || view.activeThreadTitle}
         <div class="chat-controls">
           {#if !showThreads}
-            <button type="button" class="show-chats" onclick={() => togglePanel(true, true)}>
+            <button type="button" class="show-chats" aria-expanded={showThreads} onclick={() => togglePanel(true, true)}>
               <svg width="19" height="19" aria-hidden="true"><use href="#g-list" /></svg> Chats
             </button>
           {/if}
@@ -138,8 +139,7 @@
         </div>
       {/if}
       {#if !view.messages.length}
-        <h2 class="welcome">What can I help with?</h2>
-        <AssistantEmptyState prompts={promptStarters} onPick={pickStarter} />
+        <div class="welcome"><h2>What can I help with?</h2><AssistantEmptyState prompts={promptStarters} onPick={pickStarter} /></div>
       {:else}
         <div bind:this={logEl} class="chat-log" role="log" aria-live="polite" aria-label="Alfa Assistant conversation"
           onscroll={({ currentTarget: el }) => { follow = el.scrollHeight - el.scrollTop - el.clientHeight < 50; }}>

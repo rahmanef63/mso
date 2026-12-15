@@ -69,7 +69,7 @@ export function createAssistantController(
     getState: () => state,
     isDisposed: () => disposed,
     emit,
-    abortActiveStream,
+    abortActiveStream: () => { stopStreaming(); return abortActiveStream(); },
     isChatCurrent: (gen) => gen === chatGen,
     toWireHistory,
   });

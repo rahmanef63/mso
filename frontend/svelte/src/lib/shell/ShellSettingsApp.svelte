@@ -7,7 +7,6 @@
     applyAppearanceToDom,
     buildShellTweaksPatch,
     DEFAULT_SHELL_PREFS,
-    extractShellPrefsFromTweaks,
     isDesktopShell,
     isDockPosition,
     isDockVisibility,
@@ -21,7 +20,7 @@
     type ShellPrefs,
   } from "./shell-prefs-store.ts";
   import { isWallpaperId, WALLPAPERS, type WallpaperId } from "./wallpaper-store.ts";
-  import type { ContextMenuItem } from "./context-menu-store.ts";
+  import { openSelectMenu } from "./os-choice-menu.ts";
 
   let {
     role = null,
@@ -92,29 +91,11 @@
 
   function updateShellPrefs(next: ShellPrefs) {
     onShellPrefsChange?.(next);
-    if (next.override !== selectedOverride) onChromeChange?.(next.override);
+    if (!onShellPrefsChange && next.override !== selectedOverride) onChromeChange?.(next.override);
     if (isOwner) {
       const patch = buildShellTweaksPatch(next, tweaks);
       void savePatch(patch);
     }
-  }
-
-  function openFromSelect(select: HTMLSelectElement, apply: (event: Event) => void) {
-    if (select.disabled) return;
-    const box = select.getBoundingClientRect();
-    const items: ContextMenuItem[] = Array.from(select.options).map((option) => ({
-      id: `${select.id}-${option.value}`,
-      label: option.text,
-      checked: option.value === select.value,
-      disabled: option.disabled,
-      onSelect: () => {
-        select.value = option.value;
-        apply({ currentTarget: select } as unknown as Event);
-      },
-    }));
-    window.dispatchEvent(new CustomEvent("mso-context-menu", {
-      detail: { x: box.left, y: box.bottom + 4, items },
-    }));
   }
 
   function onGridChoice(event: MouseEvent) {
@@ -133,7 +114,7 @@
     }[select.id];
     if (!apply) return;
     event.preventDefault();
-    openFromSelect(select, apply);
+    openSelectMenu(select, apply);
   }
 
   function handleDesktopSelect(event: Event) {
@@ -227,10 +208,6 @@
         });
         if (t?.theme) notifyTheme(t.theme);
         if (isWallpaperId(t?.wallpaper)) onWallpaperChange?.(t.wallpaper);
-        const extracted = extractShellPrefsFromTweaks(t, shellPrefs);
-        if (t?.shell || extracted.migratedFromLegacyPreset) {
-          onShellPrefsChange?.(extracted.prefs);
-        }
       }
       view = next;
     });
@@ -241,7 +218,7 @@
 
 <section aria-labelledby="shell-settings-title" aria-busy={view.kind === "loading"} data-shell-settings={view.kind}>
   <header class="feature-header">
-    <h2 id="shell-settings-title">Shell Settings</h2>
+    <h2 id="shell-settings-title" class="app-title">Shell Settings</h2>
     <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
       {view.kind === "loading" ? "Loading..." : "Refresh"}
     </button>

@@ -4,7 +4,7 @@
   gap: var(--feature-gap);
   align-items: start;
 }
-.reel-root { padding: var(--feature-gap); }
+.reel-root { padding: var(--feature-gap); min-width: 0; }
 .reel-root :is(.project-bar, .inspector-panel, .timeline-shell, .transport-bar, .stage-well) {
   padding: var(--feature-gap);
   border-radius: var(--feature-panel-radius);
@@ -17,29 +17,66 @@
 }
 .reel-root .inspector-panel .tab-bar { display: flex; flex-wrap: wrap; }
 .reel-root .inspector-panel .tab-bar button { flex: 1 1 auto; }
-.reel-root .stage-frame { max-height: none; max-width: min(100%, 90dvh); }
-.reel-root .stage-frame.portrait { max-width: min(100%, 30dvh); }
-.reel-root .stage-frame.square { max-width: min(100%, 52dvh); }
+.reel-root .stage-wrap .stage-well { padding: 0.375rem; }
+.reel-root .stage-hud span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reel-root .stage-hud { overflow: hidden; }
+.reel-root .stage-wrap { grid-template-rows: minmax(13rem, 1fr) auto; height: 100%; }
+.reel-root .stage-wrap .transport-bar, .reel-root > header.project-bar { padding-block: 0.25rem; }
+.reel-root .transport-group button { min-width: var(--ui-control-height); display: grid; place-items: center; }
+.reel-root .timeline-shell :is(button, select, input:not([type="range"])) { min-height: var(--ui-control-height); }
+.reel-root .timeline-shell :is(.caption-lane, .caption-pill) { min-width: 0; }
+.reel-root .timeline-shell .caption-lane { min-height: calc(var(--ui-control-height) + 0.75rem); }
+.reel-root .timeline-shell .caption-pill .cap-del { min-width: var(--ui-control-height); }
+.reel-root .timeline-shell .caption-btn small { flex-shrink: 1; min-width: 0; overflow: hidden; }
+.reel-root .timeline-shell .transition-pill { width: 5.5rem; padding-right: 1.5rem; }
+.reel-root .timeline-shell { gap: 0.25rem; align-content: start; }
+.reel-root .scrub-row input { min-height: var(--ui-control-height); }
+.reel-root .transport-bar .active-toggle, .reel-root .project-bar .active-pill {
+  background: var(--fill2); color: var(--text); border-color: var(--feature-action);
+}
+@container reel-preview (height < 21rem) {
+  .reel-root .stage-frame .stage-card strong { font-size: 0.875rem; line-height: 1.2; }
+  .reel-root .stage-frame.portrait .card-meta, .reel-root .stage-frame.portrait .stage-hud .mono { display: none; }
+  .reel-root .stage-caption { padding: 0.2rem; inset-inline: 0.2rem; }
+}
 .reel-root .scrub-row input { margin-inline: 0; }
 .reel-root .clip-dur { overflow-wrap: anywhere; }
 @container feature (width < 47rem) {
-  .reel-root .stage-frame.portrait { max-width: min(100%, 22dvh); }
-  .reel-root .transport-bar { justify-content: center; }
-  .reel-root .transport-bar .timecode { text-align: center; }
-  .reel-root .transport-bar button, .reel-root .project-bar button { padding-inline: 0.5rem; }
+  .reel-root { padding: calc(var(--feature-gap) / 2); gap: calc(var(--feature-gap) / 2); }
+  .reel-root .workspace-grid { display: contents; }
+  .reel-root .stage-wrap { grid-template-rows: clamp(12rem, 30dvh, 19rem) auto; }
+  .reel-root .inspector-panel { order: 1; }
+  .reel-root .stage-wrap .transport-bar { justify-content: center; padding-inline: 0; gap: 0.15rem; }
+  .reel-root .transport-bar .transport-group { gap: 0.125rem; }
+  .reel-root .transport-bar .transport-group button { font-size: 0.8125rem; padding-inline: 0.25rem; }
+  .reel-root .transport-bar .timecode { text-align: center; flex-basis: 100%; order: 1; }
+  .reel-root .project-bar button { padding-inline: 0.5rem; }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
+  .reel-root .timeline-shell .tracks-stage { min-width: max(38rem, 9rem + var(--clip-count) * 23rem); }
+  .reel-root .timeline-shell .clip-slot { min-width: 18rem; }
   .reel-root .video-lane .clip-block {
     display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+    grid-template-columns: var(--ui-control-height) minmax(var(--ui-control-height), 1fr) var(--ui-control-height);
   }
   .reel-root .clip-mini-actions {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-content: center;
   }
-  .reel-root .clip-mini-actions button { min-width: 44px; min-height: 44px; }
+  .reel-root .clip-mini-actions button { min-width: var(--ui-control-height); }
+  .reel-root .timeline-shell .tracks-stage input[type="range"],
+  .reel-root .timeline-shell .scrub-row input[type="range"] { min-height: var(--ui-control-height); }
+  .reel-root .timeline-shell .caption-pill { min-width: calc(var(--ui-control-height) * 2 + 0.25rem); }
 }
 @container feature (min-width: 47rem) {
-  .reel-root .workspace-grid { grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 1fr); }
+  .reel-root { height: 100%; grid-template-rows: auto minmax(16rem, 3fr) minmax(9rem, 2fr); }
+  .reel-root:has(> .feedback) { grid-template-rows: auto auto minmax(16rem, 3fr) minmax(9rem, 2fr); }
+  .reel-root .stage-wrap { grid-template-rows: minmax(10rem, 1fr) auto; }
+  .reel-root .timeline-shell .timeline-head h3 { font-size: var(--feature-type); }
+  .reel-root .timeline-shell .timeline-tools button { padding-block: 0.2rem; font-size: var(--feature-command-type); }
+  .reel-root .timeline-shell .scrub-row input { min-height: 1.5rem; }
+  .reel-root .workspace-grid { height: 100%; grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .reel-root .inspector-panel, .reel-root .timeline-shell { height: 100%; overflow: auto; }
+  .reel-root .timeline-shell { grid-template-rows: auto auto auto; }
 }

@@ -33,7 +33,12 @@ function layer<T extends { id: string }>(
     const level = depth.get(item.id) ?? 0;
     levels.set(level, [...(levels.get(level) ?? []), item]);
   }
-  for (const row of levels.values()) row.sort((a, b) => a.id.localeCompare(b.id));
+  const firstRow = new Map<number, number>();
+  let nextRow = 0;
+  for (const level of [...levels.keys()].sort((a, b) => a - b)) {
+    firstRow.set(level, nextRow);
+    nextRow += Math.ceil(levels.get(level)!.length / maxColumns);
+  }
 
   const widest = Math.max(1, ...[...levels.values()].map((row) => Math.min(maxColumns, row.length)));
   const span = (widest - 1) * xGap;
@@ -50,7 +55,7 @@ function layer<T extends { id: string }>(
       item,
       depth: level,
       x: startX + (span - chunkSpan) / 2 + (index - chunkStart) * xGap,
-      y: startY + (level * 2 + chunk) * yGap,
+      y: startY + (firstRow.get(level)! + chunk) * yGap,
     };
   });
 }

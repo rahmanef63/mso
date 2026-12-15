@@ -97,6 +97,18 @@ try {
   );
   passed.push("reset: choosing macOS again survives a reload");
 
+  const override = await page.locator("#ss-chrome").inputValue();
+  await page.evaluate(() => localStorage.setItem("fixture.shell-settings.prefs",
+    JSON.stringify({ tweaks: { shell: { desktop: "windows", override: "dashboard" } } })));
+  await page.reload();
+  await desktop.waitFor({ state: "visible" });
+  assert.equal(await desktop.inputValue(), "macos");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await desktop.waitFor({ state: "visible" });
+  assert.equal(await desktop.inputValue(), "macos");
+  assert.equal(await page.locator("#ss-chrome").inputValue(), override);
+  passed.push("opening and refreshing Shell Settings respects the local shell");
+
   // Mobile legacy preset: android from the old payload, switch to iOS, reload.
   const mobileContext = await browser.newContext();
   const mobilePage = await mobileContext.newPage();
@@ -175,7 +187,7 @@ try {
 
   assert.deepEqual(pageErrors, [], `page errors: ${pageErrors.join("; ")}`);
   for (const line of passed) console.log(`PASS ${line}`);
-  console.log(`PASS browser checks: ${passed.length}/7`);
+  console.log(`PASS browser checks: ${passed.length}/8`);
 } finally {
   await browser?.close().catch(() => {});
   server.kill("SIGTERM");

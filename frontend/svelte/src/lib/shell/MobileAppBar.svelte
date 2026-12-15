@@ -66,7 +66,7 @@
         <path d="M19 12H5M12 5l-7 7 7 7" />
       {/if}
     </svg>
-    <span class="mab-back-text">{backLabel}</span>
+    {#if variant === "ios"}<span class="mab-back-text">{backLabel}</span>{/if}
   </button>
 
   <h1
@@ -185,7 +185,15 @@
     margin: 0;
   }
 
+  .mobile-app-bar.is-android .mab-title {
+    justify-self: start;
+    font-size: 1.1875rem;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
   .mobile-app-bar.is-android {
+    grid-template-columns: auto minmax(0, 1fr) auto;
     min-height: 3.5rem;
     padding-inline: 0.5rem;
     background: var(--panel-solid);

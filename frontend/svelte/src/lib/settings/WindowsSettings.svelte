@@ -1,6 +1,7 @@
 <script lang="ts">
   import "./WindowsSettings.css";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import NoMatches from "../shell/NoMatches.svelte";
   import type { Snippet } from "svelte";
   import AppleSwitch from "../shell/AppleSwitch.svelte";
   import { openSelectMenu } from "../shell/os-choice-menu.ts";
@@ -53,6 +54,15 @@
   let query = $state("");
   let navOpen = $state(false);
   let now = $state(new Date());
+  let canEdit = $derived(role === "owner" && !saving);
+  let root: HTMLDivElement;
+
+  async function toggleNavigation(open: boolean) {
+    if (open === navOpen) return;
+    navOpen = open;
+    await tick();
+    root?.querySelector<HTMLElement>(open ? ".win-nav-btn.is-active" : ".win-main .win-sections-toggle")?.focus();
+  }
 
   let page = $derived(winPageById(pageId));
   let hits = $derived(filterWinRows(query));
@@ -74,7 +84,7 @@
     query = "";
     pageId = id;
     openRow = null;
-    navOpen = false;
+    void toggleNavigation(false);
     onSelectSection?.(null);
   }
 
@@ -87,7 +97,7 @@
     if (row.page) pageId = row.page;
     query = "";
     openRow = row;
-    navOpen = false;
+    void toggleNavigation(false);
     onSelectSection?.(row.section);
   }
 
@@ -128,8 +138,9 @@
   </button>
 {/snippet}
 
-<div class="win-settings" class:nav-open={navOpen}>
+<div class="win-settings" bind:this={root} class:nav-open={navOpen}>
   <aside class="win-nav" aria-label="Settings">
+    <button type="button" class="win-sections-toggle" onclick={() => toggleNavigation(false)}>Back</button>
     <button type="button" class="win-profile" onclick={() => showPage("account")}>
       <span class="win-avatar" aria-hidden="true">{initial}</span>
       <span>
@@ -154,7 +165,7 @@
   </aside>
 
   <div class="win-main">
-    <button type="button" class="win-sections-toggle" aria-expanded={navOpen} onclick={() => { navOpen = !navOpen; }}>
+    <button type="button" class="win-sections-toggle" aria-expanded={navOpen} onclick={() => toggleNavigation(true)}>
       Sections
     </button>
     <div class="win-search">
@@ -175,7 +186,7 @@
         {#each hits as row (row.id)}
           {@render rowButton(row)}
         {:else}
-          <p class="win-note">No settings match "{query.trim()}".</p>
+          <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
         {/each}
       </div>
     {:else if openRow?.section}
@@ -214,7 +225,6 @@
       <div class="win-home">
         <section class="win-card" aria-label="Recommended settings">
           <h2 class="win-card-title">Recommended settings</h2>
-          <p class="win-card-sub">Common cockpit settings</p>
           {#each page.rows as row (row.id)}
             {@render rowButton(row)}
           {/each}
@@ -226,6 +236,7 @@
               <button
                 type="button"
                 class="win-thumb"
+                disabled={!canEdit}
                 class:is-on={activeWallpaper === photo.id}
                 aria-label={photo.label}
                 aria-pressed={activeWallpaper === photo.id}
@@ -239,7 +250,7 @@
             <span class="win-row-title">Color mode</span>
             <div class="win-choice-box">
               <label class="sr-only" for="win-color-mode">Color mode</label>
-              <select id="win-color-mode" tabindex="-1" value={themeMode} onchange={(event) => {
+              <select id="win-color-mode" disabled={!canEdit} tabindex="-1" value={themeMode} onchange={(event) => {
                 const value = event.currentTarget.value;
                 if (value === "light" || value === "dark" || value === "system") onTheme?.(value);
               }}>
@@ -247,7 +258,7 @@
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
               </select>
-              <button type="button" class="os-choice-hit" aria-label="Color mode" onclick={onColorHit}></button>
+              <button type="button" class="os-choice-hit" disabled={!canEdit} aria-label={"Color mode, " + themeModeLabel} onclick={onColorHit}></button>
             </div>
           </div>
         </section>
@@ -275,7 +286,7 @@
             <span class="win-row-title">Contrast</span>
             <span class="win-row-sub">Stronger borders and text</span>
           </span>
-          <AppleSwitch id="win-contrast" checked={highContrast} disabled={saving} ariaLabel="High contrast" onChange={(next) => onA11y?.("highContrast", next)} />
+          <AppleSwitch id="win-contrast" checked={highContrast} disabled={!canEdit} ariaLabel="High contrast" onChange={(next) => onA11y?.("highContrast", next)} />
         </div>
         <div class="win-row">
           {@render glyph("g-sun", "#fbbf24")}
@@ -283,7 +294,7 @@
             <span class="win-row-title">Transparency</span>
             <span class="win-row-sub">Reduce glass blur</span>
           </span>
-          <AppleSwitch id="win-glass" checked={reduceGlass} disabled={saving} ariaLabel="Reduce glass" onChange={(next) => onA11y?.("reduceGlass", next)} />
+          <AppleSwitch id="win-glass" checked={reduceGlass} disabled={!canEdit} ariaLabel="Reduce glass" onChange={(next) => onA11y?.("reduceGlass", next)} />
         </div>
       </div>
       <h2 class="win-group">Interaction</h2>
@@ -294,7 +305,7 @@
             <span class="win-row-title">Motion</span>
             <span class="win-row-sub">Reduce animation</span>
           </span>
-          <AppleSwitch id="win-motion" checked={reducedMotion} disabled={saving} ariaLabel="Reduce motion" onChange={(next) => onA11y?.("reducedMotion", next)} />
+          <AppleSwitch id="win-motion" checked={reducedMotion} disabled={!canEdit} ariaLabel="Reduce motion" onChange={(next) => onA11y?.("reducedMotion", next)} />
         </div>
       </div>
     {:else if pageId === "account"}

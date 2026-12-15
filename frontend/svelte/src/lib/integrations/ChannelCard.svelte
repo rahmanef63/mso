@@ -29,6 +29,8 @@
   let target = $state(untrack(() => row.defaultTarget ?? ""));
   let text = $state("Hello from MSO");
   let confirmDelete = $state(false);
+  let deleteButton: HTMLButtonElement;
+  let keepButton = $state<HTMLButtonElement>();
   let hint = $derived(targetHint(row.provider));
   let health = $derived(channelHealth({
     enabled: row.enabled, connectionState: row.connectionState, connectionError: row.connectionError,
@@ -124,7 +126,7 @@
       Delete {row.name}? Inbound events stop immediately. Bot credentials stay in Integrations.
       <span class="card-confirm-actions">
         <button type="button" class="danger" disabled={busy} onclick={deleteConfirmed}>Delete channel</button>
-        <button type="button" onclick={() => { confirmDelete = false; }}>Keep channel</button>
+        <button type="button" bind:this={keepButton} onclick={() => { confirmDelete = false; deleteButton.focus(); }}>Keep channel</button>
       </span>
     </p>
   {/if}
@@ -134,13 +136,13 @@
       {testing ? "Testing..." : "Test connectivity"}
     </button>
     <button type="button" disabled={busy} onclick={onEdit}>Edit</button>
-    <button type="button" disabled={busy} onclick={() => { confirmDelete = true; }}>Delete</button>
+    <button type="button" bind:this={deleteButton} disabled={busy} aria-expanded={confirmDelete}
+      onclick={() => { confirmDelete = true; queueMicrotask(() => keepButton?.focus()); }}>Delete</button>
   </footer>
 </article>
 
 <style>
-  .card { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); min-width: 0; overflow-wrap: anywhere; align-content: start; }
-  .card[data-tone="ok"] { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); }
+  .card { display: grid; gap: var(--feature-gap); padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); min-width: 0; overflow-wrap: anywhere; align-content: start; container-type: inline-size; }
   .card[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .card-title { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
@@ -149,8 +151,8 @@
   summary { cursor: pointer; padding-block: 0.65rem; font-size: 0.875rem; font-weight: 600; min-height: var(--ui-control-height); }
   .card-switch input { width: 1.25rem; height: 1.25rem; min-height: 0; }
   .card-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 0.375rem; margin: 0; }
-  .card-facts > div { padding-block: 0.375rem; min-width: 0; }
-  .card-facts dt { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+  .card-facts > div { padding: 0; min-width: 0; }
+  .card-facts dt { font-size: 0.8125rem; color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: normal; }
   .card-facts dd { margin: 0.1rem 0 0; font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; color: var(--text); }
   .card-endpoint { margin: 0; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); }
   .card-endpoint code { font-size: 0.7rem; overflow-wrap: anywhere; color: var(--muted); }
@@ -173,8 +175,7 @@
   .card-foot button:first-child { font-weight: 600; }
   .card-meta { margin-top: 0.5rem; }
   .card-send .field { min-width: 0; }
-  @container feature (max-width: 560px) {
-    .card-foot button, .card-confirm-actions button { flex: 1 1 auto; min-height: var(--ui-control-height); }
+  @container (max-width: 36rem) {
     .card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

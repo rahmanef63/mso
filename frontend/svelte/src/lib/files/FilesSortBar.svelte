@@ -1,21 +1,11 @@
 <script lang="ts">
-  import type { FilesPresentation } from "../shell/shell-design.ts";
-  import type { SortDir, SortField } from "./files-meta.ts";
 
   let {
     uid,
-    variant,
     currentPath,
     busy,
-    sortField,
-    sortDir,
-    showHidden,
-    filterText = $bindable(""),
     totalCount,
-    selectedCount,
-    onSortField,
-    onToggleSortDir,
-    onToggleHidden,
+    selection,
     onSelectAll,
     onClearSelection,
     onBatchTransfer,
@@ -25,18 +15,10 @@
     onOpenBatchRename,
   }: {
     uid: string;
-    variant: FilesPresentation;
     currentPath: string;
     busy: boolean;
-    sortField: SortField;
-    sortDir: SortDir;
-    showHidden: boolean;
-    filterText: string;
     totalCount: number;
-    selectedCount: number;
-    onSortField: (field: SortField) => void;
-    onToggleSortDir: () => void;
-    onToggleHidden: () => void;
+    selection: ReadonlySet<string>;
     onSelectAll: () => void;
     onClearSelection: () => void;
     onBatchTransfer: (mode: "copy" | "move", destDir: string) => void;
@@ -46,15 +28,16 @@
     onOpenBatchRename?: () => void;
   } = $props();
 
+  let selectedCount = $derived(selection.size);
   let batchMode = $state<"copy" | "move" | null>(null);
   let batchDest = $state("");
   let confirmBatchDelete = $state(false);
 
   $effect(() => {
-    if (selectedCount === 0) {
-      batchMode = null;
-      confirmBatchDelete = false;
-    }
+    // A confirmation belongs to the exact selection, even after a filter changes.
+    void selection;
+    confirmBatchDelete = false;
+    if (selectedCount === 0) batchMode = null;
   });
 
   function openBatchTransfer(mode: "copy" | "move") {
@@ -77,57 +60,8 @@
   }
 </script>
 
-{#if (variant !== "finder" && variant !== "explorer") || selectedCount > 0}
-<div class="files-controls-wrap" class:has-selection={selectedCount > 0}>
-  {#if variant !== "finder" && variant !== "explorer" && (variant !== "ios-files" || selectedCount > 0)}
-    <div class="files-sortbar" role="toolbar" aria-label="Sort and filter options">
-      <div class="sort-group">
-        <label class="sort-label" for={`${uid}-sort-field`}>Sort</label>
-        <select
-          id={`${uid}-sort-field`}
-          class="sort-select"
-          value={sortField}
-          onchange={(e) => onSortField((e.currentTarget as HTMLSelectElement).value as SortField)}
-        >
-          <option value="name">Name</option>
-          <option value="size">Size</option>
-          <option value="mtime">Modified</option>
-          <option value="kind">Kind</option>
-        </select>
-        <button
-          type="button"
-          class="compact-btn"
-          aria-label={`Sort order: ${sortDir === "asc" ? "ascending" : "descending"}`}
-          onclick={onToggleSortDir}
-        >
-          {sortDir === "asc" ? "Asc" : "Desc"}
-        </button>
-      </div>
-
-      <button
-        type="button"
-        class="compact-btn"
-        class:active={showHidden}
-        aria-pressed={!showHidden}
-        onclick={onToggleHidden}
-      >
-        {showHidden ? "Hide dotfiles" : "Show dotfiles"}
-      </button>
-
-      {#if variant === "dashboard"}
-        <label class="sr-only" for={`${uid}-quick-filter`}>Quick filter current folder</label>
-        <input
-          id={`${uid}-quick-filter`}
-          class="quick-filter"
-          type="search"
-          bind:value={filterText}
-          placeholder="Filter folder..."
-        />
-      {/if}
-    </div>
-  {/if}
-
-  {#if selectedCount > 0}
+{#if selectedCount > 0}
+<div class="files-controls-wrap has-selection">
     <div class="batch-bar" role="region" aria-label="Selected items actions" data-batch-bar>
       <span class="batch-count">{selectedCount} selected</span>
       <div class="batch-actions">
@@ -196,6 +130,5 @@
         </form>
       {/if}
     </div>
-  {/if}
 </div>
 {/if}

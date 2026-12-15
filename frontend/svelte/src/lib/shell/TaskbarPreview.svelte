@@ -1,11 +1,9 @@
 <script lang="ts">
-  import { windowCountLabel, type TaskbarWindow } from "./taskbar-preview.ts";
+  import { tick } from "svelte";
+  import { windowCountLabel, windowLabels, type TaskbarWindow } from "./taskbar-preview.ts";
 
   let {
-    active = false,
-    title,
-    windows,
-    onFocus,
+    active = false, title, windows, onFocus,
   }: {
     active?: boolean;
     title: string;
@@ -17,13 +15,14 @@
   let dismissed = $state(false);
   let overPreview = $state(false);
   let linger = $state(false);
-  let pop = $state<HTMLDivElement | null>(null);
+  let trigger = $state<HTMLButtonElement>();
+  let popup = $state<HTMLDivElement>();
   let countLabel = $derived(windowCountLabel(windows.length));
-  let holding = $derived(active || pinned || overPreview);
+  let labels = $derived(windowLabels(windows));
   let shown = $derived(windows.length > 0 && !dismissed && linger);
 
   $effect(() => {
-    if (holding) {
+    if (active || pinned || overPreview) {
       linger = true;
       return;
     }
@@ -31,130 +30,108 @@
     return () => clearTimeout(timer);
   });
 
-  function place(node: HTMLElement) {
-    const anchor = node.parentElement?.closest(".tb-app-wrap") ?? node.parentElement;
-    if (!anchor) return;
-    const rect = anchor.getBoundingClientRect();
-    node.style.left = `${rect.left + rect.width / 2}px`;
-    node.style.bottom = `${window.innerHeight - rect.top - 6}px`;
-  }
-
-  $effect(() => {
-    if (!shown || !pop) return;
-    const node = pop;
-    place(node);
-    node.showPopover();
-    const scroller = node.parentElement?.closest(".tb-apps");
-    const onMove = () => place(node);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      pinned = false;
-      dismissed = true;
-    };
-    scroller?.addEventListener("scroll", onMove, { passive: true });
-    window.addEventListener("resize", onMove);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      scroller?.removeEventListener("scroll", onMove);
-      window.removeEventListener("resize", onMove);
-      window.removeEventListener("keydown", onKey);
-      if (node.matches(":popover-open")) node.hidePopover();
-    };
-  });
-
   $effect(() => {
     if (!active) dismissed = false;
   });
 
-  function togglePinned(event: MouseEvent) {
-    event.preventDefault();
-    event.stopPropagation();
-    pinned = !pinned;
-    dismissed = false;
-  }
-
-  function focusWindow(id: string) {
+  function dismiss() {
     pinned = false;
     overPreview = false;
+    linger = false;
     dismissed = true;
-    onFocus(id);
   }
 
+  function togglePinned() {
+    if (pinned) {
+      dismiss();
+      return;
+    }
+    pinned = true;
+    dismissed = false;
+    void tick().then(() => popup?.querySelector("button")?.focus());
+  }
+
+  $effect(() => {
+    if (!shown || !popup) return;
+    const node = popup;
+    const closeOutside = (event: Event) => {
+      const target = event.target as Node;
+      if (!node.contains(target) && !trigger?.contains(target)) dismiss();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (pinned) trigger?.focus();
+      dismiss();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", closeOutside);
+    window.addEventListener("focusin", closeOutside);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", closeOutside);
+      window.removeEventListener("focusin", closeOutside);
+    };
+  });
 </script>
 
 {#if countLabel}
   <button
     type="button"
     class="tb-count"
+    bind:this={trigger}
     aria-expanded={shown}
-    aria-label={`${title}, ${countLabel}`}
+    aria-label={`Show ${title} windows, ${countLabel}`}
+    title={`Show ${title} windows`}
     onclick={togglePinned}
   >{windows.length}</button>
 {/if}
 {#if shown}
   <div
-    bind:this={pop}
-    popover="manual"
-    class="tb-preview-anchor"
+    bind:this={popup}
+    class="tb-preview"
     role="group"
     aria-label={`${title} windows`}
     onpointerenter={() => { overPreview = true; }}
     onpointerleave={() => { overPreview = false; }}
   >
-    <div class="tb-preview">
     {#each windows as win (win.id)}
-      <button type="button" class="tb-preview-btn" onclick={() => focusWindow(win.id)}>
-        <span class="tb-preview-title">{win.title}</span>
+      <button type="button" class="tb-preview-btn" onclick={() => { dismiss(); onFocus(win.id); }}>
+        <span class="tb-preview-title">{labels.get(win.id)}</span>
         <span class="tb-preview-state">{win.minimized ? "Minimized" : "Open"}</span>
       </button>
     {/each}
-    </div>
   </div>
 {/if}
 
 <style>
   .tb-count {
     position: absolute;
-    top: 1px;
-    right: 1px;
-    z-index: 2;
-    min-width: 16px;
-    height: 16px;
+    top: 0;
+    right: 0;
+    min-width: 17px;
+    min-height: 17px;
     padding: 0 3px;
     border: 0;
     border-radius: 999px;
     background: var(--accent);
     color: var(--accent-text);
-    font-size: 10px;
+    font-size: .625rem;
     font-weight: 700;
-    line-height: 16px;
-  }
-
-  .tb-count:focus-visible,
-  .tb-preview-btn:focus-visible {
-    outline: 2px solid var(--text);
-    outline-offset: 1px;
-  }
-
-  .tb-preview-anchor {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    padding: 0 0 8px;
-    border: 0;
-    background: transparent;
-    transform: translateX(-50%);
-    z-index: 3;
+    line-height: 17px;
   }
 
   .tb-preview {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(100% + 6px);
+    z-index: 3;
     display: flex;
     flex-direction: column;
     gap: 2px;
-    width: max-content;
-    min-width: 11rem;
-    max-width: 16rem;
+    width: min(14rem, 38vw);
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
     padding: 6px;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -167,12 +144,12 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 1px;
     width: 100%;
-    min-height: var(--ui-control-height);
+    min-height: 44px;
+    flex-shrink: 0;
     padding: 6px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 4px;
     background: transparent;
     color: inherit;
     text-align: left;
@@ -180,21 +157,11 @@
   }
 
   .tb-preview-btn:hover,
-  .tb-preview-btn:focus-visible {
-    background: var(--fill);
-  }
+  .tb-preview-btn:focus-visible { background: var(--fill); }
+  .tb-preview-title { overflow-wrap: anywhere; font-size: .8125rem; font-weight: 600; }
+  .tb-preview-state { color: var(--muted); font-size: .75rem; }
 
-  .tb-preview-title {
-    max-width: 14rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .tb-preview-state {
-    color: var(--muted);
-    font-size: 11px;
+  @media (max-width: 560px) {
+    .tb-preview { left: 0; transform: none; }
   }
 </style>

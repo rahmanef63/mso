@@ -33,17 +33,13 @@
     <span class="mark" style={`background:${brand.gradient}`} aria-hidden="true">{brand.glyph}</span>
     <div class="card-title">
       <h3>{brand.name}</h3>
-      <p class="tagline">{brand.tagline}</p>
+      <p class="tagline">{app.description || brand.tagline}</p>
     </div>
     <span class="health" data-tone={tone}>
       <span class="dot" aria-hidden="true"></span>
       {app.state}
     </span>
   </div>
-
-  {#if app.description}
-    <p class="desc">{app.description}</p>
-  {/if}
 
   <dl class="facts">
     {#if app.version}
@@ -81,7 +77,7 @@
     {:else if running && loopback}
       <a class="link" href={loopback} target="_blank" rel="noopener noreferrer">Open</a>
     {/if}
-    <button class="ghost" disabled={busy} onclick={() => onopen(app.id)} aria-pressed={selected}>
+    <button class="ghost" disabled={busy} onclick={() => onopen(app.id)} aria-haspopup="dialog">
       Details
     </button>
   </div>
@@ -101,7 +97,7 @@
   }
   .card-title { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 auto; }
   .card-title h3 { margin: 0; font-size: 1rem; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
-  .tagline { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+  .tagline { overflow-wrap: anywhere; margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .health {
     display: inline-flex; align-items: center; gap: 0.375rem; flex: 0 0 auto;
     font-size: 0.75rem; color: var(--muted); text-transform: capitalize;
@@ -110,18 +106,17 @@
   .health[data-tone="ok"] .dot { background: var(--ok); }
   .health[data-tone="danger"] .dot { background: var(--danger); }
   .health[data-tone="warn"] .dot { background: var(--warn); }
-  .desc { margin: 0; font-size: 0.875rem; color: var(--muted); overflow-wrap: anywhere; }
   .facts { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; margin: 0; font-size: 0.8125rem; }
-  .facts div { display: flex; gap: 0.375rem; min-width: 0; }
+  .app-card .facts div { background: transparent; border: none; padding: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.375rem; min-width: 0; }
   .facts .wide { flex: 1 1 100%; }
-  .facts dt { color: var(--muted); }
-  .facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-  .diag { margin: 0; font-size: 0.8125rem; color: var(--warn); }
-  .card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .facts dt { color: var(--muted); font-size: inherit; text-transform: none; letter-spacing: normal; }
+  .facts dd { font-size: inherit; margin: 0; color: var(--text); overflow-wrap: anywhere; }
+  .diag { overflow-wrap: anywhere; margin: 0; font-size: 0.8125rem; color: var(--warn); }
+  .card-actions { align-self: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .card-actions button, .link {
     display: inline-flex; align-items: center; justify-content: center; min-height: var(--ui-control-height, 2rem);
-    padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem;
-    background: var(--panel-solid); color: var(--text); font-size: 0.8125rem; font-weight: 600;
+    padding: 0 0.75rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius);
+    background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600;
     text-decoration: none; cursor: pointer;
   }
   .card-actions .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
@@ -132,5 +127,6 @@
     .card-actions > :is(button, a) { flex: 1 1 auto; }
     .card-head { flex-wrap: wrap; }
     .health { order: 3; }
+    .card-title { flex: 1 1 8rem; }
   }
 </style>

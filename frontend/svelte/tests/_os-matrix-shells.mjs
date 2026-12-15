@@ -142,7 +142,7 @@ export async function runShellsAndStateSuite({ chromiumBrowser, vite, fixtureSta
         await pMulti.locator(".app-dock").getByRole("button", { name: "Open Editor", exact: true }).click();
         const editorWin = pMulti.locator('article[data-win-app="editor"]');
         await editorWin.waitFor({ state: "visible", timeout: 8_000 });
-        await editorWin.locator("#editor-path-input").fill("/home/demo/notes.txt");
+        await editorWin.getByRole("textbox", { name: "File path" }).fill("/home/demo/notes.txt");
         await editorWin.getByRole("button", { name: "Open", exact: true }).click();
         await editorWin.locator('[data-editor-state="ready"]').waitFor({ state: "visible", timeout: 8_000 });
         const draftText = "unsaved draft surviving macOS -> Windows -> macOS";

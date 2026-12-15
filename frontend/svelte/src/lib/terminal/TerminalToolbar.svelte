@@ -37,6 +37,8 @@
   } = $props();
 
   let toolsOpen = $state(false);
+  let toggle: HTMLButtonElement;
+  let toolbar: HTMLDivElement;
 
   let query = $state("");
   let menuOpen = $state(false);
@@ -59,34 +61,36 @@
     if (snippet) onsnippet(snippet.command);
   }
 
-  function onMenuKeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
+  function onEscape(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !toolbar.contains(event.target as Node)) return;
+    if (menuOpen) closeMenu(true);
+    else if (toolsOpen) { toolsOpen = false; toggle.focus(); }
+    else return;
     event.preventDefault();
-    closeMenu(true);
   }
 
   // Outside click closes the menu without stealing focus back from the target.
   function onDocPointer(event: PointerEvent) {
-    if (!menuOpen || !menuWrap) return;
-    if (!menuWrap.contains(event.target as Node)) closeMenu(false);
+    if (!menuWrap?.contains(event.target as Node)) closeMenu(false);
+    if (!toolbar.contains(event.target as Node)) toolsOpen = false;
   }
 
   $effect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !toolsOpen) return;
     document.addEventListener("pointerdown", onDocPointer);
     return () => document.removeEventListener("pointerdown", onDocPointer);
   });
 </script>
 
-<div class="toolbar" class:tools-open={toolsOpen} role="toolbar" aria-label="Terminal controls">
-  <button type="button" class="more" aria-expanded={toolsOpen} onclick={() => (toolsOpen = !toolsOpen)}>
-    {toolsOpen ? "Less" : "More"}
+<svelte:window onkeydown={onEscape} />
+<div class="toolbar" bind:this={toolbar} class:tools-open={toolsOpen} role="group" aria-label="Terminal controls">
+  <button type="button" bind:this={toggle} class="more" aria-expanded={toolsOpen} onclick={() => { toolsOpen = !toolsOpen; menuOpen = false; }}>
+    <svg width="17" height="17" aria-hidden="true"><use href="#g-sliders" /></svg> Tools
   </button>
   <div class="extras">
   <div class="search">
-    <label class="sr-only" for="term-search">Search scrollback</label>
     <input
-      id="term-search"
+      aria-label="Search scrollback"
       type="search"
       placeholder="Search output"
       bind:value={query}
@@ -108,8 +112,8 @@
     {/if}
   </div>
   <div class="group">
-    <button type="button" disabled={!canType} onclick={onclear}>Clear</button>
-    <button type="button" disabled={!canCopy} onclick={oncopy}>Copy</button>
+    {#if canType}<button type="button" disabled={!canClear} onclick={() => { updateQuery(""); onclear(); }}>Clear</button>{/if}
+    <button type="button" disabled={!canCopy} title="Copy all output" onclick={oncopy}>Copy</button>
     {#if connected}
       <button type="button" onclick={ondisconnect}>Disconnect</button>
     {/if}
@@ -121,30 +125,30 @@
     <button type="button" aria-label="Increase font size" title="Increase font size"
       onclick={() => onfontstep(1)}>A+</button>
   </div>
+  {#if canType}
   <div class="snippets" bind:this={menuWrap}>
     <button
       type="button"
       bind:this={triggerEl}
       aria-expanded={menuOpen}
-      aria-haspopup="true"
       onclick={() => (menuOpen = !menuOpen)}
-      onkeydown={(event) => { if (event.key === "Escape" && menuOpen) closeMenu(true); }}
     >
       Snippets
     </button>
     {#if menuOpen}
-      <ul class="menu" role="menu" aria-label="Quick snippets" onkeydown={onMenuKeydown}>
+      <ul class="menu" aria-label="Insert command">
         {#each SNIPPETS as snippet (snippet.id)}
-          <li role="none">
-            <button type="button" role="menuitem" class="menu-item" onclick={() => pick(snippet.id)}>
+          <li>
+            <button type="button" class="menu-item" title={snippet.hint} onclick={() => pick(snippet.id)}>
               <span class="menu-label">{snippet.label}</span>
-              <span class="menu-hint">{snippet.hint}</span>
+              <code class="menu-hint">{snippet.command}</code>
             </button>
           </li>
         {/each}
       </ul>
     {/if}
   </div>
+  {/if}
   </div>
 </div>
 
@@ -153,7 +157,13 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem;
     min-width: 0; position: relative;
   }
-  .more { flex: 0 0 auto; display: inline-flex; min-height: 2.75rem; }
+  .more { display: inline-flex; align-items: center; gap: 0.375rem; }
+  .toolbar button { font-size: var(--feature-command-type); }
+  @container feature (min-width: 61rem) {
+    .toolbar .more { display: none; }
+    .toolbar .extras { display: flex; }
+    .toolbar .search { max-width: 22rem; }
+  }
   .extras { display: none; flex-wrap: wrap; align-items: center; gap: 0.25rem; flex: 1 1 auto; min-width: 0; }
   .toolbar.tools-open .extras { display: flex; }
   .search { display: flex; align-items: center; gap: 0.375rem; flex: 1 1 12rem; min-width: 0; }
@@ -175,10 +185,11 @@
   }
   .menu-item:hover, .menu-item:focus-visible { background: var(--surface); }
   .menu-label { font-size: 0.8125rem; font-weight: 600; }
-  .menu-hint { font-size: 0.6875rem; color: var(--muted); }
-  @container feature (max-width: 640px) {
+  .menu-hint { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+  @container feature (width < 61rem) {
     .search { flex: 1 1 100%; }
     .snippets { position: static; }
-    .menu { left: 0; right: auto; min-width: 0; width: min(100%, 20rem); max-width: 100%; }
+    .toolbar .snippets { width: 100%; }
+    .menu { position: static; min-width: 0; max-height: none; max-width: 100%; box-shadow: none; }
   }
 </style>

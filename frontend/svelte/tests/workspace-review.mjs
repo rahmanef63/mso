@@ -24,10 +24,11 @@ let browser;
 console.log(dir);
 try {
   browser = await launchChromium();
-  for (const shell of profiles) {
+  async function review(shell) {
     const phone = shell === "ios" || shell === "android";
     const page = await browser.newPage({
       viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 850 },
+      hasTouch: phone,
       reducedMotion: "reduce", serviceWorkers: "block",
       colorScheme: shell === "android" || shell === "windows" ? "dark" : "light",
     });
@@ -58,15 +59,16 @@ try {
       });
       // Allow the offline fixtures to populate tables and the initial canvas.
       await page.waitForTimeout(390);
-      const layout = await body.evaluate((el) => ({
-        bodyOverflow: el.scrollWidth - el.clientWidth,
-        pageOverflow: document.documentElement.scrollWidth - innerWidth,
-        visible: el.clientWidth > 0 && el.clientHeight > 0 && Boolean(el.innerText.trim()),
-      }));
-      await page.screenshot({ path: join(dir, `${shell}-${app}.jpg`), quality: 70 });
-      const result = { shell, app, ...layout, errors: errors.splice(0) };
+      const layout = await body.evaluate(inspectWindow);
+      const unnamedButtons = await body.getByRole("button", { name: "", exact: true }).evaluateAll(
+        (buttons) => buttons.filter(b => b.getClientRects().length).map(b => b.outerHTML.slice(0, 100)),
+      );
+      await page.screenshot({ path: join(dir, `${shell}-${app}.jpg`), quality: 78 });
+      const result = { shell, app, ...layout, unnamedButtons, errors: errors.splice(0) };
       results.push(result);
-      if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length) failures.push(result);
+      if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
+          || layout.workspace !== shell || layout.frame !== shell || unnamedButtons.length
+          || layout.clipped.length) failures.push(result);
       const close = phone ? page.locator(".mab-close") : frame.locator(".win-close");
       await close.first().evaluate((button) => button.click());
       await frame.waitFor({ state: "detached" });
@@ -75,10 +77,47 @@ try {
     await page.close();
     console.log(shell, DOCK_APPS.length, "apps captured");
   }
+  for (let i = 0; i < profiles.length; i += 3) {
+    await Promise.all(profiles.slice(i, i + 3).map(review));
+  }
   await writeFile(join(dir, "review.json"), JSON.stringify(results, null, 2));
   assert.equal(results.length, profiles.length * DOCK_APPS.length);
   assert.deepEqual(failures, []);
 } finally {
   await browser?.close();
   await server.close();
+}
+
+// Measure the rendered profile on every navigation. Opening a preferences panel
+// used to silently change it halfway through a successful capture run.
+function inspectWindow(el) {
+  const clipped = [];
+  const compactTargets = [];
+  for (const control of el.querySelectorAll('button, select, input, [role="button"]')) {
+    const bounds = control.getBoundingClientRect();
+    if (bounds.width <= 1 || bounds.height <= 1 || !control.checkVisibility({ visibilityProperty: true })) continue;
+    const label = control.getAttribute("aria-label") || control.title || control.innerText || control.tagName;
+    const style = getComputedStyle(control);
+    // Intentionally ellipsized names are checked by visual review.
+    if (control.tagName === "BUTTON" && style.textOverflow !== "ellipsis" &&
+        (control.scrollHeight > control.clientHeight + 2 || control.scrollWidth > control.clientWidth + 2)) {
+      clipped.push(label.slice(0, 70));
+    }
+    const target = el.closest(".win-frame").dataset.chrome === "android" ? 48 : 44;
+    const labelHit = Array.from(control.labels ?? []).some((label) => {
+      const hit = label.getBoundingClientRect();
+      return Math.min(hit.width, hit.height) >= target - 0.5;
+    });
+    if (navigator.maxTouchPoints && !labelHit && Math.min(bounds.width, bounds.height) < target - 0.5) {
+      compactTargets.push([label.slice(0, 45), Math.round(bounds.width), Math.round(bounds.height)]);
+    }
+  }
+  return {
+    workspace: el.closest(".workspace")?.dataset.chrome,
+    frame: el.closest(".win-frame")?.dataset.chrome,
+    bodyOverflow: el.scrollWidth - el.clientWidth,
+    pageOverflow: document.documentElement.scrollWidth - innerWidth,
+    visible: el.clientWidth > 0 && el.clientHeight > 0 && Boolean(el.innerText.trim()),
+    clipped, compactTargets,
+  };
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./MemoryGraphApp.css";
+  import NoMatches from "../shell/NoMatches.svelte";
   import {
     createMemoryGraphController,
     type MemoryGraphEdge,
@@ -85,7 +86,7 @@
   let selectedNode = $derived.by<MemoryGraphNode | null>(() => {
     if (view.kind !== "ready") return null;
     if (selectedId) {
-      const exact = nodesById.get(selectedId);
+      const exact = renderNodes.find(node => node.id === selectedId);
       if (exact) return exact;
     }
     return renderNodes[0] ?? null;
@@ -179,7 +180,6 @@
   {:else if view.kind === "error"}
     <p class="feedback error" role="alert">{view.message}</p>
   {:else}
-    <MemoryGraphSummary graph={view.graph} />
 
     <MemoryGraphFilters
       query={filterQuery}
@@ -205,10 +205,11 @@
       onreset={resetFilters}
     />
 
+    <MemoryGraphSummary graph={view.graph} />
     {#if view.graph.nodes.length === 0}
       <p>No memory graph nodes were found for this workspace.</p>
     {:else if renderNodes.length === 0}
-      <p>No memory nodes match the current filters.</p>
+      <NoMatches message="No nodes match these filters." reset={resetFilters} />
     {:else}
       <div class="mg-workspace">
         <div class="mg-canvas-slot">
@@ -224,13 +225,13 @@
           />
           <p class="mg-meta">
             Showing {renderNodes.length} of {view.graph.nodes.length} {view.graph.nodes.length === 1 ? "node" : "nodes"}.
-            Drag nodes, scroll to zoom, arrow keys pan the canvas when it has focus.
+            Drag to move. Pinch or Ctrl+scroll to zoom. Press F to fit.
           </p>
         </div>
         <MemoryGraphInspector
           node={selectedNode}
           {neighbors}
-          onselect={(id) => { selectedId = id; }}
+          onselect={(id) => { if (!renderNodes.some(node => node.id === id)) resetFilters(); selectedId = id; }}
           onopen={onOpenFile}
         />
       </div>

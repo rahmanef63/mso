@@ -108,6 +108,8 @@ export type KeyHandlerCtx = {
 };
 
 export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): void {
+  if (event.defaultPrevented) return;
+  if (event.target instanceof Element && event.target.closest("button, a") && (event.key === "Enter" || event.key === " ")) return;
   const action = matchFilesShortcut({
     key: event.key,
     ctrlKey: event.ctrlKey,

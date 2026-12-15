@@ -123,7 +123,7 @@ export function computeBounds(points: Map<string, Point>): Bounds {
   if (values.length === 0) return { x: -100, y: -100, w: 200, h: 200 };
   const xs = values.map((point) => point.x), ys = values.map((point) => point.y);
   const minX = Math.min(...xs) - 90, minY = Math.min(...ys) - 70;
-  return { x: minX, y: minY, w: Math.max(...xs) - minX + 180, h: Math.max(...ys) - minY + 160 };
+  return { x: minX, y: minY, w: Math.max(...xs) - minX + 90, h: Math.max(...ys) - minY + 70 };
 }
 
 /** Group tint stays inside the shipped palette: accent mixed toward the border color. */

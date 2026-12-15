@@ -98,15 +98,15 @@
 
   {#if view.kind === "ready" && view.processes.length > 0}
     <dl class="process-kpis">
-      <div><dt>Total processes</dt><dd>{summary.total}</dd></div>
+      <div><dt>Processes</dt><dd>{summary.total}</dd></div>
       <div><dt>Top CPU</dt><dd>{summary.topCpu ? `${summary.topCpu.name} ${summary.topCpu.cpu.toFixed(1)}%` : "n/a"}</dd></div>
       <div><dt>Total RSS</dt><dd>{(summary.totalRssMiB / 1024).toFixed(2)} GiB</dd></div>
     </dl>
   {/if}
 
-  <div role="status" aria-live="polite">
+  <div>
     {#if view.kind === "loading"}
-      <p>Loading host processes...</p>
+      <p role="status">Loading host processes...</p>
     {:else if view.kind === "error"}
       <p class="feedback error" role="alert">{view.message}</p>
     {:else if view.processes.length === 0}
@@ -114,6 +114,15 @@
     {:else if visibleProcesses.length === 0}
       <NoMatches message={`No processes match "${filterQuery.trim()}".`} reset={() => { filterQuery = ""; }} />
     {:else}
+      <div class="sort-options">
+        <label>Sort by
+          <select value={sortBy} onchange={(event) => applySort(event.currentTarget.value as ProcessSortKey)}>
+            <option value="name">Name</option><option value="cpu">CPU</option>
+            <option value="mem">Memory</option><option value="pid">PID</option>
+          </select>
+        </label>
+        <button type="button" onclick={() => applySort(sortBy)}>{direction === "asc" ? "Ascending" : "Descending"}</button>
+      </div>
       <div class="process-scroll" role="region" aria-label="Process inventory" tabindex="-1">
         <table class="process-table">
           <thead>
@@ -138,9 +147,9 @@
             {#each visibleProcesses as proc (proc.pid)}
               <tr data-selected={selectedPid === proc.pid}>
                 <td class="proc-name" title={proc.name}>{proc.name}</td>
-                <td class="num usage" class:cpu-hot={proc.cpu > 50}
+                <td class="num usage cpu" class:cpu-hot={proc.cpu > 50}
                   style:--usage={Math.min(100, Math.max(0, proc.cpu)) + "%"}>{proc.cpu.toFixed(1)}%</td>
-                <td class="num usage" style:--usage={100 * proc.mem / (summary.totalRssMiB || 1) + "%"}
+                <td class="num usage mem" style:--usage={100 * proc.mem / (summary.totalRssMiB || 1) + "%"}
                   title="Share of total process RSS">{proc.mem.toFixed(0)} MiB</td>
                 <td class="num pid"><code>{proc.pid}</code></td>
                 <td class="state"><span class="status-pill">{proc.status || "-"}</span></td>
@@ -151,7 +160,7 @@
                     aria-label="Process detail for {proc.name}"
                     aria-expanded={selectedPid === proc.pid}
                     onclick={() => { selectedPid = selectedPid === proc.pid ? null : proc.pid; }}
-                  >{selectedPid === proc.pid ? "Hide" : "Show"}</button>
+                  >{selectedPid === proc.pid ? "Hide" : "Details"}</button>
                 </td>
               </tr>
               {#if selectedPid === proc.pid}
@@ -160,7 +169,7 @@
                     <div class="drawer" role="region" aria-label="Process detail">
                       <p><strong>{proc.name}</strong> · PID {proc.pid}</p>
                       <p>Status {proc.status || "unknown"} · CPU {proc.cpu.toFixed(2)}% · RSS {proc.mem.toFixed(0)} MiB</p>
-                      <p class="drawer-note">Host inventory exposes the executable name, not full argv. Inspect the process in Terminal for its command line.</p>
+                      <p class="drawer-note">Use Terminal to inspect the full command line.</p>
                     </div>
                   </td>
                 </tr>

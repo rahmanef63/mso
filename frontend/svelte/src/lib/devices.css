@@ -1,0 +1,31 @@
+.devices .access-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--feature-gap);
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  padding: 0.625rem var(--feature-gap);
+  background: transparent;
+  color: var(--muted);
+}
+.devices .access-row:hover { background: var(--fill); }
+.access-name { display: grid; gap: 0.175rem; }
+.access-name strong { color: var(--text); font-weight: 550; }
+.access-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.access-symbol { display: inline-flex; color: var(--feature-action); }
+.access-meta, .access-level { font-size: var(--feature-command-type); }
+.access-id { font-variant-numeric: tabular-nums; }
+.access-level { text-transform: capitalize; }
+.access-dialog { width: 25rem; overflow-wrap: anywhere; }
+.access-dialog[open] { display: grid; gap: var(--feature-gap); }
+.access-dialog h2 { flex: 1; min-width: 0; }
+.access-dialog p { margin: 0; }
+.access-dialog footer { display: flex; flex-wrap: wrap; gap: var(--feature-gap); justify-content: end; }
+@container feature (max-width: 28rem) {
+  .devices .access-row { gap: 0.5rem; }
+  .access-meta { font-size: 0.8125rem; }
+  .access-level { font-size: 0.875rem; }
+  .access-id { display: none; }
+  .access-name strong, .access-name .access-meta { white-space: normal; overflow-wrap: anywhere; }
+}

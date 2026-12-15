@@ -188,7 +188,13 @@ test("registry controller keeps the snapshot and reports a conflict without clai
   assert.equal(loaded.kind, "ready");
   assert.equal(loaded.registry?.apps.length, 0);
 
-  await controller.connect(draft);
+  assert.equal(await controller.connect(draft), true);
+  revision = "rev-3";
+  assert.equal(await controller.connect(draft), false, "a conflict must not open domain setup");
+  assert.equal(states.at(-1)?.notice, null);
+  assert.ok(states.at(-1)?.error);
+  assert.equal(controller.registry?.revision, revision);
+  assert.equal(await controller.connect(draft), true);
   const afterConnect = states.at(-1) as { kind: string; registry?: { apps: Array<{ id: string }> }; notice?: string | null };
   assert.equal(afterConnect.registry?.apps[0]?.id, "grafana");
   assert.match(afterConnect.notice ?? "", /Connected grafana/);

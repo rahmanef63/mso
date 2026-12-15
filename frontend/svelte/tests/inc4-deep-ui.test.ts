@@ -57,7 +57,9 @@ test("WorkflowsApp wires WorkflowGraphCanvas with accessible SVG preview and sta
   for (const token of [
     "export function layoutWorkflowPreview",
     "<svg",
-    'role="img"',
+    'role="group"',
+    'role="button"',
+    'tabindex="0"',
     "aria-label=",
     "Workflow topology preview for ",
     "var(--ok)",

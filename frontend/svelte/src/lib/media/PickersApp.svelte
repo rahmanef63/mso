@@ -1,12 +1,14 @@
 <script lang="ts">
   import IconPickerPanel from "./IconPickerPanel.svelte";
   import ImagePickerPanel from "./ImagePickerPanel.svelte";
+  import { onDestroy } from "svelte";
 
   type PickerTab = "icons" | "images";
 
   let activeTab = $state<PickerTab>("icons");
   let statusNotice = $state<string | null>(null);
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(noticeTimer));
 
   function announce(message: string) {
     statusNotice = message;
@@ -15,39 +17,35 @@
   }
 </script>
 
-<section aria-labelledby="pickers-title" data-picker-tab={activeTab}>
-  <header class="feature-header">
-    <h2 id="pickers-title">Pickers</h2>
-    <div class="picker-tabs" role="tablist" aria-label="Picker categories">
-      <button type="button" role="tab" aria-selected={activeTab === "icons"} aria-controls="panel-icons"
-        class:primary={activeTab === "icons"} onclick={() => { activeTab = "icons"; }}>
-        Icon Picker
+<section aria-label="Pickers" data-picker-tab={activeTab}>
+    <div class="tabs" role="group" aria-label="Picker categories">
+      <button type="button" aria-pressed={activeTab === "icons"} onclick={() => { activeTab = "icons"; statusNotice = null; }}>
+        Icons
       </button>
-      <button type="button" role="tab" aria-selected={activeTab === "images"} aria-controls="panel-images"
-        class:primary={activeTab === "images"} onclick={() => { activeTab = "images"; }}>
-        Image Picker
+      <button type="button" aria-pressed={activeTab === "images"} onclick={() => { activeTab = "images"; statusNotice = null; }}>
+        Images
       </button>
     </div>
-  </header>
 
   <div class="notice-slot" role="status" aria-live="polite">
     {#if statusNotice}<p class="feedback ok">{statusNotice}</p>{/if}
   </div>
 
   {#if activeTab === "icons"}
-    <div id="panel-icons" role="tabpanel" aria-labelledby="pickers-title">
+    <div class="panel">
       <IconPickerPanel onNotice={announce} />
     </div>
   {:else}
-    <div id="panel-images" role="tabpanel" aria-labelledby="pickers-title">
+    <div class="panel">
       <ImagePickerPanel onNotice={announce} />
     </div>
   {/if}
 </section>
 
 <style>
-  [role="tabpanel"] { margin-top: var(--feature-gap, 0.75rem); }
-  .picker-tabs { display: inline-flex; gap: 0.375rem; flex-wrap: wrap; }
+  .panel { margin-top: var(--feature-gap); }
+  .tabs { display: inline-flex; gap: 0.375rem; flex-wrap: wrap; }
+  .tabs button[aria-pressed=true] { background: var(--feature-action); color: var(--accent-text); }
   .notice-slot { min-height: 0; }
   .notice-slot p { margin: 0.75rem 0 0; }
 </style>

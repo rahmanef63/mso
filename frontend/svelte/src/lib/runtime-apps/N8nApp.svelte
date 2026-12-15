@@ -60,7 +60,7 @@
 </script>
 
 <section class="n8n" aria-labelledby="n8n-title" aria-busy={view.kind === "loading"} data-n8n-state={view.kind}>
-  <header class="n8n-bar">
+  <header class="feature-header n8n-bar">
     <div class="n8n-id">
       <span class="n8n-mark" aria-hidden="true">n8n</span>
       <h2 id="n8n-title" class="app-title">Workflow Automation</h2>
@@ -76,9 +76,6 @@
       <button type="button" class="n8n-small" disabled={view.kind === "loading"} onclick={refresh}>
         {view.kind === "loading" ? "Checking..." : "Refresh status"}
       </button>
-      {#if onOpenManagedApps && view.kind === "ready" && (!live || !dashboardHref)}
-        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
-      {/if}
       {#if live && dashboardHref}
         <button type="button" class="n8n-small" onclick={reloadFrame}>Reload editor</button>
         <a class="n8n-link" href={dashboardHref} target="_blank" rel="noopener noreferrer">Open externally</a>
@@ -98,12 +95,18 @@
         <li>Confirm it appears as installed in Managed Apps and reports a dashboard URL.</li>
         <li>Refresh status above, then the editor will open in this window.</li>
       </ol>
+      {#if onOpenManagedApps}
+        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
+      {/if}
       {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
     </div>
   {:else if !app?.dashboardAvailable || !dashboardHref}
     <div class="n8n-fallback">
       <strong>n8n is installed but has no reachable dashboard address.</strong>
-      <p>Start n8n, or configure its public dashboard URL on the host, then refresh status.</p>
+      <p>{live ? "Set the public dashboard URL on the host, then refresh status." : "Start n8n and check its public dashboard URL, then refresh status."}</p>
+      {#if onOpenManagedApps}
+        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
+      {/if}
       {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
       {#if app?.domainDiagnostic}<p class="n8n-diag">{app.domainDiagnostic}</p>{/if}
     </div>
@@ -111,6 +114,9 @@
     <div class="n8n-fallback">
       <strong>n8n is {app?.state || "not running"}.</strong>
       <p>Start it from Managed Apps. Return here and refresh status when it is healthy.</p>
+      {#if onOpenManagedApps}
+        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
+      {/if}
       {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
     </div>
   {:else}
@@ -145,13 +151,7 @@
     background: var(--accent); color: var(--accent-text); font-size: 0.6875rem; font-weight: 700;
   }
   .n8n-bar h2 { margin: 0; font-size: 0.9375rem; }
-  /* Phones already show the app name in the shell bar, so keep this heading for assistive
-     tech instead of printing it twice. */
-  :global(.workspace:is([data-chrome="ios"], [data-chrome="android"])) .n8n-bar h2.app-title {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  .n8n-small { font-size: 0.75rem; padding: 0.1875rem 0.5rem; }
+  .n8n-small { min-height: var(--ui-control-height); }
   .n8n-link {
     display: inline-flex; align-items: center; min-height: var(--ui-control-height, 2rem); padding: 0.1875rem 0.625rem;
     border: 1px solid var(--accent); border-radius: 0.375rem; background: var(--accent);
@@ -160,7 +160,7 @@
   .n8n-frame { border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--surface); }
   .n8n-frame iframe { display: block; width: 100%; height: clamp(20rem, 62dvh, 48rem); border: 0; }
   .n8n-fallback {
-    display: grid; gap: 0.5rem; padding: 1rem; border: 1px solid var(--border);
+    display: grid; justify-items: start; gap: var(--feature-gap); padding: var(--feature-padding); border: 1px solid var(--border);
     border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface));
   }
   .n8n-fallback > * { max-width: 65ch; overflow-wrap: anywhere; }
@@ -172,7 +172,7 @@
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   @container feature (max-width: 400px) {
-    .n8n-actions { width: 100%; }
-    .n8n-actions button, .n8n-actions a { flex: 1 1 calc(50% - 0.25rem); justify-content: center; }
+    .n8n-fallback button { width: 100%; }
+    .n8n-actions button, .n8n-actions a { flex: 1 1 auto; justify-content: center; }
   }
 </style>

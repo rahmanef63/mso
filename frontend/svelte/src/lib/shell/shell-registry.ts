@@ -30,6 +30,11 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; description: string }> = [
   { keys: "Escape", description: "Close open dialog" },
 ];
 
+export const PINNED_DOCK_APPS: ReadonlySet<string> = new Set([
+  "assistant", "files", "editor", "terminal", "processes", "camoufox", "workflows", "t3",
+  "agent-group", "apps", "integrations", "settings", "devices", "inspector",
+]);
+
 export const DOCK_APPS: readonly DockAppDef[] = [
   { app: "assistant", label: "Open Alfa", title: "Alfa Assistant" },
   { app: "files", label: "Open Files", title: "Files", payload: "~", multi: true },

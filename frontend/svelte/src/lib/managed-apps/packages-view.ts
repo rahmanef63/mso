@@ -10,8 +10,8 @@ export type SortDirection = "asc" | "desc";
 export const STATUS_FILTERS: readonly { id: PackageStatusFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "upgradable", label: "Upgradable" },
-  { id: "installed", label: "Installed" },
-  { id: "unknown", label: "Version unknown" },
+  { id: "installed", label: "Current" },
+  { id: "unknown", label: "Unknown" },
 ];
 
 export function packageStatus(pkg: Pick<PackageUpdate, "current" | "candidate">): "upgradable" | "installed" | "unknown" {

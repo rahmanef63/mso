@@ -94,7 +94,7 @@
     const availableCols = Math.max(1, Math.floor(gridWidth / ICON_CELL_W));
     const rows = Math.max(ICON_ROWS, Math.ceil(icons.length / availableCols));
     const base = gridPoint(index, ICON_CELL_W, ICON_CELL_H, rows);
-    const originX = Math.max(0, gridWidth - Math.ceil(icons.length / rows) * ICON_CELL_W);
+    const originX = chrome === "windows" ? 0 : Math.max(0, gridWidth - Math.ceil(icons.length / rows) * ICON_CELL_W);
     return { x: originX + base.x, y: base.y + 8 };
   }
 
@@ -331,6 +331,7 @@
           data-app={icon.app}
           data-dragging={draggingApp === icon.app ? "true" : undefined}
           aria-pressed={selected.includes(icon.app)}
+          title={icon.title}
           aria-label={`Open ${icon.title}`}
           onpointerdown={(event) => startPlace(event, icon, index)}
           oncontextmenu={(event) => openIconMenu(event, icon)}
@@ -387,12 +388,12 @@
   .desktop-icon-tile {
     width: 100%;
     min-height: min(5.25rem, 84px);
-    padding: 0.4rem 0.25rem;
+    padding: 4px 2px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    gap: 0.35rem;
+    gap: 4px;
     text-align: center;
     background: transparent;
     color: #ffffff;
@@ -462,29 +463,21 @@
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
   }
 
+  /* Wallpaper contrast is independent of the window theme. Reserve two
+     lines within the 96px grid cell and expose the full label on hover. */
   .desktop-icon-label {
-    display: block;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
     width: 100%;
-    max-width: 100%;
-    font-size: 0.72rem;
-    font-weight: 600;
-    line-height: 1.25;
-    color: var(--label, #1c1c1e);
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+    font-size: min(0.8125rem, 13px);
+    font-weight: 550;
+    line-height: 1.2;
+    color: inherit;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 67%);
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .desktop-icon-label {
-      color: #ffffff;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55);
-    }
-  }
-
-  :global(:root[data-theme="dark"]) .desktop-icon-label {
-    color: #ffffff;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 8px rgba(0, 0, 0, 0.55);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
   }
 </style>

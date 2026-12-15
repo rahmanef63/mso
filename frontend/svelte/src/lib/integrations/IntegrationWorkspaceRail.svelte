@@ -15,14 +15,12 @@
     facets,
     activeOwner,
     loading = false,
-    createRequestSeq = 0,
     onSelectOwner,
     onUserCreated,
   }: {
     facets: IntegrationUserFacet[];
     activeOwner: string | null;
     loading?: boolean;
-    createRequestSeq?: number;
     onSelectOwner: (userId: string) => void;
     onUserCreated: (userId: string, label: string) => void;
   } = $props();
@@ -35,15 +33,7 @@
   let addButton = $state<HTMLButtonElement | null>(null);
   let idInput = $state<HTMLInputElement | null>(null);
   let activeController: AbortController | undefined;
-  let lastCreateSeq = 0;
-
-  $effect(() => {
-    if (createRequestSeq > lastCreateSeq) {
-      lastCreateSeq = createRequestSeq;
-      showCreate = true;
-      error = "";
-    }
-  });
+  let dialog = $state<HTMLDialogElement>();
 
   $effect(() => () => {
     activeController?.abort();
@@ -51,7 +41,10 @@
   });
 
   $effect(() => {
-    if (showCreate) idInput?.focus();
+    if (showCreate && dialog) {
+      dialog.showModal();
+      idInput?.focus();
+    }
   });
 
   function toggleCreate() {
@@ -64,6 +57,7 @@
   }
 
   function closeCreate(restoreFocus = true) {
+    dialog?.close();
     activeController?.abort();
     activeController = undefined;
     showCreate = false;
@@ -72,12 +66,6 @@
     error = "";
     busy = false;
     if (restoreFocus) addButton?.focus();
-  }
-
-  function onPopoverKeydown(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    closeCreate(true);
   }
 
   async function submitCreate(event: SubmitEvent) {
@@ -152,12 +140,11 @@
   </div>
 
   {#if showCreate}
-    <div
-      class="int-rail-popover"
-      role="dialog"
+    <dialog
+      bind:this={dialog}
+      class="feature-dialog"
       aria-label="Create user workspace"
-      tabindex="-1"
-      onkeydown={onPopoverKeydown}
+      oncancel={() => closeCreate()}
     >
       <p class="int-rail-popover-title">New user workspace</p>
       {#if error}
@@ -194,6 +181,12 @@
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   {/if}
 </aside>
+
+<style>
+  dialog { width: 24rem; overflow-wrap: anywhere; }
+  .int-rail-form { margin-top: var(--feature-gap); }
+  .int-rail-field { min-width: 0; }
+</style>

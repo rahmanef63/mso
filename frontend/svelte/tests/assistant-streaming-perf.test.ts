@@ -167,6 +167,25 @@ test("assistant-controller preserves buffered partial tokens on stopStreaming an
   ctrl.dispose();
 });
 
+test("an unavailable chat releases the composer when switching mid-stream", async () => {
+  const fetcher: typeof fetch = async (url, init) => {
+    if (!String(url).endsWith("/api/assistant")) return new Response("", { status: 404 });
+    return new Response(new ReadableStream({
+      start(controller) { init?.signal?.addEventListener("abort", () => controller.close()); },
+    }), { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const ctrl = createAssistantController(() => {}, { fetcher });
+  const turn = ctrl.sendMessage("Current conversation");
+  assert.equal(ctrl.getState().streaming, true);
+  await ctrl.selectThread("missing");
+  await turn;
+  assert.equal(ctrl.getState().streaming, false);
+  assert.equal(ctrl.getState().messages.length, 1);
+  assert.equal(ctrl.getState().messages[0].text, "Current conversation");
+  assert.match(ctrl.getState().threadsNote ?? "", /retry/);
+  ctrl.dispose();
+});
+
 test("AssistantApp uses $state.raw for heavy AssistantState snapshots", () => {
   const app = readFileSync(new URL("../src/lib/assistant/AssistantApp.svelte", import.meta.url), "utf8");
   assert.match(app, /\$state\.raw<AssistantState>/, "AssistantApp must use $state.raw for view snapshots");
