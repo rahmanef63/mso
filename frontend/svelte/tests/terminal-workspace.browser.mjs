@@ -37,7 +37,7 @@ async function review(browser, shell, viewport) {
   const tabs = workspace.getByRole("tab");
   const current = workspace.getByRole("tab", { selected: true });
   const add = workspace.getByRole("button", { name: "New terminal window" });
-  const close = workspace.locator(".selected .tab-x");
+  const close = workspace.locator(".tabstrip .tab-x");
   const panel = workspace.getByRole("tabpanel");
   const checkTab = async (label, focus = false) => {
     await current.filter({ hasText: label }).waitFor();
@@ -45,7 +45,9 @@ async function review(browser, shell, viewport) {
     assert.equal(await current.getAttribute("aria-controls"), await panel.getAttribute("id"));
     assert.equal((await current.innerText()).trim(), label);
     if (focus) assert.equal(await current.evaluate(el => document.activeElement === el), true, shell + " keyboard focus");
+    const active = await current.boundingBox();
     const selected = await close.boundingBox();
+    assert.ok(active.x >= 0 && active.x + active.width <= selected.x + 1, shell + " active tab is covered");
     const plus = await add.boundingBox();
     assert.ok(selected.x + selected.width <= plus.x + 1, shell + " active close action is covered");
     assert.ok(plus.x + plus.width <= viewport.width + 1, shell + " new tab is offscreen");

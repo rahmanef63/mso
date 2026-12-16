@@ -96,7 +96,7 @@
 <div class="mg-canvas" data-graph-layout={layout}>
   <div class="mg-zoom" role="group" aria-label="Graph zoom controls">
     <button type="button" onclick={() => zoom(0.8)} aria-label="Zoom out">−</button>
-    <button type="button" onclick={() => zoom(1 / current.zoom)} aria-label="Zoom to actual size">{Math.round(current.zoom * 100)}%</button>
+    <button type="button" onclick={() => zoom(1 / current.zoom)} aria-label={`${Math.round(current.zoom * 100)}%, reset zoom to actual size`}>{Math.round(current.zoom * 100)}%</button>
     <button type="button" onclick={() => zoom(1.25)} aria-label="Zoom in">+</button>
     <button type="button" onclick={fit}>Fit</button>
   </div>

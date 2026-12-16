@@ -5,7 +5,7 @@ vi.hoisted(() => {
   process.env.OS_PUBLIC_ORIGIN = "https://mso.example.com";
 });
 
-import { chmod, copyFile, link, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, constants, copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer as createNetServer, type Server as NetServer } from "node:net";
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
@@ -66,7 +66,9 @@ describe("getOrcaReadiness binds the verified runtime to its LISTEN socket", () 
     await mkdir(nodeBin, { recursive: true, mode: 0o700 });
     await mkdir(userData, { recursive: true, mode: 0o700 });
     const nodePath = path.join(nodeBin, "node");
-    try { await link(process.execPath, nodePath); } catch { await copyFile(process.execPath, nodePath); }
+    // chmod on a hard link changes the host runtime and fails for a root-owned Node.
+    // Clone on write where available, otherwise copy into a separate inode.
+    await copyFile(process.execPath, nodePath, constants.COPYFILE_FICLONE);
     await chmod(nodePath, 0o755);
     const nodeBinary = await realpath(nodePath);
     const serverEntry = path.join(release, "orcad-server.js");

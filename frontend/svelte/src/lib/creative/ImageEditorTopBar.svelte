@@ -87,7 +87,7 @@
       />
       <button type="submit" class="compact-btn" disabled={!pathInput.trim()}>Open</button>
       <button type="button" class="compact-btn" aria-label="New canvas" title="New canvas" aria-expanded={blankMenuOpen} onclick={() => { blankMenuOpen = !blankMenuOpen; }}>
-        New<span> canvas</span>
+        New <span>canvas</span>
       </button>
     </form>
 

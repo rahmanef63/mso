@@ -29,7 +29,7 @@
 .studio-root .browser-list .dir-row:hover { background: var(--fill); }
 .studio-root .vps-browser { background: var(--feature-panel); border: none; }
 .studio-root .studio-form .field input { background: var(--panel-solid); }
-.studio-root .roots-row .root-chip[aria-pressed="true"] { color: var(--feature-action); background: var(--fill2); }
+.studio-root .roots-row .root-chip[aria-pressed="true"] { color: var(--text); background: var(--fill2); }
 .studio-root .browser-top .path-crumb { padding: 0; background: none; border: none; }
 .studio-root :is(.title-wrap, .summary-badges, .kind-tabs, .view-toggle) {
   display: flex;

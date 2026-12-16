@@ -88,7 +88,7 @@
 
 <style>
   .trim-handle {
-    flex: 0 0 0.55rem; align-self: stretch; min-height: 2.75rem; padding: 0; border: 0;
+    flex: 0 0 24px; align-self: stretch; min-height: 2.75rem; padding: 0; border: 0;
     background: transparent; cursor: ew-resize; touch-action: none; position: relative;
   }
   .trim-handle::after {

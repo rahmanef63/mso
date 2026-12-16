@@ -60,7 +60,7 @@ export async function storeExtensionsJourney(page, fixture) {
     for (const name of ["Discover", /^Installed/, /^Updates/]) await expect(tabs.getByRole("tab", { name })).toBeVisible();
     const search = store.getByRole("searchbox", { name: "Search apps" });
     await search.fill("T3 Code");
-    const details = store.getByRole("button", { name: "T3 Code details", exact: true });
+    const details = store.getByRole("button", { name: /^T3 Code .+, details$/ });
     await expect(details).toBeVisible();
     await details.click();
     await expect(page.getByRole("dialog", { name: "T3 Code" })).toBeVisible();

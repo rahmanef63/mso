@@ -73,7 +73,7 @@
 <div class="org-canvas" data-org-canvas={unitId || "units"}>
   <div class="org-zoom" role="group" aria-label="Chart zoom controls">
     <button type="button" aria-label="Zoom out" onclick={() => zoom(0.8)}>−</button>
-    <button type="button" aria-label="Zoom to actual size" onclick={() => zoom(1 / current.zoom)}>{Math.round(current.zoom * 100)}%</button>
+    <button type="button" aria-label={`${Math.round(current.zoom * 100)}%, reset zoom to actual size`} onclick={() => zoom(1 / current.zoom)}>{Math.round(current.zoom * 100)}%</button>
     <button type="button" aria-label="Zoom in" onclick={() => zoom(1.25)}>+</button>
     <button type="button" onclick={fit}>Fit</button>
   </div>
@@ -120,13 +120,13 @@
           class:selected={selectedSeatId === node.item.id}
           role="button" tabindex="0"
           aria-pressed={selectedSeatId === node.item.id}
-          aria-label={`${node.item.name}, ${node.item.title}, status ${rt?.status ?? node.item.state}`}
           onclick={() => onselectseat(node.item)}
           ondblclick={() => onopenseat(node.item)}
           onkeydown={(event) => {
             if (event.key === " " || event.key === "Enter") { event.preventDefault(); onselectseat(node.item); }
           }}
         >
+          <title>{`${node.item.title} ${node.item.name} ${node.item.role}${node.external ? " · parent unit" : ""}, status ${rt?.status ?? node.item.state}`}</title>
           <rect width={SEAT_W} height={SEAT_H} rx="10" fill="var(--panel-solid)" stroke={selectedSeatId === node.item.id ? "var(--accent)" : "var(--border)"} stroke-width={selectedSeatId === node.item.id ? 2 : 1} />
           <circle cx="14" cy="18" r="4.5" fill={`var(--${tone === "ok" ? "ok" : tone === "warn" ? "warn" : tone === "danger" ? "danger" : "muted"})`} />
           <text x="26" y="22" font-size="14" font-weight="600" fill="var(--text)">{node.item.title.slice(0, 20)}</text>
@@ -143,12 +143,12 @@
           transform={`translate(${node.x} ${node.y})`}
           class="org-card"
           role="button" tabindex="0"
-          aria-label={`${node.item.name}, ${node.item.kind}, ${seatCount(node.item)} seats`}
           onclick={() => onselectunit(node.item.id)}
           onkeydown={(event) => {
             if (event.key === " " || event.key === "Enter") { event.preventDefault(); onselectunit(node.item.id); }
           }}
         >
+          <title>{`${node.item.name} ${node.item.kind} · ${node.item.status} ${seatCount(node.item)} ${seatCount(node.item) === 1 ? "seat" : "seats"} · ${node.item.key}`}</title>
           <rect width={UNIT_W} height={UNIT_H} rx="10" fill="var(--panel-solid)" stroke="var(--border)" />
           <text x="12" y="22" font-size="14" font-weight="600" fill="var(--text)">{node.item.name.slice(0, 24)}</text>
           <text x="12" y="42" font-size="12" fill="var(--muted)">{node.item.kind} · {node.item.status}</text>

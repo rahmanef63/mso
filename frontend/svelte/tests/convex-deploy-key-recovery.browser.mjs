@@ -37,7 +37,7 @@ const frontendDir = fileURLToPath(new URL("../", import.meta.url));
 
 let output = "";
 const preview = spawn(process.execPath,
-  [frontendDir + "node_modules/vite/bin/vite.js", process.env.MSO_SETUP_BROWSER_DEV === "1" ? "dev" : "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+  [frontendDir + "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
   { cwd: frontendDir, stdio: ["ignore", "pipe", "pipe"] });
 preview.stdout.on("data", (c) => { output += c; });
 preview.stderr.on("data", (c) => { output += c; });

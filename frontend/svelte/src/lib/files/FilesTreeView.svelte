@@ -164,7 +164,7 @@
                 <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
               {:else}
                 <span class="doc-card" aria-hidden="true">
-                  <span class="doc-card-ext" style:background={visual.color}>{visual.badge || entryBadgeText(row.entry)}</span>
+                  <span class="doc-card-ext" style:--badge-color={visual.color}>{visual.badge || entryBadgeText(row.entry)}</span>
                 </span>
               {/if}
               <span class="entry-label">{row.entry.name}</span>

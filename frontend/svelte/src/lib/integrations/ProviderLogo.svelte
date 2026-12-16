@@ -50,8 +50,7 @@
     font-size: 0.5rem;
     font-weight: 600;
     letter-spacing: 0.02em;
-    color: color-mix(in srgb, var(--brand) 70%, var(--muted));
-    opacity: 0.9;
+    color: var(--text);
   }
   .int-logo[data-size="sm"] .int-logo-mono { display: none; }
 </style>

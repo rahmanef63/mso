@@ -41,6 +41,15 @@ try {
   await checkPreviewBounds();
   assert.match(await timecode.innerText(), /00:00\.0 \/ 00:12\.0/);
 
+  const ruler = root.locator(".ruler-body");
+  await ruler.scrollIntoViewIfNeeded();
+  const scale = await ruler.boundingBox();
+  assert.ok(scale);
+  await ruler.click({ position: { x: scale.width / 2, y: 6 } });
+  assert.match(await timecode.innerText(), /00:06\.0 \/ 00:12\.0/, "midpoint uses the timeline, excluding the lane label");
+  await ruler.click({ position: { x: 1, y: 6 } });
+  assert.match(await timecode.innerText(), /00:00\.0 \/ 00:12\.0/);
+
   const firstClip = page.locator(".clip-block").first();
   const clipDurationBefore = await firstClip.locator(".clip-dur").innerText();
   assert.equal(clipDurationBefore, "4s");

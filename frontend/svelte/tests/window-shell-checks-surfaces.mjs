@@ -53,7 +53,7 @@ export async function runSurfaceChecks({ check, browser, base }) {
         if (mobile) {
           await frame.getByRole("checkbox", { name: "Auto refresh" }).uncheck();
           await frame.getByRole("combobox", { name: "Sort by" }).selectOption("mem");
-          await frame.getByRole("button", { name: "Process detail for fixture" }).click();
+          await frame.getByRole("button", { name: "Details for fixture" }).click();
           assert.equal(await frame.locator(".proc-name").first().innerText(), "fixture");
           await frame.getByRole("button", { name: "Descending" }).click();
           assert.equal(await frame.locator(".proc-name").first().innerText(), "worker");

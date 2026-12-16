@@ -218,9 +218,11 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--tint);
+  color: var(--feature-action);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
   font-size: 12px;
-  min-height: 0;
+  min-height: 24px;
 }
 
 .win-chips {

@@ -114,7 +114,7 @@
             class="int-rail-btn"
             aria-pressed={activeOwner === facet.id}
             aria-busy={loading && activeOwner === facet.id}
-            aria-label={`${facet.label}${facet.isDefault ? " (default)" : ""}, ${facet.connectionCount} ${facet.connectionCount === 1 ? "connection" : "connections"}`}
+            aria-label={`${userInitials(facet.id)} ${facet.label} ${facet.connectionCount} ${facet.connectionCount === 1 ? "connection" : "connections"}${facet.isDefault ? " (default)" : ""}`}
             title={`${facet.label} (${facet.id}) · ${facet.connectionCount} connected`}
             style={`--hue:${userHue(facet.id)}`}
             onclick={() => onSelectOwner(facet.id)}

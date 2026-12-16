@@ -19,7 +19,7 @@
 </script>
 
 <li data-kind={card.kind}>
-  <button type="button" class="card-hit" onclick={onDetails} aria-label={`${card.title} details`}>
+  <button type="button" class="card-hit" onclick={onDetails} aria-label={`${card.title} ${card.summary} ${card.kindLabel}${status ? " · " + status : ""}, details`}>
     <span class="icon">
       {#if card.kind === "managed" && card.id === "orca"}
         <img src="/brand/official/orca.webp" alt="" width="44" height="44" />

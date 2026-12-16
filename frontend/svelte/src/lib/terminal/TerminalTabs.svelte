@@ -24,6 +24,7 @@
     onrename: (id: number, title: string) => void;
   } = $props();
 
+  let activeTab = $derived(tabs.find(tab => tab.id === activeId));
   let editingId = $state<number | null>(null);
   let draft = $state("");
 
@@ -36,6 +37,12 @@
   }
 
   function navigate(event: KeyboardEvent, tab: Tab) {
+    if (event.key === "Delete") {
+      event.preventDefault();
+      onclose(tab.id);
+      void tick().then(() => strip?.querySelector<HTMLButtonElement>(".selected .tab-select")?.focus());
+      return;
+    }
     if (event.key === "F2") { event.preventDefault(); void startRename(tab); return; }
     const idx = tabs.indexOf(tab);
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
@@ -100,18 +107,21 @@
             tabindex={tab.id === activeId ? 0 : -1}
             onkeydown={(event) => navigate(event, tab)}
             onclick={() => onselect(tab.id)}
+            onauxclick={(event) => { if (event.button === 1) onclose(tab.id); }}
             ondblclick={() => startRename(tab)}
             title={`${tab.title}. Double click or press F2 to rename`}
           >
             <span class="dot" data-state={statuses[tab.id] ?? "disconnected"} aria-hidden="true"></span>
             <span class="label">{tab.title}</span>
           </button>
-          <button type="button" class="tab-x" aria-label={`Close ${tab.title}`} title="Close window"
-            onclick={() => onclose(tab.id)}>×</button>
         {/if}
       </div>
     {/each}
   </div>
+  {#if activeTab}
+    <button type="button" class="tab-x" aria-label={`Close ${activeTab.title}`}
+      title={`Close ${activeTab.title} (Delete)`} onclick={() => onclose(activeId)}>×</button>
+  {/if}
   <button
     type="button"
     class="add"
@@ -129,7 +139,7 @@
     background: var(--panel-solid);
   }
   .terminal-tabs {
-    display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin;
+    display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin;
     overscroll-behavior-inline: contain;
   }
   .tab {

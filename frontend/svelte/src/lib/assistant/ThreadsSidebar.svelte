@@ -112,7 +112,7 @@
 
   <h3>Chats{threads.length ? ` (${threads.length})` : ""}</h3>
 
-  <div class="thread-list" role="list">
+  <div class="thread-list" role={visibleThreads.length ? "list" : undefined}>
     {#if status === "loading" && threads.length === 0}
       <p class="pane-empty" role="status">Loading threads...</p>
     {:else if visibleThreads.length === 0}

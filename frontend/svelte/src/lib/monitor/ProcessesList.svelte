@@ -167,7 +167,7 @@
                   <button
                     type="button"
                     class="detail-btn"
-                    aria-label="Process detail for {proc.name}"
+                    aria-label="Details for {proc.name}"
                     aria-expanded={selectedPid === proc.pid}
                     onclick={() => { selectedPid = selectedPid === proc.pid ? null : proc.pid; }}
                   >{selectedPid === proc.pid ? "Hide" : "Details"}</button>

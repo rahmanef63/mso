@@ -281,7 +281,7 @@
             {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
               <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
             {:else}
-              <span class="doc-card" aria-hidden="true"><span class="doc-card-ext" style:background={visual.color}>{visual.badge || entryBadgeText(entry)}</span></span>
+              <span class="doc-card" aria-hidden="true"><span class="doc-card-ext" style:--badge-color={visual.color}>{visual.badge || entryBadgeText(entry)}</span></span>
             {/if}
             <span class="split-entry-name">{entry.name}</span>
             <span class="split-entry-size">{entry.kind === "dir" ? "-" : bytes(entry.size)}</span>

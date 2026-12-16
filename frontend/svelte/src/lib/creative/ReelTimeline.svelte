@@ -105,11 +105,12 @@
 
   <div class="tracks-scroll">
     <div class="tracks-stage" style:--clip-count={clips.length}>
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="ruler-row" onclick={scrubFromClick} title="Click ruler to scrub playhead">
+      <div class="ruler-row">
         <div class="lane-label">Ruler</div>
-        <div class="lane-body ruler-body">
+        <!-- The range above is the keyboard equivalent. Only the time scale responds to clicks. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="lane-body ruler-body" onclick={scrubFromClick} title="Click ruler to scrub playhead">
           {#each ticks as sec (sec)}
             <span class="tick" style:left="{totalSec > 0 ? Math.min(100, (sec / totalSec) * 100) : 0}%">{sec}s</span>
           {/each}
@@ -124,13 +125,12 @@
           {:else}
             {#each clips as clip, index (clip.id)}
               {@const dur = effectiveClipDuration(clip)}
-              {@const pct = totalSec > 0 ? Math.max(8, (dur / totalSec) * 100) : 100}
               <!-- Drag is a pointer enhancement: the `<` / `>` buttons below stay the keyboard/AT path. -->
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <div
                 class="clip-slot"
                 class:dragging={drag.active && drag.fromIndex === index}
-                style:flex="0 0 {pct}%"
+                style:flex="{dur} 1 0px"
                 onpointerdown={(e) => drag.start(e, index)}
                 onpointermove={drag.move}
                 onpointerup={drag.end}
@@ -219,8 +219,10 @@
   .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel); overflow: hidden; }
   .ruler-body { min-height: 1.65rem; cursor: pointer; background: var(--panel-solid); }
   .tick { position: absolute; top: 0.2rem; transform: translateX(-50%); font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); pointer-events: none; }
+  .tick:first-child { transform: none; }
+  .tick:last-child { transform: translateX(-100%); }
   .video-lane { display: flex; align-items: stretch; padding: 0.25rem; gap: 0.25rem; }
-  .clip-slot { display: flex; align-items: center; gap: 0.2rem; min-width: 5.5rem; touch-action: pan-y; }
+  .clip-slot { display: flex; align-items: center; gap: 0.2rem; min-width: 16rem; touch-action: pan-y; container: reel-slot / inline-size; }
   .clip-slot.dragging { opacity: 0.5; cursor: grabbing; }
   .drop-indicator { position: absolute; top: 0.15rem; bottom: 0.15rem; width: 3px; transform: translateX(-1px); border-radius: 2px; background: var(--accent); pointer-events: none; z-index: 6; }
   .transition-pill { min-height: 1.75rem; padding: 0.1rem 0.25rem; font-size: 0.68rem; width: 3.7rem; flex-shrink: 0; }
@@ -230,7 +232,11 @@
   .clip-name { font-size: 0.78rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .clip-dur { font-size: 0.68rem; font-family: var(--font-mono); color: var(--muted); }
   .clip-mini-actions { display: flex; gap: 0.2rem; }
-  .clip-mini-actions button { min-height: 1.75rem; padding: 0.15rem 0.35rem; font-size: 0.72rem; }
+  .clip-mini-actions button { min-width: max(24px, var(--ui-control-height)); min-height: 1.75rem; padding: 0.15rem 0.35rem; font-size: 0.72rem; }
+  @container reel-slot (width < 21rem) {
+    .clip-block { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+    .clip-mini-actions { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+  }
   .caption-lane { min-height: 2.6rem; padding: 0.25rem; }
   .caption-pill { position: absolute; top: 0.25rem; bottom: 0.25rem; display: flex; align-items: center; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--panel-solid); overflow: hidden; }
   .caption-pill.selected { border-color: var(--accent); }

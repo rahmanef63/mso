@@ -1,8 +1,7 @@
 <script module lang="ts">
   import type { WorkflowGraphSummary } from "./workflows-api.ts";
-  import { computeLayoutPreview, type PreviewEdge, type PreviewNode, type WorkflowPreviewLayout } from "./workflow-canvas-math.ts";
-
-  export type { PreviewNode, PreviewEdge, WorkflowPreviewLayout };
+  import { computeLayoutPreview, type WorkflowPreviewLayout } from "./workflow-canvas-math.ts";
+  export type { PreviewNode, PreviewEdge, WorkflowPreviewLayout } from "./workflow-canvas-math.ts";
   export function layoutWorkflowPreview(graph: Pick<WorkflowGraphSummary, "name" | "status" | "nodeCount" | "edgeCount">): WorkflowPreviewLayout {
     return computeLayoutPreview(graph);
   }
@@ -33,7 +32,6 @@
   let overview = $derived(zoom < 0.9);
   let pendingFrom = $state<{ nodeId: string; handle: string } | null>(null);
   let lastViewport = $state("");
-
   let fallback = $derived(synthesizeStudioGraph(graph));
   let activeNodes = $derived(nodes ?? fallback.nodes);
   let activeEdges = $derived(edges ?? fallback.edges);
@@ -81,7 +79,7 @@
     </div>
     <div class="wf-canvas-controls">
       <button type="button" class="wf-tool-btn" aria-label="Zoom out" onclick={() => stepZoom(0.8)}>-</button>
-      <button type="button" class="wf-zoom-pct" aria-label="Zoom to actual size" onclick={() => stepZoom(1 / zoom)}>{Math.round(zoom * 100)}%</button>
+      <button type="button" class="wf-zoom-pct" aria-label={`${Math.round(zoom * 100)}%, reset zoom to actual size`} onclick={() => stepZoom(1 / zoom)}>{Math.round(zoom * 100)}%</button>
       <button type="button" class="wf-tool-btn" aria-label="Zoom in" onclick={() => stepZoom(1.25)}>+</button>
       <button type="button" class="wf-tool-btn" onclick={fitView}>Fit</button>
       {#if onTidy}<button type="button" class="wf-tool-btn" onclick={() => { onTidy?.(); fitView(); }}>Tidy</button>{/if}
@@ -129,13 +127,15 @@
             {@const badge = rState || nodeBadgeOf(node)}
             {@const name = node.name.length > available ? `${node.name.slice(0, available - 1)}…` : node.name}
             <g transform={`translate(${node.position.x} ${node.position.y})`} class="wf-node-group" data-node-id={node.id} data-drag-id={node.id}
-              opacity={node.disabled ? 0.55 : 1} role="button" tabindex="0" aria-label={`Node ${node.name} (${node.type})`}
-              aria-pressed={isSel} onclick={() => onSelectNode?.(node.id)} onkeydown={(e) => onKeyActivate(e, () => onSelectNode?.(node.id))}>
-              <title>{node.name} · {nodeBadgeOf(node)}</title>
-              {#if rState || isSel}<rect x="-3" y="-3" width={STUDIO_NODE_W + 6} height={STUDIO_NODE_H + 6} rx="12" fill="none" stroke={ringStroke} stroke-width={isSel ? 2.5 : 2} stroke-opacity="0.85" />{/if}
-              <rect width={STUDIO_NODE_W} height={STUDIO_NODE_H} rx="10" fill="var(--panel-solid)" stroke={ringStroke} stroke-width="1.5" />
-              <text x="14" y={badge === name ? 41 : 34} fill="var(--text)" font-size={overview ? 19 : 14} font-weight="600">{name}</text>
-              {#if badge !== name}<text x="14" y="54" fill="var(--muted)" font-size={overview ? 14 : 12}>{badge}</text>{/if}
+              opacity={node.disabled ? 0.55 : 1}>
+              <g class="wf-node-action" role="button" tabindex="0"
+                aria-pressed={isSel} onclick={() => onSelectNode?.(node.id)} onkeydown={(e) => onKeyActivate(e, () => onSelectNode?.(node.id))}>
+                <title>{node.name} · {badge} ({node.type})</title>
+                {#if rState || isSel}<rect x="-3" y="-3" width={STUDIO_NODE_W + 6} height={STUDIO_NODE_H + 6} rx="12" fill="none" stroke={ringStroke} stroke-width={isSel ? 2.5 : 2} stroke-opacity="0.85" />{/if}
+                <rect width={STUDIO_NODE_W} height={STUDIO_NODE_H} rx="10" fill="var(--panel-solid)" stroke={ringStroke} stroke-width="1.5" />
+                <text x="14" y={badge === name ? 41 : 34} fill="var(--text)" font-size={overview ? 19 : 14} font-weight="600">{name}</text>
+                {#if badge !== name}<text x="14" y="54" fill="var(--muted)" font-size={overview ? 14 : 12}>{badge}</text>{/if}
+              </g>
               {#if canAcceptInput(node)}
                 {#if pendingFrom}
                   <WorkflowPort x={0} y={STUDIO_NODE_H / 2} {zoom} nodeId={node.id}
@@ -174,7 +174,7 @@
   .wf-svg-wrap svg { display: block; width: 100%; height: clamp(16rem, 49dvh, 37rem); user-select: none; }
   .wf-pan-bg { cursor: grab; } .wf-node-group { cursor: move; } .wf-edge-group { cursor: pointer; }
   .wf-canvas-controls button { min-width: var(--ui-control-height); min-height: var(--ui-control-height); padding-inline: 0.5rem; }
-  .wf-node-group:focus-visible rect, .wf-edge-group:focus-visible path:last-of-type { stroke: var(--accent); stroke-width: 3; }
+  .wf-node-action:focus-visible rect, .wf-edge-group:focus-visible path:last-of-type { stroke: var(--accent); stroke-width: 3; }
   .wf-node-group text { pointer-events: none; }
   .wf-canvas-title strong { overflow-wrap: anywhere; }
 </style>

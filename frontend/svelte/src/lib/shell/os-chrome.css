@@ -374,13 +374,6 @@
   border-bottom: 0.5px solid transparent;
 }
 
-.workspace[data-chrome="macos"] .win-controls {
-  grid-column: 1;
-  justify-self: start;
-  flex-direction: row-reverse;
-  gap: 8px;
-}
-
 .workspace[data-chrome="macos"] .win-title {
   grid-column: 2;
   justify-self: center;
@@ -388,30 +381,6 @@
   font-weight: 600;
   color: var(--label);
 }
-
-.workspace[data-chrome="macos"] .win-btn {
-  width: 12px;
-  height: 12px;
-  min-width: 12px;
-  min-height: 12px;
-  padding: 0;
-  border-radius: 999px;
-  border: 0.5px solid rgba(0, 0, 0, 0.18);
-  font-size: 0.5625rem;
-  line-height: 1;
-  color: transparent;
-  display: grid;
-  place-items: center;
-}
-
-.workspace[data-chrome="macos"] .win-controls:hover .win-btn,
-.workspace[data-chrome="macos"] .win-btn:focus-visible {
-  color: rgba(0, 0, 0, 0.72);
-}
-
-.workspace[data-chrome="macos"] .win-btn-close { background: #ff5f57; }
-.workspace[data-chrome="macos"] .win-btn-min { background: #febc2e; }
-.workspace[data-chrome="macos"] .win-btn-max { background: #28c840; }
 
 /* 2. Windows: Win11 Bloom wallpaper, Mica windows, full-width bottom taskbar */
 .workspace[data-chrome="windows"] {

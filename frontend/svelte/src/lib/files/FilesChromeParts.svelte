@@ -215,8 +215,8 @@
           <button
             type="button"
             class="usage-refresh-btn"
-            aria-label="Refresh disk usage"
-            title="Refresh disk usage"
+            aria-label="Sync disk usage"
+            title="Sync disk usage"
             disabled={usageLoading}
             onclick={onRefreshUsage}
           >
@@ -239,7 +239,6 @@
         class="sidebar-dropzone"
         class:is-hover={dropzoneHover}
         class:has-items={shelfCount > 0}
-        aria-label={shelfCount > 0 ? `Drop Zone (${shelfCount} parked)` : "Drop Zone shelf"}
         ondragover={handleDropzoneOver}
         ondragleave={() => { dropzoneHover = false; }}
         ondrop={handleDropzoneDrop}
