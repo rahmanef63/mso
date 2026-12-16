@@ -33,6 +33,11 @@ const SYNONYMS: Readonly<Record<string, readonly string[]>> = {
   jalan: ["agent", "local", "apps", "list"],
   database: ["database", "query", "status"],
   skill: ["skill", "search", "read", "list"],
+  artcraft: ["apps", "artcraft", "preview", "execute"],
+  preview: ["apps", "artcraft", "preview"],
+  photocraft: ["apps", "artcraft", "execute"],
+  vectorcraft: ["apps", "artcraft", "execute"],
+  pdfcraft: ["apps", "artcraft", "preview"],
 };
 
 const SNAPSHOT_INTENT = /\b(htop|ram|memori|memory|swap|cpu|gpu|wsl|laptop\w*|kondisi|health|snapshot|storage|disk|proses\s+.*berat)\b/i;

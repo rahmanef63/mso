@@ -21,6 +21,10 @@ export type AuditAction =
   /** The cockpit replacing its own code (Settings → Update MSO, or `mso update run`). */
   | "sys.update"
   | "managed-app.action"
+  | "artcraft.install"
+  | "artcraft.execute"
+  | "artcraft.cancel"
+  | "artcraft.preview"
   | "infra.write"
   | "camoufox.power"
   /** Bot desktop container lifecycle seen or changed from MSO (never a bot command). */

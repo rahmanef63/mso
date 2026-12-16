@@ -1,0 +1,39 @@
+# MSO x ArtCraft Complete (20 Local CLIs & Universal Preview)
+
+Current reference for the local CLI-only ArtCraft Complete integration and Universal Preview surface in MSO.
+
+## Architecture & Principles
+
+- **Pure-code first (VEA policy):** CSV/TSV inspection, JSON formatting/query, simple SVG sanitization, standard image resize/preview (via `sharp`, capped at 1920px long edge), text/Markdown/EML inspection, and cached preview reads run in-process with zero ArtCraft subprocess spawns.
+- **On-demand ArtCraft CLIs only:** All 20 Linux x86-64 binaries live on disk under `MSO_ARTCRAFT_DIR` (defaults to `<checkout>/.mso/artcraft`, gitignored). Zero daemons, zero warm pools, zero background timers, and zero idle ArtCraft processes when not working.
+- **Single active job per machine:** Cross-request/cross-worker exclusive lock (`queue/active.lock`) plus FIFO queue serializes execution strictly one CLI at a time, with fixed typed argv (`shell: false`), isolated staging `cwd`, minimal scrubbed env (zero secrets), and full process-tree reaping.
+- **Hard RAM budget:** Combined runtime cap 2048 MiB; dynamic worker ceiling at most 700 MiB (`min(700, remainingCombined, memAvailable - 256, cgroupHeadroom - 256)`). Enforced via delegated `systemd-run --user --scope -p MemoryMax=<N>M -p MemorySwapMax=0 -p TasksMax=64`. If hard limits are unavailable, jobs block rather than claiming guaranteed compliance.
+- **Universal Preview & scoped cache:** One lazy-loaded Svelte 5 viewer (`frontend/svelte/src/lib/media/UniversalPreview.svelte`) integrated into File Manager and Media Viewer. Cache keys include `(tenantId, projectId, sourceSha256, revision, toolVersion, options)`. Artifacts require authorization on every read and survive process restarts.
+
+## Installation (CLI-only, Idempotent)
+
+- **Via HTTP API (Owner role):** `POST /api/v1/artcraft/install` with `{ "all": true }` or `{ "appId": "photocraft" }`. Pass `{ "verifyOnly": true, "appId": "photocraft" }` to re-verify hashes and shared-library deps.
+- **Via MCP V3 (`mso_apps`, `exec` scope):**
+  - `mso_apps` with `action: "artcraft.list"` (read, zero binary spawn)
+  - `mso_apps` with `action: "artcraft.capabilities"` (read, zero binary spawn)
+  - `mso_apps` with `action: "artcraft.install"`, `all: true` or `app_id: "<id>"` (exec)
+  - `mso_apps` with `action: "artcraft.execute"`, `artcraft_action: "edit|convert|inspect|preview|build|generate"` (write)
+  - `mso_apps` with `action: "artcraft.status"` (read) / `artcraft.cancel` (write)
+  - `mso_apps` with `action: "artcraft.preview"` (read for cached/pure-code; `generate: true` requires write scope)
+
+## Preview Caps & Safety Guards
+
+- Images: long edge capped at `1920 px`.
+- Video / FilmCraft: single poster frame capped at `540p`; full video render is blocked on preview paths.
+- TextureCraft: capped at `128 px` resolution.
+- SVG / HTML: active content (`<script>`, `on*`, `<foreignObject>`, `<iframe>`, `javascript:`) stripped server-side and client-side; served with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`.
+- MailCraft: restricted to local `.eml`/`.mbox` files only.
+- Craft Anything: restricted to read-only inspection (`capabilities`/`commands`), never executes target code.
+
+## Disabling, Troubleshooting & Rollback
+
+- **Disable ArtCraft execution:** Pass `preferEngine: "pure-code"` or remove/move `MSO_ARTCRAFT_DIR` (pure-code previews continue functioning with zero CLI spawns).
+- **Tampered hash / missing asset (`HASH_MISMATCH` / `MISSING_ASSETS`):** Re-run idempotent install for that `appId`; the installer reuses the verified archive cache in `downloads/` and performs an atomic swap with `.bak` rollback.
+- **Memory guard blocked (`MEMORY_BUDGET_BLOCKED`):** Check `GET /api/v1/artcraft` `memory` telemetry. Verify `systemd-run --user --scope -p MemoryMax=64M true` succeeds, lower preview resolution/scale, or route heavy jobs to an authorized WSL worker.
+- **Stale lock after crash:** `recoverCrashedJobs()` marks dead-PID running jobs `CRASH_RECOVERED` and removes stale `queue/active.lock`.
+- **Full rollback:** Delete `MSO_ARTCRAFT_DIR` (`.mso/artcraft`) to remove all installed binaries, caches, and staging dirs without affecting MSO core or `~/.mso`.

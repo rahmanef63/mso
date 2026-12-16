@@ -4,6 +4,7 @@ import type { CapabilityTool } from "@/lib/capabilities/tool";
 import type { CapabilityActionSpec } from "@/lib/capabilities/v3-types";
 import { MANAGED_APP_ACTIONS } from "@/lib/managed-apps/types";
 import { fromLegacyTool, pickStr, requireLegacyTool } from "./legacy-delegate";
+import { ARTCRAFT_V3_ACTIONS } from "./tools-v3-artcraft";
 
 const propsOf = (legacyName: string) => requireLegacyTool(legacyName).inputSchema.properties;
 const reqOf = (legacyName: string) => requireLegacyTool(legacyName).inputSchema.required ?? [];
@@ -60,13 +61,14 @@ const appsActions: CapabilityActionSpec[] = [
       return { id, action: operation };
     },
   }),
+  ...ARTCRAFT_V3_ACTIONS,
 ];
 
 export const V3_APPS_TOOL: CapabilityTool = defineV3Tool({
   name: "mso_apps",
-  title: "Managed Apps",
+  title: "Managed & ArtCraft Apps",
   description:
-    "Manage managed host applications: list installed and running apps, read recent logs to diagnose failures, and start, stop, restart or back up a managed app. Power actions require write scope and only accept known app ids and verbs. Logs need read scope.",
+    "Manage host applications and the 20 local ArtCraft CLIs: list managed apps or ArtCraft catalog, inspect pure-code vs ArtCraft capabilities, install ArtCraft CLIs with exec scope, run typed edits/conversions/previews through the single-job RAM-guarded queue, and check/cancel jobs.",
   category: "apps",
   properties: unionProps(appsActions),
   actions: appsActions,

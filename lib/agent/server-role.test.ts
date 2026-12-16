@@ -77,4 +77,20 @@ describe("host API role policy", () => {
   it("keeps the slice resource report owner-only", () => {
     expect(requiredRoleForRequest(req("GET", "/api/v1/sys/slice-resources"))).toBe("owner");
   });
+
+  it("enforces fail-closed viewer, operator, and owner boundaries for artcraft routes", () => {
+    for (const p of [
+      "/api/v1/artcraft",
+      "/api/v1/artcraft/capabilities",
+      "/api/v1/artcraft/jobs",
+      "/api/v1/artcraft/jobs/job_123",
+      "/api/v1/artcraft/preview?path=/tmp/a.png",
+      "/api/v1/artcraft/preview/artifact?key=abc&file=out.png",
+    ]) expect(requiredRoleForRequest(req("GET", p)), p).toBe("viewer");
+    expect(requiredRoleForRequest(req("GET", "/api/v1/artcraft/preview?path=/tmp/a.psd&generate=1"))).toBe("operator");
+    expect(requiredRoleForRequest(req("POST", "/api/v1/artcraft/jobs"))).toBe("operator");
+    expect(requiredRoleForRequest(req("DELETE", "/api/v1/artcraft/jobs/job_123"))).toBe("operator");
+    expect(requiredRoleForRequest(req("POST", "/api/v1/artcraft/install"))).toBe("owner");
+    expect(requiredRoleForRequest(req("POST", "/api/v1/artcraft/unknown"))).toBe("owner");
+  });
 });

@@ -17,6 +17,7 @@
     editorEl = $bindable<HTMLTextAreaElement | undefined>(undefined),
     headerActions,
     editorFooter,
+    customBody,
     onCopyPath,
     onClose,
   }: {
@@ -29,6 +30,7 @@
     editorEl: HTMLTextAreaElement | undefined;
     headerActions?: Snippet;
     editorFooter?: Snippet;
+    customBody?: Snippet;
     onCopyPath: (path: string) => void;
     onClose: () => void;
   } = $props();
@@ -119,6 +121,8 @@
         {@render editorFooter()}
       {/if}
     </div>
+  {:else if customBody}
+    {@render customBody()}
   {:else if mediaKind === "image" && rawUrl}
     <div class="ql-media-stage">
       <img class="ql-image" src={rawUrl} alt={preview.name} />
