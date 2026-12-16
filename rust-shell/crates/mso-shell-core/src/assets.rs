@@ -102,6 +102,13 @@ impl AssetRoot {
             is_html: true,
         })
     }
+
+    pub(crate) fn resolve_sidecar(&self, asset: &ResolvedAsset, suffix: &str) -> Option<PathBuf> {
+        let mut sidecar = asset.path.as_os_str().to_owned();
+        sidecar.push(suffix);
+        let path = fs::canonicalize(sidecar).ok()?;
+        (path.starts_with(&self.canonical_root) && path.is_file()).then_some(path)
+    }
 }
 
 fn has_unsafe_path_bytes(path: &str) -> bool {

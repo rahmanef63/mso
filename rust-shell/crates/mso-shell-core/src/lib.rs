@@ -1,4 +1,5 @@
 pub mod apple_shell;
+mod asset_response;
 pub mod assets;
 pub mod csp;
 pub mod csrf;

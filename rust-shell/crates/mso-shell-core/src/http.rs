@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 
@@ -12,6 +13,10 @@ pub struct ParsedRequest {
     pub cookie: Option<String>,
     pub authorization: Option<String>,
     pub accept: Option<String>,
+    pub accept_encoding: Option<String>,
+    pub if_none_match: Option<String>,
+    pub range: Option<String>,
+    pub has_if_range: bool,
     pub last_event_id: Option<String>,
     pub origin: Option<String>,
     pub sec_fetch_site: Option<String>,
@@ -36,6 +41,14 @@ pub enum ReadError {
 
 pub fn read_request(stream: &mut TcpStream, max_body_bytes: usize) -> Result<ParsedRequest, ReadError> {
     read_request_with_limit(stream, |_, _, _| max_body_bytes)
+}
+
+fn append_header(header: &mut Option<String>, value: &str) {
+    let combined = header.get_or_insert_with(String::new);
+    if !combined.is_empty() {
+        combined.push_str(", ");
+    }
+    combined.push_str(value);
 }
 
 pub fn read_request_with_limit<F>(stream: &mut TcpStream, max_body_for: F) -> Result<ParsedRequest, ReadError>
@@ -76,6 +89,10 @@ where
     let mut cookie = None;
     let mut authorization = None;
     let mut accept = None;
+    let mut accept_encoding = None;
+    let mut if_none_match = None;
+    let mut range = None;
+    let mut has_if_range = false;
     let mut last_event_id = None;
     let mut origin = None;
     let mut sec_fetch_site = None;
@@ -98,6 +115,10 @@ where
                 "cookie" => cookie = Some(val.to_string()),
                 "authorization" => authorization = Some(val.to_string()),
                 "accept" => accept = Some(val.to_string()),
+                "accept-encoding" => append_header(&mut accept_encoding, val),
+                "if-none-match" => append_header(&mut if_none_match, val),
+                "range" => append_header(&mut range, val),
+                "if-range" => has_if_range = true,
                 "last-event-id" => last_event_id = Some(val.to_string()),
                 "origin" => origin = Some(val.to_string()),
                 "sec-fetch-site" => sec_fetch_site = Some(val.to_string()),
@@ -154,6 +175,10 @@ where
         cookie,
         authorization,
         accept,
+        accept_encoding,
+        if_none_match,
+        range,
+        has_if_range,
         last_event_id,
         origin,
         sec_fetch_site,
@@ -216,6 +241,7 @@ fn write_response_inner(
         201 => "Created",
         202 => "Accepted",
         204 => "No Content",
+        206 => "Partial Content",
         301 => "Moved Permanently",
         302 => "Found",
         304 => "Not Modified",
@@ -228,6 +254,7 @@ fn write_response_inner(
         405 => "Method Not Allowed",
         409 => "Conflict",
         413 => "Payload Too Large",
+        416 => "Range Not Satisfiable",
         422 => "Unprocessable Entity",
         426 => "Upgrade Required",
         429 => "Too Many Requests",
@@ -237,13 +264,14 @@ fn write_response_inner(
         503 => "Service Unavailable",
         _ => "Error",
     };
-    let mut head = format!(
-        "HTTP/1.1 {status} {reason}\r\n\
-         Content-Type: {content_type}\r\n\
-         Content-Length: {content_len}\r\n\
-         X-Content-Type-Options: nosniff\r\n\
+    let mut head = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\n");
+    if status != 304 {
+        let _ = write!(head, "Content-Length: {content_len}\r\n");
+    }
+    head.push_str(
+        "X-Content-Type-Options: nosniff\r\n\
          Referrer-Policy: no-referrer\r\n\
-         Connection: close\r\n"
+         Connection: close\r\n",
     );
     if cockpit_headers {
         head.push_str("X-Frame-Options: DENY\r\nCross-Origin-Opener-Policy: same-origin\r\n");
@@ -258,7 +286,7 @@ fn write_response_inner(
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;
-    if !body.is_empty() {
+    if status != 304 && !body.is_empty() {
         stream.write_all(body)?;
     }
     Ok(())
