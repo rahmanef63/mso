@@ -40,6 +40,7 @@ import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 import { runSurfaceChecks } from "./window-shell-checks-surfaces.mjs";
 import { runOperationsChecks } from "./window-shell-checks-operations.mjs";
+import { runMotionChecks } from "./window-shell-checks-motion.mjs";
 import { runLauncherChecks } from "./window-shell-checks-launchers.mjs";
 
 const buildMeta = JSON.parse(readFileSync("build/build-meta.json", "utf8"));
@@ -106,10 +107,10 @@ try {
   assert.ok(listening, output);
   browser = await launchChromium();
 
-  async function openSeededPage({ expectWidgets = false, path = "/", desktop = "macos" } = {}) {
+  async function openSeededPage({ expectWidgets = false, path = "/", desktop = "macos", dockPosition = "bottom", dockVisibility = "always" } = {}) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on("pageerror", (error) => pageErrors.push(`${path}: ${error.message}`));
-    await seed(page, { desktop });
+    await seed(page, { desktop, dockPosition, dockVisibility });
     await page.goto(`${base}${path}`);
     await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
     await page.getByRole("navigation", { name: "Workspace apps" }).waitFor({ timeout: 20_000 });
@@ -122,6 +123,7 @@ try {
 
   await runFlatChecks({ check, openSeededPage });
   await runLauncherChecks({ check, openSeededPage });
+  await runMotionChecks({ check, openSeededPage });
   await runDragChecks({ check, openSeededPage });
   await runIconChecks({ check, openSeededPage });
   await runKeyboardChecks({ check, openSeededPage });

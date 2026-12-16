@@ -66,6 +66,7 @@
       <button
         type="button"
         class="tb-icon-btn tb-app-btn"
+        data-taskbar-app={item.app}
         class:running={windows.length > 0}
         class:focused
         aria-label={minimized ? "Restore " + windows[0].title : count ? item.label + ", " + count : item.label}
@@ -86,7 +87,7 @@
     </div>
   {/each}
   {#if overflow.length}
-    <button type="button" class="tb-icon-btn" aria-label="More apps" title="More apps"
+    <button type="button" class="tb-icon-btn" data-taskbar-overflow aria-label="More apps" title="More apps"
       bind:this={more} aria-expanded={expanded} onclick={() => { expanded = !expanded; }}>
       <svg class="tb-glyph" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <circle cx="4" cy="10" r="1.5" /><circle cx="10" cy="10" r="1.5" /><circle cx="16" cy="10" r="1.5" />

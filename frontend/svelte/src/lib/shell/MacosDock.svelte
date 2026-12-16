@@ -540,6 +540,7 @@
                 type="button"
                 class="macos-dock-btn"
                 class:minimized-chip={!stack}
+                data-dock-windows={slot.windows.map(item => item.id).join(" ")}
                 bind:this={triggerEls[slot.id]}
                 title={label}
                 aria-label={label}
