@@ -64,7 +64,7 @@ export function metadataOnly(value: unknown, depth = 0): void {
   if (depth > 12) throw new IntegrationError("metadata_too_deep");
   if (!value || typeof value !== "object") return;
   for (const [k,v] of Object.entries(value)) {
-    if (/^(values?|secrets?|secretValue|password|passphrase|token|apiKey|apiToken|accessToken|refreshToken|authorization|headers|clientSecret|client_secret|access_token|refresh_token|id_token|codeVerifier|code_verifier|googleOAuth|googlePending|__proto__|constructor|prototype)$/i.test(k)) throw new IntegrationError("secret_input_forbidden");
+    if (/^(values?|secrets?|secretValue|password|passphrase|token|deployKey|teamToken|personalToken|environmentValue|apiKey|apiToken|accessToken|refreshToken|authorization|headers|clientSecret|client_secret|access_token|refresh_token|id_token|codeVerifier|code_verifier|googleOAuth|googlePending|__proto__|constructor|prototype)$/i.test(k)) throw new IntegrationError("secret_input_forbidden");
     metadataOnly(v,depth+1);
   }
 }

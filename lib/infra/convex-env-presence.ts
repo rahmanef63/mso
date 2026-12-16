@@ -1,13 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { obj } from "./http";
 import { IntegrationError } from "./identity";
-import { convexCloudManagementToken } from "./convex-cloud-key";
+import { convexCloudManagementToken, withConvexEphemeralDeployKey } from "./convex-cloud-key";
 import {
   convexAuthHeaders,
   convexCheckedJson,
   convexDeploymentName,
-  convexDeploymentOriginUrl,
-  convexManagementUrl,
   resolveConvexDeploymentOrigin,
   type FetchLike,
 } from "./convex-cloud-core";
@@ -25,61 +22,25 @@ export async function getConvexEnvPresence(
   input: { deploymentName: string; names: string[] },
   fetchImpl: FetchLike = fetch,
 ) {
-  const deployment = convexDeploymentName(input.deploymentName),
-    names = requestedNames(input.names),
-    token = await convexCloudManagementToken(),
-    keyName = `mso-env-presence-${randomUUID()}`;
-  const created = obj(
-    await convexCheckedJson(
-      "convex_cloud",
-      convexManagementUrl(deployment, "create_deploy_key"),
-      {
-        method: "POST",
-        headers: convexAuthHeaders(token, "Bearer"),
-        body: JSON.stringify({ name: keyName, allowedActions: ["deployment:env:view"] }),
-      },
-      fetchImpl,
-    ),
-  );
-  const deployKey = created.deployKey;
-  if (typeof deployKey !== "string" || deployKey.length < 20 || /[\x00-\x20\x7f]/.test(deployKey))
-    throw new IntegrationError("invalid_convex_deploy_key_response", 502);
-  let body: unknown, primary: unknown;
-  try {
-    const origin = await resolveConvexDeploymentOrigin(deployment, deployKey, fetchImpl);
-    body = await convexCheckedJson(
-      "convex_deployment",
-      convexDeploymentOriginUrl(origin, "list_environment_variables"),
-      { method: "GET", headers: convexAuthHeaders(deployKey, "Convex") },
-      fetchImpl,
-    );
-  } catch (error) {
-    primary = error;
-  }
-  try {
-    await convexCheckedJson(
-      "convex_cloud",
-      convexManagementUrl(deployment, "delete_deploy_key"),
-      {
-        method: "POST",
-        headers: convexAuthHeaders(token, "Bearer"),
-        body: JSON.stringify({ id: keyName }),
-      },
-      fetchImpl,
-    );
-  } catch {
-    throw new IntegrationError(
-      primary ? "convex_operation_and_ephemeral_cleanup_failed" : "convex_ephemeral_cleanup_failed",
-      502,
-    );
-  }
-  if (primary) throw primary;
-  const vars = obj(body).environmentVariables;
-  if (!vars || typeof vars !== "object" || Array.isArray(vars))
-    throw new IntegrationError("invalid_convex_environment_response", 502);
-  const keys = new Set(Object.keys(vars));
-  return {
-    deploymentName: deployment,
-    presence: Object.fromEntries(names.map((name) => [name, keys.has(name)])),
-  };
+  const deploymentName = convexDeploymentName(input.deploymentName);
+  const names = requestedNames(input.names);
+  const token = await convexCloudManagementToken();
+  return withConvexEphemeralDeployKey(deploymentName, token, ["deployment:env:view"], async deployKey => {
+    const origin = await resolveConvexDeploymentOrigin(deploymentName, deployKey, fetchImpl);
+    // The REST list_environment_variables endpoint omits secret names. The
+    // official CLI query includes their names and needs only env:view.
+    const result = obj(await convexCheckedJson("convex_deployment", origin + "/api/query", {
+      method: "POST",
+      headers: convexAuthHeaders(deployKey, "Convex"),
+      body: JSON.stringify({ path: "_system/cli/queryEnvironmentVariables", args: [{}], format: "json" }),
+    }, fetchImpl));
+    if (result.status !== "success" || !Array.isArray(result.value))
+      throw new IntegrationError("invalid_convex_environment_response", 502);
+    const keys = new Set(result.value.map(raw => {
+      const { name } = obj(raw);
+      if (typeof name !== "string") throw new IntegrationError("invalid_convex_environment_response", 502);
+      return name;
+    }));
+    return { deploymentName, presence: Object.fromEntries(names.map(name => [name, keys.has(name)])) };
+  }, fetchImpl);
 }

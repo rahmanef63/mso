@@ -107,6 +107,7 @@ export async function resolveConvexDeploymentOrigin(
   const host = url.hostname.toLowerCase();
   if (
     url.protocol !== "https:" ||
+    url.port ||
     url.username ||
     url.password ||
     url.search ||

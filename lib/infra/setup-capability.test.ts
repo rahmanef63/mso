@@ -51,8 +51,13 @@ describe("native integration setup capabilities", () => {
     await store.setInfraProvider("composio", { apiKey: "original_synthetic_key_keep_me" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(KEY, { status: 403 })));
     const grant = await openBound(api);
-    for (let i = 0; i < 5; i++) await expect(api.consumeIntegrationSetup(grant.token, { apiKey: KEY })).rejects.toMatchObject({ code: "credential_validation_failed" });
-    await expect(api.consumeIntegrationSetup(grant.token, { apiKey: KEY })).rejects.toMatchObject({ status: 401 });
+    for (let remainingAttempts = 4; remainingAttempts >= 0; remainingAttempts--) {
+      await expect(api.consumeIntegrationSetup(grant.token, { apiKey: KEY })).rejects.toMatchObject({ code: "credential_validation_failed", remainingAttempts });
+    }
+    await expect(api.consumeIntegrationSetup(grant.token, { apiKey: KEY })).rejects.toMatchObject({ code: "setup_attempts_exhausted", remainingAttempts: 0 });
+    const reopened = await openBound(api);
+    expect(reopened.setup.remainingAttempts).toBe(5);
+    expect(reopened.token).not.toBe(grant.token);
     expect((await store.readInfraProvider("composio")).apiKey).toBe("original_synthetic_key_keep_me");
     expect(JSON.stringify(grant.setup)).not.toContain("original_synthetic_key_keep_me");
   });
@@ -87,7 +92,10 @@ describe("native integration setup capabilities", () => {
   });
 });
 
-it("infers the Convex deployment name from a deployment key and validates before saving", async () => {
+it.each([
+  ["a blank deployment name", ""], ["a pasted hostname", "happy-otter-123.convex.cloud"],
+  ["a pasted regional URL", "https://happy-otter-123.eu-west-1.convex.cloud/"], ["a prefixed name", "prod:happy-otter-123"],
+])("normalizes a Convex deploy key with %s and validates before saving", async (_, deploymentName) => {
   const api = await import("./setup-capability");
   const { integrationManage } = await import("./connection-manage");
   const { credentialSnapshot } = await import("./connection-service");
@@ -96,7 +104,7 @@ it("infers the Convex deployment name from a deployment key and validates before
   const key = "prod:happy-otter-123|synthetic_deploy_key_1234567890";
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.endsWith("/url_for_key")) return new Response(JSON.stringify("https://happy-otter-123.convex.cloud"));
+    if (url.endsWith("/url_for_key")) return new Response(JSON.stringify("https://happy-otter-123.eu-west-1.convex.cloud"));
     if (url.endsWith("/deployment_info")) return new Response(JSON.stringify({kind:"cloud"}));
     return new Response(null,{status:404});
   });
@@ -104,10 +112,55 @@ it("infers the Convex deployment name from a deployment key and validates before
   const grant = await api.openIntegrationSetup("convex","test-owner","deployment",{user:"convex-test",connection:"prod"});
   expect(grant.setup.fields.find(field=>field.key==="deploymentName")?.required).toBe(false);
   await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key,deploymentName:"wrong-deployment"})).rejects.toMatchObject({code:"convex_deployment_key_target_mismatch"});
+  await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key.replace("prod:","dev:"),deploymentName})).rejects.toMatchObject({code:"convex_deployment_key_type",field:"deployKey",remainingAttempts:5});
+  await expect(api.consumeIntegrationSetup(grant.token,{deployKey:"preview:test-team:test-project|fake-credential",deploymentName})).rejects.toMatchObject({code:"convex_deployment_key_type",field:"deployKey"});
+  await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key.replace("|","|\n"),deploymentName})).rejects.toMatchObject({code:"invalid_fields",field:"deployKey"});
   expect(mock).not.toHaveBeenCalled();
-  const result = await api.consumeIntegrationSetup(grant.token,{deployKey:key});
+  const result = await api.consumeIntegrationSetup(grant.token,{deployKey:deploymentName ? `\tCONVEX_DEPLOY_KEY='${key}'\n` : `${key}\n`,deploymentName});
   expect(result.verified).toBe(true);
   expect(JSON.stringify(result)).not.toContain(key);
   const stored = await credentialSnapshot("convex",{user:"convex-test",connection:"prod"});
   expect(stored.connection.values.deploymentName).toBe("happy-otter-123");
+  expect(stored.connection.values.deployKey).toBe(key);
+});
+
+it("can rotate an existing Convex development connection without retargeting it", async () => {
+  const setup = await import("./setup-capability");
+  const { integrationManage } = await import("./connection-manage");
+  const { credentialSnapshot, saveConnectionValues } = await import("./connection-service");
+  const target = { user: "convex-test", connection: "dev" };
+  await integrationManage({ action: "user.create", confirm: true, user: target.user });
+  await integrationManage({ action: "connection.create", confirm: true, ...target, provider: "convex", authMethod: "deployment" });
+  const { connection } = await credentialSnapshot("convex", target);
+  await saveConnectionValues("convex", target, { deployKey: "dev:happy-otter-123|synthetic-old-key", deploymentName: "happy-otter-123" }, connection);
+  const mock = vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(
+    String(input).endsWith("/url_for_key") ? "https://happy-otter-123.convex.cloud" : { kind: "cloud", deploymentType: "dev" },
+  )));
+  vi.stubGlobal("fetch", mock);
+  const { token } = await setup.openIntegrationSetup("convex", "test-owner", "deployment", target);
+  await expect(setup.consumeIntegrationSetup(token, { deployKey: "dev:wrong-deployment|synthetic-new-key" })).rejects.toMatchObject({ code: "convex_deployment_key_type" });
+  expect(mock).not.toHaveBeenCalled();
+  await expect(setup.consumeIntegrationSetup(token, { deployKey: "dev:happy-otter-123|synthetic-new-key" })).resolves.toMatchObject({ verified: true });
+});
+
+it("diagnoses a team token rejected by the Convex personal method without saving it", async () => {
+  const setup = await import("./setup-capability");
+  const { integrationManage } = await import("./connection-manage");
+  const { credentialSnapshot } = await import("./connection-service");
+  const target = { user: "convex-test", connection: "personal" };
+  await integrationManage({ action: "user.create", confirm: true, user: target.user });
+  await integrationManage({ action: "connection.create", confirm: true, ...target, provider: "convex", authMethod: "personal" });
+  const mock = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/v1/token_details")
+    ? Response.json({ type: "teamToken" }) : new Response(null, { status: 403 }));
+  vi.stubGlobal("fetch", mock);
+  const { token } = await setup.openIntegrationSetup("convex", "test-owner", "personal", target);
+  await expect(setup.consumeIntegrationSetup(token, { personalToken: "synthetic-convex-team-token" })).rejects.toMatchObject({
+    code: "convex_team_token_requires_team_method", field: "personalToken", detail: expect.stringContaining("new named Convex connection"),
+  });
+  expect(mock.mock.calls.map(([url]) => String(url))).toEqual([
+    "https://api.convex.dev/v1/list_personal_access_tokens?limit=1", "https://api.convex.dev/v1/token_details",
+  ]);
+  const { connection } = await credentialSnapshot("convex", target);
+  expect(connection).toMatchObject({ authMethod: "personal", values: {} });
+  expect(Object.keys(connection.values)).toHaveLength(0);
 });

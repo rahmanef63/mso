@@ -30,7 +30,8 @@ export async function deployConvexCloudProject(
   const deployment = convexDeploymentName(input.deploymentName);
   const values = await readInfraProvider("convex-cloud");
   const directKey = values.deployKey;
-  if (directKey && (values.deploymentName !== deployment || (deploymentNameFromConvexKey(directKey) && deploymentNameFromConvexKey(directKey) !== deployment)))
+  const keyTarget = directKey && deploymentNameFromConvexKey(directKey);
+  if (directKey && (values.deploymentName !== deployment || (keyTarget && keyTarget !== deployment)))
     throw new IntegrationError("convex_deploy_key_target_mismatch", 409);
   const { project, executable } = await convexProjectContext(input.projectPath);
   const fetchImpl = deps.fetchImpl ?? fetch;
@@ -50,14 +51,22 @@ export async function deployConvexCloudProject(
         durationMs: result.durationMs,
       };
     };
-  if (directKey) {
-    // Resolve and pin the target before using the stored credential. Never mint,
-    // revoke or fall back to another connection for a deployment-scoped key.
-    await resolveConvexDeploymentOrigin(deployment, directKey, fetchImpl);
-    return deploy(directKey);
+  try {
+    if (directKey) {
+      // Resolve and pin the target before using the stored credential.
+      await resolveConvexDeploymentOrigin(deployment, directKey, fetchImpl);
+      return await deploy(directKey);
+    }
+    const token = await convexCloudManagementToken();
+    return await withConvexEphemeralDeployKey(deployment, token, ["deployment:deploy"], deploy, fetchImpl);
+  } catch (error) {
+    if (error instanceof IntegrationError && error.code === "convex_cloud_http_404") {
+      const inaccessible = new IntegrationError("convex_deployment_not_accessible_with_this_token", 409);
+      inaccessible.message = "This Convex connection cannot access the deployment. Check its name and select a connection with access to its team.";
+      throw inaccessible;
+    }
+    throw error;
   }
-  const token = await convexCloudManagementToken();
-  return withConvexEphemeralDeployKey(deployment, token, ["deployment:deploy"], deploy, fetchImpl);
 }
 
 export async function importConvexCloudSnapshot(

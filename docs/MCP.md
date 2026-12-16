@@ -799,6 +799,8 @@ entrypoint is `/integrations`; The current Page retains previous resource aliase
 Native named integrations use `integration_query`, `integration_manage`, and
 `integration_execute`. `integration_setup_open` now requires user/provider/connection.
 See [Integrations](INTEGRATIONS.md) for the shared identity, migration and secret boundaries.
+The [bounded operation reference](INTEGRATIONS.md#bounded-provider-operations) covers Vercel deployments,
+Convex provisioning, GitHub checks and the one-time environment forms.
 
 ## Named downstream MCP connections
 

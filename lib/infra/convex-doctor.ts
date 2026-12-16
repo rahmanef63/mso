@@ -14,6 +14,8 @@ import { resolveConvexDeploymentOrigin } from "./convex-cloud-core";
  */
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+const TOKEN_DETAILS_URL = "https://api.convex.dev/v1/token_details";
+export const CONVEX_TEAM_TOKEN_IN_PERSONAL_FIELD = "Convex HTTP 403; team access token supplied for the personal access token method";
 
 const present = (value: string | undefined): value is string =>
   typeof value === "string" && value.trim().length > 0;
@@ -58,6 +60,11 @@ async function checkedSelfHosted(url: string, headers: HeadersInit) {
   return response;
 }
 
+async function isTeamToken(headers: HeadersInit) {
+  const details = (await checked("Convex Cloud", TOKEN_DETAILS_URL, headers)).body;
+  return Boolean(details && typeof details === "object" && !Array.isArray(details) && (details as Record<string, unknown>).type === "teamToken");
+}
+
 export async function doctorConvex(values: Record<string, string>): Promise<string | null> {
   // Self-hosted first: a stored deployment URL is the unambiguous shape marker,
   // and it is also the inference a pre-collapse row relies on.
@@ -78,16 +85,21 @@ export async function doctorConvex(values: Record<string, string>): Promise<stri
   // Team access tokens must be checked through token_details, never the
   // PAT-only list_personal_access_tokens endpoint (which may return 403).
   if (present(values.teamToken)) {
-    const response = await checked("Convex Cloud", "https://api.convex.dev/v1/token_details", { authorization: "Bearer " + values.teamToken, accept: "application/json" });
-    const details = response.body;
-    if (!details || typeof details !== "object" || Array.isArray(details) || (details as Record<string, unknown>).type !== "teamToken")
+    if (!await isTeamToken({ authorization: "Bearer " + values.teamToken, accept: "application/json" }))
       throw new Error("Convex Cloud token_details did not identify a team access token");
     return "team access token authenticated; team identity verified";
   }
   // The official OpenAPI explicitly declares PAT authentication here. Only
   // authentication status escapes; the token inventory is discarded.
   if (present(values.personalToken)) {
-    await checked("Convex Cloud", "https://api.convex.dev/v1/list_personal_access_tokens?limit=1", { authorization: `Bearer ${values.personalToken}`, accept: "application/json" });
+    const headers = { authorization: `Bearer ${values.personalToken}`, accept: "application/json" };
+    try { await checked("Convex Cloud", "https://api.convex.dev/v1/list_personal_access_tokens?limit=1", headers); }
+    catch (error) {
+      if (error instanceof Error && error.message === "Convex Cloud HTTP 403" && await isTeamToken(headers).catch(() => false)) {
+        throw new Error(CONVEX_TEAM_TOKEN_IN_PERSONAL_FIELD);
+      }
+      throw error;
+    }
     return "personal access token authenticated; account read access verified";
   }
   return null;

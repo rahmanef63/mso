@@ -1,3 +1,4 @@
+import { CONVEX_PROVISION_OPERATIONS } from "./types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -14,7 +15,7 @@ let execute: typeof import("./connection-dispatch").executeIntegrationAction;
 
 const CLOUD_PAT = "pat_synthetic_cloud_dispatch_1234567";
 const ADMIN_KEY = "synthetic_self_hosted_admin_dispatch_1234";
-const operations = ["convex.customDomains.list", "convex.customDomain.ensure", "convex.canonical.get", "convex.canonical.set", "convex.env.presence", "convex.project.deploy", "convex.snapshot.import"];
+const operations = [...CONVEX_PROVISION_OPERATIONS, "convex.customDomains.list", "convex.customDomain.ensure", "convex.canonical.get", "convex.canonical.set", "convex.env.presence", "convex.project.deploy", "convex.snapshot.import"];
 
 async function seed(user: string, connection: string, method: string, values: Record<string, string>) {
   const { integrationManage } = await import("./connection-manage");

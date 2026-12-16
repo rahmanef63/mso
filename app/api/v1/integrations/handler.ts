@@ -5,6 +5,7 @@ import { readSetupJson } from "@/lib/infra/setup-http";
 import { queryIntegrationAction, manageIntegrationAction, executeIntegrationAction } from "@/lib/infra/connection-dispatch";
 import { DemoCredentialError, revealSecret } from "@/lib/infra/demo-credentials";
 import { IntegrationError } from "@/lib/infra/identity";
+import { isProviderOperation } from "@/lib/infra/provider-operation-contract";
 import { audit } from "@/lib/host/audit-api";
 
 // Reveal is the only mode whose body carries a stored secret value, so it gets its
@@ -19,7 +20,8 @@ const revealHeaders = { "Cache-Control": "private, no-store", "Pragma": "no-cach
 
 function failure(e: unknown) {
   const error = e instanceof IntegrationError ? e : new IntegrationError("integration_operation_failed", 400);
-  return MsoResponse.json({ error: error.code }, { status: error.status, headers });
+  const guidance = error.code === "convex_deployment_not_accessible_with_this_token" ? { message: error.message } : {};
+  return MsoResponse.json({ error: error.code, ...guidance }, { status: error.status, headers });
 }
 
 function revealFailure(e: unknown) {
@@ -46,6 +48,7 @@ export async function handlePostIntegrations(req: MsoRequest): Promise<Response>
   const ctx = await getSessionContext();
   if (ctx?.role !== "owner") return MsoResponse.json({ error: "owner_required" }, { status: 403, headers });
   let mode = "";
+  let operation: string | undefined;
   try {
     const body = await readSetupJson(req);
     mode = String(body.mode);
@@ -61,16 +64,23 @@ export async function handlePostIntegrations(req: MsoRequest): Promise<Response>
       );
     }
     if (!["manage", "execute"].includes(mode)) throw new IntegrationError("invalid_action_mode");
+    if (mode === "execute" && isProviderOperation(input.operation)) operation = input.operation;
     const result = mode === "manage" ? await manageIntegrationAction(input) : await executeIntegrationAction(input);
     void audit({
       action: "infra.write",
       actor: ctx.session.device_id,
       target: String(input.user ?? "integrations"),
       ok: true,
-      detail: `integrations.${mode}`,
+      detail: operation ?? `integrations.${mode}`,
     });
     return MsoResponse.json(result, { headers });
   } catch (e) {
+    if (operation) {
+      // Neither a rejected user selector nor provider text belongs in a failure record.
+      const code = e instanceof IntegrationError && /^[a-z0-9_]{1,90}$/.test(e.code) ? e.code : "operation_failed";
+      void audit({ action: "infra.write", actor: ctx.session.device_id, target: "integrations",
+        ok: false, detail: `${operation}.${code}` });
+    }
     return mode === "reveal" ? revealFailure(e) : failure(e);
   }
 }

@@ -45,12 +45,13 @@ export async function withConvexEphemeralDeployKey<T>(
     ),
   );
   const deployKey = created.deployKey;
-  if (!validDeployKey(deployKey))
-    throw new IntegrationError("invalid_convex_deploy_key_response", 502);
-
   let result: T | undefined;
   let primary: unknown;
   try {
+    // A malformed response can still mean the upstream credential exists.
+    // Revoke by our unique name on this path too.
+    if (!validDeployKey(deployKey))
+      throw new IntegrationError("invalid_convex_deploy_key_response", 502);
     result = await fn(deployKey);
   } catch (error) {
     primary = error;

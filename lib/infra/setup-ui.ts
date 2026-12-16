@@ -4,8 +4,15 @@ import { SETTINGS_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
 export const INTEGRATION_FORM_STYLE = String.raw`
 [hidden]{display:none!important}
 .integration{container:integration / inline-size;max-width:var(--settings-content-width);margin:auto;font:var(--type-small)/var(--line-body) var(--font-body);color:var(--foreground)}
+.integration.setup-mounted{overflow:auto;padding:var(--space-4)}
+.integration .setup-card{max-width:var(--measure-copy);margin:var(--space-3) auto 0;padding:var(--space-4);border:var(--stroke) solid var(--border);border-radius:var(--radius-panel);background:var(--settings-card)}
+.integration .setup-header{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-4)}
+.integration .setup-header h2,.integration .setup-header p{margin:0;overflow-wrap:anywhere}
+.integration .setup-header h2:focus{outline:none}
+.integration .setup-header svg{width:var(--brand-size);height:var(--brand-size);fill:currentColor;flex:none}
+.integration .setup-card input::placeholder{color:var(--muted-foreground);opacity:1}
 .integration h2{font:var(--weight-bold) var(--type-title)/var(--line-title) var(--font-display);margin:0 0 var(--space-2)}.integration p{color:var(--muted-foreground);margin:var(--space-2) 0 var(--space-3)}
-.integration .setup-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-5)}.integration label{display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;font-weight:var(--weight-strong);margin-bottom:var(--space-1)}.integration label .field-source{font-size:var(--type-caption);font-weight:var(--weight-medium)}
+.integration label{display:flex;align-items:baseline;gap:var(--space-2);flex-wrap:wrap;font-weight:var(--weight-strong);margin-bottom:var(--space-1)}.integration label .field-source{font-size:var(--type-caption);font-weight:var(--weight-medium)}
 .integration input,.integration select{width:100%;min-width:0;min-height:var(--control-size);border:var(--stroke) solid var(--input);border-radius:var(--radius-control);background:var(--secondary);color:var(--foreground);padding:var(--space-2) var(--space-3);font:var(--type-body)/var(--line-body) var(--font-body)}
 /* Native select popups are painted by the UA, not by our stylesheet: Chromium
    painted a light popup while the option TEXT kept our near-inverted
@@ -15,8 +22,13 @@ export const INTEGRATION_FORM_STYLE = String.raw`
 .integration select option{background-color:var(--surface);color:var(--foreground)}
 .integration .input-row{display:flex;gap:var(--space-2)}.integration .input-row input{flex:1;width:0}.integration button{font-size:var(--type-small);min-height:var(--control-size);white-space:normal}.integration .field{margin-bottom:var(--space-4);min-width:0}.integration small{display:block;margin-top:var(--space-1);color:var(--muted-foreground);overflow-wrap:anywhere}
 .integration details{border:var(--stroke) solid var(--border);border-radius:var(--radius-panel);padding:var(--space-3);background:var(--settings-card);margin:var(--space-3) 0}.integration summary{display:flex;align-items:center;min-height:var(--control-size);cursor:pointer;font-weight:var(--weight-strong)}.integration li{margin:var(--space-2) 0}.integration a{color:var(--settings-action-text);text-underline-offset:var(--space-1);overflow-wrap:anywhere}.integration details a{display:inline-flex;align-items:center;min-height:var(--control-size)}.integration .setup-status{min-height:var(--control-size);overflow-wrap:anywhere}.integration button:disabled{cursor:not-allowed;opacity:var(--settings-disabled-opacity)}
-.integration .setup-tag{display:inline-block;border:var(--stroke) solid var(--border);border-radius:var(--radius-pill);padding:var(--space-1) var(--space-3);margin-bottom:var(--space-3);font-size:var(--type-caption);background:var(--muted)}.integration .setup-actions{display:flex;gap:var(--space-2);flex-wrap:wrap}.integration .primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
-@container integration (max-width:${SETTINGS_COMPACT_MAX}){.integration .setup-grid{grid-template-columns:1fr;gap:0}}
+.integration .setup-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.integration .setup-actions small{margin:0}.integration .primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+.integration .setup-card .setup-status{min-height:0}.integration .setup-card .setup-status:empty{display:none}
+.integration .setup-card .field-error{color:var(--destructive-text)}.integration .setup-card [aria-invalid=true]{border-color:var(--destructive-text)}
+.integration .setup-card summary{display:list-item;align-content:center}
+.integration .setup-target summary span{margin-inline-start:var(--space-2);color:var(--muted-foreground);font-weight:var(--weight-medium)}
+@container integration (max-width:${SETTINGS_COMPACT_MAX}){.integration .setup-card{padding:var(--space-3)}.integration .setup-actions button{flex:1}}
 `;
 
 export const INTEGRATION_FORM_SCRIPT = String.raw`
@@ -26,9 +38,18 @@ function mountIntegrationForm(root,setup,access){
   const token=access&&access.token,endpoint=access&&access.endpoint;
   const back=()=>{if(typeof access?.onBack==="function"){const b=integrationNode("button","← All integrations");b.type="button";b.className="back-link";b.addEventListener("click",access.onBack);root.append(b)}};back();
   if(!token||!endpoint){root.append(integrationNode("h2","Secure form unavailable"),integrationNode("p","The chat host did not deliver private setup authorization. Reopen the form or use the browser entrypoint; never paste a credential into chat."));if(access?.openBrowser){const b=integrationNode("button","Open Integrations in browser");b.type="button";b.addEventListener("click",()=>access.openBrowser());root.append(b)}return()=>{root.replaceChildren();root.classList.remove("integration")}}
-  const heading=integrationNode("h2",setup.title+" · "+(setup.label||setup.connection||"connection")),tag=integrationNode("span",setup.method+" · single-use session");tag.className="setup-tag";
-  root.append(tag,heading,integrationNode("p",[setup.user,setup.connection,setup.source,setup.scope].filter(Boolean).join(" → ")),integrationNode("p","Credentials go directly to your MSO server. They are not sent to ChatGPT or saved in browser storage."));
-  const grid=integrationNode("div"),form=integrationNode("form"),aside=integrationNode("aside");grid.className="setup-grid";form.autocomplete="off";form.setAttribute("action","#");
+  const convexDeployment=setup.provider==="convex"&&setup.method==="deployment";
+  root.classList.add("setup-mounted");
+  const card=integrationNode("section"),header=integrationNode("header"),heading=integrationNode("h2","Connect "+setup.title),identity=integrationNode("div");
+  card.className="setup-card";header.className="setup-header";heading.tabIndex=-1;
+  const path=typeof PROVIDER_ICON_PATHS!=="undefined"&&PROVIDER_ICON_PATHS[setup.provider];
+  if(path){
+    const namespace="http://www.w3.org/2000/svg",mark=document.createElementNS(namespace,"svg"),shape=document.createElementNS(namespace,"path");
+    mark.setAttribute("viewBox","0 0 24 24");mark.setAttribute("aria-hidden","true");shape.setAttribute("d",path);mark.append(shape);header.append(mark);
+  }
+  identity.append(heading,integrationNode("p",[setup.user,setup.connection].filter(Boolean).join(" / ")));
+  header.append(identity);card.append(header);root.append(card);
+  const form=integrationNode("form");form.autocomplete="off";form.setAttribute("action","#");
   let status=null;
   function link(url,label){const a=integrationNode("a",label);try{const u=new URL(url);if(u.protocol!=="https:")return integrationNode("span",label);a.href=u.href}catch{return integrationNode("span",label)}a.target="_blank";a.rel="noopener noreferrer";if(typeof access.openLink==="function")a.addEventListener("click",e=>{e.preventDefault();Promise.resolve(access.openLink(a.href)).catch(()=>{if(status)status.textContent="The host could not open this reference. Open the provider dashboard in your browser."})});return a}
   const inputs=[];
@@ -36,33 +57,81 @@ function mountIntegrationForm(root,setup,access){
     const wrap=integrationNode("div"),label=integrationNode("label"),row=integrationNode("div"),input=integrationNode("input");
     label.append(document.createTextNode(f.label+(f.required&&!f.stored?" *":"")));
     for(const item of Array.isArray(f.links)?f.links:[]){const source=link(item.url,item.label||"Official source");source.className="field-source";label.append(source)}
-    wrap.className="field";row.className="input-row";input.id="setup-"+f.key;label.htmlFor=input.id;input.type=f.secret?"password":"text";input.autocomplete="off";input.spellcheck=false;input.maxLength=4096;input.required=f.required&&!f.stored;input.placeholder=f.stored?"Already stored, leave blank to keep":(f.placeholder||"");
-    row.append(input);inputs.push({key:f.key,input});
+    wrap.className="field";row.className="input-row";input.id="setup-"+f.key;label.htmlFor=input.id;input.type=f.secret?"password":"text";input.autocomplete="off";input.spellcheck=false;input.maxLength=setup.environment?8192:4096;input.required=f.required&&!f.stored;input.placeholder=f.stored?"Already stored, leave blank to keep":(f.placeholder||"");
+    const help=integrationNode("small",f.description),feedback=integrationNode("small");
+    help.id=input.id+"-help";feedback.id=input.id+"-error";feedback.className="field-error";feedback.setAttribute("aria-live","polite");feedback.hidden=true;
+    input.setAttribute("aria-describedby",help.id);row.append(input);inputs.push({key:f.key,input,help,feedback});
     if(f.secret){const toggle=integrationNode("button","Show");toggle.type="button";toggle.setAttribute("aria-label","Show or hide "+f.label);toggle.addEventListener("click",()=>{input.type=input.type==="password"?"text":"password";toggle.textContent=input.type==="password"?"Show":"Hide"});row.append(toggle)}
-    wrap.append(label,row,integrationNode("small",f.description));form.append(wrap);
+    wrap.append(label,row,help,feedback);
+    if(convexDeployment&&f.key==="deploymentName"){
+      const target=integrationNode("details"),label=integrationNode("summary","Deployment name");
+      target.className="setup-target";label.append(integrationNode("span",f.stored?"Saved for this connection":"Inferred from the key"));
+      target.append(label,wrap);form.append(target);
+    }else form.append(wrap);
   }
   const configurationOnly=setup.provider==="google-oauth-app";
-  const save=integrationNode("button",configurationOnly?"Save OAuth app configuration":"Validate & save");status=integrationNode("p");save.type="button";save.className="primary";status.className="setup-status";status.setAttribute("role","status");status.setAttribute("aria-live","polite");form.append(save,status);
-  const guide=integrationNode("details"),summary=integrationNode("summary","How to get this credential"),steps=integrationNode("ol");guide.open=true;guide.append(summary);
+  const save=integrationNode("button",setup.environment?"Save environment secret":configurationOnly?"Save OAuth app configuration":"Verify & save");
+  status=integrationNode("p");status.className="setup-status";status.setAttribute("role","status");
+  save.type="button";save.className="primary";
+  const actions=integrationNode("div"),attempts=integrationNode("small");actions.className="setup-actions";attempts.setAttribute("role","status");
+  const reopen=integrationNode("button",access.onReopen?"Reopen secure setup":"Open Integrations in browser");
+  reopen.type="button";reopen.className="primary";reopen.hidden=true;actions.append(attempts,save,reopen);form.append(status,actions);
+  const guide=integrationNode("details"),summary=integrationNode("summary",setup.environment?"Before you save":"How to get this credential"),steps=integrationNode("ol");guide.append(summary);
   if(configurationOnly&&setup.redirectUri)guide.append(integrationNode("p","Register this exact authorized redirect URI in Google Cloud:"),integrationNode("small",setup.redirectUri));
   guide.append(link(setup.guidance.url,"Open official provider dashboard"));for(const text of setup.guidance.steps)steps.append(integrationNode("li",text));guide.append(steps,link(setup.guidance.reference,"Official documentation"));
-  const storage=integrationNode("details");storage.append(integrationNode("summary","Storage and privacy"),integrationNode("p",setup.store),integrationNode("p","The form expires after 10 minutes and closes after a successful save. Existing keys are never displayed. Blank fields keep existing values. If a key was shared publicly, revoke it at its provider."));
-  aside.append(guide,storage);grid.append(form,aside);root.append(grid);
+  const storage=integrationNode("details");storage.append(integrationNode("summary","Storage and privacy"),integrationNode("p",setup.store),integrationNode("p",setup.environment?"This form expires in 10 minutes. It permits one write to the destination shown.":"The form expires after 10 minutes and closes after a successful save. Existing keys are never displayed. Blank fields keep existing values. If a key was shared publicly, revoke it at its provider."));
+  card.append(form,guide,storage);heading.focus({preventScroll:true});
   let used=false;const abort=new AbortController();
-  const expire=()=>{used=true;save.disabled=true;inputs.forEach(f=>{f.input.value="";f.input.disabled=true});status.textContent="Setup expired. Open a new secure form."};
-  const timer=setTimeout(expire,Math.max(0,setup.expiresAt-Date.now()));
+  function remaining(count){
+    if(!Number.isInteger(count)||count<0)return;
+    attempts.textContent=count===1?"1 validation attempt left":count+" validation attempts left";
+  }
+  function showError(message,key){
+    const field=inputs.find(f=>f.key===key);
+    status.textContent=field?"":message;
+    for(const entry of inputs){
+      const invalid=field===entry;
+      const disclosure=invalid&&entry.input.closest("details");if(disclosure)disclosure.open=true;
+      entry.feedback.hidden=!invalid;entry.feedback.textContent=invalid?message:"";
+      entry.input.setAttribute("aria-invalid",String(invalid));
+      entry.input.setAttribute("aria-describedby",entry.help.id+(invalid?" "+entry.feedback.id:""));
+    }
+  }
+  function closeFields(){used=true;save.disabled=true;inputs.forEach(f=>{f.input.value="";f.input.disabled=true})}
+  function expire(message){
+    closeFields();status.textContent=message;attempts.textContent="";save.hidden=true;
+    reopen.hidden=!(access.onReopen||access.openBrowser);
+  }
+  reopen.addEventListener("click",async()=>{
+    if(!access.onReopen){access.openBrowser?.();return}
+    reopen.disabled=true;status.textContent="Opening secure setup…";
+    try{await access.onReopen(abort.signal)}catch{
+      if(!abort.signal.aborted)status.textContent="Sign in to MSO as Owner and reopen setup from this connection.";
+    }finally{reopen.disabled=false}
+  });
+  remaining(setup.remainingAttempts);
+  const timer=setTimeout(()=>expire("Setup expired. Reopen secure setup."),Math.max(0,setup.expiresAt-Date.now()));
   form.addEventListener("submit",e=>e.preventDefault());
   form.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement){e.preventDefault();save.click()}});
   save.addEventListener("click",async e=>{
-    e.preventDefault();if(used||save.disabled||!form.reportValidity())return;save.disabled=true;status.textContent=configurationOnly?"Saving app configuration; user consent is separate…":"Checking provider access…";
-    const values={};for(const f of inputs)if(f.input.value.trim())values[f.key]=f.input.value.trim();
+    e.preventDefault();if(used||save.disabled||!form.reportValidity())return;
+    save.disabled=true;showError(configurationOnly?"Saving app configuration…":"Checking provider access…");
+    const values={};for(const f of inputs)if(f.input.value)values[f.key]=setup.environment?f.input.value:f.input.value.trim();
     try{
       const response=await fetch(endpoint,{method:"POST",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"save",values}),signal:AbortSignal.any([abort.signal,AbortSignal.timeout(45000)])});
       const data=await response.json();
-      if(!response.ok){const messages={credential_validation_failed:"The provider rejected this key or could not be reached. Check key type, permissions, and expiry; nothing was saved.",invalid_credential_format:"Check the credential format and remove pasted line breaks.",connection_changed_reopen_setup:"This connection changed after the form opened. Reopen it before updating credentials.",required_fields_missing:"Complete all required fields.",enter_at_least_one_value:"Enter a value to update.",setup_expired_or_invalid:"Setup expired or already used. Open a new form."};const base=messages[data.error]||"Unable to save. Reopen setup or check the provider; nothing was displayed.";throw new Error(typeof data.detail==="string"&&data.detail?"Provider said: "+data.detail.slice(0,200):base)}
-      used=true;clearTimeout(timer);inputs.forEach(f=>{f.input.value="";f.input.disabled=true});save.textContent="Saved";status.textContent=data.configurationOnly?"OAuth app configuration saved. Create or select a Google service connection to complete consent and verify API access.":"Verified and saved in MSO. This setup session is now closed.";
-    }catch(error){status.textContent=error.message||"Connection failed. Check MSO connectivity."}finally{if(!used)save.disabled=false;for(const key of Object.keys(values))delete values[key]}
+      if(!response.ok){
+        const message=typeof data.message==="string"?data.message:"MSO could not save this credential. Check the fields and try again.";
+        if(response.status===401||response.status===409||data.remainingAttempts===0){
+          clearTimeout(timer);expire(message+(data.remainingAttempts===0&&data.error==="credential_validation_failed"?" Reopen setup for more attempts.":""));
+        }else{remaining(data.remainingAttempts);showError(message,data.field)}
+        return;
+      }
+      closeFields();clearTimeout(timer);attempts.textContent="";save.textContent="Saved";
+      status.textContent=setup.environment?"Environment secret saved at the provider.":data.verified?"Verified and saved in MSO.":"Saved in MSO. Verification is separate for this credential.";
+    }catch{if(!abort.signal.aborted&&!used)showError("Could not reach MSO. Check your connection and try again.")}
+    finally{if(!used)save.disabled=false;for(const key of Object.keys(values))delete values[key]}
   });
-  return()=>{abort.abort();clearTimeout(timer);inputs.forEach(f=>{f.input.value=""});root.replaceChildren();root.classList.remove("integration")};
+  return()=>{abort.abort();clearTimeout(timer);inputs.forEach(f=>{f.input.value=""});root.replaceChildren();root.classList.remove("integration","setup-mounted")};
 }
 `;

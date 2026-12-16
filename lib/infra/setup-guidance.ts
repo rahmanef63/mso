@@ -74,6 +74,11 @@ export function setupGuidance(provider: InfraProviderRef, method: SetupMethod) {
   const canonical = resolveProviderId(provider) ?? throwUnsupported();
   const id = canonical;
   if (id === GOOGLE_APP_PROVIDER || isGoogleProvider(id)) return googleGuidance(id);
+  if (id === "convex" && method === "deployment") return {
+    url: "https://dashboard.convex.dev/",
+    reference: "https://docs.convex.dev/production/hosting/hosting-and-ci",
+    steps: ["Select the intended project in the Convex dashboard.", "In Settings → Deploy Keys, choose Generate Production Deploy Key.", "Copy the full key into Deployment key. MSO can infer the deployment name for a new connection."],
+  };
   if(id==="doku")return method==="payment"?{url:"https://dashboard.doku.com/bo/developer/api-keys",reference:"https://developers.doku.com/get-started-with-doku-api/signature-component/non-snap/signature-component-from-request-header",steps:["Open DOKU Back Office → Developer → API Keys.","Use Client ID + Secret Key for the signed Non-SNAP payment API; the API Key is not a substitute for the HMAC Secret Key.","Choose sandbox first unless this project is explicitly approved for live payments.","Enter credentials only in this private setup form. MSO verifies them with a signed read-only status lookup before saving."]}:{url:"https://developers.doku.com/accept-payments/doku-mcp-server",reference:"https://developers.doku.com/accept-payments/doku-mcp-server",steps:["Open DOKU's official MCP Server guide and choose Sandbox first unless this project is explicitly approved for production payments.","Use the DOKU MCP Client ID + MCP API Key; do not substitute the Payment REST Secret Key.","Enter them only in this private setup form; do not paste them into chat, Baton notes, RR, Git, or project MCP JSON.","MSO calls the fixed official DOKU MCP endpoint with a read-only MCP initialize request before saving the connection."]};
   if (id in ADDITIONAL_GUIDANCE) return ADDITIONAL_GUIDANCE[id as AdditionalProviderId];
   const guides = {

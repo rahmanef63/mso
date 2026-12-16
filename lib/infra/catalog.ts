@@ -1,6 +1,7 @@
 import { GOOGLE_PROVIDERS, GOOGLE_APP_PROVIDER, isGoogleProvider, normalizeGoogleConfig } from "./google-native-config";
 import { normalizeMcpEndpoint, parseMcpToolAllowlist } from "./mcp-policy";
 import { ADDITIONAL_PROVIDERS, type AdditionalProviderId } from "./additional-providers";
+import { normalizeConvexDeploymentFields } from "./convex-deployment-key";
 import { CONVEX_DEPLOYMENT_KINDS, CONVEX_LEGACY_PROVIDER_ID, INFRA_PROVIDER_IDS, type ConvexDeploymentKind, type InfraProviderDefinition, type InfraProviderId, type InfraProviderValues } from "./types";
 
 const additional = Object.fromEntries(Object.entries(ADDITIONAL_PROVIDERS).map(([id, value]) => [id, { ...value, fields: value.fields.map(f => ({ ...f })) }])) as Record<AdditionalProviderId, InfraProviderDefinition>;
@@ -167,7 +168,7 @@ export function normalizeInfraValues(id: InfraProviderId | string, raw: Record<s
     // Field-level only: normalizeInfraValues sees partial updates (a single
     // rotated key), so cross-field shape coherence belongs to the doctor.
     if (out.deploymentKind !== undefined && !isConvexDeploymentKind(out.deploymentKind)) throw new Error("Convex deploymentKind must be cloud or self-hosted");
-    if (out.deploymentName && !/^[a-z0-9][a-z0-9-]{1,62}$/.test(out.deploymentName)) throw new Error("Invalid deployment name");
+    normalizeConvexDeploymentFields(out);
     if (out.apiUrl) {
       let url: URL; try { url = new URL(out.apiUrl); } catch { throw new Error("Invalid deployment URL"); }
       if (url.username || url.password || url.search || url.hash || (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))) throw new Error("Invalid deployment URL");
