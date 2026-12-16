@@ -46,7 +46,7 @@ test("history dismiss removes the matching live toast and clear resets session h
   assert.equal(history[0].id, expired);
   assert.deepEqual(store.getItems(), []);
   store.clear();
-  assert.deepEqual(history, []);
+  assert.equal(history.length, 0);
 
   store.push({ title: "Next session" });
   assert.deepEqual(history.map((item) => item.title), ["Next session"]);
