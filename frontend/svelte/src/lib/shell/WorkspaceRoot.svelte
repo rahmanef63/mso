@@ -1,4 +1,7 @@
 <script lang="ts">
+  import type { CornerAction, ShellPanel } from "./desktop-actions.ts";
+  import { normalizeLiveWallpaper, type LiveWallpaperId } from "../settings/live-wallpaper-prefs.ts";
+  import { subscribeSavedTweaks } from "../settings/prefs-api.ts";
   import { onMount, setContext } from "svelte";
   import { clearSessionClipboard } from "./clipboard-store.ts";
   import Monitor from "../Monitor.svelte";
@@ -9,8 +12,6 @@
   import LazyModals from "./LazyModals.svelte";
   import NotificationToast from "./NotificationToast.svelte";
   import DesktopIcons from "./DesktopIcons.svelte";
-  import WidgetsBar from "./WidgetsBar.svelte";
-  import DesktopWidgets from "./DesktopWidgets.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import AppleIcons from "./AppleIcons.svelte";
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
@@ -124,6 +125,10 @@
 
   let layout = $state<ShellLayoutState>(winStore.getState());
   let toasts = $state<readonly NotificationItem[]>(notifStore.getItems());
+  let historyItems = $state.raw<readonly NotificationItem[]>([]);
+  let panel = $state<ShellPanel | null>(null);
+  let hotCorners = $state(false);
+  let liveWallpaperChoice = $state<LiveWallpaperId | null>(null);
   let ctxState = $state<ContextMenuState>(ctxStore.getState());
   let activeSession = $state<Session | null>(null);
   let signingOut = $state(false);
@@ -257,6 +262,9 @@
     };
   });
   let isDesktopFloating = $derived(isDesktopShell && effectiveViewportWidth >= 720 && Boolean(activeSession?.authenticated));
+  let allowDesktopCommands = $derived(isDesktopFloating && !controlOpen && !paletteOpen &&
+    !forceQuitOpen && !shortcutsOpen && !missionOpen && !launchpadOpen && !startMenuOpen &&
+    !runDialogOpen && !ctxState.open && (!panel || panel === "switcher"));
   // Reserve the largest resting Dock plus its padding and edge clearance.
   let sideDockWidth = $derived(resolvedChrome === "macos" && activeSession?.authenticated
     && shellPrefs.dockPosition !== "bottom" && shellPrefs.dockVisibility === "always" ? 90 : 0);
@@ -294,9 +302,38 @@
     startMenuOpen = false;
     runDialogOpen = false;
     ctxStore.close();
+    panel = null;
   }
 
+  function toggleCorners() {
+    hotCorners = !hotCorners;
+    if (!DEMO_ACTIVE) writeStored("mso.shell.hotCorners", String(hotCorners));
+  }
+
+  function handleCorner(action: CornerAction) {
+    closeShellOverlays();
+    if (action === "overview") missionOpen = true;
+    else if (action === "search") paletteOpen = true;
+    else winStore.minimizeAll();
+  }
+
+  function openPanel(next: ShellPanel) {
+    if (!activeSession?.authenticated || locked) return;
+    closeShellOverlays();
+    controlOpen = paletteOpen = shortcutsOpen = false;
+    panel = next;
+  }
+
+  function editWidgets() {
+    window.dispatchEvent(new CustomEvent("mso:edit-widgets"));
+  }
+
+  $effect(() => subscribeSavedTweaks((tweaks) => {
+    if (activeSession?.authenticated) liveWallpaperChoice = normalizeLiveWallpaper(tweaks.liveWallpaper);
+  }));
+
   $effect(() => {
+    if (locked || (!isDesktopFloating && panel === "switcher")) panel = null;
     if (locked || !activeSession?.authenticated) dockMotion.cancel();
   });
 
@@ -329,6 +366,7 @@
       const appearance = extractAppearanceFromTweaks(prefs.tweaks);
       themeMode = appearance.theme;
       wallpaper = appearance.wallpaper;
+      liveWallpaperChoice = normalizeLiveWallpaper(prefs.tweaks?.liveWallpaper);
       applyAppearanceToDom(appearance);
       accentColor = parseAccent(prefs.tweaks?.accent) ?? accentColor;
       applyThemePresetToDom(prefs.tweaks?.preset);
@@ -426,6 +464,11 @@
     onShortcuts: () => { shortcutsOpen = true; },
     onSignOut: () => void handleSignOut(),
     onOpenApp: openApp,
+    onNotifications: () => openPanel("notifications"),
+    onThemes: () => openPanel("themes"),
+    onSwitch: isDesktopFloating && openWindows.length ? () => openPanel("switcher") : undefined,
+    onCorners: isDesktopFloating && resolvedChrome === "macos" ? toggleCorners : undefined,
+    hotCorners,
   }));
 
   function applyTheme(theme: string) {
@@ -472,6 +515,8 @@
       ...(activeSession.role === "owner" ? [{ id: "open-term", label: "Open Terminal", onSelect: () => openApp("terminal", "Terminal") }] : []),
       { id: "open-settings", label: windows ? "Settings" : "System Settings...", onSelect: () => openApp("settings", "Settings") },
       { type: "sep" },
+      { id: "edit-widgets", label: windows ? "Edit widgets" : "Edit Widgets…", onSelect: editWidgets },
+      { id: "presets", label: "Theme presets…", onSelect: () => openPanel("themes") },
       { id: "wp-cycle", label: windows ? "Next wallpaper" : "Change Wallpaper", onSelect: cycleWallpaper },
       { type: "sep" },
       { id: "theme-dark", label: windows ? "Dark" : "Dark Appearance", checked: themeMode === "dark", onSelect: () => applyTheme("dark") },
@@ -551,7 +596,11 @@
   }
 
   function handleGlobalKeydown(event: KeyboardEvent) {
-    if (locked) return;
+    if (panel && event.key === "Escape" && !document.querySelector("dialog[open]")) {
+      panel = null;
+      return;
+    }
+    if (locked || event.defaultPrevented || panel || document.querySelector("dialog[open]")) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       closeShellOverlays();
@@ -629,6 +678,8 @@
         }
       }
     });
+    hotCorners = !DEMO_ACTIVE && readStored("mso.shell.hotCorners") === "true";
+    const unsubHistory = notifStore.subscribeHistory((items) => { historyItems = items; });
     const unsubNotif = notifStore.subscribe((next) => { toasts = next; });
     const unsubCtx = ctxStore.subscribe((next) => { ctxState = next; });
 
@@ -642,6 +693,7 @@
       dockMotion.cancel();
       unsubWin();
       unsubNotif();
+      unsubHistory();
       unsubCtx();
       clearSessionClipboard();
       notifStore.dispose();
@@ -657,6 +709,8 @@
     if (!next?.authenticated || changedAccess) {
       dockMotion.cancel();
       clearSessionClipboard();
+      prefsBootAbort?.abort();
+      liveWallpaperChoice = null;
       notifStore.clear();
       locked = false;
       closeShellOverlays();
@@ -704,15 +758,27 @@
   <Monitor bind:this={monitorRef} onSessionChange={handleSessionChange} compact />
 {/snippet}
 
+{#snippet widgetStack()}
+  {#await import("./DesktopWidgets.svelte") then { default: DesktopWidgets }}
+    <DesktopWidgets chrome={resolvedChrome} />
+  {:catch}
+    <span role="status">Widgets unavailable</span>
+  {/await}
+{/snippet}
+
 {#snippet widgetsSnippet()}
   {#if activeSession?.authenticated}
+    {#await import("./WidgetsBar.svelte") then { default: WidgetsBar }}
     <WidgetsBar
       openWindowCount={openWindows.length}
       {resolvedChrome}
       role={activeSession.role}
       onOpenApp={(app, title) => openApp(app, title)}
     />
-    <DesktopWidgets chrome={resolvedChrome} />
+    {:catch}
+      <span role="status">Widget bar unavailable</span>
+    {/await}
+    {@render widgetStack()}
   {/if}
 {/snippet}
 
@@ -831,7 +897,15 @@
     aria-hidden="true"
     style:background-image={wallpaperBg}
     style:filter={workspaceFilter}
-  ></div>
+  >
+    {#if activeSession?.authenticated && isDesktopShell && liveWallpaperChoice}
+      {#await import("./LiveWallpaper.svelte") then { default: LiveWallpaper }}
+        <LiveWallpaper enabled={!locked} choice={liveWallpaperChoice} />
+      {:catch}
+        <!-- Keep the selected still image if the optional layer is unavailable. -->
+      {/await}
+    {/if}
+  </div>
   {#if resolvedChrome === "ios"}
     {#if chromeView.loaded.iosShell}
       {@const IosHomeScreen = chromeView.loaded.iosShell}
@@ -973,6 +1047,9 @@
         onChromeChange={setChrome}
         onShellMenu={openShellMenu}
         onThemeChange={applyTheme}
+        onShowThemes={() => openPanel("themes")}
+        onNotifications={() => openPanel("notifications")}
+        {hotCorners} onToggleCorners={toggleCorners}
         onCycleWallpaper={cycleWallpaper}
         onLock={() => { locked = true; }}
         onForceQuit={() => { forceQuitOpen = true; }}
@@ -1011,7 +1088,7 @@
                windows. It is not part of widgetsSnippet because that one is the shell
                slot for iOS/Android/Dashboard, which pass it down themselves. -->
           <div class="desktop-widget-layer">
-            <DesktopWidgets chrome={resolvedChrome} />
+            {@render widgetStack()}
           </div>
         {/if}
       </div>
@@ -1065,12 +1142,50 @@
         onMinimizeAll={() => winStore.minimizeAll()}
         onSignOut={() => void handleSignOut()}
         onAppContextMenu={openDockAppContextMenu}
-        notifications={toasts}
-        onDismissNotification={(id) => notifStore.dismiss(id)}
+        notifications={historyItems}
+        onDismissNotification={(id) => notifStore.dismissHistory(id)}
       />
     {/if}
   {/if}
 </div>
+
+{#if activeSession?.authenticated && !locked}
+  {#if allowDesktopCommands}
+    {#await import("./AppSwitcher.svelte") then { default: AppSwitcher }}
+      <AppSwitcher windows={openWindows} focused={layout.focused} chrome={resolvedChrome}
+        open={panel === "switcher"} onOpen={() => openPanel("switcher")}
+        onSelect={(id) => winStore.restoreWindow(id)} onClose={() => { panel = null; }} />
+    {:catch}
+      {#if panel === "switcher"}{@render panelUnavailable()}{/if}
+    {/await}
+    {#if hotCorners && resolvedChrome === "macos" && !panel}
+      {#await import("./HotCorners.svelte") then { default: HotCorners }}
+        <HotCorners top={bannerHeight} onTrigger={handleCorner} />
+      {:catch}
+        {@render panelUnavailable()}
+      {/await}
+    {/if}
+  {/if}
+  {#if panel === "notifications"}
+    {#await import("./NotificationCenter.svelte") then { default: NotificationCenter }}
+      <NotificationCenter store={notifStore} demo={DEMO_ACTIVE} onClose={() => { panel = null; }} />
+    {:catch}
+      {@render panelUnavailable()}
+    {/await}
+  {:else if panel === "themes"}
+    {#await import("./ThemeQuickPicker.svelte") then { default: ThemeQuickPicker }}
+      <ThemeQuickPicker open role={activeSession.role} onClose={() => { panel = null; }} />
+    {:catch}
+      {@render panelUnavailable()}
+    {/await}
+  {/if}
+{/if}
+
+{#snippet panelUnavailable()}
+  <div role="alert" class="panel-unavailable">Shell tools could not load.
+    <button type="button" onclick={() => { if (!panel) toggleCorners(); panel = null; }}>Dismiss</button>
+  </div>
+{/snippet}
 
 {#if launchpadOpen && chromeView.loaded.launchpad}
   {@const LaunchpadModal = chromeView.loaded.launchpad}
@@ -1116,6 +1231,7 @@
   {commands} shortcuts={SHORTCUTS} theme={themeMode} {chromeChoice} {resolvedChrome}
   role={activeSession?.role ?? null} deviceLabel={activeSession?.deviceLabel ?? null} {openWindows}
   {brightness} {nightShift} {isDark}
+  onNotifications={() => openPanel("notifications")} onShowThemes={() => openPanel("themes")}
   onClosePalette={() => { paletteOpen = false; }} onCloseControl={() => { controlOpen = false; }}
   onCloseForceQuit={() => { forceQuitOpen = false; }} onCloseShortcuts={() => { shortcutsOpen = false; }}
   onThemeChange={applyTheme} onChromeChange={setChrome}
@@ -1126,3 +1242,12 @@
   onForceClose={forceCloseWindow} onCloseAll={forceCloseAll} onSignOut={() => void handleSignOut()}
 />
 <NotificationToast items={toasts} onDismiss={(id) => notifStore.dismiss(id)} />
+
+
+<style>
+  .panel-unavailable {
+    position: fixed; z-index: 9900; inset: 12% auto auto 50%; transform: translateX(-50%);
+    background: var(--panel); color: var(--text); padding: 12px; border: 1px solid var(--border);
+    display: flex; gap: 10px; align-items: center; border-radius: 12px;
+  }
+</style>

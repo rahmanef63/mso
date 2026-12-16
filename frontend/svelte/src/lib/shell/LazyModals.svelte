@@ -19,7 +19,7 @@
     commands, shortcuts, theme, chromeChoice, resolvedChrome, role, deviceLabel, openWindows,
     brightness = 74, nightShift = false, isDark = false,
     onClosePalette, onCloseControl, onCloseForceQuit, onCloseShortcuts,
-    onThemeChange, onChromeChange, onBrightnessChange, onNightShiftChange,
+    onNotifications, onShowThemes, onThemeChange, onChromeChange, onBrightnessChange, onNightShiftChange,
     onLock, onUnlock, onOpenForceQuit,
     onForceClose, onCloseAll, onSignOut,
   }: {
@@ -43,6 +43,8 @@
     onCloseControl: () => void;
     onCloseForceQuit: () => void;
     onCloseShortcuts: () => void;
+    onNotifications: () => void;
+    onShowThemes: () => void;
     onThemeChange: (t: ThemeChoice) => void;
     onChromeChange: (c: ChromeChoice) => void;
     onBrightnessChange?: (v: number) => void;
@@ -142,7 +144,7 @@
       {brightness}
       {nightShift}
       {isDark}
-      {onThemeChange}
+      {onNotifications} {onShowThemes} {onThemeChange}
       {onChromeChange}
       {onBrightnessChange}
       {onNightShiftChange}

@@ -20,7 +20,7 @@
     resolvedChrome,
     role,
     openWindowCount,
-    onThemeChange,
+    onNotifications, onShowThemes, onThemeChange,
     onChromeChange,
     onLock,
     onOpenForceQuit,
@@ -37,6 +37,8 @@
     resolvedChrome: ChromeProfile;
     role: string | null;
     openWindowCount: number;
+    onNotifications: () => void;
+    onShowThemes: () => void;
     onThemeChange: (t: ThemeChoice) => void;
     onChromeChange: (c: ChromeChoice) => void;
     onLock: () => void;
@@ -465,6 +467,12 @@
           </button>
         </div>
 
+        {#if role}
+          <div class="cc-select-grid">
+            <button type="button" onclick={onNotifications}>Notification Center</button>
+            <button type="button" onclick={onShowThemes}>Theme presets</button>
+          </div>
+        {/if}
         <div class="cc-select-grid">
           <div class="cc-field cc-field-theme">
             <span class="cc-field-label">Theme</span>
