@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtilityIcon from "../shell/UtilityIcon.svelte";
   import NoMatches from "../shell/NoMatches.svelte";
   import type { ChromeProfile } from "../shell/chrome-profile.ts";
   import type { ManagedAppsState } from "../managed-apps/managed-apps-api.ts";
@@ -68,9 +69,7 @@
       {/if}
       <button type="button" class="refresh" disabled={loading || busy} onclick={onRefresh}
         aria-label="Refresh app catalog" title="Refresh app catalog">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <UtilityIcon name="refresh" size={17} />
       </button>
     </div>
   </div>

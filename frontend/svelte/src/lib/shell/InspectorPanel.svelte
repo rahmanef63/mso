@@ -105,7 +105,9 @@
     background: var(--feature-panel);
     overflow-wrap: anywhere;
   }
+  .runtime dl.utility-properties > div { flex-wrap: wrap; row-gap: 0.125rem; }
   .runtime dt { flex: 0 1 auto; }
+  .runtime dd { margin-inline-start: auto; max-width: 100%; }
   .window-stack { background: none; padding: 0; min-width: 0; }
   .stack-order { margin-block-end: 0.5rem; }
   button.utility-icon {

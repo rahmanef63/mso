@@ -1,4 +1,5 @@
 <script lang="ts">
+  import UtilityIcon from "../shell/UtilityIcon.svelte";
   import type { WorkflowsTab } from "./workflows-api.ts";
   import type { StudioPane } from "./workflow-studio-helpers.ts";
 
@@ -29,7 +30,11 @@
     {#if tab === "graphs" && hasGraph}
       <button type="button" class="primary" disabled={busy || dirty} title={dirty ? "Save draft before running" : "Run workflow"} onclick={onRun} aria-label="Run workflow">Run</button>
     {/if}
-    <button type="button" disabled={loadKind === "loading" || busy || dirty} onclick={onRefresh}>{loadKind === "loading" ? "Loading..." : "Refresh"}</button>
+    <button type="button" class="wf-refresh" aria-label={loadKind === "loading" ? "Loading workflows" : "Refresh workflows"}
+      title="Refresh workflows" disabled={loadKind === "loading" || busy || dirty} onclick={onRefresh}>
+      <UtilityIcon name="refresh" size={18} />
+      <span>{loadKind === "loading" ? "Loading..." : "Refresh"}</span>
+    </button>
   </div>
 </header>
 {#if dirty}

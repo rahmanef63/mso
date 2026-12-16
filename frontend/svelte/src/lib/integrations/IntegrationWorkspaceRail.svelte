@@ -124,8 +124,8 @@
             {#if facet.isDefault}
               <span class="int-rail-default" aria-hidden="true"></span>
             {/if}
-            <span class="int-rail-count" aria-hidden="true">{facet.connectionCount}</span>
           </button>
+          <span class="int-rail-count" aria-hidden="true">{facet.connectionCount}</span>
         </div>
       {/each}
     </div>

@@ -16,6 +16,7 @@ const require = createRequire(import.meta.url);
 const axePath = process.argv.includes("--axe")
   ? createRequire(require.resolve("@axe-core/playwright")).resolve("axe-core/axe.min.js")
   : undefined;
+const compact = process.argv.includes("--compact");
 const profiles = ["macos", "ios", "android", "windows", "dashboard"];
 const results = [];
 const failures = [];
@@ -34,10 +35,12 @@ try {
   async function review(shell) {
     const phone = shell === "ios" || shell === "android";
     const page = await browser.newPage({
-      viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 850 },
+      viewport: compact
+        ? (phone ? { width: 320, height: 640 } : { width: 1024, height: 768 })
+        : (phone ? { width: 390, height: 844 } : { width: 1366, height: 850 }),
       hasTouch: phone,
       reducedMotion: "reduce", serviceWorkers: "block",
-      colorScheme: shell === "android" || shell === "windows" ? "dark" : "light",
+      colorScheme: (shell === "android" || shell === "windows") !== compact ? "dark" : "light",
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -73,7 +76,7 @@ try {
       );
       await page.screenshot({ path: join(dir, `${shell}-${app}.jpg`), quality: 78 });
       const axe = axePath ? await frame.evaluate(inspectAccessibility) : undefined;
-      const result = { shell, app, ...layout, unnamedButtons, errors: errors.splice(0), axe };
+      const result = { shell, app, viewport: page.viewportSize(), ...layout, unnamedButtons, errors: errors.splice(0), axe };
       results.push(result);
       if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
           || layout.workspace !== shell || layout.frame !== shell || unnamedButtons.length

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import AppDetailDrawer from "../managed-apps/AppDetailDrawer.svelte";
   import { createManagedAppsController, type ManagedAppItem, type ManagedAppsState } from "../managed-apps/managed-apps-api.ts";
   import type { ChromeProfile } from "../shell/chrome-profile.ts";
   import { getWinState, setWinState } from "../shell/window-feature-state.ts";
@@ -18,7 +17,6 @@
   import "./store-layout.css";
   import CatalogDetailDrawer from "./CatalogDetailDrawer.svelte";
   import CatalogDialog from "./CatalogDialog.svelte";
-  import ConnectAppPanel from "./ConnectAppPanel.svelte";
 
   let { role = null, resolvedChrome = "macos", winId, onOpenApp, demo = false }: {
     role?: "viewer" | "operator" | "owner" | null;
@@ -197,14 +195,30 @@
     {#if adding}
       <CatalogDialog title="Add an app" {busy} onClose={() => { adding = null; }}>
         {#if registry.kind === "ready" && registry.error}<p class="feedback error" role="alert">{registry.error}</p>{/if}
-        <ConnectAppPanel {busy} initialManifest={adding.manifest}
-          onCreate={(draft) => registryController?.connect(draft) ?? Promise.resolve(false)}
-          onImport={(manifest, binding) => registryController?.importManifest(manifest, binding) ?? Promise.resolve(false)}
-          onCancel={() => { if (!busy) adding = null; }} />
+        {#await import("./ConnectAppPanel.svelte")}
+          <p role="status">Loading connection form…</p>
+        {:then { default: ConnectAppPanel }}
+          <ConnectAppPanel {busy} initialManifest={adding.manifest}
+            onCreate={(draft) => registryController?.connect(draft) ?? Promise.resolve(false)}
+            onImport={(manifest, binding) => registryController?.importManifest(manifest, binding) ?? Promise.resolve(false)}
+            onCancel={() => { if (!busy) adding = null; }} />
+        {:catch}
+          <p class="feedback error" role="alert">Could not load the connection form. Reload the workspace and try again.</p>
+        {/await}
       </CatalogDialog>
     {:else if managedSelection}
-      <AppDetailDrawer app={managedSelection} allowLoopback={false} refreshing={managed.kind === "loading"}
-        onclose={() => { managing = null; refreshManaged(); }} onchanged={refreshManaged} />
+      {#await import("../managed-apps/AppDetailDrawer.svelte")}
+        <CatalogDialog title={managedSelection.name} onClose={() => { managing = null; }}>
+          <p role="status">Loading app controls…</p>
+        </CatalogDialog>
+      {:then { default: AppDetailDrawer }}
+        <AppDetailDrawer app={managedSelection} allowLoopback={false} refreshing={managed.kind === "loading"}
+          onclose={() => { managing = null; refreshManaged(); }} onchanged={refreshManaged} />
+      {:catch}
+        <CatalogDialog title={managedSelection.name} onClose={() => { managing = null; }}>
+          <p class="feedback error" role="alert">Could not load app controls. Reload the workspace and try again.</p>
+        </CatalogDialog>
+      {/await}
     {:else if embedded && embedUrl}
       <CatalogDialog title={embedded.title} wide onClose={() => { embeddedKey = null; }}>
         <iframe src={embedUrl} title={embedded.title} sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>

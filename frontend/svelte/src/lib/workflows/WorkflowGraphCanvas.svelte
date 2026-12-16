@@ -30,6 +30,9 @@
   let camera = $state({ x: 0, y: 0, zoom: 1 });
   let { x: panX, y: panY, zoom } = $derived(camera);
   let overview = $derived(zoom < 0.9);
+  // A fitted graph shrinks the SVG coordinate system. Grow the hit area into
+  // the gap around a node without changing the graph bounds or port positions.
+  let hitPadding = $derived(Math.min(12, Math.max(0, (50 / zoom - STUDIO_NODE_H) / 2)));
   let pendingFrom = $state<{ nodeId: string; handle: string } | null>(null);
   let lastViewport = $state("");
   let fallback = $derived(synthesizeStudioGraph(graph));
@@ -131,6 +134,9 @@
               <g class="wf-node-action" role="button" tabindex="0"
                 aria-pressed={isSel} onclick={() => onSelectNode?.(node.id)} onkeydown={(e) => onKeyActivate(e, () => onSelectNode?.(node.id))}>
                 <title>{node.name} · {badge} ({node.type})</title>
+                {#if hitPadding > 0}
+                  <rect y={-hitPadding} width={STUDIO_NODE_W} height={STUDIO_NODE_H + 2 * hitPadding} fill="transparent" />
+                {/if}
                 {#if rState || isSel}<rect x="-3" y="-3" width={STUDIO_NODE_W + 6} height={STUDIO_NODE_H + 6} rx="12" fill="none" stroke={ringStroke} stroke-width={isSel ? 2.5 : 2} stroke-opacity="0.85" />{/if}
                 <rect width={STUDIO_NODE_W} height={STUDIO_NODE_H} rx="10" fill="var(--panel-solid)" stroke={ringStroke} stroke-width="1.5" />
                 <text x="14" y={badge === name ? 41 : 34} fill="var(--text)" font-size={overview ? 19 : 14} font-weight="600">{name}</text>
@@ -174,7 +180,12 @@
   .wf-svg-wrap svg { display: block; width: 100%; height: clamp(16rem, 49dvh, 37rem); user-select: none; }
   .wf-pan-bg { cursor: grab; } .wf-node-group { cursor: move; } .wf-edge-group { cursor: pointer; }
   .wf-canvas-controls button { min-width: var(--ui-control-height); min-height: var(--ui-control-height); padding-inline: 0.5rem; }
-  .wf-node-action:focus-visible rect, .wf-edge-group:focus-visible path:last-of-type { stroke: var(--accent); stroke-width: 3; }
+  @container feature (max-width: 19rem) {
+    .wf-canvas-controls { width: 100%; gap: 0.25rem; }
+    .wf-canvas-controls button { flex: 1; min-width: 48px; padding-inline: 0.125rem; }
+    .wf-canvas-controls .danger { flex-basis: 100%; }
+  }
+  .wf-node-action:focus-visible rect:not([fill="transparent"]), .wf-edge-group:focus-visible path:last-of-type { stroke: var(--accent); stroke-width: 3; }
   .wf-node-group text { pointer-events: none; }
   .wf-canvas-title strong { overflow-wrap: anywhere; }
 </style>

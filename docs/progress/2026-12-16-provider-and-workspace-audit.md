@@ -13,6 +13,6 @@ Store and Extensions share installed state with Settings. Session recovery, term
 
 After a production Svelte build and root dependency installation, run
 `cd frontend/svelte && node --experimental-strip-types tests/workspace-review.mjs --axe`.
-The command prints a temporary directory with screenshots and a JSON report. It walks the app registry in macOS, Windows, Android, iOS and Dashboard modes with API traffic blocked. It checks overflow, compact mobile targets, clipped buttons, split labels, unnamed buttons, shell persistence and accessibility issues in the active window.
+Add `--compact` to use 320 × 640 phones and 1024 × 768 desktops with opposite color preferences. The command prints a temporary directory with screenshots and a JSON report. It walks the app registry in macOS, Windows, Android, iOS and Dashboard modes with API traffic blocked. It checks overflow, compact mobile targets, clipped buttons, split labels, unnamed buttons, shell persistence and accessibility issues in the active window.
 
 These are Chromium emulations with demo data. Review the manual findings in the report, test keyboard and screen reader workflows, and verify native touch behavior on real phones before making accessibility claims.

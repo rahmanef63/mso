@@ -109,4 +109,14 @@
     .mso-app-store .filters select { flex: 1 1 0; min-width: 0; padding-inline: 0.375rem; }
     .mso-app-store .store-sections button { justify-content: center; flex: 1 1 0; padding-inline: 0.25rem; }
     .mso-app-store .store-sections svg { display: none; }
+    .mso-app-store .store-sections button[aria-selected="true"] .count { color: inherit; }
+  }
+  @container feature (max-width: 20rem) {
+    .mso-app-store .store-sections button {
+      flex-direction: column;
+      gap: 0;
+      line-height: 1.25;
+      font-size: 0.875rem;
+      padding-inline: 0;
+    }
   }
