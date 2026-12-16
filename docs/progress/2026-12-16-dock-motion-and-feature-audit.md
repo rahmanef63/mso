@@ -84,3 +84,29 @@ From `frontend/svelte`, run `bun run check`, `bun run test`, `bun run build` and
 restore, interruption, auto-hide, resize and both reduced-motion settings. For visual review,
 minimize Files with the title bar and restore from its own icon. Check the intermediate contour,
 the final position, and the absence of leftover overlays.
+
+## TSX inventory
+
+The Git trees at `82db5fac` and this branch contain zero TSX or JSX files. The parent
+of `0c324015` held 573 TSX files. That cutover removed 524 under `frontend/`, 32 under
+`components/`, 15 under `app/` and two under `lib/`. This measures source removal.
+Use the UX comparison and browser journeys to assess individual features.
+
+To reproduce the count, run the following from the repository root.
+
+```sh
+for rev in 0c324015^ 0c324015 82db5fac HEAD; do
+  git ls-tree -r --name-only "$rev" | awk -v rev="$rev" 'tolower($0) ~ /\.(tsx|jsx)$/ {n++} END {print rev, n+0}'
+done
+```
+
+The current UI has 253 Svelte files. TypeScript still handles browser geometry and state,
+the Bun API, tests and tooling. Of 2,496 TypeScript files, 1,117 end in `.test.ts`.
+The 23 Rust source files under `rust-shell/` include the host and native operations.
+The Dock effect uses DOM geometry and browser compositor APIs directly. A Rust bridge
+would still require a browser adapter for both.
+
+Keep v1 paths in `scripts/ux-parity.mjs` for comparison with old worktrees. The MCP
+navigator and skills reader handle files from other projects, including TSX. Update
+tests use synthetic filenames to cover older checkouts. The comments in `proxy.ts`
+and `lib/models/defaults.ts` now describe current behavior.

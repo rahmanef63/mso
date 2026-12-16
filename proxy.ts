@@ -1,4 +1,4 @@
-// Next 16 renamed middleware.ts → proxy.ts. Three jobs:
+// Request policy for the Bun router (lib/http/router.ts).
 //  1. Host → managed app: on a managed-app host (hermes.os.…, openclaw.os.…, from
 //     NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE) EVERY path is rewritten into that
 //     app's proxy route, so the dashboard is root-mounted at "/" on its own origin
@@ -9,12 +9,8 @@
 //     signed session cookie via requireSession(); this adds the second factor
 //     (mutating /api must come from our own origin), because those endpoints are
 //     literal host shell and the SameSite=Strict cookie is a single point.
-//  3. A per-request nonce + Content-Security-Policy on the HTML document. The app
-//     is PUBLIC and renders untrusted host content (fs bytes, terminal output),
-//     so a strict script-src is the XSS→host-RCE containment layer. Next reads
-//     the nonce from the REQUEST content-security-policy header and auto-nonces
-//     its own bootstrap + RSC inline scripts; x-nonce is our channel for the
-//     hand-written theme-noflash script in app/layout.tsx.
+//  3. The Bun router forwards the per-request CSP nonce to lib/http/static-assets.ts.
+//     The Svelte bootstrap scripts must carry that same nonce for strict-dynamic.
 import { MsoResponse } from "@/lib/http/mso-fetch";
 import type { MsoRequest } from "@/lib/http/mso-fetch";
 import {
@@ -353,9 +349,6 @@ export async function proxy(request: MsoRequest) {
     return MsoResponse.next();
   }
 
-  // Per-request nonce for the HTML document. Edge-safe (crypto + btoa, no
-  // Buffer). Next reads the nonce from the REQUEST content-security-policy header
-  // and auto-nonces its bootstrap + RSC scripts; x-nonce feeds our layout script.
   const nonce = btoa(crypto.randomUUID());
   const frameable = isLoopbackDevRequest(request);
   const csp = contentSecurityPolicy(nonce, frameable);
