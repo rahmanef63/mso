@@ -226,9 +226,10 @@ Draft PR; a local-only pass never implies CodeQL approval.
 Run validation with `umask 077`: security fixtures must create private files/directories, not inherit group-writable shell defaults. On a busy shared host, bound Vitest concurrency with `VITEST_MAX_WORKERS=2` before changing timeout or coverage limits.
 
 Follow `CLAUDE.md`: for feature PRs write a standalone conflict-free progress note under
-`docs/progress/YYYY-MM-DD-<slug>.md` (do **not** prepend to `docs/PROGRESS.md` or edit
-`docs/CHANGELOG.md` on PR branches; `gen-changelog.mjs --check` defers on PRs and
-`bun run ship` regenerates `docs/CHANGELOG.md` on `main`), run the relevant gates, and ship
+`docs/progress/YYYY-MM-DD-<slug>.md`. Keep `docs/PROGRESS.md` unchanged. Generate `docs/CHANGELOG.md` from committed
+history with `node scripts/gen-changelog.mjs` before PR verification. Commit the generated
+file using a `docs(changelog):` subject. Both `bun run pr:local` and GitHub check it strictly.
+Run the relevant gates and ship
 releases through `bun run ship "<conventional commit>"`. Do not replace the repository's
 release path with a bare push.
 
