@@ -9,7 +9,7 @@
 **MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Apps load on demand, show progress while opening and adapt when you resize their windows.
 [![MSO desktop tour with Alfa, project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
 
-On the current branch, right-click the desktop and choose **Edit Widgets** to add CPU, memory, storage, network, uptime, clock or calendar. Press **Ctrl+K** and search for **Switch apps**, **Notifications** or **Theme presets**. On macOS, enable **Hot Corners** from View. Owners can choose Drift or Starfield under **Settings → Appearance & Shell → Live wallpaper**.
+On the current branch, right-click the desktop and choose **Edit Widgets** to add CPU, memory, storage, network, uptime, clock or calendar. Press **Ctrl+K** and search for **Switch apps**, **Notification Center** or **Theme presets**. On macOS, enable **Hot Corners** from View. Owners can choose Drift or Starfield under **Settings → Appearance & Shell → Live wallpaper**.
 
 ## Mobile and CLI
 | iOS and Android | Interactive `mso` Agent terminal |

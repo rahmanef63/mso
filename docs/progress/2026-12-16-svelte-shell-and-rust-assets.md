@@ -6,7 +6,7 @@ The [migration inventory](../MIGRATION-STATUS.md) separates source ownership fro
 
 - Switch apps through the command palette or hold Ctrl or Command and press the backtick key. Shift reverses direction. Escape cancels. Browser and OS shortcuts can intercept Tab.
 - Turn on Hot Corners in the macOS View menu. Pause at the top right for Mission Control, bottom left for search, or bottom right to show the desktop.
-- Open Notifications to check the server and see the latest 50 messages for this session. The history resets on identity or role changes.
+- Open Notification Center to check the server and see the latest 50 messages for this session. The history resets on identity or role changes.
 - Edit Widgets previews the same data as the desktop cards. The gallery supports seven working widgets and lets users remove unsupported saved entries. Locking the workspace unmounts the gallery.
 - Theme presets reuse the Settings picker and the owner write policy. Drift and Starfield are local CSS effects. They default to off, pause while hidden and respect reduced motion. Saved HTML never executes.
 - Integrations uses one Svelte provider list across the shell and browser manager. The standalone manager loads a same-origin bundle under its existing nonce policy. The MCP fallback still works without that bundle.
