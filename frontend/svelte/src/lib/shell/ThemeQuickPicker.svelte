@@ -49,6 +49,12 @@
   bind:this={dialog}
   aria-labelledby={headingId}
   data-theme-quick-picker
+  onkeydown={(event) => {
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closePicker();
+  }}
   oncancel={(event) => { event.preventDefault(); closePicker(); }}
   onpointerdown={(event) => { if (event.target === dialog) closePicker(); }}
 >
