@@ -3,14 +3,14 @@
 > **Current reference.** Counts are checked against the directory tree by
 > `scripts/check-docs.mjs`; `frontend/svelte/src/lib/` remains the final authority.
 
-<!-- slice-catalog: svelte-modules=24 -->
+<!-- slice-catalog: svelte-modules=25 -->
 
 Every cockpit application lives under `frontend/svelte/src/lib/` and talks to the MSO
 backend (`lib/` + `app/api/**`) or native Rust shell (`rust-shell/`). The legacy Next.js /
 React `frontend/slices/` tree was archived to the private `mso-nextjs-checkpoint` repo and
 removed during the Svelte 5 + Rust Shell full cutover.
 
-## Svelte 5 Feature Modules (24)
+## Svelte 5 Feature Modules (25)
 
 | Module | Purpose |
 |---|---|
@@ -27,6 +27,7 @@ removed during the Svelte 5 + Rust Shell full cutover.
 | `files` | VPS Files manager |
 | `infra` | Dokploy/Cloudflare provider configuration and live inventory |
 | `integrations` | Integrations and Telegram/Discord Channels workspace |
+| `jellykit` | Per-category Jellykit external tool directory windows (`PDF`, `Images`, `Video`, `Audio`, `Developer`, and all 13 official categories) |
 | `managed-apps` | AppDeck managed OSS app install/lifecycle/update/backup/proxy |
 | `media` | Media viewer and reusable icon/image pickers |
 | `memory-graph` | Interactive knowledge and memory graph |

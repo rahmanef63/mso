@@ -31,6 +31,11 @@ export const DEFAULT_DOCK_GROUPS: readonly DockGroupSpec[] = [
     apps: ["media", "pickers", "image-editor", "media-studio", "reel-editor"],
   },
   {
+    id: "group-jellykit",
+    label: "Jellykit",
+    apps: ["jellykit", "jellykit-pdf", "jellykit-images", "jellykit-video", "jellykit-audio", "jellykit-developer"],
+  },
+  {
     id: "group-admin",
     label: "Admin",
     apps: ["integrations", "channels", "extensions", "store", "create-app", "devices", "clipboard", "shell-settings", "docs"],

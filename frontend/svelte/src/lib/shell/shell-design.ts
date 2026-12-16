@@ -118,6 +118,8 @@ export const WINDOW_ROLES: Readonly<Record<string, WindowRole>> = {
   clipboard: "utility", inspector: "utility", devices: "utility", "shell-settings": "utility",
   processes: "inventory", services: "inventory", packages: "inventory", apps: "inventory",
   explorer: "inventory", pickers: "inventory", "bot-desktops": "inventory", channels: "inventory",
+  jellykit: "inventory", "jellykit-pdf": "inventory", "jellykit-images": "inventory",
+  "jellykit-video": "inventory", "jellykit-audio": "inventory", "jellykit-developer": "inventory",
   files: "workspace", docs: "workspace", settings: "workspace", integrations: "workspace",
   "task-scheduler": "workspace", organization: "workspace", "agent-vault": "workspace",
   "agent-group": "workspace", "create-app": "workspace", assistant: "workspace",

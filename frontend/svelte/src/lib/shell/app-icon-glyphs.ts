@@ -95,6 +95,25 @@ const APP_GLYPH: Record<string, string> = {
     + '<circle cx="8.2" cy="10.2" r="1.1" fill="currentColor" stroke="none"/>'
     + '<circle cx="12" cy="8.2" r="1.1" fill="currentColor" stroke="none"/>'
     + '<circle cx="15.8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/>',
+  jellykit:
+    '<rect x="3.5" y="4.5" width="7" height="7" rx="1.8" fill="currentColor" fill-opacity="0.22"/>'
+    + '<rect x="13.5" y="4.5" width="7" height="7" rx="1.8"/>'
+    + '<rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/>'
+    + '<circle cx="17" cy="17" r="3.5" fill="currentColor" fill-opacity="0.26"/>',
+  "jellykit-pdf":
+    '<path d="M6 3.5h8.2L19 8.3V20.5H6z" fill="currentColor" fill-opacity="0.16"/>'
+    + '<path d="M14 3.5V8.5H19M8.8 13.2h6.4M8.8 16.6h4.2"/>',
+  "jellykit-images":
+    '<rect x="3.5" y="4.5" width="17" height="15" rx="2.4" fill="currentColor" fill-opacity="0.16"/>'
+    + '<circle cx="8.8" cy="9.5" r="1.6" fill="currentColor" stroke="none"/>'
+    + '<path d="M5 17.5l4.8-4.8 3.2 3.2 2.6-2.6 3.4 4.2"/>',
+  "jellykit-video":
+    '<rect x="3" y="6" width="12.5" height="12" rx="2.2" fill="currentColor" fill-opacity="0.18"/>'
+    + '<path d="M15.5 10.2l5.5-3.2v10l-5.5-3.2z"/>',
+  "jellykit-audio":
+    '<path d="M4.5 13v-2M8 16V8M12 19V5M16 16V8M19.5 13v-2" stroke-width="2.1"/>',
+  "jellykit-developer":
+    '<path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.2 5.5l-2.4 13"/>',
 };
 export function appGlyphMarkup(app: string): string {
   return Object.hasOwn(APP_GLYPH, app) ? APP_GLYPH[app] : GENERIC_GLYPH;

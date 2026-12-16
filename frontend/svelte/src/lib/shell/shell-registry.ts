@@ -21,6 +21,8 @@ export const APP_SLUGS: AppSlugMap = {
   "agent-vault": "agent-vault", "agent-group": "agent-group", media: "media", pickers: "pickers",
   "create-app": "create-app", camoufox: "camoufox", "bot-desktops": "bot-desktops", n8n: "n8n", t3: "t3",
   "image-editor": "image-editor", "media-studio": "media-studio", "reel-editor": "reel-editor",
+  jellykit: "jellykit", "jellykit-pdf": "jellykit-pdf", "jellykit-images": "jellykit-images",
+  "jellykit-video": "jellykit-video", "jellykit-audio": "jellykit-audio", "jellykit-developer": "jellykit-developer",
 };
 
 export function workspaceAppForPath(pathname: string): ReturnType<typeof urlToApp> {
@@ -59,6 +61,12 @@ export const DOCK_APPS: readonly DockAppDef[] = [
   { app: "image-editor", label: "Image Editor", title: "Image Editor" },
   { app: "media-studio", label: "Media Studio", title: "Media Studio" },
   { app: "reel-editor", label: "Reel Editor", title: "Reel Editor" },
+  { app: "jellykit", label: "Jellykit Tools", title: "Jellykit Tools", multi: true },
+  { app: "jellykit-pdf", label: "Jellykit PDF Tools", title: "PDF Tools" },
+  { app: "jellykit-images", label: "Jellykit Image Tools", title: "Image Tools" },
+  { app: "jellykit-video", label: "Jellykit Video Tools", title: "Video Tools" },
+  { app: "jellykit-audio", label: "Jellykit Audio Tools", title: "Audio Tools" },
+  { app: "jellykit-developer", label: "Jellykit Developer Tools", title: "Developer Tools" },
   { app: "camoufox", label: "Camoufox", title: "Camoufox Browser" },
   { app: "bot-desktops", label: "Bot Desktops", title: "Bot Desktops" },
   { app: "processes", label: "Open Processes", title: "Processes" },
@@ -89,6 +97,19 @@ export function visibleDockApps(role: string | null | undefined): DockAppDef[] {
   return DOCK_APPS.filter((item) =>
     (!item.ownerOnly || role === "owner") && (!item.operatorOrOwner || hasOperatorAccess(role)));
 }
+
+const JELLYKIT_EXTRA_CATEGORIES: ReadonlyArray<{ id: string; title: string }> = [
+  { id: "media", title: "Media Tools" },
+  { id: "data", title: "Data Tools" },
+  { id: "text", title: "Text Tools" },
+  { id: "design", title: "Design Tools" },
+  { id: "files", title: "File Tools" },
+  { id: "utilities", title: "Utility Tools" },
+  { id: "business", title: "Business Tools" },
+  { id: "career", title: "Career Tools" },
+  { id: "social", title: "Social Tools" },
+  { id: "security", title: "Security Tools" },
+];
 
 export function buildShellCommands(args: {
   authenticated: boolean;
@@ -125,6 +146,15 @@ export function buildShellCommands(args: {
       category: "Apps",
       keywords: [item.app, item.label],
       run: () => args.onOpenApp(item.app, item.title, item.payload, item.multi),
+    });
+  }
+  for (const cat of JELLYKIT_EXTRA_CATEGORIES) {
+    items.push({
+      id: `jellykit-${cat.id}`,
+      label: `Jellykit: ${cat.title}`,
+      category: "Jellykit",
+      keywords: ["jellykit", cat.id, cat.title.toLowerCase()],
+      run: () => args.onOpenApp("jellykit", `Jellykit: ${cat.title}`, cat.id, true),
     });
   }
   items.push({ id: "sign-out", label: "Sign out", category: "Session", run: args.onSignOut });

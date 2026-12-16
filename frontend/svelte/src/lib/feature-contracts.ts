@@ -15,6 +15,7 @@ export const FEATURE_CONTRACTS: Record<string, { surfaceKind: SurfaceKind; descr
   files: { surfaceKind: "frame", description: "VPS filesystem browser and editor" },
   infra: { surfaceKind: "frame", description: "Dokploy and Cloudflare infrastructure manager" },
   integrations: { surfaceKind: "iframe", description: "Integrations and Channels workspace" },
+  jellykit: { surfaceKind: "frame", description: "Jellykit per-category external tool directory" },
   "managed-apps": { surfaceKind: "frame", description: "AppDeck managed OSS app lifecycle manager" },
   media: { surfaceKind: "frame", description: "Media viewer and icon/image pickers" },
   "memory-graph": { surfaceKind: "frame", description: "Interactive knowledge and memory graph" },

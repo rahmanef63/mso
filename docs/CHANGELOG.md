@@ -8,10 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `shell` add Jellykit category windows and 552 attributed tool links
 - `artcraft` add local 20-CLI ArtCraft runtime and Universal Preview
 
 **Fixed**
 
+- `jellykit` register static resource limits and document test options
 - `artcraft` remediate CodeQL SVG sanitization and O_NOFOLLOW TOCTOU alerts
 
 **Tests**

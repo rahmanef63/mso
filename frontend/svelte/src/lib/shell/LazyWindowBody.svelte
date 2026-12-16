@@ -14,7 +14,7 @@
     win, session, layout, chromeChoice, resolvedChrome, viewportWidth,
     shellPrefs, wallpaper,
     onFilesPathChange, onThemeChange, onAccentChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
-    onEditorDirtyChange, onOpenManagedApps, onOpenApp, demo, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
+    onEditorDirtyChange, onOpenManagedApps, onOpenApp, onOpenCategoryWindow, demo, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
   }: {
     win: WindowState;
     session: Session;
@@ -33,6 +33,7 @@
     onEditorDirtyChange: (winId: string, dirty: boolean) => void;
     onOpenManagedApps: () => void;
     onOpenApp: (id: string) => boolean;
+    onOpenCategoryWindow?: (view: { id: string; title: string; appId: string }) => void;
     demo: boolean;
     onOpenInEditor: (path: string) => void;
     onOpenInMediaViewer?: (path: string) => void;
@@ -80,6 +81,12 @@
     "image-editor": () => import("../creative/ImageEditorApp.svelte"),
     "media-studio": () => import("../creative/MediaStudioApp.svelte"),
     "reel-editor": () => import("../creative/ReelEditorApp.svelte"),
+    jellykit: () => import("../jellykit/JellykitCategoryApp.svelte"),
+    "jellykit-pdf": () => import("../jellykit/JellykitCategoryApp.svelte"),
+    "jellykit-images": () => import("../jellykit/JellykitCategoryApp.svelte"),
+    "jellykit-video": () => import("../jellykit/JellykitCategoryApp.svelte"),
+    "jellykit-audio": () => import("../jellykit/JellykitCategoryApp.svelte"),
+    "jellykit-developer": () => import("../jellykit/JellykitCategoryApp.svelte"),
   };
 
   const cache = new Map<string, Promise<AnySliceComponent>>();
@@ -156,6 +163,14 @@
       };
     }
     if (win.app === "docs") return { winId: win.id };
+    if (win.app === "jellykit" || win.app.startsWith("jellykit-")) {
+      return {
+        winId: win.id,
+        appId: win.app,
+        initialCategory: win.payload,
+        onOpenCategoryWindow,
+      };
+    }
     if (["assistant", "agent-group", "create-app", "agent-vault"].includes(win.app))
       return { role: session.role, winId: win.id };
     if (ROLE_PROPS.has(win.app)) return { role: session.role };
