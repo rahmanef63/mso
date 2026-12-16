@@ -7,7 +7,7 @@
   } from "./org-mutations.ts";
 
   let {
-    mode, unit, seat, units, seats, busy, error, onsubmit, onclose,
+    mode, unit, seat, units, seats, busy, error, editConflict, canEditTarget, onreload, onsubmit, onclose,
   }: {
     mode: "unit" | "seat";
     unit: OrganizationUnit | null;
@@ -16,6 +16,9 @@
     seats: OrganizationSeat[];
     busy: boolean;
     error: string;
+    editConflict: "reload" | "changed" | null;
+    canEditTarget: boolean;
+    onreload: () => void;
     onsubmit: (payload: { unit?: Record<string, unknown>; seat?: Record<string, unknown> }) => void;
     onclose: () => void;
   } = $props();
@@ -41,7 +44,7 @@
 
   function submit(event: Event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || editConflict) return;
     if (mode === "unit") {
       const problem = validateUnitDraft(draftUnit);
       if (problem) { localError = problem; return; }
@@ -173,8 +176,8 @@
           <input id="seat-order" type="number" bind:value={draftSeat.sortOrder} />
         </div>
         <div class="field">
-          <label for="seat-target">Execution target</label>
-          <select id="seat-target" bind:value={draftSeat.targetKind}>
+          <label for="seat-target">Execution target{#if !canEditTarget} (Owner required){/if}</label>
+          <select id="seat-target" bind:value={draftSeat.targetKind} disabled={!canEditTarget}>
             {#each targetKinds as value (value)}<option value={value}>{value}</option>{/each}
           </select>
         </div>
@@ -183,7 +186,7 @@
           <input
             id="seat-ref"
             bind:value={draftSeat.targetRef}
-            disabled={draftSeat.targetKind === "none"}
+            disabled={!canEditTarget || draftSeat.targetKind === "none"}
             placeholder={draftSeat.targetKind === "project-agent" ? "project id" : "agent reference"}
           />
         </div>
@@ -200,7 +203,11 @@
     {/if}
 
     <footer class="org-drawer-foot">
-      <button type="submit" class="primary" disabled={busy}>{busy ? "Saving..." : "Save"}</button>
+      {#if editConflict === "reload"}
+        <button type="button" class="primary" disabled={busy} onclick={onreload}>Reload chart</button>
+      {:else if !editConflict}
+        <button type="submit" class="primary" disabled={busy}>{busy ? "Saving..." : "Save"}</button>
+      {/if}
       <button type="button" onclick={onclose} disabled={busy}>Cancel</button>
     </footer>
   </form>

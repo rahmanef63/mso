@@ -109,7 +109,7 @@ test("agent group draft validation catches empty names, profiles, and round boun
   assert.match(String(validateDraft(emptyDraft())), /group name/);
   assert.match(String(validateDraft({ ...emptyDraft(), name: "Council", members: [] })), /at least one agent/);
   assert.match(String(validateDraft({ ...emptyDraft(), name: "Council", members: [{ name: "A", profile: " " }] })), /Hermes profile/);
-  assert.match(String(validateDraft({ ...emptyDraft(), name: "Council", maxRounds: 0 })), /between 1 and 20/);
+  assert.match(String(validateDraft({ ...emptyDraft(), name: "Council", maxRounds: 4 })), /between 1 and 3/);
   assert.equal(validateDraft({ ...emptyDraft(), name: "Council", members: [{ name: "A", profile: "architect" }] }), null);
 });
 

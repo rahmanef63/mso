@@ -11,7 +11,7 @@
   background: var(--feature-panel);
 }
 .wf-tabs { justify-self: start; }
-.wf-mobile-nav { margin-bottom: var(--feature-gap); }
+.wf-mobile-nav { margin-top: var(--feature-gap); }
 .wf-mobile-nav button, .wf-tabs button {
   flex: 1 1 auto;
   min-height: var(--ui-control-height);
@@ -78,7 +78,7 @@
 }
 
 
-.wf-tabs button[aria-selected="true"]:not(.primary) {
+.wf-tabs button[aria-pressed="true"]:not(.primary) {
   font-weight: 650;
   box-shadow: inset 0 -2px var(--accent);
 }

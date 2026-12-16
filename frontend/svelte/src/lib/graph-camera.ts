@@ -12,6 +12,20 @@ export function scaleCamera(camera: Camera, anchor: Point, factor: number): Came
   return { zoom, x: camera.x + (anchor.x - camera.x) * change, y: camera.y + (anchor.y - camera.y) * change };
 }
 
+export function revealCamera(camera: Camera, viewport: DOMRectReadOnly, target: DOMRectReadOnly, inset = 8): Camera {
+  const offset = (start: number, end: number, near: number, far: number) => {
+    if (end - start > far - near) return (near + far - start - end) / 2;
+    if (start < near) return near - start;
+    if (end > far) return far - end;
+    return 0;
+  };
+  return {
+    ...camera,
+    x: camera.x + offset(target.left, target.right, viewport.left + inset, viewport.right - inset),
+    y: camera.y + offset(target.top, target.bottom, viewport.top + inset, viewport.bottom - inset),
+  };
+}
+
 type Wheel = Pick<WheelEvent, "ctrlKey" | "metaKey" | "shiftKey" | "deltaMode" | "deltaX" | "deltaY">;
 
 export function wheelCamera(camera: Camera, anchor: Point, event: Wheel, page: number): Camera {
@@ -65,6 +79,14 @@ export function graphGestures(svg: SVGSVGElement, { read, write, fit, drag }: Co
     }
     e.preventDefault();
     e.stopPropagation();
+  }, { signal });
+
+  svg.addEventListener("focusin", e => {
+    const target = e.target;
+    if (!(target instanceof SVGGraphicsElement) || target === svg || !target.matches(":focus-visible")) return;
+    const camera = read();
+    const next = revealCamera(camera, svg.getBoundingClientRect(), target.getBoundingClientRect());
+    if (next.x !== camera.x || next.y !== camera.y) write(next);
   }, { signal });
 
   svg.addEventListener("pointerdown", e => {

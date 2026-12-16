@@ -10,16 +10,22 @@
   let selected = $state<Resource | null>(null), report = $state<{ text: string; truncated: boolean } | null>(null);
   let error = $state(""), previewError = $state(""), unavailable = $state(0), loading = $state(false);
   let previewClose = $state<HTMLButtonElement>();
-  let source: HTMLButtonElement;
+  let searchInput = $state<HTMLInputElement>();
+  let source: HTMLButtonElement | undefined;
   let downloading = $state(false), missing = $state(false);
   let listRequest: AbortController | undefined, previewRequest: AbortController | undefined;
   let downloadRequest: AbortController | undefined;
   const message = (cause: unknown) => cause instanceof Error ? cause.message : "Explorer is unavailable.";
 
-  async function load(before?: string) {
+  async function load(before?: string, search = false) {
     listRequest?.abort();
     const request = listRequest = new AbortController();
-    if (!before) { filters = { q, kind }; nextBefore = undefined; resources = []; closePreview(); }
+    if (search) {
+      filters = { q, kind };
+      nextBefore = undefined;
+      resources = [];
+      closePreview();
+    }
     loading = true; error = "";
     try {
       const page = await readResources({ ...filters, before }, request.signal);
@@ -27,6 +33,11 @@
       resources = before ? [...new Map([...resources, ...page.resources].map(row => [row.id, row])).values()] : page.resources;
       unavailable = (before ? unavailable : 0) + page.unavailableSources;
       nextBefore = page.nextBefore;
+      if (!before && selected) {
+        const replacement = page.resources.find(row => row.id === selected?.id);
+        if (replacement) selected = replacement;
+        else closePreview();
+      }
     } catch (cause) { if (!request.signal.aborted) error = message(cause); }
     finally { if (!request.signal.aborted) loading = false; }
   }
@@ -80,8 +91,8 @@
     <button type="button" disabled={loading} onclick={() => void load()}>Refresh</button>
   </header>
   <div class="explorer-content">
-    <form class="resource-search field" onsubmit={event => { event.preventDefault(); void load(); }}>
-      <label>Search resources <input type="search" bind:value={q} maxlength="160" placeholder="Project, file, or session" /></label>
+    <form class="resource-search field" onsubmit={event => { event.preventDefault(); void load(undefined, true); }}>
+        <label>Search resources <input type="search" bind:this={searchInput} bind:value={q} maxlength="160" placeholder="Project, file, or session" /></label>
       <label>Resource type
         <select bind:value={kind}>
           <option value="">All resources</option><option value="report">Reports</option><option value="screenshot">Screenshots</option>
@@ -95,7 +106,7 @@
     {:else if !error && !resources.length}
       {#if filters.q || filters.kind}
         <NoMatches message={nextBefore ? "No matching resources in these sessions. Search older sessions below." : "No matching resources."}
-          reset={() => { q = ""; kind = ""; void load(); }} />
+          reset={() => { q = ""; kind = ""; void load(undefined, true); }} />
       {:else}
         <p>{nextBefore ? "No matching resources in these sessions. Search older sessions below." : "No resources yet. Save a workflow report or register a session artifact to see it here."}</p>
       {/if}
@@ -120,7 +131,7 @@
           <div class="preview-heading">
             <h3>{row.feature}</h3>
             <button type="button" bind:this={previewClose}
-              onclick={async () => { closePreview(); await tick(); source?.focus(); }}>Close preview</button>
+              onclick={async () => { closePreview(); await tick(); (source?.isConnected ? source : searchInput)?.focus(); }}>Close preview</button>
           </div>
           <p>{row.filename}</p>
           <p>{row.sessionTitle} · {Math.max(1, Math.round(row.bytes / 1024))} KB</p>
@@ -131,7 +142,7 @@
           {#if previewError}
             <p class="feedback error" role="alert">{previewError}</p>
             {#if missing}<p class="recover">This entry is stale. Refresh the list to drop it, or search again.</p>{/if}
-            <button type="button" onclick={() => { closePreview(); void load(); }}>Refresh list</button>
+            <button type="button" onclick={() => { closePreview(); searchInput?.focus(); void load(); }}>Refresh list</button>
           {:else if row.kind === "screenshot"}
             {#key row.id}
               <img src={resourceUrl(row, true)} alt={`Screenshot from ${row.sessionTitle}`} onerror={() => { previewError = "Screenshot preview is unavailable."; }} />

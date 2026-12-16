@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitCamera, scaleCamera, wheelCamera } from "../src/lib/graph-camera.ts";
+import { fitCamera, revealCamera, scaleCamera, wheelCamera } from "../src/lib/graph-camera.ts";
 import { computeBounds } from "../src/lib/memory-graph/memory-graph-layout.ts";
 import { layoutUnits } from "../src/lib/organization/org-layout.ts";
 import { chart, unit } from "./memory-org-agents-refactor-fixtures.ts";
@@ -36,6 +36,14 @@ test("fit centers the visible content and keeps a wide graph inside a phone", ()
   assert.ok(Math.abs(view.y + 100 * view.zoom - 100) < 1e-8);
   assert.ok(1200 * view.zoom + view.x < 320);
   assert.ok(view.x - 1400 * view.zoom > 0);
+});
+
+test("keyboard focus pans a clipped graph item into view without changing zoom", () => {
+  const rect = (left: number, top: number, right: number, bottom: number) =>
+    ({ left, top, right, bottom } as DOMRectReadOnly);
+  const viewport = rect(15, 65, 315, 265);
+  assert.deepEqual(revealCamera(camera, viewport, rect(40, 80, 160, 120)), camera);
+  assert.deepEqual(revealCamera(camera, viewport, rect(400, 40, 480, 80)), { x: -183, y: 53, zoom: 0.5 });
 });
 
 test("a wrapped organization level reserves its full height before laying out the next level", () => {

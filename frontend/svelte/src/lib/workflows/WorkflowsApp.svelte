@@ -11,13 +11,14 @@
     removeEdgeFromDraft, removeNodeFromDraft, tidyDraftLayout, updateEdgeInDraft, updateNodeInDraft,
   } from "./workflow-draft.ts";
   import {
-    filterGraphDetails, filterRunSummaries, runNodeStateMap,
+    filterGraphDetails, filterRunSummaries, runNodeStateMap, workflowInventoryState,
     type RunStateFilter, type StatusFilter, type StudioPane,
   } from "./workflow-studio-helpers.ts";
   import type { WorkflowGraphDetail, WorkflowGraphDraft, WorkflowPaletteItem, WorkflowRunDetail, WorkflowStarterTemplate } from "./workflow-types.ts";
   import WorkflowGraphCanvas from "./WorkflowGraphCanvas.svelte";
   import WorkflowLibraryRail from "./WorkflowLibraryRail.svelte";
   import WorkflowInspectorPanel from "./WorkflowInspectorPanel.svelte";
+  import WorkflowStudioToolbar from "./WorkflowStudioToolbar.svelte";
   import WorkflowRunsPanel from "./WorkflowRunsPanel.svelte";
   import "./WorkflowsApp.css";
   type LoadKind = "loading" | "ready" | "error";
@@ -31,6 +32,8 @@
   let filterQuery = $state(""), runQuery = $state(""), statusFilter = $state<StatusFilter>("all"), runFilter = $state<RunStateFilter>("all");
   let mobilePane = $state<StudioPane>("canvas");
   let abortCtrl: AbortController | undefined;
+  let runDetailRequest: AbortController | undefined;
+  const lifecycle = new AbortController();
   let visibleGraphs = $derived(filterGraphDetails(graphs, filterQuery, statusFilter));
   let activeGraph = $derived(graphs.find((g) => g.id === selectedGraphId) ?? visibleGraphs[0] ?? null);
   let visibleRuns = $derived(filterRunSummaries(runs, runQuery, runFilter));
@@ -40,20 +43,21 @@
   let canvasSummary = $derived(activeGraph && draft ? {
     ...summaryFromDetail(activeGraph), name: draft.name, status: draft.status, nodeCount: draft.nodes.length, edgeCount: draft.edges.length,
   } : null);
-  let stateTag = $derived.by(() => {
-    if (loadKind !== "ready") return loadKind;
-    const list = tab === "graphs" ? graphs : runs, visible = tab === "graphs" ? visibleGraphs : visibleRuns;
-    return list.length === 0 ? "empty" : visible.length === 0 ? "no-filter-matches" : "ready";
-  });
+  let stateTag = $derived(loadKind !== "ready" ? loadKind : tab === "graphs"
+    ? workflowInventoryState(graphs.length, visibleGraphs.length) : workflowInventoryState(runs.length, visibleRuns.length));
   function syncDraft(target: WorkflowGraphDetail | null) {
     draft = target ? draftFromDetail(target) : null; selectedNodeId = null; selectedEdgeId = null;
   }
-  function selectGraph(id: string) {
+  function selectGraph(id: string | null) {
     const found = graphs.find((g) => g.id === id) ?? null;
     selectedGraphId = found?.id ?? null; syncDraft(found); mobilePane = "canvas";
   }
   async function loadTab(nextTab: WorkflowsTab) {
     if (dirty) return;
+    if (nextTab !== tab) {
+      runDetailRequest?.abort();
+      loadingRunDetail = false;
+    }
     tab = nextTab; abortCtrl?.abort(); const ctrl = (abortCtrl = new AbortController());
     loadKind = "loading"; errorMsg = "";
     try {
@@ -77,9 +81,14 @@
     }
   }
   async function runAction(fn: (signal: AbortSignal) => Promise<void>, okText?: string) {
-    busy = true; feedback = null; const ctrl = new AbortController();
-    try { await fn(ctrl.signal); if (okText) feedback = { kind: "ok", text: okText }; }
-    catch (err) { feedback = { kind: "error", text: err instanceof ApiError ? err.message : "Workflow action failed." }; }
+    if (busy) return;
+    busy = true; feedback = null;
+    runDetailRequest?.abort();
+    loadingRunDetail = false;
+    try { await fn(lifecycle.signal); if (okText) feedback = { kind: "ok", text: okText }; }
+    catch (err) {
+      if (!lifecycle.signal.aborted) feedback = { kind: "error", text: err instanceof ApiError ? err.message : "Workflow action failed." };
+    }
     finally { busy = false; }
   }
   function createFromTemplate(tpl: WorkflowStarterTemplate) {
@@ -92,7 +101,10 @@
     if (!activeGraph || !draft) return;
     void runAction(async (sig) => {
       const saved = await updateWorkflowGraphApi(activeGraph.id, activeGraph.revision, draft!, sig);
-      graphs = graphs.map((g) => (g.id === saved.id ? saved : g)); syncDraft(saved);
+      graphs = graphs.map((g) => (g.id === saved.id ? saved : g));
+      draft = draftFromDetail(saved);
+      if (!saved.nodes.some(node => node.id === selectedNodeId)) selectedNodeId = null;
+      if (!saved.edges.some(edge => edge.id === selectedEdgeId)) selectedEdgeId = null;
     }, "Workflow changes saved.");
   }
   function duplicateGraph(g: WorkflowGraphDetail) {
@@ -105,7 +117,7 @@
     void runAction(async (sig) => {
       await deleteWorkflowGraphApi(g.id, g.revision, sig);
       graphs = graphs.filter((item) => item.id !== g.id);
-      const next = graphs[0] ?? null; selectedGraphId = next?.id ?? null; syncDraft(next);
+      if (selectedGraphId === g.id) selectGraph(graphs[0]?.id ?? null);
     }, `Deleted "${g.name}".`);
   }
   function triggerRun() {
@@ -114,11 +126,20 @@
       activeRun = await runWorkflowGraphApi(activeGraph.id, activeGraph.revision, {}, sig);
     }, `Started run for "${activeGraph.name}".`);
   }
-  function inspectRun(runId: string) {
-    loadingRunDetail = true; const ctrl = new AbortController();
-    void readWorkflowRunDetailApi(runId, ctrl.signal).then((detail) => { activeRun = detail; }).catch((err) => {
-      feedback = { kind: "error", text: err instanceof ApiError ? err.message : "Could not load run detail." };
-    }).finally(() => { loadingRunDetail = false; });
+  async function inspectRun(runId: string) {
+    runDetailRequest?.abort();
+    const request = runDetailRequest = new AbortController();
+    loadingRunDetail = true;
+    activeRun = null;
+    feedback = null;
+    try {
+      const detail = await readWorkflowRunDetailApi(runId, request.signal);
+      if (!request.signal.aborted) activeRun = detail;
+    } catch (err) {
+      if (!request.signal.aborted) feedback = { kind: "error", text: err instanceof ApiError ? err.message : "Could not load run detail." };
+    } finally {
+      if (!request.signal.aborted) loadingRunDetail = false;
+    }
   }
   function onAddNode(item: WorkflowPaletteItem) {
     if (!draft) return;
@@ -140,41 +161,19 @@
   const onRetryRun = (id: string) => void runAction(async (sig) => { activeRun = await retryWorkflowRunApi(id, sig); await loadTab("runs"); }, "Retry started.");
   const onDeleteRun = (id: string) => void runAction(async (sig) => { await deleteWorkflowRunApi(id, sig); activeRun = null; await loadTab("runs"); }, "Run receipt deleted.");
   export function refresh() { void loadTab(tab); }
-  onMount(() => { void loadTab("graphs"); return () => abortCtrl?.abort(); });
+  onMount(() => {
+    void loadTab("graphs");
+    return () => { abortCtrl?.abort(); runDetailRequest?.abort(); lifecycle.abort(); };
+  });
 </script>
 <section aria-labelledby="workflows-title" aria-busy={loadKind === "loading"} data-workflows-state={stateTag} data-workflows-tab={tab}>
-  <header class="feature-header">
-    <h2 id="workflows-title">Workflows</h2>
-    <div class="actions">
-      <div class="wf-tabs" role="tablist" aria-label="Workflow views">
-        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "graphs"}  onclick={() => void loadTab("graphs")}>Graphs</button>
-        <button type="button" role="tab" disabled={busy || dirty} aria-selected={tab === "runs"}  onclick={() => void loadTab("runs")}>Runs</button>
-      </div>
-      {#if tab === "graphs" && activeGraph}
-        <button type="button" class="primary" disabled={busy || dirty} title={dirty ? "Save draft before running" : "Run workflow"} onclick={triggerRun} aria-label="Run workflow">Run</button>
-      {/if}
-      <button type="button" disabled={loadKind === "loading" || busy || dirty} onclick={refresh}>{loadKind === "loading" ? "Loading..." : "Refresh"}</button>
-    </div>
-  </header>
-  {#if dirty && draft}
-    <div class="wf-draft-bar" role="region" aria-label="Unsaved workflow draft">
-      <span class="wf-unsaved-pill">Unsaved changes</span>
-      <div class="actions">
-        <button type="button" class="primary wf-bar-btn" disabled={busy} onclick={saveDraft}>Save changes</button>
-        <button type="button" class="wf-bar-btn" disabled={busy} onclick={() => syncDraft(activeGraph)}>Discard</button>
-      </div>
-    </div>
-  {/if}
-  {#if feedback}<p class={`feedback ${feedback.kind}`} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.text}</p>{/if}
+  <WorkflowStudioToolbar {tab} {busy} {dirty} {feedback} {mobilePane} {loadKind} hasGraph={Boolean(activeGraph)}
+    onTab={loadTab} onPane={value => mobilePane = value} onRun={triggerRun} onRefresh={refresh}
+    onSave={saveDraft} onDiscard={() => syncDraft(activeGraph)} />
   <div class="wf-body">
     {#if loadKind === "loading"}<p>Loading {tab === "graphs" ? "workflow graphs" : "recent workflow runs"}...</p>
     {:else if loadKind === "error"}<p class="feedback error" role="alert">{errorMsg}</p>
     {:else if tab === "graphs"}
-      <div class="wf-mobile-nav" role="tablist" aria-label="Studio panes">
-        <button type="button" role="tab" aria-selected={mobilePane === "library"} class:primary={mobilePane === "library"} onclick={() => { mobilePane = "library"; }}>Library</button>
-        <button type="button" role="tab" aria-label="Inspect graph" aria-selected={mobilePane === "canvas"} class:primary={mobilePane === "canvas"} onclick={() => { mobilePane = "canvas"; }}>Graph</button>
-        <button type="button" role="tab" aria-selected={mobilePane === "inspector"} class:primary={mobilePane === "inspector"} onclick={() => { mobilePane = "inspector"; }}>Inspector</button>
-      </div>
       <div class="wf-studio" data-mobile-pane={mobilePane} inert={busy}>
         <div class="wf-pane-lib">
           <WorkflowLibraryRail graphs={visibleGraphs} totalCount={graphs.length} activeId={activeGraph?.id ?? null} {filterQuery} {statusFilter} busy={busy || dirty}

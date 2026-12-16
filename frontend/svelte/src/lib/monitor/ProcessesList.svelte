@@ -23,6 +23,7 @@
   let direction = $state<SortDirection>("desc");
   let autoRefresh = $state(true);
   let selectedPid = $state<number | null>(null);
+  let refreshing = $state(false);
   let controller: ReturnType<typeof createProcessesController> | undefined;
   let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
@@ -38,8 +39,14 @@
     return visibleProcesses.length === 0 ? "no-filter-matches" : "ready";
   });
 
-  export function refresh() {
-    void controller?.refresh();
+  export async function refresh() {
+    if (!controller || refreshing) return;
+    refreshing = true;
+    try {
+      await controller.refresh({ keepVisible: view.kind === "ready" });
+    } finally {
+      refreshing = false;
+    }
   }
 
   function applySort(key: ProcessSortKey) {
@@ -54,12 +61,15 @@
 
   function toggleAutoRefresh() {
     autoRefresh = !autoRefresh;
-    if (autoRefresh && windowVisible) void controller?.refresh();
+    if (autoRefresh && windowVisible) void refresh();
   }
 
   onMount(() => {
-    controller = createProcessesController((next) => { view = next; });
-    void controller.refresh();
+    controller = createProcessesController((next) => {
+      view = next;
+      if (next.kind === "ready" && !next.processes.some(process => process.pid === selectedPid)) selectedPid = null;
+    });
+    void refresh();
     return () => {
       controller?.dispose();
     };
@@ -69,7 +79,7 @@
     if (!autoRefresh || !windowVisible) return;
     const poller = createVisibilityPoller({
       intervalMs: INTERVAL_MS,
-      onTick: () => { void controller?.refresh(); },
+      onTick: () => { void refresh(); },
       isWindowVisible: () => windowVisible,
       tickOnResume: true,
     });
@@ -78,7 +88,7 @@
   });
 </script>
 
-<section aria-labelledby="processes-title" aria-busy={view.kind === "loading"} data-processes-state={stateTag}>
+<section aria-labelledby="processes-title" aria-busy={refreshing} data-processes-state={stateTag}>
   <header class="feature-header">
     <h2 id="processes-title" class="app-title">Processes</h2>
     <label class="cmd-search">
@@ -90,7 +100,7 @@
         <input type="checkbox" checked={autoRefresh} onchange={toggleAutoRefresh} />
         Auto refresh
       </label>
-      <button type="button" disabled={view.kind === "loading"} onclick={() => void controller?.refresh()}>
+      <button type="button" aria-disabled={refreshing} onclick={refresh}>
         {view.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
     </div>

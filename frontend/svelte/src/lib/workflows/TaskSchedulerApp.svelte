@@ -40,12 +40,13 @@
     let loaded = true;
     try { graphs = await readWorkflowGraphDetails(lifecycle.signal); }
     catch (cause) { if (!lifecycle.signal.aborted) { error = message(cause); loaded = false; } }
-    finally { loading = false; }
-    if (role === "owner") {
-      try { agents = await readScheduleAgents(lifecycle.signal); agentError = ""; }
-      catch (cause) { if (!lifecycle.signal.aborted) agentError = message(cause); }
-    }
-    await refreshNextRuns();
+    try {
+      if (role === "owner") {
+        try { agents = await readScheduleAgents(lifecycle.signal); agentError = ""; }
+        catch (cause) { if (!lifecycle.signal.aborted) agentError = message(cause); }
+      }
+      await refreshNextRuns();
+    } finally { loading = false; }
     return loaded;
   }
 
@@ -173,7 +174,7 @@
     {#if loading || schedules.length}
     <section aria-label="Saved schedules">
       <h3>Saved schedules</h3>
-      {#if loading}<p role="status">Loading schedules…</p>
+      {#if loading && !schedules.length}<p role="status">Loading schedules…</p>
       {:else}
         <ul>
           {#each schedules as { graph, node } (`${graph.id}:${node.id}`)}

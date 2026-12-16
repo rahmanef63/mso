@@ -1,15 +1,16 @@
 <script lang="ts">
   import NoMatches from "../shell/NoMatches.svelte";
   import "./OrganizationApp.css";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     createOrganizationController,
+    ApiError,
     type OrganizationSeat,
     type OrganizationSeatRuntime,
     type OrganizationState,
     type OrganizationUnit,
   } from "./org-api.ts";
-  import { mutateOrganization, type OrganizationMutation } from "./org-mutations.ts";
+  import { mutateOrganization, seatDraftFrom, unitDraftFrom, type OrganizationMutation } from "./org-mutations.ts";
   import OrgChartCanvas from "./OrgChartCanvas.svelte";
   import OrgEditorDrawer from "./OrgEditorDrawer.svelte";
   import OrgInspector from "./OrgInspector.svelte";
@@ -27,9 +28,13 @@
   let mode = $state<"chart" | "list">("chart");
   let editor = $state<EditorState>(null);
   let saving = $state(false);
+  let refreshing = $state(false);
+  let editConflict = $state<"reload" | "changed" | null>(null);
   let actionError = $state("");
+  let refreshError = $state("");
   let notice = $state("");
   let controller: ReturnType<typeof createOrganizationController> | undefined;
+  const lifetime = new AbortController();
 
   // Organization writes require operator (seat execution bindings require Owner).
   let canEdit = $derived(role === "operator" || role === "owner");
@@ -53,10 +58,14 @@
   let scopedUnit = $derived.by<OrganizationUnit | null>(() =>
     unitId ? units.find((unit) => unit.id === unitId) ?? null : null);
 
+  function matchesUnit(unit: OrganizationUnit, query: string) {
+    return `${unit.name} ${unit.key} ${unit.kind} ${unit.status} ${unit.description ?? ""}`.toLowerCase().includes(query);
+  }
+
   let filteredSeats = $derived.by<OrganizationSeat[]>(() => {
     const query = filterQuery.trim().toLowerCase();
     const scoped = unitId ? seats.filter((seat) => seat.unitId === unitId) : seats;
-    if (!query) return scoped;
+    if (!query || (scopedUnit && matchesUnit(scopedUnit, query))) return scoped;
     return scoped.filter((seat) => {
       const runtime = runtimeBySeat.get(seat.id);
       const detail = seat.target.kind === "project-agent" ? seat.target.project
@@ -76,22 +85,25 @@
     const query = filterQuery.trim().toLowerCase();
     if (!query) return units;
     const matching = new Set(filteredSeats.map((seat) => seat.unitId));
-    return units.filter((unit) => matching.has(unit.id) ||
-      `${unit.name} ${unit.key} ${unit.kind} ${unit.status} ${unit.description ?? ""}`.toLowerCase().includes(query));
+    return units.filter((unit) => matching.has(unit.id) || matchesUnit(unit, query));
   });
 
   let stateTag = $derived.by(() => {
     if (view.kind !== "ready") return view.kind;
     if (units.length === 0 && seats.length === 0) return "empty";
-    if (unitId ? filteredSeats.length === 0 : filteredUnits.length === 0) return "no-filter-matches";
+    if (unitId ? filteredSeats.length === 0 && !filteredUnits.some(unit => unit.id === unitId) : filteredUnits.length === 0) {
+      return "no-filter-matches";
+    }
     return "ready";
   });
 
-  function selectUnit(id: string) {
+  async function selectUnit(id: string) {
     unitId = id;
     selectedSeatId = null;
-    if (!filteredSeats.some((seat) => seat.unitId === id)) filterQuery = "";
+    await tick();
+    backToUnits?.focus();
   }
+  let backToUnits = $state<HTMLButtonElement>();
 
   function clearScope() {
     unitId = "";
@@ -99,7 +111,7 @@
   }
 
   async function submitEdit(payload: { unit?: Record<string, unknown>; seat?: Record<string, unknown> }) {
-    if (view.kind !== "ready" || saving) return;
+    if (view.kind !== "ready" || saving || refreshing || editConflict || !canEdit) return;
     const mutation: OrganizationMutation = payload.unit
       ? { action: "unit_upsert", unit: payload.unit }
       : { action: "seat_upsert", seat: payload.seat ?? {} };
@@ -107,47 +119,97 @@
     actionError = "";
     notice = "";
     try {
-      await mutateOrganization(mutation, view.chart.revision, new AbortController().signal);
+      const chart = await mutateOrganization(mutation, view.chart.revision, lifetime.signal);
+      if (lifetime.signal.aborted) return;
+      const runtime = view.kind === "ready" ? view.runtime.filter(entry => entry.seatId !== payload.seat?.id) : [];
+      view = { kind: "ready", chart, runtime };
       notice = payload.unit ? "Unit saved." : "Seat saved.";
       editor = null;
-      void controller?.refresh();
+      await refreshRuntime();
     } catch (cause) {
-      actionError = cause instanceof Error ? cause.message : "Could not save the organization chart.";
+      if (!lifetime.signal.aborted) {
+        editConflict = cause instanceof ApiError && cause.status === 409 ? "reload" : null;
+        actionError = cause instanceof Error ? cause.message : "Could not save the organization chart.";
+      }
     } finally {
       saving = false;
     }
   }
 
   async function removeRecord(kind: "unit" | "seat", id: string) {
-    if (view.kind !== "ready" || saving) return;
+    if (view.kind !== "ready" || saving || refreshing || !canEdit) return;
     saving = true;
     actionError = "";
     notice = "";
     try {
-      await mutateOrganization(
+      const chart = await mutateOrganization(
         { action: kind === "unit" ? "unit_delete" : "seat_delete", id },
         view.chart.revision,
-        new AbortController().signal,
+        lifetime.signal,
       );
+      if (lifetime.signal.aborted) return;
+      view = { kind: "ready", chart, runtime: view.kind === "ready" ? view.runtime : [] };
       notice = kind === "unit" ? "Unit deleted." : "Seat deleted.";
       if (kind === "unit" && unitId === id) clearScope();
       if (kind === "seat" && selectedSeatId === id) selectedSeatId = null;
-      void controller?.refresh();
+      await refreshRuntime();
     } catch (cause) {
-      actionError = cause instanceof Error ? cause.message : "Could not delete the record.";
+      if (!lifetime.signal.aborted) actionError = cause instanceof Error ? cause.message : "Could not delete the record.";
     } finally {
       saving = false;
     }
   }
 
+  async function refreshRuntime() {
+    refreshing = true;
+    refreshError = "";
+    try {
+      await controller?.refresh(message => { refreshError = message; });
+    } finally {
+      refreshing = false;
+    }
+  }
+
   export function refresh() {
-    void controller?.refresh();
+    if (saving || refreshing) return;
+    if (view.kind === "ready") void refreshRuntime();
+    else void controller?.refresh();
+  }
+
+  async function reloadEdit() {
+    if (refreshing || !editor) return;
+    const opened = editor;
+    await refreshRuntime();
+    if (refreshError || view.kind !== "ready") {
+      actionError = refreshError || (view.kind === "error" ? view.message : actionError);
+      return;
+    }
+    const previous = opened.mode === "unit" && opened.unit ? unitDraftFrom(opened.unit)
+      : opened.mode === "seat" && opened.seat ? seatDraftFrom(opened.seat) : null;
+    const currentUnit = opened.mode === "unit" ? units.find(unit => unit.id === previous?.id) : undefined;
+    const currentSeat = opened.mode === "seat" ? seats.find(seat => seat.id === previous?.id) : undefined;
+    const current = currentUnit ? unitDraftFrom(currentUnit) : currentSeat ? seatDraftFrom(currentSeat) : null;
+    if (previous && JSON.stringify(current) !== JSON.stringify(previous)) {
+      editConflict = "changed";
+      actionError = current
+        ? "This record changed. Close and reopen it to edit the latest values. Your draft is available to copy."
+        : "This record was deleted. Your draft is available to copy before closing.";
+      return;
+    }
+    editConflict = null;
+    actionError = "";
   }
 
   onMount(() => {
-    controller = createOrganizationController((next) => { view = next; });
+    controller = createOrganizationController((next) => {
+      view = next;
+      if (next.kind === "ready") {
+        if (unitId && !next.chart.units.some(unit => unit.id === unitId)) clearScope();
+        if (selectedSeatId && !next.chart.seats.some(seat => seat.id === selectedSeatId)) selectedSeatId = null;
+      }
+    });
     void controller.refresh();
-    return () => controller?.dispose();
+    return () => { controller?.dispose(); lifetime.abort(); };
   });
 </script>
 
@@ -158,8 +220,9 @@
     {mode}
     {canEdit}
     hasUnits={units.length > 0}
-    loading={view.kind === "loading"}
+    loading={view.kind === "loading" || refreshing}
     {unitId}
+    bind:backToUnits
     counts={{ units: units.length, seats: seats.length }}
     onmode={(value) => { mode = value; }}
     onnewunit={() => { editor = { mode: "unit", unit: null }; }}
@@ -174,7 +237,8 @@
   </div>
 
   {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
-  {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
+  {#if actionError && !editor}<p class="feedback error" role="alert">{actionError}</p>{/if}
+  {#if refreshError}<p class="feedback error" role="alert">{refreshError}</p>{/if}
 
   <div>
     {#if view.kind === "loading"}
@@ -220,7 +284,7 @@
           {units}
           {seats}
           runtime={runtimeBySeat}
-          {saving}
+          saving={saving || refreshing}
           {canEdit}
           oneditseat={(seat) => { editor = { mode: "seat", seat }; }}
           oneditunit={(unit) => { editor = { mode: "unit", unit }; }}
@@ -239,9 +303,12 @@
     seat={editor.mode === "seat" ? editor.seat : null}
     {units}
     {seats}
-    busy={saving}
-    error={actionError}
+    busy={saving || refreshing}
+    canEditTarget={role === "owner"}
+    error={actionError || refreshError}
+    {editConflict}
+    onreload={reloadEdit}
     onsubmit={(payload) => void submitEdit(payload)}
-    onclose={() => { editor = null; actionError = ""; }}
+    onclose={() => { editor = null; actionError = ""; editConflict = null; }}
   />
 {/if}

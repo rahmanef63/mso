@@ -176,7 +176,6 @@
               <div class="service-actions">
                 <button
                   type="button"
-                  disabled={logsBusy}
                   aria-expanded={detail?.unit === svc.unit && detail?.scope === svc.scope}
                   onclick={() => openDetail(svc)}
                 >{detail?.unit === svc.unit && detail?.scope === svc.scope ? "Hide" : "Logs"}</button>
