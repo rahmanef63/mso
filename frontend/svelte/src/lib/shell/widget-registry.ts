@@ -22,17 +22,19 @@ export type WidgetMeta = {
   readonly title: string;
   /** Data-backed widgets read /api/v1/sys/stats; the rest are local or configurable. */
   readonly data: boolean;
+  /** A description marks widgets available to add in this shell version. */
+  readonly description?: string;
 };
 
 /** Order here is the order a fresh desktop shows them in the picker. */
 export const WIDGET_META: readonly WidgetMeta[] = [
-  { id: "cpu", title: "CPU", data: true },
-  { id: "mem", title: "Memory", data: true },
-  { id: "disk", title: "Storage", data: true },
-  { id: "net", title: "Network", data: true },
-  { id: "uptime", title: "Uptime", data: true },
-  { id: "clock", title: "Clock", data: false },
-  { id: "calendar", title: "Calendar", data: false },
+  { id: "cpu", title: "CPU", data: true, description: "Processor load" },
+  { id: "mem", title: "Memory", data: true, description: "Memory in use" },
+  { id: "disk", title: "Storage", data: true, description: "Disk space in use" },
+  { id: "net", title: "Network", data: true, description: "Data received and sent" },
+  { id: "uptime", title: "Uptime", data: true, description: "Time since the host booted" },
+  { id: "clock", title: "Clock", data: false, description: "Local time" },
+  { id: "calendar", title: "Calendar", data: false, description: "Today’s date" },
   { id: "timer", title: "Timer", data: false },
   { id: "tasks", title: "Tasks", data: false },
   { id: "notes", title: "Notes", data: false },
@@ -173,6 +175,13 @@ export function toggleWidget(state: WidgetState, id: WidgetId): WidgetState {
     ...state,
     enabled: has ? state.enabled.filter((w) => w !== id) : [...state.enabled, id],
   };
+}
+
+/** Picker additions reveal the desktop, while removing an entry preserves visibility. */
+export function toggleWidgetFromPicker(state: WidgetState, id: WidgetId): WidgetState {
+  if (state.enabled.includes(id)) return toggleWidget(state, id);
+  if (!WIDGET_META.some((widget) => widget.id === id && widget.description)) return state;
+  return setWidgetsOn(toggleWidget(state, id), true);
 }
 
 /** Reorders the desktop. The `enabled` array is the persisted order, so a move is one

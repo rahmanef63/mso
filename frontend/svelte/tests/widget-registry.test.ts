@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_ENABLED, DEFAULT_WIDGET_STATE, WIDGET_META, WIDGET_STORAGE_KEY,
   moveWidget, normalizeWidgetState, readWidgetState, setWidgetSize, setWidgetsOn, sizeOf,
-  toggleWidget, writeWidgetState, type WidgetId, type WidgetState,
+  toggleWidget, toggleWidgetFromPicker, writeWidgetState, type WidgetId, type WidgetState,
 } from "../src/lib/shell/widget-registry.ts";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -159,4 +159,25 @@ test("a written state round-trips, so a reload restores the arrangement", () => 
 test("every widget id is usable as a key without colliding", () => {
   const ids = WIDGET_META.map((w) => w.id as WidgetId);
   assert.equal(new Set(ids).size, ids.length, "no duplicate ids");
+});
+
+test("picker add reveals an intentionally empty or hidden desktop", () => {
+  for (const enabled of [[], ["disk"]] satisfies WidgetId[][]) {
+    const hidden: WidgetState = { on: false, enabled, sizes: { clock: "l" } };
+    const added = toggleWidgetFromPicker(hidden, "clock");
+    const storage = memoryStorage();
+    assert.equal(writeWidgetState(added, storage), true);
+    assert.deepEqual(readWidgetState(storage), {
+      on: true,
+      enabled: [...enabled, "clock"],
+      sizes: { clock: "l" },
+    });
+  }
+});
+
+test("picker removes saved legacy widgets without making them available to add", () => {
+  const hidden: WidgetState = { on: false, enabled: ["timer"], sizes: { timer: "s" } };
+  const removed = toggleWidgetFromPicker(hidden, "timer");
+  assert.deepEqual(removed, { ...hidden, enabled: [] });
+  assert.equal(toggleWidgetFromPicker(removed, "timer"), removed);
 });

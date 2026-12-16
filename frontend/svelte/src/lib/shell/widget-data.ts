@@ -4,6 +4,21 @@
 // from /api/v1/sys/stats renders as a dash instead of "NaN%" on the wallpaper.
 
 import type { SysStats } from "../host-api.ts";
+import { WIDGET_META } from "./widget-registry.ts";
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+
+export function readLocalWidget(id: string, now: Date): WidgetReading | null {
+  if (id === "clock") {
+    return { value: timeFormat.format(now), detail: "", pct: null };
+  }
+  if (id === "calendar") {
+    return { value: dateFormat.format(now), detail: weekdayFormat.format(now), pct: null };
+  }
+  return null;
+}
 
 export type WidgetReading = {
   /** Big number, already formatted (e.g. "42%", "1.2 GB", "3d 4h"). */
@@ -90,11 +105,5 @@ export function readWidget(id: string, stats: SysStats | null): WidgetReading | 
 
 /** Title for a widget id, used by the card header and the picker. */
 export function widgetTitle(id: string): string {
-  const titles: Record<string, string> = {
-    cpu: "CPU", mem: "Memory", disk: "Storage", net: "Network", uptime: "Uptime",
-    clock: "Clock", calendar: "Calendar", timer: "Timer", tasks: "Tasks", notes: "Notes",
-    markdown: "Markdown", html: "HTML", embed: "Embed", quicklinks: "Quicklinks",
-    theme: "Theme", shell: "Shell",
-  };
-  return titles[id] ?? id;
+  return WIDGET_META.find((widget) => widget.id === id)?.title ?? id;
 }
