@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `artcraft` add local 20-CLI ArtCraft runtime and Universal Preview
 
+**Fixed**
+
+- `artcraft` remediate CodeQL SVG sanitization and O_NOFOLLOW TOCTOU alerts
+
 **Tests**
 
 - `artcraft` reconcile CLI route, env-example, and V3 action contracts
