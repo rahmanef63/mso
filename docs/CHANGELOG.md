@@ -14,6 +14,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `artcraft` reconcile CLI route, env-example, and V3 action contracts
 
+**Other**
+
+- `artcraft` keep bin/mso.test.ts within ESLint max-lines limit
+
 ## 2026-12-16
 
 **Added**
