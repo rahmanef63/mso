@@ -8,7 +8,9 @@ import { applyDeltaToMessage, createStreamDeltaBatcher, replaceMessageById, type
 export type { AssistantMessage, AssistantState };
 export { initialAssistantState } from "./assistant-initial-state.ts";
 import { initialAssistantState } from "./assistant-initial-state.ts";
-export type AssistantControllerOptions = FrameScheduler & { fetcher?: typeof fetch; bridge?: ShellBridge; initialModel?: string; system?: string };
+export type AssistantControllerOptions = FrameScheduler & {
+  fetcher?: typeof fetch; bridge?: ShellBridge; initialModel?: string; system?: string; restored?: Partial<AssistantState>;
+};
 
 export function createAssistantController(
   update: (state: AssistantState) => void,
@@ -16,11 +18,12 @@ export function createAssistantController(
 ) {
   const fetcher = options.fetcher ?? fetch;
   const getBridge = () => options.bridge ?? detectShellBridge();
-  let state: AssistantState = initialAssistantState(options.initialModel ?? "");
+  let state: AssistantState = { ...initialAssistantState(options.initialModel ?? ""), ...options.restored };
   let disposed = false, seq = 0, chatGen = 0, streamGen = 0, modelsGen = 0;
   let streamAbort: AbortController | undefined, modelsAbort: AbortController | undefined;
 
-  const nextId = () => `asst-${++seq}`;
+  const messagePrefix = `asst-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const nextId = () => `${messagePrefix}-${++seq}`;
   const emit = (patch: Partial<AssistantState>) => {
     state = { ...state, ...patch };
     if (!disposed) update(state);

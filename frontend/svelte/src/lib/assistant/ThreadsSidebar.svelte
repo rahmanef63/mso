@@ -13,6 +13,7 @@
     onNew,
     onRename,
     onDelete,
+    onReload,
     onClose,
   }: {
     threads: ThreadSummary[];
@@ -22,14 +23,17 @@
     onSelect: (id: string) => void;
     onNew: () => void;
     onRename: (id: string, title: string) => void;
-    onDelete: (id: string) => void;
+    onDelete: (id: string) => Promise<boolean>;
+    onReload: () => void;
     onClose?: () => void;
   } = $props();
 
   let query = $state("");
   let confirmDeleteId = $state<string | null>(null);
+  let deletePending = $state(false);
   let editingId = $state<string | null>(null);
   let editingTitle = $state("");
+  const searchId = $props.id();
 
   let visibleThreads = $derived.by(() => {
     const needle = query.trim().toLowerCase();
@@ -50,6 +54,7 @@
   function handleKey(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     event.stopPropagation();
+    if (deletePending) return;
     if (editingId || confirmDeleteId) void restoreRow();
     else onClose?.();
   }
@@ -68,9 +73,15 @@
     void restoreRow();
   }
 
-  function confirmDelete(id: string) {
-    confirmDeleteId = null;
-    onDelete(id);
+  async function confirmDelete(id: string) {
+    if (deletePending) return;
+    deletePending = true;
+    const deleted = await onDelete(id);
+    deletePending = false;
+    if (deleted) confirmDeleteId = null;
+    await tick();
+    if (deleted) sidebar?.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+    else pendingRow?.querySelector<HTMLButtonElement>(".cancel-delete")?.focus();
   }
 </script>
 
@@ -88,10 +99,10 @@
     {/if}
   </div>
 
-  <label class="search-wrap" for="assistant-thread-search">
+  <label class="search-wrap" for={searchId}>
     <span class="sr-only">Search chats</span>
     <input
-      id="assistant-thread-search"
+      id={searchId}
       type="search"
       bind:value={query}
       placeholder="Search chats"
@@ -113,8 +124,10 @@
             <div class="confirm-strip" role="group" aria-label={`Confirm delete ${thread.title}`}>
               <span class="confirm-label">Delete “{thread.title}”?</span>
               <div class="confirm-actions">
-                <button type="button" class="compact-btn danger" onclick={() => confirmDelete(thread.id)}>Confirm</button>
-                <button type="button" class="compact-btn" onclick={restoreRow}>Cancel</button>
+                <button type="button" class="compact-btn danger" disabled={deletePending} onclick={() => confirmDelete(thread.id)}>
+                  {deletePending ? "Deleting..." : "Confirm"}
+                </button>
+                <button type="button" class="compact-btn cancel-delete" disabled={deletePending} onclick={restoreRow}>Cancel</button>
               </div>
             </div>
           {:else if editingId === thread.id}
@@ -146,6 +159,7 @@
                 class="icon-action"
                 title="Rename chat"
                 aria-label={`Rename ${thread.title}`}
+                disabled={deletePending}
                 onclick={(e) => { pendingRow = e.currentTarget.closest(".thread-row"); void beginRename(thread); }}
               >
                 <svg width="16" height="16" aria-hidden="true"><use href="#g-compose" /></svg>
@@ -155,6 +169,7 @@
                 class="icon-action danger-text"
                 title="Delete chat"
                 aria-label={`Delete ${thread.title}`}
+                disabled={deletePending}
                 onclick={async (e) => {
                   pendingRow = e.currentTarget.closest(".thread-row");
                   confirmDeleteId = thread.id;
@@ -173,5 +188,8 @@
   </div>
   {#if note}
     <p class="pane-note" role="status">{note}</p>
+  {/if}
+  {#if note || status === "offline"}
+    <button type="button" disabled={status === "loading"} onclick={onReload}>Reload chats</button>
   {/if}
 </aside>

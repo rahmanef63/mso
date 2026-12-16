@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { ShellAppSnapshot } from "./create-app-api.ts";
 
   let {
@@ -12,12 +13,25 @@
     error: string | null;
     onRequestRemove: (id: string) => void;
     onCancelRemove: () => void;
-    onRemove: (id: string) => void;
+    onRemove: (id: string) => Promise<boolean>;
   } = $props();
+  let heading: HTMLHeadingElement;
+  let pendingRow: HTMLLIElement | null = null;
+
+  async function cancel() {
+    onCancelRemove();
+    await tick();
+    pendingRow?.querySelector<HTMLButtonElement>(".ca-remove")?.focus();
+  }
 </script>
 
+<svelte:window onkeydown={(event) => {
+  if (event.key !== "Escape" || busy || !confirmRemoveId || !pendingRow?.contains(event.target as Node)) return;
+  event.stopPropagation();
+  void cancel();
+}} />
 <div class="ca-registry">
-  <h3>Installed shell apps ({snapshot.apps.length})</h3>
+  <h3 bind:this={heading} tabindex="-1">Installed shell apps ({snapshot.apps.length})</h3>
   {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
   {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
 
@@ -41,10 +55,21 @@
           {#if snapshot.configurable}
             <div class="ca-flex">
               {#if confirmRemoveId === app.id}
-                <button type="button" class="danger" disabled={busy} onclick={() => onRemove(app.id)}>Confirm remove</button>
-                <button type="button" disabled={busy} onclick={onCancelRemove}>Cancel</button>
+                <span>Remove {app.title} from the registry?</span>
+                <button type="button" class="danger" disabled={busy} onclick={async () => {
+                  const removed = await onRemove(app.id);
+                  await tick();
+                  if (removed) heading?.focus();
+                  else pendingRow?.querySelector<HTMLButtonElement>(".ca-cancel")?.focus();
+                }}>Confirm remove</button>
+                <button type="button" class="ca-cancel" disabled={busy} onclick={cancel}>Cancel</button>
               {:else}
-                <button type="button" disabled={busy} onclick={() => onRequestRemove(app.id)}>Remove</button>
+                <button type="button" class="ca-remove" disabled={busy} aria-label={`Remove ${app.title}`} onclick={async (event) => {
+                  pendingRow = event.currentTarget.closest("li");
+                  onRequestRemove(app.id);
+                  await tick();
+                  pendingRow?.querySelector<HTMLButtonElement>(".ca-cancel")?.focus();
+                }}>Remove</button>
               {/if}
             </div>
           {/if}
@@ -63,7 +88,7 @@
   .ca-error { font-size: 0.75rem; color: var(--danger); overflow-wrap: anywhere; }
   .ca-mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
-  .ca-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); }
+  .ca-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); overflow-wrap: anywhere; }
   .ca-row-info { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 12rem; }
   .ca-url { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }

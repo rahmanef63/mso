@@ -173,7 +173,9 @@ export async function streamAssistant(
       }
       if (done) break;
     }
-    if (!signal.aborted && !finished && !errored) handlers.onDone?.({ stopReason: null });
+    if (!signal.aborted && !finished && !errored) {
+      throw new ApiError("The response ended before it finished. Retry your message.", 502);
+    }
   } finally {
     signal.removeEventListener("abort", onAbort);
     await reader.cancel().catch(() => {});

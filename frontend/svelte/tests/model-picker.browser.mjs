@@ -70,28 +70,28 @@ try {
   await page.goto(`${base}/index.html?scenario=switch`);
   await waitModels(2);
   assert.equal(await text('[data-testid="selected"]'), "anthropic/claude-opus-4-8");
-  await page.selectOption("#assistant-model", "openai/gpt-4o");
+  await page.selectOption(".composer-model", "openai/gpt-4o");
   assert.equal(await text('[data-testid="selected"]'), "openai/gpt-4o");
   await page.click('[data-testid="refresh-b"]');
   await waitModels(1);
   assert.equal(await text('[data-testid="selected"]'), "openai/gpt-4o", "saved ref must survive the refresh");
-  assert.equal(await page.$eval("#assistant-model", (el) => el.value), "openai/gpt-4o");
+  assert.equal(await page.$eval(".composer-model", (el) => el.value), "openai/gpt-4o");
   assert.equal(
-    await page.$eval("#assistant-model", (el) => el.selectedOptions[0]?.textContent?.trim()),
+    await page.$eval(".composer-model", (el) => el.selectedOptions[0]?.textContent?.trim()),
     "openai/gpt-4o (current)",
   );
-  const switchOptions = await page.$$eval("#assistant-model option", (els) => els.map((el) => el.value));
+  const switchOptions = await page.$$eval(".composer-model option", (els) => els.map((el) => el.value));
   assert.ok(switchOptions.includes("google/gemini-2.0-flash"), "fresh catalog option still listed");
-  assert.notEqual(await page.$eval("#assistant-model", (el) => el.value), "google/gemini-2.0-flash");
+  assert.notEqual(await page.$eval(".composer-model", (el) => el.value), "google/gemini-2.0-flash");
   passed.push("switch: picker keeps openai/gpt-4o after catalog becomes google-only, shown as (current)");
 
   // 2. A bare id that two providers expose is never redirected to one of them.
   await page.goto(`${base}/index.html?scenario=ambiguous`);
   await waitModels(2);
   assert.equal(await text('[data-testid="selected"]'), "gpt-4o");
-  assert.equal(await page.$eval("#assistant-model", (el) => el.value), "gpt-4o");
+  assert.equal(await page.$eval(".composer-model", (el) => el.value), "gpt-4o");
   assert.equal(
-    await page.$eval("#assistant-model", (el) => el.selectedOptions[0]?.textContent?.trim()),
+    await page.$eval(".composer-model", (el) => el.selectedOptions[0]?.textContent?.trim()),
     "gpt-4o (current)",
   );
   await page.click('[data-testid="refresh-ambiguous"]');

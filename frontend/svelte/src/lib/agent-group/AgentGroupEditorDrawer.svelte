@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import type { AgentGroupView } from "./agent-group-api.ts";
-  import { draftFrom, emptyDraft, validateDraft, type AgentGroupDraft } from "./agent-group-mutations.ts";
+  import { draftFrom, emptyDraft, validateDraft, MAX_GROUP_MEMBERS, MAX_GROUP_ROUNDS, type AgentGroupDraft } from "./agent-group-mutations.ts";
 
   let { group, busy, error, onsubmit, onclose }: {
     group: AgentGroupView | null;
@@ -66,7 +66,7 @@
       </div>
       <div class="field">
         <label for="ag-rounds">Max rounds</label>
-        <input id="ag-rounds" type="number" min="1" max="20" bind:value={draft.maxRounds} required />
+        <input id="ag-rounds" type="number" min="1" max={MAX_GROUP_ROUNDS} bind:value={draft.maxRounds} required />
       </div>
       <label class="ag-check">
         <input type="checkbox" bind:checked={draft.enabled} />
@@ -82,7 +82,7 @@
             <label for={`ag-member-name-${index}`}>Name</label>
             <input
               id={`ag-member-name-${index}`}
-              type="text" required
+              type="text" required maxlength="60"
               value={member.name}
               oninput={(event) => patchMember(index, { name: event.currentTarget.value })}
               placeholder="Architect"
@@ -92,7 +92,7 @@
             <label for={`ag-member-profile-${index}`}>Hermes profile</label>
             <input
               id={`ag-member-profile-${index}`}
-              type="text" required
+              type="text" required maxlength="64" spellcheck="false" autocapitalize="none"
               value={member.profile}
               oninput={(event) => patchMember(index, { profile: event.currentTarget.value })}
               placeholder="architect"
@@ -102,7 +102,7 @@
             disabled={draft.members.length <= 1 || busy} onclick={() => removeMember(index)}>Remove</button>
         </div>
       {/each}
-      <button type="button" disabled={busy} onclick={addMember}>Add agent</button>
+      <button type="button" disabled={busy || draft.members.length >= MAX_GROUP_MEMBERS} onclick={addMember}>Add agent</button>
     </fieldset>
 
     <p class="ag-hint">Each member runs as its own Hermes profile. Telegram mirroring is configured from Channels.</p>

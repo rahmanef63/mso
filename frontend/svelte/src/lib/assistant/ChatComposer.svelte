@@ -32,7 +32,7 @@
     profileModel?: string;
     textareaEl?: HTMLTextAreaElement;
   } = $props();
-
+  const uid = $props.id();
 
   let canSend = $derived(draft.trim().length > 0 && !streaming);
 
@@ -46,7 +46,7 @@
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !matchMedia("(pointer: coarse)").matches) {
       event.preventDefault();
       if (canSend) onSubmit();
     }
@@ -60,16 +60,15 @@
       <svg width="16" height="16" aria-hidden="true"><use href="#g-xmark" /></svg>
     </button>
   {/if}
-  <label for="assistant-prompt" class="sr-only">Message Alfa Assistant</label>
+  <label for={`${uid}-prompt`} class="sr-only">Message Alfa Assistant</label>
   <textarea
     bind:this={textareaEl}
-    id="assistant-prompt"
+    id={`${uid}-prompt`}
     class="composer-input"
     rows="1"
     bind:value={draft}
     onkeydown={handleKeydown}
     placeholder="Ask Alfa anything"
-    title="Enter to send, Shift+Enter for a new line"
   ></textarea>
   <div class="composer-bar">
     {#if onTools}
@@ -82,10 +81,9 @@
     {#if profileModel}
       <span class="profile-model" title={profileModel}>{profileModel}</span>
     {:else}
-    <label class="model-picker" for="assistant-model">
+    <label class="model-picker">
       <span class="sr-only">Model</span>
-      <select
-        id="assistant-model"
+      <select class="composer-model"
         value={selectedModel}
         disabled={modelsLoading || streaming || models.length === 0}
         onchange={(event) => onSelectModel(event.currentTarget.value)}
@@ -137,7 +135,7 @@
   .composer-shell:has(.composer-input:focus-visible) .composer-input { outline-color: transparent; }
   .composer-input {
     min-width: 0;
-    min-height: 44px;
+    min-height: max(44px, var(--ui-control-height));
     max-height: clamp(44px, 25cqh, 11rem);
     padding: 0.55rem 0.7rem;
     resize: none;
@@ -155,7 +153,8 @@
     align-items: center;
     gap: 0.35rem;
   }
-  .model-picker, .profile-model { min-width: 0; }
+  .model-picker, .profile-model { min-width: 0; flex: 1; }
+  .model-picker select { width: 100%; }
   .model-picker select, .profile-model, .mode-clear span {
     font-size: 0.875em;
     overflow: hidden;

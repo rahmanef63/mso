@@ -1,6 +1,7 @@
 <script lang="ts">
   import "./AgentVaultApp.css";
   import { tick } from "svelte";
+  import { deleteWinStateKey, getWinState, setWinState } from "../shell/window-feature-state";
   import {
     createAgentVaultController,
     type AgentVaultKind,
@@ -8,13 +9,15 @@
     type AgentVaultSnapshot,
     type AgentVaultViewState,
   } from "./agent-vault-api.ts";
-  import { backlinksOf, resolveNoteLink } from "./note-links.ts";
+  import { resolveNoteLink } from "./note-links.ts";
   import { readVaultBacklinks } from "./vault-backlinks.ts";
   import NotePreview from "./NotePreview.svelte";
   import VaultTree from "./VaultTree.svelte";
   import VaultPanel from "./VaultPanel.svelte";
 
-  let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
+  let { role = null, winId }: { role?: "viewer" | "operator" | "owner" | null; winId?: string } = $props();
+  const uid = $props.id();
+  type ReaderState = { project: string; path?: string; filter: string; kind: string; reading: boolean };
 
   const KINDS: AgentVaultKind[] = ["overview", "agent", "project", "progress", "inbox", "memory"];
 
@@ -24,7 +27,7 @@
   let kind = $state("all");
   let space = $state<HTMLDivElement>();
   let reading = $state(false);
-  let backlinks = $state<AgentVaultNote[]>([]);
+  let backlinks = $state<AgentVaultNote[] | null>(null);
   let controller: ReturnType<typeof createAgentVaultController> | undefined;
 
   let isOwner = $derived(role === "owner");
@@ -64,10 +67,10 @@
 
   function handleLoad(event?: Event) {
     event?.preventDefault();
-    if (!isOwner) return;
+    if (!isOwner || busy) return;
     filter = ""; kind = "all";
     reading = false;
-    backlinks = [];
+    backlinks = null;
     void controller?.load({ project: projectInput });
   }
 
@@ -75,11 +78,17 @@
     if (isOwner && !busy) void controller?.sync();
   }
 
-  function openNote(path: string) {
+  async function openNote(path: string) {
     if (!isOwner || view.kind !== "ready" || view.syncing) return;
     reading = true;
-    void controller?.load({ note: path });
-    void tick().then(() => space?.querySelector<HTMLButtonElement>(".av-back")?.focus());
+    const pending = controller?.load({ note: path });
+    await tick();
+    const back = space?.querySelector<HTMLButtonElement>(".av-back");
+    if (back?.getClientRects().length && !space?.querySelector(".av-reader")?.contains(document.activeElement)) back.focus();
+    await pending;
+    if (!reading || note?.path !== path) return;
+    if (document.activeElement === back || !space?.contains(document.activeElement)) return;
+    space?.querySelector<HTMLElement>(".av-note-title")?.focus();
   }
 
   function resolveLink(target: string, wiki: boolean): string | undefined {
@@ -88,51 +97,59 @@
   }
 
   export function refresh() {
-    if (isOwner) void controller?.load({ project: projectInput });
+    if (isOwner && !busy) void controller?.load({ note: note?.path });
   }
 
   $effect(() => {
     if (!isOwner) {
+      view = { kind: "loading", project: "" };
+      projectInput = ""; filter = ""; kind = "all"; reading = false;
+      deleteWinStateKey(winId, "agent-vault.reader");
       controller?.dispose();
       controller = undefined;
       return;
     }
+    const saved = getWinState<ReaderState>(winId, "agent-vault.reader", { project: "", filter: "", kind: "all", reading: false });
+    projectInput = saved.project;
+    filter = saved.filter;
+    kind = saved.kind;
+    reading = saved.reading;
     const next = createAgentVaultController((s) => { view = s; });
     controller = next;
-    void next.load({});
+    void next.load({ project: saved.project, note: saved.path });
     return () => {
       next.dispose();
       if (controller === next) controller = undefined;
     };
   });
 
-  // Backlink projection is only fetched where the graph exists; failures degrade to none.
   $effect(() => {
+    if (isOwner && view.kind === "ready" && !view.readingNote) {
+      setWinState(winId, "agent-vault.reader", {
+        project: view.vault.state.project.path, path: view.vault.note?.path, filter, kind, reading,
+      });
+    }
+  });
+
+  $effect(() => {
+    backlinks = null;
     const snapshot = activeSnapshot;
     const path = note?.path;
-    if (!isOwner || view.kind !== "ready" || !snapshot || !path) { backlinks = []; return; }
+    if (!isOwner || view.kind !== "ready" || view.readingNote || !snapshot || !path) return;
     const controllerRef = new AbortController();
     void readVaultBacklinks(view.vault.state.root, view.vault.state.project.path, snapshot.notes, path, controllerRef.signal)
       .then((rows) => { if (!controllerRef.signal.aborted) backlinks = rows; })
-      .catch(() => { if (!controllerRef.signal.aborted) backlinks = []; });
+      .catch(() => { if (!controllerRef.signal.aborted) backlinks = null; });
     return () => controllerRef.abort();
   });
 
-  // Local wikilink fallback keeps the panel useful when the graph projection is unavailable.
-  let localBacklinks = $derived.by<AgentVaultNote[]>(() => {
-    if (!activeSnapshot || !note || !noteContent) return backlinks;
-    const contents = new Map<string, string>();
-    contents.set(note.path, noteContent);
-    const local = backlinksOf(activeSnapshot.notes, contents, note.path);
-    return local.length > 0 ? local : backlinks;
-  });
 </script>
 
-<section aria-labelledby="agent-vault-title" aria-busy={isOwner && busy} data-agent-vault-state={stateTag}>
+<section aria-labelledby={`${uid}-title`} aria-busy={isOwner && busy} data-agent-vault-state={stateTag}>
   <header class="feature-header">
     <div class="av-title-wrap">
-      <h2 class="app-title" id="agent-vault-title">Agent Vault</h2>
-      {#if view.kind === "ready"}<strong>{view.vault.state.project.name}</strong>{/if}
+      <h2 class="app-title" id={`${uid}-title`}>Agent Vault</h2>
+      {#if isOwner && view.kind === "ready"}<strong>{view.vault.state.project.name}</strong>{/if}
       {#if activeSnapshot?.truncated}<span class="pill" data-tone="warn">partial</span>{/if}
     </div>
     {#if isOwner && view.kind === "ready"}
@@ -153,8 +170,8 @@
       <summary>Repository and storage</summary>
       <form class="av-controls" onsubmit={handleLoad}>
         <div class="field">
-          <label for="av-project">Repository</label>
-          <input id="av-project" type="text" bind:value={projectInput} placeholder="Repository id, name, or path" />
+          <label for={`${uid}-project`}>Repository</label>
+          <input id={`${uid}-project`} type="text" bind:value={projectInput} placeholder="Repository id, name, or path" />
         </div>
         <button type="submit" disabled={busy}>{view.kind === "loading" ? "Loading..." : "Load"}</button>
       </form>
@@ -201,6 +218,7 @@
             {#if view.readingNote}
               <p role="status" class="av-meta">Loading note...</p>
             {:else if view.vault.note}
+              <h3 class="av-note-title" tabindex="-1">{note?.title}</h3>
               <p class="av-breadcrumb">{view.vault.note.path}</p>
               <NotePreview content={view.vault.note.content} resolve={resolveLink} onopen={openNote} />
             {:else}
@@ -208,7 +226,9 @@
             {/if}
           </article>
 
-          <VaultPanel note={note} content={noteContent} snapshot={activeSnapshot} backlinks={localBacklinks} onopen={openNote} />
+          {#if !view.readingNote}
+            <VaultPanel note={note} content={noteContent} snapshot={activeSnapshot} {backlinks} onopen={openNote} />
+          {/if}
         </div>
       {/if}
     {/if}

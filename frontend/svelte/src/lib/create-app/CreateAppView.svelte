@@ -1,13 +1,16 @@
 <script lang="ts">
   import { tick } from "svelte";
   import {
-    createShellAppsController, isPlainHttpUrl, isValidAppId, type ShellAppsState,
+    createShellAppsController, isPlainHttpUrl, type ShellAppsState,
   } from "./create-app-api.ts";
   import { TILE_CATEGORIES, slugifyAppId, validateDraft, type LaunchMode } from "./create-app-draft.ts";
   import AppDraftForm from "./AppDraftForm.svelte";
   import ShellAppRegistry from "./ShellAppRegistry.svelte";
+  import { deleteWinStateKey, getWinState, setWinState } from "../shell/window-feature-state";
 
-  let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
+  let { role = null, winId }: { role?: "viewer" | "operator" | "owner" | null; winId?: string } = $props();
+  const uid = $props.id();
+  type DraftState = { appId: string; title: string; description: string; url: string; mode: LaunchMode; categoryId: string };
 
   let view = $state<ShellAppsState>({ kind: "loading" });
   let appId = $state("");
@@ -20,6 +23,7 @@
 
   let confirmRemoveId = $state<string | null>(null);
   let controller: ReturnType<typeof createShellAppsController> | undefined;
+  let registryPanel = $state<HTMLElement>();
 
   let isOwner = $derived(role === "owner");
   let slug = $derived(slugifyAppId(appId || title));
@@ -27,6 +31,11 @@
   let registryOpen = $state(false);
   let canSave = $derived(view.kind === "ready" && view.snapshot.configurable && !view.busy);
   let canSubmit = $derived(issues.length === 0);
+  let draftInput = $derived({ id: slug, title: title.trim(), description: description.trim(), url: url.trim(), mode });
+  let manifest = $derived(JSON.stringify({
+    ...draftInput,
+    url: isPlainHttpUrl(draftInput.url) ? new URL(draftInput.url).href : "",
+  }, null, 2));
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
     if (view.kind !== "ready") return view.kind;
@@ -38,7 +47,16 @@
   }
 
   $effect(() => {
-    if (!isOwner) return;
+    if (!isOwner) {
+      resetDraft();
+      registryOpen = false;
+      confirmRemoveId = null;
+      view = { kind: "loading" };
+      deleteWinStateKey(winId, "create-app.draft");
+      return;
+    }
+    const saved = getWinState<DraftState | null>(winId, "create-app.draft", null);
+    if (saved) ({ appId, title, description, url, mode, categoryId } = saved);
     const next = createShellAppsController((state) => { view = state; });
     controller = next;
     void next.refresh();
@@ -46,6 +64,10 @@
       next.dispose();
       if (controller === next) controller = undefined;
     };
+  });
+
+  $effect(() => {
+    if (isOwner) setWinState(winId, "create-app.draft", { appId, title, description, url, mode, categoryId });
   });
 
   function resetDraft() {
@@ -60,27 +82,29 @@
 
   async function handleCreate(event: SubmitEvent) {
     event.preventDefault();
-    if (!canSave) return;
+    if (!isOwner || !canSave) return;
     touched = true;
 
-    const found = validateDraft({ id: slug, title, description, url, mode });
-    if (found.length > 0 || !isValidAppId(slug) || !isPlainHttpUrl(url.trim())) {
+    if (!canSubmit) {
       const form = event.currentTarget as HTMLFormElement;
       await tick();
       form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
       return;
     }
 
-    await controller?.create({ id: slug, title: title.trim(), description: description.trim(), url: url.trim(), mode });
-    if (view.kind === "ready" && view.notice && !view.error) { resetDraft(); registryOpen = true; }
+    if (await controller?.create(draftInput)) {
+      resetDraft();
+      registryOpen = true;
+      await tick();
+      registryPanel?.focus();
+    }
   }
 </script>
 
-<section aria-labelledby="create-app-title" aria-busy={isOwner && view.kind === "loading"} data-create-app-state={stateTag}>
+<section aria-labelledby={`${uid}-title`} aria-busy={isOwner && view.kind === "loading"} data-create-app-state={stateTag}>
   <header class="feature-header ca-bar">
     <div class="ca-flex">
-      <h2 class="app-title" id="create-app-title">Create App</h2>
-      {#if isOwner && view.kind === "ready"}<span class="pill">{view.snapshot.apps.length} registered</span>{/if}
+      <h2 class="app-title" id={`${uid}-title`}>Create App</h2>
     </div>
     {#if isOwner}
       <button type="button" disabled={view.kind === "loading" || (view.kind === "ready" && view.busy)} onclick={refresh}>
@@ -97,11 +121,14 @@
     {#if view.kind === "ready" && !view.snapshot.configurable}
       <p class="utility-caption" role="status">Preview only. Your deployment manages installed apps.</p>
     {/if}
-    <div class="ca-switch tabs" role="group" aria-label="App registry view">
-      <button type="button" aria-pressed={!registryOpen} onclick={() => { registryOpen = false; }}>App draft</button>
-      <button type="button" aria-pressed={registryOpen} onclick={() => { registryOpen = true; }}>Installed apps</button>
+    <div class="ca-switch tabs" role="group" aria-label="App builder">
+      <button type="button" aria-pressed={!registryOpen} disabled={view.kind === "ready" && view.busy}
+        onclick={() => { registryOpen = false; confirmRemoveId = null; }}>App draft</button>
+      <button type="button" aria-pressed={registryOpen} disabled={view.kind === "ready" && view.busy}
+        onclick={() => { registryOpen = true; }}>Installed apps</button>
     </div>
-    <div class="ca-layout" class:show-registry={registryOpen}>
+    {#if !registryOpen}
+    <div class="ca-layout">
       <form onsubmit={handleCreate} novalidate class="ca-form">
         <fieldset class="ca-inputs" disabled={view.kind === "ready" && view.busy}>
           <AppDraftForm
@@ -118,6 +145,7 @@
         </fieldset>
 
         {#if view.kind === "ready" && view.error}<p class="feedback error" role="alert">{view.error}</p>{/if}
+        {#if view.kind === "error"}<p class="feedback error" role="alert">{view.message}</p>{/if}
 
         <div class="ca-actions">
           {#if view.kind === "ready" && view.snapshot.configurable}
@@ -125,10 +153,19 @@
             {view.kind === "ready" && view.busy ? "Saving..." : "Create app"}
           </button>
           {/if}
+          {#if appId || title || description || url || mode !== "embed" || categoryId !== TILE_CATEGORIES[0]!.id}
+            <button type="button" disabled={view.kind === "ready" && view.busy} onclick={resetDraft}>Clear draft</button>
+          {/if}
           {#if touched && !canSubmit}<span class="ca-hint">{issues.length} field{issues.length === 1 ? "" : "s"} need attention</span>{/if}
         </div>
       </form>
-
+      <section class="ca-manifest" aria-label="Manifest preview">
+        <h3>Manifest preview</h3>
+        <pre>{manifest}</pre>
+      </section>
+    </div>
+    {:else}
+    <section class="ca-registry-panel" bind:this={registryPanel} tabindex="-1" aria-label="Installed apps">
       {#if view.kind === "loading"}
         <p class="ca-hint" role="status">Loading registered shell apps...</p>
       {:else if view.kind === "error"}
@@ -142,10 +179,15 @@
           error={view.error}
           onRequestRemove={(id) => { confirmRemoveId = id; }}
           onCancelRemove={() => { confirmRemoveId = null; }}
-          onRemove={(id) => { confirmRemoveId = null; void controller?.remove(id); }}
+          onRemove={async (id) => {
+            const removed = await controller?.remove(id);
+            if (removed) confirmRemoveId = null;
+            return Boolean(removed);
+          }}
         />
       {/if}
-    </div>
+    </section>
+    {/if}
   {/if}
 </section>
 
@@ -156,14 +198,15 @@
   .ca-form { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
   .ca-hint { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .ca-inputs { margin: 0; padding: 0; border: none; min-width: 0; }
-  .ca-switch { display: none; }
+  .ca-switch { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block-start: var(--feature-gap); }
+  .ca-switch [aria-pressed="true"] { background: var(--feature-action); color: var(--accent-text); }
+  .ca-manifest { min-width: 0; align-self: start; background: var(--feature-panel); padding: var(--feature-padding);
+    border: var(--feature-rule); border-radius: var(--feature-panel-radius); }
+  .ca-manifest pre { font: 0.875em/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
+  .ca-registry-panel { min-width: 0; margin-block-start: var(--feature-gap); }
   @container feature (max-width: 47rem) {
     .ca-layout { grid-template-columns: minmax(0, 1fr); }
-    .ca-switch { min-width: 100%; display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block-start: 0.5rem; }
     .ca-switch button { flex: 1 1 auto; }
-    .ca-switch [aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
-    .ca-layout.show-registry .ca-form, .ca-layout:not(.show-registry) :global(.ca-registry) { display: none; }
   }
 </style>

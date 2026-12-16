@@ -8,7 +8,7 @@
     note: AgentVaultNote | null;
     content: string | null;
     snapshot: AgentVaultSnapshot | null;
-    backlinks: AgentVaultNote[];
+    backlinks: AgentVaultNote[] | null;
     onopen: (path: string) => void;
   } = $props();
 
@@ -32,7 +32,7 @@
 <aside class="vault-panel" aria-label="Note details">
   {#if note}
     <section class="vault-block">
-      <h3>{note.title}</h3>
+      <h3>Note details</h3>
       <p class="vault-meta">{note.kind} · {note.source || "generated"}</p>
       <p class="vault-meta vault-path">{note.path}</p>
       <p class="vault-meta">{stats.words} words · {stats.lines} lines</p>
@@ -52,8 +52,10 @@
     </section>
 
     <section class="vault-block">
-      <h4>Backlinks ({backlinks.length})</h4>
-      {#if backlinks.length === 0}
+      <h4>Backlinks{backlinks ? ` (${backlinks.length})` : ""}</h4>
+      {#if !backlinks}
+        <p class="vault-meta">Backlinks depend on the memory graph index.</p>
+      {:else if backlinks.length === 0}
         <p class="vault-meta">No other note in this snapshot links here.</p>
       {:else}
         <ul class="vault-backlinks">
@@ -98,6 +100,6 @@
   .vault-dl dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .vault-dl dd { margin: 0; font-size: 0.75rem; color: var(--text); overflow-wrap: anywhere; }
   .vault-backlinks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
-  .vault-backlinks button { width: 100%; text-align: left; font-size: 0.75rem; min-height: 1.9rem; padding: 0.2rem 0.4rem; }
+  .vault-backlinks button { width: 100%; text-align: left; font-size: 0.75rem; min-height: var(--ui-control-height); padding: 0.2rem 0.4rem; }
   .vault-warnings { margin: 0; padding-left: 1rem; font-size: 0.7rem; color: var(--warn); display: grid; gap: 0.15rem; }
 </style>

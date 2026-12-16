@@ -18,6 +18,7 @@
     onModeSelect: (mode: LaunchMode) => void;
     onChange: (field: "id" | "title" | "description" | "url", value: string) => void;
   } = $props();
+  const uid = $props.id();
 
   let category = $derived(TILE_CATEGORIES.find((c: TileCategory) => c.id === categoryId) ?? TILE_CATEGORIES[0]!);
   let slug = $derived(slugifyAppId(appId || title));
@@ -41,48 +42,48 @@
   </div>
 
   <div class="ca-field field">
-    <label for="ca-title">Title</label>
-    <input id="ca-title" type="text" value={title} placeholder="Analytics Portal" autocomplete="off"
+    <label for={`${uid}-title`}>Title</label>
+    <input id={`${uid}-title`} type="text" value={title} placeholder="Analytics Portal" autocomplete="off"
       oninput={(event) => onChange("title", event.currentTarget.value)}
-      aria-errormessage="ca-title-error"
+      aria-errormessage={touched && issueOf("title") ? `${uid}-title-error` : undefined}
       aria-invalid={touched && issueOf("title") ? "true" : undefined} />
-    {#if touched && issueOf("title")}<span id="ca-title-error" class="ca-error">{issueOf("title")}</span>{/if}
+    {#if touched && issueOf("title")}<span id={`${uid}-title-error`} class="ca-error">{issueOf("title")}</span>{/if}
   </div>
 
   <div class="ca-field field">
-    <label for="ca-id">App ID</label>
-    <input id="ca-id" type="text" value={appId} placeholder="analytics-portal" autocomplete="off"
+    <label for={`${uid}-id`}>App ID</label>
+    <input id={`${uid}-id`} type="text" value={appId} placeholder="analytics-portal" autocomplete="off"
       oninput={(event) => onChange("id", event.currentTarget.value)}
-      aria-errormessage="ca-id-error"
-      aria-invalid={touched && issueOf("id") ? "true" : undefined} aria-describedby="ca-id-hint" />
-    <span id="ca-id-hint" class="ca-hint">
+      aria-errormessage={touched && issueOf("id") ? `${uid}-id-error` : undefined}
+      aria-invalid={touched && issueOf("id") ? "true" : undefined} aria-describedby={`${uid}-id-hint`} />
+    <span id={`${uid}-id-hint`} class="ca-hint">
       {slug ? `Resolves to ${slug}` : "Lowercase letters, digits, hyphens. Derived from the title when left blank."}
     </span>
-    {#if touched && issueOf("id")}<span id="ca-id-error" class="ca-error">{issueOf("id")}</span>{/if}
+    {#if touched && issueOf("id")}<span id={`${uid}-id-error`} class="ca-error">{issueOf("id")}</span>{/if}
   </div>
 
   <div class="ca-field field">
-    <label for="ca-desc">Description</label>
-    <input id="ca-desc" type="text" value={description} placeholder="Launcher summary"
+    <label for={`${uid}-desc`}>Description</label>
+    <input id={`${uid}-desc`} type="text" value={description} placeholder="Launcher summary"
       oninput={(event) => onChange("description", event.currentTarget.value)}
-      aria-errormessage="ca-description-error"
+      aria-errormessage={touched && issueOf("description") ? `${uid}-desc-error` : undefined}
       aria-invalid={touched && issueOf("description") ? "true" : undefined} />
     <span class="ca-hint">{description.trim().length} / 240 characters</span>
-    {#if touched && issueOf("description")}<span id="ca-description-error" class="ca-error">{issueOf("description")}</span>{/if}
+    {#if touched && issueOf("description")}<span id={`${uid}-desc-error`} class="ca-error">{issueOf("description")}</span>{/if}
   </div>
 
   <div class="ca-field field">
-    <label for="ca-url">App URL</label>
-    <input id="ca-url" type="url" value={url} placeholder="https://app.example.com/" autocomplete="off"
+    <label for={`${uid}-url`}>Launch URL</label>
+    <input id={`${uid}-url`} type="url" value={url} placeholder="https://app.example.com/" autocomplete="off"
       oninput={(event) => onChange("url", event.currentTarget.value)}
-      aria-errormessage="ca-url-error"
+      aria-errormessage={touched && issueOf("url") ? `${uid}-url-error` : undefined}
       aria-invalid={touched && issueOf("url") ? "true" : undefined} />
-    {#if touched && issueOf("url")}<span id="ca-url-error" class="ca-error">{issueOf("url")}</span>{/if}
+    {#if touched && issueOf("url")}<span id={`${uid}-url-error`} class="ca-error">{issueOf("url")}</span>{/if}
   </div>
 
   <div class="ca-field field">
-    <span class="ca-legend" id="ca-cat-label">Tile category (preview only)</span>
-    <div class="ca-cats" role="radiogroup" aria-labelledby="ca-cat-label">
+    <span class="ca-legend" id={`${uid}-category`}>Tile category (preview only)</span>
+    <div class="ca-cats" role="radiogroup" aria-labelledby={`${uid}-category`}>
       {#each TILE_CATEGORIES as option (option.id)}
         <label>
           <input type="radio" name="category" checked={categoryId === option.id} onchange={() => onCategorySelect(option.id)} />
@@ -94,8 +95,8 @@
   </div>
 
   <div class="ca-field field">
-    <span class="ca-legend" id="ca-mode-label">Launch mode</span>
-    <div class="ca-modes" role="radiogroup" aria-labelledby="ca-mode-label">
+    <span class="ca-legend" id={`${uid}-mode`}>Launch mode</span>
+    <div class="ca-modes" role="radiogroup" aria-labelledby={`${uid}-mode`}>
       {#each LAUNCH_MODES as option (option.id)}
         <label>
           <input type="radio" name="launch" checked={mode === option.id} onchange={() => onModeSelect(option.id)} />

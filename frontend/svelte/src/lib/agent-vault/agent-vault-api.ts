@@ -132,7 +132,7 @@ export function createAgentVaultController(
 ) {
   let generation = 0; let active: AbortController | undefined; let disposed = false;
   let currentVault: AgentVaultView | null = null; let currentProject = "";
-
+  let syncing = false;
   function fail(error: unknown, fallback: string, keepReady: boolean) {
     const forbidden = error instanceof ApiError && error.status === 403;
     const authLost = error instanceof ApiError && (error.status === 401 || error.status === 403);
@@ -161,14 +161,14 @@ export function createAgentVaultController(
       if (!disposed && run === generation) onSuccess(data);
     } catch (error) {
       if (!disposed && run === generation && !controller.signal.aborted) fail(error, fallback, keepReady);
-    }
+    } finally { if (active === controller) active = undefined; }
   }
 
   return {
     load(options: AgentVaultReadOptions = {}) {
+      if (syncing) return;
       const project = options.project !== undefined ? options.project.trim() : currentProject;
-      currentProject = project;
-      const noteOnly = Boolean(options.note && currentVault);
+      const noteOnly = Boolean(options.note && currentVault && project === currentProject);
       return runRequest(
         () => {
           if (noteOnly && currentVault) update({ kind: "ready", vault: currentVault, syncing: false, readingNote: true });
@@ -176,22 +176,35 @@ export function createAgentVaultController(
           return { keepReady: noteOnly };
         },
         (sig) => readAgentVault({ project: project || undefined, note: options.note }, sig, fetcher, bridge),
-        (vault) => { currentVault = vault; update({ kind: "ready", vault, syncing: false, readingNote: false }); },
+        (vault) => { currentProject = vault.state.project.path; currentVault = vault; update({ kind: "ready", vault, syncing: false, readingNote: false }); },
         "Could not load agent vault. Check the backend and retry.",
       );
     },
     sync(project?: string) {
+      if (syncing) return;
       const target = project !== undefined ? project.trim() : currentProject;
-      currentProject = target;
       const hadVault = Boolean(currentVault);
+      const selected = target === currentProject ? currentVault?.note?.path : undefined;
+      syncing = true;
       return runRequest(
         () => {
           if (currentVault) update({ kind: "ready", vault: currentVault, syncing: true, readingNote: false });
           else update({ kind: "loading", project: target });
           return { keepReady: hadVault };
         },
-        (sig) => syncAgentVault(target || undefined, sig, fetcher, bridge),
+        async (sig) => {
+          const result = await syncAgentVault(target || undefined, sig, fetcher, bridge);
+          const snapshot = result.state.snapshots.find((item) => item.id === result.state.current);
+          const relative = (path: string) => path.replace(/^Snapshots\/[^/]+\//, "");
+          const path = selected && snapshot?.notes.find((item) => relative(item.path) === relative(selected))?.path;
+          if (path && !result.note) {
+            const reopened = await readAgentVault({ project: result.state.project.path, note: path }, sig, fetcher, bridge).catch(() => null);
+            if (reopened?.note) return { ...reopened, changed: result.changed };
+          }
+          return result;
+        },
         (result) => {
+          currentProject = result.state.project.path;
           currentVault = { state: result.state, ...(result.note ? { note: result.note } : {}) };
           update({
             kind: "ready", vault: currentVault, syncing: false, readingNote: false,
@@ -199,7 +212,7 @@ export function createAgentVaultController(
           });
         },
         "Could not sync agent vault. Check the backend and retry.",
-      );
+      ).finally(() => { syncing = false; });
     },
     dispose() { disposed = true; generation++; active?.abort(); },
   };
