@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { createPrefsController, type PrefTweaks, type PrefsState, type ThemeMode } from "../settings/prefs-api.ts";
-  import { CHROME_PROFILES, isChromeChoice, type ChromeChoice } from "./chrome-profile.ts";
+  import { CHROME_PROFILES, isChromeChoice, MOBILE_VIEWPORT_MAX_PX, type ChromeChoice } from "./chrome-profile.ts";
   import { clampFontScale, DEFAULT_FONT_SCALE, MAX_FONT_SCALE, MIN_FONT_SCALE } from "./desktop-font-scale.ts";
   import {
     applyAppearanceToDom,
@@ -19,7 +19,7 @@
     type MobileShellId,
     type ShellPrefs,
   } from "./shell-prefs-store.ts";
-  import { isWallpaperId, WALLPAPERS, type WallpaperId } from "./wallpaper-store.ts";
+  import { isWallpaperId, resolveWallpaperBackground, WALLPAPERS, type WallpaperId } from "./wallpaper-store.ts";
   import { openSelectMenu } from "./os-choice-menu.ts";
 
   let {
@@ -42,6 +42,8 @@
     onWallpaperChange?: (w: WallpaperId) => void;
   } = $props();
 
+  let windowWidth = $state<number>();
+  let mounted = false;
   let view = $state<PrefsState>({ kind: "loading" });
   let draftScale = $state<number | null>(null);
   let lastNotifiedTheme: string | null = null;
@@ -71,6 +73,11 @@
   let reduceGlass = $derived<boolean>(Boolean(tweaks.reduceGlass));
   let highContrast = $derived<boolean>(Boolean(tweaks.highContrast));
   let reducedMotion = $derived<boolean>(Boolean(tweaks.reducedMotion));
+  let previewShell = $derived(selectedOverride === "auto"
+    ? ((windowWidth ?? Infinity) > MOBILE_VIEWPORT_MAX_PX ? selectedDesktop : selectedMobile)
+    : selectedOverride);
+  let previewProfile = $derived(CHROME_PROFILES.find((profile) => profile.id === previewShell));
+  let wallpaperLabel = $derived(WALLPAPERS.find((entry) => entry.id === activeWallpaper)?.label);
 
   function notifyTheme(theme: ThemeMode) {
     if (lastNotifiedTheme !== theme) {
@@ -89,13 +96,15 @@
     if (await controller?.saveTweaks(patch)) after?.();
   }
 
-  function updateShellPrefs(next: ShellPrefs) {
-    onShellPrefsChange?.(next);
-    if (!onShellPrefsChange && next.override !== selectedOverride) onChromeChange?.(next.override);
+  async function updateShellPrefs(next: ShellPrefs) {
+    if (view.kind !== "ready" || view.saving) return;
     if (isOwner) {
       const patch = buildShellTweaksPatch(next, tweaks);
-      void savePatch(patch);
+      await savePatch(patch);
     }
+    if (!mounted) return;
+    onShellPrefsChange?.(next);
+    if (!onShellPrefsChange && next.override !== selectedOverride) onChromeChange?.(next.override);
   }
 
   function onGridChoice(event: MouseEvent) {
@@ -164,16 +173,16 @@
   function handleThemeSelect(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (value !== "system" && value !== "light" && value !== "dark") return;
-    applyAppearanceToDom({ theme: value });
-    notifyTheme(value);
-    void savePatch({ theme: value });
+    void savePatch({ theme: value }, () => {
+      applyAppearanceToDom({ theme: value });
+      notifyTheme(value);
+    });
   }
 
   function handleWallpaperSelect(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (!isWallpaperId(value)) return;
-    onWallpaperChange?.(value);
-    void savePatch({ wallpaper: value });
+    void savePatch({ wallpaper: value }, () => onWallpaperChange?.(value));
   }
 
   function handleScaleInput(event: Event) {
@@ -191,17 +200,17 @@
   }
 
   function handleA11yToggle(key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) {
-    applyAppearanceToDom({ [key]: checked });
-    void savePatch({ [key]: checked });
+    void savePatch({ [key]: checked }, () => applyAppearanceToDom({ [key]: checked }));
   }
 
   onMount(() => {
+    mounted = true;
     controller = createPrefsController((next) => {
       if (next.kind === "ready") {
-        draftScale = null;
+        if (!next.saving) draftScale = null;
         const t = next.prefs.tweaks;
         applyAppearanceToDom({
-          fontScale: typeof t?.fontScale === "number" ? t.fontScale : DEFAULT_FONT_SCALE,
+          fontScale: draftScale ?? (typeof t?.fontScale === "number" ? t.fontScale : DEFAULT_FONT_SCALE),
           reduceGlass: Boolean(t?.reduceGlass),
           highContrast: Boolean(t?.highContrast),
           reducedMotion: Boolean(t?.reducedMotion),
@@ -212,67 +221,93 @@
       view = next;
     });
     void controller.refresh();
-    return () => controller?.dispose();
+    return () => {
+      mounted = false;
+      if (draftScale !== null) applyAppearanceToDom({ fontScale: savedScale });
+      controller?.dispose();
+    };
   });
 </script>
 
-<section aria-labelledby="shell-settings-title" aria-busy={view.kind === "loading"} data-shell-settings={view.kind}>
-  <header class="feature-header">
-    <h2 id="shell-settings-title" class="app-title">Shell Settings</h2>
-    <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
-      {view.kind === "loading" ? "Loading..." : "Refresh"}
-    </button>
-  </header>
+<svelte:window bind:innerWidth={windowWidth} />
 
+<section class="ss-page" aria-label="Shell preferences" aria-busy={view.kind === "loading"} data-shell-settings={view.kind}>
   {#if !isOwner}
     <p class="feedback pending">Local shell choice saves on this device. Owner role is required to sync shared workspace preferences.</p>
   {/if}
 
-  <div role="status" aria-live="polite">
+  <div class="ss-body">
     {#if view.kind === "loading"}
-      <p>Loading shell preferences...</p>
+      <p role="status">Loading shell preferences…</p>
     {:else if view.kind === "error"}
       <p class="feedback error" role="alert">{view.message}</p>
+      <button type="button" onclick={refresh}>Refresh</button>
     {:else}
-      {#if view.notice}<p class="feedback ok">{view.notice}</p>{/if}
+      {#if view.notice}<p class="feedback ok" role="status">{view.notice}</p>{/if}
       {#if view.actionError}<p class="feedback error" role="alert">{view.actionError}</p>{/if}
+      {#if view.saving}<p class="sr-only" role="status">Saving preferences…</p>{/if}
+
+      <div class="ss-overview">
+        <div class="ss-panel">
+          <header class="utility-toolbar">
+            <h2>Preferred shells</h2>
+            <button type="button" disabled={view.saving} onclick={refresh}>Refresh</button>
+          </header>
+          <div class="ss-grid ss-preferences">
+            <div class="field">
+              <label for="ss-desktop-shell">Desktop shell</label>
+              <select id="ss-desktop-shell" value={selectedDesktop} disabled={view.saving} onchange={handleDesktopSelect}>
+                <option value="macos">macOS</option>
+                <option value="windows">Windows</option>
+                <option value="dashboard">Dashboard</option>
+              </select>
+              <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
+            </div>
+            <div class="field">
+              <label for="ss-mobile-shell">Mobile shell</label>
+              <select id="ss-mobile-shell" value={selectedMobile} disabled={view.saving} onchange={handleMobileSelect}>
+                <option value="ios">iOS</option>
+                <option value="android">Android</option>
+              </select>
+              <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
+            </div>
+            <div class="field">
+              <label for="ss-chrome">Temporary override</label>
+              <select id="ss-chrome" value={selectedOverride} disabled={view.saving} onchange={handleOverrideSelect}>
+                <option value="auto">Auto by screen width</option>
+                {#each CHROME_PROFILES as profile (profile.id)}
+                  <option value={profile.id}>Pin {profile.label}</option>
+                {/each}
+              </select>
+              <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
+            </div>
+            <div class="field">
+              <label for="ss-ios-style">iOS presentation</label>
+              <select id="ss-ios-style" value={selectedIosStyle} disabled={view.saving} onchange={handleIosStyleSelect}>
+                <option value="classic">iOS Classic</option>
+                <option value="modern">iOS Modern (glass controls)</option>
+              </select>
+              <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
+            </div>
+          </div>
+        </div>
+        <div class="ss-panel ss-preview">
+          <h2>Preview</h2>
+          <div class="ss-preview-image" data-preview={previewShell} data-form={previewProfile?.formFactor}
+            style:--preview-light={resolveWallpaperBackground(activeWallpaper, previewShell, false)}
+            style:--preview-dark={resolveWallpaperBackground(activeWallpaper, previewShell, true)} aria-hidden="true">
+            <span class="ss-preview-window"></span>
+            <span class="ss-preview-dock"></span>
+          </div>
+          <dl class="utility-properties">
+            <div><dt>Active shell</dt><dd>{previewProfile?.label}</dd></div>
+            <div><dt>Wallpaper</dt><dd>{wallpaperLabel}</dd></div>
+            <div><dt>Interface scale</dt><dd>{Math.round(fontScale * 100)}%</dd></div>
+          </dl>
+        </div>
+      </div>
 
       <div class="ss-grid">
-        <div class="field">
-          <label for="ss-desktop-shell">Desktop shell (over 640px)</label>
-          <select id="ss-desktop-shell" value={selectedDesktop} disabled={view.saving} onchange={handleDesktopSelect}>
-            <option value="macos">macOS</option>
-            <option value="windows">Windows</option>
-            <option value="dashboard">Dashboard</option>
-          </select>
-          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
-        </div>
-        <div class="field">
-          <label for="ss-mobile-shell">Mobile shell (up to 640px)</label>
-          <select id="ss-mobile-shell" value={selectedMobile} disabled={view.saving} onchange={handleMobileSelect}>
-            <option value="ios">iOS</option>
-            <option value="android">Android</option>
-          </select>
-          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
-        </div>
-        <div class="field">
-          <label for="ss-chrome">Active shell override</label>
-          <select id="ss-chrome" value={selectedOverride} disabled={view.saving} onchange={handleOverrideSelect}>
-            <option value="auto">Auto by screen width</option>
-            {#each CHROME_PROFILES as profile (profile.id)}
-              <option value={profile.id}>Pin {profile.label}</option>
-            {/each}
-          </select>
-          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
-        </div>
-        <div class="field">
-          <label for="ss-ios-style">iOS presentation</label>
-          <select id="ss-ios-style" value={selectedIosStyle} disabled={view.saving} onchange={handleIosStyleSelect}>
-            <option value="classic">iOS Classic</option>
-            <option value="modern">iOS Modern (glass controls)</option>
-          </select>
-          <button type="button" class="os-choice-hit" onclick={onGridChoice} tabindex="-1" aria-hidden="true"></button>
-        </div>
         <div class="field">
           <label for="ss-theme">Theme</label>
           <select id="ss-theme" value={themeMode} disabled={!isOwner || view.saving} onchange={handleThemeSelect}>
@@ -357,6 +392,79 @@
 </section>
 
 <style>
+  .ss-body { min-width: 0; }
+  .ss-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--feature-gap);
+  }
+  .ss-panel {
+    min-width: 0;
+    padding: var(--feature-gap);
+    background: var(--feature-panel);
+    border: var(--feature-rule);
+    border-radius: var(--feature-panel-radius);
+  }
+  .ss-panel h2 { margin: 0; font: inherit; font-weight: 600; }
+  .ss-grid.ss-preferences { grid-template-columns: minmax(0, 1fr); }
+  .ss-preview { display: grid; align-content: start; gap: 0.5rem; overflow-wrap: anywhere; }
+  .ss-preview-image {
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    min-height: clamp(7rem, 16cqi, 11rem);
+    border-radius: var(--ui-control-radius);
+    border: var(--feature-rule);
+    background-color: var(--surface);
+    background-image: var(--preview-light, none);
+    background-position: center;
+    background-size: cover;
+  }
+  :global(:root[data-theme="dark"]) .ss-preview-image {
+    background-image: var(--preview-dark, none);
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme])) .ss-preview-image {
+      background-image: var(--preview-dark, none);
+    }
+  }
+  .ss-preview-window {
+    width: 67%;
+    height: 62%;
+    border-radius: 0.3rem;
+    border: var(--feature-rule);
+    background: var(--panel-solid);
+    overflow: hidden;
+  }
+  .ss-preview-window::before {
+    content: "";
+    display: block;
+    height: 20%;
+    background: var(--fill);
+    border-bottom: var(--feature-rule);
+  }
+  .ss-preview-window::after {
+    content: "";
+    display: block;
+    width: 25%;
+    height: 80%;
+    background: var(--fill);
+    border-inline-end: var(--feature-rule);
+  }
+  .ss-preview-image[data-form="mobile"] .ss-preview-window {
+    width: 30%;
+    height: 74%;
+  }
+  .ss-preview-dock {
+    position: absolute;
+    inset: auto 29% 6%;
+    height: 0.35rem;
+    border-radius: 0.3rem;
+    background: var(--panel-solid);
+  }
+  .ss-preview-image[data-preview="windows"] .ss-preview-dock { inset-inline: 0; bottom: 0; border-radius: 0; }
+  .ss-preview-image[data-preview="dashboard"] .ss-preview-dock { display: none; }
   .ss-grid { margin-top: var(--feature-gap, 1rem); align-items: end; display: grid; gap: var(--feature-gap, 0.75rem); grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
   .ss-grid > * { min-width: 0; }
   .ss-grid .field { position: relative; }

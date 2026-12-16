@@ -191,7 +191,7 @@
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .terminal-shell .add {
   border: 0;
   border-radius: var(--ui-control-radius);
-  background: transparent;
+  background: var(--panel-solid);
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .xterm-host {

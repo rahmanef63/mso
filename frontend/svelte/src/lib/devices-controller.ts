@@ -10,12 +10,14 @@ export function createDevicesController(update: (state: DevicesState) => void, f
   let active: AbortController | undefined;
   let disposed = false;
   let current: DeviceInventory | null = null;
+  let mutating = false;
 
   async function refresh() {
-    if (disposed) return;
+    if (disposed || mutating) return;
     const run = ++generation;
     active?.abort();
     const controller = active = new AbortController();
+    current = null;
     update({ kind: "loading" });
     try {
       const inventory = await readDevices(controller.signal, fetcher);
@@ -32,7 +34,8 @@ export function createDevicesController(update: (state: DevicesState) => void, f
   }
 
   async function runAction(input: { action: "approve" | "set_role" | "revoke"; deviceId: string; label?: string; role?: DeviceRole }) {
-    if (disposed || !current) return;
+    if (disposed || !current || mutating) return;
+    mutating = true;
     const run = ++generation;
     active?.abort();
     const controller = active = new AbortController();
@@ -47,6 +50,8 @@ export function createDevicesController(update: (state: DevicesState) => void, f
       if (disposed || run !== generation || controller.signal.aborted) return;
       const message = error instanceof ApiError ? error.message : "Could not update device. Retry when reachable.";
       update({ kind: "ready", inventory: current, busyId: null, notice: null, error: message });
+    } finally {
+      mutating = false;
     }
   }
 

@@ -13,8 +13,8 @@
   let {
     win, session, layout, chromeChoice, resolvedChrome, viewportWidth,
     shellPrefs, wallpaper,
-    onFilesPathChange, onThemeChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
-    onEditorDirtyChange, onOpenManagedApps, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
+    onFilesPathChange, onThemeChange, onAccentChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
+    onEditorDirtyChange, onOpenManagedApps, onOpenApp, demo, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
   }: {
     win: WindowState;
     session: Session;
@@ -26,11 +26,14 @@
     wallpaper?: WallpaperId;
     onFilesPathChange: (winId: string, path: string) => void;
     onThemeChange: (theme: string) => void;
+    onAccentChange?: (accent: string) => void;
     onChromeChange: (c: ChromeChoice) => void;
     onShellPrefsChange?: (prefs: ShellPrefs) => void;
     onWallpaperChange?: (w: WallpaperId) => void;
     onEditorDirtyChange: (winId: string, dirty: boolean) => void;
     onOpenManagedApps: () => void;
+    onOpenApp: (id: string) => boolean;
+    demo: boolean;
     onOpenInEditor: (path: string) => void;
     onOpenInMediaViewer?: (path: string) => void;
     onMobileNavChange?: (winId: string, nav: MobileNavSpec | null) => void;
@@ -80,7 +83,7 @@
   };
 
   const cache = new Map<string, Promise<AnySliceComponent>>();
-  const ROLE_PROPS = new Set(["organization", "task-manager", "task-scheduler", "integrations", "channels", "store", "extensions", "infra", "agent-vault", "agent-group", "create-app", "camoufox", "bot-desktops"]);
+  const ROLE_PROPS = new Set(["organization", "task-manager", "task-scheduler", "integrations", "channels", "extensions", "infra", "camoufox", "bot-desktops"]);
 
   function getSlice(app: string): Promise<AnySliceComponent> | null {
     const loader = LOADERS[app];
@@ -124,6 +127,7 @@
         onShellPrefsChange,
         onWallpaperChange,
         onThemeChange,
+        onAccentChange,
         onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
       };
     }
@@ -141,6 +145,7 @@
     }
     if (win.app === "n8n") return { onOpenManagedApps };
     if (win.app === "devices") return { currentDeviceId: session.deviceId };
+    if (win.app === "store") return { role: session.role, winId: win.id, resolvedChrome, onOpenApp, demo };
     if (win.app === "memory") return { role: session.role, onOpenFile: onOpenInEditor };
     if (win.app === "inspector") return { layout, resolvedChrome, viewportWidth, role: session.role };
     if (win.app === "integrations") {
@@ -150,6 +155,9 @@
         onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
       };
     }
+    if (win.app === "docs") return { winId: win.id };
+    if (["assistant", "agent-group", "create-app", "agent-vault"].includes(win.app))
+      return { role: session.role, winId: win.id };
     if (ROLE_PROPS.has(win.app)) return { role: session.role };
     return {};
   }

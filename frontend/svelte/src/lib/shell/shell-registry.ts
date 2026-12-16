@@ -1,5 +1,5 @@
 import type { CommandItem } from "./command-palette.ts";
-import type { AppSlugMap } from "./window-store.ts";
+import { urlToApp, type AppSlugMap } from "./window-store.ts";
 
 export type DockAppDef = {
   app: string;
@@ -22,6 +22,11 @@ export const APP_SLUGS: AppSlugMap = {
   "create-app": "create-app", camoufox: "camoufox", "bot-desktops": "bot-desktops", n8n: "n8n", t3: "t3",
   "image-editor": "image-editor", "media-studio": "media-studio", "reel-editor": "reel-editor",
 };
+
+export function workspaceAppForPath(pathname: string): ReturnType<typeof urlToApp> {
+  const path = /^\/browser\/?(?:[?#].*)?$/.test(pathname) ? "/camoufox" : pathname;
+  return urlToApp(path, APP_SLUGS);
+}
 
 export const SHORTCUTS: ReadonlyArray<{ keys: string; description: string }> = [
   { keys: "Ctrl/Cmd + K", description: "Open command palette" },

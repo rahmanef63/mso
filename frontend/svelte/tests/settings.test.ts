@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  ApiError, createPrefsController, isSafeQuicklinkUrl, readPrefs, savePrefs,
+  accentForeground, ApiError, createPrefsController, isSafeQuicklinkUrl, parseAccent, readPrefs, savePrefs,
   type OsPrefs, type PrefsState,
 } from "../src/lib/settings/prefs-api.ts";
 
@@ -16,6 +16,14 @@ test("isSafeQuicklinkUrl allows only http and https URLs", () => {
   for (const bad of ["", "   ", "javascript:alert(1)", "data:text/html,<h1>x</h1>", "file:///etc/passwd", "ftp://example.com", "example.com", "http://", null, 42]) {
     assert.equal(isSafeQuicklinkUrl(bad), false, `expected unsafe: ${String(bad)}`);
   }
+});
+
+test("workspace accents accept six-digit colors and choose readable button text", () => {
+  assert.equal(parseAccent("#FF9F0A"), "#ff9f0a");
+  assert.equal(parseAccent("var(--text)"), null);
+  assert.equal(parseAccent("#abc"), null);
+  assert.equal(accentForeground("#ff9f0a"), "#000");
+  assert.equal(accentForeground("#5e5ce6"), "#fff");
 });
 
 test("readPrefs validates OsPrefs, strips wallpaperStyle, and filters unsafe quicklinks", async () => {
@@ -125,4 +133,30 @@ test("controller handles saveTweaks, add/remove quicklinks, and dispose race saf
   assert.equal(slowSignal?.aborted, true);
   assert.equal(calls, 5);
   assert.equal(states.at(-1)?.kind, "loading");
+});
+
+test("preferences refresh and duplicate writes leave the in-flight save intact", async () => {
+  const states: PrefsState[] = [];
+  const methods: string[] = [];
+  let resolveWrite!: (response: Response) => void;
+  let writeSignal: AbortSignal | null | undefined;
+  const ctrl = createPrefsController((state) => states.push(state), async (_url, init) => {
+    methods.push(String(init?.method));
+    if (init?.method === "GET") return Response.json({ tweaks: { theme: "light" } });
+    writeSignal = init?.signal;
+    return new Promise<Response>((resolve) => { resolveWrite = resolve; });
+  });
+
+  await ctrl.refresh();
+  const saving = ctrl.saveTweaks({ theme: "dark" });
+  await ctrl.refresh();
+  assert.equal(await ctrl.saveTweaks({ reducedMotion: true }), false);
+  assert.equal(writeSignal?.aborted, false);
+  assert.deepEqual(methods, ["GET", "POST"]);
+
+  resolveWrite(Response.json({ ok: true }));
+  assert.equal(await saving, true);
+  const final = states.at(-1);
+  assert.equal(final?.kind, "ready");
+  assert.equal(final.prefs.tweaks?.theme, "dark");
 });

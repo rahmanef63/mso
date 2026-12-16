@@ -104,6 +104,7 @@ export async function runSurfaceChecks({ check, browser, base }) {
       await page.goto(`${base}/devices`);
       const panel = page.locator('[data-win-app="devices"]');
       await panel.getByRole("button", { name: /Second device/ }).click();
+      await panel.getByRole("button", { name: "Manage access", exact: true }).click();
       const role = panel.locator("#approved-role-second");
       await role.selectOption("owner");
       await panel.getByRole("button", { name: "Cancel", exact: true }).click();

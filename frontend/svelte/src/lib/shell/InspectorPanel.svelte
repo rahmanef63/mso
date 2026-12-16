@@ -1,7 +1,7 @@
 <script lang="ts">
   import UtilityIcon from "./UtilityIcon.svelte";
   import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
-  import type { ChromeProfile } from "./chrome-profile.ts";
+  import { CHROME_PROFILES, type ChromeProfile } from "./chrome-profile.ts";
   import type { ShellLayoutState, WindowState } from "./window-store.ts";
 
   let {
@@ -24,18 +24,17 @@
   let rows = $derived<WindowState[]>(
     layout.order
       .map((id) => layout.windows[id])
-      .filter((win): win is WindowState => Boolean(win)),
+      .filter((win): win is WindowState => Boolean(win))
+      .sort((a, b) => b.z - a.z),
   );
   let focusedWindow = $derived<WindowState | null>(
     layout.focused ? (layout.windows[layout.focused] ?? null) : null,
   );
   let runtimeLabel = $derived(
-    view.bridge.surface === "tauri-desktop"
-      ? "tauri-desktop"
-      : view.bridge.surface === "rust-host"
-        ? "rust-host"
-        : "web",
+    view.bridge.surface === "tauri-desktop" ? "Tauri desktop"
+      : view.bridge.surface === "rust-host" ? "Rust host" : "Web",
   );
+  let shellLabel = $derived(CHROME_PROFILES.find((profile) => profile.id === resolvedChrome)?.label);
 
   function refreshBridge() {
     view.bridge = detectShellBridge();
@@ -52,41 +51,68 @@
 </script>
 
 <div class="utility-panel">
-  <header class="utility-toolbar">
-    <h2>Runtime</h2>
-    <button class="utility-icon" aria-label="Refresh bridge" title="Refresh bridge" onclick={refreshBridge}>
-      <UtilityIcon name="refresh" />
-    </button>
-  </header>
-  <span class="sr-only" role="status">{view.refreshCount ? `Bridge refreshed (${view.refreshCount})` : ""}</span>
-  <dl class="utility-properties" aria-label="Runtime metrics">
-    <div><dt>Surface</dt><dd>{runtimeLabel}</dd></div>
-    <div><dt>API origin</dt><dd>{view.bridge.apiBaseOrigin ?? "Same origin"}</dd></div>
-    <div><dt>Shell</dt><dd>{resolvedChrome}</dd></div>
-    <div><dt>Viewport width</dt><dd>{Number.isFinite(viewportWidth) ? `${Math.round(viewportWidth)} px` : "Unknown"}</dd></div>
-    <div><dt>Session role</dt><dd>{role ?? "Signed out"}</dd></div>
-    <div><dt>Focused window</dt><dd>{focusedWindow ? `${focusedWindow.title} (${focusedWindow.id})` : "None"}</dd></div>
-  </dl>
+  <span class="sr-only" role="status">{view.refreshCount ? `Runtime refreshed (${view.refreshCount})` : ""}</span>
+  <div class="inspector-layout">
+    <section class="runtime" aria-labelledby="inspector-runtime">
+      <header class="utility-toolbar">
+        <h2 id="inspector-runtime">Current runtime</h2>
+        <button type="button" class="utility-icon" aria-label="Refresh runtime" title="Refresh runtime" onclick={refreshBridge}>
+          <UtilityIcon name="refresh" size={16} />
+          <span>Refresh</span>
+        </button>
+      </header>
+      <dl class="utility-properties">
+        <div><dt>Surface</dt><dd>{runtimeLabel}</dd></div>
+        <div><dt>API origin</dt><dd>{view.bridge.apiBaseOrigin ?? "Same origin"}</dd></div>
+        <div><dt>Shell</dt><dd>{shellLabel}</dd></div>
+        <div><dt>Viewport width</dt><dd>{Number.isFinite(viewportWidth) ? `${Math.round(viewportWidth)} px` : "Unknown"}</dd></div>
+        <div><dt>Device role</dt><dd>{role ?? "Signed out"}</dd></div>
+        <div><dt>Focused window</dt><dd>{focusedWindow ? focusedWindow.title : "None"}</dd></div>
+      </dl>
+    </section>
 
-  <section aria-labelledby="inspector-stack">
-    <h3 class="utility-heading" id="inspector-stack">Window stack <small>{rows.length} open</small></h3>
-    <ol class="utility-group" aria-label="Open windows">
-      {#each rows as win (win.id)}
-        <li class:focused={layout.focused === win.id}>
-          <div>
-            <strong>{win.title}</strong>
-            <p class="utility-caption">{win.app} · ID {win.id} · Z {win.z}</p>
-          </div>
-          <span>{windowFlags(win)}</span>
-        </li>
-      {:else}
-        <li>No open windows.</li>
-      {/each}
-    </ol>
-  </section>
+    <section class="window-stack" aria-labelledby="inspector-stack">
+      <h3 class="utility-heading" id="inspector-stack">Open windows <small>{rows.length}</small></h3>
+      <p class="utility-caption stack-order">Front to back</p>
+      <ol class="utility-group" aria-label="Open windows, front to back">
+        {#each rows as win (win.id)}
+          <li class:focused={layout.focused === win.id}>
+            <div>
+              <strong>{win.title}</strong>
+              <p class="utility-caption"><code>{win.id}</code> · Layer {win.z}</p>
+            </div>
+            <span>{windowFlags(win)}</span>
+          </li>
+        {:else}
+          <li>No open windows.</li>
+        {/each}
+      </ol>
+    </section>
+  </div>
 </div>
 
 <style>
+  .inspector-layout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--feature-gap);
+    align-items: start;
+  }
+  .runtime {
+    padding: var(--feature-gap);
+    border: var(--feature-rule);
+    border-radius: var(--feature-panel-radius);
+    background: var(--feature-panel);
+    overflow-wrap: anywhere;
+  }
+  .runtime dt { flex: 0 1 auto; }
+  .window-stack { background: none; padding: 0; min-width: 0; }
+  .stack-order { margin-block-end: 0.5rem; }
+  button.utility-icon {
+    display: inline-flex;
+    gap: 0.375rem;
+    padding-inline: var(--ui-control-padding);
+  }
   li {
     display: flex;
     align-items: center;

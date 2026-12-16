@@ -68,7 +68,7 @@ try {
       results.push(result);
       if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
           || layout.workspace !== shell || layout.frame !== shell || unnamedButtons.length
-          || layout.clipped.length || layout.compactTargets.length) failures.push(result);
+          || layout.clipped.length || layout.compactTargets.length || layout.splitWords.length) failures.push(result);
       const close = phone ? page.locator(".mab-close") : frame.locator(".win-close");
       await close.first().evaluate((button) => button.click());
       await frame.waitFor({ state: "detached" });
@@ -93,6 +93,19 @@ try {
 function inspectWindow(el) {
   const clipped = [];
   const compactTargets = [];
+  // A grid can "fit" by splitting short labels into several pieces.
+  // Measure text fragments separately from scroll dimensions. Exclude codes,
+  // paths and deliberate multi-word wrapping from this regression check.
+  const splitWords = [];
+  const range = document.createRange();
+  for (const label of el.querySelectorAll("dt, dd, button, label, summary, th, td, strong, small")) {
+    if (label.childElementCount || label.clientWidth < 3 || !label.checkVisibility({ visibilityProperty: true })) continue;
+    const text = label.innerText.trim();
+    if (!/^[a-z]{4,16}$/i.test(text)) continue;
+    range.selectNodeContents(label);
+    const lines = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top)));
+    if (lines.size > 1) splitWords.push(text);
+  }
   for (const control of el.querySelectorAll('button, select, input, [role="button"]')) {
     const bounds = control.getBoundingClientRect();
     if (bounds.width <= 1 || bounds.height <= 1 || !control.checkVisibility({ visibilityProperty: true })) continue;
@@ -118,6 +131,6 @@ function inspectWindow(el) {
     bodyOverflow: el.scrollWidth - el.clientWidth,
     pageOverflow: document.documentElement.scrollWidth - innerWidth,
     visible: el.clientWidth > 0 && el.clientHeight > 0 && Boolean(el.innerText.trim()),
-    clipped, compactTargets,
+    clipped, compactTargets, splitWords,
   };
 }

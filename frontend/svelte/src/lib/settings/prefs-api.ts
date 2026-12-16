@@ -40,6 +40,20 @@ export function isSafeQuicklinkUrl(raw: unknown): raw is string {
   catch { return false; }
 }
 
+export function parseAccent(value: unknown): string | null {
+  return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+}
+
+export function accentForeground(accent: string): string {
+  const hex = Number.parseInt(accent.slice(1), 16);
+  const [red, green, blue] = [16, 8, 0].map((shift) => {
+    const channel = ((hex >> shift) & 255) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return luminance > Math.sqrt(21) * 0.05 - 0.05 ? "#000" : "#fff";
+}
+
 function statusMessage(status: number, kind: "read" | "write"): string {
   if (status === 401 || status === 403) return kind === "write" ? OWNER_ERR : "Your session is unavailable or this device no longer has access.";
   if (status === 429) return "Too many requests. Wait a moment and retry.";
@@ -114,9 +128,12 @@ export async function savePrefs(patch: PrefsPatch, signal: AbortSignal, fetcher 
 
 export function createPrefsController(update: (state: PrefsState) => void, fetcher = fetch, bridge?: ShellBridge) {
   let gen = 0, active: AbortController | undefined, disposed = false, current: OsPrefs | null = null;
+  let saving = false;
   async function commit(patch: PrefsPatch, next: OsPrefs, notice: string): Promise<boolean> {
-    if (disposed || !current) return false;
-    const run = ++gen; active?.abort(); const ctrl = (active = new AbortController());
+    if (disposed || !current || saving || active) return false;
+    saving = true;
+    const run = ++gen;
+    const ctrl = (active = new AbortController());
     update({ kind: "ready", prefs: current, saving: true, notice: null, actionError: null });
     try {
       await savePrefs(patch, ctrl.signal, fetcher, bridge);
@@ -126,12 +143,16 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
       if (disposed || run !== gen || ctrl.signal.aborted) return false;
       update({ kind: "ready", prefs: current, saving: false, notice: null, actionError: e instanceof ApiError ? e.message : "Could not save preferences. Retry when reachable." });
       return false;
+    } finally {
+      saving = false;
+      if (active === ctrl) active = undefined;
     }
   }
   return {
     async refresh() {
-      if (disposed) return;
+      if (disposed || saving) return;
       const run = ++gen; active?.abort(); const ctrl = (active = new AbortController());
+      current = null;
       update({ kind: "loading" });
       try {
         const prefs = await readPrefs(ctrl.signal, fetcher, bridge);
@@ -140,6 +161,8 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
       } catch (e) {
         if (disposed || run !== gen || ctrl.signal.aborted) return;
         update({ kind: "error", message: e instanceof ApiError ? e.message : "Could not load preferences. Check the backend and retry." });
+      } finally {
+        if (active === ctrl) active = undefined;
       }
     },
     saveTweaks(patch: PrefTweaks) {
@@ -148,7 +171,7 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
       return commit({ tweaks: merged }, { ...current, tweaks: merged }, "Appearance preferences saved.");
     },
     addQuicklink(title: string, url: string) {
-      if (disposed || !current) return Promise.resolve(false);
+      if (disposed || !current || saving || active) return Promise.resolve(false);
       if (!isSafeQuicklinkUrl(url)) {
         update({ kind: "ready", prefs: current, saving: false, notice: null, actionError: "Enter a valid http:// or https:// URL." });
         return Promise.resolve(false);

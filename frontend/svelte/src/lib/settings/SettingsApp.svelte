@@ -1,13 +1,13 @@
 <script lang="ts">
   import "./SettingsApp.css";
   import "./SettingsNavigation.css";
-  import { resolveWallpaperBackground } from "../shell/wallpaper-store.ts";
   import { onMount, tick, untrack } from "svelte";
   import NoMatches from "../shell/NoMatches.svelte";
   import { fly } from "svelte/transition";
   import {
     createPrefsController,
     isSafeQuicklinkUrl,
+    parseAccent,
     type PrefTweaks,
     type PrefsState,
     type Quicklink,
@@ -68,6 +68,7 @@
     shellPrefs = { ...DEFAULT_SHELL_PREFS },
     wallpaper = "auto",
     onShellPrefsChange,
+    onAccentChange,
     onWallpaperChange,
     onThemeChange,
     onMobileNavChange,
@@ -79,6 +80,7 @@
     shellPrefs?: ShellPrefs;
     wallpaper?: WallpaperId;
     onShellPrefsChange?: (prefs: ShellPrefs) => void;
+    onAccentChange?: (accent: string) => void;
     onWallpaperChange?: (w: WallpaperId) => void;
     onThemeChange?: (theme: string) => void;
     onMobileNavChange?: (nav: MobileNavSpec | null) => void;
@@ -88,7 +90,7 @@
   let navMode = $derived(design.settingsNavigation);
   let isMobileStack = $derived(navMode === "ios-stack" || navMode === "android-list");
 
-  let activeSection = $state<SettingsSectionId | null>(null);
+  let activeSection = $state(untrack(() => getWinState<SettingsSectionId | null>(winId, "settings.section", null)));
   let query = $state("");
   let sidebarOpen = $state(false);
   let settingsRoot: HTMLElement;
@@ -99,6 +101,7 @@
   let confirmRemoveId = $state<string | null>(null);
   let lastNotifiedTheme: string | null = null;
   let controller: ReturnType<typeof createPrefsController> | undefined;
+  let mounted = false;
 
   let isOwner = $derived(role === "owner");
   let tweaks = $derived<PrefTweaks>(view.kind === "ready" ? (view.prefs.tweaks ?? {}) : {});
@@ -111,9 +114,7 @@
   let reducedMotion = $derived<boolean>(Boolean(tweaks.reducedMotion));
   let reduceGlass = $derived<boolean>(Boolean(tweaks.reduceGlass));
   let highContrast = $derived<boolean>(Boolean(tweaks.highContrast));
-  let activeAccent = $derived<string>(
-    typeof tweaks.accent === "string" && /^#[0-9a-f]{6}$/i.test(tweaks.accent) ? tweaks.accent : "#0a84ff",
-  );
+  let activeAccent = $derived(parseAccent(tweaks.accent) ?? "#0a84ff");
   let quicklinks = $derived<Quicklink[]>(view.kind === "ready" ? (view.prefs.quicklinks ?? []) : []);
 
   let filteredSections = $derived(filterSections(query));
@@ -143,7 +144,10 @@
   function openSearchResult(event: KeyboardEvent) {
     if (event.key !== "Enter" || event.isComposing || !query.trim()) return;
     const first = filteredSections[0];
-    if (first) selectSection(first.id);
+    if (first) {
+      event.preventDefault();
+      void selectSection(first.id);
+    }
   }
 
   async function toggleNavigation(open: boolean) {
@@ -161,6 +165,7 @@
     await tick();
     if (!settingsRoot) return;
     settingsRoot.querySelector(".split-detail")?.scrollTo(0, 0);
+    if (navMode === "dashboard-tabs") settingsRoot.closest(".win-body")?.scrollTo(0, 0);
     if (fromNarrowNav) settingsRoot.querySelector<HTMLElement>(".narrow-nav-toggle")?.focus();
     if (isMobileStack) {
       const target = next ? ".ios-detail-pane,.m3-detail-pane" : `[data-settings-section="${previous}"]`;
@@ -205,18 +210,17 @@
     if (await controller?.saveTweaks(patch)) after?.();
   }
 
-  function updateShell(next: ShellPrefs) {
-    onShellPrefsChange?.(next);
-    if (isOwner) {
-      void savePatch(buildShellTweaksPatch(next, tweaks));
-    }
+  async function updateShell(next: ShellPrefs) {
+    if (view.kind !== "ready" || view.saving) return;
+    if (isOwner) await savePatch(buildShellTweaksPatch(next, tweaks));
+    if (mounted) onShellPrefsChange?.(next);
   }
 
   function onSettingsChoice(event: MouseEvent) {
     const hit = (event.target as HTMLElement | null)?.closest?.(".os-choice-hit");
     if (!hit) return;
     const select = hit.parentElement?.querySelector("select");
-    if (!(select instanceof HTMLSelectElement)) return;
+    if (!(select instanceof HTMLSelectElement) || select.disabled) return;
     const apply = {
       "settings-desktop-shell": handleDesktopShell,
       "settings-mobile-shell": handleMobileShell,
@@ -270,38 +274,33 @@
   }
 
   function handlePresetSelect(presetName: string | null) {
-    applyThemePresetToDom(presetName);
-    void savePatch({ preset: presetName });
+    void savePatch({ preset: presetName }, () => applyThemePresetToDom(presetName));
   }
 
   function handleThemeChange(nextTheme: ThemeMode) {
-    applyAppearanceToDom({ theme: nextTheme });
-    notifyTheme(nextTheme);
-    void savePatch({ theme: nextTheme });
+    void savePatch({ theme: nextTheme }, () => {
+      applyAppearanceToDom({ theme: nextTheme });
+      notifyTheme(nextTheme);
+    });
   }
 
   function handleAccentChange(hex: string) {
-    applyAccentToDom(hex);
-    void savePatch({ accent: hex });
-  }
-
-  function applyAccentToDom(hex: string | null | undefined) {
-    if (typeof document === "undefined") return;
-    const root = document.documentElement;
-    if (typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex)) root.style.setProperty("--tint", hex);
-    else root.style.removeProperty("--tint");
+    const accent = parseAccent(hex);
+    if (accent) void savePatch({ accent }, () => onAccentChange?.(accent));
   }
 
   function handleWallpaperChange(event: Event) {
     const val = (event.currentTarget as HTMLSelectElement).value;
     if (!isWallpaperId(val)) return;
-    onWallpaperChange?.(val);
-    void savePatch({ wallpaper: val });
+    setWallpaper(val);
+  }
+
+  function setWallpaper(id: WallpaperId) {
+    void savePatch({ wallpaper: id }, () => onWallpaperChange?.(id));
   }
 
   function handleA11yToggle(key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) {
-    applyAppearanceToDom({ [key]: checked });
-    void savePatch({ [key]: checked });
+    void savePatch({ [key]: checked }, () => applyAppearanceToDom({ [key]: checked }));
   }
 
   function handleAutoLockChange(minutes: AutoLockMinutes) {
@@ -328,7 +327,7 @@
   }
 
   onMount(() => {
-    activeSection = getWinState<SettingsSectionId | null>(winId, "settings.section", null);
+    mounted = true;
     controller = createPrefsController((next) => {
       if (next.kind !== "ready") confirmRemoveId = null;
       else if (next.prefs.tweaks?.theme) notifyTheme(next.prefs.tweaks.theme);
@@ -336,6 +335,7 @@
     });
     void controller.refresh();
     return () => {
+      mounted = false;
       onMobileNavChange?.(null);
       controller?.dispose();
     };
@@ -372,7 +372,9 @@
     <div class="detail-body"><AboutSection {role} {deviceLabel} resolvedChrome={resolvedChrome} /></div>
   {:else}
     {#if !isOwner}
-      <p class="feedback pending">Local shell preferences save on this device. Owner role is required to sync shared workspace settings.</p>
+      <p class="feedback pending">
+        {section === "appearance" ? "Local shell preferences save on this device. Shared appearance settings require Owner access." : "Editing quicklinks requires Owner access."}
+      </p>
     {/if}
     <div class="preferences">
       {#if view.kind === "loading"}
@@ -388,11 +390,8 @@
 
         {#if section === "appearance"}
           <div class="settings-card appearance-summary">
-            <div class="mode-preview"
-              style:--preview-light={resolveWallpaperBackground(activeWallpaper, resolvedChrome, false)}
-              style:--preview-dark={resolveWallpaperBackground(activeWallpaper, resolvedChrome, true)}
-            >
-              <h3 class="card-heading" id="settings-theme-label">Theme mode</h3>
+            <div class="mode-preview">
+              <h3 class="card-heading" id="settings-theme-label">Theme</h3>
               <AppleSegmented
                 options={THEME_OPTIONS}
                 value={themeMode}
@@ -402,7 +401,7 @@
               />
             </div>
             <div class="accent-choice">
-              <span class="field-label" id="settings-accent-label">Accent color</span>
+              <h3 class="card-heading" id="settings-accent-label">Accent color</h3>
               <AppleAccentPicker
                 value={activeAccent}
                 disabled={!isOwner || view.saving}
@@ -411,11 +410,63 @@
             </div>
           </div>
           <div class="settings-card">
+            <h3 class="card-heading">Wallpaper &amp; Accessibility</h3>
+            <div class="settings-grid">
+              <div class="field">
+                <label for="settings-wallpaper">Wallpaper</label>
+                <select
+                  id="settings-wallpaper"
+                  value={activeWallpaper}
+                  disabled={!isOwner || view.saving}
+                  onchange={handleWallpaperChange}
+                >
+                  {#each WALLPAPERS as wp (wp.id)}
+                    <option value={wp.id}>{wp.label}</option>
+                  {/each}
+                </select>
+                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
+              </div>
+            </div>
+
+            <div class="toggle-list">
+              <div class="toggle-row">
+                <span>Reduce glass transparency</span>
+                <AppleSwitch
+                  id="settings-reduce-glass"
+                  checked={reduceGlass}
+                  disabled={!isOwner || view.saving}
+                  ariaLabel="Reduce glass transparency"
+                  onChange={(next) => handleA11yToggle("reduceGlass", next)}
+                />
+              </div>
+              <div class="toggle-row">
+                <span>High contrast borders and text</span>
+                <AppleSwitch
+                  id="settings-high-contrast"
+                  checked={highContrast}
+                  disabled={!isOwner || view.saving}
+                  ariaLabel="High contrast borders and text"
+                  onChange={(next) => handleA11yToggle("highContrast", next)}
+                />
+              </div>
+              <div class="toggle-row">
+                <span>Reduce motion</span>
+                <AppleSwitch
+                  id="settings-reduced-motion"
+                  checked={reducedMotion}
+                  disabled={!isOwner || view.saving}
+                  ariaLabel="Reduce motion"
+                  onChange={(next) => handleA11yToggle("reducedMotion", next)}
+                />
+              </div>
+            </div>
+          </div>
+          <div class="settings-card">
             <h3 class="card-heading">Shell &amp; Display</h3>
             <div class="settings-grid">
               <div class="field">
                 <label for="settings-desktop-shell">Desktop shell</label>
-                <select id="settings-desktop-shell" value={shellPrefs.desktop} onchange={handleDesktopShell}>
+                <select id="settings-desktop-shell" value={shellPrefs.desktop} disabled={view.saving} onchange={handleDesktopShell}>
                   <option value="macos">macOS</option>
                   <option value="windows">Windows</option>
                   <option value="dashboard">Dashboard</option>
@@ -424,7 +475,7 @@
               </div>
               <div class="field">
                 <label for="settings-mobile-shell">Mobile shell</label>
-                <select id="settings-mobile-shell" value={shellPrefs.mobile} onchange={handleMobileShell}>
+                <select id="settings-mobile-shell" value={shellPrefs.mobile} disabled={view.saving} onchange={handleMobileShell}>
                   <option value="ios">iOS</option>
                   <option value="android">Android</option>
                 </select>
@@ -432,7 +483,7 @@
               </div>
               <div class="field">
                 <label for="settings-shell-override">Shell override</label>
-                <select id="settings-shell-override" value={shellPrefs.override} onchange={handleOverrideShell}>
+                <select id="settings-shell-override" value={shellPrefs.override} disabled={view.saving} onchange={handleOverrideShell}>
                   <option value="auto">Auto (match screen size)</option>
                   {#each CHROME_PROFILES as p (p.id)}
                     <option value={p.id}>Pin {p.label}</option>
@@ -442,7 +493,7 @@
               </div>
               <div class="field">
                 <label for="settings-ios-style">iOS presentation</label>
-                <select id="settings-ios-style" value={shellPrefs.iosStyle} onchange={handleIosStyle}>
+                <select id="settings-ios-style" value={shellPrefs.iosStyle} disabled={view.saving} onchange={handleIosStyle}>
                   <option value="classic">iOS Classic</option>
                   <option value="modern">iOS Modern</option>
                 </select>
@@ -516,58 +567,6 @@
             />
           </div>
 
-          <div class="settings-card">
-            <h3 class="card-heading">Wallpaper &amp; Accessibility</h3>
-            <div class="settings-grid">
-              <div class="field">
-                <label for="settings-wallpaper">Wallpaper</label>
-                <select
-                  id="settings-wallpaper"
-                  value={activeWallpaper}
-                  disabled={!isOwner || view.saving}
-                  onchange={handleWallpaperChange}
-                >
-                  {#each WALLPAPERS as wp (wp.id)}
-                    <option value={wp.id}>{wp.label}</option>
-                  {/each}
-                </select>
-                <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
-              </div>
-            </div>
-
-            <div class="toggle-list">
-              <div class="toggle-row">
-                <span>Reduce glass transparency</span>
-                <AppleSwitch
-                  id="settings-reduce-glass"
-                  checked={reduceGlass}
-                  disabled={!isOwner || view.saving}
-                  ariaLabel="Reduce glass transparency"
-                  onChange={(next) => handleA11yToggle("reduceGlass", next)}
-                />
-              </div>
-              <div class="toggle-row">
-                <span>High contrast borders and text</span>
-                <AppleSwitch
-                  id="settings-high-contrast"
-                  checked={highContrast}
-                  disabled={!isOwner || view.saving}
-                  ariaLabel="High contrast borders and text"
-                  onChange={(next) => handleA11yToggle("highContrast", next)}
-                />
-              </div>
-              <div class="toggle-row">
-                <span>Reduce motion</span>
-                <AppleSwitch
-                  id="settings-reduced-motion"
-                  checked={reducedMotion}
-                  disabled={!isOwner || view.saving}
-                  ariaLabel="Reduce motion"
-                  onChange={(next) => handleA11yToggle("reducedMotion", next)}
-                />
-              </div>
-            </div>
-          </div>
         {:else if section === "quicklinks"}
           <div class="settings-card">
             <h3 class="card-heading">{isMobileStack ? "Saved links" : "Quicklinks"} ({quicklinks.length})</h3>
@@ -709,15 +708,22 @@
       {reducedMotion}
       {reduceGlass}
       {highContrast}
-      saving={view.kind === "ready" && view.saving}
+      saving={view.kind !== "ready" || view.saving}
+      {activeSection}
       onTheme={handleThemeChange}
-      onWallpaper={(id) => {
-        onWallpaperChange?.(id);
-        void savePatch({ wallpaper: id });
-      }}
+      onWallpaper={setWallpaper}
       onA11y={handleA11yToggle}
       onSelectSection={selectSection}
     >
+      {#snippet preferenceStatus()}
+        {#if view.kind === "loading"}
+          <p role="status">Loading workspace preferences…</p>
+        {:else if view.kind === "error"}
+          <p class="feedback error" role="alert">{view.message} <button type="button" onclick={refresh}>Retry</button></p>
+        {:else if view.actionError}
+          <p class="feedback error" role="alert">{view.actionError}</p>
+        {/if}
+      {/snippet}
       {#snippet detail(section)}
         {@render sectionContent(section)}
       {/snippet}
@@ -787,7 +793,7 @@
             <h2 class="macos-section-title">{activeMeta.label}</h2>
           </div>
           {#if effectiveDesktopSection === "appearance" || effectiveDesktopSection === "quicklinks"}
-            <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+            <button type="button" disabled={view.kind === "loading" || (view.kind === "ready" && view.saving)} onclick={refresh}>
               {view.kind === "loading" ? "Loading..." : "Refresh"}
             </button>
           {/if}
@@ -800,14 +806,6 @@
   {:else}
     <!-- Dashboard: dense operational cockpit tab strip -->
     <div class="dash-settings">
-      <header class="feature-header dash-settings-head">
-        <h2>Settings</h2>
-        {#if effectiveDesktopSection === "appearance" || effectiveDesktopSection === "quicklinks"}
-          <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
-            {view.kind === "loading" ? "Loading..." : "Refresh"}
-          </button>
-        {/if}
-      </header>
       <nav class="dash-tabs" aria-label="Settings sections">
         {#each SETTINGS_SECTIONS as sec (sec.id)}
           <button
@@ -822,6 +820,14 @@
           </button>
         {/each}
       </nav>
+      <header class="feature-header dash-settings-head">
+        <h2>{activeMeta.label}</h2>
+        {#if effectiveDesktopSection === "appearance" || effectiveDesktopSection === "quicklinks"}
+          <button type="button" disabled={view.kind === "loading" || (view.kind === "ready" && view.saving)} onclick={refresh}>
+            {view.kind === "loading" ? "Loading..." : "Refresh"}
+          </button>
+        {/if}
+      </header>
       <div class="dash-detail">
         {@render sectionContent(effectiveDesktopSection)}
       </div>
