@@ -98,8 +98,15 @@ fn open_representation(
 ) -> io::Result<Representation> {
     let (file, metadata) = open_regular_file(&asset.path)?;
     if compressible {
-        for (encoding, suffix) in [("br", ".br"), ("gzip", ".gz")] {
-            if !accepts_encoding(accept_encoding, encoding) {
+        let mut candidates = [
+            ("br", ".br", encoding_quality(accept_encoding, "br")),
+            ("gzip", ".gz", encoding_quality(accept_encoding, "gzip")),
+        ];
+        if candidates[1].2 > candidates[0].2 {
+            candidates.swap(0, 1);
+        }
+        for (encoding, suffix, quality) in candidates {
+            if quality == 0.0 {
                 continue;
             }
             let Some(path) = root.resolve_sidecar(asset, suffix) else { continue };
@@ -125,19 +132,20 @@ fn open_regular_file(path: &Path) -> io::Result<(fs::File, fs::Metadata)> {
     Ok((file, metadata))
 }
 
-fn accepts_encoding(header: &str, encoding: &str) -> bool {
+fn encoding_quality(header: &str, encoding: &str) -> f32 {
     for entry in header.split(',') {
         let mut parts = entry.split(';').map(str::trim);
         if !parts.next().is_some_and(|name| name.eq_ignore_ascii_case(encoding)) {
             continue;
         }
         let quality = parts.filter_map(|param| param.split_once('='))
-            .find(|(key, _)| key.eq_ignore_ascii_case("q"));
-        return quality.is_none_or(|(_, value)| {
-            value.parse::<f32>().is_ok_and(|q| q.is_finite() && q > 0.0)
-        });
+            .find(|(key, _)| key.trim().eq_ignore_ascii_case("q"));
+        let Some((_, value)) = quality else { return 1.0 };
+        return value.trim().parse::<f32>().ok()
+            .filter(|q| (0.0..=1.0).contains(q))
+            .unwrap_or(0.0);
     }
-    false
+    0.0
 }
 
 fn make_etag(metadata: &fs::Metadata, encoding: Option<&str>) -> Option<String> {

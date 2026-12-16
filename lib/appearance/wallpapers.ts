@@ -19,11 +19,8 @@ export function normalizeWallpaper(value: unknown): Wallpaper {
 export const wallpaperClass = (key: Wallpaper): string => `wp-${key}`;
 
 // ── Live (interactive) wallpaper ────────────────────────────────────────────
-// Two sources: a code-registered TSX component (picked by id from the appshell
-// wallpaper registry) or user-pasted HTML (rendered by the shell in a SANDBOXED
-// iframe — allow-scripts only, opaque origin, no cookies/parent access).
-// Structurally identical to appshell's LiveWallpaperValue so the capability
-// adapter passes it straight through without lib/ importing the framework.
+// Keep the legacy wire format for existing preferences. The Svelte shell
+// renders only allowlisted effect IDs and never executes stored HTML.
 export type LiveWallpaper =
   | { kind: "component"; id: string; interactive?: boolean }
   | { kind: "html"; html: string; interactive?: boolean };

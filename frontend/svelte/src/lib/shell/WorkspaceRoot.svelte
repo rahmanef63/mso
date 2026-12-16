@@ -759,11 +759,13 @@
 {/snippet}
 
 {#snippet widgetStack()}
-  {#await import("./DesktopWidgets.svelte") then { default: DesktopWidgets }}
-    <DesktopWidgets chrome={resolvedChrome} />
-  {:catch}
-    <span role="status">Widgets unavailable</span>
-  {/await}
+  {#if activeSession?.authenticated && !locked}
+    {#await import("./DesktopWidgets.svelte") then { default: DesktopWidgets }}
+      <DesktopWidgets chrome={resolvedChrome} />
+    {:catch}
+      <span role="status">Widgets unavailable</span>
+    {/await}
+  {/if}
 {/snippet}
 
 {#snippet widgetsSnippet()}

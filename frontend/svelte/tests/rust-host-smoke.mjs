@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createConnection } from "node:net";
 import { spawn } from "node:child_process";
@@ -91,6 +91,29 @@ try {
 
   const hostPort = Number(new URL(ready).port), expectedHost = new URL(ready).host;
   const idleRssKiB = readVmRssKiB(hostProc.pid);
+
+  // Exercise built assets through the release binary, including transparent
+  // decompression by fetch. A raw 200 fallback must not mask a missing sidecar.
+  const immutable = "_app/immutable";
+  const assets = readdirSync(path.join(BUILD_DIR, immutable), { recursive: true });
+  for (const ext of [".js", ".css"]) {
+    const name = assets.find((file) => file.endsWith(ext));
+    assert.ok(name, `expected an immutable ${ext} asset`);
+    const url = new URL(path.posix.join(immutable, name.replaceAll(path.sep, "/")), ready);
+    const source = readFileSync(path.join(BUILD_DIR, immutable, name));
+    for (const encoding of ["br", "gzip"]) {
+      const headers = { "Accept-Encoding": encoding };
+      const asset = await fetch(url, { headers });
+      assert.equal(asset.status, 200);
+      assert.equal(asset.headers.get("content-encoding"), encoding);
+      assert.deepEqual(Buffer.from(await asset.arrayBuffer()), source);
+      const etag = asset.headers.get("etag");
+      assert.ok(etag);
+      const cached = await fetch(url, { headers: { ...headers, "If-None-Match": etag } });
+      assert.equal(cached.status, 304);
+      assert.equal((await cached.arrayBuffer()).byteLength, 0);
+    }
+  }
 
   // Verify /healthz + PWA manifest + Stage R4 native endpoints directly in Rust
   const beforeNative = calls.length;

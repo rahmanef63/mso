@@ -50,9 +50,15 @@ R3 is 100%. Svelte stays 94.0% while the real-device iPhone check is in progress
 
 ## What the tree is
 
+Source inventory refreshed on 2026-12-16. The gate scores above keep their original measurement date.
+GitHub Languages counts source bytes across the repository, including tests and tooling.
+Svelte components also use TypeScript for typed state, API clients and shared business logic.
+The Integrations shell and standalone manager share Svelte provider navigation. The MCP widget
+and manager pages without the built module retain the DOM fallback.
+
 | Surface | Count | Reading |
 |---|---|---|
-| `frontend/svelte/src/**/*.svelte` | 221 | UI source |
+| `frontend/svelte/src/**/*.svelte` | 256 | UI source |
 | `*.tsx` / `*.jsx` under `frontend`, `app`, `lib`, `scripts` | 0 | React UI is gone |
 | `next` in root `package.json` | absent | Next.js the package is gone |
 | files importing `next/server`, `next/headers`, or `next/dist/...` | 0 | handlers import `lib/http/mso-fetch.ts` |
@@ -60,7 +66,7 @@ R3 is 100%. Svelte stays 94.0% while the real-device iPhone check is in progress
 | `export const runtime` / `export const dynamic` on routes | 0 | the router never read them |
 | `app/**/route.ts` | 129 | Bun Web Fetch handlers |
 | `app/api/v1/**/route.ts` | 90 | current host API, not the old React app |
-| `rust-shell/crates/**/*.rs` | 17 | shell host, not the API |
+| `rust-shell/crates/**/*.rs` | 23 | shell host, CLI and tests |
 
 `/api/v1` stays. Cleaning "v1" means the deleted `frontend/slices` React tree.
 Deleting the host API would remove Files, Terminal, and MCP.
@@ -70,7 +76,7 @@ Deleting the host API would remove Files, Terminal, and MCP.
 | Layer | Default | Rust |
 |---|---|---|
 | HTTP process | Bun `scripts/server.mjs` | start the [Rust host](./RUST-SHELL-PLAN.md#run-the-rust-host) separately |
-| UI bytes | Svelte 5 static build | none |
+| UI bytes | Svelte 5 static build | Streams the same build with compression negotiation, ETags and byte ranges |
 | API | the 129 route modules | 2 metrics paths after Bun authorization, 4 filesystem paths in fixtures only |
 
 Those 6 paths, all inside `try_handle_native_api` in

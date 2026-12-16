@@ -49,8 +49,7 @@ export type Appearance = {
   wallpaper: Wallpaper;
   wallpaperImage: ImageValue | null;
   wallpaperStyle?: CSSProperties;
-  /** Live/interactive wallpaper (TSX component id or sandboxed HTML). Wins over
-   *  both the custom image and the preset when set. */
+  /** Stored wallpaper value. Only built-in effects render in the Svelte shell. */
   liveWallpaper: LiveWallpaper | null;
   reduceGlass: boolean;
   device: Device;

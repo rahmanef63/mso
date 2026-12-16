@@ -19,6 +19,10 @@ fn negotiates_precompressed_variants_and_validates_each_representation() {
     assert_eq!(header(&headers, "Vary"), "Accept-Encoding");
     let br_tag = header(&headers, "ETag");
 
+    let (preferred, body) = fixture.request_with("GET", "/app.js", "Accept-Encoding: br;q=0.1, gzip;q=0.9\r\n");
+    assert_eq!(header(&preferred, "Content-Encoding"), "gzip");
+    assert_eq!(body, gzip);
+
     let br_conditional = format!("Accept-Encoding: br\r\nIf-None-Match: {br_tag}\r\n");
     let (headers, body) = fixture.request_with("GET", "/app.js", &br_conditional);
     assert!(headers.starts_with("HTTP/1.1 304 Not Modified"));
