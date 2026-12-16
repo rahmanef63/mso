@@ -159,7 +159,8 @@
     // The setup grant targets the owner selected for this operation, never one
     // re-derived from a refreshed connection list.
     const controller = track();
-    grant = await openIntegrationSetup({ provider: providerId, method, user: owner, connection }, controller.signal);
+    const next = await openIntegrationSetup({ provider: providerId, method, user: owner, connection }, controller.signal);
+    if (!controller.signal.aborted) grant = next;
   }
 
   async function rotate(row: IntegrationConnectionSummary) {
@@ -239,15 +240,22 @@
     {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
 
     {#if grant}
-      <IntegrationSetupForm
-        {grant}
-        onCancel={() => { grant = null; }}
-        onSaved={(message) => {
-          const savedOwner = grant?.schema.user ?? profile;
-          grant = null;
-          onChanged(message, savedOwner);
-        }}
-      />
+      {#key grant}
+        <IntegrationSetupForm
+          {grant}
+          onCancel={() => { grant = null; }}
+          onReopen={async () => {
+            if (!grant) return;
+            const { connection, methodId, user, provider } = grant.schema;
+            await beginSetup(connection, methodId, user, provider);
+          }}
+          onSaved={(message) => {
+            const savedOwner = grant?.schema.user ?? profile;
+            grant = null;
+            onChanged(message, savedOwner);
+          }}
+        />
+      {/key}
     {:else}
       {#if connections.length === 0}
         <p class="int-hint">No connections yet. Create a named connection, then save its credential.</p>

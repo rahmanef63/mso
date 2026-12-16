@@ -18,6 +18,7 @@
   let editorBusy = $state(false);
   let editorError = $state("");
   let notice = $state("");
+  let actionRun = 0;
   let controller: ReturnType<typeof createChannelsWorkspaceController> | undefined;
 
   let isOwner = $derived(role === "owner");
@@ -30,16 +31,25 @@
   });
 
   let visible = $derived.by<ChannelRecordView[]>(() => {
-    const q = filterQuery.trim().toLowerCase();
-    if (!q) return channels;
+    const words = filterQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return channels;
     return channels.filter((row) => {
       const health = channelHealth({
         enabled: row.enabled, connectionState: row.connectionState, connectionError: row.connectionError,
         lastCheckOk: row.lastCheck ? row.lastCheck.ok : null,
       });
-      return `${row.name} ${row.provider} ${row.credentialUser} ${row.credentialConnection} ${health} ${healthLabel(health)} ${row.defaultTarget ?? ""} ${workflowNames.get(row.workflowId ?? "") ?? ""}`
-        .toLowerCase().includes(q);
+      const searchable = [
+        row.name, row.provider, row.credentialUser, row.credentialConnection, health, healthLabel(health),
+        row.defaultTarget, workflowNames.get(row.workflowId ?? ""),
+      ].join(" ").toLowerCase();
+      return words.every(word => searchable.includes(word));
     });
+  });
+
+  let editorStale = $derived.by(() => {
+    const original = editor;
+    return original !== null && original !== "new" && view.kind === "ready"
+      && channels.find(row => row.id === original.id)?.updatedAt !== original.updatedAt;
   });
 
   let stateTag = $derived.by(() => {
@@ -50,22 +60,23 @@
   });
 
   export function refresh() {
-    if (isOwner) void controller?.refresh();
+    if (isOwner && !pending && !editorBusy) void controller?.refresh();
   }
 
   async function runAction(label: string, action: () => Promise<boolean> | undefined) {
     if (pending || editor || !isOwner) return;
+    const run = ++actionRun;
     notice = "";
     pending = label;
     try {
       await action();
     } finally {
-      pending = "";
+      if (run === actionRun) pending = "";
     }
   }
 
   function openEditor(target: ChannelRecordView | "new") {
-    if (editor || pending) return;
+    if (!isOwner || view.kind !== "ready" || editor || pending) return;
     notice = "";
     editorError = "";
     editor = target;
@@ -77,7 +88,7 @@
   }
 
   async function save(draft: ChannelDraft) {
-    if (!controller || editorBusy) return;
+    if (!isOwner || !controller || !editor || editorBusy || editorStale) return;
     editorBusy = true;
     editorError = "";
     const row = editor === "new" ? null : editor;
@@ -85,6 +96,7 @@
     const ok = await saving.save(row, draft);
     if (saving !== controller) return;
     editorBusy = false;
+    if (!editor) return;
     if (ok) {
       notice = row ? `${draft.name} updated.` : `${draft.name} created.`;
       editor = null;
@@ -98,6 +110,8 @@
       controller?.dispose();
       controller = undefined;
       editor = null;
+      pending = "";
+      actionRun++;
       notice = "";
       editorBusy = false;
       editorError = "";
@@ -105,7 +119,10 @@
       view = { kind: "loading" };
       return;
     }
-    const next = createChannelsWorkspaceController((state) => { view = state; });
+    const next = createChannelsWorkspaceController((state) => {
+      view = state;
+      if (state.kind === "error" && state.forbidden) closeEditor();
+    });
     controller = next;
     void next.refresh();
     return () => {
@@ -115,7 +132,7 @@
   });
 </script>
 
-<section aria-labelledby="channels-title" aria-busy={view.kind === "loading"} data-channels-state={stateTag}>
+<section aria-labelledby="channels-title" aria-busy={isOwner && view.kind === "loading"} data-channels-state={stateTag}>
   <header class="feature-header ch-header">
     <h2 id="channels-title" class="app-title">Channels</h2>
     {#if isOwner}
@@ -153,7 +170,10 @@
         workflows={view.kind === "ready" ? view.workspace.workflows : []}
         groups={view.kind === "ready" ? view.workspace.groups : []}
         busy={editorBusy}
-        error={view.kind === "error" ? view.message : editorError}
+        blocked={view.kind !== "ready" || editorStale}
+        error={view.kind === "error" ? view.message : editorStale
+          ? "This channel changed since you opened it. Copy any edits you want to keep, then close and reopen the channel."
+          : editorError}
         onRefresh={view.kind === "error" ? refresh : undefined}
         onSave={(draft) => void save(draft)}
         onCancel={closeEditor}

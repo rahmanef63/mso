@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick } from "svelte";
   import type { ChannelRecordView } from "./channels-api.ts";
   import { channelHealth, healthLabel, healthTone, inboundPath, targetHint } from "./channels-draft.ts";
   import type { ChannelTestFeedback } from "./integrations-api.ts";
@@ -26,7 +26,8 @@
     onSend: (target: string, text: string) => void;
   } = $props();
 
-  let target = $state(untrack(() => row.defaultTarget ?? ""));
+  let targetOverride = $state<string>();
+  let target = $derived(targetOverride ?? row.defaultTarget ?? "");
   let text = $state("Hello from MSO");
   let confirmDelete = $state(false);
   let deleteButton: HTMLButtonElement;
@@ -44,6 +45,12 @@
     return Number.isNaN(parsed) ? iso : new Date(parsed).toLocaleString();
   }
 
+  function toggle(event: Event & { currentTarget: HTMLInputElement }) {
+    const enabled = event.currentTarget.checked;
+    event.currentTarget.checked = row.enabled;
+    onToggle(enabled);
+  }
+
   function deleteConfirmed() {
     confirmDelete = false;
     onDelete();
@@ -53,8 +60,7 @@
 <article class="card" data-tone={healthTone(health)}>
   <header class="card-head">
     <div class="card-title">
-      <strong>{row.name}</strong>
-      <span class="pill">{row.provider}</span>
+      <h3>{row.name}</h3>
       <span class="pill" data-tone={healthTone(health)}>{healthLabel(health)}</span>
     </div>
     <label class="card-switch" for={`enabled-${row.id}`}>
@@ -64,7 +70,7 @@
         type="checkbox"
         checked={row.enabled}
         disabled={busy}
-        onchange={(event) => onToggle(event.currentTarget.checked)}
+        onchange={toggle}
       />
     </label>
   </header>
@@ -95,7 +101,7 @@
     <div class="card-send">
       <div class="field">
         <label for={`target-${row.id}`}>{hint.label}</label>
-        <input id={`target-${row.id}`} bind:value={target} placeholder={row.defaultTarget ?? hint.placeholder} autocomplete="off" />
+        <input id={`target-${row.id}`} value={target} oninput={event => { targetOverride = event.currentTarget.value; }} placeholder={row.defaultTarget ?? hint.placeholder} autocomplete="off" />
       </div>
       <div class="field">
         <label for={`text-${row.id}`}>Test message</label>
@@ -121,30 +127,34 @@
     >{feedback.message}</p>
   {/if}
 
+  <footer class="card-foot">
+    <button type="button" disabled={busy} onclick={onEdit}>Edit</button>
+    <button type="button" disabled={busy || testing} onclick={onTest} title="Test connectivity">
+      {#if testing}Testing...{:else}Test<span class="test-label"> connectivity</span>{/if}
+    </button>
+    <button type="button" class="card-delete" bind:this={deleteButton} disabled={busy}
+      aria-label={`Delete ${row.name}`} title="Delete channel" aria-expanded={confirmDelete}
+      onclick={() => { confirmDelete = !confirmDelete; if (confirmDelete) void tick().then(() => keepButton?.focus()); }}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><use href="#g-trash" /></svg>
+    </button>
+  </footer>
+
   {#if confirmDelete}
-    <p class="card-confirm" role="alert">
-      Delete {row.name}? Inbound events stop immediately. Bot credentials stay in Integrations.
-      <span class="card-confirm-actions">
+    <div class="card-confirm">
+      <p role="alert">Delete {row.name}? Inbound events stop immediately. Bot credentials stay in Integrations.</p>
+      <div class="card-confirm-actions">
         <button type="button" class="danger" disabled={busy} onclick={deleteConfirmed}>Delete channel</button>
         <button type="button" bind:this={keepButton} onclick={() => { confirmDelete = false; deleteButton.focus(); }}>Keep channel</button>
-      </span>
-    </p>
+      </div>
+    </div>
   {/if}
-
-  <footer class="card-foot">
-    <button type="button" disabled={busy || testing} onclick={onTest}>
-      {testing ? "Testing..." : "Test connectivity"}
-    </button>
-    <button type="button" disabled={busy} onclick={onEdit}>Edit</button>
-    <button type="button" bind:this={deleteButton} disabled={busy} aria-expanded={confirmDelete}
-      onclick={() => { confirmDelete = true; queueMicrotask(() => keepButton?.focus()); }}>Delete</button>
-  </footer>
 </article>
 
 <style>
   .card { display: grid; gap: var(--feature-gap); padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); min-width: 0; overflow-wrap: anywhere; align-content: start; container-type: inline-size; }
   .card[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+  .card-title h3, .card-confirm p { margin: 0; }
   .card-title { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .card-switch { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; cursor: pointer; min-height: var(--ui-control-height); }
   .card-route, .card-compose { border-top: 1px solid var(--sep); min-width: 0; }
@@ -166,15 +176,31 @@
   .card-feedback { margin: 0; padding: 0.5rem 0.625rem; font-size: 0.8125rem; }
   .card-confirm { margin: 0; padding: 0.5rem 0.625rem; border: 1px solid var(--danger); border-radius: 0.375rem; background: var(--danger-bg); color: var(--text); font-size: 0.8125rem; }
   .card-confirm-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
-  .card-foot { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .card-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; }
+  .card-foot button { justify-self: start; min-width: 0; white-space: normal; }
+  .card-foot .card-delete {
+    display: grid;
+    place-items: center;
+    min-width: var(--ui-control-height);
+    padding-inline: 0;
+    color: var(--danger);
+  }
   .pill { display: inline-block; padding: 0.0625rem 0.4375rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-  .card-foot button:last-child { margin-left: auto; color: var(--danger); }
-  .card-foot button:first-child { font-weight: 600; }
   .card-meta { margin-top: 0.5rem; }
   .card-send .field { min-width: 0; }
+  @container (max-width: 20rem) {
+    .test-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   @container (max-width: 36rem) {
     .card-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

@@ -105,6 +105,10 @@
     route.kind === "provider" ? (providers.find((p) => p.id === route.providerId) ?? null) : null,
   );
 
+  let providerScopeReady = $derived(
+    view.kind === "ready" || (view.kind === "loading" && !!knownOwners.user && knownOwners.user === showingOwner),
+  );
+
   // The server resolves exactly one credential owner per snapshot, so the console
   // never claims a cross-owner total. `showingOwner` is the owner the visible rows
   // belong to: the loaded owner, or the owner being requested while a load runs.
@@ -115,7 +119,6 @@
   });
 
   let composioConnections = $derived(scopedConnections.filter((row) => row.provider === "composio"));
-  let convexConnections = $derived(scopedConnections.filter((row) => row.provider === "convex"));
   let profileNames = $derived.by<string[]>(() => facets.map((facet) => facet.id));
   let showsDirectory = $derived(
     route.kind === "section" && (route.section === "apps" || route.section === "connected"),
@@ -141,7 +144,7 @@
 
   $effect(() => {
     if (!onMobileNavChange) return;
-    if (isOwner && route.kind === "provider" && selectedProvider) {
+    if (isOwner && route.kind === "provider" && selectedProvider && providerScopeReady) {
       onMobileNavChange({ title: selectedProvider.title, backLabel: "Connections", onBack: handleBack });
     } else {
       onMobileNavChange(null);
@@ -192,6 +195,7 @@
   }
 
   function pickUser(id: string) {
+    if (id === showingOwner && view.kind !== "error") return;
     clearSearch();
     status = "all";
     category = "all";
@@ -242,6 +246,7 @@
   }
 
   function onChanged(message: string, owner?: string) {
+    if (!isOwner) return;
     notice = message;
     // Never let a late result repaint a different owner. If the operator switched
     // while the write was in flight, the notice names what changed and where, but
@@ -257,7 +262,7 @@
 <section
   class="int-console"
   aria-labelledby="integrations-title"
-  aria-busy={view.kind === "loading"}
+  aria-busy={isOwner && view.kind === "loading"}
   data-integrations-state={stateTag}
 >
   {#if !isOwner}
@@ -301,24 +306,34 @@
             {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
             {#if view.kind === "error"}<p class="feedback error" role="alert">{view.message}</p>{/if}
             {#if catalog.kind === "error"}<p class="feedback error" role="alert">{catalog.message}</p>{/if}
+            {#if !showsDirectory && (view.kind === "error" || catalog.kind === "error")}
+              <button type="button" onclick={refresh}>Retry</button>
+            {/if}
           </div>
         {/if}
 
-        {#if route.kind === "provider" && selectedProvider}
-          {#key `${showingOwner ?? ""}:${selectedProvider.id}`}
-            <IntegrationProviderDetail
-              provider={selectedProvider}
-              connections={connectionsFor(selectedProvider.id, scopedConnections)}
-              users={profileNames}
-              owner={showingOwner}
-              canBack={canNavBack(history)}
-              canForward={canNavForward(history)}
-              onBack={handleBack}
-              onForward={handleForward}
-              onClose={closeDetail}
-              {onChanged}
-            />
-          {/key}
+        {#if route.kind === "provider"}
+          {#if selectedProvider && providerScopeReady}
+            {#key `${showingOwner ?? ""}:${selectedProvider.id}`}
+              <IntegrationProviderDetail
+                provider={selectedProvider}
+                connections={connectionsFor(selectedProvider.id, scopedConnections)}
+                users={profileNames}
+                owner={showingOwner}
+                canBack={canNavBack(history)}
+                canForward={canNavForward(history)}
+                onBack={handleBack}
+                onForward={handleForward}
+                onClose={closeDetail}
+                {onChanged}
+              />
+            {/key}
+          {:else if view.kind === "loading" || catalog.kind === "loading"}
+            <p class="int-scope-note" role="status">Loading provider details...</p>
+          {:else if view.kind !== "error" && catalog.kind !== "error"}
+            <p class="int-hint">This provider is no longer available.</p>
+            <button type="button" onclick={closeDetail}>Browse apps</button>
+          {/if}
         {:else if route.kind === "section" && route.section === "snapshots"}
           {#if view.kind === "ready"}
             <ConvexSnapshotsPanel
@@ -327,7 +342,7 @@
               {winId}
               onClose={() => openSection("apps")}
             />
-          {:else}
+          {:else if view.kind === "loading"}
             <p class="int-scope-note" role="status">Loading Convex snapshots for {activeUserLabel}...</p>
           {/if}
         {:else if route.kind === "section" && route.section === "transfer"}
@@ -352,12 +367,6 @@
             onOpenApps={() => openSection("apps")}
             onRefresh={refresh}
           />
-          {#if convexConnections.length > 1}
-            <p class="int-hint">
-              {convexConnections.length} Convex connections share one provider. Cloud and self-hosted deployments are a
-              project dimension, not separate cards.
-            </p>
-          {/if}
         {/if}
       </div>
     </div>

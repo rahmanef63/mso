@@ -6,6 +6,7 @@
  *
  * Run from frontend/svelte: node tests/convex-snapshot-failure.browser.mjs
  */
+import { openSnapshots } from "./_open-snapshots.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { spawn } from "node:child_process";
@@ -93,7 +94,7 @@ try {
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
     await page.locator("#integrations-title").waitFor();
-    await page.getByRole("button", { name: "Convex snapshots", exact: true }).click();
+    await openSnapshots(page);
     const panel = page.getByRole("region", { name: "Convex snapshots", exact: true });
     await panel.waitFor();
     await expect(panel.getByLabel("Source deployment")).toBeVisible();

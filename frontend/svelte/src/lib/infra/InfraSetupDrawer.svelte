@@ -74,11 +74,19 @@
   {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
 
   {#if grant}
-    <IntegrationSetupForm
-      {grant}
-      onCancel={() => { grant = null; }}
-      onSaved={(message) => { grant = null; onSaved(message); }}
-    />
+    {#key grant}
+      <IntegrationSetupForm
+        {grant}
+        onCancel={() => { grant = null; }}
+        onReopen={async () => {
+          if (!grant) return;
+          const { provider, methodId: method, user, connection } = grant.schema;
+          const next = await openIntegrationSetup({ provider, method, user, connection }, request.signal);
+          if (!request.signal.aborted) grant = next;
+        }}
+        onSaved={(message) => { grant = null; onSaved(message); }}
+      />
+    {/key}
   {:else if methods.length === 0}
     <p class="drawer-note">Use Integrations to configure {provider.title}.</p>
   {:else}
