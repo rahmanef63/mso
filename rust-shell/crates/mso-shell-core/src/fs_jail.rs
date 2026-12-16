@@ -307,14 +307,8 @@ pub(crate) fn list_jailed_dir_with_meta(
 
     let read_dir = fs::read_dir(&target_dir).map_err(|e| FsJailError::Io(e.to_string()))?;
     let mut entries = Vec::new();
-    let mut visited = 0usize;
 
-    for raw_entry in read_dir {
-        if visited >= MAX_VISITED_ENTRIES {
-            break;
-        }
-        visited += 1;
-
+    for raw_entry in read_dir.take(MAX_VISITED_ENTRIES) {
         let Ok(entry) = raw_entry else {
             continue;
         };

@@ -59,7 +59,7 @@ impl ManagedHostConfig {
     fn template_parent(&self) -> Option<String> {
         let tpl = self.template.as_deref()?;
         let tail = &tpl[tpl.find(TOKEN)? + TOKEN.len()..];
-        let parent = tail.trim_start_matches(|c| c == '.' || c == '-').to_ascii_lowercase();
+        let parent = tail.trim_start_matches(['.', '-']).to_ascii_lowercase();
         parent.contains('.').then_some(parent)
     }
 
