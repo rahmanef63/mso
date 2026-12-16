@@ -82,7 +82,12 @@ export function parseContainerLine(line: string): DesktopContainer | null {
   // Only these two labels leave the host. `docker ps` can echo a whole label map, and
   // a label carrying a credential would turn a status read into a leak. Env vars are
   // never requested at all.
-  const labels = (raw.Labels ?? {}) as Record<string, unknown>;
+  const labels = typeof raw.Labels === "string"
+    ? Object.fromEntries(raw.Labels.split(",").map((label) => {
+      const separator = label.indexOf("=");
+      return separator > 0 ? [label.slice(0, separator), label.slice(separator + 1)] : [label, ""];
+    }))
+    : (raw.Labels ?? {}) as Record<string, unknown>;
   const user = labels["grokbot.user"];
   const bot = labels["grokbot.bot"];
   return {

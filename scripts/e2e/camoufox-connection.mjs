@@ -23,7 +23,7 @@ export async function camoufoxConnectionJourney(page, fixture) {
   const session = route => route.fulfill({
     status: 200,
     json: {
-      password: null,
+      hasPassword: false,
       viewerOrigin,
       viewerTicket: "fixture-viewer-ticket-0123456789abcdef",
       viewerPathPrefix: "/_mso-camoufox",
@@ -31,7 +31,7 @@ export async function camoufoxConnectionJourney(page, fixture) {
   });
   const viewer = route => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Private fixture viewer</title><p>Client-only viewer fixture</p>" });
   page.on("request", observe);
-  await page.route("**/api/v1/camoufox/session", session);
+  await page.route("**/api/v1/camoufox/session*", session);
   await page.route("**/vnc.html?*", viewer);
   await page.route("**/api/v1/camoufox/service*", service);
   try {
@@ -66,7 +66,7 @@ export async function camoufoxConnectionJourney(page, fixture) {
     console.log("PASS Camoufox read-only retries, client-only private viewer mounting, no premature credentials, and observed stop on desktop/mobile");
   } finally {
     page.off("request", observe);
-    await page.unroute("**/api/v1/camoufox/session", session);
+    await page.unroute("**/api/v1/camoufox/session*", session);
     await page.unroute("**/vnc.html?*", viewer);
     await page.unroute("**/api/v1/camoufox/service*", service);
   }

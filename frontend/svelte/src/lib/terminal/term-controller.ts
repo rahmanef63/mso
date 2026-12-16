@@ -58,9 +58,8 @@ export function createTerminalController(
   let stream: EventSourceLike | null = null;
   // Keystroke batching: overlapping POSTs could reorder typing, so one request
   // owns the wire and everything typed meanwhile coalesces into the next.
-  let queue = "";
-  let flushing = false;
-  let pump: Promise<void> = Promise.resolve();
+  type Batch = { queue: string; pump?: Promise<void> };
+  let batch: Batch = { queue: "" };
 
   const getBridge = () => options.bridge ?? detectShellBridge();
   const emit = (patch: Partial<TerminalState>) => { state = { ...state, ...patch }; if (!disposed) update(state); };
@@ -70,7 +69,7 @@ export function createTerminalController(
   function teardownLocal(): string | null {
     stream?.close();
     stream = null;
-    queue = "";
+    batch = { queue: "" };
     const prevId = state.sessionId;
     state = { ...state, sessionId: null };
     return prevId;
@@ -81,33 +80,31 @@ export function createTerminalController(
     let opened = false;
     es.onopen = () => {
       opened = true;
-      if (!disposed && run === gen) emit({ status: "connected", error: null, errorStatus: null });
+      if (!disposed && run === gen && stream === es) emit({ status: "connected", error: null, errorStatus: null });
     };
     es.addEventListener("data", (event) => {
-      if (disposed || run !== gen) return;
+      if (disposed || run !== gen || stream !== es) return;
       const bytes = decodeBase64Bytes(String(event.data ?? ""));
       if (bytes.length) options.onChunk?.(bytes);
       if (state.status === "connecting") emit({ status: "connected" });
     });
     es.addEventListener("exit", (event) => {
       es.close();
-      if (disposed || run !== gen) return;
+      if (disposed || run !== gen || stream !== es) return;
       stream = null;
       const code = Number.parseInt(String(event.data ?? ""), 10);
       emit({ status: "closed", sessionId: null, exitCode: Number.isNaN(code) ? null : code });
     });
     es.onerror = () => {
-      if (disposed || run !== gen) return;
+      if (disposed || run !== gen || stream !== es) return;
       if (!opened) {
-        es.close();
-        stream = null;
+        void closeRemote(teardownLocal());
         emit({ status: "error", error: "Terminal stream did not open. Reconnect to try again.", errorStatus: null });
         return;
       }
       // An opened stream can sit in CONNECTING while the browser retries it.
       if (es.readyState !== ES_CLOSED) { emit({ status: "connecting" }); return; }
-      es.close();
-      stream = null;
+      void closeRemote(teardownLocal());
       emit({ status: "error", error: "Terminal stream disconnected. Reconnect to start a new session.", errorStatus: null });
     };
   }
@@ -126,6 +123,7 @@ export function createTerminalController(
       attachStream(createEs(terminalStreamUrl(id, bridge), bridge.apiBaseOrigin ? { withCredentials: true } : undefined), run);
     } catch (error) {
       if (disposed || run !== gen || ctrl.signal.aborted) return;
+      void closeRemote(teardownLocal());
       emit({
         status: "error", sessionId: null,
         error: error instanceof ApiError ? error.message : "Could not open terminal session. Check the backend and retry.",
@@ -137,23 +135,22 @@ export function createTerminalController(
   /** Raw PTY write: keystrokes, pastes and key-bar escape sequences. */
   function sendRaw(data: string): Promise<void> {
     if (disposed || !data || !state.sessionId || state.status !== "connected") return Promise.resolve();
-    queue += data;
-    if (!flushing) pump = flushInput();
-    return pump;
+    batch.queue += data;
+    batch.pump ??= flushInput(batch, gen);
+    return batch.pump;
   }
 
-  async function flushInput(): Promise<void> {
-    flushing = true;
+  async function flushInput(current: Batch, run: number): Promise<void> {
     try {
-      while (queue && !disposed) {
-        const run = gen, id = state.sessionId;
+      while (current.queue && !disposed && run === gen) {
+        const id = state.sessionId;
         if (!id || state.status !== "connected") break;
-        const data = queue;
-        queue = "";
+        const data = current.queue;
+        current.queue = "";
         try {
           await sendTerminalInput(id, data, undefined, fetcher, getBridge());
         } catch (error) {
-          queue = "";
+          current.queue = "";
           if (disposed || run !== gen) return;
           emit({
             error: error instanceof ApiError
@@ -165,7 +162,7 @@ export function createTerminalController(
         }
       }
     } finally {
-      flushing = false;
+      current.pump = undefined;
     }
   }
 
@@ -193,6 +190,6 @@ export function createTerminalController(
       emit({ ...initialTerminalState(), status: "closed" });
       await closeRemote(prevId);
     },
-    dispose(): void { if (disposed) return; disposed = true; gen++; queue = ""; void closeRemote(teardownLocal()); },
+    dispose(): void { if (disposed) return; disposed = true; gen++; void closeRemote(teardownLocal()); },
   };
 }

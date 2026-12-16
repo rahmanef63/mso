@@ -20,9 +20,9 @@ export function nextTabNumber(tabs: Tab[]): number {
   return tabs.reduce((max, tab) => Math.max(max, tab.id), 0) + 1;
 }
 
-export function addTab(tabs: Tab[], cwd?: string): { tabs: Tab[]; activeId: number | null } {
+export function addTab(tabs: Tab[], cwd?: string, minimumId = 1): { tabs: Tab[]; activeId: number | null } {
   if (tabs.length >= MAX_TABS) return { tabs, activeId: null };
-  const id = nextTabNumber(tabs);
+  const id = Math.max(nextTabNumber(tabs), minimumId);
   return { tabs: [...tabs, createTab(id, cwd)], activeId: id };
 }
 

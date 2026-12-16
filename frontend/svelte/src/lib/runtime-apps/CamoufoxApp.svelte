@@ -1,156 +1,187 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import {
-    ApiError, readCamoufoxSession, readCamoufoxStatus, safeViewerHref, setCamoufoxPower,
-    viewerEmbedSrc, type CamoufoxPowerAction, type CamoufoxSession, type CamoufoxStatus,
+    ApiError, connectCamoufoxViewer, probeCamoufoxViewer, readCamoufoxStatus, setCamoufoxPower,
+    type CamoufoxPowerAction, type CamoufoxStatus, type CamoufoxViewerTransport,
   } from "./runtime-apps-api.ts";
   import CamoufoxViewer from "./CamoufoxViewer.svelte";
 
-  type CamoufoxView =
-    | { kind: "loading" }
-    | { kind: "ready"; status: CamoufoxStatus; session: CamoufoxSession | null; sessionNote: string | null }
-    | { kind: "error"; message: string };
-
   let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
 
-  let view = $state<CamoufoxView>({ kind: "loading" });
-  let busy = $state(false);
+  let status = $state<CamoufoxStatus | null>(null);
+  let transport = $state<CamoufoxViewerTransport | null>(null);
+  let viewer = $state<{ src: string; hasPassword: boolean } | null>(null);
+  let checking = $state(true);
+  let powerAction = $state<CamoufoxPowerAction | null>(null);
   let confirmStop = $state(false);
-  let frameTick = $state(0);
-  let frameError = $state<string | null>(null);
-  let notice = $state<string | null>(null);
-  let actionError = $state<string | null>(null);
+  let notice = $state("");
+  let statusError = $state("");
+  let connectionError = $state("");
   let activeController: AbortController | undefined;
-  let generation = 0;
+  let actionController: AbortController | undefined;
 
   let canControl = $derived(role === "operator" || role === "owner");
-  let viewerHref = $derived.by<string | null>(() =>
-    view.kind === "ready" && view.session
-      ? safeViewerHref(view.session.viewerOrigin, view.session.viewerPathPrefix)
-      : null);
-  let embedSrc = $derived(viewerEmbedSrc(viewerHref));
+  let canPower = $derived(canControl && !statusError && status?.installed === true && status.bus !== "unavailable"
+    && status.loadState !== "masked" && status.loadState !== "error" && status.loadState !== "bad-setting"
+    && status.activeState !== "activating" && status.activeState !== "deactivating");
+  let serviceLabel = $derived.by(() => {
+    if (!status) return statusError ? "Status unavailable" : "Checking status";
+    if (status.bus === "unavailable") return "Service unavailable";
+    if (status.installed === false) return "Browser unavailable";
+    if (status.running) return "Running on the server";
+    if (status.activeState === "activating") return "Starting";
+    if (status.activeState === "deactivating") return "Stopping";
+    return status.activeState === "failed" ? "Service failed" : "Stopped";
+  });
 
   async function loadCamoufox() {
-    const run = ++generation;
     activeController?.abort();
     const ctrl = (activeController = new AbortController());
-    view = { kind: "loading" };
+    checking = true;
     confirmStop = false;
-    actionError = null;
-    frameError = null;
+    statusError = "";
+    connectionError = "";
+    viewer = null;
+    transport = null;
+    let loadedStatus = false;
     try {
-      const status = await readCamoufoxStatus(ctrl.signal);
-      let session: CamoufoxSession | null = null;
-      let sessionNote: string | null = null;
-      if (canControl) {
-        try {
-          session = await readCamoufoxSession(ctrl.signal);
-        } catch (err) {
-          if (ctrl.signal.aborted) return;
-          sessionNote = err instanceof ApiError ? err.message : "Viewer session details are unavailable on this host.";
-        }
+      let latest = await readCamoufoxStatus(ctrl.signal);
+      ctrl.signal.throwIfAborted();
+      status = latest;
+      loadedStatus = true;
+      // The systemd service can go active before noVNC starts listening.
+      for (let retry = 0; latest.running && latest.viewerReady === false && retry < 3; retry++) {
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        ctrl.signal.throwIfAborted();
+        latest = await readCamoufoxStatus(ctrl.signal);
+        ctrl.signal.throwIfAborted();
+        status = latest;
       }
-      if (run === generation && !ctrl.signal.aborted) view = { kind: "ready", status, session, sessionNote };
+      if (!latest.running || latest.viewerReady === false || !canControl) return;
+
+      transport = await probeCamoufoxViewer(ctrl.signal);
+      ctrl.signal.throwIfAborted();
+      if (!transport.reachable && transport.state !== "client-only") {
+        connectionError = transport.message;
+        return;
+      }
+      const next = await connectCamoufoxViewer(window.location.origin, ctrl.signal);
+      ctrl.signal.throwIfAborted();
+      viewer = next;
     } catch (err) {
-      if (run === generation && !ctrl.signal.aborted) {
-        view = { kind: "error", message: err instanceof ApiError ? err.message : "Could not load Camoufox browser status." };
+      if (ctrl.signal.aborted) return;
+      if (loadedStatus && status?.running) connectionError = err instanceof ApiError ? err.message : "Could not check the viewer connection.";
+      else {
+        status = null;
+        statusError = err instanceof ApiError ? err.message : "Could not load Camoufox service status.";
       }
+    } finally {
+      if (!ctrl.signal.aborted) checking = false;
     }
   }
 
   async function handlePower(action: CamoufoxPowerAction) {
-    if (!canControl || busy) return;
-    busy = true;
+    if (!canPower || powerAction || checking) return;
+    const operation = (actionController = new AbortController());
+    powerAction = action;
     confirmStop = false;
-    notice = null;
-    actionError = null;
+    notice = "";
+    let failure = "";
     try {
-      const nextStatus = await setCamoufoxPower(action, new AbortController().signal);
-      notice = action === "start" ? "Camoufox display started." : "Camoufox display stopped.";
-      if (view.kind === "ready") view = { ...view, status: nextStatus };
-      await loadCamoufox();
+      const next = await setCamoufoxPower(action, operation.signal);
+      if (operation.signal.aborted) return;
+      if (next.bus === "unavailable" || next.running !== (action === "start")) {
+        failure = `The host did not confirm that Camoufox ${action === "start" ? "started" : "stopped"}.`;
+      }
     } catch (err) {
-      actionError = err instanceof ApiError ? err.message : `Could not ${action} Camoufox display.`;
-    } finally {
-      busy = false;
+      if (operation.signal.aborted) return;
+      failure = err instanceof ApiError ? err.message : `Could not ${action} the Camoufox service.`;
     }
+    if (operation.signal.aborted) return;
+    await loadCamoufox();
+    if (operation.signal.aborted) return;
+    if (failure) statusError = failure;
+    else if (status && !statusError && status.bus !== "unavailable" && status.running === (action === "start")) {
+      notice = action === "start" ? "Camoufox display started." : "Camoufox display stopped.";
+    }
+    powerAction = null;
   }
 
-  function reloadFrame() {
-    frameError = null;
-    frameTick += 1;
-  }
-
-  export function refresh() { void loadCamoufox(); }
-
-  onMount(() => {
+  export function refresh() {
+    if (powerAction || !canControl) return;
+    notice = "";
     void loadCamoufox();
-    return () => {
-      generation++;
-      activeController?.abort();
-    };
+  }
+
+  $effect(() => {
+    const allowed = canControl;
+    untrack(() => {
+      powerAction = null;
+      if (allowed) void loadCamoufox();
+      else {
+        checking = false;
+        viewer = null;
+        status = null;
+      }
+    });
+    return () => { activeController?.abort(); actionController?.abort(); };
   });
 </script>
 
-<section class="ob-browser" aria-labelledby="camoufox-title" aria-busy={view.kind === "loading" || busy} data-camoufox-state={view.kind}>
-  <header class="feature-header">
-    <div class="ob-summary">
-      <h2 id="camoufox-title" class="app-title">Camoufox Browser</h2>
-      {#if view.kind === "ready"}
-        <strong role="status">{view.status.bus === "unavailable" ? "Service unavailable" : view.status.installed === false
-          ? "Browser unavailable" : view.status.running ? "Running" : "Stopped"}</strong>
-      {/if}
-    </div>
-    <div class="actions" role="group" aria-label="Browser controls">
-      <button type="button" class="ob-icon" disabled={view.kind === "loading" || busy} onclick={refresh}>
-        {view.kind === "loading" ? "Loading..." : "Refresh"}
-      </button>
-      {#if canControl && view.kind === "ready" && view.status.installed !== false && view.status.bus !== "unavailable"}
-        {#if view.status.running}
-          {#if confirmStop}
-            <button type="button" class="ob-icon danger" disabled={busy} onclick={() => void handlePower("stop")}>Confirm stop</button>
-            <button type="button" class="ob-icon" disabled={busy} onclick={() => { confirmStop = false; }}>Cancel</button>
-          {:else}
-            <button type="button" class="ob-icon" disabled={busy} onclick={() => { confirmStop = true; }}>Stop</button>
-          {/if}
-        {:else}
-          <button type="button" class="primary" disabled={busy} onclick={() => void handlePower("start")}>
-            {busy ? "Starting..." : "Start"}
+<section class="cf-app" aria-label="Camoufox Browser" data-camoufox-state={checking ? "loading" : status ? "ready" : "error"}>
+  {#if !canControl}
+    <p class="feedback pending">An Operator or Owner device can manage this browser.</p>
+  {:else}
+    <header class="cf-bar">
+      <div>
+        <strong class="cf-state" class:running={status?.running && !statusError} role="status">{serviceLabel}</strong>
+        {#if status?.detail}<p>{status.detail}</p>{/if}
+      </div>
+      <div class="cf-actions" role="group" aria-label="Browser controls">
+        {#if !connectionError}
+          <button type="button" disabled={checking || powerAction !== null} onclick={refresh}>
+            {checking && !powerAction ? "Checking…" : "Refresh"}
           </button>
         {/if}
-      {/if}
-    </div>
-  </header>
+        {#if canPower && status}
+          {#if confirmStop}
+            <button type="button" class="danger" onclick={() => void handlePower("stop")}>Confirm stop</button>
+            <button type="button" onclick={() => { confirmStop = false; }}>Cancel</button>
+          {:else if status.running}
+            <button type="button" disabled={checking || powerAction !== null} onclick={() => { confirmStop = true; }}>
+              {powerAction === "stop" ? "Stopping…" : "Stop browser"}
+            </button>
+          {:else}
+            <button type="button" class="primary" disabled={checking || powerAction !== null} onclick={() => void handlePower("start")}>
+              {powerAction === "start" ? "Starting…" : "Turn the browser on"}
+            </button>
+          {/if}
+        {/if}
+      </div>
+    </header>
 
-  <div class="ob-stage" role="status" aria-live="polite">
-    {#if view.kind === "loading"}
-      <p>Loading Camoufox browser service status...</p>
-    {:else if view.kind === "error"}
-      <p class="feedback error" role="alert">{view.message}</p>
-    {:else}
-      {#if notice}<p class="feedback ok">{notice}</p>{/if}
-      {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
-      {#if view.status.bus === "unavailable"}
-        <p class="feedback pending" role="status">{view.status.detail || "The user service bus is unreachable."}</p>
-      {:else if view.status.detail}
-        <p class="cf-detail">{view.status.detail}</p>
-      {/if}
-      <CamoufoxViewer
-        status={view.status}
-        session={view.session}
-        sessionNote={view.sessionNote}
-        {viewerHref} {embedSrc} {canControl} {frameTick} {frameError}
-        onReload={reloadFrame}
-        onFrameError={(message) => { frameError = message || null; }}
-      />
+    {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
+    {#if statusError}<p class="feedback error" role="alert">{statusError}</p>{/if}
+
+    {#if status}
+      <CamoufoxViewer {status} {transport} {viewer} {checking} {connectionError} retry={refresh} />
     {/if}
-  </div>
+  {/if}
 </section>
 
 <style>
-  .ob-browser { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); }
-  .feature-header { margin: var(--feature-gap) var(--feature-padding) 0; }
-  .ob-summary { display: flex; gap: .5rem; flex-wrap: wrap; }
-  .ob-stage { min-width: 0; padding-inline: var(--feature-padding); }
-  .cf-detail { margin: 0; font-size: .875em; color: var(--muted); overflow-wrap: anywhere; }
+  .cf-app { display: grid; gap: var(--feature-gap); min-width: 0; }
+  .cf-bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--feature-gap);
+    padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius);
+    background: var(--feature-panel); overflow-wrap: anywhere;
+  }
+  .cf-state.running { color: var(--ok); }
+  .cf-bar p { margin: .25rem 0 0; color: var(--muted); }
+  .cf-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; }
+  .cf-actions button { min-height: var(--ui-control-height); }
+  @container feature (max-width: 28rem) {
+    .cf-actions { width: 100%; }
+    .cf-actions button { flex: 1 1 auto; }
+  }
 </style>

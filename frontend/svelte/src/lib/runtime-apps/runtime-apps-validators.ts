@@ -1,6 +1,6 @@
 import { ApiError } from "../host-api.ts";
 import type {
-  CamoufoxSession, CamoufoxStatus, DesktopContainerItem, DesktopLifecycleResult,
+  CamoufoxSession, CamoufoxStatus, DesktopContainerItem,
 } from "./runtime-apps-types.ts";
 import { isNonEmpty, isNullableStr, isOptBool, isOptStr, isRecord } from "./runtime-apps-guards.ts";
 
@@ -8,6 +8,7 @@ export function validateCamoufoxStatus(value: unknown): CamoufoxStatus {
   if (!isRecord(value) || typeof value.running !== "boolean" || !isOptBool(value.enabled)
       || !isOptBool(value.installed) || !isOptBool(value.viewerReady)
       || !isOptStr(value.activeState) || !isOptStr(value.unit) || !isOptStr(value.detail)
+      || !isOptStr(value.loadState) || !isOptStr(value.unitFileState)
       || (value.bus !== undefined && value.bus !== "ok" && value.bus !== "unavailable")) {
     throw new ApiError("The MSO Camoufox status response is invalid.", 502);
   }
@@ -17,6 +18,8 @@ export function validateCamoufoxStatus(value: unknown): CamoufoxStatus {
     ...(value.installed !== undefined ? { installed: value.installed } : {}),
     ...(value.viewerReady !== undefined ? { viewerReady: value.viewerReady } : {}),
     ...(value.activeState !== undefined ? { activeState: value.activeState } : {}),
+    ...(value.loadState !== undefined ? { loadState: value.loadState } : {}),
+    ...(value.unitFileState !== undefined ? { unitFileState: value.unitFileState } : {}),
     ...(value.unit !== undefined ? { unit: value.unit } : {}),
     ...(value.detail !== undefined ? { detail: value.detail } : {}),
     ...(value.bus === "ok" || value.bus === "unavailable" ? { bus: value.bus } : {}),

@@ -38,6 +38,7 @@ vi.mock("node:fs", () => ({
 
 import { GET } from "./route";
 
+const sessionUrl = "https://mso.example.com/api/v1/camoufox/session";
 const ORIGINAL_SECRET = process.env.OS_SESSION_SECRET;
 
 beforeEach(() => {
@@ -63,14 +64,14 @@ describe("GET /api/v1/camoufox/session", () => {
   it("returns 404 unavailable when running in demo mode", async () => {
     // Demo environment has no host browser or VNC display
     mocks.demo = true;
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "unavailable" });
   });
 
   it("returns 401 Unauthorized when session is missing or unauthenticated", async () => {
     mocks.deviceId = null;
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
   });
@@ -78,28 +79,28 @@ describe("GET /api/v1/camoufox/session", () => {
   it("returns 401 Unauthorized when device role is below operator", async () => {
     // Viewer role cannot control or view the host desktop
     mocks.role = "viewer";
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "Unauthorized" });
   });
 
   it("returns 503 viewer_unconfigured when session signing secret is shorter than 32 chars", async () => {
     process.env.OS_SESSION_SECRET = "too-short-secret";
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "viewer_unconfigured" });
   });
 
   it("returns 503 viewer_unconfigured when viewer origin is not configured", async () => {
     mocks.viewerOrigin = null;
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "viewer_unconfigured" });
   });
 
   it("returns no_password_file reason when password file is missing or empty", async () => {
     mocks.readFile.mockRejectedValue(new Error("ENOENT"));
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       password: null,
@@ -110,8 +111,19 @@ describe("GET /api/v1/camoufox/session", () => {
     });
   });
 
+  it("returns viewer authorization with password availability and no raw password in viewer mode", async () => {
+    const res = await GET(new Request(sessionUrl + "?mode=viewer"));
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({
+      hasPassword: true,
+      viewerOrigin: "https://viewer.mso.example.com",
+      viewerTicket: "ticket-123456",
+      viewerPathPrefix: "/_mso-camoufox",
+    });
+  });
+
   it("returns password and viewer ticket on happy path for operator", async () => {
-    const res = await GET();
+    const res = await GET(new Request(sessionUrl));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       password: "vncpassword",

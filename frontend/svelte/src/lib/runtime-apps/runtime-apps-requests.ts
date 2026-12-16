@@ -3,11 +3,11 @@ import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bri
 import { safeDashboardUrl } from "../managed-apps/managed-apps-api.ts";
 import { requestJson } from "./runtime-apps-client.ts";
 import { ANSI_CSI_RE, CTRL_RE, isNonEmpty, isRecord } from "./runtime-apps-guards.ts";
-import { validateCamoufoxSession, validateCamoufoxStatus, validateContainer } from "./runtime-apps-client.ts";
-import { LIFECYCLE_ACTIONS } from "./runtime-apps-types.ts";
+import { validateCamoufoxSession, validateCamoufoxStatus, validateContainer } from "./runtime-apps-validators.ts";
+import { LIFECYCLE_ACTIONS, VIEWER_TRANSPORT_STATES } from "./runtime-apps-types.ts";
 import { readManagedApps, type ManagedAppItem } from "../managed-apps/managed-apps-api.ts";
 import type {
-  CamoufoxPowerAction, CamoufoxSession, CamoufoxStatus, DesktopContainersResponse,
+  CamoufoxPowerAction, CamoufoxSession, CamoufoxStatus, CamoufoxViewerTransport, DesktopContainersResponse,
   DesktopLifecycleAction, DesktopLifecycleResult,
 } from "./runtime-apps-types.ts";
 
@@ -23,8 +23,7 @@ export function safeViewerHref(origin: string | null, pathPrefix: string | null 
   } catch { return null; }
 }
 
-/** noVNC entry point for an already-validated viewer href. The session ticket and
- *  password never reach this surface, so the fragment stays empty. */
+/** noVNC entry point for an already-validated viewer href. */
 export function viewerEmbedSrc(href: string | null): string | null {
   if (!href) return null;
   try {
@@ -54,13 +53,57 @@ export async function readCamoufoxStatus(
 export async function setCamoufoxPower(
   action: CamoufoxPowerAction, signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
 ): Promise<CamoufoxStatus> {
-  return validateCamoufoxStatus(await requestJson("POST", "/api/v1/camoufox/service", "Camoufox service", signal, fetcher, bridge, { action }));
+  return validateCamoufoxStatus(await requestJson("POST", "/api/v1/camoufox/service", "Camoufox service", signal, fetcher, bridge, { action }, 55_000));
 }
 
 export async function readCamoufoxSession(
   signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
 ): Promise<CamoufoxSession> {
   return validateCamoufoxSession(await requestJson("GET", "/api/v1/camoufox/session", "Camoufox session", signal, fetcher, bridge));
+}
+
+export async function probeCamoufoxViewer(
+  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+): Promise<CamoufoxViewerTransport> {
+  const value = await requestJson("GET", "/api/v1/camoufox/service?probe=viewer", "Camoufox viewer", signal, fetcher, bridge);
+  const state = isRecord(value) ? VIEWER_TRANSPORT_STATES.find((item) => item === value.state) : null;
+  if (!state || !isRecord(value) || typeof value.message !== "string"
+      || value.reachable !== (state === "reachable") || (state === "client-only" && value.clientOnly !== true)) {
+    throw new ApiError("The MSO Camoufox viewer probe response is invalid.", 502);
+  }
+  return { state, message: value.message, reachable: value.reachable };
+}
+
+export async function connectCamoufoxViewer(
+  cockpitOrigin: string, signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+): Promise<{ src: string; hasPassword: boolean }> {
+  const value = await requestJson("GET", "/api/v1/camoufox/session?mode=viewer", "Camoufox session", signal, fetcher, bridge);
+  const session = validateCamoufoxSession(value);
+  const origin = safeDashboardUrl(session.viewerOrigin);
+  const url = origin ? new URL(origin) : null;
+  if (!url || url.protocol !== "https:" || url.origin === cockpitOrigin
+      || url.origin === bridge.apiBaseOrigin || url.pathname !== "/" || url.search || url.hash
+      || session.viewerPathPrefix !== "/_mso-camoufox") {
+    throw new ApiError("A separate HTTPS viewer address is required.", 502);
+  }
+  const entry = viewerEmbedSrc(safeViewerHref(url.origin, session.viewerPathPrefix));
+  const ticket = isRecord(value) ? value.viewerTicket : null;
+  if (!entry || typeof ticket !== "string" || !/^[A-Za-z0-9._-]{20,4096}$/.test(ticket)) {
+    throw new ApiError("The host did not provide viewer authorization.", 502);
+  }
+  // The viewer's bootstrap exchanges this short-lived token on its own HTTPS origin.
+  // The fragment keeps it out of the initial request and noVNC receives no password.
+  const target = new URL(entry);
+  target.hash = new URLSearchParams({ viewer_ticket: ticket }).toString();
+  return { src: target.href, hasPassword: isRecord(value) && value.hasPassword === true };
+}
+
+export async function readCamoufoxPassword(signal: AbortSignal): Promise<string> {
+  const value = await requestJson("GET", "/api/v1/camoufox/session", "Camoufox session", signal, fetch, detectShellBridge());
+  if (!isRecord(value) || !isNonEmpty(value.password)) {
+    throw new ApiError("A VNC password copy is unavailable on this host.", 404);
+  }
+  return value.password;
 }
 
 export async function readDesktopContainers(
@@ -78,8 +121,8 @@ export async function runDesktopLifecycle(
   fetcher = fetch, bridge: ShellBridge = detectShellBridge(), lines?: number,
 ): Promise<DesktopLifecycleResult> {
   const payload: Record<string, unknown> = { container, action, ...(lines !== undefined ? { lines } : {}) };
-  const value = await requestJson("POST", "/api/v1/desktop/lifecycle", "Desktop lifecycle", signal, fetcher, bridge, payload);
-  if (!isRecord(value) || !LIFECYCLE_ACTIONS.has(value.action as DesktopLifecycleAction)
+  const value = await requestJson("POST", "/api/v1/desktop/lifecycle", "Desktop lifecycle", signal, fetcher, bridge, payload, action === "logs" ? 65_000 : 105_000);
+  if (!isRecord(value) || !LIFECYCLE_ACTIONS.has(value.action as DesktopLifecycleAction) || value.action !== action
       || !isNonEmpty(value.container)
       || (value.logs !== undefined && (!Array.isArray(value.logs) || !value.logs.every((l) => typeof l === "string")))) {
     throw new ApiError("The MSO desktop lifecycle response is invalid.", 502);
@@ -100,6 +143,13 @@ export function resolveDesktopScreenshotUrl(
     ? `?container=${encodeURIComponent(clean)}&screen=${encodeURIComponent(screen.trim())}`
     : `?container=${encodeURIComponent(clean)}`;
   return resolveApiUrl(`/api/v1/desktop/screenshot${query}`, bridge);
+}
+
+export function n8nEmbedSrc(raw: string | null, cockpitOrigin: string): string | null {
+  const href = safeDashboardUrl(raw);
+  if (!href) return null;
+  const url = new URL(href);
+  return url.protocol === "https:" && url.origin !== cockpitOrigin ? url.href : null;
 }
 
 export async function readN8nApp(

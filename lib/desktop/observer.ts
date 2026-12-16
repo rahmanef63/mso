@@ -43,7 +43,7 @@ export function isPng(bytes: Buffer): boolean {
  *
  * This is the only `docker exec` in the module and its argv is fully
  * server-constructed: the display already went through `parseScreen`, and the
- * container is a name read back from our own inventory. Nothing is quoted or escaped
+ * container is an ID read back from our own inventory. Nothing is quoted or escaped
  * because nothing here is a shell string: `runProgramBytes` spawns with
  * `shell: false` and an argv array.
  */
@@ -56,7 +56,7 @@ export async function screenshotDesktop(
   // Both selectors are validated before anything is spawned: a rejected request must
   // cost zero host work.
   const display = parseScreen(screen);
-  const name = (await requireObservedContainer(resolved, container)).name;
+  const { id } = await requireObservedContainer(resolved, container);
 
   // A box that was just started (or restarted, or created) boots one Xvfb per display
   // in sequence: :99 answers in ~150ms while :3 needs about a second. The UI offers a
@@ -66,7 +66,7 @@ export async function screenshotDesktop(
   // other error is reported immediately.
   const deadline = Date.now() + SCREEN_BOOT_MS;
   for (let attempt = 0; ; attempt += 1) {
-    const result = await resolved.runBytes("docker", ["exec", name, SHOT_PROGRAM, display], 30_000);
+    const result = await resolved.runBytes("docker", ["exec", id, SHOT_PROGRAM, display], 30_000);
     if (result.code === 0) {
       if (!isPng(result.stdout)) {
         throw new HostError("Screenshot producer did not return a PNG", 502);
@@ -101,32 +101,32 @@ export async function desktopLifecycle(
   opts: { lines?: number; deps?: ObserverDeps } = {},
 ): Promise<DesktopLifecycleResult> {
   const resolved = deps(opts.deps ?? {});
-  const name = (await requireObservedContainer(resolved, container)).name;
+  const { id, name } = await requireObservedContainer(resolved, container);
 
   if (action === "logs") {
     const lines = parseLogLines(opts.lines);
-    const result = await docker(resolved, ["logs", "--tail", String(lines), name], 20_000);
+    const result = await docker(resolved, ["logs", "--tail", String(lines), id], 20_000);
     // `docker logs` writes the app's stderr to our stderr; a nonzero code means the
     // container is gone, not that the log is empty.
     if (result.code !== 0) throw failure("logs", result);
     const observed = await listDesktopContainers(resolved).catch(() => null);
     return {
       action,
-      container: name,
-      state: observed?.find((row) => row.name === name) ?? null,
+      container: name || id,
+      state: observed?.find((row) => row.id === id) ?? null,
       logs: [...result.stdout.split("\n"), ...result.stderr.split("\n")]
         .filter((line) => line !== "")
         .slice(-lines),
     };
   }
 
-  const result = await docker(resolved, [action, name], 60_000);
+  const result = await docker(resolved, [action, id], 60_000);
   // `docker start` on an already-running box is rc 0; a real failure is not.
   if (result.code !== 0) throw failure(action, result);
   const after = await listDesktopContainers(resolved).catch(() => null);
   return {
     action,
-    container: name,
-    state: after?.find((row) => row.name === name) ?? null,
+    container: name || id,
+    state: after?.find((row) => row.id === id) ?? null,
   };
 }

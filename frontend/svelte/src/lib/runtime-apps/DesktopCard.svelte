@@ -2,26 +2,27 @@
   import { resolveDesktopScreenshotUrl, type DesktopContainerItem, type DesktopLifecycleAction } from "./runtime-apps-api.ts";
 
   let {
-    container, canControl, busy, pendingAction, expanded, screen, tick,
-    onAction, onCancel, onToggleExpand, onScreenChange, onPreviewError,
+    container, canControl, busy, pendingAction, expanded, tick,
+    onAction, onCancel, onToggleExpand,
   }: {
     container: DesktopContainerItem;
     canControl: boolean;
     busy: boolean;
     pendingAction: "stop" | "restart" | null;
     expanded: boolean;
-    screen: string;
     tick: number;
     onAction: (action: DesktopLifecycleAction) => void;
     onCancel: () => void;
     onToggleExpand: () => void;
-    onScreenChange: (screen: string) => void;
-    onPreviewError: (message: string) => void;
   } = $props();
 
   const SCREENS = [":99", ":1", ":2", ":3"] as const;
+  let screen = $state(":99");
+  let failedShot = $state("");
+  let shotKey = $derived(`${container.id}-${screen}-${tick}`);
   let target = $derived(container.name || container.id);
   let running = $derived(container.state.toLowerCase() === "running");
+  let canStart = $derived(["created", "exited"].includes(container.state.toLowerCase()));
   let stateTone = $derived.by(() => {
     const s = container.state.toLowerCase();
     if (s === "running") return "ok";
@@ -46,7 +47,7 @@
     {#if running}
       <label class="bd-screen-pick">
         <span>Display</span>
-        <select value={screen} onchange={(event) => onScreenChange(event.currentTarget.value)}>
+        <select bind:value={screen}>
           {#each SCREENS as value (value)}<option value={value}>{value}</option>{/each}
         </select>
       </label>
@@ -55,17 +56,22 @@
 
   {#if running}
     <div class="bd-live" class:expanded>
-      {#key `${container.id}-${screen}-${tick}`}
-        <img class="bd-shot" src={resolveDesktopScreenshotUrl(target, undefined, screen)}
-          alt={`Live screenshot of ${target} on display ${screen}`} loading="lazy"
-          onerror={() => onPreviewError("Could not capture this display. The container may still be starting.")} />
-      {/key}
-      <button type="button" class="bd-small" aria-pressed={expanded} onclick={onToggleExpand}>
-        {expanded ? "Shrink" : "Enlarge"}
-      </button>
+      {#if failedShot === shotKey}
+        <p class="bd-offline" role="status">Display {screen} could not be captured.</p>
+      {:else}
+        {#key shotKey}
+          {@const requestedShot = shotKey}
+          <img class="bd-shot" src={resolveDesktopScreenshotUrl(container.id, undefined, screen)}
+            alt={`Screenshot of ${target} on display ${screen}`} loading="lazy"
+            onerror={() => { failedShot = requestedShot; }} />
+        {/key}
+        <button type="button" class="bd-small" aria-pressed={expanded} onclick={onToggleExpand}>
+          {expanded ? "Shrink" : "Enlarge"}
+        </button>
+      {/if}
     </div>
   {:else}
-    <p class="bd-offline">Container is {container.state || "not running"}. Start it to see a live screenshot.</p>
+    <p class="bd-offline">Container is {container.state || "not running"}. {canStart && canControl ? "Start it to capture a screenshot." : "Screenshots require a running desktop."}</p>
   {/if}
 
   <div class="bd-actions">
@@ -77,7 +83,7 @@
       {:else if running}
         <button type="button" class="bd-small" disabled={busy} onclick={() => onAction("restart")}>Restart</button>
         <button type="button" class="bd-small danger" disabled={busy} onclick={() => onAction("stop")}>Stop</button>
-      {:else}
+      {:else if canStart}
         <button type="button" class="bd-small primary" disabled={busy} onclick={() => onAction("start")}>Start</button>
       {/if}
     {/if}

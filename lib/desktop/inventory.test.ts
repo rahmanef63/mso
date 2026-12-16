@@ -103,6 +103,11 @@ describe("parseContainerLine", () => {
     });
   });
 
+  it("restores bot and user labels from Docker's label string", () => {
+    const Labels = "grokbot.desktop=1,grokbot.bot=b7,grokbot.user=manef,com.example.token=private";
+    expect(parseContainerLine(JSON.stringify({ ID, Labels }))?.labels).toEqual({ user: "manef", bot: "b7" });
+  });
+
   it("strips the leading slash docker puts on a name", () => {
     expect(parseContainerLine(JSON.stringify({ ID, Names: "/grokbot-lara" }))?.name).toBe("grokbot-lara");
   });
