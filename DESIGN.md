@@ -207,15 +207,13 @@ assigns `density: "comfortable"` to `ios` and `android`, `"compact"` to `macos` 
 `filesVariant` (`finder`, `explorer`, `ios-files`, `android-files`, `dashboard`). Shared
 feature code, per-shell presentation.
 
-**MOTION 2.** The shell animates state transitions, not ambience. Seven `@keyframes` in
-`styles.css:189-225` (`appInC`, `winPopIn`, `bounceUp`, `toastIn`, `ccIn`, `sheetUp`,
-`fadeBg`) drive window open and close, minimise, dock bounce, toast entry, Control Center,
-sheets and backdrop fade. Duration tokens are `--dur: 0.42s` and `--durF: 0.2s`
-(`styles.css:21-22`). Window transitions also live in
-`frontend/svelte/src/lib/shell/os-chrome.css`. All transitions collapse to `0.01ms` and `none`
-under `:root[data-reduced-motion="true"]` (`styles.css:548-561`) and
-`@media (prefers-reduced-motion: reduce)` (`styles.css:563-565`). Restrained functional
-motion: 2 and not 3.
+**MOTION 2.** The shell animates state transitions. CSS handles window entry, dock bounce,
+toast entry, Control Center, sheets and backdrop fade. For a single floating window on
+macOS or Windows, `frontend/svelte/src/lib/shell/genie-motion.ts` moves a temporary
+browser snapshot into the measured Dock or taskbar slot in 530 ms. Restore reverses
+the path in 420 ms. Keep state changes synchronous and the remaining desktop interactive.
+Skip this effect for reduced motion (system or MSO), unsupported browsers, unavailable
+targets and bulk changes. The mobile and Dashboard shells keep their own navigation.
 
 ## 6. What this product is NOT
 

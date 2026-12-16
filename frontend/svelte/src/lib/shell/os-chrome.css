@@ -772,3 +772,22 @@
   background: color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: 2px;
 }
+
+/* Only the window gets a snapshot. Leave the dock and workspace interactive. */
+:root[data-dock-motion] { view-transition-name: none; }
+:root[data-dock-motion]::view-transition { pointer-events: none; }
+:root[data-dock-motion]::view-transition-group(mso-window),
+:root[data-dock-motion]::view-transition-old(mso-window),
+:root[data-dock-motion]::view-transition-new(mso-window) {
+  animation: none;
+  pointer-events: none;
+  mix-blend-mode: normal;
+}
+.workspace[data-chrome] .win-frame[data-genie] {
+  view-transition-name: mso-window;
+  animation-duration: 0s;
+  overflow: clip;
+  box-shadow: none;
+}
+.workspace .win-frame[data-genie="out"] { display: grid; pointer-events: none; }
+.workspace .win-frame[data-genie="in"] { display: none; }

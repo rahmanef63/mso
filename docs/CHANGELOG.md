@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `shell` animate desktop windows into their Dock and taskbar targets
 - `store` connect inventory, lifecycle receipts and extension management
 - `integrations` add bounded Convex, GitHub and Vercel actions and private forms
 
@@ -36,6 +37,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `integrations` isolate Convex dispatch from external network requests
 - `integrations` specify the malformed multiline Convex fixture directly
+
+**Docs**
+
+- audit remaining TSX references and correct runtime comments
 
 **Chores**
 

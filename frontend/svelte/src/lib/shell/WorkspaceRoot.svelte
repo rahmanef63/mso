@@ -2,6 +2,7 @@
   import { onMount, setContext } from "svelte";
   import { clearSessionClipboard } from "./clipboard-store.ts";
   import Monitor from "../Monitor.svelte";
+  import { createDockMotion } from "./genie-motion.ts";
   import WindowFrame from "./WindowFrame.svelte";
   import LazyWindowBody from "./LazyWindowBody.svelte";
   import LazyProgress from "./LazyProgress.svelte";
@@ -65,6 +66,7 @@
   const APP_BY_ID = new Map(DOCK_APPS.map((item) => [item.app, item]));
 
   const winStore = createWindowStore();
+  const dockMotion = createDockMotion();
   const notifStore = createNotificationStore({ maxItems: 5 });
   const ctxStore = createContextMenuStore();
   const dirtyEditors = new Set<string>();
@@ -294,7 +296,12 @@
     ctxStore.close();
   }
 
+  $effect(() => {
+    if (locked || !activeSession?.authenticated) dockMotion.cancel();
+  });
+
   function setShellPrefs(next: ShellPrefs, persist = true) {
+    dockMotion.cancel();
     closeShellOverlays();
     shellPrefs = next;
     if (persist && !DEMO_ACTIVE) {
@@ -612,6 +619,8 @@
     pendingDeepLink = workspaceAppForPath(window.location.pathname);
 
     const unsubWin = winStore.subscribe((next) => {
+      if (isDesktopFloating && !locked && !restoringHistory) dockMotion.update(layout, next);
+      else dockMotion.cancel();
       layout = next;
       if (activeSession?.authenticated && !restoringHistory && (!pendingDeepLink || deepLinkApplied)) {
         const target = stateToUrl(next, APP_SLUGS);
@@ -630,6 +639,7 @@
       mq.removeEventListener("change", onScheme);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("popstate", onPopState);
+      dockMotion.cancel();
       unsubWin();
       unsubNotif();
       unsubCtx();
@@ -645,6 +655,7 @@
       activeSession?.deviceId !== next?.deviceId || activeSession?.role !== next?.role
     );
     if (!next?.authenticated || changedAccess) {
+      dockMotion.cancel();
       clearSessionClipboard();
       notifStore.clear();
       locked = false;
