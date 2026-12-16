@@ -34,6 +34,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `integrations` isolate Convex dispatch from external network requests
 - `integrations` specify the malformed multiline Convex fixture directly
 
 ## 2026-12-15
