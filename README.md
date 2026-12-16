@@ -6,10 +6,8 @@
 
 [**Workspace audit** · 37 apps, 5 shells](./docs/progress/2026-12-15-workspace-audit.md) · [**v0.3.0** · 6,192 tests passed](./docs/progress/2026-12-15-adoption-and-assurance.md) · [Local test results](./docs/progress/2026-12-15-adoption-and-assurance.md#check-results-for-the-local-work) · No independent certification claimed · [Download total unavailable](./docs/progress/2026-12-15-adoption-and-assurance.md#downloads)
 ## Desktop
-**MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Apps load on demand, show progress while opening and adapt when you resize their windows.
+**MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Right-click the desktop to edit widgets or press **Ctrl+K** for **Switch apps**, **Notification Center** and **Theme presets**. [Desktop shortcuts and wallpaper options](./docs/progress/2026-12-16-svelte-shell-and-rust-assets.md)
 [![MSO desktop tour with Alfa, project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
-
-On the current branch, right-click the desktop and choose **Edit Widgets** to add CPU, memory, storage, network, uptime, clock or calendar. Press **Ctrl+K** and search for **Switch apps**, **Notification Center** or **Theme presets**. On macOS, enable **Hot Corners** from View. Owners can choose Drift or Starfield under **Settings → Appearance & Shell → Live wallpaper**.
 
 ## Mobile and CLI
 | iOS and Android | Interactive `mso` Agent terminal |
