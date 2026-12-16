@@ -37,6 +37,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `integrations` isolate Convex dispatch from external network requests
 - `integrations` specify the malformed multiline Convex fixture directly
 
+**Chores**
+
+- `bundle` re-baseline entry ceiling for provider workspace batch
+
 ## 2026-12-15
 
 **Added**
