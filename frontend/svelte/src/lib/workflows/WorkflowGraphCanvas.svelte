@@ -166,3 +166,9 @@
     </svg>
   </div>
 </figure>
+
+<style>
+  .wf-canvas-badge { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.72rem; color: var(--muted); }
+  .wf-canvas-badge[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  .wf-canvas-badge[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+</style>
