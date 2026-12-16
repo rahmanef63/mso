@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `artcraft` add local 20-CLI ArtCraft runtime and Universal Preview
 
+**Tests**
+
+- `artcraft` reconcile CLI route, env-example, and V3 action contracts
+
 ## 2026-12-16
 
 **Added**
