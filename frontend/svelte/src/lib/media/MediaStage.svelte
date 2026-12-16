@@ -1,8 +1,12 @@
 <script lang="ts">
+  import type { Component } from "svelte";
   import { isTextualKind, resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
   import { fileNameOf } from "./media-format.ts";
+  import { shouldAutoUniversalPreview } from "./universal-preview-formats.ts";
   import MediaPlayback from "./MediaPlayback.svelte";
   import MediaText from "./MediaText.svelte";
+
+  type UniversalPreviewComp = Component<{ path: string; rawSourceUrl?: string }>;
 
   let {
     path, mediaKind, mediaUrl, zoom, rotation, onDimensions, onError,
@@ -16,6 +20,8 @@
     onError: (message: string) => void;
   } = $props();
 
+  let UniversalViewer = $state<UniversalPreviewComp | null>(null);
+  let universalToggle = $state<{ path: string; enabled: boolean } | null>(null);
   let ext = $derived.by(() => {
     const name = fileNameOf(path);
     const dot = name.lastIndexOf(".");
@@ -30,9 +36,38 @@
       return null;
     }
   });
+  let isArtCraftFormat = $derived(shouldAutoUniversalPreview(path));
+  let showUniversal = $derived.by(() => {
+    if (universalToggle && universalToggle.path === path) return universalToggle.enabled;
+    return mediaKind === "unsupported" && isArtCraftFormat;
+  });
+
+  $effect(() => {
+    if (!showUniversal || UniversalViewer) return;
+    let active = true;
+    void import("./UniversalPreview.svelte").then((mod) => {
+      if (active) UniversalViewer = mod.default;
+    });
+    return () => { active = false; };
+  });
 </script>
 
-{#if mediaKind === "image" && mediaUrl}
+{#if showUniversal}
+  <div class="mv-universal-wrap">
+    {#if mediaKind !== "unsupported"}
+      <div class="mv-universal-bar">
+        <button type="button" class="mv-toggle-btn" onclick={() => { universalToggle = { path, enabled: false }; }}>
+          Back to native view
+        </button>
+      </div>
+    {/if}
+    {#if UniversalViewer}
+      <UniversalViewer {path} rawSourceUrl={downloadHref ?? undefined} />
+    {:else}
+      <p class="mv-caption" role="status">Loading Universal Preview...</p>
+    {/if}
+  </div>
+{:else if mediaKind === "image" && mediaUrl}
   <figure class="mv-figure">
     <img
       src={mediaUrl}
@@ -80,5 +115,11 @@
     display: inline-flex; align-items: center; min-height: var(--ui-control-height); padding: 0.5rem 0.875rem;
     border: 1px solid var(--accent); border-radius: 0.375rem; background: var(--accent); color: var(--accent-text);
     font-size: 0.8125rem; font-weight: 600; text-decoration: none;
+  }
+  .mv-universal-wrap { width: 100%; display: grid; gap: 0.5rem; min-width: 0; }
+  .mv-universal-bar { display: flex; justify-content: flex-end; }
+  .mv-toggle-btn {
+    min-height: var(--ui-control-height); padding: 0.35rem 0.75rem; border: 1px solid var(--border);
+    border-radius: 0.375rem; background: var(--panel); color: var(--text); font-size: 0.8125rem; cursor: pointer;
   }
 </style>

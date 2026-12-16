@@ -140,8 +140,7 @@ describe("bin/mso", () => {
       "/api/auth/devices",
       // Settings → Account owns display name, icon, and password rotation.
       // Passwords stay in OS_LOGIN_PASSWORD and must not be placed on a shell argv.
-      "/api/auth/account",
-      "/api/auth/password",
+      "/api/auth/account", "/api/auth/password",
       // The upload endpoint is the browser's half of Settings → Account: it converts an
       // image to WebP/ICO and stores it. The CLI has no image pipeline and no verb that
       // would justify one; `mso` never needs to upload an avatar over argv.
@@ -154,6 +153,8 @@ describe("bin/mso", () => {
       // server-side MCP catalog. It is not a user-facing CLI verb by design.
       "/api/v1/agent-tools",
       "POST /api/internal/socket-policy", // Private Node-to-Next policy RPC, authenticated by a fresh per-process secret.
+      // ArtCraft CLIs & Universal Preview are driven by MCP V3 (`mso_apps.artcraft.*`) and UI, not raw shell CLI argv.
+      "/api/v1/artcraft", "/api/v1/artcraft/capabilities", "/api/v1/artcraft/jobs", "/api/v1/artcraft/preview", "/api/v1/artcraft/preview/artifact",
     ];
 
     // The CLI writes each call as `jget "/path"` / `jpost "/path"` / `jdel "/path"`,

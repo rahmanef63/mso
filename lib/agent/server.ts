@@ -68,6 +68,29 @@ export function requiredRoleForRequest(req?: Request): DeviceRole {
   }
   if (pathname === "/api/v1/managed-apps") return "operator";
 
+  if (pathname === "/api/v1/artcraft" || pathname.startsWith("/api/v1/artcraft/")) {
+    if (pathname === "/api/v1/artcraft/install") return "owner";
+    if (pathname === "/api/v1/artcraft/preview") {
+      try {
+        const generate = new URL(req.url).searchParams.get("generate");
+        if (generate === "1" || generate === "true") return "operator";
+      } catch { return "owner"; }
+      return READ_METHODS.has(method) ? "viewer" : "operator";
+    }
+    if (pathname === "/api/v1/artcraft/jobs" || /^\/api\/v1\/artcraft\/jobs\/[a-zA-Z0-9_-]+$/.test(pathname)) {
+      return READ_METHODS.has(method) ? "viewer" : "operator";
+    }
+    if (
+      READ_METHODS.has(method) &&
+      (pathname === "/api/v1/artcraft" ||
+        pathname === "/api/v1/artcraft/capabilities" ||
+        pathname === "/api/v1/artcraft/preview/artifact")
+    ) {
+      return "viewer";
+    }
+    return "owner";
+  }
+
   if (OWNER_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return "owner";
   if (READ_METHODS.has(method) && (
     VIEWER_READ_PATHS.has(pathname) || VIEWER_READ_PREFIXES.some((prefix) => pathname.startsWith(prefix))

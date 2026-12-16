@@ -57,6 +57,7 @@ const NOT_A_KNOB: Record<string, string> = {
   TMP: "standard OS temp root; vitest.setup.ts repoints it per test worker, never MSO config",
   TEMP: "standard OS temp root; vitest.setup.ts repoints it per test worker, never MSO config",
   XDG_RUNTIME_DIR: "set by logind, or by the unit — see lib/managed-apps/user-bus.ts",
+  DBUS_SESSION_BUS_ADDRESS: "set by systemd user bus; forwarded only to systemd-run, never to ArtCraft child processes",
   // Standard XDG base directory. Read only as the default parent of the update timer
   // units; MSO_SYSTEMD_USER_DIR is the documented override.
   XDG_CONFIG_HOME: "standard XDG base-directory convention; MSO_SYSTEMD_USER_DIR overrides its use",

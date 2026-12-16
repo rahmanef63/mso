@@ -4,6 +4,24 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-17
+
+**Added**
+
+- `artcraft` add local 20-CLI ArtCraft runtime and Universal Preview
+
+**Fixed**
+
+- `artcraft` remediate CodeQL SVG sanitization and O_NOFOLLOW TOCTOU alerts
+
+**Tests**
+
+- `artcraft` reconcile CLI route, env-example, and V3 action contracts
+
+**Other**
+
+- `artcraft` keep bin/mso.test.ts within ESLint max-lines limit
+
 ## 2026-12-16
 
 **Added**
@@ -1303,15 +1321,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `security` distinguish synthetic A2A redaction fixture
 - `security` verify production sockets and preserve bounded project scans
 - `lock` wait for the privacy curtain keyboard listener before unlocking
-
-## 2026-10-07
-
-**Fixed**
-
-- `security` bound public ingress bodies
-- `security` enforce live workflow authority
-- `security` harden credential and A2A boundaries
-
-**Docs**
-
-- `security` record scan hardening boundaries

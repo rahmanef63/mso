@@ -1,8 +1,18 @@
 <script lang="ts">
+  import type { Component } from "svelte";
   import { mediaKindFor } from "./files-meta.ts";
   import { canOpenInMediaViewer } from "./files-entry-meta.ts";
+  import { buildRawFileUrl } from "./files-extended-api.ts";
   import type { FilePreviewState } from "./files-controller.ts";
+  import { shouldAutoUniversalPreview } from "../media/universal-preview-formats.ts";
   import FilesQuickLook from "./FilesQuickLook.svelte";
+
+  type UniversalPreviewComp = Component<{
+    path: string;
+    projectId?: string;
+    tenantId?: string;
+    rawSourceUrl?: string;
+  }>;
 
   let {
     uid,
@@ -34,6 +44,10 @@
     onOpenViewer?: (path: string) => void;
   } = $props();
 
+  let universalOverride = $state<{ path: string; enabled: boolean } | null>(null);
+  let UniversalViewer = $state<UniversalPreviewComp | null>(null);
+  let viewerLoadError = $state<string | null>(null);
+
   let canEdit = $derived(
     preview.kind === "ready" && ["text", "code", "markdown"].includes(preview.mediaKind ?? mediaKindFor(preview.name)),
   );
@@ -41,10 +55,50 @@
     preview.kind === "ready" && Boolean(onOpenViewer)
       && canOpenInMediaViewer(preview.mediaKind ?? mediaKindFor(preview.name), preview.name),
   );
+  let useUniversal = $derived.by(() => {
+    if (preview.kind !== "ready" || (editing && editPath === preview.path)) return false;
+    if (universalOverride && universalOverride.path === preview.path) return universalOverride.enabled;
+    return shouldAutoUniversalPreview(preview.path);
+  });
+  let rawSourceUrl = $derived.by(() => {
+    try { return buildRawFileUrl(preview.path); } catch { return undefined; }
+  });
+
+  $effect(() => {
+    if (!useUniversal || UniversalViewer) return;
+    let active = true;
+    viewerLoadError = null;
+    void import("../media/UniversalPreview.svelte")
+      .then((mod) => { if (active) UniversalViewer = mod.default; })
+      .catch(() => { if (active) viewerLoadError = "Could not load Universal Preview component."; });
+    return () => { active = false; };
+  });
+
+  function toggleUniversal() {
+    if (preview.kind !== "ready") return;
+    universalOverride = { path: preview.path, enabled: !useUniversal };
+  }
 </script>
 
-<FilesQuickLook {uid} {preview} {busy} {editing} {editPath} bind:draft bind:editorEl {onCopyPath} onClose={onClose}>
+{#snippet universalBody()}
+  {#if preview.kind === "ready"}
+    {#if viewerLoadError}
+      <p class="feedback error" role="alert">{viewerLoadError}</p>
+    {:else if UniversalViewer}
+      <UniversalViewer path={preview.path} {rawSourceUrl} />
+    {:else}
+      <p class="files-status" role="status" aria-live="polite">Loading Universal Preview...</p>
+    {/if}
+  {/if}
+{/snippet}
+
+<FilesQuickLook {uid} {preview} {busy} {editing} {editPath} bind:draft bind:editorEl {onCopyPath} onClose={onClose} customBody={useUniversal ? universalBody : undefined}>
   {#snippet headerActions()}
+    {#if preview.kind === "ready" && !(editing && editPath === preview.path)}
+      <button type="button" class="compact-btn" class:active={useUniversal} disabled={busy} onclick={toggleUniversal}>
+        {useUniversal ? "Standard view" : "Universal Preview"}
+      </button>
+    {/if}
     {#if canOpenViewer && preview.kind === "ready"}
       <button type="button" class="compact-btn" disabled={busy} onclick={() => onOpenViewer?.(preview.path)}>Open in Media Viewer</button>
     {/if}
