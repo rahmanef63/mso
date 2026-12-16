@@ -35,6 +35,22 @@ test("isDemoMode recognizes ?demo=1, ?demo=true, and demo build mode", () => {
   assert.equal(isDemoMode({ search: "" }, "production"), false);
 });
 
+test("simultaneous first requests share one isolated demo workspace and honor cancellation", async () => {
+  let calls = 0;
+  const offline = createDemoFetch(async () => { calls++; throw new Error("unexpected host request"); });
+  const stop = new AbortController();
+  const cancelled = offline("/api/prefs", { method: "POST", body: "{}", signal: stop.signal });
+  stop.abort();
+  await Promise.all([
+    assert.rejects(cancelled, { name: "AbortError" }),
+    writeTextFile("/home/demo/one.txt", "one", SIG(), offline, BRIDGE),
+    writeTextFile("/home/demo/two.txt", "two", SIG(), offline, BRIDGE),
+  ]);
+  assert.equal(await readTextFile("/home/demo/one.txt", SIG(), offline, BRIDGE), "one");
+  assert.equal(await readTextFile("/home/demo/two.txt", SIG(), offline, BRIDGE), "two");
+  assert.equal(calls, 0);
+});
+
 test("demo virtual filesystem supports list, read, write, mkdir, copy, move, search, delete, and usage", async () => {
   let networkCalls = 0;
   const baseFetch: typeof fetch = async () => {
