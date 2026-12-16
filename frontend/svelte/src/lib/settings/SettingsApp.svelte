@@ -32,12 +32,14 @@
   import SystemSection from "./SystemSection.svelte";
   import AboutSection from "./AboutSection.svelte";
   import ThemePresetGallery from "./ThemePresetGallery.svelte";
+  import LiveWallpaperRows from "./LiveWallpaperRows.svelte";
+  import { normalizeLiveWallpaper, type LiveWallpaperId } from "./live-wallpaper-prefs.ts";
   import WindowsSettings from "./WindowsSettings.svelte";
   import AppleSegmented from "../shell/AppleSegmented.svelte";
   import AppleAccentPicker from "../shell/AppleAccentPicker.svelte";
   import AppleSwitch from "../shell/AppleSwitch.svelte";
   import { openSelectMenu } from "../shell/os-choice-menu.ts";
-  import { applyThemePresetToDom } from "./theme-presets.ts";
+  import { saveThemePreset } from "./theme-presets.ts";
   import { CHROME_PROFILES, isChromeChoice, type ChromeChoice, type ChromeProfile } from "../shell/chrome-profile.ts";
   import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
   import {
@@ -274,7 +276,11 @@
   }
 
   function handlePresetSelect(presetName: string | null) {
-    void savePatch({ preset: presetName }, () => applyThemePresetToDom(presetName));
+    if (isOwner && controller) void saveThemePreset(controller, tweaks, presetName);
+  }
+
+  function handleLiveWallpaperSelect(choice: LiveWallpaperId | null) {
+    void savePatch({ liveWallpaper: choice === null ? null : { kind: "component", id: choice } });
   }
 
   function handleThemeChange(nextTheme: ThemeMode) {
@@ -427,6 +433,14 @@
                 <button type="button" class="os-choice-hit" onclick={onSettingsChoice} tabindex="-1" aria-hidden="true"></button>
               </div>
             </div>
+
+            {#if resolvedChrome === "macos" || resolvedChrome === "windows"}
+              <LiveWallpaperRows
+                choice={normalizeLiveWallpaper(tweaks.liveWallpaper)}
+                disabled={!isOwner || view.saving}
+                onSelect={handleLiveWallpaperSelect}
+              />
+            {/if}
 
             <div class="toggle-list">
               <div class="toggle-row">

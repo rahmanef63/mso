@@ -17,14 +17,15 @@
 
   let filterText = $state("");
   let groups = $derived(groupThemePresets(filterText));
+  const searchId = $props.id();
 </script>
 
 <div class="preset-gallery" data-theme-presets-count={THEME_PRESETS.length}>
   <div class="preset-toolbar">
     <div class="field preset-search">
-      <label class="sr-only" for="settings-preset-search">Filter theme presets</label>
+      <label class="sr-only" for={searchId}>Filter theme presets</label>
       <input
-        id="settings-preset-search"
+        id={searchId}
         type="search"
         bind:value={filterText}
         placeholder="Filter {THEME_PRESETS.length} presets..."
