@@ -21,7 +21,7 @@ test("picker and Settings share saved tweaks, preserving legacy shell and wallpa
   let releaseWrite: () => void;
   const responseReady = new Promise<void>((resolve) => { releaseWrite = resolve; });
   let writes = 0;
-  t.mock.method(globalThis, "fetch", async (_url, init: RequestInit | undefined) => {
+  t.mock.method(globalThis, "fetch", async (_url: RequestInfo | URL, init: RequestInit | undefined) => {
     if (init?.method !== "POST") return Response.json({ tweaks: prefs });
     writes++;
     prefs = JSON.parse(String(init.body)).tweaks;

@@ -18,7 +18,7 @@
   let apps = $derived(recentApps(windows, focused));
   let selected = $state(0);
   let modifier: "Meta" | "Control" | null = null;
-  let dialog: HTMLDialogElement;
+  let dialog = $state<HTMLDialogElement>();
 
   function cancel() {
     modifier = null;
