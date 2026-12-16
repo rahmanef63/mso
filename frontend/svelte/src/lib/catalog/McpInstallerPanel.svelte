@@ -101,7 +101,7 @@
     </p>
 
     <div class="mcp-target">
-      <button type="button" class:active={target === "@host"} disabled={busy} onclick={() => useTarget("@host")}>This MSO host</button>
+      <button type="button" aria-pressed={target === "@host"} disabled={busy} onclick={() => useTarget("@host")}>This MSO host</button>
       <div class="field">
         <label for="mcp-target-project">Exact project</label>
         <input id="mcp-target-project" bind:value={targetDraft} disabled={busy} placeholder="Project name, ID or path" />
@@ -247,7 +247,7 @@
   .mcp-row-head { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .mcp-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .mcp-actions button, .mcp-list li > button, .mcp-target button { min-height: var(--ui-control-height); font-size: 0.8125rem; }
-  .mcp-target button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  .mcp-target button[aria-pressed="true"] { background: var(--panel-solid); color: var(--text); border-color: var(--accent); font-weight: 600; }
   .mcp-form { display: grid; gap: 0.375rem; min-width: 0; }
   .danger { border-color: var(--danger); color: var(--danger); }
   .pill {

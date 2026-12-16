@@ -11,6 +11,10 @@ export type ShellBridge = {
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "::1", "localhost"]);
 const SURFACES = new Set<ShellSurface>(["web", "rust-host", "tauri-desktop"]);
 
+export function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK_HOSTS.has(hostname.toLowerCase());
+}
+
 export function parseHostOrigin(raw: unknown): string | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   let parsed: URL;
@@ -19,7 +23,7 @@ export function parseHostOrigin(raw: unknown): string | null {
   } catch {
     return null;
   }
-  const isLoopback = LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+  const isLoopback = isLoopbackHost(parsed.hostname);
   const protocolOk = parsed.protocol === "https:" || (parsed.protocol === "http:" && isLoopback);
   if (!protocolOk || parsed.username || parsed.password || parsed.pathname !== "/" || parsed.search || parsed.hash) {
     return null;

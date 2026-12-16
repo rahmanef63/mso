@@ -103,7 +103,7 @@ test("demo /api/prefs persists only in session memory and stays isolated per ins
   assert.equal(networkCalls, 0);
 });
 
-test("demo fetch satisfies all 33-app API contracts with zero network calls", async () => {
+test("demo fetch satisfies workspace API contracts with zero network calls", async () => {
   let networkCalls = 0;
   const baseFetch: typeof fetch = async (input) => {
     networkCalls++;
@@ -166,7 +166,7 @@ test("demo fetch satisfies all 33-app API contracts with zero network calls", as
   const mem = await readMemoryGraph(SIG(), demoFetch, BRIDGE);
   assert.equal(mem.nodes.length, 2);
   const catalog = await readAppCatalog(SIG(), demoFetch, BRIDGE);
-  assert.equal(catalog.entries.length, 2);
+  assert.deepEqual(catalog.entries, ["n8n", "t3", "hermes", "openclaw", "9router", "orca"].map(id => ({ kind: "managed", id })));
   const features = await readModularFeatures(SIG(), demoFetch, BRIDGE);
   assert.equal(features.features.length, 1);
   const skills = await readSkills(SIG(), demoFetch, BRIDGE);

@@ -51,6 +51,7 @@ export type UpdateChannel = { value: string | null; kind: string | null; availab
 export type UpdateStatus = {
   currentVersion: string | null; latestVersion: string | null; updateAvailable: boolean | null;
   detail: string | null; channel: UpdateChannel; installKind: string | null; checkedAt: string | null; error: string | null;
+  capabilities?: { check: boolean; apply: boolean; uninstall: boolean };
 };
 
 const invalid = (label: string): never => {
@@ -182,9 +183,15 @@ export function parseUpdateStatus(value: unknown): UpdateStatus {
     || (value.updateAvailable !== null && typeof value.updateAvailable !== "boolean")
     || !strOrNull(value.detail) || !strOrNull(value.installKind) || !strOrNull(value.checkedAt)
     || !strOrNull(value.error)) return invalid("update status");
+  const capabilities = value.capabilities;
+  if (capabilities !== undefined && (!rec(capabilities) || typeof capabilities.check !== "boolean"
+    || typeof capabilities.apply !== "boolean" || typeof capabilities.uninstall !== "boolean")) return invalid("update status");
   return {
     currentVersion: value.currentVersion, latestVersion: value.latestVersion,
     updateAvailable: value.updateAvailable, detail: value.detail, channel: parseChannel(value.channel),
     installKind: value.installKind, checkedAt: value.checkedAt, error: value.error,
+    ...(capabilities ? { capabilities: {
+      check: capabilities.check as boolean, apply: capabilities.apply as boolean, uninstall: capabilities.uninstall as boolean,
+    } } : {}),
   };
 }

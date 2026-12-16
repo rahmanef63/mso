@@ -1,180 +1,224 @@
 <script lang="ts">
-  import NoMatches from "../shell/NoMatches.svelte";
-  import { createAppStoreController, type AppStoreState } from "./catalog-api.ts";
-  import { createShellRegistryController, type ShellAppRegistryState } from "./catalog-registry-api.ts";
+  import { tick, untrack } from "svelte";
+  import AppDetailDrawer from "../managed-apps/AppDetailDrawer.svelte";
+  import { createManagedAppsController, type ManagedAppItem, type ManagedAppsState } from "../managed-apps/managed-apps-api.ts";
+  import type { ChromeProfile } from "../shell/chrome-profile.ts";
+  import { getWinState, setWinState } from "../shell/window-feature-state.ts";
+  import { resolveApiUrl } from "../shell-bridge.ts";
   import {
-    buildCatalogCards, CATALOG_CATEGORIES, CATALOG_SORTS, filterCatalogCards, sortCatalogCards,
-    type CatalogCard, type CatalogCategoryId, type CatalogSortId,
-  } from "./catalog-model.ts";
-  import CatalogCardTile from "./CatalogCard.svelte";
+    createAppStoreController, type AppStoreState, type ConnectedAppManifest,
+  } from "./catalog-api.ts";
+  import { createShellRegistryController, type ShellAppRegistryState } from "./catalog-registry-api.ts";
+  import { filterCatalogCards, sortCatalogCards } from "./catalog-model.ts";
+  import { readStoreUpdates, type StoreUpdateCheck } from "./store-updates-api.ts";
+  import {
+    buildStoreApps, managedWorkspaceId, matchesStoreSection, registeredLaunchUrl, storeAppAction, type StoreAction, type StoreApp, type StoreFilter,
+  } from "./store-app-model.ts";
+  import StoreCatalog from "./StoreCatalog.svelte";
+  import "./store-layout.css";
   import CatalogDetailDrawer from "./CatalogDetailDrawer.svelte";
+  import CatalogDialog from "./CatalogDialog.svelte";
   import ConnectAppPanel from "./ConnectAppPanel.svelte";
-  import RegisteredAppsList from "./RegisteredAppsList.svelte";
 
-  let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
+  let { role = null, resolvedChrome = "macos", winId, onOpenApp, demo = false }: {
+    role?: "viewer" | "operator" | "owner" | null;
+    resolvedChrome?: ChromeProfile;
+    winId?: string;
+    onOpenApp?: (id: string) => boolean;
+    demo?: boolean;
+  } = $props();
+
+  const ids = $props.id();
+  const defaults: StoreFilter = { section: "discover", query: "", category: "all", sort: "curated" };
+  const saved = untrack(() => getWinState(winId, "store.filters", defaults));
+  let filter = $state({ ...saved });
   let view = $state<AppStoreState>({ kind: "loading" });
+  let managed = $state<ManagedAppsState>({ kind: "loading" });
   let registry = $state<ShellAppRegistryState>({ kind: "loading" });
-  let filterQuery = $state("");
-  let category = $state<CatalogCategoryId>("all");
-  let sort = $state<CatalogSortId>("curated");
-  let selected = $state<CatalogCard | null>(null);
-  let adding = $state(false);
-  let addButton = $state<HTMLButtonElement>();
+  let updates = $state<Map<string, StoreUpdateCheck>>(new Map());
+  let checking = $state(false);
+  let selectedKey = $state<string | null>(null);
+  let managing = $state<ManagedAppItem | null>(null);
+  let embeddedKey = $state<string | null>(null);
+  let adding = $state<{ manifest?: ConnectedAppManifest } | null>(null);
+  let updateRequest: AbortController | undefined;
   let controller: ReturnType<typeof createAppStoreController> | undefined;
   let registryController: ReturnType<typeof createShellRegistryController> | undefined;
+  let managedController: ReturnType<typeof createManagedAppsController> | undefined;
 
   let isOwner = $derived(role === "owner");
-  let cards = $derived(view.kind === "ready" ? buildCatalogCards(view.catalog) : []);
-  let visibleCards = $derived(sortCatalogCards(filterCatalogCards(cards, filterQuery, category), sort));
   let registered = $derived(registry.kind === "ready" ? registry.registry : null);
   let busy = $derived(registry.kind === "ready" && registry.busy);
+  let canRegister = $derived(!demo && registered?.configurable === true);
+  let loading = $derived(view.kind === "loading" || managed.kind === "loading" || registry.kind === "loading");
+  let hostApps = $derived(managed.kind === "ready" ? managed.apps : []);
+  let cards = $derived(buildStoreApps(view.kind === "ready" ? view.catalog : null, hostApps, registered?.apps ?? []));
+  let sectionCards = $derived(cards.filter((card) => matchesStoreSection(card, filter.section, updates.get(card.id)?.status ?? undefined)));
+  let visibleCards = $derived(sortCatalogCards(filterCatalogCards(sectionCards, filter.query, filter.category), filter.sort));
+  let selected = $derived(cards.find((card) => card.key === selectedKey));
+  let managedSelection = $derived(managing ? hostApps.find((app) => app.id === managing?.id) ?? managing : null);
+  let embedded = $derived(cards.find((card) => card.key === embeddedKey));
+  let embedUrl = $derived(embedded && embedded.registered?.renderer === "iframe" ? openRegistered(embedded) : undefined);
+  let installedManagedIds = $derived(hostApps.filter((app) => app.installed).map((app) => app.id).join(","));
+  let updateFailures = $derived([...updates.values()].filter((result) => result.error || result.status?.updateAvailable === null).length);
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
-    if (view.kind !== "ready") return view.kind;
+    if (cards.length === 0 && loading) return "loading";
+    if (cards.length === 0 && [view, managed, registry].some((source) => source.kind === "error")) return "error";
     if (cards.length === 0) return "empty";
-    return visibleCards.length === 0 ? "no-filter-matches" : "ready";
+    return sectionCards.length > 0 && visibleCards.length === 0 ? "no-filter-matches" : "ready";
   });
 
   export function refresh() {
     if (!isOwner || busy || adding) return;
     void controller?.refresh();
     void registryController?.refresh();
+    void managedController?.refresh();
   }
 
-  async function mutate(work: Promise<boolean> | undefined) {
-    if (!await work) return false;
-    void controller?.refresh();
+  function checkUpdates(idsToCheck: string, check: boolean) {
+    updateRequest?.abort();
+    const request = (updateRequest = new AbortController());
+    if (!idsToCheck) {
+      updates = new Map();
+      checking = false;
+      return;
+    }
+    checking = true;
+    void readStoreUpdates(idsToCheck.split(","), check, request.signal).then((results) => {
+      if (request.signal.aborted) return;
+      updates = results;
+      checking = false;
+    });
+  }
+
+  function openRegistered(card: StoreApp): string | undefined {
+    const verifiedUrl = registeredLaunchUrl(card.registered);
+    if (!verifiedUrl) return;
+    return card.registered?.msoSession
+      ? resolveApiUrl(`/api/v1/shell-apps/${encodeURIComponent(card.id)}/session?redirect=1`)
+      : verifiedUrl;
+  }
+
+  function actionFor(card: StoreApp): StoreAction | undefined {
+    const action = storeAppAction(card, {
+      canRegister, demo, workspaceLauncher: Boolean(onOpenApp),
+      update: filter.section === "updates" ? updates.get(card.id)?.status ?? undefined : undefined,
+    });
+    if (action?.href && card.registered) return { ...action, href: openRegistered(card) };
+    return action;
+  }
+
+  async function perform(card: StoreApp, action?: StoreAction) {
+    if (!action || !isOwner) return;
+    const workspace = card.managed ? managedWorkspaceId(card.managed) : null;
+    if (action.kind === "open" && workspace && onOpenApp?.(workspace)) {
+      selectedKey = null;
+      return;
+    }
+    selectedKey = null;
+    await tick();
+    if (!isOwner) return;
+    if (action.kind === "connect" && canRegister) adding = { manifest: card.manifest };
+    else if (action.kind === "open" && card.registered?.renderer === "iframe") embeddedKey = card.key;
+    else if (card.managed && !demo) managing = card.managed;
+  }
+
+  async function disconnect(id: string) {
+    if (!canRegister || busy || !await registryController?.uninstall(id)) return false;
+    selectedKey = null;
     return true;
   }
 
-  function uninstall(id: string) {
-    selected = null;
-    void mutate(registryController?.uninstall(id));
+  function refreshManaged() {
+    void managedController?.refresh();
   }
 
   $effect(() => {
     if (!isOwner) {
-      adding = false;
-      selected = null;
+      selectedKey = null;
+      managing = null;
+      embeddedKey = null;
+      adding = null;
       view = { kind: "loading" };
+      managed = { kind: "loading" };
       registry = { kind: "loading" };
       return;
     }
-    const store = createAppStoreController((s) => { view = s; });
-    const list = createShellRegistryController((s) => { registry = s; });
+    const store = createAppStoreController((state) => { view = state; });
+    const inventory = createManagedAppsController((state) => { managed = state; });
+    const registrations = createShellRegistryController((state) => { registry = state; });
     controller = store;
-    registryController = list;
+    managedController = inventory;
+    registryController = registrations;
     void store.refresh();
-    void list.refresh();
+    void inventory.refresh();
+    void registrations.refresh();
     return () => {
       store.dispose();
-      list.dispose();
+      inventory.dispose();
+      registrations.dispose();
       controller = undefined;
+      managedController = undefined;
       registryController = undefined;
     };
   });
+
+  $effect(() => {
+    setWinState(winId, "store.filters", { ...filter });
+  });
+
+  $effect(() => {
+    if (filter.section === "updates" && isOwner && !demo && managed.kind === "ready") {
+      checkUpdates(installedManagedIds, false);
+    } else {
+      updates = new Map();
+      checking = false;
+    }
+    return () => updateRequest?.abort();
+  });
 </script>
 
-<section aria-labelledby="app-store-title" aria-busy={isOwner && (view.kind === "loading" || busy)} data-app-store-state={stateTag}>
-  <header class="feature-header">
-    <h2 id="app-store-title" class="app-title">App Store</h2>
-    {#if isOwner}
-      {#if view.kind === "ready"}
-        <span class="source">Catalog · {view.catalog.status}{registered ? ` · ${registered.apps.length} registered` : ""}</span>
-      {/if}
-      <div class="actions">
-        {#if registered?.configurable}
-          <button type="button" class="primary" bind:this={addButton} aria-expanded={adding}
-            disabled={busy} onclick={() => { adding = !adding; }}>{adding ? "Close form" : "Add app"}</button>
-        {/if}
-        <button type="button" disabled={view.kind === "loading" || busy || adding} onclick={refresh}>Refresh</button>
-      </div>
-    {/if}
+<section class="mso-app-store" data-profile={resolvedChrome} aria-labelledby={`${ids}-title`}
+  aria-busy={isOwner && (loading || busy)} data-app-store-state={stateTag}>
+  <header class="feature-header store-heading">
+    <h2 class="app-title" id={`${ids}-title`}>App Store</h2>
   </header>
-
   {#if !isOwner}
-    <p class="feedback pending" role="status">Sign in from an Owner device to manage the App Store.</p>
+    <p class="feedback pending" role="status">Sign in from an Owner device to use the App Store.</p>
   {:else}
-    {#if registry.kind === "error"}
-      <p class="feedback error" role="alert">{registry.message}</p>
-    {:else if registry.kind === "ready"}
-      {#if registry.error}<p class="feedback error" role="alert">{registry.error}</p>{/if}
-      {#if registry.notice && !adding}<p class="feedback ok" role="status">{registry.notice}</p>{/if}
-      {#if !registry.registry.configurable}
-        <p class="source">Deployment settings control which apps you can register or remove.</p>
-      {:else if adding}
-        <ConnectAppPanel
-          {busy}
-          onCreate={(draft) => mutate(registryController?.connect(draft))}
-          onImport={(manifest, binding) => mutate(registryController?.importManifest(manifest, binding))}
-          onCancel={() => { adding = false; addButton?.focus(); }}
-        />
-      {/if}
-    {/if}
+    <StoreCatalog bind:filter {stateTag} {view} {managed} {registry} {cards} {visibleCards} {sectionCards} {updates}
+      {installedManagedIds} {updateFailures} {checking} {demo} chrome={resolvedChrome} {canRegister} {loading} {busy}
+      {actionFor} {selectedKey} {adding} onSelect={(card) => { selectedKey = card.key; }}
+      onAdd={() => { adding = {}; }} onRefresh={refresh} onAction={(card, action) => void perform(card, action)}
+      onExtensions={onOpenApp ? () => onOpenApp?.("extensions") : undefined}
+      onCheckUpdates={() => checkUpdates(installedManagedIds, true)} />
 
-    {#if view.kind === "loading"}
-      <p role="status">Loading app catalog...</p>
-    {:else if view.kind === "error"}
-      <p class="feedback error" role="alert">{view.message}</p>
-    {:else if cards.length === 0}
-      <p role="status">No apps available in this catalog.</p>
-    {:else}
-      <div class="store-toolbar">
-        <div class="field">
-          <label class="sr-only" for="app-store-filter">Search apps</label>
-          <input id="app-store-filter" type="search" bind:value={filterQuery} placeholder="Search apps" />
-        </div>
-        <div class="field">
-          <label class="sr-only" for="app-store-category">Filter by category</label>
-          <select id="app-store-category" bind:value={category}>
-            {#each CATALOG_CATEGORIES as option (option.id)}
-              <option value={option.id}>{option.id === "all" ? "All categories" : option.label}</option>
-            {/each}
-          </select>
-        </div>
-        <div class="field">
-          <label class="sr-only" for="app-store-sort">Sort by</label>
-          <select id="app-store-sort" bind:value={sort}>
-            {#each CATALOG_SORTS as option (option.id)}
-              <option value={option.id}>{option.label}</option>
-            {/each}
-          </select>
-        </div>
-      </div>
-      {#if visibleCards.length === 0}
-        <NoMatches message="No apps match these filters." reset={() => { filterQuery = ""; category = "all"; }} />
-      {:else}
-        <ul class="utility-group" aria-label="App catalog entries">
-          {#each visibleCards as card (card.key)}
-            <CatalogCardTile {card} onOpen={(next) => { selected = next; }} />
-          {/each}
-        </ul>
-      {/if}
+    {#if adding}
+      <CatalogDialog title="Add an app" {busy} onClose={() => { adding = null; }}>
+        {#if registry.kind === "ready" && registry.error}<p class="feedback error" role="alert">{registry.error}</p>{/if}
+        <ConnectAppPanel {busy} initialManifest={adding.manifest}
+          onCreate={(draft) => registryController?.connect(draft) ?? Promise.resolve(false)}
+          onImport={(manifest, binding) => registryController?.importManifest(manifest, binding) ?? Promise.resolve(false)}
+          onCancel={() => { if (!busy) adding = null; }} />
+      </CatalogDialog>
+    {:else if managedSelection}
+      <AppDetailDrawer app={managedSelection} allowLoopback={false} refreshing={managed.kind === "loading"}
+        onclose={() => { managing = null; refreshManaged(); }} onchanged={refreshManaged} />
+    {:else if embedded && embedUrl}
+      <CatalogDialog title={embedded.title} wide onClose={() => { embeddedKey = null; }}>
+        <iframe src={embedUrl} title={embedded.title} sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
+        <a class="external" href={embedUrl} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+      </CatalogDialog>
+    {:else if selected}
+      {@const action = actionFor(selected)}
+      {#key selected.key}
+        <CatalogDetailDrawer card={selected} configurable={canRegister} {busy}
+          error={registry.kind === "ready" ? registry.error : null}
+          action={action?.label} href={action?.href} onAction={() => void perform(selected, action)}
+          onManage={selected.managed && action?.kind === "open" ? () => void perform(selected, { label: "Manage", kind: "manage" }) : undefined}
+          onDisable={disconnect} onClose={() => { selectedKey = null; }} />
+      {/key}
     {/if}
-
-    {#if registered?.apps.length}
-      <RegisteredAppsList registry={registered} busy={busy || adding}
-        catalog={cards} onDetails={(next) => { selected = next; }} onDisable={uninstall} />
-    {/if}
-
-    <CatalogDetailDrawer card={selected}
-      registered={(selected?.kind === "connected" ? registered?.apps.find((app) => app.id === selected?.id) : null) ?? null}
-      configurable={registered?.configurable ?? false} busy={busy || adding}
-      onClose={() => { selected = null; }} onDisable={uninstall} />
   {/if}
 </section>
-
-<style>
-  section { display: grid; align-content: start; gap: var(--feature-gap); min-width: 0; }
-  .actions { margin-inline-start: auto; }
-  .source { color: var(--muted); margin: 0; font-size: var(--feature-command-type); }
-  .store-toolbar { display: grid; gap: var(--feature-gap); grid-template-columns: 2fr 1fr 1fr; }
-  input, select { width: 100%; min-width: 0; }
-  @container feature (max-width: 44rem) {
-    .store-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .store-toolbar .field:first-child { grid-column: 1 / -1; }
-  }
-  @container feature (max-width: 21rem) {
-    .store-toolbar { grid-template-columns: minmax(0, 1fr); }
-  }
-</style>
