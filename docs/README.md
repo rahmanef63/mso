@@ -84,6 +84,7 @@ evidence and review freshness. The repository quality gate runs both automatical
 | [`CONNECTED-APPS.md`](./CONNECTED-APPS.md) | Server-persisted external app connections, dynamic shell windows and lifecycle boundaries |
 | [`MANAGED-APPS.md`](./MANAGED-APPS.md) | Hermes/OpenClaw/9Router/Orca/T3/n8n lifecycle, jobs, backup/restore and dashboard access boundary |
 | [`ARTCRAFT.md`](./ARTCRAFT.md) | Local 20-CLI ArtCraft Complete installer, VEA pure-code router, single-job cgroup v2 RAM guard, and Universal Preview contract |
+| [`JELLYKIT-EMBED.md`](./JELLYKIT-EMBED.md) | Per-category Jellykit tool directory architecture, curated snapshot policy, X-Frame-Options limits, and future official embed switchover |
 | [`APPDECK.md`](./APPDECK.md) | AppDeck unified transactional lifecycle engine (preflight, auto-quiesce, backup, pinned updates, auto-recovery) for all external OSS apps |
 | [`MANAGED-DOMAINS.md`](./MANAGED-DOMAINS.md) | Automatic app DNS/tunnel routes, named Integrations, HTTPS verification and durable setup recovery |
 | [`HERMES-INTEGRATION.md`](./HERMES-INTEGRATION.md) | Hermes-specific integration behaviour |

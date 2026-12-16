@@ -93,6 +93,12 @@ const ICON_STYLE: Record<string, IconStyle> = {
   channels: { monogram: "CH", colors: ["#2563eb", "#0d9488"] },
   terminal: { monogram: ">_", colors: ["#1e293b", "#09090b"] },
   devices: { monogram: "DV", colors: ["#3b82f6", "#1e40af"] },
+  jellykit: { monogram: "JK", colors: ["#7c3aed", "#2563eb"] },
+  "jellykit-pdf": { monogram: "PD", colors: ["#dc2626", "#991b1b"] },
+  "jellykit-images": { monogram: "IM", colors: ["#0891b2", "#2563eb"] },
+  "jellykit-video": { monogram: "VD", colors: ["#9333ea", "#6d28d9"] },
+  "jellykit-audio": { monogram: "AU", colors: ["#059669", "#0f766e"] },
+  "jellykit-developer": { monogram: "DV", colors: ["#334155", "#1d4ed8"] },
 };
 
 const DATA_URI_CACHE = new Map<string, string>();

@@ -836,6 +836,13 @@
                 focusOrOpenApp(app);
                 return true;
               }}
+              onOpenCategoryWindow={(view) => {
+                if (view.appId !== "jellykit") {
+                  openApp(view.appId, view.title);
+                  return;
+                }
+                openApp("jellykit", `Jellykit: ${view.title}`, view.id, true);
+              }}
               onOpenInEditor={(p) => openApp("editor", "Code Editor", p, true)}
               onOpenInMediaViewer={(p) => openApp("media", "Media Viewer", p)}
               onMobileNavChange={handleMobileNavChange}
