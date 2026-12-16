@@ -1,5 +1,5 @@
 import { CONVEX_PROVISION_OPERATIONS } from "./types";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -27,6 +27,14 @@ async function seed(user: string, connection: string, method: string, values: Re
   const snapshot = await service.credentialSnapshot("convex", { user, connection });
   await service.saveConnectionValues("convex", { user, connection }, values, snapshot.connection, true);
 }
+
+// Exercise the real dispatch and provider code without sending fixture credentials off-host.
+const cloudRequest = vi.fn(async (_input: RequestInfo | URL) => new Response(null, { status: 401 }));
+beforeEach(() => {
+  cloudRequest.mockClear();
+  vi.stubGlobal("fetch", cloudRequest);
+});
+afterEach(() => { vi.unstubAllGlobals(); });
 
 beforeAll(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), "mso-convex-dispatch-"));
@@ -81,8 +89,7 @@ describe("self-hosted Convex operations never silently 404", () => {
   });
 
   it("does not refuse the same operations for the cloud kind by kind-gating", async () => {
-    // Cloud is expected to reach the real runner (which fails on the fake
-    // deployment), never the kind gate.
+    // The cloud runner can reject invalid inputs or credentials, but never the deployment kind.
     for (const operation of operations) {
       const outcome = await attempt("cloud", "admin", operation);
       expect(outcome.ran || outcome.code !== "convex_operation_unsupported_for_kind").toBe(true);
@@ -91,8 +98,8 @@ describe("self-hosted Convex operations never silently 404", () => {
 
   it("keeps the alias id working for dispatch", async () => {
     const outcome = await attempt("cloud", "admin", "convex.customDomains.list");
-    // The only thing that matters here: the retired provider id is not rejected
-    // as an unknown/mismatched provider.
-    expect(outcome.ran || (outcome.code !== "provider_operation_mismatch")).toBe(true);
+    expect(outcome).toMatchObject({ ran: false, code: "convex_cloud_http_401" });
+    expect(cloudRequest).toHaveBeenCalledTimes(1);
+    expect(String(cloudRequest.mock.calls[0][0])).toBe("https://api.convex.dev/v1/deployments/happy-otter-123/custom_domains");
   });
 });
