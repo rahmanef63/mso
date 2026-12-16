@@ -18,7 +18,8 @@
   let dragStartX = $state(0);
   let dragWidth = 0;
   let dragOffsetPx = $state(0);
-  let dragging = $state(false);
+  let pointerId = $state<number | null>(null);
+  let dragging = $derived(pointerId !== null);
 
   let label = $derived(edge === "in" ? `Trim start of ${clipTitle}` : `Trim end of ${clipTitle}`);
 
@@ -27,31 +28,37 @@
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragging) return;
     const lane = (event.currentTarget as HTMLElement).parentElement;
     dragWidth = lane?.getBoundingClientRect().width ?? 0;
     dragStartX = event.clientX;
     dragOffsetPx = 0;
-    dragging = true;
+    pointerId = event.pointerId;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     event.preventDefault();
   }
 
   function onPointerMove(event: PointerEvent) {
-    if (!dragging) return;
+    if (pointerId !== event.pointerId) return;
     const raw = event.clientX - dragStartX;
     dragOffsetPx = Math.max(-dragWidth, Math.min(dragWidth, raw));
   }
 
   function onPointerUp(event: PointerEvent) {
-    if (!dragging) return;
-    dragging = false;
+    if (pointerId !== event.pointerId) return;
+    pointerId = null;
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
     const next = resolveFromPx(dragOffsetPx);
     dragOffsetPx = 0;
     if (next.trimInSec !== trimInSec || next.trimOutSec !== trimOutSec) {
       onTrimCommit(clipId, next.trimInSec, next.trimOutSec);
     }
+  }
+
+  function cancelDrag(event: PointerEvent) {
+    if (pointerId !== event.pointerId) return;
+    pointerId = null;
+    dragOffsetPx = 0;
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -74,7 +81,8 @@
   onpointerdown={onPointerDown}
   onpointermove={onPointerMove}
   onpointerup={onPointerUp}
-  onpointercancel={onPointerUp}
+  onpointercancel={cancelDrag}
+  onlostpointercapture={cancelDrag}
   onkeydown={onKeyDown}
 ></button>
 

@@ -1,31 +1,28 @@
-import { classifyMediaKind, resolveRawMediaUrl } from "../media/media-api.ts";
 import { exportDocumentDataUrl, saveExportToVps, triggerImageDownload } from "./image-editor-export.ts";
+import { createImageOpener } from "./image-editor-open.ts";
 import {
   addDrawingLayer, insertShapeLayer, insertTextLayer, moveLayerBy, patchAdjustment, removeLayer,
 } from "./image-editor-layer-ops.ts";
 import {
   appendStrokeToDocument, applyCropToDocument, applyFilterPreset, buildAspectCropRect,
-  cloneDocument, createBlankDocument, createImageDocument, duplicateLayer, pushHistory,
+  cloneDocument, createBlankDocument, duplicateLayer, pushHistory,
   redoHistory, reorderDocumentLayers, reorderLayer, rotateTransformRight, undoHistory,
   type CropAspect, type DrawStroke, type EditorDocument, type EditorTool, type ExportFormat,
   type ShapeLayer, type StudioAdjustments,
 } from "./image-editor-state.ts";
 import type { ImageEditorSession } from "./image-editor-session.svelte.ts";
 import { handleEditorKey } from "./image-editor-keys.ts";
-function fileName(path: string): string {
-  return path.split(/[\\/]/).pop() || path;
-}
-
-function loadHtmlImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Image failed to decode."));
-    img.src = url;
-  });
-}
 
 export function createImageEditorActions(s: ImageEditorSession) {
+  let saveRequest: AbortController | undefined;
+
+  function syncDocumentSelection() {
+    if (!s.doc.layers.some((layer) => layer.id === s.selectedLayerId)) {
+      s.selectedLayerId = s.doc.layers.at(-1)?.id ?? null;
+    }
+    s.cropRect = buildAspectCropRect(s.doc.width, s.doc.height, s.cropAspect);
+  }
+
   function commit(next: EditorDocument) {
     s.preEdit = null; // a discrete action discards a half-open slider edit, else undo restores it
     s.history = pushHistory(s.history, s.doc);
@@ -42,30 +39,13 @@ export function createImageEditorActions(s: ImageEditorSession) {
     s.preEdit = null;
   }
 
-  async function openPath(rawPath: string) {
-    const trimmed = rawPath.trim();
-    if (!trimmed) { s.setNotice("error", "Enter an image file path to open."); return; }
-    if (classifyMediaKind(trimmed) !== "image") { s.setNotice("error", "That path is not a supported image file."); return; }
-    let url = "";
-    try { url = resolveRawMediaUrl(trimmed); } catch { s.setNotice("error", "Could not resolve that host path."); return; }
-    s.setNotice("pending", "Loading image from host...");
-    try {
-      const img = await loadHtmlImage(url);
-      s.imageMap = new Map(s.imageMap).set(url, img);
-      const next = createImageDocument(url, img.naturalWidth, img.naturalHeight, fileName(trimmed));
-      commit(next);
-      s.pathInput = trimmed;
-      s.selectedLayerId = next.layers[0]?.id ?? null;
-      s.cropRect = buildAspectCropRect(next.width, next.height, s.cropAspect);
-      s.setNotice("ok", `Opened ${fileName(trimmed)} (${next.width}x${next.height}).`);
-    } catch {
-      s.setNotice("error", "Could not load image from host path.");
-    }
-  }
+  const { openPath, cancelOpen } = createImageOpener(s, commit);
 
   return {
     openPath,
+    dispose() { cancelOpen(); saveRequest?.abort(); },
     newBlank(width: number, height: number) {
+      cancelOpen();
       const next = createBlankDocument(width, height);
       commit(next);
       s.selectedLayerId = next.layers[0]?.id ?? null;
@@ -78,6 +58,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
       s.history = res.history;
       s.doc = res.doc;
       s.preEdit = null;
+      syncDocumentSelection();
     },
 
     redo() {
@@ -85,6 +66,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
       s.history = res.history;
       s.doc = res.doc;
       s.preEdit = null;
+      syncDocumentSelection();
     },
 
     rotateRight() { commit({ ...s.doc, transform: rotateTransformRight(s.doc.transform) }); },
@@ -198,14 +180,18 @@ export function createImageEditorActions(s: ImageEditorSession) {
     },
 
     async saveVps(path: string, format: ExportFormat, quality: number) {
+      if (s.savingVps) return;
+      const controller = saveRequest = new AbortController();
       s.savingVps = true;
       try {
-        await saveExportToVps(path, exportDocumentDataUrl(s.doc, s.imageMap, format, quality), new AbortController().signal);
+        await saveExportToVps(path, exportDocumentDataUrl(s.doc, s.imageMap, format, quality), controller.signal);
+        if (controller.signal.aborted) return;
         s.setNotice("ok", `Saved export to ${path.trim()}.`);
         s.exportOpen = false;
       } catch (err) {
-        s.setNotice("error", err instanceof Error ? err.message : "Saving to the VPS failed.");
+        if (!controller.signal.aborted) s.setNotice("error", err instanceof Error ? err.message : "Saving to the VPS failed.");
       } finally {
+        saveRequest = undefined;
         s.savingVps = false;
       }
     },

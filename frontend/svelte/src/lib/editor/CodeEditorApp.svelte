@@ -73,7 +73,7 @@
   }
 
   async function handleSaveAndClose(path: string): Promise<void> {
-    if (await editor?.saveTab(path)) { editor?.closeTab(path, true); pendingClosePath = null; }
+    if (await editor?.saveTab(path)) handleRequestClose(path);
   }
 
   function focusMatch(index: number): void {
@@ -193,7 +193,8 @@
       {/if}
 
       {#if activeTab && editorStateKind === "ready"}
-        <StatusBar path={activeTab.path} language={activeTab.language} cursor={activeTab.cursor} {stats} dirty={activeTab.dirty} saving={activeTab.saving} onLanguageChange={(lang) => editor?.setLanguage(lang)} onOpenGoto={() => { barMode = "goto"; }} onSave={() => void editor?.saveTab()} onRevert={() => editor?.revertTab()} />
+        <StatusBar path={activeTab.path} language={activeTab.language} cursor={activeTab.cursor} {stats} dirty={activeTab.dirty} isNew={activeTab.isNew} saving={activeTab.saving}
+          onLanguageChange={(lang) => editor?.setLanguage(lang)} onOpenGoto={() => { barMode = "goto"; }} onSave={() => void editor?.saveTab()} onRevert={() => editor?.revertTab()} />
       {/if}
     </div>
   </div>

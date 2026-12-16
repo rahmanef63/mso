@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./ImageEditorApp.css";
+  import { onDestroy } from "svelte";
   import ImageEditorExportModal from "./ImageEditorExportModal.svelte";
   import ImageEditorInspector from "./ImageEditorInspector.svelte";
   import ImageEditorStage from "./ImageEditorStage.svelte";
@@ -11,6 +12,7 @@
   let { initialPath = "" }: { initialPath?: string } = $props();
   const s = new ImageEditorSession();
   const ed = createImageEditorActions(s);
+  onDestroy(ed.dispose);
   let root: HTMLElement;
   let width = $state(0);
   let compact = $derived(width < 960);

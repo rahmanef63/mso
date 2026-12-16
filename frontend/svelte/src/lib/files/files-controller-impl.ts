@@ -1,15 +1,13 @@
 import {
-  ApiError, createDirectory, deleteFsEntry, listDirectory, readTextFile, writeTextFile,
-  type FsEntryMeta, type FsRoot, type ShellBridge,
+  ApiError, listDirectory, readTextFile, type FsEntryMeta, type ShellBridge,
 } from "./files-api.ts";
 import {
-  batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry, uploadFsFiles,
-  type UploadOutcome, type UploadProgressState,
+  uploadFsFiles, type UploadOutcome, type UploadProgressState,
 } from "./files-extended-api.ts";
-import { mediaKindFor, type MediaKind, type UploadItem } from "./files-meta.ts";
-import { createMutationOps } from "./files-mutation-ops.ts";
+import { mediaKindFor, type UploadItem } from "./files-meta.ts";
+import { createMutationOps, type MutationOutcome } from "./files-mutation-ops.ts";
 import { joinFsPath } from "./files-path-utils.ts";
-import type { FilePreviewState, FilesReadyState, FilesState } from "./files-controller-types.ts";
+import type { FilesReadyState, FilesState } from "./files-controller-types.ts";
 import { sortFsEntries } from "./files-controller-types.ts";
 
 export function createFilesController(
@@ -104,7 +102,7 @@ export function createFilesController(
   }
 
   async function runMutation(
-    work: (signal: AbortSignal, dirPath: string) => Promise<{ notice: string; actionError?: string | null; nextPreview?: FilePreviewState }>,
+    work: (signal: AbortSignal, dirPath: string) => Promise<MutationOutcome>,
     fallbackError: string,
   ): Promise<boolean> {
     if (disposed || !currentReady || currentReady.busy) return false;
@@ -120,7 +118,6 @@ export function createFilesController(
         notice: outcome.notice,
         actionError: outcome.actionError ?? null,
       };
-      if (outcome.nextPreview !== undefined) patch.preview = outcome.nextPreview;
       try {
         const listing = await listDirectory(dirPath, controller.signal, fetcher, options.bridge);
         if (disposed || run !== mutGen || boundDir !== dirGen || !currentReady) return false;
@@ -129,7 +126,14 @@ export function createFilesController(
         patch.roots = listing.roots ?? [];
       } catch (refreshErr) {
         if (disposed || run !== mutGen || boundDir !== dirGen || controller.signal.aborted) return false;
-        patch.actionError = refreshErr instanceof ApiError ? refreshErr.message : "Action completed, but directory refresh failed.";
+        const detail = refreshErr instanceof ApiError ? ` ${refreshErr.message}` : "";
+        patch.actionError = [patch.actionError, `Could not refresh the directory.${detail}`].filter(Boolean).join(" ");
+      }
+      const nextPreview = outcome.updatePreview?.(currentReady.preview);
+      if (nextPreview !== undefined) {
+        previewGen++;
+        previewAbort?.abort();
+        patch.preview = nextPreview;
       }
       emitReady(patch);
       return true;
@@ -147,7 +151,6 @@ export function createFilesController(
     runMutation,
     disposed: () => disposed,
     emitReady,
-    invalidatePreview: () => { previewGen++; previewAbort?.abort(); },
   });
 
   async function uploadFiles(

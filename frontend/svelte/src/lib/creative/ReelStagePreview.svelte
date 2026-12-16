@@ -1,5 +1,6 @@
 <script lang="ts">
   import { classifyMediaKind, isSafeHttpUrl, resolveRawMediaUrl } from "../media/media-api.ts";
+  import ReelVideoPreview from "./ReelVideoPreview.svelte";
   import {
     filterCssForPreset,
     formatTimecodePrecise,
@@ -83,6 +84,7 @@
   $effect(() => {
     onMediaRef?.(mediaKind === "video" ? videoEl : mediaKind === "image" ? imgEl : null);
   });
+
 </script>
 
 <div class="stage-wrap">
@@ -114,15 +116,10 @@
               style:filter={filterCssForPreset(active.clip.filter)}
             />
           {:else if mediaKind === "video" && mediaSrc}
-            <!-- svelte-ignore a11y_media_has_caption -->
-            <video
-              bind:this={videoEl}
-              class="stage-media"
-              src={mediaSrc}
-              controls
-              style:object-fit={active.clip.fit}
-              style:filter={filterCssForPreset(active.clip.filter)}
-            ></video>
+            {#key active.clip.id + mediaSrc}
+              <ReelVideoPreview src={mediaSrc} bind:video={videoEl} {playing} fit={active.clip.fit}
+                filter={filterCssForPreset(active.clip.filter)} time={active.clip.trimInSec + active.offsetSec} />
+            {/key}
           {:else}
             <div class="stage-card" style:filter={filterCssForPreset(active.clip.filter)}>
               <strong>{active.clip.title}</strong>

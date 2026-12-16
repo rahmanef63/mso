@@ -7,6 +7,7 @@
     cursor,
     stats,
     dirty,
+    isNew,
     saving,
     onLanguageChange,
     onOpenGoto,
@@ -18,6 +19,7 @@
     cursor: CursorPos;
     stats: EditorStats;
     dirty: boolean;
+    isNew: boolean;
     saving: boolean;
     onLanguageChange: (language: string) => void;
     onOpenGoto: () => void;
@@ -60,12 +62,12 @@
         onclick={onSave}
       >{saving ? "Saving..." : "Save"}</button>
 
-      <button
+      {#if !isNew}<button
         type="button"
         class="status-btn"
         disabled={!dirty || saving}
         onclick={onRevert}
-      >Revert</button>
+      >Revert</button>{/if}
     </div>
   {/if}
 </footer>

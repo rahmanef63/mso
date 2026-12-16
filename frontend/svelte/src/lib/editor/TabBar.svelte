@@ -60,6 +60,7 @@
         <button
           type="button"
           class="tab-close"
+          disabled={tab.saving}
           aria-label={`Close ${baseName(tab.path)}`}
           onclick={(e) => { e.stopPropagation(); onRequestClose(tab.path); }}
           title="Close file"
@@ -76,18 +77,19 @@
   </div>
 
   {#if pendingClosePath}
+    {@const saving = tabs.some((tab) => tab.path === pendingClosePath && tab.saving)}
     <div class="discard-guard" role="region" aria-label="Confirm closing unsaved tab">
       <span class="guard-text">
         Unsaved changes in <strong>{baseName(pendingClosePath)}</strong>.
       </span>
       <div class="guard-actions">
-        <button type="button" class="primary guard-btn" onclick={() => onSaveAndClose(pendingClosePath)}>
-          Save and close
+        <button type="button" class="primary guard-btn" disabled={saving} onclick={() => onSaveAndClose(pendingClosePath)}>
+          {saving ? "Saving..." : "Save and close"}
         </button>
-        <button type="button" class="danger guard-btn" onclick={() => onDiscardClose(pendingClosePath)}>
+        <button type="button" class="danger guard-btn" disabled={saving} onclick={() => onDiscardClose(pendingClosePath)}>
           Discard
         </button>
-        <button type="button" class="guard-btn" onclick={onCancelClose}>
+        <button type="button" class="guard-btn" disabled={saving} onclick={onCancelClose}>
           Cancel
         </button>
       </div>

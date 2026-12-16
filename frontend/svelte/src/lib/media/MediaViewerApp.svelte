@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { buildThumbnailUrl } from "../files/files-extended-api.ts";
   import { classifyMediaKind, mediaDownloadHref, resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
   import { clampZoom, fileNameOf, ZOOM_STEP } from "./media-format.ts";
   import { parentDirectory, readMediaSiblings, siblingIndex, stepSibling, type MediaSibling } from "./media-siblings.ts";
@@ -24,6 +25,7 @@
   let lastInitial = "";
   let siblingController: AbortController | undefined;
   let generation = 0;
+  let previewAttempt = $state(0);
   let viewerEl: HTMLElement | undefined;
 
   let mediaKind = $derived<MediaKind>(activePath ? classifyMediaKind(activePath) : "unsupported");
@@ -40,6 +42,23 @@
   let downloadHref = $derived(activePath ? mediaDownloadHref(activePath) : null);
   let currentIndex = $derived(activePath ? siblingIndex(siblings, activePath, fileNameOf(activePath)) : -1);
   let hasSiblings = $derived(siblings.length > 1 && currentIndex >= 0);
+  let filmstrip = $state<HTMLElement>();
+
+  $effect(() => {
+    if (currentIndex < 0 || !filmstrip) return;
+    const current = filmstrip.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!current) return;
+    const left = current.offsetLeft - filmstrip.scrollLeft;
+    if (left < 0) filmstrip.scrollLeft = current.offsetLeft;
+    else if (left + current.offsetWidth > filmstrip.clientWidth) {
+      filmstrip.scrollLeft = current.offsetLeft + current.offsetWidth - filmstrip.clientWidth;
+    }
+  });
+
+  function thumbnail(item: MediaSibling): string | null {
+    if (item.kind !== "image") return null;
+    try { return buildThumbnailUrl(item.path, 192); } catch { return null; }
+  }
 
   async function loadSiblings(path: string) {
     const run = ++generation;
@@ -71,6 +90,7 @@
     dimensions = null;
     resetView();
     browsing = false;
+    previewAttempt++;
     pathInput = activePath = trimmed;
     void loadSiblings(trimmed);
   }
@@ -157,12 +177,17 @@
         onToggleInspector={() => { showInspector = !showInspector; }}
       />
   </header>
-  {#if mediaError}<p class="feedback error" role="alert">{mediaError}</p>{/if}
+  {#if mediaError}
+    <div class="mv-error">
+      <p class="feedback error" role="alert">{mediaError}</p>
+      <button type="button" onclick={() => openPath(activePath)}>Retry preview</button>
+    </div>
+  {/if}
 
   <div class="mv-layout" class:with-inspector={showInspector}>
     <div class="mv-stage-wrap">
       <div class="mv-stage" role="region" aria-label="Media preview" aria-live="polite" data-kind={activePath ? mediaKind : "idle"}>
-        {#key activePath}
+        {#key `${previewAttempt}:${activePath}`}
           <MediaStage
             path={activePath} {mediaKind} {mediaUrl} {zoom} {rotation}
             onDimensions={(size) => { dimensions = size; }}
@@ -172,12 +197,17 @@
       </div>
 
       {#if hasSiblings}
-        <div class="mv-filmstrip" role="group" aria-label={`Files in ${parentDir}`}>
+        <div class="mv-filmstrip" bind:this={filmstrip} role="group" aria-label={`Files in ${parentDir}`}>
           {#each siblings as item, index (item.path)}
+            {@const thumb = thumbnail(item)}
             <button type="button" class="mv-frame" class:current={index === currentIndex}
               aria-current={index === currentIndex ? "true" : undefined} title={item.path}
               onclick={() => selectSibling(item.path)}>
-              <span class="mv-frame-kind">{item.kind}</span>
+              {#if thumb}
+                <img src={thumb} alt="" loading="lazy" />
+              {:else}
+                <span class="mv-frame-kind">{item.kind}</span>
+              {/if}
               <span class="mv-frame-name">{item.name}</span>
             </button>
           {/each}
@@ -195,6 +225,7 @@
 
 <style>
   .mv-header { flex-wrap: wrap; gap: 0.5rem; }
+  .mv-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--feature-gap); margin-block-end: var(--feature-gap); }
   .mv-input input { width: 100%; min-width: 0; }
   @container feature (width < 30rem) {
     .mv-bar:has(button[aria-expanded]) .mv-input { flex-basis: 100%; }
@@ -214,17 +245,18 @@
   }
   .mv-stage[data-kind="image"] { background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 24px 24px; }
   .mv-stage[data-kind="video"], .mv-stage[data-kind="audio"] { background: #0c0d10; place-items: stretch; }
-  .mv-filmstrip { display: flex; gap: 0.375rem; overflow-x: auto; padding-bottom: 0.25rem; }
+  .mv-filmstrip { position: relative; display: flex; gap: 0.375rem; overflow-x: auto; padding: 0.25rem; }
   .mv-frame {
-    display: grid; gap: 0.125rem; min-width: 6.5rem; max-width: 9rem; padding: 0.375rem 0.5rem;
+    display: grid; gap: 0.25rem; flex: 0 0 6.5rem; grid-template-rows: 3.25rem auto;
+    min-width: 0; padding: 0.25rem;
     text-align: left; background: var(--surface); border-radius: 0.375rem;
   }
-  .mv-frame.current { border-color: var(--accent); background: var(--panel); }
-  .mv-frame-kind { font-size: 0.625rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .mv-frame.current { border-color: var(--feature-action); background: var(--panel); }
+  .mv-frame img { width: 100%; height: 100%; object-fit: cover; border-radius: 0.25rem; background: var(--panel-solid); }
+  .mv-frame-kind { display: grid; place-items: center; font-size: 0.75rem; color: var(--muted); background: var(--panel-solid); }
   .mv-frame-name { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @container feature (max-width: 720px) {
     .mv-layout.with-inspector { grid-template-columns: minmax(0, 1fr); }
-    .mv-layout.with-inspector .mv-stage-wrap { order: 1; }
   }
   @container feature (max-width: 640px) {
     /* The stage tracks the phone width and never becomes a vertical scroll trap; the

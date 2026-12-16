@@ -8,6 +8,7 @@
   let listing = $state<FsList | null>(null);
   let error = $state("");
   let loading = $state(false);
+  let requestedPath = $state("");
   let request: AbortController | undefined;
   const items = $derived(listing?.entries.filter(entry =>
     entry.kind === "dir" || isPreviewable(classifyMediaKind(entry.name))) ?? []);
@@ -15,6 +16,7 @@
   async function browse(path: string) {
     request?.abort();
     const controller = request = new AbortController();
+    requestedPath = path;
     loading = true;
     error = "";
     try {
@@ -44,7 +46,7 @@
       {/each}
     </div>
   {/if}
-  {#if error}<p role="alert" class="feedback error">{error}</p><button type="button" onclick={() => browse(start)}>Retry</button>{/if}
+  {#if error}<p role="alert" class="feedback error">{error}</p><button type="button" onclick={() => browse(requestedPath)}>Retry</button>{/if}
   {#if loading}
     <p role="status">Loading folder…</p>
   {:else if listing}

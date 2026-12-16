@@ -1,4 +1,4 @@
-.studio-root, .studio-root .studio-workspace {
+.studio-root, .studio-root .studio-workspace, .studio-root .studio-source:not([hidden]) {
   display: grid;
   gap: var(--feature-gap);
   grid-template-columns: minmax(0, 1fr);
@@ -11,10 +11,9 @@
 .studio-root .dur-field { max-width: 10rem; }
 @container feature (width < 35rem) {
   .studio-root { padding: calc(var(--feature-padding) / 2); }
-  .studio-root:has(.vps-browser) .studio-form { order: 1; }
   .studio-root .studio-form .dur-field { max-width: none; }
   .studio-root .vps-browser .path-crumb { flex-basis: 5rem; }
-  .studio-root .feature-header .header-actions button { padding-inline: 0.5rem; }
+  .studio-root .feature-header > button { padding-inline: 0.5rem; }
   .studio-root .title-wrap { flex: 1 1 8rem; }
   .studio-root .title-wrap .project-title { width: 100%; }
   .studio-root .studio-form button { flex: 1; }
@@ -32,7 +31,7 @@
 .studio-root .studio-form .field input { background: var(--panel-solid); }
 .studio-root .roots-row .root-chip[aria-pressed="true"] { color: var(--feature-action); background: var(--fill2); }
 .studio-root .browser-top .path-crumb { padding: 0; background: none; border: none; }
-.studio-root :is(.title-wrap, .summary-badges, .header-actions, .kind-tabs, .view-toggle) {
+.studio-root :is(.title-wrap, .summary-badges, .kind-tabs, .view-toggle) {
   display: flex;
   align-items: center;
   gap: 0.375rem;
@@ -69,10 +68,5 @@
 .studio-root .bin-pane .asset-card { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 @container feature (min-width: 45rem) {
   .studio-root .studio-workspace { grid-template-columns: minmax(0, 1.4fr) minmax(18rem, 1fr); }
-  .studio-root:has(.vps-browser) { grid-template-columns: minmax(0, 1fr) minmax(16rem, 28%); }
-  .studio-root:has(.vps-browser) > * { grid-column: 1 / -1; }
-  .studio-root:has(.vps-browser) .studio-form { grid-column: 2; grid-row: 2; }
-  .studio-root:has(.vps-browser) .studio-form .grow { flex-basis: 100%; }
-  .studio-root:has(.vps-browser) .vps-browser { grid-column: 1; grid-row: 2; }
   .studio-root .browser-list { max-height: 48dvh; }
 }

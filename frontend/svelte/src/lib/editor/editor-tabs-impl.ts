@@ -132,7 +132,7 @@ export function createMultiTabEditor(
 
   function revertTab(path?: string): void {
     const tab = findTab(path);
-    if (disposed || !tab || tab.saving || !tab.dirty) return;
+    if (disposed || !tab || tab.saving || tab.isNew || !tab.dirty) return;
     patchTab(tab.path, {
       content: tab.savedContent, dirty: false, notice: "Reverted unsaved changes.", actionError: null,
     });
@@ -171,7 +171,7 @@ export function createMultiTabEditor(
     if (disposed) return "missing";
     const idx = tabs.findIndex((t) => t.path === path);
     if (idx < 0) return "missing";
-    if (tabs[idx].dirty && !force) return "needs-confirm";
+    if (tabs[idx].saving || (tabs[idx].dirty && !force)) return "needs-confirm";
     controllers.get(path)?.abort();
     controllers.delete(path);
     tabs = tabs.filter((t) => t.path !== path);
@@ -194,7 +194,7 @@ export function createMultiTabEditor(
     if (disposed || !snap || !Array.isArray(snap.tabs) || snap.tabs.length === 0) return false;
     tabs = snap.tabs.map((t) => makeTab(t.path, {
       language: t.language || detectLanguage(t.path),
-      content: t.content, savedContent: t.savedContent, dirty: Boolean(t.dirty), isNew: Boolean(t.isNew),
+      content: t.content, savedContent: t.savedContent, dirty: Boolean(t.dirty || t.isNew), isNew: Boolean(t.isNew),
     }));
     activePath = snap.activePath && tabs.some((t) => t.path === snap.activePath)
       ? snap.activePath : tabs[0].path;

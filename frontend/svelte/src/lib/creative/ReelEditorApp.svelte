@@ -73,14 +73,20 @@
       last = now;
       const next = playheadSec + dt;
       if (next >= totalSec) {
-        if (looping) playheadSec = 0;
+        if (looping) playheadSec = next % totalSec;
         else { playheadSec = totalSec; playing = false; }
       } else {
-        playheadSec = Math.round(next * 10) / 10;
+        playheadSec = next;
       }
     }, 100);
     return () => clearInterval(id);
   });
+
+  function togglePlayback() {
+    if (!totalSec) return;
+    if (!playing && playheadSec >= totalSec) playheadSec = 0;
+    playing = !playing;
+  }
 
   function handleUndo() {
     if (!canUndo) return;
@@ -140,6 +146,7 @@
   function handleDeleteClip(id: string) {
     commit((curr) => ({ ...curr, clips: curr.clips.filter((c) => c.id !== id) }));
     if (selectedClipId === id) selectedClipId = project.clips[0]?.id ?? null;
+    if (!project.clips.length) { playing = false; playheadSec = 0; }
   }
 
   function handlePatchClip(id: string, patch: Partial<ReelTimelineClip>) {
@@ -203,7 +210,7 @@
       {totalSec}
       {playing}
       {looping}
-      {showSafeZone} onTogglePlay={() => { playing = !playing; }} onPrevClip={() => jumpClipDelta(-1)} onNextClip={() => jumpClipDelta(1)} onToggleLoop={() => { looping = !looping; }} onToggleSafeZone={() => { showSafeZone = !showSafeZone; }} onMediaRef={(el) => { stageMediaEl = el; }}
+      {showSafeZone} onTogglePlay={togglePlayback} onPrevClip={() => jumpClipDelta(-1)} onNextClip={() => jumpClipDelta(1)} onToggleLoop={() => { looping = !looping; }} onToggleSafeZone={() => { showSafeZone = !showSafeZone; }} onMediaRef={(el) => { stageMediaEl = el; }}
     />
     <ReelInspectorBin
       {selectedClip}
