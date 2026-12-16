@@ -13,6 +13,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `jellykit` register static resource limits and document test options
 - `artcraft` remediate CodeQL SVG sanitization and O_NOFOLLOW TOCTOU alerts
 
 **Tests**
