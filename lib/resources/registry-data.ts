@@ -83,6 +83,11 @@ export const REGISTRY: readonly SliceBudgetEntry[] = [
     { max: 30, file: "lib/mcp/tools-integrations.ts", line: 23, note: "integration.execute limiter: 30 per 60 s" },
     "Integrations and Channels workspace bounded by the 30/min integration execute limiter.",
   ),
+  bounded(
+    "jellykit",
+    { file: "frontend/svelte/src/lib/jellykit/jellykit-catalog.ts", line: 58, note: "Local index bounded by the bundled tool snapshot. No polling or worker." },
+    "Lists Jellykit tools by category and opens official links on user request.",
+  ),
   limited(
     "managed-apps",
     STATIC,
