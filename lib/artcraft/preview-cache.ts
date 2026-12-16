@@ -1,9 +1,25 @@
 // Scoped, tamper-checked preview cache and revision index for Universal Preview.
 import { createHash } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { constants as fsConstants, promises as fs } from "node:fs";
 import path from "node:path";
 import { ArtCraftPathError, assertSafeFileName, assertSafeSegment, atomicWriteJson, isPathInside, scopeHash, scopedCacheDir, type ArtCraftDirs } from "./paths";
 import type { ArtCraftRevisionRecord, UniversalPreviewPayload } from "./types";
+
+const OPEN_READ_NOFOLLOW = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+
+async function readRegularJsonNoFollow<T>(filePath: string): Promise<T | null> {
+  let handle: fs.FileHandle | null = null;
+  try {
+    handle = await fs.open(filePath, OPEN_READ_NOFOLLOW);
+    const stat = await handle.stat();
+    if (!stat.isFile()) return null;
+    return JSON.parse(await handle.readFile({ encoding: "utf8" })) as T;
+  } catch {
+    return null;
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
 
 export type PreviewScope = { tenantId: string; projectId: string };
 
@@ -30,10 +46,7 @@ async function readPayloadFile(dirs: ArtCraftDirs, scope: PreviewScope, cacheKey
   const dir = scopedCacheDir(dirs, clean.tenantId, clean.projectId, cacheKey);
   const previewFile = path.join(dir, "preview.json");
   if (!isPathInside(previewFile, dir)) return null;
-  const lstat = await fs.lstat(previewFile).catch(() => null);
-  if (!lstat || lstat.isSymbolicLink() || !lstat.isFile()) return null;
-  let payload: UniversalPreviewPayload;
-  try { payload = JSON.parse(await fs.readFile(previewFile, "utf8")) as UniversalPreviewPayload; } catch { return null; }
+  const payload = await readRegularJsonNoFollow<UniversalPreviewPayload>(previewFile);
   if (!payload || typeof payload !== "object") return null;
   if (payload.cacheKey !== cacheKey) return null;
   if (payload.tenantId !== clean.tenantId || payload.projectId !== clean.projectId) return null;
@@ -120,13 +133,9 @@ function revisionsIndexFile(dirs: ArtCraftDirs, scope: PreviewScope): { file: st
 
 async function readRevisionIndex(dirs: ArtCraftDirs, scope: PreviewScope): Promise<RevisionIndex | null> {
   const { file, clean } = revisionsIndexFile(dirs, scope);
-  const lstat = await fs.lstat(file).catch(() => null);
-  if (!lstat || lstat.isSymbolicLink() || !lstat.isFile()) return null;
-  try {
-    const parsed = JSON.parse(await fs.readFile(file, "utf8")) as RevisionIndex;
-    if (!parsed || parsed.tenantId !== clean.tenantId || parsed.projectId !== clean.projectId || !Array.isArray(parsed.revisions)) return null;
-    return parsed;
-  } catch { return null; }
+  const parsed = await readRegularJsonNoFollow<RevisionIndex>(file);
+  if (!parsed || parsed.tenantId !== clean.tenantId || parsed.projectId !== clean.projectId || !Array.isArray(parsed.revisions)) return null;
+  return parsed;
 }
 
 export async function appendRevision(dirs: ArtCraftDirs, rev: ArtCraftRevisionRecord): Promise<void> {
