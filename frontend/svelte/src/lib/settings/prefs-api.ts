@@ -1,25 +1,14 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 import { autoLockPatch, isAutoLockMinutes, type AutoLockMinutes } from "./settings-autolock.ts";
+import { beginSharedTweaksWrite, publishSavedTweaks, subscribeSavedTweaks, type PrefTweaks, type ThemeMode } from "./prefs-tweaks.ts";
 
-export { ApiError };
-export type { ShellBridge };
-export type ThemeMode = "system" | "light" | "dark";
+export { ApiError, subscribeSavedTweaks };
+export type { ShellBridge, PrefTweaks, ThemeMode };
+export type { PrefShellSelection } from "./prefs-tweaks.ts";
 export type UpdateChannel = "stable" | "main";
 export type Quicklink = { id: string; title: string; url: string };
 export type PrefUpdates = { auto: boolean; channel: UpdateChannel };
-export type PrefShellSelection = {
-  desktop?: string;
-  mobile?: string;
-  override?: string;
-  iosStyle?: string;
-  dockPosition?: string;
-  dockVisibility?: string;
-  dockGrouped?: boolean;
-  menuBarStats?: boolean;
-  menuBarAiUsage?: boolean;
-};
-export type PrefTweaks = { theme?: ThemeMode; reducedMotion?: boolean; reduceGlass?: boolean; highContrast?: boolean; fontScale?: number; preset?: string | null; shell?: PrefShellSelection; wallpaper?: string; device?: "auto" | "desktop" | "phone"; autoLockMinutes?: AutoLockMinutes; [key: string]: unknown };
 export type OsPrefs = { tweaks?: PrefTweaks; quicklinks?: Quicklink[]; updates?: PrefUpdates; updatedAt?: number };
 export type PrefsPatch = { tweaks?: PrefTweaks; quicklinks?: Quicklink[] };
 export type PrefsState =
@@ -129,8 +118,24 @@ export async function savePrefs(patch: PrefsPatch, signal: AbortSignal, fetcher 
 export function createPrefsController(update: (state: PrefsState) => void, fetcher = fetch, bridge?: ShellBridge) {
   let gen = 0, active: AbortController | undefined, disposed = false, current: OsPrefs | null = null;
   let saving = false;
+  let tweaksWhileLoading: PrefTweaks | undefined;
+  const usesSharedPrefs = fetcher === globalThis.fetch && bridge === undefined;
+  const unsubscribe = usesSharedPrefs ? subscribeSavedTweaks((tweaks) => {
+    if (!current) {
+      tweaksWhileLoading = tweaks;
+      return;
+    }
+    current = { ...current, tweaks };
+    if (!saving) update({ kind: "ready", prefs: current, saving: false, notice: null, actionError: null });
+  }) : undefined;
+
   async function commit(patch: PrefsPatch, next: OsPrefs, notice: string): Promise<boolean> {
     if (disposed || !current || saving || active) return false;
+    const releaseWrite = usesSharedPrefs && patch.tweaks ? beginSharedTweaksWrite() : undefined;
+    if (releaseWrite === null) {
+      update({ kind: "ready", prefs: current, saving: false, notice: null, actionError: "An appearance change is saving. Try again in a moment." });
+      return false;
+    }
     saving = true;
     const run = ++gen;
     const ctrl = (active = new AbortController());
@@ -138,12 +143,16 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
     try {
       await savePrefs(patch, ctrl.signal, fetcher, bridge);
       if (disposed || run !== gen) return false;
-      current = next; update({ kind: "ready", prefs: next, saving: false, notice, actionError: null }); return true;
+      current = patch.tweaks ? next : { ...next, tweaks: current.tweaks };
+      if (releaseWrite && next.tweaks) publishSavedTweaks(next.tweaks);
+      update({ kind: "ready", prefs: current, saving: false, notice, actionError: null });
+      return true;
     } catch (e) {
       if (disposed || run !== gen || ctrl.signal.aborted) return false;
       update({ kind: "ready", prefs: current, saving: false, notice: null, actionError: e instanceof ApiError ? e.message : "Could not save preferences. Retry when reachable." });
       return false;
     } finally {
+      releaseWrite?.();
       saving = false;
       if (active === ctrl) active = undefined;
     }
@@ -153,11 +162,13 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
       if (disposed || saving) return;
       const run = ++gen; active?.abort(); const ctrl = (active = new AbortController());
       current = null;
+      tweaksWhileLoading = undefined;
       update({ kind: "loading" });
       try {
         const prefs = await readPrefs(ctrl.signal, fetcher, bridge);
         if (disposed || run !== gen) return;
-        current = prefs; update({ kind: "ready", prefs, saving: false, notice: null, actionError: null });
+        current = tweaksWhileLoading ? { ...prefs, tweaks: tweaksWhileLoading } : prefs;
+        update({ kind: "ready", prefs: current, saving: false, notice: null, actionError: null });
       } catch (e) {
         if (disposed || run !== gen || ctrl.signal.aborted) return;
         update({ kind: "error", message: e instanceof ApiError ? e.message : "Could not load preferences. Check the backend and retry." });
@@ -192,6 +203,6 @@ export function createPrefsController(update: (state: PrefsState) => void, fetch
         minutes === 0 ? "Auto-lock disabled." : `Auto-lock set to ${minutes} minute${minutes === 1 ? "" : "s"} of idle time.`,
       );
     },
-    dispose() { disposed = true; gen++; active?.abort(); },
+    dispose() { disposed = true; gen++; active?.abort(); unsubscribe?.(); },
   };
 }

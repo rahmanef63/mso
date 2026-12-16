@@ -41,6 +41,10 @@ printf 'MSO PR preflight | branch=%s | sha=%s | mode=%s\n' "$branch" "$(git rev-
 if [[ "$mode" == local || "$mode" == full ]]; then
   command -v bun >/dev/null 2>&1 || block 'bun is required'
   [[ -d node_modules ]] || block 'install dependencies using bun install --frozen-lockfile'
+  # Check before expensive verification, even when a clean HEAD has a gate receipt.
+  # A pull_request run never defers this check on an untouched feature branch.
+  echo '>> Check generated changelog against committed history'
+  MSO_CHANGELOG_STRICT=1 node scripts/gen-changelog.mjs --check || fail 'regenerate with node scripts/gen-changelog.mjs and commit the result'
   # This already includes typecheck, lint, coverage, policy checks, dependency
   # audit, the isolated build, and mandatory browser journeys. Never replace it
   # with a shortened "green" command.

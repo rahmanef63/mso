@@ -6,7 +6,7 @@
 
 [**Workspace audit** · 37 apps, 5 shells](./docs/progress/2026-12-15-workspace-audit.md) · [**v0.3.0** · 6,192 tests passed](./docs/progress/2026-12-15-adoption-and-assurance.md) · [Local test results](./docs/progress/2026-12-15-adoption-and-assurance.md#check-results-for-the-local-work) · No independent certification claimed · [Download total unavailable](./docs/progress/2026-12-15-adoption-and-assurance.md#downloads)
 ## Desktop
-**MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Apps load on demand, show progress while opening and adapt when you resize their windows.
+**MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Right-click the desktop to edit widgets or press **Ctrl+K** for **Switch apps**, **Notification Center** and **Theme presets**. [Desktop shortcuts and wallpaper options](./docs/progress/2026-12-16-svelte-shell-and-rust-assets.md)
 [![MSO desktop tour with Alfa, project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
 
 ## Mobile and CLI
@@ -20,7 +20,7 @@ The demos use synthetic data. Static previews for [desktop and mobile](./docs/me
 ## Rust host
 **How much memory does the Rust host use?** Streaming two concurrent 8 MiB downloads reduced median peak memory from **17.3 to 1.5 MiB** for the Rust process in five Linux test runs. [Reproduce the benchmark](./docs/RUST-SHELL-PLAN.md#static-asset-memory-measurement). Browser and Bun memory are separate.
 
-Bun runs the default server and the full API. To serve Svelte through Rust, [build the host](./docs/RUST-SHELL-PLAN.md#run-the-rust-host) with `bun run build:rust` and run `bun run start:rust` alongside Bun on port 4005. Rust forwards [selected API routes](./docs/MIGRATION-STATUS.md).
+Bun runs the default server and the full API. To serve Svelte through Rust, [build the host](./docs/RUST-SHELL-PLAN.md#run-the-rust-host) with `bun run build:rust` and run `bun run start:rust` alongside Bun on port 4005. Rust streams the Svelte build, negotiates Brotli or gzip for precompressed assets and answers matching ETags with an empty `304`. Uncompressed files support single byte ranges. On Linux, `--native-metrics` reads CPU, memory and process data after Bun authorizes the request. See [runtime boundaries and migration status](./docs/MIGRATION-STATUS.md).
 
 ## MCP tool calling
 **How does MSO run a tool call?** A Model Context Protocol (MCP) client discovers tools with `tools/list`, then requests one with `tools/call`. [MSO MCP V3](./docs/mcp/README.md) groups actions into 20 tools. The server checks permissions at execution. For a read-only CPU, RAM and disk snapshot, use these `tools/call` parameters.

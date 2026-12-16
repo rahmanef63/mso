@@ -25,6 +25,11 @@ describe("agent PR preflight", () => {
     expect(preflight).toContain("CodeQL");
     expect(preflight).not.toContain("continue-on-error");
   });
+  it("checks the committed changelog as strictly as a PR before the expensive gate", () => {
+    const check = preflight.indexOf("MSO_CHANGELOG_STRICT=1 node scripts/gen-changelog.mjs --check || fail");
+    expect(check).toBeGreaterThan(0);
+    expect(check).toBeLessThan(preflight.indexOf("MSO_GATE_FULL=1 bash scripts/gates.sh"));
+  });
   it("keeps shell and SAST scanner digests pinned to the required CI checks", () => {
     for (const name of ["semgrep/semgrep", "koalaman/shellcheck-alpine"]) {
       const image = preflight.match(new RegExp(name.replace("/", "\\/") + "@sha256:[a-f0-9]{64}"))?.[0];

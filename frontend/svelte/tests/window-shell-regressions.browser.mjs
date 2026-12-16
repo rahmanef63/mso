@@ -40,6 +40,7 @@ import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 import { runSurfaceChecks } from "./window-shell-checks-surfaces.mjs";
 import { runOperationsChecks } from "./window-shell-checks-operations.mjs";
+import { runDesktopActionChecks } from "./window-shell-checks-actions.mjs";
 import { runMotionChecks } from "./window-shell-checks-motion.mjs";
 import { runLauncherChecks } from "./window-shell-checks-launchers.mjs";
 
@@ -123,6 +124,7 @@ try {
 
   await runFlatChecks({ check, openSeededPage });
   await runLauncherChecks({ check, openSeededPage });
+  await runDesktopActionChecks({ check, openSeededPage });
   await runMotionChecks({ check, openSeededPage });
   await runDragChecks({ check, openSeededPage });
   await runIconChecks({ check, openSeededPage });

@@ -38,7 +38,7 @@ describe("CI dependency audit safeguards", () => {
     const svelte = steps.find(step => /svelte:audit/.test(step.run ?? ""));
     expect(svelte).toBeDefined();
     // Non-strict audit.mjs exits 0 on an unreachable registry. A CI gate must not.
-    expect(svelte!.run).toBe("bun run svelte:check && bun run svelte:build && bun run svelte:audit:strict");
+    expect(svelte!.run).toBe("bun run svelte:check && bun run svelte:audit:strict");
     expect(svelte!["continue-on-error"]).toBeUndefined();
   });
   it("retains scheduled strict auditing, fail-closed Verify aggregation, and read-only workflow authority", () => {
@@ -80,6 +80,10 @@ describe("CI bundle gate and checkout hardening", () => {
     const steps = workflow.jobs["verify-static"].steps;
     const buildIdx = steps.findIndex(step => step.run === "bun run build");
     const bundleIdx = steps.findIndex(step => step.run === "bun run bundle:check");
+    // build-safe.sh owns the only Svelte compilation in this lane.
+    expect(readFileSync(new URL("./build-safe.sh", import.meta.url), "utf8")).toMatch(/^bun run svelte:build$/m);
+    const builds = steps.flatMap(step => step.run?.match(/bun run (?:svelte:)?build\b/g) ?? []);
+    expect(builds).toEqual(["bun run build"]);
     expect(buildIdx).toBeGreaterThanOrEqual(0);
     expect(bundleIdx).toBe(buildIdx + 1);
     expect(steps[bundleIdx]["continue-on-error"]).toBeUndefined();

@@ -52,7 +52,7 @@
     onShortcuts,
     onChromeChange,
     onShellMenu,
-    onThemeChange,
+    onThemeChange, onShowThemes, onNotifications, onToggleCorners, hotCorners,
     onCycleWallpaper,
     onLock,
     onForceQuit,
@@ -84,6 +84,10 @@
     onShortcuts: () => void;
     onChromeChange: (choice: ChromeChoice) => void;
     onShellMenu: (event: MouseEvent) => void;
+    onShowThemes: () => void;
+    onNotifications: () => void;
+    onToggleCorners: () => void;
+    hotCorners: boolean;
     onThemeChange: (mode: ThemeMode) => void;
     onCycleWallpaper: () => void;
     onLock: () => void;
@@ -591,6 +595,14 @@
             <span>Auto Appearance</span>
           </button>
           <div class="menu-sep" role="separator"></div>
+          {#if authenticated}
+            <button type="button" role="menuitem" onclick={() => runAction(onShowThemes)}>Theme presets…</button>
+            <button type="button" role="menuitem" onclick={() => runAction(onToggleCorners)}
+              title="Upper right opens Mission Control, lower left opens Search, lower right shows the desktop">
+              <span class="menu-check" aria-hidden="true">{hotCorners ? "✓" : ""}</span>
+              <span>Hot Corners {hotCorners ? "(on)" : "(off)"}</span>
+            </button>
+          {/if}
           <div class="menu-section-label">Switch Shell</div>
           {#each CHROME_PROFILES as profile (profile.id)}
             <button type="button" role="menuitem" onclick={() => runAction(() => onChromeChange(profile.id))}>
@@ -901,9 +913,10 @@
       </button>
     {/if}
 
-    <time class="menubar-clock header-clock" datetime={clockNow.toISOString()}>
-      {formattedClock}
-    </time>
+    <button type="button" class="menubar-clock header-clock" aria-label="Notification Center"
+      title="Notification Center" disabled={!authenticated} onclick={onNotifications}>
+      <time datetime={clockNow.toISOString()}>{formattedClock}</time>
+    </button>
   </div>
 </header>
 
@@ -1404,6 +1417,7 @@
   }
 
   .macos-menubar .menubar-clock.header-clock {
+    background: transparent; border: none; min-height: 0; height: 100%;
     font-size: 12.5px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;

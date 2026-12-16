@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { localReadProxy } from "./tooling/backend-proxy.mjs";
+import { buildIntegrationNavigation } from "./tooling/integration-navigation.mjs";
 import { msoPublicAssetsPlugin, resolveBuildSha, syncPublicAssets } from "./tooling/public-assets.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -19,7 +20,10 @@ function createMsoStaticAdapter(meta) {
     name: "mso-adapter-static",
     async adapt(builder) {
       await inner.adapt(builder);
+      // HTML carries per-request CSP nonces. Only precompress content-addressed assets.
+      await builder.compress(path.join(BUILD_DIR, "_app", "immutable"));
       syncPublicAssets(PUBLIC_DIR, BUILD_DIR, meta);
+      await buildIntegrationNavigation(BUILD_DIR);
     },
   };
 }

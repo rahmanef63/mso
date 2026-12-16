@@ -1,3 +1,4 @@
+use crate::asset_response::serve_file;
 use crate::assets::{AssetError, AssetRoot};
 use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
 use crate::csrf::{is_cross_origin_mutation, skips_browser_csrf};
@@ -22,7 +23,7 @@ use crate::sys_metrics;
 use crate::sys_procs;
 use crate::ws::{is_websocket_upgrade, tunnel_websocket, WsUpgradeRequest};
 use std::fs;
-use std::io::{self, Read};
+use std::io;
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -888,19 +889,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
             let _ = write_response_with_len(stream, 200, asset.content_type, &headers, body.len(), payload);
         }
         Ok(asset) => {
-            let Ok((file, len)) = open_asset(&asset.path) else {
-                let _ = write_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
-                return;
-            };
-            let cache = if asset.immutable { "public, max-age=31536000, immutable" } else { "no-cache" };
-            let headers = [("Cache-Control".into(), cache.into())];
-            if write_response_with_len(stream, 200, asset.content_type, &headers, len, &[]).is_err() {
-                return;
-            }
-            if req.method == "GET" {
-                // Limit the stream to the advertised length even if the file grows during transfer.
-                let _ = io::copy(&mut file.take(len as u64), stream);
-            }
+            let _ = serve_file(&cfg.assets, stream, &req, &asset);
         }
         Err(AssetError::BadPath) => {
             let _ = write_response(stream, 400, "text/plain; charset=utf-8", &[], b"invalid path");
@@ -909,17 +898,6 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
             let _ = write_response(stream, 404, "text/plain; charset=utf-8", &[], b"not found");
         }
     }
-}
-
-fn open_asset(path: &std::path::Path) -> io::Result<(fs::File, usize)> {
-    let file = fs::File::open(path)?;
-    let meta = file.metadata()?;
-    if !meta.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "expected regular asset"));
-    }
-    let len = usize::try_from(meta.len())
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "asset too large"))?;
-    Ok((file, len))
 }
 
 #[cfg(test)]

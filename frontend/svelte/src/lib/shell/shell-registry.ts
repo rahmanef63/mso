@@ -30,6 +30,7 @@ export function workspaceAppForPath(pathname: string): ReturnType<typeof urlToAp
 
 export const SHORTCUTS: ReadonlyArray<{ keys: string; description: string }> = [
   { keys: "Ctrl/Cmd + K", description: "Open command palette" },
+  { keys: "Ctrl/Cmd + `", description: "Switch desktop apps. Hold Shift to go back" },
   { keys: "Shift + ?", description: "Open keyboard shortcuts" },
   { keys: "Ctrl/Cmd + S", description: "Save active file in Code Editor" },
   { keys: "Escape", description: "Close open dialog" },
@@ -92,6 +93,11 @@ export function visibleDockApps(role: string | null | undefined): DockAppDef[] {
 export function buildShellCommands(args: {
   authenticated: boolean;
   role: string | null | undefined;
+  onNotifications?: () => void;
+  onThemes?: () => void;
+  onCorners?: () => void;
+  hotCorners?: boolean;
+  onSwitch?: () => void;
   onRefresh: () => void;
   onControlCenter: () => void;
   onForceQuit: () => void;
@@ -108,6 +114,10 @@ export function buildShellCommands(args: {
     { id: "shortcuts", label: "Show keyboard shortcuts", category: "Help", shortcut: "?", run: args.onShortcuts },
   ];
   if (!args.authenticated) return items;
+  if (args.onNotifications) items.push({ id: "notifications", label: "Notification Center", keywords: ["history", "server", "connection"], category: "Shell", run: args.onNotifications });
+  if (args.onThemes) items.push({ id: "theme-presets", label: "Theme presets", category: "Shell", run: args.onThemes });
+  if (args.onSwitch) items.push({ id: "switch-apps", label: "Switch apps", shortcut: "Ctrl + `", category: "Shell", run: args.onSwitch });
+  if (args.onCorners) items.push({ id: "hot-corners", label: args.hotCorners ? "Disable Hot Corners" : "Enable Hot Corners", category: "Shell", run: args.onCorners });
   for (const item of visibleDockApps(args.role)) {
     items.push({
       id: `open-${item.app}`,

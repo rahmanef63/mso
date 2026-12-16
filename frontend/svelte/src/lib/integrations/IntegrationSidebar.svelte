@@ -2,6 +2,7 @@
   import type { IntegrationProviderCard } from "./integrations-catalog.ts";
   import type { IntegrationsRoute, IntegrationsSection } from "./integrations-view-state.ts";
   import ProviderLogo from "./ProviderLogo.svelte";
+  import IntegrationProviderNavItem from "./IntegrationProviderNavItem.svelte";
 
   let {
     route,
@@ -151,18 +152,22 @@
       <ul class="int-your-apps-list" aria-label="Your apps">
         {#each connectedCards as card (card.id)}
           <li>
-            <button
-              type="button"
-              class="int-your-app-btn"
-              aria-current={route.kind === "provider" && route.providerId === card.id ? "page" : undefined}
-              onclick={() => { appsOpen = false; onSelectProvider(card.id); }}
+            <IntegrationProviderNavItem
+              title={card.title}
+              active={route.kind === "provider" && route.providerId === card.id}
+              buttonClass="int-your-app-btn"
+              labelClass="int-your-app-name"
+              onSelect={() => { appsOpen = false; onSelectProvider(card.id); }}
             >
-              <ProviderLogo providerId={card.id} label={card.title} size="sm" />
-              <span class="int-your-app-name">{card.title}</span>
-              {#if card.missing.length > 0}
-                <span class="int-your-app-warn" aria-label="Missing fields" title={`Missing: ${card.missing.join(", ")}`}></span>
-              {/if}
-            </button>
+              {#snippet mark()}
+                <ProviderLogo providerId={card.id} label={card.title} size="sm" />
+              {/snippet}
+              {#snippet badge()}
+                {#if card.missing.length > 0}
+                  <span class="int-your-app-warn" aria-label="Missing fields" title={`Missing: ${card.missing.join(", ")}`}></span>
+                {/if}
+              {/snippet}
+            </IntegrationProviderNavItem>
           </li>
         {/each}
       </ul>

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // UX affordance parity gate: v1 reference tree vs the current tree.
 //
-// Four v1 shell/Settings affordances vanished in the Svelte rewrite and nothing failed,
+// Some v1 controls disappeared in the Svelte rewrite without breaking the build,
 // because no check compared the two surfaces. `check-features.mjs` only asserts that a v2
 // module HAS a contract; it cannot tell that a v1 control lost its owner.
 //
@@ -32,7 +32,7 @@ const TEST_FILE = /(\.test\.|\.spec\.|__tests__|\.test-)/;
 const SOURCE_FILE = /\.(svelte|ts|tsx|js|jsx|mjs|css)$/;
 const list = (/** @type {string|string[]} */ value) => (Array.isArray(value) ? value : [value]);
 const both = (id, summary, v1g, v1m, v2g, v2m) => ({ id, summary, v1: { globs: list(v1g), marker: v1m }, v2: { globs: list(v2g), marker: v2m } });
-const gap = (id, summary, v1g, v1m, v2g, v2m, reason) => ({ ...both(id, summary, v1g, v1m, v2g, v2m), expect: "v1-only", reason });
+
 
 /** The affordance table: one row per v1 control that must keep an owner in v2.
  *  @type {Array<{ id: string, summary: string, v1: { globs: string[], marker?: string }, v2: { globs: string[], marker?: string }, expect?: "both"|"v1-only", reason?: string }>} */
@@ -55,14 +55,14 @@ export const AFFORDANCES = [
   both("shell.windows-taskbar", "Windows shell taskbar", "frontend/slices/appshell/components/shells/windows/taskbar.tsx", "taskbar", "frontend/svelte/src/lib/shell/WindowsTaskbar.svelte", "taskbar"),
   both("shell.windows-run-dialog", "Windows Run dialog", "frontend/slices/appshell/components/shells/windows/run-dialog.tsx", "run", "frontend/svelte/src/lib/shell/WindowsRunDialog.svelte", "run"),
   both("shell.mobile-home", "iOS/Android home screen chrome", ["frontend/slices/appshell/components/shells/ios/ios-home-chrome.tsx", "frontend/slices/appshell/components/shells/android/android-shell.tsx"], "home", ["frontend/svelte/src/lib/shell/IosHomeScreen.svelte", "frontend/svelte/src/lib/shell/AndroidShell.svelte"], "home"),
-  // v1 affordances with no v2 owner (open gaps)
-  gap("shell.app-switcher", "Cmd+Tab app switcher overlay", "frontend/slices/appshell/components/app-switcher.tsx", "switch", "frontend/svelte/src/lib/shell/AppSwitcher.svelte", "switch", "No v2 component. AppleDeviceSwitcher switches device previews, not windows."),
-  gap("shell.hot-corners", "Screen hot corners triggering shell actions", "frontend/slices/appshell/components/hot-corners.tsx", "corner", ["frontend/svelte/src/lib/shell/HotCorners.svelte", "frontend/svelte/src/lib/shell/hot-corners.ts"], "corner", "Deferred with the Tier 2 shell list in docs/progress; no v2 hot-corner owner."),
-  gap("shell.notification-center", "Notification history, distinct from toasts", "frontend/slices/appshell/components/notification-center.tsx", "notification", "frontend/svelte/src/lib/shell/NotificationCenter.svelte", "notification", "v2 keeps NotificationToast only; no history surface."),
-  gap("shell.server-connection-status", "Live/mock server connection pill", "frontend/slices/os-shell/server-connection-status.tsx", "Server connection mode", ["frontend/svelte/src/lib/shell/ServerConnectionStatus.svelte", "frontend/svelte/src/lib/shell/server-connection-status.ts"], "Server connection mode|connection mode", "v1 mounted serverConnectionStatusFeature; v2 has no equivalent status affordance."),
-  gap("shell.theme-quick-picker", "Menu-bar theme preset switcher", "frontend/slices/os-shell/theme-quick-picker.tsx", "Theme presets|preset", ["frontend/svelte/src/lib/shell/ThemeQuickPicker.svelte", "frontend/svelte/src/lib/shell/theme-quick-picker.ts"], "Theme presets", "v2 exposes presets only inside Settings (ThemePresetGallery)."),
-  gap("settings.live-wallpaper", "Live wallpaper picker (TSX or sandboxed HTML)", "frontend/slices/os-settings/components/live-wallpaper-rows.tsx", "Live wallpaper", ["frontend/svelte/src/lib/settings/LiveWallpaperRows.svelte", "frontend/svelte/src/lib/shell/live-wallpaper.ts"], "Live wallpaper|liveWallpaper", "Wallpaper ids survive; liveWallpaper has no v2 writer or reader."),
-  gap("shell.widget-picker", "Widget picker for adding/removing widgets", "frontend/slices/appshell/features/widgets/components/widget-picker.tsx", "widget", "frontend/svelte/src/lib/shell/WidgetPicker.svelte", "widget", "DesktopWidgets renders a fixed stack; no add/remove affordance in v2."),
+  // Desktop tools, notification history and appearance controls
+  both("shell.app-switcher", "Cmd+Tab app switcher overlay", "frontend/slices/appshell/components/app-switcher.tsx", "switch", "frontend/svelte/src/lib/shell/AppSwitcher.svelte", "onSelect\\(app\\.id\\)"),
+  both("shell.hot-corners", "Screen hot corners triggering shell actions", "frontend/slices/appshell/components/hot-corners.tsx", "corner", ["frontend/svelte/src/lib/shell/HotCorners.svelte", "frontend/svelte/src/lib/shell/hot-corners.ts"], "cornerAction"),
+  both("shell.notification-center", "Notification history, distinct from toasts", "frontend/slices/appshell/components/notification-center.tsx", "notification", "frontend/svelte/src/lib/shell/NotificationCenter.svelte", "subscribeHistory"),
+  both("shell.server-connection-status", "Server connection and demo status", "frontend/slices/os-shell/server-connection-status.tsx", "Server connection mode", ["frontend/svelte/src/lib/shell/ServerConnectionStatus.svelte", "frontend/svelte/src/lib/shell/server-connection-status.ts"], "checkServerConnection"),
+  both("shell.theme-quick-picker", "Menu-bar theme preset switcher", "frontend/slices/os-shell/theme-quick-picker.tsx", "Theme presets|preset", ["frontend/svelte/src/lib/shell/ThemeQuickPicker.svelte", "frontend/svelte/src/lib/shell/theme-quick-picker.ts"], "ThemePresetGallery"),
+  both("settings.live-wallpaper", "Live wallpaper picker (built-in effects)", "frontend/slices/os-settings/components/live-wallpaper-rows.tsx", "Live wallpaper", ["frontend/svelte/src/lib/settings/LiveWallpaperRows.svelte", "frontend/svelte/src/lib/shell/live-wallpaper.ts"], "Live wallpaper"),
+  both("shell.widget-picker", "Widget picker for adding/removing widgets", "frontend/slices/appshell/features/widgets/components/widget-picker.tsx", "widget", "frontend/svelte/src/lib/shell/WidgetPicker.svelte", "onToggle"),
   // widgets, notifications
   both("shell.desktop-widgets", "Desktop widget stack behind windows", "frontend/slices/appshell/features/widgets/components/desktop-widgets.tsx", "widget", "frontend/svelte/src/lib/shell/DesktopWidgets.svelte", "widget"),
   both("shell.widget-bar", "Mobile widget bar above the home screen", "frontend/slices/appshell/features/widgets/components/mobile-widgets.tsx", "widget", "frontend/svelte/src/lib/shell/WidgetsBar.svelte", "widget"),

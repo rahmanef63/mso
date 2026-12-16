@@ -47,11 +47,11 @@ idempotently with `bash scripts/gates.sh --install`.
 
 On non-`main` feature branches, `scripts/gates.sh` automatically runs `scripts/run-smart-gate.mjs --pr-fast`
 (typecheck, changed-file lint, all static checks including `check-features.mjs`, and affected Vitest
-targets — typically 20–45 s). On `main` (`bun run ship`), in CI, or with `MSO_GATE_FULL=1`
-(`bun run pr:local`), it runs the complete release gate: `bun run verify`, generated-changelog
-freshness (`gen-changelog.mjs --check`, which defers only for a local run on a non-main branch
-whose `docs/CHANGELOG.md` still matches `origin/main`; inside CI it always checks, so a stale PR
-cannot merge green), the strict high/critical dependency audit, and an
+targets — typically 20–45 s). `bun run pr:local` first checks the generated changelog with
+`MSO_CHANGELOG_STRICT=1`, matching GitHub Actions even on a feature branch. After committing
+changes, run `node scripts/gen-changelog.mjs` and commit the generated file with a
+`docs(changelog):` subject. The full release gate on `main`, in CI and in local PR verification
+runs `bun run verify`, the changelog check, the strict high/critical dependency audit, and an
 out-of-tree production build plus mandatory synthetic browser journeys (`scripts/verify-build.sh`
 with `--reflink=auto` and optional `MSO_E2E_JOBS=2`).
 `check-contrast.mjs` blocks palette regressions. None of the build verification touches the live

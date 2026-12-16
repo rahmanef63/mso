@@ -2,8 +2,15 @@
 // Exercises the shared browser/embed manager using synthetic accounts; never production credentials.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
-const pages = JSON.parse(execFileSync("bun", ["-e", 'import { integrationSetupPage } from "./lib/infra/setup-page"; console.log(JSON.stringify({standalone:integrationSetupPage().html,embedded:integrationSetupPage(true).html}))'], {encoding:"utf8"}));
+const pages = JSON.parse(execFileSync("bun", ["-e", 'import { integrationSetupPage } from "./lib/infra/setup-page"; console.log(JSON.stringify({standalone:integrationSetupPage(),embedded:integrationSetupPage(true)}))'], {encoding:"utf8"}));
+const navigationPath = "/assets/integration-provider-nav.js";
+const navigationBundle = readFileSync(new URL("../../frontend/svelte/build" + navigationPath, import.meta.url));
+const integrationsOrigin = "https://mso.example.com";
+function servePage(route, { html, csp }) {
+  return route.fulfill({ contentType: "text/html", headers: { "content-security-policy": csp }, body: html });
+}
 const users=[{id:"studio",label:"Studio",isDefault:true},{id:"personal",label:"Personal",isDefault:false}];
 const fixture={id:"work",label:"Delivery GitHub",provider:"github",source:"direct",authMethod:"token",scope:"account",state:"verified",isDefault:true,fields:[{key:"apiKey",label:"API key",stored:true}],verifiedAt:Date.now(),sharedFrom:null};
 const snapshot=user=>({version:2,user,users:users.map(row=>({...row,connectionCount:row.id==="studio"?1:0})),connections:user==="studio"?[fixture]:[],bindings:[]});
@@ -15,17 +22,27 @@ function manage(body){
  if(body.action==="user.delete"){const index=users.findIndex(x=>x.id===body.user);if(index>=0)users.splice(index,1)}
  return {ok:true,action:body.action};
 }
-const browser=await chromium.launch({...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {}),args:["--no-sandbox","--disable-dev-shm-usage"]});
+const browser=await chromium.launch({...(process.env.CHROME_PATH || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROME_PATH || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE} : {}),args:["--no-sandbox","--disable-dev-shm-usage"]});
 let checks=0,reveals=0,mutations=0;
 try{
  const page=await browser.newPage();
  const waitDelivery=async stage=>{try{await page.getByRole("heading",{name:"Delivery GitHub"}).waitFor({timeout:5000})}catch(error){console.error("Delivery GitHub missing at "+stage+"\n"+(await page.locator("body").innerText()).slice(0,2500));throw error}};
- await page.addInitScript(()=>{window.testClipboard={writes:[],fail:false};Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async value=>{if(window.testClipboard.fail)throw new Error("Clipboard unavailable");window.testClipboard.writes.push(value)}}})});
+ await page.addInitScript(()=>{
+  window.integrationMessages=[];
+  window.addEventListener("message",event=>{if(event.origin===location.origin)window.integrationMessages.push(event.data)});
+  window.cspViolations=[];
+  document.addEventListener("securitypolicyviolation",event=>window.cspViolations.push(event.violatedDirective));
+  window.testClipboard={writes:[],fail:false};Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async value=>{if(window.testClipboard.fail)throw new Error("Clipboard unavailable");window.testClipboard.writes.push(value)}}})});
  const errors=[];page.on("pageerror",error=>errors.push(error.message));
- await page.route("https://mso.example.com/**",route=>{
+ await page.route(integrationsOrigin+"/**",route=>{
   const url=new URL(route.request().url());
-  if(url.pathname==="/integrations")return route.fulfill({contentType:"text/html",body:pages.standalone});
-  if(url.pathname==="/integrations/manager")return route.fulfill({contentType:"text/html",body:pages.embedded});
+  if(url.pathname==="/test-embed")return route.fulfill({
+    contentType:"text/html",
+    body:'<iframe title="Embedded integrations" src="/integrations/embed" width="1200" height="800"></iframe>',
+  });
+  if(url.pathname==="/integrations")return servePage(route,pages.standalone);
+  if(url.pathname==="/integrations/manager"||url.pathname==="/integrations/embed")return servePage(route,pages.embedded);
+  if(url.pathname===navigationPath)return route.fulfill({contentType:"application/javascript",body:navigationBundle});
   if(url.pathname==="/api/auth/me")return route.fulfill({json:{role:"owner"}});
   if(url.pathname==="/api/v1/integrations"&&route.request().method()==="GET")return route.fulfill({json:snapshot(url.searchParams.get("user")||users.find(row=>row.isDefault)?.id||users[0]?.id||null)});
   if(url.pathname==="/api/v1/integrations"){
@@ -35,8 +52,14 @@ try{
  });
  await page.goto("https://mso.example.com/integrations");
  await waitDelivery("initial");
+ assert.equal(await page.evaluate(()=>typeof window.MsoIntegrationNavigation?.mountProviderNavigation), "function");
  const nav=page.getByRole("navigation",{name:"Integrations sections",exact:true});
  const providerCount=await page.locator(".integration-nav-group").first().getByRole("button",{includeHidden:true}).count();
+ const githubNav = nav.getByRole("button",{name:"GitHub",exact:true});
+ assert.equal(await githubNav.getAttribute("aria-current"),"page");
+ assert.equal(await githubNav.locator(".provider-count").innerText(),"1");
+ assert.equal(await nav.getByRole("button",{name:"Cloudflare",exact:true}).getAttribute("aria-current"),null);
+ assert.equal(await githubNav.count(),1);
  const mobileToggle=page.getByRole("button",{name:"Integrations sections",exact:true});
  const openSidebar=async()=>{if(await mobileToggle.isVisible()){if(await mobileToggle.getAttribute("aria-expanded")!=="true")await mobileToggle.click();await nav.waitFor();}};
  const closeSidebar=async()=>{if(await mobileToggle.isVisible()&&await mobileToggle.getAttribute("aria-expanded")==="true")await page.keyboard.press("Escape");};
@@ -50,7 +73,7 @@ try{
    await openSidebar();for(const action of ["Credential owners","Project routing","Transfer & backup","Add project MCP"])assert(await nav.getByRole("button",{name:action,exact:true}).isVisible(),action+" must stay discoverable in the Settings-style sidebar");checks++;await closeSidebar();
   }
  }
- for(const surface of ["/integrations","/integrations/manager"]){
+ for(const surface of ["/integrations","/integrations/manager","/integrations/embed"]){
  await page.goto("https://mso.example.com"+surface);await waitDelivery("large text "+surface);
  for(const width of [320,390]){
   await page.setViewportSize({width,height:844});
@@ -90,7 +113,27 @@ await connectionCard.getByRole("button",{name:"More actions for Delivery GitHub"
  await openSidebar();await owner.click();await page.getByRole("option",{name:/Studio/}).click();await nav.getByRole("button",{name:"GitHub",exact:true}).click();await waitDelivery("after user CRUD returns to Studio and selects GitHub");
  await page.getByRole("button",{name:"Add GitHub account",exact:true}).count();
  await page.getByRole("searchbox",{name:"Search integrations"}).fill("cloudflare");assert.equal(await page.locator(".integration-nav-group").first().getByRole("button",{includeHidden:true}).count(),providerCount);assert.equal(await page.locator(".integration-nav-group").first().getByRole("button").filter({visible:true}).count(),1);checks++;
+ const cloudflareNav=nav.getByRole("button",{name:"Cloudflare",exact:true});
+ await cloudflareNav.press("Enter");
+ await page.getByRole("heading",{name:"Cloudflare",exact:true}).waitFor();
+ assert.equal(await cloudflareNav.getAttribute("aria-current"),"page");
  await page.getByRole("searchbox",{name:"Search integrations"}).fill("");
+ assert.deepEqual(await page.evaluate(()=>window.cspViolations),[]);
+ await page.goto(integrationsOrigin+"/test-embed");
+ await page.waitForFunction(()=>window.integrationMessages.some(message=>message.type==="mso:integrations-ready"));
+ const embed=page.frameLocator('iframe[title="Embedded integrations"]');
+ const embeddedCloudflare=embed.getByRole("navigation",{name:"Integrations sections"}).getByRole("button",{name:"Cloudflare",exact:true});
+ assert.equal(await embeddedCloudflare.getAttribute("aria-current"),null);
+ await embeddedCloudflare.press("Enter");
+ await embed.getByRole("heading",{name:"Cloudflare",exact:true}).waitFor();
+ await page.waitForFunction(()=>window.integrationMessages.some(message=>message.type==="mso:integrations-selection"&&message.user==="studio"));
+ checks++;
+ await page.route(integrationsOrigin+navigationPath,route=>route.fulfill({status:404}));
+ await page.goto(integrationsOrigin+"/integrations");
+ await waitDelivery("without the optional navigation asset");
+ assert.equal(await page.evaluate(()=>window.MsoIntegrationNavigation),undefined);
+ await cloudflareNav.press("Enter");
+ await page.getByRole("heading",{name:"Cloudflare",exact:true}).waitFor();
  assert.deepEqual(errors,[]);checks++;
  console.log("Integrations browser: "+checks+" checks passed (Settings-style sidebar/detail, 320–1920 px, mobile drawer, light/dark, inline transfer, user CRUD).");
 }finally{await browser.close()}

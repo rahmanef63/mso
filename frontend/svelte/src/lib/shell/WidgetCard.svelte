@@ -1,9 +1,9 @@
 <script lang="ts">
   import "./WidgetCard.css";
   import { tick } from "svelte";
-  import { readWidget, widgetTitle } from "./widget-data.ts";
+  import { readLocalWidget, readWidget } from "./widget-data.ts";
   import type { SysStats } from "../host-api.ts";
-  import type { WidgetId, WidgetSize } from "./widget-registry.ts";
+  import { WIDGET_META, type WidgetId, type WidgetSize } from "./widget-registry.ts";
 
   // One card on the wallpaper layer. It owns no data of its own: the desktop fetches
   // /api/v1/sys/stats once and passes it down, so five widgets do not mean five polls.
@@ -11,6 +11,7 @@
     id,
     size = "m",
     stats = null,
+    now = new Date(),
     index = 0,
     count = 1,
     dragging = false,
@@ -25,6 +26,7 @@
     id: WidgetId;
     size?: WidgetSize;
     stats?: SysStats | null;
+    now?: Date;
     index?: number;
     count?: number;
     dragging?: boolean;
@@ -38,8 +40,9 @@
     onDragEnd?: () => void;
   } = $props();
 
-  let title = $derived(widgetTitle(id));
-  let reading = $derived(readWidget(id, stats));
+  let meta = $derived(WIDGET_META.find((widget) => widget.id === id));
+  let title = $derived(meta?.title ?? id);
+  let reading = $derived(readLocalWidget(id, now) ?? readWidget(id, stats));
   // A widget with no data yet shows its title and an empty body, not a fake zero.
   let hasMeter = $derived(reading?.pct !== null && reading?.pct !== undefined);
   // Reordering is keyboard-first: the live region announces the slot the widget landed in.
@@ -146,6 +149,6 @@
       </div>
     {/if}
   {:else}
-    <p class="widget-empty">Waiting for data</p>
+    <p class="widget-empty">{meta?.data ? "Waiting for data" : "Unavailable in this version"}</p>
   {/if}
 </article>

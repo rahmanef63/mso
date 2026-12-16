@@ -8,12 +8,21 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `integrations` share provider navigation across browser surfaces
+- `shell` connect desktop tools and precompress Svelte assets for the Rust host
+- `rust-shell` serve compressed assets with revalidation and ranges
+- `shell` restore live wallpaper and theme preset controls
+- `shell` edit desktop widgets from a gallery
+- `shell` add session notification center and connection status
 - `shell` animate desktop windows into their Dock and taskbar targets
 - `store` connect inventory, lifecycle receipts and extension management
 - `integrations` add bounded Convex, GitHub and Vercel actions and private forms
 
 **Fixed**
 
+- `ci` catch a stale changelog before local PR builds
+- `shell` close widgets on lock and verify negotiated Rust assets
+- `shell` dismiss theme picker with Escape from search
 - `installer` update semver to 7.8.6 for GHSA-rfgr-cjwv-66j6
 - `workflows` scope semantic status colors to graph badges
 - `workspace` keep compact controls readable and defer App Store dialogs
@@ -27,24 +36,35 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Faster**
 
+- `ci` compile Svelte once in the static verification job
 - `shell` load isolated demo fixtures only on the first demo request
 
 **Changed**
 
+- `rust-shell` bound directory reads with take and simplify template parsing
 - `workflows` keep graph styles with the canvas stylesheet
 
 **Tests**
 
+- `integrations` follow mobile owner navigation
+- `shell` require Svelte owners for seven desktop controls
+- `shell` preserve history item types after reset assertion
 - `integrations` isolate Convex dispatch from external network requests
 - `integrations` specify the malformed multiline Convex fixture directly
 
 **Docs**
 
+- link desktop controls within the README line budget
+- `shell` use the exact notification command in the desktop guide
 - audit remaining TSX references and correct runtime comments
 
 **Chores**
 
 - `bundle` re-baseline entry ceiling for provider workspace batch
+
+**Other**
+
+- `shell` preview live readings in the widget gallery
 
 ## 2026-12-15
 

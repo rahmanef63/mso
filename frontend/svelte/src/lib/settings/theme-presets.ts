@@ -2,6 +2,8 @@ export type {
   ThemePreset, ThemePresetGroup, ThemePresetGroupId, ThemePresetPalette,
 } from "./theme-preset-types.ts";
 import type { ThemePreset, ThemePresetGroup, ThemePresetGroupId, ThemePresetPalette } from "./theme-preset-types.ts";
+import { extractShellPrefsFromTweaks } from "../shell/shell-prefs-store.ts";
+import type { createPrefsController, PrefTweaks } from "./prefs-api.ts";
 
 export const PRESET_STYLE_ID = "os-theme-preset";
 
@@ -34,6 +36,19 @@ const PRESET_BY_NAME = new Map<string, ThemePreset>(PRESETS.map((p) => [p.name, 
 export function findThemePreset(name: string | null | undefined): ThemePreset | undefined {
   if (!name || HIDDEN_PRESET_NAMES.has(name)) return undefined;
   return PRESET_BY_NAME.get(name);
+}
+
+export async function saveThemePreset(
+  controller: ReturnType<typeof createPrefsController>,
+  tweaks: PrefTweaks | undefined,
+  name: string | null,
+): Promise<void> {
+  if (name !== null && !findThemePreset(name)) return;
+  const shell = extractShellPrefsFromTweaks(tweaks);
+  const patch: PrefTweaks = shell.migratedFromLegacyPreset
+    ? { shell: { ...tweaks?.shell, ...shell.prefs }, preset: name }
+    : { preset: name };
+  if (await controller.saveTweaks(patch)) applyThemePresetToDom(name);
 }
 
 export function themePresetSwatches(preset: ThemePreset): readonly string[] {

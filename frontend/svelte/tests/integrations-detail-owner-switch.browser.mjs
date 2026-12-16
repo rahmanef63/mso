@@ -5,8 +5,8 @@
  * no Convex call). Two owners, one provider each.
  *
  * Asserts:
- *   1. switching owner while a provider detail is open closes that detail, so no
- *      previous owner's connection stays on screen;
+ *   1. switching owner from a desktop detail or the mobile directory clears the
+ *      previous owner’s connection from the visible workspace;
  *   2. opening a provider under the new owner shows only that owner's rows;
  *   3. a change made inside the detail re-queries the owner being viewed, not the
  *      resolved default owner.
@@ -74,6 +74,8 @@ try {
 
   browser = await launchChromium();
   for (const width of [390, 1440]) {
+    const creates = [];
+    const grants = [];
     const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
     await context.route("**/api/**", async (route) => {
       const req = route.request();
@@ -81,11 +83,18 @@ try {
       const send = (v, s = 200) => route.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(v) });
       if (url.pathname === "/api/auth/me") return send({ authenticated: true, deviceId: "fixture-device-1234", deviceLabel: "Owner console", role: "owner" });
       if (url.pathname === "/api/v1/sys/stats") return send({ cpu: { pct: 12, cores: 4 }, mem: { used: 1e9, total: 4e9 }, disk: { used: 1e9, total: 8e9 }, uptime: 100 });
-      if (url.pathname === "/api/v1/infra/setup") return send({ token: "a".repeat(43), setup: { title: "Stripe", method: "direct", label: "Stripe", user: "bob", connection: "bob-new", source: "direct", authMethod: "direct", scope: "account", expiresAt: Date.now() + 60000, fields: [], guidance: { steps: [] } } });
+      if (url.pathname === "/api/v1/infra/setup") {
+        grants.push(req.postDataJSON());
+        return send({ token: "a".repeat(43), setup: {
+          title: "Stripe", method: "direct", label: "Stripe", user: "bob", connection: "bob-new",
+          source: "direct", authMethod: "direct", scope: "account", expiresAt: Date.now() + 60000,
+          fields: [], guidance: { steps: [] },
+        } });
+      }
       if (url.pathname !== "/api/v1/integrations") return send({});
       if (url.searchParams.get("view") === "catalog") return send(catalog);
       if (req.method() === "POST") {
-        requests.push(`${width}:POST`);
+        creates.push(req.postDataJSON());
         return send({ ok: true, action: "connection.create" });
       }
       const user = url.searchParams.get("user") ?? "alice";
@@ -103,12 +112,20 @@ try {
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
 
     // 1. Open Alice's provider detail.
-    await page.locator("li.int-card", { hasText: "GitHub" }).getByRole("button", { name: /GitHub/ }).click();
+    if (width === 390) {
+      await page.locator("li.int-card", { hasText: "GitHub" }).getByRole("button", { name: /GitHub/ }).click();
+    } else {
+      const app = page.getByRole("list", { name: "Your apps" }).getByRole("button", { name: /GitHub/ });
+      await app.press("Enter");
+      await expect(app).toHaveAttribute("aria-current", "page");
+    }
     const detail = page.getByRole("region", { name: /GitHub/ });
     await expect(detail.getByText(/Alice GitHub/)).toBeVisible();
-    // 2. Switch owner while the detail is open: the detail must not survive with
-    //    Alice's connection under Bob's snapshot.
-    await page.getByRole("button", { name: /^Bob/ }).click();
+    // The mobile detail header returns to the directory before exposing the owner rail.
+    if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
+
+    const owner = page.getByRole("group", { name: "Credential owner" });
+    await owner.getByRole("button", { name: /\bBob\b/ }).click();
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
     assert.equal(await page.getByRole("region", { name: /GitHub/ }).count(), 0, "an open detail must close on owner switch");
     assert.equal(await page.getByText("Alice GitHub").count(), 0, "the previous owner's connection must not remain visible");
@@ -126,18 +143,25 @@ try {
     // 4. Change something inside the detail; the re-query must stay on Bob.
     await bobDetail.getByLabel(/connection id/i).fill("bob-new");
     await bobDetail.getByRole("button", { name: "Create and configure" }).click();
-    await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible({ timeout: 10_000 });
-    // Give any stale default-owner refresh time to land before claiming stability.
-    await page.waitForTimeout(800);
+    await expect(page.getByText("Connection bob-new created for Stripe.", { exact: true })).toBeVisible();
+    await expect.poll(() => requests.filter((entry) => entry.startsWith(`${width}:GET`)).length).toBe(3);
+    assert.deepEqual(creates, [{
+      mode: "manage", action: "connection.create", confirm: true, user: "bob", provider: "stripe",
+      connection: "bob-new", label: "bob-new", authMethod: "direct", makeDefault: false,
+    }]);
+    assert.deepEqual(grants, [{ provider: "stripe", method: "direct", user: "bob", connection: "bob-new" }]);
+    assert.equal(await page.getByText("Alice GitHub").count(), 0, "setup must stay inside Bob's workspace");
+    if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
+    await expect(owner.getByRole("button", { name: /\bBob\b/ })).toHaveAttribute("aria-pressed", "true");
 
     await page.screenshot({ path: `${OUT}/integrations-detail-switch-${width}.png`, fullPage: true });
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
     // The change must have re-queried Bob, not the default owner.
     const ownerGets = requests.filter((entry) => entry.startsWith(`${width}:GET`));
-    assert.equal(ownerGets.at(-1), `${width}:GET ?user=bob`, `re-query after a change must target the viewed owner, got ${ownerGets.join(" | ")}`);
+    assert.deepEqual(ownerGets, [`${width}:GET (default)`, `${width}:GET ?user=bob`, `${width}:GET ?user=bob`]);
     await context.close();
-    console.log(`PASS width=${width} detail closes on owner switch, requery stays on the viewed owner`);
+    console.log(`PASS width=${width} owner switch and secure setup stay scoped to the viewed workspace`);
   }
 } finally {
   await browser?.close();
