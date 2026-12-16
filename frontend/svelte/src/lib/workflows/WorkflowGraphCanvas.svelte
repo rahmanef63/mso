@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+  import "./WorkflowGraphCanvas.css";
   import WorkflowPort from "./WorkflowPort.svelte";
   import { graphGestures, scaleCamera } from "../graph-camera.ts";
   import { bezierEdgePath, canAcceptInput, computeFitViewport, inputPortPos, outputPortPos, runStateStroke, STUDIO_NODE_H, STUDIO_NODE_W, statusTokens, synthesizeStudioGraph } from "./workflow-canvas-math.ts";
@@ -165,27 +166,3 @@
     </svg>
   </div>
 </figure>
-
-<style>
-  .wf-canvas-card { margin: 0; display: grid; gap: 0.5rem; min-width: 0; }
-  .wf-canvas-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
-  .wf-canvas-title, .wf-canvas-controls { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
-  .wf-canvas-count, .wf-zoom-pct { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .wf-canvas-badge { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.72rem; color: var(--muted); }
-  .wf-canvas-badge[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
-  .wf-canvas-badge[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
-  .wf-tool-btn { min-height: 1.9rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; }
-  .wf-connect-banner { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.35rem 0.55rem; border: 1px solid var(--accent); border-radius: 0.5rem; background: var(--panel-solid); font-size: 0.8rem; }
-  .wf-svg-wrap { width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); touch-action: none; }
-  .wf-svg-wrap svg { display: block; width: 100%; height: clamp(16rem, 49dvh, 37rem); user-select: none; }
-  .wf-pan-bg { cursor: grab; } .wf-node-group { cursor: move; } .wf-edge-group { cursor: pointer; }
-  .wf-canvas-controls button { min-width: var(--ui-control-height); min-height: var(--ui-control-height); padding-inline: 0.5rem; }
-  @container feature (max-width: 19rem) {
-    .wf-canvas-controls { width: 100%; gap: 0.25rem; }
-    .wf-canvas-controls button { flex: 1; min-width: 48px; padding-inline: 0.125rem; }
-    .wf-canvas-controls .danger { flex-basis: 100%; }
-  }
-  .wf-node-action:focus-visible rect:not([fill="transparent"]), .wf-edge-group:focus-visible path:last-of-type { stroke: var(--accent); stroke-width: 3; }
-  .wf-node-group text { pointer-events: none; }
-  .wf-canvas-title strong { overflow-wrap: anywhere; }
-</style>
