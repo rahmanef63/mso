@@ -154,6 +154,13 @@ describe("bin/mso", () => {
       // server-side MCP catalog. It is not a user-facing CLI verb by design.
       "/api/v1/agent-tools",
       "POST /api/internal/socket-policy", // Private Node-to-Next policy RPC, authenticated by a fresh per-process secret.
+      // ArtCraft Complete local CLIs and Universal Preview are driven by MCP V3 (`mso_apps.artcraft.*`)
+      // and the File Manager / Media Viewer UI, never raw shell CLI argv.
+      "/api/v1/artcraft",
+      "/api/v1/artcraft/capabilities",
+      "/api/v1/artcraft/jobs",
+      "/api/v1/artcraft/preview",
+      "/api/v1/artcraft/preview/artifact",
     ];
 
     // The CLI writes each call as `jget "/path"` / `jpost "/path"` / `jdel "/path"`,

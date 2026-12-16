@@ -157,7 +157,7 @@ describe("mso_system, mso_apps and mso_browser V3 tools", () => {
 
   it("registers all 9 legacy aliases uniquely with expected categories and schema", () => {
     const entries = registry.listActions();
-    expect(entries).toHaveLength(10);
+    expect(entries).toHaveLength(17);
     const aliases = entries.flatMap((entry) => entry.spec.legacyAliases ?? []);
     expect(aliases).toHaveLength(9);
     expect(new Set(aliases).size).toBe(9);
