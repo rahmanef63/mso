@@ -46,6 +46,35 @@
   }
 </script>
 
+{#snippet widgetGlyph(id: WidgetId)}
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {#if id === "cpu"}
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+      <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" />
+      <path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3" />
+    {:else if id === "mem"}
+      <path d="M3 7h18v9H3zM7 10v3m5-3v3m5-3v3M7 16v2m5-2v2m5-2v2" />
+    {:else if id === "disk"}
+      <rect x="4" y="7" width="16" height="11" rx="2" />
+      <path d="M4 14h16m-12 2h.01m3.5 0h.01" />
+    {:else if id === "net"}
+      <path d="M8 5v14m-4-4 4 4 4-4m4 4V5m-4 4 4-4 4 4" />
+    {:else if id === "uptime"}
+      <circle cx="12" cy="13.5" r="6.5" />
+      <path d="M10 3h4m-2 0v4m5 1 2-2m-7 4v3.5l2 1.5" />
+    {:else if id === "clock"}
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 7v5l3 2" />
+    {:else if id === "calendar"}
+      <rect x="4" y="6" width="16" height="14" rx="2" />
+      <path d="M8 4v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 3h2" />
+    {:else}
+      <rect x="5" y="5" width="14" height="14" rx="3" />
+      <path d="M9 12h6" />
+    {/if}
+  </svg>
+{/snippet}
+
 <dialog
   class="widget-picker"
   data-chrome={chrome}
@@ -73,11 +102,19 @@
         {@const added = config.enabled.includes(widget.id)}
         {@const reading = readLocalWidget(widget.id, now) ?? readWidget(widget.id, stats)}
         <li>
+          <div class="widget-glyph">{@render widgetGlyph(widget.id)}</div>
           <div class="widget-info">
             <h3>{widget.title}</h3>
             <p>{widget.description ?? "Unavailable in this version"}</p>
             {#if reading}
-              <p class="widget-preview">{reading.value}</p>
+              <div class="widget-preview">
+                <span>{reading.value}</span>
+                {#if reading.pct !== null}
+                  <div class="preview-track" aria-hidden="true">
+                    <div class="preview-fill" style:width={`${reading.pct}%`}></div>
+                  </div>
+                {/if}
+              </div>
             {/if}
           </div>
           <button
@@ -197,10 +234,10 @@
   }
 
   li {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.625rem;
     min-width: 0;
     padding: 0.625rem;
     background: var(--surface);
@@ -217,6 +254,22 @@
     border-radius: 1rem;
   }
 
+  .widget-glyph {
+    display: grid;
+    place-items: center;
+    width: 2.125rem;
+    aspect-ratio: 1;
+    color: var(--text);
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+  }
+
+  .widget-glyph svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
   .widget-info {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -227,15 +280,32 @@
     color: var(--muted);
   }
 
-  .widget-info .widget-preview {
-    margin-top: 0.25rem;
+  .widget-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.15rem;
     color: var(--text);
+    font-size: 0.8rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
+  .preview-track {
+    flex: 1;
+    max-width: 4rem;
+    height: 0.25rem;
+    overflow: hidden;
+    background: var(--border);
+    border-radius: 1rem;
+  }
+
+  .preview-fill {
+    height: 100%;
+    background: var(--accent);
+  }
+
   .widget-choice {
-    flex: none;
     min-width: 4.75rem;
     background: var(--panel-solid);
   }
