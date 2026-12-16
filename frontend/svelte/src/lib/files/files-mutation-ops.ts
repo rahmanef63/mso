@@ -1,43 +1,47 @@
-import {
-  createDirectory, deleteFsEntry, listDirectory, writeTextFile,
-} from "./files-api.ts";
-import {
-  batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry, uploadFsFiles,
-} from "./files-extended-api.ts";
+import { createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
+import { batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry } from "./files-extended-api.ts";
 import { joinFsPath, validateEntryName } from "./files-path-utils.ts";
 import { mediaKindFor } from "./files-meta.ts";
 import type { FilePreviewState, FilesReadyState } from "./files-controller-types.ts";
-import { sortFsEntries } from "./files-controller-types.ts";
-import type { UploadItem } from "./files-meta.ts";
 
 export type MutationContext = {
   readonly currentReady: FilesReadyState | null;
   readonly disposed: () => boolean;
   readonly emitReady: (patch: Partial<FilesReadyState>) => void;
-  readonly invalidatePreview: () => void;
   readonly fetcher: typeof fetch;
-  readonly bridge: unknown;
+  readonly bridge?: ShellBridge;
   readonly runMutation: (
-    work: (signal: AbortSignal, dirPath: string) => Promise<{ notice: string; actionError?: string | null; nextPreview?: FilePreviewState }>,
+    work: (signal: AbortSignal, dirPath: string) => Promise<MutationOutcome>,
     fallbackError: string,
   ) => Promise<boolean>;
 };
 
+export type MutationOutcome = {
+  notice: string;
+  actionError?: string | null;
+  updatePreview?: (preview: FilePreviewState) => FilePreviewState | undefined;
+};
+
+function previewIsWithin(preview: FilePreviewState, path: string): boolean {
+  return preview.kind !== "idle" && (preview.path === path || preview.path.startsWith(`${path}/`));
+}
+
 export function createMutationOps(ctx: MutationContext) {
   const runMutation = ctx.runMutation;
   const fetcher = ctx.fetcher;
-  const options = { fetcher: ctx.fetcher, bridge: ctx.bridge as never };
+  const options = { bridge: ctx.bridge };
 
 async function saveFile(path: string, content: string): Promise<boolean> {
   return runMutation(async (signal) => {
     await writeTextFile(path, content, signal, fetcher, options.bridge);
-    const curPrev = ctx.currentReady?.preview;
-    const nextPreview = curPrev && curPrev.kind === "ready" && curPrev.path === path
-      ? { ...curPrev, content }
-      : curPrev && curPrev.kind !== "idle" && curPrev.path === path
-        ? { kind: "ready" as const, path, name: curPrev.name, content }
-        : undefined;
-    return { notice: "File saved.", nextPreview };
+    return {
+      notice: "File saved.",
+      updatePreview: (preview) => {
+        if (preview.kind === "idle" || preview.path !== path) return;
+        if (preview.kind === "ready") return { ...preview, content };
+        return { kind: "ready", path, name: preview.name, content, mediaKind: mediaKindFor(preview.name) };
+      },
+    };
   }, "Could not save file. Check the backend and retry.");
 }
 
@@ -60,13 +64,10 @@ async function removeEntry(name: string): Promise<boolean> {
   return runMutation(async (signal, dirPath) => {
     const targetPath = joinFsPath(dirPath, trimmed);
     await deleteFsEntry(targetPath, signal, fetcher, options.bridge);
-    let nextPreview: FilePreviewState | undefined;
-    if (ctx.currentReady && ctx.currentReady.preview.kind !== "idle"
-        && (ctx.currentReady.preview.path === targetPath || ctx.currentReady.preview.path.startsWith(`${targetPath}/`))) {
-      ctx.invalidatePreview();
-      nextPreview = { kind: "idle" };
-    }
-    return { notice: `Deleted "${trimmed}".`, nextPreview };
+    return {
+      notice: `Deleted "${trimmed}".`,
+      updatePreview: (preview) => previewIsWithin(preview, targetPath) ? { kind: "idle" } : undefined,
+    };
   }, "Could not delete entry. Check the backend and retry.");
 }
 
@@ -83,11 +84,16 @@ async function renameEntry(fromName: string, toName: string): Promise<boolean> {
     await renameFsEntry(dirPath, fromName, cleanTo, signal, fetcher, options.bridge);
     const oldPath = joinFsPath(dirPath, fromName.trim());
     const newPath = joinFsPath(dirPath, cleanTo);
-    const curPrev = ctx.currentReady?.preview;
-    const nextPreview = curPrev && curPrev.kind === "ready" && curPrev.path === oldPath
-      ? { ...curPrev, path: newPath, name: cleanTo, mediaKind: mediaKindFor(cleanTo) }
-      : undefined;
-    return { notice: `Renamed "${fromName.trim()}" to "${cleanTo}".`, nextPreview };
+    return {
+      notice: `Renamed "${fromName.trim()}" to "${cleanTo}".`,
+      updatePreview: (preview) => {
+        if (!previewIsWithin(preview, oldPath)) return;
+        const mediaKind = mediaKindFor(cleanTo);
+        if (preview.kind !== "ready" || preview.path !== oldPath || preview.mediaKind !== mediaKind) return { kind: "idle" };
+        const entry = preview.entry ? { ...preview.entry, name: cleanTo, ext: undefined } : undefined;
+        return { ...preview, path: newPath, name: cleanTo, entry };
+      },
+    };
   }, "Could not rename entry. Check the backend and retry.");
 }
 
@@ -95,22 +101,17 @@ async function batchDelete(names: readonly string[]): Promise<boolean> {
   if (!names.length) return false;
   return runMutation(async (signal, dirPath) => {
     const res = await batchDeleteFsEntries(dirPath, names, signal, fetcher, options.bridge);
-    let nextPreview: FilePreviewState | undefined;
-    if (ctx.currentReady && ctx.currentReady.preview.kind !== "idle") {
-      const previewPath = ctx.currentReady.preview.path;
-      if (res.deleted.some((n) => {
-        const p = joinFsPath(dirPath, n);
-        return previewPath === p || previewPath.startsWith(`${p}/`);
-      })) {
-        ctx.invalidatePreview();
-        nextPreview = { kind: "idle" };
-      }
-    }
     const notice = res.deleted.length
       ? `Deleted ${res.deleted.length} ${res.deleted.length === 1 ? "item" : "items"}.`
       : "";
     const actionError = res.failed.length ? `Could not delete: ${res.failed.join(", ")}` : null;
-    return { notice, actionError, nextPreview };
+    return {
+      notice,
+      actionError,
+      updatePreview: (preview) => res.deleted.some((name) => previewIsWithin(preview, joinFsPath(dirPath, name)))
+        ? { kind: "idle" }
+        : undefined,
+    };
   }, "Could not delete selected items. Check the backend and retry.");
 }
 
@@ -123,7 +124,13 @@ async function batchTransfer(mode: "copy" | "move", names: readonly string[], de
       ? `${verb} ${res.transferred.length} ${res.transferred.length === 1 ? "item" : "items"} to "${destDir.trim()}".`
       : "";
     const actionError = res.failed.length ? `Could not ${mode}: ${res.failed.join(", ")}` : null;
-    return { notice, actionError };
+    return {
+      notice,
+      actionError,
+      updatePreview: (preview) => mode === "move" && res.transferred.some((name) => previewIsWithin(preview, joinFsPath(dirPath, name)))
+        ? { kind: "idle" }
+        : undefined,
+    };
   }, `Could not ${mode} selected items. Check the backend and retry.`);
 }
 

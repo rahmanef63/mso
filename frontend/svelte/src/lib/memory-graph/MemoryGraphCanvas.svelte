@@ -93,21 +93,20 @@
   }
 </script>
 
-<div class="mg-canvas" bind:clientWidth={width} bind:clientHeight={height} data-graph-layout={layout}>
+<div class="mg-canvas" data-graph-layout={layout}>
   <div class="mg-zoom" role="group" aria-label="Graph zoom controls">
     <button type="button" onclick={() => zoom(0.8)} aria-label="Zoom out">−</button>
-    <button type="button" onclick={() => zoom(1 / current.zoom)} aria-label="Zoom to actual size">{Math.round(current.zoom * 100)}%</button>
+    <button type="button" onclick={() => zoom(1 / current.zoom)} aria-label={`${Math.round(current.zoom * 100)}%, reset zoom to actual size`}>{Math.round(current.zoom * 100)}%</button>
     <button type="button" onclick={() => zoom(1.25)} aria-label="Zoom in">+</button>
     <button type="button" onclick={fit}>Fit</button>
   </div>
-  {#if Object.keys(dragOffsets).length}
-    <button class="mg-reset" type="button" onclick={() => { dragOffsets = {}; fit(); }}>Reset positions</button>
-  {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <svg
     role="application"
     aria-label={`Memory graph canvas with ${nodes.length} nodes and ${edges.length} links. Arrow keys pan, plus and minus zoom, F fits the graph.`}
     tabindex="0"
+    bind:clientWidth={width}
+    bind:clientHeight={height}
     use:graphGestures={{ read: () => current, write: value => view = value, fit, drag }}
   >
     <g transform={`translate(${current.x} ${current.y}) scale(${current.zoom})`}>
@@ -177,3 +176,6 @@
     </g>
   </svg>
 </div>
+{#if Object.keys(dragOffsets).length}
+  <button class="mg-reset" type="button" onclick={() => { dragOffsets = {}; fit(); }}>Reset positions</button>
+{/if}

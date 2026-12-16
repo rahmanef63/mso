@@ -1,0 +1,50 @@
+/* A paired status row must span the available width. The shell default
+   for a description list is a grid of independent metric tiles. */
+.runtime-diagnostics {
+  min-width: 0;
+  border: var(--feature-rule);
+  border-radius: var(--feature-panel-radius);
+  background: var(--feature-panel);
+  overflow-wrap: anywhere;
+}
+
+.runtime-diagnostics summary {
+  cursor: pointer;
+  min-height: var(--ui-control-height);
+  padding: .6rem var(--feature-padding);
+  font-weight: 600;
+}
+
+.runtime-diagnostics dl {
+  display: block;
+  margin: 0;
+}
+
+.win-body .runtime-diagnostics dl > div {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--feature-gap);
+  padding: .55rem var(--feature-padding);
+  background: transparent;
+  border: 0;
+  border-top: var(--feature-rule);
+  border-radius: 0;
+}
+
+.runtime-diagnostics dt {
+  color: var(--muted);
+  text-transform: none;
+  font-size: inherit;
+  letter-spacing: normal;
+}
+
+.runtime-diagnostics dd { text-align: end; margin: 0; font-size: inherit; }
+.runtime-diagnostics dd[data-tone="ok"] { color: var(--ok); }
+.runtime-diagnostics dd[data-tone="warn"] { color: var(--warn); }
+.runtime-diagnostics dd[data-tone="danger"] { color: var(--danger); }
+
+@container feature (max-width: 20rem) {
+  .win-body .runtime-diagnostics dl > div { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
+  .runtime-diagnostics dd { text-align: start; }
+}

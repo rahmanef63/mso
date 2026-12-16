@@ -20,3 +20,19 @@ it("shares confirmed actions with the CLI/MCP core and rejects secret-shaped met
   expect((await POST(req({mode:"manage",action:"user.create",confirm:true,user:"alice"}))).status).toBe(200);
   const response=await GET(new MsoRequest("https://mso.example.com/api/v1/integrations?view=users"));expect(await response.json()).toMatchObject({users:[{id:"alice"}],user:"alice"});
 });
+it("audits failed provider operations without copying rejected fields into the log", async () => {
+  const { POST } = await import("./route");
+  const { audit } = await import("@/lib/host/audit-api");
+  vi.mocked(audit).mockClear();
+  const response = await POST(req({
+    mode: "execute", operation: "vercel.env.secretSetup", provider: "vercel",
+    user: "untrusted-selector", connection: "preview", confirm: true,
+    arguments: { key: "PRIVATE_KEY", value: "never-log-this" },
+  }));
+  expect(response.status).toBe(400);
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({
+    action: "infra.write", ok: false, target: "integrations",
+    detail: "vercel.env.secretSetup.secret_input_forbidden",
+  }));
+  expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toMatch(/untrusted-selector|never-log-this|PRIVATE_KEY/);
+});

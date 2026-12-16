@@ -1,6 +1,7 @@
 <script lang="ts">
+  import "./runtime-diagnostics.css";
   import { onMount } from "svelte";
-  import { ApiError, readN8nApp, safeDashboardUrl, type ManagedAppItem } from "./runtime-apps-api.ts";
+  import { ApiError, readN8nApp, safeDashboardUrl, n8nEmbedSrc, type ManagedAppItem } from "./runtime-apps-api.ts";
 
   let { onOpenManagedApps }: { onOpenManagedApps?: () => void } = $props();
 
@@ -10,6 +11,7 @@
     | { kind: "error"; message: string };
 
   let view = $state<N8nView>({ kind: "loading" });
+  let checking = $state(true);
   let frameTick = $state(0);
   let frameError = $state<string | null>(null);
   let activeController: AbortController | undefined;
@@ -17,15 +19,16 @@
 
   let app = $derived(view.kind === "ready" ? view.app : null);
   let dashboardHref = $derived.by<string | null>(() => {
-    if (!app || !app.dashboardAvailable) return null;
+    if (!app) return null;
     return safeDashboardUrl(app.publicDashboardUrl);
   });
+  let embedSrc = $derived(n8nEmbedSrc(dashboardHref, typeof window === "undefined" ? "" : window.location.origin));
   let installed = $derived(Boolean(app?.installed) && app?.state !== "not-installed");
   let live = $derived(installed && app?.state === "running" && app?.healthy !== false);
 
   function tone(target: ManagedAppItem | null): "ok" | "danger" | "warn" | "neutral" {
     if (!target || !target.installed) return "warn";
-    if (target.state === "running" && target.healthy !== false) return "ok";
+    if (target.state === "running" && target.healthy === true) return "ok";
     if (target.state === "unhealthy" || target.state === "error" || target.healthy === false) return "danger";
     if (target.state === "starting") return "warn";
     return "neutral";
@@ -35,6 +38,7 @@
     const run = ++generation;
     activeController?.abort();
     const ctrl = (activeController = new AbortController());
+    checking = true;
     if (view.kind !== "ready") view = { kind: "loading" };
     try {
       const next = await readN8nApp(ctrl.signal);
@@ -43,6 +47,8 @@
       if (run === generation && !ctrl.signal.aborted) {
         view = { kind: "error", message: err instanceof ApiError ? err.message : "Could not load n8n status. Check the backend and retry." };
       }
+    } finally {
+      if (!ctrl.signal.aborted) checking = false;
     }
   }
 
@@ -59,13 +65,13 @@
   });
 </script>
 
-<section class="n8n" aria-labelledby="n8n-title" aria-busy={view.kind === "loading"} data-n8n-state={view.kind}>
+<section class="n8n" aria-labelledby="n8n-title" aria-busy={checking} data-n8n-state={view.kind}>
   <header class="feature-header n8n-bar">
     <div class="n8n-id">
       <span class="n8n-mark" aria-hidden="true">n8n</span>
       <h2 id="n8n-title" class="app-title">Workflow Automation</h2>
       {#if view.kind === "ready"}
-        <span class="pill" data-tone={tone(app)}>{app ? app.state : "not installed"}</span>
+        <span class="pill" data-tone={tone(app)}>{app?.installed ? app.state : "Not installed"}</span>
         {#if app?.healthy !== null && app?.healthy !== undefined}
           <span class="pill" data-tone={app.healthy ? "ok" : "danger"}>{app.healthy ? "healthy" : "unhealthy"}</span>
         {/if}
@@ -73,12 +79,14 @@
       {/if}
     </div>
     <div class="n8n-actions">
-      <button type="button" class="n8n-small" disabled={view.kind === "loading"} onclick={refresh}>
-        {view.kind === "loading" ? "Checking..." : "Refresh status"}
+      <button type="button" class="n8n-small" disabled={checking} onclick={refresh}>
+        {checking ? "Checking…" : "Refresh status"}
       </button>
-      {#if live && dashboardHref}
+      {#if live && app?.dashboardAvailable && embedSrc}
         <button type="button" class="n8n-small" onclick={reloadFrame}>Reload editor</button>
-        <a class="n8n-link" href={dashboardHref} target="_blank" rel="noopener noreferrer">Open externally</a>
+      {/if}
+      {#if live && app?.dashboardAvailable && dashboardHref}
+        <a class="n8n-link" href={dashboardHref} target="_blank" rel="noopener noreferrer">Open n8n</a>
       {/if}
     </div>
   </header>
@@ -87,44 +95,33 @@
     <p class="n8n-note" role="status">Checking n8n status on the host...</p>
   {:else if view.kind === "error"}
     <p class="feedback error" role="alert">{view.message}</p>
-  {:else if !installed}
+  {:else if !installed || !live || !app?.dashboardAvailable || !embedSrc}
     <div class="n8n-fallback">
-      <strong>n8n is not installed as a managed app on this host.</strong>
-      <ol>
-        <li>Install n8n through a container runtime or a systemd unit registered with MSO managed apps.</li>
-        <li>Confirm it appears as installed in Managed Apps and reports a dashboard URL.</li>
-        <li>Refresh status above, then the editor will open in this window.</li>
-      </ol>
+      {#if !installed}
+        <strong>n8n is unavailable on this host.</strong>
+        <p>Open Managed Apps to see installation options for this host.</p>
+      {:else if !live}
+        <strong>n8n is {app?.state === "running" ? "unhealthy" : app?.state}.</strong>
+        {#if app?.supportedActions.includes("start") && app.state === "stopped"}
+          <p>Start the service from Managed Apps, then refresh its status here.</p>
+        {/if}
+      {:else if !app?.dashboardAvailable || !dashboardHref}
+        <strong>n8n has no dashboard address available.</strong>
+        <p>Check its dashboard settings in Managed Apps.</p>
+      {:else}
+        <strong>n8n requires a separate HTTPS address for embedding.</strong>
+        <p>Use Open n8n to open the configured dashboard in a new tab.</p>
+      {/if}
       {#if onOpenManagedApps}
         <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
       {/if}
-      {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
-    </div>
-  {:else if !app?.dashboardAvailable || !dashboardHref}
-    <div class="n8n-fallback">
-      <strong>n8n is installed but has no reachable dashboard address.</strong>
-      <p>{live ? "Set the public dashboard URL on the host, then refresh status." : "Start n8n and check its public dashboard URL, then refresh status."}</p>
-      {#if onOpenManagedApps}
-        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
-      {/if}
-      {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
-      {#if app?.domainDiagnostic}<p class="n8n-diag">{app.domainDiagnostic}</p>{/if}
-    </div>
-  {:else if !live}
-    <div class="n8n-fallback">
-      <strong>n8n is {app?.state || "not running"}.</strong>
-      <p>Start it from Managed Apps. Return here and refresh status when it is healthy.</p>
-      {#if onOpenManagedApps}
-        <button type="button" class="primary" onclick={onOpenManagedApps}>Open Managed Apps</button>
-      {/if}
-      {#if app?.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
     </div>
   {:else}
     {#if frameError}<p class="feedback error" role="alert">{frameError}</p>{/if}
     <div class="n8n-frame">
       {#key frameTick}
         <iframe referrerpolicy="no-referrer"
-          src={`${dashboardHref}#embed-${frameTick}`}
+          src={embedSrc}
           title="n8n workflow editor"
           allow="clipboard-read; clipboard-write; fullscreen"
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
@@ -134,8 +131,21 @@
       {/key}
     </div>
     <p class="n8n-note">
-      n8n may refuse framing through its own headers. If the pane stays blank, use Open externally.
+      n8n may refuse framing through its own headers. If the pane stays blank, use Open n8n.
     </p>
+  {/if}
+  {#if app}
+    <details class="runtime-diagnostics" open={!embedSrc || !live}>
+      <summary>Host diagnostics</summary>
+      <dl>
+        {#if installed}<div><dt>Installation</dt><dd>{app.installationType}</dd></div>{/if}
+        <div><dt>Service state</dt><dd>{app.state.replace("-", " ")}</dd></div>
+        <div><dt>Health check</dt><dd data-tone={app.healthy === null ? undefined : app.healthy ? "ok" : "danger"}>{app.healthy === null ? "Unchecked" : app.healthy ? "Passed" : "Failed"}</dd></div>
+        <div><dt>Dashboard</dt><dd>{dashboardHref ? new URL(dashboardHref).host : "Unconfigured"}</dd></div>
+      </dl>
+      {#if app.diagnostic}<p class="n8n-diag">{app.diagnostic}</p>{/if}
+      {#if app.domainDiagnostic}<p class="n8n-diag">{app.domainDiagnostic}</p>{/if}
+    </details>
   {/if}
 </section>
 
@@ -164,9 +174,8 @@
     border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface));
   }
   .n8n-fallback > * { max-width: 65ch; overflow-wrap: anywhere; }
-  .n8n-fallback ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.375rem; font-size: 0.8125rem; }
   .n8n-fallback p, .n8n-note { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .n8n-diag { color: var(--warn); overflow-wrap: anywhere; }
+  .n8n-diag { margin: 0; padding: .5rem var(--feature-padding); color: var(--warn); overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }

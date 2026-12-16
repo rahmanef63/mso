@@ -14,6 +14,7 @@
     groups,
     busy = false,
     error = "",
+    blocked = false,
     onSave,
     onCancel,
     onRefresh,
@@ -24,6 +25,7 @@
     groups: ChannelGroupOption[];
     busy?: boolean;
     error?: string;
+    blocked?: boolean;
     onSave: (draft: ChannelDraft) => void;
     onCancel: () => void;
     onRefresh?: () => void;
@@ -52,12 +54,23 @@
   });
 
   let options = $derived(credentials.filter((option) => option.provider === draft.provider));
+  let credentialAvailable = $derived(options.some(option => `${option.user}::${option.connection}` === draft.credential));
   let hint = $derived(targetHint(draft.provider));
   let valid = $derived(draftValid(draft));
   let dirty = $derived(draftDirty(draft, initial));
 
+  $effect(() => {
+    if (!dirty) return;
+    const preventUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", preventUnload);
+    return () => window.removeEventListener("beforeunload", preventUnload);
+  });
+
   function changeProvider(next: "telegram" | "discord") {
-    draft = { ...draft, provider: next, credential: "" };
+    draft = { ...draft, provider: next, credential: "", defaultTarget: "", agentGroupId: "" };
   }
 
   function cancel() {
@@ -71,11 +84,23 @@
     onCancel();
   }
 
+  function keepEditing() {
+    confirmDiscard = false;
+    void tick().then(() => cancelButton?.focus());
+  }
+
+  function requestClose(event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (confirmDiscard) keepEditing();
+    else cancel();
+  }
+
   function submit(event: Event) {
     event.preventDefault();
     attempted = true;
     const parts = splitCredential(draft.credential);
-    if (!valid || !parts || busy || onRefresh || confirmDiscard || !options.length) return;
+    if (!valid || !parts || busy || blocked || confirmDiscard || !credentialAvailable) return;
     onSave({
       name: draft.name, provider: draft.provider,
       credentialUser: parts.user, credentialConnection: parts.connection,
@@ -91,13 +116,14 @@
       })
     : null);
 </script>
-<dialog class="feature-dialog" bind:this={modal} aria-labelledby="channel-editor-title" oncancel={event => { event.preventDefault(); cancel(); }}>
+<dialog class="feature-dialog" bind:this={modal} aria-labelledby="channel-editor-title" oncancel={requestClose}
+  onkeydown={event => { if (event.key === "Escape") requestClose(event); }}>
 <form class="editor" onsubmit={submit}>
   <header class="feature-header">
     <h3 id="channel-editor-title">{row ? "Edit channel" : "Add channel"}</h3>
     {#if health}<span class="pill" data-tone={healthTone(health)}>{healthLabel(health)}</span>{/if}
   </header>
-  <div class="fields">
+  <fieldset class="fields" disabled={busy}>
   <div class="field">
     <label for="channel-name">Name</label>
     <input id="channel-name" bind:value={draft.name} maxlength="120" placeholder="Support bot" autocomplete="off" aria-invalid={attempted && !draft.name.trim()} />
@@ -142,6 +168,7 @@
     <p class="editor-help">Only active workflows with a Channel Trigger node are listed.</p>
   </div>
 
+  {#if draft.provider === "telegram"}
   <div class="field">
     <label for="channel-group">Agent group (Telegram discussion)</label>
     <select id="channel-group" bind:value={draft.agentGroupId}>
@@ -149,19 +176,20 @@
       {#each groups as group (group.id)}<option value={group.id}>{group.name}</option>{/each}
     </select>
   </div>
+  {/if}
 
-  </div>
+  </fieldset>
   <label class="editor-toggle" for="channel-enabled">
     <span>
       <span class="editor-toggle-title">Enabled</span>
       <span class="editor-help">Allow outbound sends and verified inbound events.</span>
     </span>
-    <input id="channel-enabled" type="checkbox" bind:checked={draft.enabled} />
+    <input id="channel-enabled" type="checkbox" bind:checked={draft.enabled} disabled={busy} />
   </label>
 
   {#if row}
     <p class="editor-help">
-      Inbound endpoint: <code>{inboundPath(row.provider, row.id)}</code>
+      Inbound endpoint: <code>{inboundPath(draft.provider, row.id)}</code>
     </p>
   {/if}
 
@@ -172,13 +200,13 @@
       Discard unsaved changes to this channel?
       <span class="editor-confirm-actions">
         <button type="button" class="danger" onclick={() => { confirmDiscard = false; onCancel(); }}>Discard</button>
-        <button type="button" bind:this={keep} onclick={() => { confirmDiscard = false; cancelButton.focus(); }}>Keep editing</button>
+        <button type="button" bind:this={keep} onclick={keepEditing}>Keep editing</button>
       </span>
     </p>
   {/if}
 
   <div class="actions">
-    <button type="submit" class="primary" disabled={busy || !options.length || !!onRefresh || confirmDiscard}>{busy ? "Saving..." : row ? "Save channel" : "Create channel"}</button>
+    <button type="submit" class="primary" disabled={busy || !options.length || blocked || confirmDiscard}>{busy ? "Saving..." : row ? "Save channel" : "Create channel"}</button>
     <button type="button" bind:this={cancelButton} disabled={busy} onclick={cancel}>Cancel</button>
   </div>
 </form>
@@ -187,7 +215,7 @@
 <style>
   dialog { width: 39rem; }
   .editor { display: grid; gap: var(--feature-gap); min-width: 0; overflow-wrap: anywhere; }
-  .fields { display: grid; gap: var(--feature-gap); grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); align-items: start; }
+  .fields { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--feature-gap); grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); align-items: start; }
   .invalid { color: var(--danger); }
   .editor-help { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .editor-help code { font-size: 0.7rem; overflow-wrap: anywhere; }

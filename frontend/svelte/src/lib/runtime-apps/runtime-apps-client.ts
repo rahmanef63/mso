@@ -1,7 +1,5 @@
 import { ApiError } from "../host-api.ts";
 import { resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
-import type { CamoufoxStatus } from "./runtime-apps-types.ts";
-import { isRecord } from "./runtime-apps-guards.ts";
 
 export function statusMessage(status: number, label: string): string {
   if (status === 401 || status === 403) return "Your session is unavailable or this device no longer has access.";
@@ -13,7 +11,7 @@ export function statusMessage(status: number, label: string): string {
 
 export async function requestJson(
   method: "GET" | "POST", path: string, label: string, signal: AbortSignal,
-  fetcher: typeof fetch, bridge: ShellBridge, payload?: Record<string, unknown>,
+  fetcher: typeof fetch, bridge: ShellBridge, payload?: Record<string, unknown>, timeoutMs = 25_000,
 ): Promise<unknown> {
   const headers: Record<string, string> = { Accept: "application/json" };
   let body: string | undefined;
@@ -23,7 +21,7 @@ export async function requestJson(
   }
   const response = await fetcher(resolveApiUrl(path, bridge), {
     method, credentials: bridge.apiBaseOrigin ? "include" : "same-origin", cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]), headers,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]), headers,
     ...(body !== undefined ? { body } : {}),
   });
   const isJson = response.headers.get("content-type")?.includes("application/json") ?? false;
@@ -36,6 +34,3 @@ export async function requestJson(
     throw new ApiError(`The MSO ${label.toLowerCase()} response is invalid.`, 502);
   }
 }
-export {
-  validateCamoufoxSession, validateCamoufoxStatus, validateContainer,
-} from "./runtime-apps-validators.ts";

@@ -92,7 +92,7 @@
     padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); background: var(--panel);
   }
   .toolbar-brand { display: inline-flex; align-items: center; gap: 0.45rem; }
-  .toolbar-brand button[aria-expanded="true"], .toolbar-tools button.active { background: var(--fill2); color: var(--feature-action); }
+  .toolbar-brand button[aria-expanded="true"], .toolbar-tools button.active { background: var(--fill2); color: var(--text); box-shadow: inset 0 -2px var(--feature-action); }
   .path-form { display: flex; align-items: center; gap: 0.35rem; flex: 1 1 12rem; min-width: 0; }
   .path-form input {
     flex: 1 1 8rem; min-width: 0; min-height: 1.95rem; padding: 0.2rem 0.45rem;

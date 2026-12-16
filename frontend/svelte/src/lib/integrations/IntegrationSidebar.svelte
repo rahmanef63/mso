@@ -23,6 +23,9 @@
 
   let appsOpen = $state(false);
 
+  let tool = $derived(route.kind === "section" && route.section !== "apps" && route.section !== "connected"
+    ? route.section : "");
+
   function isSection(section: IntegrationsSection): boolean {
     return route.kind === "section" && route.section === section;
   }
@@ -69,7 +72,7 @@
 
     <button
       type="button"
-      class="int-nav-btn"
+      class="int-nav-btn int-nav-tool"
       aria-current={isSection("transfer") ? "page" : undefined}
       onclick={() => onSelectSection("transfer")}
     >
@@ -86,7 +89,7 @@
 
     <button
       type="button"
-      class="int-nav-btn"
+      class="int-nav-btn int-nav-tool"
       aria-current={isSection("snapshots") ? "page" : undefined}
       onclick={() => onSelectSection("snapshots")}
     >
@@ -103,7 +106,7 @@
     {#if hasComposio}
       <button
         type="button"
-        class="int-nav-btn"
+        class="int-nav-btn int-nav-tool"
         aria-current={isSection("composio") ? "page" : undefined}
         onclick={() => onSelectSection("composio")}
       >
@@ -116,6 +119,18 @@
         <span>Composio sessions</span>
       </button>
     {/if}
+    <label class="int-tools-picker">
+      <span class="sr-only">Integration tools</span>
+      <select value={tool} onchange={(event) => {
+        const value = event.currentTarget.value;
+        if (value === "transfer" || value === "snapshots" || value === "composio") onSelectSection(value);
+      }}>
+        <option value="" disabled>Tools</option>
+        <option value="transfer">Transfer</option>
+        <option value="snapshots">Convex snapshots</option>
+        {#if hasComposio}<option value="composio">Composio sessions</option>{/if}
+      </select>
+    </label>
   </div>
 
   <div class="int-your-apps" data-open={appsOpen ? "true" : "false"}>

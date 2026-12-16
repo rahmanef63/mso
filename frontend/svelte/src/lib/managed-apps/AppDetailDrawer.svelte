@@ -3,27 +3,33 @@
   import BackupsTab from "./BackupsTab.svelte";
   import JobsLogsTab from "./JobsLogsTab.svelte";
   import LifecycleTab from "./LifecycleTab.svelte";
-  import { brandFor, loopbackUrl } from "./appdeck-catalog";
+  import { brandFor, dashboardLink } from "./appdeck-catalog";
   import {
     createAppDeckDetail, DETAIL_TABS, initialDetailState, type DetailState, type DetailTab,
   } from "./appdeck-detail";
   import { requestProxyFrame, type ProxyFrame } from "./appdeck-proxy";
-  import { isRunning } from "./appdeck-view";
-  import { safeDashboardUrl, type ManagedAppItem } from "./managed-apps-api";
+  import { isRunning, lifecycleActions } from "./appdeck-view";
+  import { type ManagedAppItem } from "./managed-apps-api";
 
   let {
     app,
     onclose,
     onchanged,
+    allowLoopback = true,
+    refreshing = false,
   }: {
     app: ManagedAppItem;
     onclose: () => void;
     onchanged: () => void;
+    allowLoopback?: boolean;
+    refreshing?: boolean;
   } = $props();
 
   let controller = $state<ReturnType<typeof createAppDeckDetail> | undefined>(undefined);
   let detail = $state<DetailState>(initialDetailState());
   let lastRevision = 0;
+  let jobActive = $derived(detail.trackedJob?.status === "queued" || detail.trackedJob?.status === "running");
+  let actionBusy = $derived(detail.busy ?? (jobActive ? "job" : refreshing ? "refresh" : null));
 
   // The proxied frame is opt-in: the ticket is short lived, so asking for it on
   // mount would spend one on every drawer open even when the operator never
@@ -35,6 +41,7 @@
 
   let dialog: HTMLDialogElement;
   onMount(() => {
+    const trigger = document.activeElement;
     dialog.showModal();
     controller = createAppDeckDetail(app.id, (next) => {
       detail = next;
@@ -50,13 +57,21 @@
       dialog.close();
       frameAbort?.abort();
       controller?.dispose();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
+  });
+  $effect(() => {
+    if (!detail.trackedJob || !jobActive || detail.trackingError) return;
+    const timer = setTimeout(() => void controller?.refreshJob(), 2_000);
+    return () => clearTimeout(timer);
   });
 
   let brand = $derived(brandFor(app.id, app.name));
   let running = $derived(isRunning(app));
-  let dashboard = $derived(app.dashboardAvailable ? safeDashboardUrl(app.publicDashboardUrl) : null);
-  let loopback = $derived(loopbackUrl(brand.port));
+  let actions = $derived(lifecycleActions(app, app.supportedActions));
+  let dashboard = $derived(dashboardLink(app, brand.port, allowLoopback));
+  let canEmbed = $derived(app.installed && app.dashboardAvailable);
+  $effect(() => { if (!canEmbed) closeFrame(); });
 
   function selectTab(tab: DetailTab) {
     if (!controller || controller.state.tab === tab) return;
@@ -72,7 +87,9 @@
     frameState = "loading";
     frameError = null;
     try {
-      frame = await requestProxyFrame(app.id, controllerNext.signal);
+      const next = await requestProxyFrame(app.id, controllerNext.signal);
+      if (controllerNext.signal.aborted || !canEmbed) return;
+      frame = next;
       frameState = "idle";
     } catch (error) {
       if (controllerNext.signal.aborted) return;
@@ -104,10 +121,8 @@
   <div class="links">
     {#if dashboard}
       <a href={dashboard} target="_blank" rel="noopener noreferrer">Open dashboard</a>
-    {:else if running && loopback}
-      <a href={loopback} target="_blank" rel="noopener noreferrer">Open on this host</a>
     {/if}
-    {#if app.installed}
+    {#if canEmbed}
       {#if frame}
         <button class="ghost" onclick={closeFrame}>Close embedded view</button>
       {:else}
@@ -144,6 +159,16 @@
   {#if detail.error}
     <p class="feedback error" role="alert">{detail.error}</p>
   {/if}
+  {#if detail.trackedJob}
+    <p class="feedback" class:error={detail.trackedJob.status === "failed" || detail.trackedJob.status === "interrupted"}
+      role="status">{detail.trackedJob.kind === "install" ? "Install" : "Update"} job {detail.trackedJob.status}.</p>
+  {/if}
+  {#if detail.trackingError}
+    <div class="links">
+      <p class="feedback error" role="alert">{detail.trackingError}</p>
+      <button type="button" onclick={() => void controller?.refreshJob()}>Retry job status</button>
+    </div>
+  {/if}
 
   <div class="tabs" role="group" aria-label="App detail sections">
     {#each DETAIL_TABS as tab (tab.id)}
@@ -166,10 +191,12 @@
         appName={brand.name}
         installed={app.installed}
         {running}
+        {actions}
         preflight={detail.preflight}
         update={detail.update}
-        busy={detail.busy}
+        busy={actionBusy}
         onpreflight={() => void controller?.loadPreflight()}
+        oncheckupdate={() => void controller?.checkUpdate()}
         onaction={(action) => void controller?.act(action)}
         oninstall={() => void controller?.install()}
         onupdate={() => void controller?.update()}
@@ -185,7 +212,10 @@
     {:else}
       <BackupsTab
         backups={detail.backups}
-        busy={detail.busy}
+        canCreate={actions.backup}
+        restoreBlocked={running || !!app.diagnostic || app.state === "error"}
+        {running}
+        busy={actionBusy}
         onload={() => void controller?.loadBackups()}
         onbackup={() => void controller?.act("backup")}
         onrestore={(backupId) => void controller?.restore(backupId)}

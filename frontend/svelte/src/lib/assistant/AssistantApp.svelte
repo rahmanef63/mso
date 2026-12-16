@@ -1,6 +1,6 @@
 <script lang="ts">
   import "./AssistantApp.css";
-  import { onMount, tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { createAssistantController, initialAssistantState, type AssistantState } from "./assistant-controller";
   import { DEFAULT_STARTERS, findPlaybook } from "./assistant-presets";
   import { chatKey, syncDraft } from "./assistant-drafts";
@@ -9,8 +9,11 @@
   import ChatMessageItem from "./ChatMessageItem.svelte";
   import InspectorDrawer from "./InspectorDrawer.svelte";
   import ThreadsSidebar from "./ThreadsSidebar.svelte";
+  import { deleteWinStateKey, getWinState, setWinState } from "../shell/window-feature-state";
 
-  let { autoLoadModels = true }: { autoLoadModels?: boolean } = $props();
+  let { autoLoadModels = true, winId, role = "owner" }: {
+    autoLoadModels?: boolean; winId?: string; role?: "viewer" | "operator" | "owner" | null;
+  } = $props();
 
   let view = $state.raw<AssistantState>(initialAssistantState());
   let drafts = $state<Record<string, string>>({ [chatKey(null)]: "" });
@@ -38,21 +41,47 @@
     if (logEl && follow) logEl.scrollTop = logEl.scrollHeight;
   });
 
-  onMount(() => {
-    controller = createAssistantController((next) => {
+  $effect(() => {
+    const id = winId;
+    if (role !== "owner") {
+      view = initialAssistantState();
+      drafts = {};
+      deleteWinStateKey(id, "assistant.drafts");
+      deleteWinStateKey(id, "assistant.conversation");
+      return;
+    }
+    drafts = getWinState(id, "assistant.drafts", { [chatKey(null)]: "" });
+    const restored = getWinState<Partial<AssistantState>>(id, "assistant.conversation", {});
+    view = { ...initialAssistantState(), ...restored };
+    const nextController = createAssistantController((next) => {
       syncDraft(drafts, view, next);
       view = next;
-    });
+      const { activeThreadId, activeThreadTitle, activeThreadCreatedAt, activePlaybookId, selectedModel, messages, streaming } = next;
+      const last = messages.at(-1);
+      const retained = streaming && last?.role === "assistant"
+        ? [...messages.slice(0, -1), { ...last, error: "The response was interrupted. Retry your message." }]
+        : messages;
+      setWinState(id, "assistant.conversation", {
+        activeThreadId, activeThreadTitle, activeThreadCreatedAt, activePlaybookId, selectedModel, messages: retained,
+      });
+    }, { restored });
+    controller = nextController;
     if (autoLoadModels) {
-      void controller.loadModels();
-      void controller.loadWorkspace();
+      untrack(() => {
+        void nextController.loadModels();
+        void nextController.loadWorkspace();
+      });
     }
-    return () => controller?.dispose();
+    return () => { nextController.dispose(); controller = undefined; };
+  });
+
+  $effect(() => {
+    if (role === "owner") setWinState(winId, "assistant.drafts", $state.snapshot(drafts));
   });
 
   function submitDraft() {
     const text = drafts[draftKey]?.trim();
-    if (!text || view.streaming) return;
+    if (!text || view.streaming || !controller) return;
     follow = true;
     drafts[draftKey] = "";
     void controller?.sendMessage(text);
@@ -77,7 +106,7 @@
     }
     await tick();
     const selector = history
-      ? open ? "#assistant-thread-search" : ".show-chats"
+      ? open ? ".threads-pane input[type=search]" : ".show-chats"
       : open ? ".drawer-head button" : ".tools-toggle";
     root?.querySelector<HTMLElement>(selector)?.focus();
   }
@@ -101,6 +130,9 @@
   aria-busy={view.streaming || view.modelsLoading}
   data-assistant-streaming={view.streaming ? "true" : "false"}
 >
+  {#if role !== "owner"}
+    <p class="feedback pending" role="status">Owner role is required to use Alfa Assistant.</p>
+  {:else}
   <div class="cockpit-grid" class:compact class:has-threads={showThreads} class:has-inspector={showInspector}>
     {#if showThreads}
       <ThreadsSidebar
@@ -111,7 +143,12 @@
         onSelect={openChat}
         onNew={() => openChat()}
         onRename={(id, title) => void controller?.renameThread(id, title)}
-        onDelete={(id) => { delete drafts[chatKey(id)]; void controller?.deleteThread(id); }}
+        onReload={() => void controller?.loadThreads()}
+        onDelete={async (id) => {
+          if (await controller?.deleteThread(id)) delete drafts[chatKey(id)];
+          else return false;
+          return true;
+        }}
         onClose={() => togglePanel(true, false)}
       />
     {/if}
@@ -196,4 +233,5 @@
       />
     {/if}
   </div>
+  {/if}
 </section>

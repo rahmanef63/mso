@@ -80,12 +80,12 @@ export function createProcessesController(
   let disposed = false;
 
   return {
-    async refresh() {
+    async refresh({ keepVisible = false }: { keepVisible?: boolean } = {}) {
       if (disposed) return;
       const run = ++generation;
       active?.abort();
       const controller = (active = new AbortController());
-      update({ kind: "loading" });
+      if (!keepVisible) update({ kind: "loading" });
       try {
         const processes = await readProcesses(controller.signal, fetcher, bridge);
         if (disposed || run !== generation) return;

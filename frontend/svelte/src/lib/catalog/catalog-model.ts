@@ -25,7 +25,7 @@ export const CATALOG_SORTS: ReadonlyArray<{ id: CatalogSortId; label: string }> 
 ];
 
 /** Curated copy for the managed adapters MSO ships. Unknown ids fall back to the raw id. */
-const MANAGED_META: Record<string, { title: string; summary: string; category: CatalogCategory }> = {
+export const MANAGED_META: Record<string, { title: string; summary: string; category: CatalogCategory }> = {
   hermes: { title: "Hermes Agent", summary: "Agent runtime with dashboard, memory and MCP tools.", category: "ai-agents" },
   openclaw: { title: "OpenClaw", summary: "Agent control surface for long-running coding work.", category: "ai-agents" },
   "9router": { title: "9Router", summary: "One AI gateway routing agents across many providers.", category: "ai-agents" },
@@ -50,6 +50,7 @@ export type CatalogCard = {
   launchUrl: string | null;
   /** True for the single hero entry the storefront spotlights. */
   spotlight: boolean;
+  searchText?: string;
 };
 
 /** Only absolute http(s) URLs without embedded credentials may leave the app. */
@@ -72,7 +73,7 @@ export function classifyConnected(id: string, text: string): CatalogCategory {
 export function buildCatalogCards(snapshot: AppCatalogSnapshot): CatalogCard[] {
   const cards = snapshot.entries.map((entry): CatalogCard => {
     if (entry.kind === "managed") {
-      const meta = MANAGED_META[entry.id];
+      const meta = Object.hasOwn(MANAGED_META, entry.id) ? MANAGED_META[entry.id] : undefined;
       return {
         key: `managed:${entry.id}`, kind: "managed", id: entry.id,
         title: meta?.title ?? entry.id,
@@ -97,21 +98,21 @@ export function buildCatalogCards(snapshot: AppCatalogSnapshot): CatalogCard[] {
 }
 
 export function matchesCard(card: CatalogCard, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return `${card.title} ${card.id} ${card.summary} ${card.category} ${card.kind} ${card.meta}`
-    .toLowerCase().includes(q);
+  const category = CATALOG_CATEGORIES.find((entry) => entry.id === card.category)?.label;
+  const haystack = [card.title, card.id, card.summary, card.category, category, card.kindLabel, card.meta,
+    card.searchText].join(" ").toLowerCase();
+  return query.trim().toLowerCase().split(/\s+/).every((part) => haystack.includes(part));
 }
 
-export function filterCatalogCards(
-  cards: readonly CatalogCard[], query: string, category: CatalogCategoryId,
-): CatalogCard[] {
+export function filterCatalogCards<T extends CatalogCard>(
+  cards: readonly T[], query: string, category: CatalogCategoryId,
+): T[] {
   return cards.filter((card) =>
     (category === "all" || card.kind === category || card.category === category)
     && matchesCard(card, query));
 }
 
-export function sortCatalogCards(cards: readonly CatalogCard[], sort: CatalogSortId): CatalogCard[] {
+export function sortCatalogCards<T extends CatalogCard>(cards: readonly T[], sort: CatalogSortId): T[] {
   const copy = [...cards];
   if (sort === "name") return copy.sort((a, b) => a.title.localeCompare(b.title));
   if (sort === "kind") {

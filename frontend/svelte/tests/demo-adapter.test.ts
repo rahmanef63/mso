@@ -35,6 +35,22 @@ test("isDemoMode recognizes ?demo=1, ?demo=true, and demo build mode", () => {
   assert.equal(isDemoMode({ search: "" }, "production"), false);
 });
 
+test("simultaneous first requests share one isolated demo workspace and honor cancellation", async () => {
+  let calls = 0;
+  const offline = createDemoFetch(async () => { calls++; throw new Error("unexpected host request"); });
+  const stop = new AbortController();
+  const cancelled = offline("/api/prefs", { method: "POST", body: "{}", signal: stop.signal });
+  stop.abort();
+  await Promise.all([
+    assert.rejects(cancelled, { name: "AbortError" }),
+    writeTextFile("/home/demo/one.txt", "one", SIG(), offline, BRIDGE),
+    writeTextFile("/home/demo/two.txt", "two", SIG(), offline, BRIDGE),
+  ]);
+  assert.equal(await readTextFile("/home/demo/one.txt", SIG(), offline, BRIDGE), "one");
+  assert.equal(await readTextFile("/home/demo/two.txt", SIG(), offline, BRIDGE), "two");
+  assert.equal(calls, 0);
+});
+
 test("demo virtual filesystem supports list, read, write, mkdir, copy, move, search, delete, and usage", async () => {
   let networkCalls = 0;
   const baseFetch: typeof fetch = async () => {
@@ -103,7 +119,7 @@ test("demo /api/prefs persists only in session memory and stays isolated per ins
   assert.equal(networkCalls, 0);
 });
 
-test("demo fetch satisfies all 33-app API contracts with zero network calls", async () => {
+test("demo fetch satisfies workspace API contracts with zero network calls", async () => {
   let networkCalls = 0;
   const baseFetch: typeof fetch = async (input) => {
     networkCalls++;
@@ -166,7 +182,7 @@ test("demo fetch satisfies all 33-app API contracts with zero network calls", as
   const mem = await readMemoryGraph(SIG(), demoFetch, BRIDGE);
   assert.equal(mem.nodes.length, 2);
   const catalog = await readAppCatalog(SIG(), demoFetch, BRIDGE);
-  assert.equal(catalog.entries.length, 2);
+  assert.deepEqual(catalog.entries, ["n8n", "t3", "hermes", "openclaw", "9router", "orca"].map(id => ({ kind: "managed", id })));
   const features = await readModularFeatures(SIG(), demoFetch, BRIDGE);
   assert.equal(features.features.length, 1);
   const skills = await readSkills(SIG(), demoFetch, BRIDGE);

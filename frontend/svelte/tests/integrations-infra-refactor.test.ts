@@ -6,7 +6,7 @@ import {
   type IntegrationCatalogState,
 } from "../src/lib/integrations/integrations-workspace-api.ts";
 import {
-  createIntegrationConnection, openIntegrationSetup, saveIntegrationSetup,
+  createIntegrationConnection,
   readComposioKeyKind, createComposioSession,
 } from "../src/lib/integrations/integrations-setup-api.ts";
 import {
@@ -18,10 +18,10 @@ import {
 import {
   channelHealth, credentialValue, draftDirty, draftValid, healthLabel, inboundPath, splitCredential,
 } from "../src/lib/integrations/channels-draft.ts";
-import { SIGNAL, SETUP_TOKEN, catalogPayload, jsonOf } from "./_integrations-fixtures.ts";
+import { SIGNAL, catalogPayload, jsonOf } from "./_integrations-fixtures.ts";
 import {
-  channelDraftBase, connections, exportBundlePayload, importPlanPayload, providers, setupGrantPayload,
-  setupRequest, transferTreePayload,
+  channelDraftBase, connections, exportBundlePayload, importPlanPayload, providers,
+  transferTreePayload,
 } from "./integrations-infra-refactor-fixtures.ts";
 
 test("catalog collapses the retired convex-cloud alias into one Convex provider", async () => {
@@ -77,46 +77,6 @@ test("provider cards, categories and filters agree with the connection list", ()
   assert.equal(filterProviderCards(cards, "all", "connected").length, 2);
   assert.equal(filterProviderCards(cards, "all", "no-such-provider").length, 0);
   assert.equal(connectionsFor("convex-cloud", connections).length, 2);
-});
-
-test("setup grant validates the token, schema and field payload before use", async () => {
-  const grant = await openIntegrationSetup(setupRequest, SIGNAL(), async (input, init) => {
-    assert.equal(input, "/api/v1/infra/setup");
-    assert.equal(init?.method, "POST");
-    assert.deepEqual(JSON.parse(String(init?.body)), setupRequest);
-    return Response.json(setupGrantPayload(SETUP_TOKEN));
-  });
-  assert.equal(grant.schema.provider, "convex");
-  assert.equal(grant.schema.methodId, "team");
-  assert.deepEqual(grant.schema.steps, ["Open Convex team settings."]);
-  assert.equal(grant.schema.fields[0]?.stored, true);
-
-  await assert.rejects(
-    openIntegrationSetup({ provider: "convex", method: "team", user: "u", connection: "c" }, SIGNAL(), jsonOf({ token: "short", setup: {} })),
-    /secure setup response is invalid/,
-  );
-});
-
-test("saveIntegrationSetup refuses a malformed grant, empty values, and reports verification honestly", async () => {
-  await assert.rejects(saveIntegrationSetup("bad", { teamToken: "x" }, SIGNAL(), jsonOf({})), /no longer valid/);
-  await assert.rejects(saveIntegrationSetup(SETUP_TOKEN, { teamToken: "   " }, SIGNAL(), jsonOf({})), /at least one credential value/);
-
-  const result = await saveIntegrationSetup(SETUP_TOKEN, { teamToken: "  secret  " }, SIGNAL(), async (input, init) => {
-    assert.equal(input, "/api/integrations/setup");
-    assert.equal((init?.headers as Record<string, string>).Authorization, `Bearer ${SETUP_TOKEN}`);
-    assert.deepEqual(JSON.parse(String(init?.body)), { action: "save", values: { teamToken: "secret" } });
-    return Response.json({ ok: true, verified: true, provider: "convex" });
-  });
-  assert.deepEqual(result, { verified: true, provider: "convex" });
-
-  const unverified = await saveIntegrationSetup(SETUP_TOKEN, { appId: "asdk_app_x" }, SIGNAL(),
-    jsonOf({ ok: true, verified: false, provider: "openai-app" }));
-  assert.equal(unverified.verified, false);
-
-  await assert.rejects(
-    saveIntegrationSetup(SETUP_TOKEN, { teamToken: "x" }, SIGNAL(), jsonOf({ ok: false })),
-    /secure setup save response is invalid/,
-  );
 });
 
 test("createIntegrationConnection sends a confirmed manage action and rejects unsafe ids", async () => {

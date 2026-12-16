@@ -18,19 +18,24 @@
     tabbed?: boolean;
   } = $props();
 
+  const uid = $props.id();
+  let minimumId = 2;
   let tabs = $state<Tab[]>([createTab(1)]);
   let activeId = $state(1);
   let statuses = $state<Record<number, TabStatus>>({});
 
   function add() {
-    const next = addTab(tabs);
+    const next = addTab(tabs, initialCwd, minimumId);
     if (next.activeId === null) return;
+    minimumId = next.activeId + 1;
     tabs = next.tabs;
     activeId = next.activeId;
   }
 
   function close(id: number) {
-    const next = closeTab(tabs, id);
+    const next = tabs.length === 1 && tabs[0].id === id
+      ? addTab([], initialCwd, minimumId++)
+      : closeTab(tabs, id);
     tabs = next.tabs;
     if (activeId === id && next.activeId !== null) activeId = next.activeId;
     const { [id]: _dropped, ...rest } = statuses;
@@ -49,13 +54,13 @@
 
 <section
   class="terminal-shell"
-  aria-labelledby="terminal-title"
+  aria-label="Terminal"
   data-terminal-state={statuses[activeId] ?? "disconnected"}
 >
-  <h2 id="terminal-title" class="sr-only">Terminal</h2>
+
 
   {#if tabbed}
-    <TerminalTabs {tabs} {activeId} {statuses} onselect={(id) => (activeId = id)} onadd={add} onclose={close} onrename={rename} />
+    <TerminalTabs {uid} {tabs} {activeId} {statuses} onselect={(id) => (activeId = id)} onadd={add} onclose={close} onrename={rename} />
   {/if}
 
   <div class="panes">
@@ -63,6 +68,7 @@
       {#if tabbed || tab.id === activeId}
         <TerminalPane
           tabId={tab.id}
+          tabGroup={tabbed ? uid : undefined}
           initialCwd={tab.cwd ?? initialCwd}
           {autoConnect}
           initialCommand={tab.id === 1 ? initialCommand : undefined}

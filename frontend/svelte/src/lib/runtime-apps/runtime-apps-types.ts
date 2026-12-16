@@ -6,8 +6,16 @@ export type CamoufoxStatus = {
   viewerReady?: boolean;
   activeState?: string;
   unit?: string;
+  loadState?: string;
+  unitFileState?: string;
   detail?: string;
   bus?: "ok" | "unavailable";
+};
+export const VIEWER_TRANSPORT_STATES = ["reachable", "unconfigured", "tls", "dns", "network", "http", "client-only"] as const;
+export type CamoufoxViewerTransport = {
+  reachable: boolean;
+  state: typeof VIEWER_TRANSPORT_STATES[number];
+  message: string;
 };
 export type CamoufoxSession = {
   hasPassword: boolean;

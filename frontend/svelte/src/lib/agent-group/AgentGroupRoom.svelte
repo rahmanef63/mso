@@ -20,8 +20,18 @@
     ondelete: () => void;
   } = $props();
   let confirming = $state(false);
+  const uid = $props.id();
   let removeButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
+  let pastRunId = $state("");
+  let displayedRun = $derived(group.runs.find((item) => item.id === pastRunId) ?? run);
+  let canDelete = $derived(!busy && !mutationBusy && run?.state !== "running");
+
+  async function cancelDelete() {
+    confirming = false;
+    await tick();
+    removeButton?.focus();
+  }
 </script>
 
 <div class="ag-room" aria-label="Discussion room">
@@ -34,16 +44,13 @@
     <div class="actions">
       {#if confirming}
         <span>Delete {group.name}?</span>
-        <button type="button" bind:this={cancelButton} onclick={async () => {
-          confirming = false;
-          await tick();
-          removeButton?.focus();
-        }}>Cancel</button>
-        <button type="button" class="danger" disabled={busy || mutationBusy}
+        <button type="button" bind:this={cancelButton} onclick={cancelDelete}>Cancel</button>
+        <button type="button" class="danger" disabled={!canDelete}
           onclick={() => { confirming = false; ondelete(); }}>Confirm delete</button>
       {:else}
         <button type="button" disabled={busy || mutationBusy} onclick={onedit}>Edit</button>
-        <button type="button" class="danger" bind:this={removeButton} disabled={busy || mutationBusy}
+        <button type="button" class="danger" bind:this={removeButton} disabled={!canDelete}
+          title={run?.state === "running" ? "Stop the active run before deleting this group" : undefined}
           onclick={async () => { confirming = true; await tick(); cancelButton?.focus(); }}>Delete</button>
       {/if}
     </div>
@@ -51,10 +58,11 @@
 
   <form class="ag-topic-form" onsubmit={onstart}>
     <div class="field">
-      <label for="ag-topic">Discussion topic</label>
+      <label for={`${uid}-topic`}>Discussion topic</label>
       <textarea
-        id="ag-topic"
+        id={`${uid}-topic`}
         rows="2"
+        maxlength="4000"
         value={topic}
         disabled={!group.enabled || busy}
         placeholder={group.enabled ? "What should the group discuss?" : "This group is disabled"}
@@ -62,7 +70,8 @@
       ></textarea>
     </div>
     <div class="actions">
-      <button type="submit" class="primary" disabled={!group.enabled || busy || mutationBusy || !topic.trim() || run?.state === "running"}>
+      <button type="submit" class="primary" disabled={!group.enabled || busy || mutationBusy || !topic.trim() || run?.state === "running"}
+        onclick={() => { pastRunId = ""; }}>
         {busyAction === "run" ? "Starting..." : "Start run"}
       </button>
       {#if run?.state === "running"}
@@ -73,8 +82,19 @@
     </div>
   </form>
 
-  {#if run}
-    <AgentGroupTranscript run={run} busy={busy} onstop={onstop} />
+  {#if displayedRun}
+    {#if group.runs.length > 1}
+      <label class="ag-history">
+        <span>Discussion transcript</span>
+        <select bind:value={pastRunId}>
+          <option value="">{run?.state === "running" ? "Active run" : "Latest run"}</option>
+          {#each group.runs.filter((item) => item.id !== run?.id || item.id === pastRunId) as item (item.id)}
+            <option value={item.id}>{item.prompt}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    <AgentGroupTranscript run={displayedRun} />
   {:else}
     <p class="ag-meta">No runs yet. Set a topic and start the first discussion.</p>
   {/if}
@@ -97,4 +117,6 @@
   .pill { font-size: .875em; color: var(--muted); }
   .pill + .pill::before { content: "· "; }
   .ag-topic-form label { font-weight: 600; }
+  .ag-history { display: grid; gap: 0.375rem; font-weight: 600; min-width: 0; }
+  .ag-history select { width: 100%; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
 </style>

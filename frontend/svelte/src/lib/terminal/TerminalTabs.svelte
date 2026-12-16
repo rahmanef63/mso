@@ -5,6 +5,7 @@
   import { tick } from "svelte";
 
   let {
+    uid,
     tabs,
     activeId,
     statuses = {},
@@ -13,6 +14,7 @@
     onclose,
     onrename,
   }: {
+    uid: string;
     tabs: Tab[];
     activeId: number;
     statuses?: Record<number, string>;
@@ -22,6 +24,7 @@
     onrename: (id: number, title: string) => void;
   } = $props();
 
+  let activeTab = $derived(tabs.find(tab => tab.id === activeId));
   let editingId = $state<number | null>(null);
   let draft = $state("");
 
@@ -34,6 +37,12 @@
   }
 
   function navigate(event: KeyboardEvent, tab: Tab) {
+    if (event.key === "Delete") {
+      event.preventDefault();
+      onclose(tab.id);
+      void tick().then(() => strip?.querySelector<HTMLButtonElement>(".selected .tab-select")?.focus());
+      return;
+    }
     if (event.key === "F2") { event.preventDefault(); void startRename(tab); return; }
     const idx = tabs.indexOf(tab);
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
@@ -42,8 +51,19 @@
     if (next < 0) return;
     event.preventDefault();
     onselect(tabs[next].id);
-    strip.querySelectorAll<HTMLButtonElement>(".tab-select")[next]?.focus();
+    void tick().then(() => strip?.querySelector<HTMLButtonElement>(".selected .tab-select")?.focus());
   }
+
+  $effect(() => {
+    // Renaming and closing a neighbour change the geometry even if the selected ID stays the same.
+    const current = editingId ?? activeId;
+    const title = tabs.find(tab => tab.id === current)?.title;
+    if (!title) return;
+    void tick().then(() => {
+      const tab = strip?.querySelector<HTMLElement>('[data-tab-id="' + current + '"]');
+      tab?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+  });
 
   function commit() {
     if (editingId === null) return;
@@ -57,44 +77,51 @@
   }
 </script>
 
-<div class="tabstrip" bind:this={strip} role="tablist" aria-label="Terminal windows">
-  {#each tabs as tab (tab.id)}
-    <div class="tab" class:selected={tab.id === activeId}>
-      {#if editingId === tab.id}
-        <input
-          aria-label="Window name"
-          class="rename"
-          bind:value={draft}
-          onkeydown={(event) => {
-            if (event.key === "Enter") { event.preventDefault(); commit(); }
-            else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); }
-            else return;
-            void tick().then(() => strip.querySelector<HTMLButtonElement>(".selected .tab-select")?.focus());
-          }}
-          onblur={commit}
-          autocomplete="off"
-          maxlength="40"
-        />
-      {:else}
-        <button
-          type="button"
-          role="tab"
-          class="tab-select"
-          aria-selected={tab.id === activeId}
-          tabindex={tab.id === activeId ? 0 : -1}
-          onkeydown={(event) => navigate(event, tab)}
-          onclick={() => onselect(tab.id)}
-          ondblclick={() => startRename(tab)}
-          title={`${tab.title}. Double click or press F2 to rename`}
-        >
-          <span class="dot" data-state={statuses[tab.id] ?? "disconnected"} aria-hidden="true"></span>
-          <span class="label">{tab.title}</span>
-        </button>
-        <button type="button" class="tab-x" aria-label={`Close ${tab.title}`} title="Close window"
-          onclick={() => onclose(tab.id)}>×</button>
-      {/if}
-    </div>
-  {/each}
+<div class="tabstrip">
+  <div class="terminal-tabs" bind:this={strip} role="tablist" aria-label="Terminal windows">
+    {#each tabs as tab (tab.id)}
+      <div class="tab" data-tab-id={tab.id} class:selected={tab.id === activeId}>
+        {#if editingId === tab.id}
+          <input
+            aria-label="Window name"
+            class="rename"
+            bind:value={draft}
+            onkeydown={(event) => {
+              if (event.key === "Enter") { event.preventDefault(); commit(); }
+              else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); }
+              else return;
+              void tick().then(() => strip.querySelector<HTMLButtonElement>(".selected .tab-select")?.focus());
+            }}
+            onblur={commit}
+            autocomplete="off"
+            maxlength="40"
+          />
+        {:else}
+          <button
+            type="button"
+            role="tab"
+            id={uid + "-tab-" + tab.id}
+            aria-controls={uid + "-pane-" + tab.id}
+            class="tab-select"
+            aria-selected={tab.id === activeId}
+            tabindex={tab.id === activeId ? 0 : -1}
+            onkeydown={(event) => navigate(event, tab)}
+            onclick={() => onselect(tab.id)}
+            onauxclick={(event) => { if (event.button === 1) onclose(tab.id); }}
+            ondblclick={() => startRename(tab)}
+            title={`${tab.title}. Double click or press F2 to rename`}
+          >
+            <span class="dot" data-state={statuses[tab.id] ?? "disconnected"} aria-hidden="true"></span>
+            <span class="label">{tab.title}</span>
+          </button>
+        {/if}
+      </div>
+    {/each}
+  </div>
+  {#if activeTab}
+    <button type="button" class="tab-x" aria-label={`Close ${activeTab.title}`}
+      title={`Close ${activeTab.title} (Delete)`} onclick={() => onclose(activeId)}>×</button>
+  {/if}
   <button
     type="button"
     class="add"
@@ -107,9 +134,13 @@
 
 <style>
   .tabstrip {
-    display: flex; align-items: stretch; gap: 0; overflow-x: auto;
-    min-width: 0; scrollbar-width: thin; border-bottom: 1px solid var(--border);
+    display: flex; align-items: stretch; gap: 0; flex-shrink: 0;
+    min-width: 0; border-bottom: 1px solid var(--border);
     background: var(--panel-solid);
+  }
+  .terminal-tabs {
+    display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin;
+    overscroll-behavior-inline: contain;
   }
   .tab {
     display: flex; align-items: center; flex: 0 0 auto; gap: 0.125rem;
@@ -144,7 +175,7 @@
     .tab-x, .add { min-width: var(--ui-control-height); }
   }
   @media (pointer: coarse) {
-    .tab-select, .tab-x, .add { min-height: 2.75rem; }
-    .tab-x, .add { min-width: 2.75rem; }
+    .tab-select, .tab-x, .add { min-height: max(2.75rem, var(--ui-control-height)); }
+    .tab-x, .add { min-width: max(2.75rem, var(--ui-control-height)); }
   }
 </style>

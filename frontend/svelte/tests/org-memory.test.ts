@@ -138,6 +138,24 @@ test("readMemoryGraph fetches JSON and validates MemoryGraphDocument DTO", async
   assert.equal(doc.edges[0].resolved, false);
 });
 
+test("a background organization refresh preserves the visible chart on a temporary failure and clears it on denial", async () => {
+  const states: OrganizationState[] = [];
+  const errors: string[] = [];
+  let status = 200;
+  const controller = createOrganizationController(state => states.push(state),
+    async () => Response.json(status === 200 ? validOrg : { error: "unavailable" }, { status }));
+  await controller.refresh();
+  status = 503;
+  await controller.refresh(message => errors.push(message));
+  assert.deepEqual(states.map(state => state.kind), ["loading", "ready"]);
+  assert.equal(errors.length, 1);
+  status = 403;
+  await controller.refresh(message => errors.push(message));
+  assert.equal(states.at(-1)?.kind, "error");
+  assert.equal(errors.length, 1);
+  controller.dispose();
+});
+
 test("readMemoryGraph rejects malformed DTOs, HTML responses, and maps 401/403/429/502 errors", async () => {
   const badPayloads: unknown[] = [
     null, {}, { ...validGraph, nodes: [{ ...validGraph.nodes[0], kind: "invalid" }] },

@@ -76,3 +76,8 @@ export function formatJsonPreview(value: unknown): string {
     return String(value);
   }
 }
+
+export function workflowInventoryState(total: number, visible: number) {
+  if (total === 0) return "empty";
+  return visible === 0 ? "no-filter-matches" : "ready";
+}

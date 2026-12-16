@@ -1,25 +1,16 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
+import { parseConnectedAppManifest, type ConnectedAppManifest } from "./catalog-shell-model.ts";
 
 export { ApiError };
 export type { ShellBridge };
+export type { ConnectedAppManifest };
 
 export type AppCatalogStatus = "remote" | "stale" | "unavailable";
-export type ConnectedAppManifest = {
-  schema: "urn:mso:connected-app:v1";
-  schemaVersion: 1;
-  id: string;
-  version: string;
-  title: string;
-  description: string;
-  publisher: string;
-  presentation: "embed" | "tab";
-};
 export type AppCatalogEntry =
   | { kind: "managed"; id: string }
   | { kind: "connected"; manifest: ConnectedAppManifest };
 export type AppCatalogSnapshot = { status: AppCatalogStatus; entries: AppCatalogEntry[] };
-
 export type ModularFeatureSummary = {
   id: string; title?: string; name?: string; version: string; description?: string;
   /** Present on host snapshots; rendered as a least-privilege badge. */
@@ -85,21 +76,8 @@ function validateCatalogEntry(raw: unknown): AppCatalogEntry {
     return { kind: "managed", id: raw.id };
   }
   if (raw.kind === "connected" && isRecord(raw.manifest)) {
-    const manifest = raw.manifest;
-    const presentation = manifest.presentation;
-    if (manifest.schema === "urn:mso:connected-app:v1" && manifest.schemaVersion === 1
-        && isNonEmpty(manifest.id) && isNonEmpty(manifest.version) && isNonEmpty(manifest.title)
-        && typeof manifest.description === "string" && isNonEmpty(manifest.publisher)
-        && (presentation === "embed" || presentation === "tab")) {
-      return {
-        kind: "connected",
-        manifest: {
-          schema: "urn:mso:connected-app:v1", schemaVersion: 1,
-          id: manifest.id, version: manifest.version, title: manifest.title,
-          description: manifest.description, publisher: manifest.publisher, presentation,
-        },
-      };
-    }
+    try { return { kind: "connected", manifest: parseConnectedAppManifest(JSON.stringify(raw.manifest)) }; }
+    catch { throw new ApiError("The MSO app catalog response is invalid.", 502); }
   }
   throw new ApiError("The MSO app catalog response is invalid.", 502);
 }

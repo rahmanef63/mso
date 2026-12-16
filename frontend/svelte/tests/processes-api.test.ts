@@ -92,6 +92,17 @@ test("controller refresh aborts superseded request and ignores late resolution",
   ctrl.dispose();
 });
 
+test("background refresh keeps the ready process list mounted while it reads", async () => {
+  const states: ProcessesState[] = [];
+  const controller = createProcessesController(state => states.push(state), jsonOf(sample));
+  await controller.refresh();
+  const update = controller.refresh({ keepVisible: true });
+  assert.deepEqual(states.map(state => state.kind), ["loading", "ready"]);
+  await update;
+  assert.deepEqual(states.map(state => state.kind), ["loading", "ready", "ready"]);
+  controller.dispose();
+});
+
 test("controller dispose suppresses late data and blocks further refreshes", async () => {
   const states: ProcessesState[] = [];
   let resolve!: (value: Response) => void;

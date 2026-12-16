@@ -8,7 +8,7 @@ chooses List, Block or Page as a separate render step. The probe exists only to 
 | --- | --- | --- | --- |
 | List | `render_mso_list` | `ui://mso/list-v3.html` | Searchable compact collections and item actions |
 | Block | `render_mso_block` | `ui://mso/block-v5.html` | Validation, actions, bounded CRUD input/output |
-| Page | `render_mso_page`, `integration_setup_open` | `ui://mso/page-v16.html` | Native workspaces, session assets and reviewed project previews |
+| Page | `render_mso_page`, `integration_setup_open` | `ui://mso/page-v17.html` | Native workspaces, session assets and reviewed project previews |
 | Native probe | `mso_native_ui_probe` | `ui://mso/native-probe-v2.html` | Static diagnostic text only; no bridge, iframe, fetch, router or external dependency |
 
 ## Layout and identity

@@ -82,6 +82,18 @@ describe("camoufox lifecycle", () => {
     await expect(setCamoufoxEnabled(true)).rejects.toThrow(/user service bus/);
   });
 
+  it("reports actual unit diagnostics, including a missing unit with a nonzero systemctl exit", async () => {
+    mockRun.mockResolvedValueOnce(ok(ON)).mockResolvedValueOnce({
+      code: 1, stdout: show({ LoadState: "not-found", ActiveState: "inactive" }), stderr: "",
+    });
+    await expect(camoufoxStatus()).resolves.toMatchObject({
+      unit: "camoufox-vnc.service", loadState: "loaded", activeState: "active", unitFileState: "disabled",
+    });
+    await expect(camoufoxStatus()).resolves.toMatchObject({
+      bus: "ok", installed: false, loadState: "not-found", activeState: "inactive",
+    });
+  });
+
   it("reports viewer readiness only after the loopback document answers", async () => {
     mockRun.mockResolvedValue(ok(RUNNING));
     await expect(camoufoxStatus()).resolves.toMatchObject({ running: true, viewerReady: true, bus: "ok" });
@@ -105,12 +117,12 @@ describe("camoufox lifecycle", () => {
     // default.target.wants, so the browser came back at every boot and sat there for a
     // day at a time. Powering on must leave `enabled` false.
     mockRun.mockResolvedValueOnce(ok(OFF)).mockResolvedValueOnce(ok("")).mockResolvedValueOnce(ok(ON));
-    expect(await setCamoufoxEnabled(true)).toEqual({ installed: true, running: true, enabled: false, bus: "ok" });
+    expect(await setCamoufoxEnabled(true)).toMatchObject({ installed: true, running: true, enabled: false, bus: "ok" });
     expect(mockRun.mock.calls[1]![1]).toEqual(["--user", "start", "camoufox-vnc.service"]);
 
     mockRun.mockReset();
     mockRun.mockResolvedValueOnce(ok(ON)).mockResolvedValueOnce(ok("")).mockResolvedValueOnce(ok(OFF));
-    expect(await setCamoufoxEnabled(false)).toEqual({ installed: true, running: false, enabled: false, bus: "ok" });
+    expect(await setCamoufoxEnabled(false)).toMatchObject({ installed: true, running: false, enabled: false, bus: "ok" });
     expect(mockRun.mock.calls[1]![1]).toEqual(["--user", "stop", "camoufox-vnc.service"]);
   });
 

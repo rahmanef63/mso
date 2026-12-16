@@ -1,11 +1,7 @@
-// One owner per open drawer. Every load is generation-guarded so switching tabs
-// or closing the drawer cannot land a stale answer, and a lifecycle action
-// always re-reads preflight+jobs afterwards: the host, not this client, decides
-// what actually changed on the machine.
 import { ApiError } from "./managed-apps-api.ts";
 import type { ShellBridge } from "../shell-bridge.ts";
 import {
-  readBackups, readJobs, readLogs, readPreflight, readUpdateStatus, rollbackBackup, runLifecycle, startInstall, startUpdate,
+  readBackups, readJob, readJobs, readLogs, readPreflight, readUpdateStatus, rollbackBackup, runLifecycle, startInstall, startUpdate,
   type AppLogs, type BackupRecord, type JobSummary, type LifecycleAction, type PreflightReport, type UpdateStatus,
 } from "./appdeck-api.ts";
 
@@ -29,21 +25,21 @@ export type DetailState = {
   jobs: Loadable<JobSummary[]>;
   logs: Loadable<AppLogs>;
   backups: Loadable<BackupRecord[]>;
+  trackedJob: JobSummary | null;
+  trackingError: string | null;
   busy: string | null;
   notice: string | null;
   error: string | null;
-  /** Bumped after every completed action, so a viewer can re-read the deck
-   *  without diffing notice strings (two identical actions are two events). */
   revision: number;
 };
 
 export const initialDetailState = (): DetailState => ({
   tab: "lifecycle", preflight: { kind: "idle" }, update: { kind: "idle" }, jobs: { kind: "idle" },
-  logs: { kind: "idle" }, backups: { kind: "idle" }, busy: null, notice: null, error: null, revision: 0,
+  logs: { kind: "idle" }, backups: { kind: "idle" }, trackedJob: null, trackingError: null,
+  busy: null, notice: null, error: null, revision: 0,
 });
 
 const FAILED = "Could not complete that request. Check the backend and retry.";
-
 export function describeError(error: unknown): string {
   return error instanceof ApiError ? error.message : FAILED;
 }
@@ -56,8 +52,7 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
   const outer = deps.signal ?? new AbortController().signal;
   let state = initialDetailState();
   let disposed = false;
-  // One generation and one AbortController per loadable key, never one shared
-  // slot: loading preflight and update together must not cancel either.
+  let tracking = false;
   const runs = new Map<string, number>();
   const active = new Map<string, AbortController>();
 
@@ -94,8 +89,6 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
     }
   }
 
-  // Actions own a separate slot, so a pending tab load never reads as a busy
-  // button and a busy button never cancels the reads it already started.
   function actionSignal(): AbortSignal {
     return signalFor("action");
   }
@@ -105,21 +98,15 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
     setTab(tab: DetailTab) {
       set({ tab, error: null });
     },
-    loadPreflight() {
-      return load("preflight", (signal) => readPreflight(id, signal, fetcher, bridge));
+    loadPreflight: () => load("preflight", (signal) => readPreflight(id, signal, fetcher, bridge)),
+    loadUpdate: () => load("update", (signal) => readUpdateStatus(id, signal, fetcher, bridge)),
+    checkUpdate() {
+      if (state.busy || state.update.kind === "loading") return;
+      return load("update", (signal) => startUpdate(id, "check", signal, fetcher, bridge));
     },
-    loadUpdate() {
-      return load("update", (signal) => readUpdateStatus(id, signal, fetcher, bridge));
-    },
-    loadJobs() {
-      return load("jobs", (signal) => readJobs(id, signal, fetcher, bridge));
-    },
-    loadLogs() {
-      return load("logs", (signal) => readLogs(id, signal, fetcher, bridge));
-    },
-    loadBackups() {
-      return load("backups", (signal) => readBackups(id, signal, fetcher, bridge));
-    },
+    loadJobs: () => load("jobs", (signal) => readJobs(id, signal, fetcher, bridge)),
+    loadLogs: () => load("logs", (signal) => readLogs(id, signal, fetcher, bridge)),
+    loadBackups: () => load("backups", (signal) => readBackups(id, signal, fetcher, bridge)),
     async loadTab(tab: DetailTab = state.tab) {
       const work: Promise<void>[] = [];
       if (tab === "lifecycle") work.push(api.loadPreflight(), api.loadUpdate());
@@ -141,33 +128,49 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
       }
     },
     async install() {
-      if (state.busy) return;
+      if (state.busy || state.preflight.kind !== "ready" || !state.preflight.data.ready || state.preflight.data.installed) return;
       set({ busy: "install", error: null, notice: null });
       try {
         const job = await startInstall(id, actionSignal(), fetcher, bridge);
-        set({ notice: `Install job ${job.id.slice(0, 8)} started.`, tab: "jobs" });
+        set({ trackedJob: job, trackingError: null, tab: "jobs" });
       } catch (error) {
         set({ error: describeError(error) });
       } finally {
-        set({ busy: null, revision: state.revision + 1 });
+        set({ busy: null });
         await api.loadTab(state.tab);
       }
     },
     async update() {
-      if (state.busy) return;
+      if (state.busy || state.update.kind !== "ready" || state.update.data.updateAvailable !== true
+        || state.update.data.capabilities?.apply === false) return;
       set({ busy: "update", error: null, notice: null });
       try {
-        await startUpdate(id, "apply", actionSignal(), fetcher, bridge);
-        set({ notice: "Update job started.", tab: "jobs" });
+        const job = await startUpdate(id, "apply", actionSignal(), fetcher, bridge);
+        set({ trackedJob: job, trackingError: null, tab: "jobs" });
       } catch (error) {
         set({ error: describeError(error) });
       } finally {
-        set({ busy: null, revision: state.revision + 1 });
+        set({ busy: null });
         await api.loadTab(state.tab);
       }
     },
-    /** Restore one snapshot, then re-read the backups list (a restore writes a
-     *  pre-restore snapshot, so the list always changes) and the job history. */
+    async refreshJob() {
+      const current = state.trackedJob;
+      if (!current || disposed || tracking) return;
+      tracking = true;
+      const signal = signalFor("follow-job");
+      try {
+        const job = await readJob(id, current.id, signal, fetcher, bridge);
+        if (disposed || state.trackedJob?.id !== current.id) return;
+        set({ trackedJob: job, trackingError: null });
+        if (job.status === "queued" || job.status === "running") return;
+        if (job.kind === "update" && job.status === "succeeded") await api.checkUpdate();
+        set({ revision: state.revision + 1 });
+        await api.loadTab(state.tab);
+      } catch (error) {
+        if (!disposed && !signal.aborted) set({ trackingError: describeError(error) });
+      } finally { tracking = false; }
+    },
     async restore(backupId: string, pin?: string) {
       if (state.busy) return;
       set({ busy: "restore", error: null, notice: null });

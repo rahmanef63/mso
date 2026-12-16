@@ -33,7 +33,10 @@ export function statusMessage(status: number, label: string): string {
   return `${label} request failed (${status}).`;
 }
 
-export type JsonRequest = { method: "GET" | "POST"; label: string; body?: unknown; authToken?: string; timeoutMs?: number };
+export type JsonRequest = {
+  method: "GET" | "POST"; label: string; body?: unknown; authToken?: string; timeoutMs?: number;
+  responseError?: (status: number, detail: unknown) => ApiError;
+};
 
 /** One fetch seam for this feature: no-store, JSON-only, bounded by the caller's signal. */
 export async function requestJson(
@@ -47,7 +50,7 @@ export async function requestJson(
     bodyText = JSON.stringify(options.body);
   }
   const response = await fetcher(resolveApiUrl(path, bridge), {
-    method: options.method, credentials: bridge.apiBaseOrigin ? "include" : "same-origin", cache: "no-store",
+    method: options.method, credentials: options.authToken ? "omit" : bridge.apiBaseOrigin ? "include" : "same-origin", cache: "no-store",
     referrerPolicy: "no-referrer",
     signal: AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs ?? 20_000)]), headers,
     ...(bodyText !== undefined ? { body: bodyText } : {}),
@@ -57,7 +60,10 @@ export async function requestJson(
     if (!response.ok) throw new ApiError(statusMessage(response.status, options.label), response.status);
     throw new ApiError("MSO API is unavailable. Configure the local backend before retrying.", 502);
   }
-  if (!response.ok) throw new ApiError(statusMessage(response.status, options.label), response.status);
+  if (!response.ok) {
+    if (options.responseError) throw options.responseError(response.status, await response.json().catch(() => null));
+    throw new ApiError(statusMessage(response.status, options.label), response.status);
+  }
   try { return await response.json(); } catch {
     throw new ApiError(`The MSO ${options.label.toLowerCase()} response is invalid.`, 502);
   }

@@ -22,52 +22,72 @@
 .settings-root .ios-group-row:only-child { border-radius: 12px; }
 .settings-current { font-size: 0.75rem; color: var(--muted); }
 .settings-root .m3-settings-list .settings-group-heading { color: var(--text); }
-.settings-root .appearance-summary {
-  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
-  align-items: center;
-  gap: 1rem;
-}
+.settings-root .appearance-summary { gap: 1rem; }
 .mode-preview,
 .accent-choice { display: grid; min-width: 0; gap: 0.5rem; }
-.settings-root .appearance-summary .field-label { font-size: 0.9rem; color: var(--text); }
+
 .settings-root .mode-preview .aos-seg {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   background: none;
-  gap: 6px;
-  padding: 3px;
+  gap: 0.55rem;
+  padding: 2px;
 }
+
 .settings-root .mode-preview .aos-seg-btn {
+  --preview-bg: #dbe5ef;
+  --preview-bar: linear-gradient(#f8fbff, #f8fbff);
+  --preview-pane: #afc6e0;
   display: grid;
-  gap: 6px;
-  padding: 4px;
+  position: relative;
+  gap: 0.5rem;
+  padding: 0.35rem 0.35rem 0.5rem;
+  border: var(--feature-rule);
+  border-radius: var(--feature-panel-radius);
   color: var(--text);
-  background: transparent;
+  background: var(--feature-panel);
   box-shadow: none;
-  font-size: 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+
+.settings-root .mode-preview .aos-seg-btn:first-child {
+  --preview-bg: linear-gradient(90deg, #dbe5ef 50%, #262e41 50%);
+  --preview-bar: linear-gradient(90deg, #f8fbff 50%, #4d5d7b 50%);
+}
+
+.settings-root .mode-preview .aos-seg-btn:last-child {
+  --preview-bg: #262e41;
+  --preview-bar: linear-gradient(#4d5d7b, #4d5d7b);
+  --preview-pane: #394966;
+}
+
 .settings-root .mode-preview .aos-seg-btn.is-active {
-  outline: 2px solid var(--accent);
+  border-color: var(--accent);
   background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
-/* The two halves of System show how the active wallpaper follows the device. */
+
 .mode-preview .aos-seg-btn::before {
   content: "";
-  height: 44px;
-  background-color: var(--surface);
-  background-image: var(--preview-light);
-  background-size: cover;
-  background-position: center;
-  border-radius: 4px;
-  box-shadow: inset 0 10px rgba(255,255,255,0.8), inset 0 -4px rgba(255,255,255,0.45);
+  display: block;
+  height: clamp(2.75rem, 7cqi, 5rem);
+  border-radius: 0.25rem;
+  background: var(--preview-bg);
 }
-.mode-preview .aos-seg-btn:last-child::before {
-  background-image: var(--preview-dark);
-  box-shadow: inset 0 10px rgba(0,0,0,0.8), inset 0 -4px rgba(0,0,0,0.45);
+
+.mode-preview .aos-seg-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0.65rem 0.65rem auto;
+  height: clamp(2rem, calc(7cqi - 0.6rem), 4.25rem);
+  border-radius: 0.15rem;
+  background: var(--preview-bar) top / 100% 0.38rem no-repeat,
+    linear-gradient(var(--preview-pane), var(--preview-pane)) 0.25rem 0.68rem / 27% 58% no-repeat;
+  pointer-events: none;
 }
-.mode-preview .aos-seg-btn:first-child::before {
-  background-image: linear-gradient(90deg, transparent 50%, rgba(0,0,0,0.52) 50%), var(--preview-light);
-}
+
 .settings-root .accent-choice .aos-accent-picker {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(44px, 2rem)), 1fr));
@@ -98,10 +118,4 @@
 .settings-root .accent-choice .aos-swatch[aria-checked=true]::before {
   outline: 2px solid var(--swatch);
   outline-offset: 2px;
-}
-@container (max-width: 380px) {
-  .settings-root .accent-choice .aos-accent-picker {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    max-width: 13rem;
-  }
 }

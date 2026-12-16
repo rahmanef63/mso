@@ -49,16 +49,15 @@ describe("screenshot argv is server-constructed", () => {
     const exec = calls.find((call) => call.args[0] === "exec");
     expect(exec).toBeDefined();
     expect(exec!.command).toBe("docker");
-    expect(exec!.args).toEqual(["exec", "grokbot-manef", "grokbot-shot", ":99"]);
+    expect(exec!.args).toEqual(["exec", ID, "grokbot-shot", ":99"]);
   });
 
-  it("uses the container name read back from inventory, never the caller's string", async () => {
+  it("uses the inventory ID when the caller selects a container by name", async () => {
     const { calls, deps } = harness();
-    await screenshotDesktop(ID, "01", deps);
+    await screenshotDesktop("grokbot-manef", "01", deps);
     const exec = calls.find((call) => call.args[0] === "exec");
-    // The caller sent a 12-char id; docker receives the inventory name.
-    expect(exec!.args).toEqual(["exec", "grokbot-manef", "grokbot-shot", ":01"]);
-    expect(exec!.args.join(" ")).not.toContain(ID);
+    expect(exec!.args).toEqual(["exec", ID, "grokbot-shot", ":01"]);
+    expect(exec!.args.join(" ")).not.toContain("grokbot-manef");
   });
 
   it("refuses a container that is not in our inventory before exec", async () => {
@@ -138,7 +137,7 @@ describe("lifecycle is four verbs and nothing else", () => {
       await desktopLifecycle(ID, action, { deps });
       const mutation = calls.find((call) => call.args[0] === action);
       expect(mutation, action).toBeDefined();
-      expect(mutation!.args).toEqual([action, "grokbot-manef"]);
+      expect(mutation!.args).toEqual([action, ID]);
     }
   });
 
@@ -159,7 +158,7 @@ describe("lifecycle is four verbs and nothing else", () => {
     });
     const result = await desktopLifecycle(ID, "logs", { lines: 5, deps });
     const logCall = calls.find((call) => call.args[0] === "logs");
-    expect(logCall!.args).toEqual(["logs", "--tail", "5", "grokbot-manef"]);
+    expect(logCall!.args).toEqual(["logs", "--tail", "5", ID]);
     expect(result.logs).toHaveLength(5);
     expect(result.logs?.at(-1)).toBe("line 199");
   });

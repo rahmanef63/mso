@@ -1,3 +1,4 @@
+import { openSnapshots } from "./_open-snapshots.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { spawn } from "node:child_process";
@@ -26,7 +27,7 @@ try {
     observedPage = page; page.setDefaultTimeout(15_000);
     page.on("pageerror", error => { errors.push(error.message); console.error("SNAPSHOT PAGE ERROR", error.message); });
     await page.goto(base + "/integrations");
-    await page.getByRole("button", { name: "Convex snapshots", exact: true }).click();
+    await openSnapshots(page);
     const panel = page.getByRole("region", { name: "Convex snapshots", exact: true });
     await expect(panel.getByRole("alert")).toContainText("unavailable");
     await panel.getByRole("button", { name: "Refresh saved snapshots" }).click();
@@ -61,11 +62,11 @@ try {
     assert.equal(state.commits, 1);
     await panel.getByRole("button", { name: "Close snapshots" }).click();
     await expect(panel).toHaveCount(0);
-    await page.getByRole("button", { name: "Convex snapshots", exact: true }).click();
+    await openSnapshots(page);
     await expect(panel.getByText("Submission is not retryable", { exact: false })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Import into " + destinationName })).toHaveCount(0);
     await page.reload();
-    await page.getByRole("button", { name: "Convex snapshots", exact: true }).click();
+    await openSnapshots(page);
     await expect(panel.getByLabel("Saved snapshot")).toHaveValue("source-snapshot");
     await expect(panel.getByLabel("Saved import")).toHaveValue("import-fixture");
     await expect(panel.getByRole("button", { name: "Import into " + destinationName })).toHaveCount(0);

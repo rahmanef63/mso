@@ -5,12 +5,18 @@
 
   let {
     backups,
+    canCreate,
+    restoreBlocked,
+    running,
     busy,
     onload,
     onbackup,
     onrestore,
   }: {
     backups: Loadable<BackupRecord[]>;
+    canCreate: boolean;
+    restoreBlocked: boolean;
+    running: boolean;
     busy: string | null;
     onload: () => void;
     onbackup: () => void;
@@ -42,14 +48,20 @@
       <button disabled={backups.kind === "loading" || busy !== null} onclick={onload}>
         {backups.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
-      <button class="primary" disabled={busy !== null} onclick={onbackup}>
-        {busy === "action:backup" ? "Starting..." : "Create backup"}
-      </button>
+      {#if canCreate && !running}
+        <button class="primary" disabled={busy !== null} onclick={onbackup}>
+          {busy === "action:backup" ? "Starting..." : "Create backup"}
+        </button>
+      {/if}
     </div>
   </div>
   <p class="hint">
     Snapshots live on this host. MSO keeps the newest three per app and prunes older ones automatically.
   </p>
+  {#if restoreBlocked}
+    <p class="hint">{running ? "Stop this app before backing up or restoring its files."
+      : "The host could not confirm this app is stopped. Resolve the diagnostic before restoring."}</p>
+  {/if}
   {#if backups.kind === "idle" || backups.kind === "loading"}
     <p class="hint">Reading saved snapshots...</p>
   {:else if backups.kind === "error"}
@@ -76,14 +88,14 @@
                 and becomes the undo. Files added since this snapshot are left in place.
               </p>
               <div class="row">
-                <button class="danger" disabled={busy !== null} onclick={confirm}>
+                <button class="danger" disabled={busy !== null || restoreBlocked} onclick={confirm}>
                   {busy === "restore" ? "Starting..." : "Back up state, then restore"}
                 </button>
                 <button class="ghost" onclick={cancel}>Cancel</button>
               </div>
             </div>
           {:else}
-            <button class="ghost" disabled={busy !== null} onclick={() => ask(backup.id)} aria-label={`Restore ${backup.id}`}>
+            <button class="ghost" disabled={busy !== null || restoreBlocked} onclick={() => ask(backup.id)} aria-label={`Restore ${backup.id}`}>
               Restore
             </button>
           {/if}

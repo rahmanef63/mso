@@ -21,22 +21,27 @@
   let error = $state(""), notice = $state("");
   const lifetime = new AbortController();
   let detail: AbortController | undefined;
-  let refreshing = false;
+  let listRequest: AbortController | undefined;
+  let refreshing = $state(false);
+  let paged = false;
   const visible = $derived(filterRunSummaries(runs, filterQuery, stateFilter));
 
   const describe = (cause: unknown) => cause instanceof Error ? cause.message : "Could not load tasks.";
 
   async function refresh(offset = 0, quiet = false) {
-    if (refreshing || lifetime.signal.aborted) return;
+    if ((quiet && refreshing) || lifetime.signal.aborted) return;
+    listRequest?.abort();
+    const request = listRequest = new AbortController();
     refreshing = true;
     if (!quiet) error = "";
     try {
-      const page = await readWorkflowRuns(lifetime.signal, fetch, undefined, offset);
-      if (lifetime.signal.aborted) return;
+      const page = await readWorkflowRuns(request.signal, fetch, undefined, offset);
+      if (request.signal.aborted) return;
       runs = offset ? [...new Map([...runs, ...page.runs].map(row => [row.id, row])).values()] : page.runs;
       nextOffset = page.nextOffset; totalRuns = page.total;
-    } catch (cause) { if (!lifetime.signal.aborted) error = describe(cause); }
-    finally { refreshing = false; loading = false; }
+      paged = offset > 0;
+    } catch (cause) { if (!request.signal.aborted && !quiet) error = describe(cause); }
+    finally { if (!request.signal.aborted) { refreshing = false; loading = false; } }
   }
 
   async function inspect(id: string, quiet = false) {
@@ -47,7 +52,7 @@
     try {
       const result = await readWorkflowRunDetailApi(id, request.signal);
       if (!request.signal.aborted) selectedRun = result;
-    } catch (cause) { if (!request.signal.aborted) error = describe(cause); }
+    } catch (cause) { if (!request.signal.aborted && !quiet) error = describe(cause); }
     finally { if (!request.signal.aborted) loadingDetail = false; }
   }
 
@@ -71,7 +76,7 @@
 
   onMount(() => {
     void refresh();
-    return () => { detail?.abort(); lifetime.abort(); };
+    return () => { detail?.abort(); listRequest?.abort(); lifetime.abort(); };
   });
 
   $effect(() => {
@@ -82,7 +87,7 @@
         if (busy || loadingDetail || refreshing) return;
         if (selectedRun?.state === "running" && selectedId) void inspect(selectedId, true);
         // Preserve older pages while someone is browsing them.
-        if (runs.length <= 30) void refresh(0, true);
+        if (!paged) void refresh(0, true);
       },
       isWindowVisible: () => windowVisible,
       tickOnResume: true,

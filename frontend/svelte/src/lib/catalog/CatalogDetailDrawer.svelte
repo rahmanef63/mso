@@ -1,74 +1,75 @@
 <script lang="ts">
-  import { safeExternalUrl, type CatalogCard } from "./catalog-model.ts";
-  import type { ShellAppRegistryRow } from "./catalog-registry-api.ts";
+  import { CATALOG_CATEGORIES } from "./catalog-model.ts";
+  import { catalogAppStatus, type StoreApp } from "./store-app-model.ts";
   import CatalogDialog from "./CatalogDialog.svelte";
 
-  let { card, registered, configurable, busy, onClose, onDisable }: {
-    card: CatalogCard | null;
-    registered: ShellAppRegistryRow | null;
+  let { card, configurable, busy, error, action, href, onClose, onAction, onDisable, onManage }: {
+    card: StoreApp;
     configurable: boolean;
     busy: boolean;
+    error: string | null;
+    action?: string;
+    href?: string;
     onClose: () => void;
-    onDisable: (id: string) => void;
+    onAction: () => void;
+    onDisable: (id: string) => Promise<boolean>;
+    onManage?: () => void;
   } = $props();
 
   let pendingDisable = $state(false);
   let disableButton = $state<HTMLButtonElement>();
-
-  function close() {
-    pendingDisable = false;
-    onClose();
-  }
+  const registered = $derived(card.registered);
+  const app = $derived(card.managed);
+  const status = $derived(catalogAppStatus(card));
+  const category = $derived(CATALOG_CATEGORIES.find((option) => option.id === card.category)?.label);
 </script>
 
-{#if card}
-  {@const openUrl = safeExternalUrl(registered?.url ?? registered?.origin ?? card.launchUrl)}
-  <CatalogDialog title={card.title} onClose={close}>
-    <p>{card.summary}</p>
-    <dl>
-      <div><dt>Catalog ID</dt><dd><code>{card.id}</code></dd></div>
-      <div><dt>Category</dt><dd>{card.category}</dd></div>
-      <div><dt>Source</dt><dd>{card.meta}</dd></div>
-      <div><dt>Type</dt><dd>{card.kindLabel}</dd></div>
-    </dl>
-    {#if card.kind === "managed"}
-      <p>Use Managed Apps to install, start or restart {card.title} on this host.</p>
-    {:else if registered}
-      <h4>{registered.blocked ? "Connection blocked" : "Connected on this host"}</h4>
-      <dl>
-        <div><dt>Renderer</dt><dd>{registered.renderer}</dd></div>
-        <div><dt>Origin</dt><dd><code>{registered.origin}</code></dd></div>
-        {#if registered.manifest}
-          <div><dt>Manifest</dt><dd>{registered.manifest.id} v{registered.manifest.version}</dd></div>
-          <div><dt>Publisher</dt><dd>{registered.manifest.publisher} (self-declared)</dd></div>
-        {/if}
-      </dl>
-      {#if registered.reason}<p>{registered.reason}</p>{/if}
-      {#if !configurable}<p>Deployment settings control this app list.</p>{/if}
-      <div class="actions">
-        {#if openUrl && !registered.blocked}
-          <a href={openUrl} target="_blank" rel="noopener noreferrer">Open {card.title}</a>
-        {/if}
-        {#if configurable}
-          <button type="button" bind:this={disableButton} aria-expanded={pendingDisable}
-            disabled={busy} onclick={() => { pendingDisable = !pendingDisable; }}>Disable app</button>
-        {/if}
-      </div>
-      {#if pendingDisable}
-        <p role="alert">Remove {registered.id} from this host's registry? The remote app keeps running.</p>
-        <div class="actions">
-          <button type="button" class="danger" disabled={busy} onclick={() => { pendingDisable = false; onDisable(registered.id); }}>Confirm disable</button>
-          <button type="button" disabled={busy} onclick={() => { pendingDisable = false; disableButton?.focus(); }}>Keep enabled</button>
-        </div>
-      {/if}
-    {:else if openUrl}
-      <a href={openUrl} target="_blank" rel="noopener noreferrer">Open {card.title}</a>
-    {:else}
-      <p>{configurable ? "Use Add app to register the address of your running instance." : "This app has no registered address on this host."}</p>
+<CatalogDialog title={card.title} {onClose}>
+  <p>{card.summary}</p>
+  <dl>
+    <div><dt>Type</dt><dd>{card.kindLabel}</dd></div>
+    <div><dt>Category</dt><dd>{category}</dd></div>
+    {#if status}<div><dt>Status</dt><dd>{status}</dd></div>{/if}
+    {#if app?.version}<div><dt>Installed version</dt><dd>{app.version}</dd></div>{/if}
+    {#if registered}<div><dt>Address</dt><dd><code>{registered.url ?? registered.origin}</code></dd></div>{/if}
+    {#if card.manifest}
+      <div><dt>Manifest version</dt><dd>{card.manifest.version}</dd></div>
+      <div><dt>Publisher</dt><dd>{card.manifest.publisher} (self-declared)</dd></div>
     {/if}
-  </CatalogDialog>
-{/if}
+  </dl>
+  {#if app?.diagnostic}<p class="hint">{app.diagnostic}</p>{/if}
+  {#if registered?.reason}<p class="hint">{registered.reason}</p>{/if}
+  {#if card.kind === "managed" && !app}<p class="hint">Host status is unavailable. Refresh the Store before trying to manage this app.</p>{/if}
+  {#if card.kind === "connected" && !registered && card.manifest}
+    <p class="hint">This template connects to a running instance using an address you supply.</p>
+  {/if}
+  {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+  <div class="actions">
+    {#if action && href}
+      <a href={href} target="_blank" rel="noopener noreferrer">{action} in a new tab</a>
+    {:else if action}
+      <button type="button" class="primary" disabled={busy} onclick={onAction}>{action}</button>
+    {/if}
+    {#if onManage}
+      <button type="button" onclick={onManage}>Manage app</button>
+    {/if}
+    {#if registered && configurable}
+      <button type="button" bind:this={disableButton} aria-expanded={pendingDisable}
+        disabled={busy} onclick={() => { pendingDisable = !pendingDisable; }}>Disconnect</button>
+    {/if}
+  </div>
+  {#if pendingDisable && registered}
+    <p>Disconnect {registered.title} from this workspace? The app keeps running at its registered address.</p>
+    <div class="actions">
+      <button type="button" class="danger" disabled={busy} onclick={() => void onDisable(registered.id)}>
+        {busy ? "Disconnecting..." : "Confirm disconnect"}
+      </button>
+      <button type="button" disabled={busy} onclick={() => { pendingDisable = false; disableButton?.focus(); }}>Cancel</button>
+    </div>
+  {/if}
+</CatalogDialog>
 
 <style>
+  .hint, dt { color: var(--muted); }
   a { display: inline-flex; align-items: center; color: var(--text); min-height: var(--ui-control-height); }
 </style>

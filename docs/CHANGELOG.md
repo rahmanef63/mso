@@ -4,6 +4,39 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-16
+
+**Added**
+
+- `store` connect inventory, lifecycle receipts and extension management
+- `integrations` add bounded Convex, GitHub and Vercel actions and private forms
+
+**Fixed**
+
+- `installer` update semver to 7.8.6 for GHSA-rfgr-cjwv-66j6
+- `workflows` scope semantic status colors to graph badges
+- `workspace` keep compact controls readable and defer App Store dialogs
+- `a11y` align window controls, keyboard navigation and graph targets across shells
+- `shell` restore appearance, device controls and window-specific state
+- `integrations` keep owner context and make narrow tool navigation accessible
+- `workflows` keep graph focus, task receipts and monitoring state consistent
+- `assistant` preserve session drafts, room routing and recovery state
+- `studio` protect in-flight edits, previews, timeline playback and selection
+- `runtime` recover Camoufox and dashboard sessions and isolate terminal tabs
+
+**Faster**
+
+- `shell` load isolated demo fixtures only on the first demo request
+
+**Changed**
+
+- `workflows` keep graph styles with the canvas stylesheet
+
+**Tests**
+
+- `integrations` isolate Convex dispatch from external network requests
+- `integrations` specify the malformed multiline Convex fixture directly
+
 ## 2026-12-15
 
 **Added**
@@ -1253,24 +1286,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `security` record scan hardening boundaries
-
-## 2026-10-06
-
-**Added**
-
-- `runtime` add opt-in cron heartbeat for fallback recovery
-- integrate verified MSO shell and tenant changes
-
-**Fixed**
-
-- `deps` update sharp override for librsvg security patch
-- `deps` update source-map-js to patched 1.2.2
-- `agent` preserve overlapping standby wakeups
-
-**Tests**
-
-- `e2e` wait for deferred lock keyboard listener
-
-**Docs**
-
-- reconcile reviewed 9Router app-host proposal

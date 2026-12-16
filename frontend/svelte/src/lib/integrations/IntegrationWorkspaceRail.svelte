@@ -56,7 +56,7 @@
     error = "";
   }
 
-  function closeCreate(restoreFocus = true) {
+  function closeCreate() {
     dialog?.close();
     activeController?.abort();
     activeController = undefined;
@@ -65,7 +65,7 @@
     label = "";
     error = "";
     busy = false;
-    if (restoreFocus) addButton?.focus();
+    addButton?.focus();
   }
 
   async function submitCreate(event: SubmitEvent) {
@@ -90,14 +90,16 @@
     try {
       const created = await createIntegrationUser({ user: submittedId, label: submittedLabel }, controller.signal);
       if (controller.signal.aborted) return;
-      closeCreate(false);
+      closeCreate();
       onUserCreated(created.user, submittedLabel);
     } catch (cause) {
       if (controller.signal.aborted) return;
       error = cause instanceof ApiError ? cause.message : "Could not create user workspace.";
     } finally {
-      if (activeController === controller) activeController = undefined;
-      busy = false;
+      if (activeController === controller) {
+        activeController = undefined;
+        busy = false;
+      }
     }
   }
 </script>
@@ -112,7 +114,7 @@
             class="int-rail-btn"
             aria-pressed={activeOwner === facet.id}
             aria-busy={loading && activeOwner === facet.id}
-            aria-label={`${facet.label}${facet.isDefault ? " (default)" : ""}, ${facet.connectionCount} ${facet.connectionCount === 1 ? "connection" : "connections"}`}
+            aria-label={`${userInitials(facet.id)} ${facet.label} ${facet.connectionCount} ${facet.connectionCount === 1 ? "connection" : "connections"}${facet.isDefault ? " (default)" : ""}`}
             title={`${facet.label} (${facet.id}) · ${facet.connectionCount} connected`}
             style={`--hue:${userHue(facet.id)}`}
             onclick={() => onSelectOwner(facet.id)}
@@ -122,8 +124,8 @@
             {#if facet.isDefault}
               <span class="int-rail-default" aria-hidden="true"></span>
             {/if}
-            <span class="int-rail-count" aria-hidden="true">{facet.connectionCount}</span>
           </button>
+          <span class="int-rail-count" aria-hidden="true">{facet.connectionCount}</span>
         </div>
       {/each}
     </div>
@@ -144,7 +146,7 @@
       bind:this={dialog}
       class="feature-dialog"
       aria-label="Create user workspace"
-      oncancel={() => closeCreate()}
+      oncancel={event => { event.preventDefault(); if (!busy) closeCreate(); }}
     >
       <p class="int-rail-popover-title">New user workspace</p>
       {#if error}
@@ -173,7 +175,7 @@
           />
         </div>
         <div class="int-rail-form-actions">
-          <button type="button" class="int-btn-secondary" disabled={busy} onclick={() => closeCreate(true)}>
+          <button type="button" class="int-btn-secondary" disabled={busy} onclick={closeCreate}>
             Cancel
           </button>
           <button type="submit" class="int-btn-primary" disabled={busy || !userId.trim()}>

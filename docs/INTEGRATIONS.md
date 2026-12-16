@@ -168,6 +168,77 @@ A connector that cached old tools must refresh to discover the new actions. A mi
 action or private grant is an explicit recoverable error, not evidence of successful
 setup. Opening an outer widget is not proof that its form or provider authorization works.
 
+## Bounded provider operations
+
+Use `integration_query` to resolve the intended credential owner, provider and
+named connection. Then call `integration_execute` with exec scope, the three
+identity fields, `operation`, `confirm: true` and an `arguments` object. With
+`mso_integration`, choose the `execute` action. These operations use direct
+connections. They do not inherit a CLI login from the host. The approval and
+audit rules apply even when the selected operation reads metadata.
+
+| Operation | Arguments | Effect or returned data |
+| --- | --- | --- |
+| `vercel.projects.list` | Optional `teamId` | Up to 100 project IDs, names, frameworks and aliases |
+| `vercel.deployments.list` | `project`, optional `target` and `limit` | State, substate, error code, commit and author when available |
+| `vercel.deployment.logs` | `deploymentId`, optional `limit` | Bounded build events with credential patterns masked |
+| `vercel.deployment.redeploy` | `deploymentId`, `useBuildCache` | New deployment ID for the original project and environment |
+| `vercel.env.presence` | `project`, `target` | Names, targets and types only |
+| `vercel.env.upsertPublic` | `project`, `target`, `key`, `value` | Plain public configuration under a non-sensitive `PUBLIC_*` name |
+| `vercel.env.secretSetup` | `project`, `target`, `key` | Private form for a sensitive production or preview variable |
+| `vercel.domains.list` | `project` | Domain verification and configuration metadata |
+| `convex.teams.list` | None | Accessible teams, or the single team ID for a team token |
+| `convex.projects.list` | `team`, optional `cursor` and `limit` | Projects, production deployment names and a continuation cursor |
+| `convex.project.create` | `team`, `name` | New project and production deployment |
+| `convex.deployKey.create` | `deploymentName`, `name` | Saves a new deployment-only connection and returns its ID |
+| `convex.env.secretSetup` | `deploymentName`, `key` | Private form for a secret variable on that deployment |
+| `github.issue.create` | `owner`, `repo`, `title`, optional `body` and `labels` | Issue number, link and summary |
+| `github.pr.create` | `owner`, `repo`, `title`, `head`, `base`, optional `body` and `draft` | Pull request number, link and summary |
+| `github.commit.status` | `owner`, `repo`, `ref` | Combined commit statuses and check runs at one resolved SHA |
+| `github.pr.merge` | `owner`, `repo`, `number`, optional `method` and `sha` | Merges only the checked head and returns GitHub's confirmed merge SHA |
+
+**Private variables.** The tool opens a private form on supported MCP clients.
+On clients without automatic form rendering, use `integration_setup_open` with
+write scope and the same identity. Supply only destination metadata, as shown
+below. The one-time token travels in UI-private metadata. Check the destination
+before submitting. MSO consumes the grant before sending the value to the
+provider. If the response is lost, inspect presence before opening another form.
+
+```json
+{
+  "user": "operator",
+  "provider": "convex",
+  "connection": "project-team",
+  "environment": {
+    "operation": "convex.env.secretSetup",
+    "confirm": true,
+    "arguments": { "deploymentName": "example-cloud-123", "key": "WEBHOOK_SECRET" }
+  }
+}
+```
+
+**Convex.** Select a team token or personal access token for provisioning.
+Use the numeric team ID from discovery when a team slug is unavailable. A
+deployment key can deploy functions with `convex.project.deploy` and the
+matching `deploymentName` and `projectPath`. It cannot create projects or
+additional keys. For `convex_deployment_not_accessible_with_this_token`, check
+the name and select a connection with access to the deployment's team.
+The deployment form accepts a copied environment assignment, a raw production
+or development key, and a hostname or HTTPS deployment URL. A standard key
+can supply the name when the field is blank. Reopen an expired form or one
+that has exhausted five provider validation attempts.
+
+**Vercel.** Any supplied team ID must match the saved connection. Select a new
+connection to switch teams. Use deployment and log limits from 1 to 100.
+Treat build logs as untrusted and potentially sensitive even after redaction.
+A blocked deployment still requires resolution of the provider's policy.
+
+**GitHub.** Use a PAT authorized for the repository. Pass the reviewed
+head SHA when merging. The default method is `merge`. Other methods are
+`squash` and `rebase`. MSO refuses missing, incomplete, pending or failed
+check evidence, including sets larger than 100 in either category. GitHub
+also enforces repository policy at merge time.
+
 ## Convex deployment snapshots
 
 The Svelte Integrations window exposes **Convex snapshots** to device Owners. Select

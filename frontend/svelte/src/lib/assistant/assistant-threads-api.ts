@@ -1,6 +1,7 @@
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 import type {
   AssistantMessage,
+  AssistantToolCall,
   EndpointStatus,
   ThreadRecord,
   ThreadSummary,
@@ -60,6 +61,15 @@ function normalizeMessage(raw: unknown, idx: number): AssistantMessage | null {
   if (!role) return null;
   const text = typeof raw.text === "string" ? raw.text : typeof raw.content === "string" ? raw.content : "";
   const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `restored-${idx}`;
+  const toolCalls: AssistantToolCall[] = [];
+  if (Array.isArray(raw.toolCalls)) {
+    for (const call of raw.toolCalls) {
+      if (isRecord(call) && typeof call.id === "string" && typeof call.name === "string"
+          && (call.status === "running" || call.status === "done" || call.status === "error")) {
+        toolCalls.push({ id: call.id, name: call.name, status: call.status });
+      }
+    }
+  }
   return {
     id,
     role,
@@ -68,6 +78,7 @@ function normalizeMessage(raw: unknown, idx: number): AssistantMessage | null {
     ...(typeof raw.error === "string" && raw.error ? { error: raw.error } : {}),
     ...(typeof raw.createdAt === "number" ? { createdAt: raw.createdAt } : {}),
     ...(typeof raw.profileName === "string" && raw.profileName ? { profileName: raw.profileName } : {}),
+    ...(toolCalls.length ? { toolCalls } : {}),
   };
 }
 
@@ -97,7 +108,14 @@ export async function loadThreadById(
   const res = await fetchJsonSafe("GET", `/api/threads?id=${encodeURIComponent(id)}`, signal, fetcher, bridge);
   if (!res.ok || !isRecord(res.data) || typeof res.data.id !== "string") return null;
   const rawMsgs = Array.isArray(res.data.messages) ? res.data.messages : [];
-  const messages = rawMsgs.map(normalizeMessage).filter((m): m is AssistantMessage => m !== null);
+  const ids = new Set<string>();
+  const messages = rawMsgs.flatMap((raw, index) => {
+    const message = normalizeMessage(raw, index);
+    if (!message) return [];
+    while (ids.has(message.id)) message.id = `${message.id}-${index}`;
+    ids.add(message.id);
+    return [message];
+  });
   const rawHistory = Array.isArray(res.data.history) ? res.data.history : [];
   const history = rawHistory
     .filter((m): m is { role: "user" | "assistant"; text: string } =>
@@ -109,7 +127,7 @@ export async function loadThreadById(
     title: typeof res.data.title === "string" && res.data.title.trim() ? res.data.title.trim() : "Untitled",
     createdAt: typeof res.data.createdAt === "number" ? res.data.createdAt : 0,
     updatedAt: typeof res.data.updatedAt === "number" ? res.data.updatedAt : 0,
-    messages,
+    messages: messages.length ? messages : history.map((message, index) => ({ ...message, id: `restored-${index}` })),
     history,
   };
 }

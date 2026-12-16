@@ -81,7 +81,7 @@ function validateRun(raw: unknown): AgentGroupRun {
   };
 }
 
-function validateGroup(raw: unknown): AgentGroupView {
+export function validateGroup(raw: unknown): AgentGroupView {
   if (!isRecord(raw) || !isNonEmpty(raw.id) || !isNonEmpty(raw.name) || !Array.isArray(raw.members)
       || !isPosInt(raw.maxRounds) || typeof raw.enabled !== "boolean"
       || !isNonEmpty(raw.createdAt) || !isNonEmpty(raw.updatedAt) || !Array.isArray(raw.runs)) throw invalid();
@@ -167,15 +167,17 @@ export function createAgentGroupController(
   async function runAction<T>(
     prep: () => boolean, exec: (signal: AbortSignal) => Promise<T>, onOk: (res: T) => void, fallback: string, keepReady: boolean,
   ) {
-    if (disposed || !prep()) return;
+    if (disposed || !prep()) return false;
     const run = ++generation; active?.abort();
     const controller = (active = new AbortController());
     try {
       const result = await exec(controller.signal);
-      if (!disposed && run === generation) onOk(result);
+      if (disposed || run !== generation) return false;
+      onOk(result); return true;
     } catch (error) {
       if (!disposed && run === generation && !controller.signal.aborted) fail(error, fallback, keepReady);
-    }
+      return false;
+    } finally { if (active === controller) active = undefined; }
   }
 
   return {
@@ -187,10 +189,9 @@ export function createAgentGroupController(
         "Could not load agent groups. Check the backend and retry.", false,
       );
     },
-    /** Background refresh for a live run: never clears the current transcript. */
     poll() {
       return runAction(
-        () => current !== null,
+        () => current !== null && !active,
         (sig) => readAgentGroups(sig, fetcher, bridge),
         (snapshot) => { current = snapshot; update({ kind: "ready", snapshot, busyAction: null }); },
         "Could not refresh agent groups.", true,

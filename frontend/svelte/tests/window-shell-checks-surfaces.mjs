@@ -53,7 +53,7 @@ export async function runSurfaceChecks({ check, browser, base }) {
         if (mobile) {
           await frame.getByRole("checkbox", { name: "Auto refresh" }).uncheck();
           await frame.getByRole("combobox", { name: "Sort by" }).selectOption("mem");
-          await frame.getByRole("button", { name: "Process detail for fixture" }).click();
+          await frame.getByRole("button", { name: "Details for fixture" }).click();
           assert.equal(await frame.locator(".proc-name").first().innerText(), "fixture");
           await frame.getByRole("button", { name: "Descending" }).click();
           assert.equal(await frame.locator(".proc-name").first().innerText(), "worker");
@@ -104,6 +104,7 @@ export async function runSurfaceChecks({ check, browser, base }) {
       await page.goto(`${base}/devices`);
       const panel = page.locator('[data-win-app="devices"]');
       await panel.getByRole("button", { name: /Second device/ }).click();
+      await panel.getByRole("button", { name: "Manage access", exact: true }).click();
       const role = panel.locator("#approved-role-second");
       await role.selectOption("owner");
       await panel.getByRole("button", { name: "Cancel", exact: true }).click();

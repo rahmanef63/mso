@@ -21,6 +21,8 @@
   let tab = $state<OverviewTab>("all");
   let query = $state("");
   let selectedId = $state<string | null>(null);
+  let refreshing = $state(false);
+  const lifetime = new AbortController();
   let quickBusy = $state<string | null>(null);
   let quickError = $state<string | null>(null);
 
@@ -53,7 +55,13 @@
 
   function applyOverview() {
     if (!overview) return;
-    apps = overview.state.apps;
+    const next = overview.state.apps;
+    // Keep the drawer, job poller and focus target mounted while re-reading.
+    refreshing = next.kind === "loading" && !!selectedId && apps.kind === "ready";
+    if (!refreshing) apps = next;
+    if (next.kind === "error" || (next.kind === "ready" && !next.apps.some(row => row.id === selectedId))) {
+      selectedId = null;
+    }
     discovery = overview.state.discovery;
     tunnels = overview.state.tunnels;
   }
@@ -61,7 +69,7 @@
   onMount(() => {
     overview = createAppDeckOverview(applyOverview);
     overview.refresh();
-    return () => overview?.dispose();
+    return () => { lifetime.abort(); overview?.dispose(); };
   });
 
   async function quickAction(id: string, action: LifecycleAction) {
@@ -69,8 +77,8 @@
     quickBusy = id;
     quickError = null;
     try {
-      await runLifecycle(id, action, new AbortController().signal);
-      overview?.refresh();
+      await runLifecycle(id, action, lifetime.signal);
+      if (!lifetime.signal.aborted) overview?.refreshApps();
     } catch (error) {
       quickError = describeError(error);
     } finally {
@@ -151,7 +159,7 @@
   </div>
 
   {#if selected}
-    <AppDetailDrawer app={selected} onclose={closeApp} onchanged={refresh} />
+    <AppDetailDrawer app={selected} {refreshing} onclose={closeApp} onchanged={() => void overview?.refreshApps()} />
   {/if}
 
   <DiscoveryPanel

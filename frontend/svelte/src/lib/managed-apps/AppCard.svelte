@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { brandFor, loopbackUrl } from "./appdeck-catalog";
+  import { brandFor, dashboardLink } from "./appdeck-catalog";
   import { appTone, isRunning, lifecycleActions } from "./appdeck-view";
-  import { safeDashboardUrl, type ManagedAppItem } from "./managed-apps-api";
+  import { type ManagedAppItem } from "./managed-apps-api";
 
   let {
     app,
@@ -24,8 +24,7 @@
   let tone = $derived(appTone(app));
   let running = $derived(isRunning(app));
   let actions = $derived(lifecycleActions(app, app.supportedActions));
-  let dashboard = $derived(app.dashboardAvailable ? safeDashboardUrl(app.publicDashboardUrl) : null);
-  let loopback = $derived(loopbackUrl(brand.port));
+  let dashboard = $derived(dashboardLink(app, brand.port));
 </script>
 
 <article class="app-card" data-tone={tone} data-selected={selected ? "true" : "false"}>
@@ -74,8 +73,6 @@
     {/if}
     {#if dashboard}
       <a class="link" href={dashboard} target="_blank" rel="noopener noreferrer">Open</a>
-    {:else if running && loopback}
-      <a class="link" href={loopback} target="_blank" rel="noopener noreferrer">Open</a>
     {/if}
     <button class="ghost" disabled={busy} onclick={() => onopen(app.id)} aria-haspopup="dialog">
       Details

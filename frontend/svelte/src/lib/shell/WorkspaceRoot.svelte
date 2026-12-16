@@ -39,13 +39,13 @@
     type ShellPrefs,
   } from "./shell-prefs-store";
   import { applyDockMigration } from "./dock-appearance";
-  import { readPrefs } from "../settings/prefs-api";
-  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, type DockAppDef } from "./shell-registry";
+  import { accentForeground, parseAccent, readPrefs } from "../settings/prefs-api";
+  import { applyThemePresetToDom } from "../settings/theme-presets.ts";
+  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, workspaceAppForPath, type DockAppDef } from "./shell-registry";
   import { nextWallpaper, resolveWallpaperBackground, resolveWallpaperUrl, type WallpaperId } from "./wallpaper-store";
   import {
     createWindowStore,
     stateToUrl,
-    urlToApp,
     type DesktopBounds,
     type ShellLayoutState,
     computeSnapRect,
@@ -143,7 +143,7 @@
   let wallpaper = $state<WallpaperId>("auto");
   let brightness = $state(74);
   let nightShift = $state(false);
-  let accentColor = $state("#0a84ff");
+  let accentColor = $state<string | null>(null);
   let boldText = $state(false);
   let textSize = $state(46);
   let appearanceReady = $state(false);
@@ -177,7 +177,7 @@
 
   $effect(() => {
     if (!appearanceReady || DEMO_ACTIVE) return;
-    writeStored(ACCENT_KEY, accentColor);
+    if (accentColor) writeStored(ACCENT_KEY, accentColor);
   });
 
   $effect(() => {
@@ -323,6 +323,8 @@
       themeMode = appearance.theme;
       wallpaper = appearance.wallpaper;
       applyAppearanceToDom(appearance);
+      accentColor = parseAccent(prefs.tweaks?.accent) ?? accentColor;
+      applyThemePresetToDom(prefs.tweaks?.preset);
       shellPrefs = resolveBootstrapShellPrefs(shellPrefs, prefs.tweaks, hadLocalShellChoice);
       if (!mobileChoiceStored && shellRecordSpecifiesMobile(prefs.tweaks?.shell)) {
         mobileChoiceStored = true;
@@ -559,7 +561,7 @@
 
   function restoreFromLocation(pathname: string) {
     if (!activeSession?.authenticated) return;
-    const deep = urlToApp(pathname, APP_SLUGS);
+    const deep = workspaceAppForPath(pathname);
     restoringHistory = true;
     try {
       if (!deep?.app) {
@@ -577,8 +579,8 @@
     viewportWidth = window.innerWidth;
     windowHeight = window.innerHeight;
     if (!DEMO_ACTIVE) {
-      const storedAccent = readStored(ACCENT_KEY);
-      if (storedAccent && /^#[0-9a-f]{6}$/i.test(storedAccent)) accentColor = storedAccent.toLowerCase();
+      const storedAccent = parseAccent(readStored(ACCENT_KEY));
+      if (storedAccent !== "#0a84ff") accentColor = storedAccent;
       boldText = readStored(BOLD_TEXT_KEY) === "true";
       textSize = clampTextSize(Number(readStored(TEXT_SIZE_KEY) ?? 46));
     }
@@ -607,7 +609,7 @@
     window.addEventListener("popstate", onPopState);
     const clockTimer = setInterval(() => { clockNow = new Date(); }, 30_000);
 
-    pendingDeepLink = urlToApp(window.location.pathname, APP_SLUGS);
+    pendingDeepLink = workspaceAppForPath(window.location.pathname);
 
     const unsubWin = winStore.subscribe((next) => {
       layout = next;
@@ -742,11 +744,19 @@
               {wallpaper}
               onFilesPathChange={(winId, p) => winStore.setWindowPayload(winId, p)}
               onThemeChange={applyTheme}
+              onAccentChange={(accent) => { accentColor = accent; }}
               onChromeChange={setChrome}
               onShellPrefsChange={(next) => setShellPrefs(next, true)}
               onWallpaperChange={setWallpaper}
               onEditorDirtyChange={handleEditorDirtyChange}
               onOpenManagedApps={() => openApp("apps", "Managed Apps")}
+              demo={DEMO_ACTIVE}
+              onOpenApp={(id) => {
+                const app = dockApps.find((item) => item.app === id);
+                if (!app) return false;
+                focusOrOpenApp(app);
+                return true;
+              }}
               onOpenInEditor={(p) => openApp("editor", "Code Editor", p, true)}
               onOpenInMediaViewer={(p) => openApp("media", "Media Viewer", p)}
               onMobileNavChange={handleMobileNavChange}
@@ -800,6 +810,7 @@
   style:--mso-visual-vh={DEMO_ACTIVE ? `calc(100dvh - ${bannerHeight}px)` : undefined}
   style:--tint={accentColor}
   style:--accent={accentColor}
+  style:--accent-text={accentColor ? accentForeground(accentColor) : undefined}
   style:--font-scale={fontScale.toFixed(3)}
   style:max-width={DEMO_ACTIVE && demoPreviewDevice !== "desktop" ? `${effectiveViewportWidth}px` : undefined}
   style:margin-inline={DEMO_ACTIVE && demoPreviewDevice !== "desktop" ? "auto" : undefined}

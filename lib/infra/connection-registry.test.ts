@@ -93,6 +93,11 @@ describe("integration connection registry", () => {
     }
     // Every operation the dispatcher knows is classified; no silent 404 path.
     expect(CONVEX_OPERATION_SUPPORT.map((row) => row.operation).sort()).toEqual([
+      "convex.teams.list",
+      "convex.projects.list",
+      "convex.project.create",
+      "convex.deployKey.create",
+      "convex.env.secretSetup",
       "convex.canonical.get",
       "convex.canonical.set",
       "convex.customDomain.ensure",

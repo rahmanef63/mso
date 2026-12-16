@@ -13,7 +13,7 @@ import {
 import {
   ariaSort, filterPackages, nextDirection, packageCounts, packageStatus, sortPackages,
 } from "../src/lib/managed-apps/packages-view.ts";
-import { brandFor, loopbackUrl } from "../src/lib/managed-apps/appdeck-catalog.ts";
+import { brandFor, dashboardLink, loopbackUrl } from "../src/lib/managed-apps/appdeck-catalog.ts";
 import { createAppDeckDetail } from "../src/lib/managed-apps/appdeck-detail.ts";
 import { createAppDeckOverview } from "../src/lib/managed-apps/appdeck-overview.ts";
 import {
@@ -80,7 +80,7 @@ test("overview filters, tab counts, and lifecycle affordances match host state",
     start: false, stop: true, restart: true, backup: true,
   });
   assert.deepEqual(lifecycleActions(apps[1]!, apps[1]!.supportedActions), {
-    start: true, stop: false, restart: true, backup: false,
+    start: true, stop: false, restart: false, backup: false,
   });
   assert.equal(isDestructive("stop"), true);
   assert.equal(isDestructive("restart"), false);
@@ -216,4 +216,27 @@ test("imports stay inside the slice and the shared shell seam", () => {
     }
   }
   assert.ok(signal instanceof AbortSignal);
+});
+
+test("runtime controls respect stop-only ownership, failed health and package-only installations", () => {
+  const detect = (state: "running" | "unhealthy" | "stopped", installed: boolean, supported: string[]) =>
+    lifecycleActions({ state, installed }, supported);
+  assert.deepEqual(detect("running", false, ["stop"]), { start: false, stop: true, restart: false, backup: false });
+  assert.deepEqual(detect("unhealthy", true, ["stop", "restart", "start"]),
+    { start: false, stop: true, restart: true, backup: false });
+  assert.deepEqual(detect("stopped", true, ["backup"]), { start: false, stop: false, restart: false, backup: true });
+  assert.deepEqual(detect("running", true, ["restart"]), { start: false, stop: false, restart: true, backup: false });
+});
+
+test("only a local host with an available dashboard may use a guessed loopback port", () => {
+  const local = "http://127.0.0.1:4173", remote = "https://mso.example.test";
+  const hidden = app({ publicDashboardUrl: null, dashboardAvailable: false });
+  assert.equal(dashboardLink(hidden, 5678, true, local), null);
+  const available = app({ publicDashboardUrl: null });
+  assert.equal(dashboardLink(available, 5678, true, local), "http://127.0.0.1:5678");
+  assert.equal(dashboardLink(available, 5678, false, local), null);
+  assert.equal(dashboardLink(available, 5678, true, remote), null);
+  assert.equal(dashboardLink(app({ publicDashboardUrl: "http://localhost:5678/" }), 5678, true, remote), null);
+  assert.equal(dashboardLink(app({ publicDashboardUrl: "https://dash.example.test" }), 5678, true, remote),
+    "https://dash.example.test/");
 });

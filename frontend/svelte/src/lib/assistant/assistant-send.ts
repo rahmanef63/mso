@@ -120,7 +120,9 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
       streaming: false, error: message, liveActivity: { label: "Turn failed", state: "error", toolCount: 0 },
     });
   } finally {
-    ctx.setStreamAbort(undefined);
-    if (!stale() && ctx.state.streaming) ctx.flushStream({ streaming: false });
+    if (!stale()) {
+      ctx.setStreamAbort(undefined);
+      if (ctx.state.streaming) ctx.flushStream({ streaming: false });
+    }
   }
 }

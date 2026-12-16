@@ -1,3 +1,6 @@
+import { isLoopbackHost, detectShellBridge } from "../shell-bridge.ts";
+import { safeDashboardUrl, type ManagedAppItem } from "./managed-apps-api.ts";
+
 // Presentation facts for the six apps MSO manages. Kept separate from the API
 // layer so a card can render before the host answers, and so the catalog never
 // becomes a second source of truth for install state: everything here is static
@@ -77,5 +80,20 @@ export function brandFor(id: string, name?: string): ManagedAppBrand {
 }
 
 export function loopbackUrl(port: number): string | null {
-  return port > 0 && port <= 65535 ? `http://127.0.0.1:${port}` : null;
+  return Number.isInteger(port) && port > 0 && port <= 65535 ? `http://127.0.0.1:${port}` : null;
+}
+
+// A remote host's localhost is not the browser's localhost. A Tauri shell may
+// also use a local window while API calls go to an entirely different machine.
+export function dashboardLink(
+  app: Pick<ManagedAppItem, "installed" | "dashboardAvailable" | "publicDashboardUrl">,
+  port: number,
+  allowLocal = true,
+  apiOrigin = detectShellBridge().apiBaseOrigin ?? globalThis.location?.origin,
+) {
+  if (!app.installed || !app.dashboardAvailable) return null;
+  const local = allowLocal && apiOrigin && /^https?:/.test(apiOrigin) && isLoopbackHost(new URL(apiOrigin).hostname);
+  const href = safeDashboardUrl(app.publicDashboardUrl);
+  if (href) return !local && isLoopbackHost(new URL(href).hostname) ? null : href;
+  return local && !app.publicDashboardUrl ? loopbackUrl(port) : null;
 }

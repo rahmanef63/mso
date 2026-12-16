@@ -3,13 +3,17 @@
   import { createDocsController, type DocsState } from "./docs-api.ts";
   import { STATIC_SECTIONS, countEntries, filterGroups, type DocsGroup, type DocsSectionId } from "./docs-sections.ts";
   import DocsContent from "./DocsContent.svelte";
+  import { getWinState, setWinState } from "../shell/window-feature-state";
 
+  let { winId }: { winId?: string } = $props();
+  const uid = $props.id();
   let activeSection = $state<DocsSectionId>("changelog");
   let view = $state<DocsState>({ kind: "loading" });
   let query = $state("");
   let navOpen = $state(false);
   let navToggle: HTMLButtonElement;
   let nav: HTMLElement;
+  let search: HTMLInputElement;
   const activeLabel = $derived(STATIC_SECTIONS.find(section => section.id === activeSection)?.label ?? "What's New");
   let controller: ReturnType<typeof createDocsController> | undefined;
 
@@ -28,12 +32,12 @@
   let totalEntries = $derived(countEntries(activeGroups));
 
   let emptyMessage = $derived.by(() => {
-    if (query.trim()) return `No entries match "${query.trim()}" in this section.`;
     if (activeSection === "changelog" && view.kind === "loading") return "Loading changelog...";
     if (activeSection === "changelog" && view.kind === "error") return "";
     if (activeSection === "changelog" && view.kind === "ready" && !view.generated) {
-      return "No generated changelog in this checkout yet. Run node scripts/gen-changelog.mjs to populate release notes.";
+      return "This deployment has no release notes yet.";
     }
+    if (query.trim()) return `No entries match "${query.trim()}" in this section.`;
     return "This section has no entries yet.";
   });
 
@@ -41,7 +45,7 @@
     activeSection = id;
     query = "";
     navOpen = false;
-    void tick().then(() => navToggle.focus());
+    void tick().then(() => { if (navToggle.getClientRects().length) navToggle.focus(); });
   }
 
   export function refresh() {
@@ -49,25 +53,37 @@
   }
 
   onMount(() => {
+    const saved = getWinState<{ section: DocsSectionId; query: string }>(winId, "docs.reader", { section: "changelog", query: "" });
+    activeSection = saved.section;
+    query = saved.query;
     controller = createDocsController((next) => { view = next; });
     void controller.refresh();
     return () => controller?.dispose();
   });
+
+  $effect(() => setWinState(winId, "docs.reader", { section: activeSection, query }));
 </script>
 
+<svelte:window onkeydown={(event) => {
+  if (event.key !== "Escape" || !navOpen || !navToggle.getClientRects().length) return;
+  if (event.target !== navToggle && !nav.contains(event.target as Node)) return;
+  event.stopPropagation();
+  navOpen = false;
+  navToggle.focus();
+}} />
 <section
   class="docs"
-  aria-labelledby="docs-title"
+  aria-labelledby={`${uid}-title`}
   aria-busy={activeSection === "changelog" && view.kind === "loading"}
   data-docs-section={activeSection}
   data-docs-state={view.kind}
 >
   <header class="feature-header docs-bar">
     <div class="docs-id">
-      <h2 id="docs-title" class="sr-only">Docs</h2>
+      <h2 id={`${uid}-title`} class="sr-only">Docs</h2>
       <strong>{activeLabel}</strong>
       {#if totalEntries > 0}<span class="utility-caption">{countEntries(filtered)} of {totalEntries}</span>{/if}
-      <button type="button" class="docs-nav-toggle" bind:this={navToggle} aria-expanded={navOpen} aria-controls="docs-nav"
+      <button type="button" class="docs-nav-toggle" bind:this={navToggle} aria-expanded={navOpen} aria-controls={`${uid}-nav`}
         onclick={async () => {
           navOpen = !navOpen;
           await tick();
@@ -75,8 +91,9 @@
         }}>{navOpen ? "Hide sections" : "Sections"}</button>
     </div>
     <div class="docs-tools">
-      <label class="sr-only" for="docs-search">Search documentation</label>
-      <input id="docs-search" type="search" bind:value={query} placeholder="Search this section" />
+      <label class="sr-only" for={`${uid}-search`}>Search documentation</label>
+      <input id={`${uid}-search`} type="search" bind:this={search} bind:value={query} placeholder="Search this section"
+        disabled={activeSection === "changelog" && (view.kind !== "ready" || !view.generated)} />
       {#if activeSection === "changelog"}
         <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
@@ -86,7 +103,7 @@
   </header>
 
   <div class="docs-layout" class:nav-open={navOpen}>
-    <nav bind:this={nav} id="docs-nav" class="docs-nav" aria-label="Documentation sections">
+    <nav bind:this={nav} id={`${uid}-nav`} class="docs-nav" aria-label="Documentation sections">
       <button type="button" class:active={activeSection === "changelog"}
         aria-current={activeSection === "changelog" ? "page" : undefined}
         onclick={() => select("changelog")}>
@@ -103,11 +120,13 @@
       {/each}
     </nav>
 
-    <div class="docs-body" role="region" aria-label={activeLabel} aria-live="polite">
+    <div class="docs-body" role="region" aria-label={activeLabel}>
       {#if activeSection === "changelog" && view.kind === "error"}
         <p class="feedback error" role="alert">{view.message}</p>
+      {:else}
+        <DocsContent groups={filtered} {query} {emptyMessage} changelog={activeSection === "changelog"}
+          onChange={(value) => { query = value; search.focus(); }} />
       {/if}
-      <DocsContent groups={filtered} {query} {emptyMessage} onChange={(value) => { query = value; nav.closest(".docs")?.querySelector<HTMLInputElement>("input")?.focus(); }} />
     </div>
   </div>
 </section>

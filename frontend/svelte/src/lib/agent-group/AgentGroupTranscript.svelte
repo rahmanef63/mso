@@ -1,11 +1,7 @@
 <script lang="ts">
   import type { AgentGroupRun, AgentGroupTurn } from "./agent-group-api.ts";
 
-  let { run, busy, onstop }: {
-    run: AgentGroupRun;
-    busy: boolean;
-    onstop: (runId: string) => void;
-  } = $props();
+  let { run }: { run: AgentGroupRun } = $props();
 
   function initials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -40,9 +36,6 @@
       <span class="ag-meta">{run.turns.length} {run.turns.length === 1 ? "turn" : "turns"}</span>
       <span class="ag-meta">Started {formatTime(run.startedAt)}</span>
     </div>
-    {#if run.state === "running"}
-      <button type="button" class="danger" disabled={busy} onclick={() => onstop(run.id)}>Stop run</button>
-    {/if}
   </div>
   <p class="ag-topic"><strong>Topic:</strong> {run.prompt}</p>
   {#if run.error}<p class="ag-err" role="alert">Error: {run.error}</p>{/if}

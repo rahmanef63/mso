@@ -31,15 +31,12 @@
     {#if statusNotice}<p class="feedback ok">{statusNotice}</p>{/if}
   </div>
 
-  {#if activeTab === "icons"}
-    <div class="panel">
-      <IconPickerPanel onNotice={announce} />
-    </div>
-  {:else}
-    <div class="panel">
-      <ImagePickerPanel onNotice={announce} />
-    </div>
-  {/if}
+  <div class="panel" hidden={activeTab !== "icons"}>
+    <IconPickerPanel onNotice={(message) => { if (activeTab === "icons") announce(message); }} />
+  </div>
+  <div class="panel" hidden={activeTab !== "images"}>
+    <ImagePickerPanel onNotice={(message) => { if (activeTab === "images") announce(message); }} />
+  </div>
 </section>
 
 <style>

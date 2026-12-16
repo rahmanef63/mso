@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import NoMatches from "../shell/NoMatches.svelte";
+  import { deleteWinStateKey, getWinState, setWinState } from "../shell/window-feature-state";
   import {
     createAgentGroupController,
     type AgentGroupRun,
@@ -17,7 +18,9 @@
 
   const winVisibility = getWindowVisibilityContext();
 
-  let { role = null }: { role?: "viewer" | "operator" | "owner" | null } = $props();
+  let { role = null, winId }: { role?: "viewer" | "operator" | "owner" | null; winId?: string } = $props();
+  const uid = $props.id();
+  type RoomDrafts = { topics: Record<string, string>; group: string | null; showRoom: boolean; filterQuery: string };
 
   let view = $state<AgentGroupViewState>({ kind: "loading" });
   let filterQuery = $state("");
@@ -27,9 +30,11 @@
   let controller: ReturnType<typeof createAgentGroupController> | undefined;
   let editorOpen = $state(false);
   let editing = $state<AgentGroupView | null>(null);
+  let editorRevision = 0;
   let showRoom = $state(false);
   let mutationBusy = $state(false);
   let mutationError = $state("");
+  let mutation: AbortController | undefined;
 
   let isOwner = $derived(role === "owner");
 
@@ -58,6 +63,8 @@
 
   let busy = $derived(view.kind === "loading" || (view.kind === "ready" && view.busyAction !== null));
   let running = $derived(activeRun?.state === "running");
+  let hasRunningGroup = $derived(view.kind === "ready" && view.snapshot.groups.some((group) =>
+    group.runs.some((run) => run.state === "running")));
 
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
@@ -70,71 +77,109 @@
     event.preventDefault();
     if (!isOwner || !selectedGroup?.enabled || running || busy || mutationBusy) return;
     const id = selectedGroup.id;
-    const topic = topics[id]?.trim();
+    const draft = topics[id];
+    const topic = draft?.trim();
     if (!topic) return;
-    await controller?.startRun(id, topic);
-    if (view.kind === "ready" && view.notice) delete topics[id];
+    if (await controller?.startRun(id, topic) && topics[id] === draft) delete topics[id];
   }
 
   function handleStop(runId: string) {
     if (isOwner && !busy) void controller?.stopRun(runId);
   }
 
+  function openEditor(group: AgentGroupView | null) {
+    if (view.kind !== "ready" || busy || mutationBusy) return;
+    editing = group;
+    editorRevision = view.snapshot.revision;
+    mutationError = "";
+    editorOpen = true;
+  }
+
   async function saveGroup(draft: AgentGroupDraft) {
-    if (view.kind !== "ready" || mutationBusy) return;
+    if (!isOwner || view.kind !== "ready" || mutationBusy) return;
     mutationBusy = true;
     mutationError = "";
+    const request = (mutation = new AbortController());
     try {
-      const signal = new AbortController().signal;
-      if (draft.id) await updateAgentGroup(draft, view.snapshot.revision, signal);
-      else await createAgentGroup(draft, signal);
+      const saved = draft.id
+        ? await updateAgentGroup(draft, editorRevision, request.signal)
+        : await createAgentGroup(draft, request.signal);
+      if (request.signal.aborted) return;
+      if (!draft.id) {
+        selectedGroupId = saved.id;
+        filterQuery = "";
+        showRoom = true;
+      }
       editorOpen = false;
-      void controller?.refresh();
+      await controller?.refresh();
+      await tick();
+      const back = space?.querySelector<HTMLButtonElement>(".ag-back");
+      if (back?.getClientRects().length) back.focus();
+      else space?.querySelector<HTMLButtonElement>(".ag-group-btn.selected")?.focus();
     } catch (cause) {
-      mutationError = cause instanceof Error ? cause.message : "Could not save the agent group.";
+      if (!request.signal.aborted) mutationError = cause instanceof Error ? cause.message : "Could not save the agent group.";
     } finally {
-      mutationBusy = false;
+      if (mutation === request) { mutation = undefined; mutationBusy = false; }
     }
   }
 
   async function removeGroup(group: AgentGroupView) {
-    if (view.kind !== "ready" || mutationBusy) return;
+    if (!isOwner || view.kind !== "ready" || busy || mutationBusy || group.runs.some((run) => run.state === "running")) return;
     mutationBusy = true;
     mutationError = "";
+    const request = (mutation = new AbortController());
     try {
-      await deleteAgentGroup(group.id, view.snapshot.revision, new AbortController().signal);
+      await deleteAgentGroup(group.id, view.snapshot.revision, request.signal);
+      if (request.signal.aborted) return;
       delete topics[group.id];
       if (selectedGroupId === group.id) { selectedGroupId = null; showRoom = false; }
-      void controller?.refresh();
+      await controller?.refresh();
     } catch (cause) {
-      mutationError = cause instanceof Error ? cause.message : "Could not delete the agent group.";
+      if (!request.signal.aborted) mutationError = cause instanceof Error ? cause.message : "Could not delete the agent group.";
     } finally {
-      mutationBusy = false;
+      if (mutation === request) { mutation = undefined; mutationBusy = false; }
     }
   }
 
   export function refresh() {
-    if (isOwner) void controller?.refresh();
+    if (isOwner && !busy && !mutationBusy) void controller?.refresh();
   }
 
   $effect(() => {
     if (!isOwner) {
-      topics = {}; editorOpen = false; editing = null;
+      topics = {}; selectedGroupId = null; filterQuery = ""; showRoom = false;
+      editorOpen = false; editing = null; view = { kind: "loading" };
+      deleteWinStateKey(winId, "agent-group.rooms");
       controller?.dispose();
       controller = undefined;
       return;
     }
+    const saved = getWinState<RoomDrafts>(winId, "agent-group.rooms", { topics: {}, group: null, showRoom: false, filterQuery: "" });
+    topics = saved.topics;
+    selectedGroupId = saved.group;
+    showRoom = saved.showRoom;
+    filterQuery = saved.filterQuery;
     const next = createAgentGroupController((s) => { view = s; });
     controller = next;
     void next.refresh();
-    return () => { next.dispose(); if (controller === next) controller = undefined; };
+    return () => {
+      next.dispose();
+      mutation?.abort(); mutation = undefined; mutationBusy = false;
+      if (controller === next) controller = undefined;
+    };
+  });
+
+  $effect(() => {
+    if (isOwner) setWinState(winId, "agent-group.rooms", {
+      topics: $state.snapshot(topics), group: selectedGroupId, showRoom, filterQuery,
+    });
   });
 
   let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
   // Live transcript: poll only while a run is in flight and the window/tab is visible.
   $effect(() => {
-    if (!isOwner || !running || !windowVisible || busy || mutationBusy) return;
+    if (!isOwner || !hasRunningGroup || !windowVisible || busy || mutationBusy) return;
     const poller = createVisibilityPoller({
       intervalMs: 4000,
       onTick: () => { void controller?.poll(); },
@@ -142,22 +187,23 @@
       tickOnResume: true,
     });
     poller.start();
+    untrack(() => { void controller?.poll(); });
     return () => poller.stop();
   });
 </script>
 
-<section aria-labelledby="agent-group-title" aria-busy={isOwner && busy} data-agent-group-state={stateTag}>
+<section aria-labelledby={`${uid}-title`} aria-busy={isOwner && busy} data-agent-group-state={stateTag}>
   <header class="feature-header">
     <div class="ag-row">
-      <h2 class="app-title" id="agent-group-title">Agent Groups</h2>
+      <h2 class="app-title" id={`${uid}-title`}>Agent Groups</h2>
       {#if isOwner && view.kind === "ready"}<span class="ag-count">{view.snapshot.groups.length} {view.snapshot.groups.length === 1 ? "group" : "groups"}</span>{/if}
     </div>
     {#if isOwner}
       <div class="actions">
         {#if view.kind === "ready"}
-          <button type="button" class="primary" disabled={busy || mutationBusy} onclick={() => { editing = null; editorOpen = true; mutationError = ""; }}>New group</button>
+          <button type="button" class="primary" disabled={busy || mutationBusy} onclick={() => openEditor(null)}>New group</button>
         {/if}
-        <button type="button" disabled={busy} onclick={refresh}>
+        <button type="button" disabled={busy || mutationBusy} onclick={refresh}>
           {view.kind === "loading" ? "Loading..." : "Refresh"}
         </button>
       </div>
@@ -181,12 +227,12 @@
       <div class="ag-empty">
         <h3>Let your agents talk to each other</h3>
         <p>Group several Hermes profiles into one discussion. Each agent keeps its persona and replies in turn.</p>
-        <button type="button" class="primary" onclick={() => { editing = null; editorOpen = true; }}>Create the first group</button>
+        <button type="button" class="primary" onclick={() => openEditor(null)}>Create the first group</button>
       </div>
     {:else}
       <div class="ag-field field" class:in-room={showRoom && !!selectedGroup}>
-        <label for="ag-filter">Filter groups</label>
-        <input id="ag-filter" type="search" bind:value={filterQuery} placeholder="Name, member or profile" />
+        <label for={`${uid}-filter`}>Filter groups</label>
+        <input id={`${uid}-filter`} type="search" bind:value={filterQuery} placeholder="Name, member or profile" />
       </div>
 
       {#if visibleGroups.length === 0}
@@ -217,7 +263,7 @@
               ontopic={(value) => { if (selectedGroup) topics[selectedGroup.id] = value; }}
               onstart={handleStart}
               onstop={handleStop}
-              onedit={() => { editing = selectedGroup; editorOpen = true; mutationError = ""; }}
+              onedit={() => openEditor(selectedGroup)}
               ondelete={() => void removeGroup(selectedGroup!)}
             />
             {/key}

@@ -927,17 +927,17 @@
     grid-column: auto;
     justify-self: start;
     flex-direction: row;
-    gap: 8px;
+    gap: 0;
   }
 
   .win-frame[data-chrome="macos"] .win-btn-close {
     order: 1;
-    background: #ff5f57;
+    background-color: #ff5f57;
   }
 
   .win-frame[data-chrome="macos"] .win-btn-min {
     order: 2;
-    background: #febc2e;
+    background-color: #febc2e;
   }
 
   .win-frame[data-chrome="macos"] .win-max-wrap {
@@ -945,18 +945,21 @@
   }
 
   .win-frame[data-chrome="macos"] .win-btn-max {
-    background: #28c840;
+    background-color: #28c840;
   }
 
   .win-frame[data-chrome="macos"] .win-btn {
-    width: 12px;
-    height: 12px;
-    min-width: 12px;
-    min-height: 12px;
-    padding: 0;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    /* Keep the 12px light inside a keyboard and pointer target twice its diameter. */
+    box-sizing: border-box;
+    padding: 6px;
+    background-clip: content-box;
     border: 0;
     border-radius: 50%;
-    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+    box-shadow: none;
     color: transparent;
     display: inline-grid;
     place-items: center;
@@ -970,9 +973,8 @@
 
   /* Unfocused macOS windows keep grey lights until the cluster is hovered. */
   .win-frame[data-chrome="macos"]:not(.focused) .win-btn {
-    background: var(--fill2, rgba(120, 120, 128, 0.36));
+    background-color: var(--fill2, rgba(120, 120, 128, 0.36));
     opacity: 0.82;
-    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
   }
 
   .win-frame[data-chrome="macos"]:not(.focused) .win-controls:hover .win-btn {
@@ -980,15 +982,15 @@
   }
 
   .win-frame[data-chrome="macos"]:not(.focused) .win-controls:hover .win-btn-close {
-    background: #ff5f57;
+    background-color: #ff5f57;
   }
 
   .win-frame[data-chrome="macos"]:not(.focused) .win-controls:hover .win-btn-min {
-    background: #febc2e;
+    background-color: #febc2e;
   }
 
   .win-frame[data-chrome="macos"]:not(.focused) .win-controls:hover .win-btn-max {
-    background: #28c840;
+    background-color: #28c840;
   }
 
   .win-frame[data-chrome="macos"] .win-controls:hover .win-btn,

@@ -9,7 +9,7 @@
   background: transparent;
   color: var(--muted);
 }
-.devices .access-row:hover { background: var(--fill); }
+.devices .access-row:is(:hover, [aria-current="true"]) { background: var(--fill); }
 .access-name { display: grid; gap: 0.175rem; }
 .access-name strong { color: var(--text); font-weight: 550; }
 .access-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -29,3 +29,19 @@
   .access-id { display: none; }
   .access-name strong, .access-name .access-meta { white-space: normal; overflow-wrap: anywhere; }
 }
+
+.access-layout, .access-groups { min-width: 0; display: grid; gap: var(--feature-gap); align-content: start; }
+.access-layout.split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+.access-detail {
+  min-width: 0;
+  display: grid;
+  gap: var(--feature-gap);
+  justify-items: start;
+  padding: var(--feature-gap);
+  overflow-wrap: anywhere;
+  border: var(--feature-rule);
+  border-radius: var(--feature-panel-radius);
+  background: var(--feature-panel);
+}
+.access-detail .utility-toolbar, .access-detail dl { width: 100%; }
+.access-detail h3 { margin: 0; }

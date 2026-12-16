@@ -1,6 +1,6 @@
 <script lang="ts">
   import "./WindowsSettings.css";
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import NoMatches from "../shell/NoMatches.svelte";
   import type { Snippet } from "svelte";
   import AppleSwitch from "../shell/AppleSwitch.svelte";
@@ -16,6 +16,7 @@
   } from "./windows-settings-nav.ts";
 
   let {
+    activeSection = null,
     role = null,
     deviceLabel = null,
     themeMode = "system",
@@ -31,7 +32,9 @@
     onA11y,
     onSelectSection,
     detail,
+    preferenceStatus,
   }: {
+    activeSection?: SettingsSectionId | null;
     role?: "viewer" | "operator" | "owner" | null;
     deviceLabel?: string | null;
     themeMode?: "system" | "light" | "dark";
@@ -47,10 +50,15 @@
     onA11y?: (key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) => void;
     onSelectSection?: (id: SettingsSectionId | null) => void;
     detail: Snippet<[SettingsSectionId]>;
+    preferenceStatus?: Snippet;
   } = $props();
 
-  let pageId = $state<WinPageId>("home");
-  let openRow = $state<WinRow | null>(null);
+  const initialPage = untrack(() => activeSection && WIN_PAGES.find(
+    (page) => page.rows.some((row) => row.section === activeSection),
+  ));
+  const initialRow = untrack(() => initialPage && initialPage.rows.find((row) => row.section === activeSection));
+  let pageId = $state<WinPageId>((initialPage && initialPage.id) || "home");
+  let openRow = $state<WinRow | null>(initialRow || null);
   let query = $state("");
   let navOpen = $state(false);
   let now = $state(new Date());
@@ -94,7 +102,8 @@
       return;
     }
     if (!row.section) return;
-    if (row.page) pageId = row.page;
+    const containingPage = row.page ?? WIN_PAGES.find((item) => item.rows.includes(row))?.id;
+    if (containingPage) pageId = containingPage;
     query = "";
     openRow = row;
     void toggleNavigation(false);
@@ -180,6 +189,9 @@
       </div>
     </div>
 
+    {#if !openRow && (pageId === "home" || pageId === "personalization")}
+      {@render preferenceStatus?.()}
+    {/if}
     {#if query.trim()}
       <h1 class="win-title">Search</h1>
       <div class="win-card">

@@ -1,16 +1,18 @@
 <script lang="ts">
   import type { Loadable } from "./appdeck-detail";
   import type { PreflightReport, UpdateStatus } from "./appdeck-schema";
-  import { fmtStamp } from "./appdeck-view";
+  import { fmtStamp, type lifecycleActions } from "./appdeck-view";
 
   let {
     appName,
     installed,
     running,
+    actions,
     preflight,
     update,
     busy,
     onpreflight,
+    oncheckupdate,
     onaction,
     oninstall,
     onupdate,
@@ -19,10 +21,12 @@
     appName: string;
     installed: boolean;
     running: boolean;
+    actions: ReturnType<typeof lifecycleActions>;
     preflight: Loadable<PreflightReport>;
     update: Loadable<UpdateStatus>;
     busy: string | null;
     onpreflight: () => void;
+    oncheckupdate: () => void;
     onaction: (action: "start" | "stop" | "restart" | "backup") => void;
     oninstall: () => void;
     onupdate: () => void;
@@ -87,9 +91,20 @@
   <section aria-labelledby="update-heading" class="block">
     <div class="block-head">
       <h4 id="update-heading">Version and update</h4>
-      <button disabled={busy !== null || !installed} onclick={onupdate}>
-        {busy === "update" ? "Starting..." : "Update"}
-      </button>
+      {#if installed}
+        <div class="row">
+          {#if update.kind !== "ready" || update.data.capabilities?.check !== false || update.data.error}
+            <button disabled={busy !== null || update.kind === "loading"} onclick={oncheckupdate}>
+              {update.kind === "loading" ? "Checking..." : "Check for update"}
+            </button>
+          {/if}
+          {#if update.kind === "ready" && update.data.updateAvailable === true && update.data.capabilities?.apply !== false}
+            <button class="primary" disabled={busy !== null} onclick={onupdate}>
+              {busy === "update" ? "Starting..." : "Apply update"}
+            </button>
+          {/if}
+        </div>
+      {/if}
     </div>
     {#if updateLabel}
       <p class="hint" role="status">{updateLabel}</p>
@@ -109,6 +124,9 @@
 
   <section aria-labelledby="lifecycle-heading" class="block">
     <h4 id="lifecycle-heading">Lifecycle</h4>
+    {#if running && actions.backup}
+      <p class="hint">Stop the app before creating a manual backup.</p>
+    {/if}
     {#if pending}
       <div class="confirm" role="group" aria-labelledby="lifecycle-heading">
         <p>
@@ -125,19 +143,27 @@
       </div>
     {:else}
       <div class="row">
-        {#if !installed}
-          <button class="primary" disabled={busy !== null} onclick={oninstall}>
+        {#if actions.stop}
+          <button disabled={busy !== null} onclick={askStop}>Stop</button>
+        {/if}
+        {#if !installed && !actions.stop}
+          <button class="primary" disabled={busy !== null || preflight.kind !== "ready" || !preflight.data.ready || preflight.data.installed}
+            onclick={oninstall}>
             {busy === "install" ? "Starting install..." : "Install"}
           </button>
-        {:else}
-          {#if running}
-            <button disabled={busy !== null} onclick={askStop}>Stop</button>
-            <button disabled={busy !== null} onclick={() => onaction("restart")}>Restart</button>
-          {:else}
+        {:else if installed}
+          {#if actions.start}
             <button class="primary" disabled={busy !== null} onclick={() => onaction("start")}>Start</button>
           {/if}
-          <button disabled={busy !== null} onclick={() => onaction("backup")}>Backup now</button>
-          <button class="danger" disabled={busy !== null} onclick={askUninstall}>Uninstall</button>
+          {#if actions.restart}
+            <button disabled={busy !== null} onclick={() => onaction("restart")}>Restart</button>
+          {/if}
+          {#if actions.backup && !running}
+            <button disabled={busy !== null} onclick={() => onaction("backup")}>Backup now</button>
+          {/if}
+          {#if update.kind === "ready" && update.data.capabilities?.uninstall !== false}
+            <button class="danger" disabled={busy !== null} onclick={askUninstall}>Uninstall</button>
+          {/if}
         {/if}
       </div>
     {/if}

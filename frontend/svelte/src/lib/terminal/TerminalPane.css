@@ -1,9 +1,9 @@
-  .pane {
+  .terminal-pane.pane {
     display: flex; flex-direction: column; gap: 0; min-height: 0; min-width: 0; height: 100%;
     box-sizing: border-box; overflow: hidden;
   }
-  .pane.hidden { display: none; }
-  .dock {
+  .terminal-pane.pane.hidden { display: none; }
+  :where(.terminal-pane) .dock {
     display: flex; align-items: center; gap: 0.5rem; min-width: 0;
     flex: 0 0 auto;
     padding: 0.5rem; border-top: 1px solid var(--border);
@@ -13,19 +13,19 @@
     padding-bottom: 0.5rem;
     position: relative;
   }
-  .feedback { flex: 0 0 auto; }
-  .pane > .dock > .hint { flex: 1; font-size: var(--feature-command-type); color: var(--muted); }
-  .pane > .dock > .session { flex: 1 1 auto; min-width: 0; }
-  .pane > .dock > .clipboard-note {
+  :where(.terminal-pane) .feedback { flex: 0 0 auto; }
+  .terminal-pane.pane > .dock > .hint { flex: 1; font-size: var(--feature-command-type); color: var(--muted); }
+  .terminal-pane.pane > .dock > .session { flex: 1 1 auto; min-width: 0; }
+  .terminal-pane.pane > .dock > .clipboard-note {
     position: absolute; bottom: 100%; right: var(--feature-gap);
     padding: var(--feature-gap); background: var(--feature-panel); border: var(--feature-rule); z-index: 7;
   }
-  .pane > .dock > .toolbar { position: static; flex: 0 0 auto; }
-  .reconnect { flex: 0 0 auto; min-height: 2.75rem; }
-  .workspace[data-chrome="ios"] .pane > .dock,
-  .workspace[data-chrome="android"] .pane > .dock { flex-wrap: wrap; }
+  .terminal-pane.pane > .dock > .toolbar { position: static; flex: 0 0 auto; }
+  :where(.terminal-pane) .reconnect { flex: 0 0 auto; min-height: max(2.75rem, var(--ui-control-height)); }
+  .workspace[data-chrome="ios"] .terminal-pane > .dock,
+  .workspace[data-chrome="android"] .terminal-pane > .dock { flex-wrap: wrap; }
   @container feature (width < 61rem) {
-  .pane > .dock > .toolbar.tools-open > .extras {
+  .terminal-pane.pane > .dock > .toolbar.tools-open > .extras {
     position: absolute; left: 0.5rem; right: 0.5rem; bottom: 100%; margin-bottom: 0.25rem; z-index: 6;
     padding: 0.5rem; background: var(--panel-solid); border: 1px solid var(--border);
     border-radius: 0.5rem;
@@ -35,27 +35,34 @@
   }
   }
   @container feature (min-width: 61rem) {
-    .pane > .dock > .toolbar { flex: 0 1 auto; }
-    .pane > .dock { padding-block: 0.25rem; }
+    .terminal-pane > .dock > .toolbar { flex: 0 1 auto; }
+    .terminal-pane > .dock { padding-block: 0.25rem; }
   }
-  .xterm-host :focus,
-  .xterm-host :focus-visible { outline: none; }
-  .pane[data-keyboard="open"] .dock { padding-bottom: 0.375rem; }
-  .feedback p { margin: 0; color: inherit; }
-  .feedback .hint { margin-top: 0.375rem; font-size: 0.875rem; }
-  .stage { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
+  :where(.terminal-pane) .xterm-host :focus,
+  :where(.terminal-pane) .xterm-host :focus-visible { outline: none; }
+  .terminal-pane.pane[data-keyboard="open"] .dock { padding-bottom: 0.375rem; }
+  :where(.terminal-pane) .feedback p { margin: 0; color: inherit; }
+  :where(.terminal-pane) .feedback .hint { margin-top: 0.375rem; font-size: 0.875rem; }
+  :where(.terminal-pane) .stage { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; }
   /* xterm sizes itself from this box: it must be a flex child that can shrink to
      zero width without forcing the pane wider than the window. */
-  .xterm-host {
+  :where(.terminal-pane) .xterm-host {
     flex: 1 1 auto; min-width: 0; min-height: 0; width: 100%; height: 100%;
     padding: 0; overflow: hidden;
     border: 0; border-radius: 0;
     background: transparent;
   }
-  .xterm-host .xterm { height: 100%; }
-  .xterm-host .xterm-viewport {
+  :where(.terminal-pane) .xterm-host .xterm { height: 100%; }
+  :where(.terminal-pane) .xterm-host .xterm-viewport {
     background-color: transparent;
     overscroll-behavior: contain;
     overflow-x: hidden;
     overflow-y: auto;
+  }
+
+  .terminal-pane > .stage { padding: .5rem .625rem .25rem; }
+  .terminal-pane .emulator-error { margin: auto; padding: var(--feature-padding); }
+  @container feature (width < 61rem) {
+    .terminal-pane > .dock .tools-open .snippets:has(.menu) { flex-basis: 100%; }
+    .terminal-pane > .dock .tools-open .menu { position: static; max-width: 100%; min-width: 0; margin-top: .375rem; }
   }

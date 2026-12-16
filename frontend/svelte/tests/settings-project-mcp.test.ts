@@ -66,7 +66,7 @@ test("parseProjectMcpInspect fails closed without a revision", () => {
   }
 });
 
-test("inspectProjectMcp posts action=tools with the exact project target", async () => {
+test("inspectProjectMcp posts action=inspect with the exact project target", async () => {
   let body: unknown;
   const parsed = await inspectProjectMcp("  @host  ", signal, async (input, init) => {
     assert.equal(String(input), "/api/v1/project-mcp");
@@ -74,7 +74,7 @@ test("inspectProjectMcp posts action=tools with the exact project target", async
     body = JSON.parse(String(init?.body));
     return Response.json(inspectBody);
   }, bridge);
-  assert.deepEqual(body, { action: "tools", project: "@host" });
+  assert.deepEqual(body, { action: "inspect", project: "@host" });
   assert.equal(parsed.servers.length, 3);
 });
 
@@ -139,7 +139,7 @@ test("applyProjectMcp falls back to an empty revision when the write cannot re-r
   const result = await applyProjectMcp(
     { project: "@host", revision: "rev-1", mutation: { action: "delete", server: "sqlite" } },
     signal,
-    async () => Response.json({ ok: true }),
+    async () => Response.json({ action: "delete", server: "sqlite", revision: "rev-2" }),
     bridge,
   );
   assert.deepEqual(result, { project: "@host", installationScope: "host", revision: "", servers: [] });

@@ -72,7 +72,9 @@ test("WorkflowsApp wires WorkflowGraphCanvas with accessible SVG preview and sta
   const app = readRel("../src/lib/workflows/WorkflowsApp.svelte");
   assert.equal(app.includes('import WorkflowGraphCanvas from "./WorkflowGraphCanvas.svelte"'), true);
   assert.equal(app.includes("<WorkflowGraphCanvas"), true);
-  assert.equal(app.includes("Inspect graph"), true);
+  assert.equal(app.includes("<WorkflowStudioToolbar"), true);
+  const toolbar = readRel("../src/lib/workflows/WorkflowStudioToolbar.svelte");
+  assert.equal(toolbar.includes("Inspect graph"), true);
 });
 
 test("files-ops-api integration helpers handle search, copy, move, and safe error mapping", async () => {

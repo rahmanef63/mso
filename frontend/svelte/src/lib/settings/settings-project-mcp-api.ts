@@ -8,8 +8,8 @@ import { isRecord, requestJson } from "./settings-request.ts";
 // Project MCP bindings
 // ---------------------------------------------------------------------------
 // `POST /api/v1/project-mcp` is a thin RPC in front of the `project_mcp_manage`
-// capability: `{ action: "tools" }` inspects, anything else is a mutation
-// (`upsert` / `delete`). `project` is an exact project id/path/name or `@host`
+// capability: `inspect` reads the installation and its revision, while
+// `upsert` and `delete` modify it. `project` is an exact project id/path/name or `@host`
 // for the MSO host scope. Mutations require the `revision` returned by inspect,
 // so a stale panel can never clobber a concurrent edit.
 
@@ -91,11 +91,12 @@ export async function inspectProjectMcp(
   signal: AbortSignal,
   fetcher: typeof fetch = fetch,
   bridge: ShellBridge = detectShellBridge(),
-): Promise<ProjectMcpInspect> {  const target = project.trim();
+): Promise<ProjectMcpInspect> {
+  const target = project.trim();
   if (!target) throw new ApiError("Select a project or the host scope first.", 400);
   const raw = await requestJson("/api/v1/project-mcp", {
     method: "POST",
-    body: { action: "tools", project: target },
+    body: { action: "inspect", project: target },
     label: "project MCP",
     signal,
     fetcher,
@@ -115,7 +116,8 @@ export type ProjectMcpApplyInput = {
   mutation: ProjectMcpMutation;
 };
 
-export async function applyProjectMcp(  input: ProjectMcpApplyInput,
+export async function applyProjectMcp(
+  input: ProjectMcpApplyInput,
   signal: AbortSignal,
   fetcher: typeof fetch = fetch,
   bridge: ShellBridge = detectShellBridge(),
@@ -153,8 +155,8 @@ export async function applyProjectMcp(  input: ProjectMcpApplyInput,
     fetcher,
     bridge,
   });
-  // The mutation answers with the post-write inspect payload when the backend can
-  // re-read it; otherwise fall back to the caller's revision and let them re-inspect.
-  if (isRecord(raw) && typeof raw.revision === "string") return parseProjectMcpInspect(raw);
+  // A mutation receipt may contain a new revision without the server inventory.
+  // Return an empty revision in that case so the panel re-inspects before another write.
+  if (isRecord(raw) && typeof raw.revision === "string" && Array.isArray(raw.servers)) return parseProjectMcpInspect(raw);
   return { project, installationScope: project === PROJECT_MCP_HOST ? "host" : "project", revision: "", servers: [] };
 }

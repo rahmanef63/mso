@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, children, onClose }: {
+  let { title, children, onClose, wide = false, busy = false }: {
     title: string;
     children: Snippet;
     onClose: () => void;
+    wide?: boolean;
+    busy?: boolean;
   } = $props();
+  const titleId = $props.id();
 
   function open(dialog: HTMLDialogElement) {
     const trigger = document.activeElement;
@@ -19,17 +22,17 @@
   }
 </script>
 
-<dialog class="feature-dialog" aria-labelledby="catalog-title" use:open
-  oncancel={onClose}
+<dialog class="feature-dialog" class:wide aria-labelledby={titleId} use:open
+  oncancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
   onpointerdown={(event) => {
-    if (event.target !== event.currentTarget) return;
+    if (busy || event.target !== event.currentTarget) return;
     const box = event.currentTarget.getBoundingClientRect();
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
   }}
 >
   <header>
-    <h3 id="catalog-title">{title}</h3>
-    <button type="button" onclick={onClose}>Close</button>
+    <h3 id={titleId}>{title}</h3>
+    <button type="button" disabled={busy} onclick={onClose}>Close</button>
   </header>
   <div class="catalog-content">
     {@render children()}
@@ -38,6 +41,7 @@
 
 <style>
   dialog { width: 34rem; }
+  dialog.wide { width: 64rem; }
   header {
     display: flex;
     justify-content: space-between;

@@ -24,12 +24,20 @@ export interface CamoufoxServiceStatus {
   bus?: "ok" | "unavailable";
   /** Plain status text. Set when the bus cannot be queried. */
   detail?: string;
+  unit?: string;
+  loadState?: string;
+  activeState?: string;
+  unitFileState?: string;
 }
 
 /** Parses one `systemctl show -p ...` block. Split out from the spawn so the
  *  property matching is testable without a systemd. */
+function unitProperty(stdout: string, key: string): string | undefined {
+  return new RegExp(`^${key}=(.*)$`, "m").exec(stdout)?.[1]?.trim() || undefined;
+}
+
 export function parseUnitShow(stdout: string): CamoufoxServiceStatus {
-  const value = (key: string) => new RegExp(`^${key}=(.*)$`, "m").exec(stdout)?.[1]?.trim() ?? "";
+  const value = (key: string) => unitProperty(stdout, key) ?? "";
   const load = value("LoadState");
   return {
     // `not-found` is what an absent unit reports, and it reports it with rc 0 —
@@ -54,13 +62,18 @@ async function show(): Promise<CamoufoxServiceStatus> {
   // the truth is that mso cannot reach the user bus at all (a system unit gets
   // no XDG_RUNTIME_DIR unless something sets it — see the mso.service drop-in).
   // Say which one it is. A missing unit still comes back from a successful show.
-  if (result.code !== 0) {
+  const loadState = unitProperty(result.stdout, "LoadState");
+  if (result.code !== 0 && loadState !== "not-found") {
     return {
       installed: false, running: false, enabled: false, bus: "unavailable",
       detail: "The user service bus is unreachable.",
     };
   }
-  return { ...parseUnitShow(result.stdout), bus: "ok" };
+  return {
+    ...parseUnitShow(result.stdout), bus: "ok", unit: UNIT, loadState,
+    activeState: unitProperty(result.stdout, "ActiveState"),
+    unitFileState: unitProperty(result.stdout, "UnitFileState"),
+  };
 }
 
 const LOOPBACK = /^(?:127(?:\.\d{1,3}){3}|\[?::1\]?)$/;

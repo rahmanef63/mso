@@ -21,6 +21,7 @@
 
   let {
     tabId,
+    tabGroup,
     initialCwd,
     initialCommand,
     autoConnect = true,
@@ -30,6 +31,7 @@
     tabCount = 1,
   }: {
     tabId: number;
+    tabGroup?: string;
     initialCwd?: string;
     initialCommand?: string;
     autoConnect?: boolean;
@@ -53,6 +55,8 @@
   let feedbackTimer: ReturnType<typeof setTimeout>;
   let hasContent = $state(false);
   let ready = $state(false);
+  let emulatorError = $state(false);
+  let retryEmulator: (() => void) | undefined;
   let ctrlArmed = $state(false);
   let altArmed = $state(false);
   let keyboardHeld = $state(false);
@@ -142,7 +146,9 @@
       const text = await navigator.clipboard.readText();
       if (text) send(pastePayload(text));
     } catch {
-      /* clipboard permission denied: stay silent */
+      clipboardNote = "Allow clipboard access to paste.";
+      clearTimeout(feedbackTimer);
+      feedbackTimer = setTimeout(() => clipboardNote = "", COPY_FEEDBACK_MS);
     }
     refocus();
   }
@@ -172,18 +178,20 @@
 
   /** Keep the PTY grid in sync with the emulator after a container resize. */
   function syncGrid() {
-    if (!term) return;
+    if (!term || !active || !hostEl?.clientWidth || !hostEl.clientHeight) return;
     const next = term.fit();
-    if (next.cols < 2 || next.rows < 2) return;
+    if (next.cols < 2 || next.rows < 2 || (next.cols === cols && next.rows === rows)) return;
     // Remember the grid even before a session exists, so the PTY opens correct.
-    controller?.setSize(next.cols, next.rows);
     cols = next.cols;
     rows = next.rows;
     void controller?.resize(next.cols, next.rows);
   }
 
   $effect(() => {
-    if (active && ready) term?.focus();
+    if (active && ready) {
+      queueMicrotask(syncGrid);
+      if (!paneEl?.closest(".terminal-shell")?.querySelector(".tabstrip :focus")) term?.focus();
+    }
   });
 
   $effect(() => {
@@ -210,8 +218,9 @@
     const ro = new ResizeObserver(() => syncGrid());
     const stopTheme = watchTheme(applyTheme);
 
-    void (async () => {
-      if (!hostEl) return;
+    async function initialize() {
+      if (!hostEl || disposed) return;
+      emulatorError = false;
       const session = await createXtermSession(hostEl, { fontSize, mode: documentThemeMode() });
       if (disposed) {
         session.dispose();
@@ -233,8 +242,13 @@
       pendingChunks = [];
       ro.observe(hostEl);
       syncGrid();
-      if (active) session.focus();
-    })();
+    }
+    retryEmulator = () => {
+      void initialize().catch(() => {
+        if (!disposed) emulatorError = true;
+      });
+    };
+    retryEmulator();
 
     if (offline) {
       writeChunk(new TextEncoder().encode([
@@ -263,6 +277,7 @@
   $effect(() => {
     const pane = paneEl;
     if (!active || !pane) {
+      keyboardHeld = false;
       keyboardInset = 0;
       return;
     }
@@ -281,7 +296,10 @@
 </script>
 
 <div
-  class="pane"
+  class="pane terminal-pane"
+  role={tabGroup ? "tabpanel" : "group"}
+  id={tabGroup ? tabGroup + "-pane-" + tabId : undefined}
+  aria-label={sessionTitle}
   class:hidden={!active}
   aria-hidden={!active}
   data-keyboard={keyboardOpen ? "open" : "closed"}
@@ -298,7 +316,13 @@
   {/if}
 
   <div class="stage">
-    <div class="xterm-host" bind:this={hostEl} style:font-size={`${fontSize}px`}></div>
+    {#if emulatorError}
+      <div class="emulator-error" role="alert">
+        <p>Terminal could not load. Check your connection and retry.</p>
+        <button type="button" onclick={() => retryEmulator?.()}>Retry terminal</button>
+      </div>
+    {/if}
+    <div class="xterm-host" hidden={emulatorError} bind:this={hostEl} style:font-size={`${fontSize}px`}></div>
   </div>
 
   <div class="dock">

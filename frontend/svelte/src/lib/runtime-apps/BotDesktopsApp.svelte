@@ -19,15 +19,14 @@
   let busyId = $state<string | null>(null);
   let pending = $state<{ id: string; action: "stop" | "restart" } | null>(null);
   let expandedId = $state<string | null>(null);
-  let screen = $state<string>(":99");
   let tick = $state(0);
-  let previewError = $state<string | null>(null);
+  let refreshError = $state<string | null>(null);
   let logsBox = $state<{ container: string; text: string } | null>(null);
   let notice = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let refreshSeconds = $state<number>(0);
   let activeController: AbortController | undefined;
-  let generation = 0;
+  let operationController: AbortController | undefined;
   let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
   let canControl = $derived(role === "operator" || role === "owner");
@@ -41,43 +40,58 @@
   });
 
   async function loadContainers(silent = false) {
-    const run = ++generation;
+    if (silent && activeController) return;
     activeController?.abort();
     const ctrl = (activeController = new AbortController());
     if (!silent) view = { kind: "loading" };
-    pending = null;
+    if (!silent) pending = null;
     try {
       const res = await readDesktopContainers(ctrl.signal);
-      if (run === generation && !ctrl.signal.aborted) view = { kind: "ready", containers: res.containers };
-    } catch (err) {
-      if (run === generation && !ctrl.signal.aborted && !silent) {
-        view = { kind: "error", message: err instanceof ApiError ? err.message : "Could not load bot desktop containers." };
+      if (!ctrl.signal.aborted) {
+        view = { kind: "ready", containers: res.containers };
+        refreshError = null;
+        tick += 1;
       }
+    } catch (err) {
+      if (ctrl.signal.aborted) return;
+      const message = err instanceof ApiError ? err.message : "Could not load bot desktop containers.";
+      if (silent && view.kind === "ready") refreshError = message;
+      else view = { kind: "error", message };
+    } finally {
+      if (activeController === ctrl) activeController = undefined;
     }
   }
 
   async function act(container: DesktopContainerItem, action: DesktopLifecycleAction) {
-    if (busyId || (action !== "logs" && !canControl)) return;
+    if (busyId || !canControl) return;
+    activeController?.abort();
+    activeController = undefined;
+    const operation = (operationController = new AbortController());
     const key = container.name || container.id;
     busyId = container.id;
     if (action === "stop" || action === "restart") pending = null;
     notice = null;
     actionError = null;
     try {
-      const res = await runDesktopLifecycle(key, action, new AbortController().signal);
+      const res = await runDesktopLifecycle(container.id, action, operation.signal);
+      if (operation.signal.aborted) return;
       if (action === "logs") {
         logsBox = { container: key, text: res.logs?.length ? sanitizeLogLines(res.logs) : "(No log lines returned)" };
       } else {
-        notice = `Completed ${action} on ${key}.`;
+        notice = res.state ? `${key} reports ${res.state.state}.` : `Completed ${action} on ${key}. Checking the container state.`;
         if (view.kind === "ready" && res.state) {
           const updated = res.state;
           view = { kind: "ready", containers: view.containers.map((c) => (c.id === container.id ? updated : c)) };
+          tick += 1;
         } else {
           await loadContainers(true);
         }
       }
     } catch (err) {
-      actionError = err instanceof ApiError ? err.message : `Could not run ${action} on ${key}.`;
+      if (!operation.signal.aborted) {
+        await loadContainers(true);
+        actionError = err instanceof ApiError ? err.message : `Could not run ${action} on ${key}.`;
+      }
     } finally {
       busyId = null;
     }
@@ -99,18 +113,18 @@
     refreshSeconds = seconds;
   }
 
-  export function refresh() { void loadContainers(); }
+  export function refresh() { if (canControl && !busyId) void loadContainers(); }
 
   onMount(() => {
-    void loadContainers();
-    return () => { generation++; activeController?.abort(); };
+    if (canControl) void loadContainers();
+    return () => { activeController?.abort(); operationController?.abort(); };
   });
 
   $effect(() => {
-    if (refreshSeconds <= 0 || !windowVisible || pending || busyId) return;
+    if (!canControl || view.kind !== "ready" || refreshSeconds <= 0 || !windowVisible || pending || busyId) return;
     const poller = createVisibilityPoller({
       intervalMs: refreshSeconds * 1000,
-      onTick: () => { tick += 1; void loadContainers(true); },
+      onTick: () => { void loadContainers(true); },
       isWindowVisible: () => windowVisible,
       tickOnResume: true,
     });
@@ -119,7 +133,10 @@
   });
 </script>
 
-<section aria-labelledby="bot-desktops-title" aria-busy={view.kind === "loading"} data-desktops-state={view.kind}>
+<section aria-labelledby="bot-desktops-title" aria-busy={canControl && view.kind === "loading"} data-desktops-state={view.kind}>
+  {#if !canControl}
+    <p class="feedback pending">An Operator or Owner device can view bot desktops.</p>
+  {:else}
   <header class="feature-header bd-bar">
     <div class="bd-flex">
       <h2 id="bot-desktops-title" class="app-title">Bot Desktops</h2>
@@ -129,6 +146,7 @@
       {/if}
     </div>
     <div class="bd-flex">
+      {#if view.kind === "ready" && view.containers.length > 0}
       <label class="bd-interval">
         <span>Auto refresh</span>
         <select value={String(refreshSeconds)} onchange={(event) => setRefresh(Number(event.currentTarget.value))}>
@@ -137,6 +155,7 @@
           {/each}
         </select>
       </label>
+      {/if}
       <button type="button" disabled={view.kind === "loading" || busyId !== null} onclick={refresh}>
         {view.kind === "loading" ? "Loading..." : "Refresh"}
       </button>
@@ -150,15 +169,15 @@
   </div>
 
   {/if}
-  <div role="status" aria-live="polite">
+  <div>
     {#if view.kind === "loading"}
-      <p>Loading bot desktop containers...</p>
+      <p role="status">Loading bot desktop containers…</p>
     {:else if view.kind === "error"}
       <p class="feedback error" role="alert">{view.message}</p>
     {:else}
-      {#if notice}<p class="feedback ok">{notice}</p>{/if}
+      {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
       {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
-      {#if previewError}<p class="feedback error" role="alert">{previewError}</p>{/if}
+      {#if refreshError}<p class="feedback pending" role="status">{refreshError} Showing the last inventory.</p>{/if}
       {#if view.containers.length === 0}
         <div class="bd-empty">
           <h3>No desktop containers</h3>
@@ -175,12 +194,10 @@
               busy={busyId !== null}
               pendingAction={pending?.id === c.id ? pending.action : null}
               expanded={expandedId === c.id}
-              {screen} {tick}
+              {tick}
               onAction={(action) => requestAction(c, action)}
               onCancel={() => { pending = null; }}
               onToggleExpand={() => { expandedId = expandedId === c.id ? null : c.id; }}
-              onScreenChange={(next) => { screen = next; previewError = null; tick += 1; }}
-              onPreviewError={(message) => { previewError = message; }}
             />
           {/each}
         </div>
@@ -196,6 +213,7 @@
       {/if}
     {/if}
   </div>
+  {/if}
 </section>
 
 <style>

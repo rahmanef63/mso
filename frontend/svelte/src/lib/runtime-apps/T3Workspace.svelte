@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { ManagedAppItem } from "../managed-apps/managed-apps-api.ts";
   import { ApiError } from "../host-api.ts";
   import { managedT3Dashboard, readManagedT3, T3_CONNECT_SANDBOX, T3_CONNECT_URL } from "./t3-workspace.ts";
 
   let showing = $state(false);
-  let dashboard = $state<string | null>(null);
+  let managedApp = $state<ManagedAppItem | null>(null);
+  let dashboard = $derived(managedT3Dashboard(managedApp, typeof window === "undefined" ? "" : window.location.origin));
   let managedState = $state<"loading" | "ready" | "error" | "denied">("loading");
   let active: AbortController | undefined;
 
@@ -12,11 +14,11 @@
     active?.abort();
     const operation = (active = new AbortController());
     managedState = "loading";
-    dashboard = null;
+    managedApp = null;
     try {
       const app = await readManagedT3(operation.signal);
       if (operation.signal.aborted) return;
-      dashboard = managedT3Dashboard(app, window.location.origin);
+      managedApp = app;
       managedState = "ready";
     } catch (error) {
       if (operation.signal.aborted) return;
@@ -34,7 +36,7 @@
   <div class="intro">
     {#if !showing}
       <h3>T3 Connect</h3>
-      <p>Sign in with your T3 Connect account to choose a paired environment.</p>
+      <p>Choose a paired environment with your T3 Connect account.</p>
     {/if}
     <div class="actions">
       <button type="button" class:primary={!showing} aria-expanded={showing} onclick={() => { showing = !showing; }}>
@@ -55,10 +57,17 @@
         <span role="status">This device cannot read the managed T3 dashboard.</span>
       {:else if managedState === "error"}
         <span role="status">Could not check this host for a managed T3 dashboard.</span>
-        <button type="button" onclick={refresh}>Retry host check</button>
+      {:else if !managedApp?.installed}
+        <span>T3 Code is unavailable as a managed app on this host.</span>
+      {:else if managedApp.state !== "running" || managedApp.healthy === false}
+        <span>Managed T3 Code is {managedApp.healthy === false ? "unhealthy" : managedApp.state}.</span>
       {:else}
-        <span>This host has no active HTTPS dashboard.</span>
+        <span>The running T3 service has no separate HTTPS dashboard available.</span>
       {/if}
+      {#if managedState !== "denied"}
+        <button type="button" onclick={refresh} disabled={managedState === "loading"}>Refresh host status</button>
+      {/if}
+      {#if managedApp?.diagnostic}<p>{managedApp.diagnostic}</p>{/if}
     </div>
     {/if}
   </div>
@@ -73,7 +82,8 @@
     block-size: 100%; gap: var(--feature-gap, 0.75rem); color: var(--text);
   }
   .intro { background: var(--feature-panel); border-radius: var(--feature-panel-radius); display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-padding, 0.75rem); }
-  p { margin: 0; max-width: 65ch; color: var(--muted); overflow-wrap: anywhere; }
+  h3, p { margin: 0; }
+  p { max-width: 65ch; color: var(--muted); overflow-wrap: anywhere; }
   .actions, .managed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--feature-gap, 0.75rem); }
   .managed { padding-block-start: var(--feature-gap); border-block-start: var(--feature-rule); color: var(--muted); }
   button, a {
@@ -82,7 +92,7 @@
   }
   a { color: var(--feature-action); text-decoration: underline; }
   iframe { border: 0; display: block; flex: 1 0 17rem; inline-size: 100%; min-block-size: 17rem; }
-  @media (pointer: coarse) { button, a { min-height: 44px; } }
+  @media (pointer: coarse) { button, a { min-height: max(44px, var(--ui-control-height)); } }
   @container feature (max-width: 640px) {
     .intro { min-width: 0; max-width: 100%; }
     .actions > :is(button, a) { width: 100%; justify-content: center; text-align: center; }

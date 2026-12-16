@@ -5,12 +5,12 @@ const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typ
 
 /**
  * Backlinks reuse the bounded memory-graph projection (single request, no graph renderer).
- * Any failure degrades to "no backlinks" instead of blocking the reader.
+ * A missing projection leaves the note reader available.
  */
 export async function readVaultBacklinks(
   root: string, project: string, notes: AgentVaultNote[], selectedPath: string, signal: AbortSignal,
   fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
-): Promise<AgentVaultNote[]> {
+): Promise<AgentVaultNote[] | null> {
   const directory = root.trim().replace(/\/+$/, "");
   const target = selectedPath.trim();
   if (!directory || !target) return [];
@@ -23,11 +23,11 @@ export async function readVaultBacklinks(
     signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) return [];
-  if (!(response.headers.get("content-type")?.includes("application/json") ?? false)) return [];
+  if (!response.ok) return null;
+  if (!(response.headers.get("content-type")?.includes("application/json") ?? false)) return null;
   let payload: unknown;
-  try { payload = await response.json(); } catch { return []; }
-  if (!isRecord(payload) || !Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) return [];
+  try { payload = await response.json(); } catch { return null; }
+  if (!isRecord(payload) || !Array.isArray(payload.nodes) || !Array.isArray(payload.edges)) return null;
 
   const pathById = new Map<string, string>();
   let targetId: string | null = null;
@@ -36,7 +36,7 @@ export async function readVaultBacklinks(
     pathById.set(node.id, node.path);
     if (node.path === `${directory}/${target}`) targetId = node.id;
   }
-  if (!targetId) return [];
+  if (!targetId) return null;
 
   const sourceIds = new Set<string>();
   for (const edge of payload.edges) {

@@ -87,7 +87,7 @@
       />
       <button type="submit" class="compact-btn" disabled={!pathInput.trim()}>Open</button>
       <button type="button" class="compact-btn" aria-label="New canvas" title="New canvas" aria-expanded={blankMenuOpen} onclick={() => { blankMenuOpen = !blankMenuOpen; }}>
-        New<span> canvas</span>
+        New <span>canvas</span>
       </button>
     </form>
 
@@ -151,7 +151,7 @@
   .dimensions { font: 0.8rem var(--font-mono); color: var(--muted); }
   .compact-zoom { width: 5.2rem; font-size: 0.8125rem; }
   .path-form button, .action-cluster button { flex-shrink: 0; white-space: nowrap; }
-  .inspector-toggle[aria-expanded="true"] { background: var(--fill2); color: var(--feature-action); }
+  .inspector-toggle[aria-expanded="true"] { background: var(--fill2); color: var(--text); box-shadow: inset 0 -2px var(--feature-action); }
   .seg-group .history { display: grid; place-items: center; min-width: var(--ui-control-height); padding: 0; background: transparent; }
   .seg-group .history:hover:not(:disabled) { background: var(--fill); }
   @container feature (width < 47rem) {

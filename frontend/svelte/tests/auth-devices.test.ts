@@ -105,3 +105,29 @@ test("detectDeviceLabel parses OS and browser names cleanly", () => {
   assert.equal(detectDeviceLabel("Mozilla/5.0 (Macintosh; Intel Mac OS X) Firefox/131.0"), "Firefox · macOS");
   assert.equal(detectDeviceLabel(""), "Unknown device");
 });
+
+test("a pending device update owns the inventory until it returns", async () => {
+  const states: DevicesState[] = [];
+  const methods: string[] = [];
+  let resolveWrite!: (response: Response) => void;
+  let writeSignal: AbortSignal | null | undefined;
+  const ctrl = createDevicesController((state) => states.push(state), async (_url, init) => {
+    methods.push(String(init?.method ?? "GET"));
+    if (init?.method !== "POST") return Response.json(sampleInventory);
+    writeSignal = init.signal;
+    return new Promise<Response>((resolve) => { resolveWrite = resolve; });
+  });
+
+  await ctrl.refresh();
+  const saving = ctrl.setRole("aaaaaaaaaaaaaaaa", "operator");
+  await ctrl.refresh();
+  await ctrl.revoke("aaaaaaaaaaaaaaaa");
+  assert.equal(writeSignal?.aborted, false);
+  assert.deepEqual(methods, ["GET", "POST"]);
+
+  resolveWrite(Response.json({ ok: true, ...sampleInventory }));
+  await saving;
+  const final = states.at(-1);
+  assert.equal(final?.kind, "ready");
+  assert.equal(final.notice, "Device role updated.");
+});

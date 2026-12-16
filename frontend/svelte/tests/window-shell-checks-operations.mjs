@@ -46,7 +46,7 @@ export async function runOperationsChecks({ check, browser, base }) {
     const page = await browser.newPage();
     const writes = [];
     const container = {
-      id: "fixture", name: "fixture-desktop", state: "running", status: "running",
+      id: "7bc9124de123", name: "fixture-desktop", state: "running", status: "running",
       labels: { bot: "example", user: null }, created: "", ports: "",
     };
     try {
@@ -62,13 +62,17 @@ export async function runOperationsChecks({ check, browser, base }) {
       await page.goto(base + "/bot-desktops");
       const panel = page.locator('[data-win-app="bot-desktops"]');
       const button = (name) => panel.getByRole("button", { name, exact: true });
+      // Container names can be reused. Both the preview and the confirmed
+      // operation must refer to the same ID from the host inventory.
+      const src = await panel.locator("img.bd-shot").getAttribute("src");
+      assert.equal(new URL(src, base).searchParams.get("container"), container.id);
       await button("Stop").click();
       await button("Cancel").click();
       await button("Stop").click();
       assert.deepEqual(writes, []);
       await button("Confirm stop").click();
       await expect(button("Start")).toBeVisible();
-      assert.deepEqual(writes, [{ action: "stop", container: container.name }]);
+      assert.deepEqual(writes, [{ action: "stop", container: container.id }]);
     } finally {
       await page.close();
     }

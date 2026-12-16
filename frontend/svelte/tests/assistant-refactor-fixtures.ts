@@ -109,6 +109,10 @@ export function createControllerFetcher(): ControllerCalls {
       savedBodies.push(JSON.parse(String(init?.body ?? "{}")));
       return Response.json({ ok: true, id: "t-new" });
     }
+    if (url === "/api/threads" && method === "PATCH") {
+      const { id, title } = JSON.parse(String(init?.body ?? "{}"));
+      return Response.json({ thread: { id, title, createdAt: 1000, updatedAt: 2000 } });
+    }
     if (url.startsWith("/api/threads?id=") && method === "DELETE") {
       deletedUrls.push(url);
       return Response.json({ ok: true });

@@ -26,7 +26,7 @@
   let viewMode = $state<StudioViewMode>("grid");
   let showVpsBrowser = $state(true);
   let pathInput = $state("");
-  let durationInput = $state<number | string>(5);
+  let durationInput = $state<number | undefined>();
   let notice = $state<{ tone: "ok" | "error"; text: string } | null>(null);
 
   let summary = $derived(summarizeStudioBatch(assets));
@@ -61,9 +61,9 @@
     }
   }
 
-  function addFromVps(filePath: string, sizeBytes?: number) {
+  function addFromVps(filePath: string, durationSec: number | undefined, sizeBytes?: number) {
     try {
-      const created = createProjectAsset(filePath, undefined, sizeBytes);
+      const created = createProjectAsset(filePath, durationSec, sizeBytes);
       assets = [...assets, created];
       selectedId = created.id;
       revealAddedAsset();
@@ -97,6 +97,7 @@
     next.splice(idx + 1, 0, copy);
     assets = next;
     selectedId = copy.id;
+    searchQuery = "";
   }
 
   function removeAsset(id: string) {
@@ -129,35 +130,34 @@
       </div>
       {/if}
     </div>
-    <div class="header-actions">
-      <button type="button" aria-expanded={showVpsBrowser} onclick={() => { showVpsBrowser = !showVpsBrowser; }}>
-        {showVpsBrowser ? "Close browser" : "Browse VPS"}
-      </button>
-      {#if assets.length}<button type="button" class="primary" onclick={exportManifest}>Export JSON</button>{/if}
-    </div>
+    <button type="button" class="primary" disabled={!assets.length} onclick={exportManifest}>Export JSON</button>
   </header>
 
-  <form class="studio-form" onsubmit={addManualAsset}>
-    <div class="field grow">
-      <label for="studio-path">Host media path</label>
-      <input id="studio-path" type="text" bind:value={pathInput} placeholder="~/video/clip.mp4" autocomplete="off" />
-    </div>
-    <div class="field dur-field">
-      <label for="studio-duration">Duration (s)</label>
-      <input id="studio-duration" type="number" min="0" max="3600" bind:value={durationInput} />
-    </div>
-    <button type="submit" class:primary={!!pathInput.trim()} disabled={!pathInput.trim()}>Add asset</button>
-  </form>
-
-  {#if showVpsBrowser}
-    <StudioVpsBrowser onAddFile={addFromVps} onAddBatch={addBatchFromVps} />
-  {/if}
+  <div class="tabs studio-tabs" role="group" aria-label="Media Studio view">
+    <button type="button" aria-pressed={!showVpsBrowser} onclick={() => { showVpsBrowser = false; }}>Assets</button>
+    <button type="button" aria-pressed={showVpsBrowser} onclick={() => { showVpsBrowser = true; }}>Add from host</button>
+  </div>
 
   {#if notice}
     <p class="feedback {notice.tone}" role="status">{notice.text}</p>
   {/if}
 
-  {#if assets.length}
+  <div class="studio-source" hidden={!showVpsBrowser}>
+    <StudioVpsBrowser active={showVpsBrowser} onAddFile={addFromVps} onAddBatch={addBatchFromVps} />
+    <form class="studio-form" onsubmit={addManualAsset}>
+      <div class="field grow">
+        <label for="studio-path">Host media path</label>
+        <input id="studio-path" type="text" bind:value={pathInput} placeholder="~/video/clip.mp4" autocomplete="off" />
+      </div>
+      <div class="field dur-field">
+        <label for="studio-duration">Duration (s)</label>
+        <input id="studio-duration" type="number" min="0" max="3600" bind:value={durationInput} placeholder="Default" />
+      </div>
+      <button type="submit" disabled={!pathInput.trim()}>Add by path</button>
+    </form>
+  </div>
+
+  {#if !showVpsBrowser && assets.length}
   <div class="filter-bar">
     <div class="kind-tabs filter-chips" role="group" aria-label="Filter by media kind">
       {#each KIND_FILTERS as f (f.id)}
@@ -195,6 +195,6 @@
     {/if}
   </div>
   {:else if !showVpsBrowser}
-    <p class="empty-project">Choose files from the VPS or enter a media path. Arrange the assets and set their durations before exporting the project as JSON.</p>
+    <p class="empty-project">The library is empty. <button type="button" onclick={() => { showVpsBrowser = true; }}>Add media</button></p>
   {/if}
 </section>

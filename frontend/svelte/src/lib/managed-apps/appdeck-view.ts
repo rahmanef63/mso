@@ -33,7 +33,7 @@ export function appTone(app: Pick<AppLike, "state" | "healthy">): Tone {
 }
 
 export function isRunning(app: Pick<AppLike, "installed" | "state">): boolean {
-  return app.installed && (app.state === "running" || app.state === "starting");
+  return app.state === "running" || app.state === "starting" || app.state === "unhealthy";
 }
 
 export function matchesTab(app: Pick<AppLike, "installed" | "state">, tab: OverviewTab): boolean {
@@ -101,9 +101,9 @@ export function lifecycleActions(app: Pick<AppLike, "installed" | "state">, supp
 } {
   const can = (action: string) => supported.includes(action);
   return {
-    start: app.installed && !isRunning(app),
-    stop: isRunning(app),
-    restart: app.installed,
+    start: app.installed && can("start") && !isRunning(app),
+    stop: can("stop") && (isRunning(app) || app.state === "error"),
+    restart: app.installed && can("restart") && app.state !== "starting",
     backup: app.installed && can("backup"),
   };
 }

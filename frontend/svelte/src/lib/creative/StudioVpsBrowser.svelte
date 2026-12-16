@@ -1,19 +1,26 @@
 <script lang="ts">
-  import { listDirectory, type FsList } from "../files/files-api.ts";
+  import { onMount } from "svelte";
+  import { listDirectory, type FsEntry, type FsList } from "../files/files-api.ts";
+  import { buildThumbnailUrl } from "../files/files-extended-api.ts";
   import { resolveRawMediaUrl } from "../media/media-api.ts";
-  import { formatBytesCompact, isImportableMediaFile, joinHostPath } from "./studio-model.ts";
+  import { formatBytesCompact, isImportableMediaFile, joinHostPath, parseDurationInput } from "./studio-model.ts";
 
   type Props = {
-    onAddFile: (path: string, sizeBytes?: number) => void;
+    active: boolean;
+    onAddFile: (path: string, durationSec: number | undefined, sizeBytes?: number) => void;
     onAddBatch: (files: { path: string; sizeBytes?: number }[]) => void;
   };
 
-  let { onAddFile, onAddBatch }: Props = $props();
+  let { active, onAddFile, onAddBatch }: Props = $props();
 
   let currentPath = $state("~");
   let listing = $state<FsList | null>(null);
   let loading = $state(false);
   let error = $state<string | null>(null);
+  let requestedPath = "~";
+  let selectedName = $state<string | null>(null);
+  let duration = $state<number | undefined>();
+  let previewError = $state(false);
   let abortCtrl: AbortController | null = null;
 
   let visibleDirs = $derived((listing?.entries ?? []).filter((e) => e.kind === "dir"));
@@ -23,15 +30,20 @@
       .map((e) => ({ entry: e, kind: isImportableMediaFile(e.name, e.mime) }))
       .filter((item) => item.kind !== null),
   );
+  let selected = $derived(mediaFiles.find((item) => item.entry.name === selectedName));
+  let selectedPath = $derived(selected ? joinHostPath(currentPath, selected.entry.name) : null);
+  let previewUrl = $derived(selectedPath ? safeMediaUrl(selectedPath) : null);
 
   async function loadFolder(targetPath: string) {
     abortCtrl?.abort();
     const request = abortCtrl = new AbortController();
+    requestedPath = targetPath;
     loading = true;
     error = null;
     try {
       const data = await listDirectory(targetPath, request.signal);
       if (request.signal.aborted) return;
+      if (currentPath !== data.path) selectedName = null;
       listing = data;
       currentPath = data.path;
     } catch (err) {
@@ -43,7 +55,7 @@
     }
   }
 
-  $effect(() => {
+  onMount(() => {
     void loadFolder("~");
     return () => abortCtrl?.abort();
   });
@@ -58,20 +70,40 @@
     );
   }
 
-  function safeThumb(filePath: string): string | null {
+  function safeMediaUrl(filePath: string): string | null {
     try { return resolveRawMediaUrl(filePath); } catch { return null; }
+  }
+
+  function thumbnail(filePath: string): string | null {
+    try { return buildThumbnailUrl(filePath, 96); } catch { return null; }
+  }
+
+  function select(entry: FsEntry) {
+    if (selectedName === entry.name) return;
+    selectedName = entry.name;
+    duration = undefined;
+    previewError = false;
+  }
+
+  function addSelected(event: SubmitEvent) {
+    event.preventDefault();
+    if (selectedPath && selected && !loading) {
+      onAddFile(selectedPath, parseDurationInput(duration), selected.entry.size);
+    }
   }
 </script>
 
-<div class="vps-browser" role="region" aria-label="VPS folder quick-browse">
+<div class="import-layout">
+<div class="vps-browser" role="region" aria-label="Host files" aria-busy={loading}>
   <div class="browser-top">
+    <h3>Host files</h3>
     <div class="nav-row">
       <button type="button" disabled={!listing?.parent || loading} onclick={() => listing?.parent && loadFolder(listing.parent)}>
         Up
       </button>
       <code class="path-crumb" title={currentPath}>{currentPath}</code>
-      <button type="button" disabled={loading} onclick={() => loadFolder(currentPath)}>
-        {loading ? "Loading..." : "Refresh"}
+      <button type="button" disabled={loading} onclick={() => loadFolder(error ? requestedPath : currentPath)}>
+        {loading ? "Loading..." : error ? "Retry" : "Refresh"}
       </button>
       {#if mediaFiles.length > 1}<button type="button" class="primary" disabled={loading} onclick={importAllMedia}>
         Import all ({mediaFiles.length})
@@ -105,21 +137,20 @@
 
     {#each mediaFiles as item (item.entry.name)}
       {@const fullPath = joinHostPath(currentPath, item.entry.name)}
-      {@const thumb = item.kind === "image" ? safeThumb(fullPath) : null}
-      <div class="media-row">
-        <div class="media-thumb">
+      {@const thumb = item.kind === "image" ? thumbnail(fullPath) : null}
+      <button type="button" class="media-row" aria-pressed={selectedName === item.entry.name} onclick={() => select(item.entry)}>
+        <span class="media-thumb">
           {#if thumb}
-            <img src={thumb} alt={item.entry.name} loading="lazy" />
+            <img src={thumb} alt="" loading="lazy" />
           {:else}
             <span class="kind-pill">{(item.kind ?? "file").toUpperCase()}</span>
           {/if}
-        </div>
-        <div class="media-meta">
+        </span>
+        <span class="media-meta">
           <span class="entry-name">{item.entry.name}</span>
-          <small>{item.kind} | {formatBytesCompact(item.entry.size)}</small>
-        </div>
-        <button type="button" onclick={() => onAddFile(fullPath, item.entry.size)}>+ Add</button>
-      </div>
+          <small>{item.kind} · {formatBytesCompact(item.entry.size)}</small>
+        </span>
+      </button>
     {/each}
 
     {#if !loading && !error && visibleDirs.length === 0 && mediaFiles.length === 0}
@@ -128,7 +159,51 @@
   </div>
 </div>
 
+{#if active}
+  <form class="import-detail" onsubmit={addSelected}>
+    {#if selected}
+      <h3>Add {selected.entry.name}</h3>
+      {#key selectedPath}
+        {#if previewUrl && !previewError}
+          <div class="preview-well">
+            {#if selected.kind === "image"}
+              <img src={previewUrl} alt={selected.entry.name} onerror={() => { previewError = true; }} />
+            {:else if selected.kind === "video"}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video src={previewUrl} controls playsinline preload="metadata" onerror={() => { previewError = true; }}></video>
+            {:else if selected.kind === "audio"}
+              <audio src={previewUrl} controls preload="metadata" onerror={() => { previewError = true; }}></audio>
+            {/if}
+          </div>
+        {:else}
+          <p class="feedback error" role="status">Preview unavailable. Check the file format and permissions.</p>
+        {/if}
+      {/key}
+      <label class="field">
+        <span>Duration (s)</span>
+        <input type="number" min="0" max="3600" bind:value={duration} placeholder="Default" />
+      </label>
+      <button type="submit" class="primary" disabled={loading}>Add to library</button>
+    {:else}
+      <h3>Import preview</h3>
+      <p class="empty-msg">Select a media file to preview it and set its duration.</p>
+    {/if}
+  </form>
+{/if}
+</div>
+
 <style>
+  .import-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); align-items: start; }
+  @container feature (min-width: 45rem) {
+    .import-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  }
+  .import-detail {
+    display: grid; justify-items: start; gap: var(--feature-gap); min-width: 0;
+    padding: 0.75rem; background: var(--feature-panel); border-radius: var(--feature-panel-radius);
+  }
+  .import-detail h3, .browser-top h3 { margin: 0; overflow-wrap: anywhere; }
+  .preview-well { display: grid; place-items: center; width: 100%; min-width: 0; background: var(--panel-solid); }
+  .preview-well :is(img, video, audio) { width: 100%; max-height: 15rem; object-fit: contain; }
   .vps-browser { display: grid; gap: 0.625rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); min-width: 0; }
   .browser-top { display: grid; gap: 0.5rem; }
   .nav-row, .roots-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
@@ -142,6 +217,7 @@
     display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.55rem;
     border: 1px solid var(--border); border-radius: 0.375rem; background: var(--panel-solid); text-align: left;
   }
+  .media-row[aria-pressed="true"] { border-color: var(--feature-action); background: var(--fill2); }
   .media-thumb {
     width: 2.5rem; height: 2.5rem; flex-shrink: 0; display: grid; place-items: center;
     overflow: hidden; border-radius: 0.3rem; border: 1px solid var(--border); background: var(--surface);

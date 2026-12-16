@@ -1,6 +1,7 @@
 <script lang="ts">
   let {
     title, revision, mode, canEdit, hasUnits, loading, unitId, counts, onmode, onnewunit, onnewseat, onrefresh, onclearscope,
+    backToUnits = $bindable(),
   }: {
     title: string;
     revision: string | null;
@@ -15,7 +16,14 @@
     onnewseat: () => void;
     onrefresh: () => void;
     onclearscope: () => void;
+    backToUnits?: HTMLButtonElement;
   } = $props();
+  let viewModes: HTMLDivElement;
+
+  function leaveUnit() {
+    onclearscope();
+    viewModes.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+  }
 </script>
 
 <header class="feature-header">
@@ -24,7 +32,7 @@
     {#if revision}<code class="org-rev" title={revision}>rev {revision.slice(0, 12)}</code>{/if}
   </div>
   <div class="actions org-actions">
-    <div class="org-mode" role="group" aria-label="Organization view mode">
+    <div class="org-mode" bind:this={viewModes} role="group" aria-label="Organization view mode">
       <button type="button" class:primary={mode === "chart"} aria-pressed={mode === "chart"} onclick={() => onmode("chart")}>Chart</button>
       <button type="button" class:primary={mode === "list"} aria-pressed={mode === "list"} onclick={() => onmode("list")}>List</button>
     </div>
@@ -39,7 +47,7 @@
 <div class="org-scope">
   {#if unitId}
     <span class="org-pill">Scoped to unit</span>
-    <button type="button" onclick={onclearscope}>Back to all units</button>
+    <button type="button" bind:this={backToUnits} onclick={leaveUnit}>Back to all units</button>
   {:else}
     <span class="org-summary">
       {counts.units} {counts.units === 1 ? "unit" : "units"} · {counts.seats} {counts.seats === 1 ? "seat" : "seats"}

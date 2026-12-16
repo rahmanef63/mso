@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import {
     isValidAppId, isPlainAppUrl, slugifyAppId, validateShellAppDraft,
     type ShellAppDraft,
@@ -12,11 +13,13 @@
     onCreate,
     onImport,
     onCancel,
+    initialManifest,
   }: {
     busy: boolean;
     onCreate: (draft: ShellAppDraft) => Promise<boolean>;
     onImport: (manifest: ConnectedAppManifest, binding: { id: string; url: string; mode: "embed" | "tab" }) => Promise<boolean>;
     onCancel: () => void;
+    initialManifest?: ConnectedAppManifest;
   } = $props();
 
   type Mode = "connect" | "import" | "discover";
@@ -53,15 +56,26 @@
     if (await onCreate(draft)) created = { id: draft.id, title: title.trim(), url: url.trim() };
   }
 
+  function reviewManifest(next: ConnectedAppManifest) {
+    manifest = next;
+    title = next.title;
+    description = next.description;
+    embed = next.presentation === "embed";
+    autoId = false;
+    id = next.id;
+    error = null;
+  }
+
+  onMount(() => {
+    if (!initialManifest) return;
+    mode = "import";
+    raw = JSON.stringify(initialManifest, null, 2);
+    reviewManifest(initialManifest);
+  });
+
   function applyManifest() {
     try {
-      manifest = parseConnectedAppManifest(raw);
-      title = manifest.title;
-      description = manifest.description;
-      embed = manifest.presentation === "embed";
-      autoId = false;
-      id = manifest.id;
-      error = null;
+      reviewManifest(parseConnectedAppManifest(raw));
     } catch (cause) {
       error = cause instanceof Error ? cause.message : "Invalid manifest.";
     }

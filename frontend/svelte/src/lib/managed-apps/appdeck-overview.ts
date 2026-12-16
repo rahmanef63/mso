@@ -59,6 +59,7 @@ export function createAppDeckOverview(apply: (state: OverviewState) => void, fet
     get state() {
       return state;
     },
+    refreshApps: () => apps.refresh(),
     refresh() {
       void apps.refresh();
       void this.discover();

@@ -171,21 +171,26 @@ export function createOrganizationController(
 ) {
   let generation = 0; let active: AbortController | undefined; let disposed = false;
   return {
-    async refresh() {
+    async refresh(onBackgroundError?: (message: string) => void) {
       if (disposed) return;
       const run = ++generation;
       active?.abort();
       const controller = (active = new AbortController());
-      update({ kind: "loading" });
+      if (!onBackgroundError) update({ kind: "loading" });
       try {
         const snapshot = await readOrganization(controller.signal, fetcher, bridge);
         if (!disposed && run === generation) update({ kind: "ready", chart: snapshot.chart, runtime: snapshot.runtime });
       } catch (error) {
         if (!disposed && run === generation && !controller.signal.aborted) {
           const forbidden = error instanceof ApiError && error.status === 403;
+          const message = error instanceof ApiError ? error.message : "Could not load organization chart. Check the backend and retry.";
+          if (onBackgroundError && !(error instanceof ApiError && (error.status === 401 || error.status === 403))) {
+            onBackgroundError(message);
+            return;
+          }
           update({
             kind: "error",
-            message: error instanceof ApiError ? error.message : "Could not load organization chart. Check the backend and retry.",
+            message,
             ...(forbidden ? { forbidden: true } : {}),
           });
         }

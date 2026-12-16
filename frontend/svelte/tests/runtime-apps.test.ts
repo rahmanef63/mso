@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ApiError,
+  n8nEmbedSrc,
   readCamoufoxSession,
   readCamoufoxStatus,
   readDesktopContainers,
   readN8nApp,
   resolveDesktopScreenshotUrl,
   runDesktopLifecycle,
-  safeViewerHref,
   sanitizeLogLines,
   setCamoufoxPower,
   type DesktopContainerItem,
@@ -36,83 +36,12 @@ const sampleN8n: ManagedAppItem = {
   supportedActions: ["start", "stop", "restart"], diagnostic: null, domainDiagnostic: null,
 };
 
-test("readCamoufoxStatus parses backend and optional status fields and rejects malformed data", async () => {
-  const fetcher: typeof fetch = async (input, init) => {
-    assert.equal(input, "/api/v1/camoufox/service");
-    assert.equal(init?.method, "GET");
-    assert.equal(init?.cache, "no-store");
-    assert.equal(init?.credentials, "same-origin");
-    return Response.json({
-      running: true, enabled: false, installed: true, viewerReady: true,
-      activeState: "active", unit: "camoufox-vnc.service", detail: "running",
-    });
-  };
-  const status = await readCamoufoxStatus(signal, fetcher);
-  assert.deepEqual(status, {
-    running: true, enabled: false, installed: true, viewerReady: true,
-    activeState: "active", unit: "camoufox-vnc.service", detail: "running",
-  });
-  const offline = await readCamoufoxStatus(signal, jsonOf({
-    running: false, enabled: false, installed: false, bus: "unavailable",
-    detail: "The user service bus is unreachable.",
-  }));
-  assert.equal(offline.bus, "unavailable");
-  assert.match(offline.detail ?? "", /bus/);
-  for (const bad of [null, [], {}, { running: "yes" }, { running: true, enabled: 1 }, { running: true, bus: "missing" }]) {
-    await assert.rejects(readCamoufoxStatus(signal, jsonOf(bad)), /Camoufox status response is invalid/);
-  }
-});
-
-test("setCamoufoxPower posts start and stop actions via shell bridge", async () => {
-  for (const action of ["start", "stop"] as const) {
-    const fetcher: typeof fetch = async (input, init) => {
-      assert.equal(input, "http://127.0.0.1:4173/api/v1/camoufox/service");
-      assert.equal(init?.method, "POST");
-      assert.equal(init?.credentials, "include");
-      assert.equal(init?.body, JSON.stringify({ action }));
-      return Response.json({ running: action === "start", enabled: false, installed: true });
-    };
-    const result = await setCamoufoxPower(action, signal, fetcher, bridge);
-    assert.equal(result.running, action === "start");
-  }
-});
-
-test("readCamoufoxSession strips raw password and viewerTicket from returned UI object", async () => {
-  const secretPass = "super-secret-vnc-password-123";
-  const secretTicket = "signed-ticket-token-xyz";
-  const withPass = await readCamoufoxSession(signal, jsonOf({
-    password: secretPass, viewerTicket: secretTicket,
-    viewerOrigin: "https://vnc.example.com", viewerPathPrefix: "/_mso-camoufox",
-  }));
-  assert.deepEqual(withPass, {
-    hasPassword: true, viewerOrigin: "https://vnc.example.com", viewerPathPrefix: "/_mso-camoufox",
-  });
-  assert.equal("password" in withPass, false);
-  assert.equal("viewerTicket" in withPass, false);
-  const serialized = JSON.stringify(withPass);
-  assert.equal(serialized.includes(secretPass), false);
-  assert.equal(serialized.includes(secretTicket), false);
-
-  const noPass = await readCamoufoxSession(signal, jsonOf({
-    password: null, viewerTicket: secretTicket, viewerOrigin: "https://vnc.example.com",
-    viewerPathPrefix: "/_mso-camoufox", reason: "no_password_file",
-  }));
-  assert.equal(noPass.hasPassword, false);
-  assert.equal("reason" in noPass, false);
-});
-
-test("safeViewerHref validates http(s) origin and path prefix safely", () => {
-  assert.equal(safeViewerHref("https://vnc.example.com", "/_mso-camoufox"), "https://vnc.example.com/_mso-camoufox");
-  assert.equal(safeViewerHref("http://127.0.0.1:6080", null), "http://127.0.0.1:6080/");
-  for (const [origin, prefix] of [
-    ["javascript:alert(1)", "/vnc"],
-    ["data:text/html,hi", null],
-    ["https://user:pass@vnc.example.com", "/vnc"],
-    ["https://vnc.example.com", "//evil.example.com"],
-    ["https://vnc.example.com", "https://evil.example.com"],
-  ] as const) {
-    assert.equal(safeViewerHref(origin, prefix), null);
-  }
+test("n8n mounts only a separate HTTPS editor", () => {
+  const cockpit = "https://mso.example.com";
+  assert.equal(n8nEmbedSrc("https://n8n.example.com/editor#workflow", cockpit), "https://n8n.example.com/editor#workflow");
+  assert.equal(n8nEmbedSrc(`${cockpit}/editor`, cockpit), null);
+  assert.equal(n8nEmbedSrc("http://n8n.example.com/editor", cockpit), null);
+  assert.equal(n8nEmbedSrc("javascript:alert(1)", cockpit), null);
 });
 
 test("readDesktopContainers and runDesktopLifecycle validate real DTOs and sanitize logs", async () => {

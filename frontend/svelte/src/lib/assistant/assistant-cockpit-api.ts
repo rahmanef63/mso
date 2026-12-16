@@ -21,6 +21,19 @@ import type {
 
 export { deleteThreadRecord, listThreads, loadThreadById, renameThreadRecord, saveThreadRecord };
 
+export async function readInspector(signal: AbortSignal, fetcher: typeof fetch, bridge: ShellBridge) {
+  const [profiles, tools, sessions, cockpit] = await Promise.all([
+    listAgentProfiles(signal, fetcher, bridge), listAgentTools(signal, fetcher, bridge),
+    listAgentSessions(signal, fetcher, bridge), readCockpitSnapshot(signal, fetcher, bridge),
+  ]);
+  return {
+    profiles: profiles.profiles, profilesStatus: profiles.status, profilesNote: profiles.note,
+    tools: tools.tools, toolsScope: tools.scope, toolsStatus: tools.status, toolsNote: tools.note,
+    sessions: sessions.sessions, sessionsStatus: sessions.status, sessionsNote: sessions.note,
+    cockpit: cockpit.snapshot,
+  };
+}
+
 const PROFILE_RUN_TIMEOUT_MS = 65_000;
 
 export async function listAgentProfiles(

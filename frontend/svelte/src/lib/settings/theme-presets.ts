@@ -74,6 +74,7 @@ function modeVars(p: ThemePresetPalette): string[] {
     `--muted: ${p.muted};`,
     `--border: ${p.border};`,
     `--accent: ${p.primary};`,
+    `--tint: ${p.primary};`,
     `--accent-text: ${p.primaryFg};`,
   ];
 }

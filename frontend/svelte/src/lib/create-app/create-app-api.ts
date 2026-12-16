@@ -36,7 +36,6 @@ const MUTATION_ERRORS: Record<string, string> = {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const isOptStr = (v: unknown): v is string | undefined => v === undefined || typeof v === "string";
-
 export function isValidAppId(id: string): boolean {
   return typeof id === "string" && APP_ID_RE.test(id);
 }
@@ -142,7 +141,7 @@ export async function createShellApp(
   const data = await requestShellApps("POST", signal, fetcher, bridge, {
     schemaVersion: 1, action: "add", expectedRevision, confirm: true, app,
   });
-  return { id: isRecord(data) && typeof data.id === "string" ? data.id : app.id, ...(isRecord(data) && typeof data.revision === "string" ? { revision: data.revision } : {}) };
+  return confirmedMutation(data, app.id);
 }
 
 export async function deleteShellApp(
@@ -153,38 +152,51 @@ export async function deleteShellApp(
   const data = await requestShellApps("POST", signal, fetcher, bridge, {
     schemaVersion: 1, action: "remove", expectedRevision, confirm: true, id,
   });
-  return { id: isRecord(data) && typeof data.id === "string" ? data.id : id, ...(isRecord(data) && typeof data.revision === "string" ? { revision: data.revision } : {}) };
+  return confirmedMutation(data, id);
 }
-
+function confirmedMutation(data: unknown, id: string): ShellAppMutationResult {
+  if (!isRecord(data) || data.id !== id) throw new ApiError("The registry did not confirm the requested change. Refresh the app list.", 502);
+  return { id, ...(typeof data.revision === "string" ? { revision: data.revision } : {}) };
+}
 export function createShellAppsController(
   update: (state: ShellAppsState) => void, fetcher = fetch, bridge?: ShellBridge,
 ) {
   let generation = 0; let active: AbortController | undefined; let disposed = false;
   let current: ShellAppSnapshot | null = null;
+  let mutating = false;
   const runMutation = async (work: (signal: AbortSignal, rev: string) => Promise<void>, successNotice: string) => {
-    if (disposed || !current) return;
+    if (disposed || mutating || !current?.configurable) return false;
+    mutating = true;
     const snap = current; const run = ++generation;
     active?.abort(); const ctrl = (active = new AbortController());
     update({ kind: "ready", snapshot: snap, busy: true, notice: null, error: null });
+    let committed = false;
     try {
       await work(ctrl.signal, snap.revision);
+      committed = true;
       const next = await readShellApps(ctrl.signal, fetcher, bridge);
       if (!disposed && run === generation) {
         current = next;
         update({ kind: "ready", snapshot: next, busy: false, notice: successNotice, error: null });
       }
     } catch (error) {
-      if (disposed || run !== generation || ctrl.signal.aborted) return;
+      if (disposed || run !== generation || ctrl.signal.aborted) return false;
+      if (committed) {
+        current = null;
+        update({ kind: "error", message: `${successNotice} Refresh to reload the updated app list.` });
+        return true;
+      }
       const msg = error instanceof ApiError ? error.message : "Could not update shell apps. Retry when ready.";
       if (error instanceof ApiError && error.status === 409) {
         try { current = await readShellApps(ctrl.signal, fetcher, bridge); } catch { /* keep snapshot */ }
       }
-      update({ kind: "ready", snapshot: current ?? snap, busy: false, notice: null, error: msg });
-    }
+      if (!disposed && run === generation) update({ kind: "ready", snapshot: current ?? snap, busy: false, notice: null, error: msg });
+    } finally { mutating = false; }
+    return committed && !disposed && run === generation;
   };
   return {
     async refresh() {
-      if (disposed) return;
+      if (disposed || mutating) return;
       const run = ++generation; active?.abort(); const ctrl = (active = new AbortController());
       update({ kind: "loading" });
       try {

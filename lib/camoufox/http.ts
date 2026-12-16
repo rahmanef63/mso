@@ -25,7 +25,7 @@ export async function handleGetCamoufoxService(req: Request): Promise<Response> 
         return Response.json({ error: "too many viewer probes" }, { status: 429 });
       return Response.json(await probeViewerTransport(), { headers: { "Cache-Control": "no-store" } });
     }
-    return Response.json(await camoufoxStatus());
+    return Response.json(await camoufoxStatus(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return apiError("camoufox/service", e);
   }
@@ -55,7 +55,7 @@ export async function handlePostCamoufoxService(req: Request): Promise<Response>
   }
 }
 
-export async function handleGetCamoufoxSession(): Promise<Response> {
+export async function handleGetCamoufoxSession(req: Request): Promise<Response> {
   if (IS_DEMO) return Response.json({ error: "unavailable" }, { status: 404 });
   const context = await getSessionContext();
   if (!context?.session.device_id || !roleAtLeast(context.role, "operator")) {
@@ -69,6 +69,13 @@ export async function handleGetCamoufoxSession(): Promise<Response> {
   const viewerTicket = createCamoufoxViewerTicket(context.session, secret);
 
   const password = (await fs.readFile(PASSWD_FILE, "utf8").catch(() => "")).trim();
+  const headers = { "Cache-Control": "no-store" };
+  if (new URL(req.url).searchParams.get("mode") === "viewer") {
+    return Response.json({
+      hasPassword: Boolean(password), viewerOrigin, viewerTicket,
+      viewerPathPrefix: CAMOUFOX_VIEWER_PUBLIC_PREFIX,
+    }, { headers });
+  }
   if (!password) {
     return Response.json({
       password: null,
@@ -76,7 +83,7 @@ export async function handleGetCamoufoxSession(): Promise<Response> {
       viewerTicket,
       viewerPathPrefix: CAMOUFOX_VIEWER_PUBLIC_PREFIX,
       reason: "no_password_file",
-    });
+    }, { headers });
   }
-  return Response.json({ password, viewerOrigin, viewerTicket, viewerPathPrefix: CAMOUFOX_VIEWER_PUBLIC_PREFIX });
+  return Response.json({ password, viewerOrigin, viewerTicket, viewerPathPrefix: CAMOUFOX_VIEWER_PUBLIC_PREFIX }, { headers });
 }

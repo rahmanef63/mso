@@ -81,6 +81,13 @@ export function readPreflight(id: string, signal: AbortSignal, fetcher = fetch, 
 export function readJobs(id: string, signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge): Promise<JobSummary[]> {
   return call({ path: appPath(id, "/jobs"), label: "Job history", timeout: JOB_TIMEOUT }, parseJobs, signal, fetcher, bridge ?? detectShellBridge());
 }
+export function readJob(id: string, jobId: string, signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge): Promise<JobSummary> {
+  return call({ path: appPath(id, `/jobs/${encodeURIComponent(jobId)}`), label: "Job status", timeout: JOB_TIMEOUT },
+    (value) => {
+      const job = isRecord(value) ? parseJob(value.job) : invalidJob();
+      return job.id === jobId && job.applicationId === id ? job : invalidJob();
+    }, signal, fetcher, bridge ?? detectShellBridge());
+}
 export function readLogs(id: string, signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge): Promise<AppLogs> {
   return call({ path: appPath(id, "/logs"), label: "Application log" }, parseLogs, signal, fetcher, bridge ?? detectShellBridge());
 }
@@ -129,6 +136,12 @@ export function startInstall(
 }
 
 export function startUpdate(
+  id: string, action: "check", signal: AbortSignal, fetcher?: typeof fetch, bridge?: ShellBridge,
+): Promise<UpdateStatus>;
+export function startUpdate(
+  id: string, action: "apply" | "uninstall", signal: AbortSignal, fetcher?: typeof fetch, bridge?: ShellBridge,
+): Promise<JobSummary>;
+export function startUpdate(
   id: string, action: "apply" | "check" | "uninstall", signal: AbortSignal, fetcher = fetch, bridge?: ShellBridge,
 ): Promise<JobSummary | UpdateStatus> {
   const body = action === "uninstall" ? { action, confirm: id } : { action };
@@ -136,7 +149,7 @@ export function startUpdate(
     { path: appPath(id, "/update"), method: "POST", body, label: "Update", timeout: ACTION_TIMEOUT },
     (value) => {
       if (!isRecord(value)) return invalidJob();
-      return value.job !== undefined ? parseJob(value.job) : parseUpdateStatus(value.status);
+      return action === "check" ? parseUpdateStatus(value.status) : parseJob(value.job);
     },
     signal, fetcher, bridge ?? detectShellBridge(),
   );

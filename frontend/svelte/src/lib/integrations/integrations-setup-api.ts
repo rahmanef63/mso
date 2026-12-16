@@ -2,7 +2,7 @@ import { ApiError } from "../host-api.ts";
 import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
 import { canonicalProviderId, validateIntegrationsSnapshot } from "./integrations-schema.ts";
 import {
-  isNonEmpty, isRecord, requestJson, validateCatalogField, type IntegrationCatalogField,
+  isNonEmpty, isRecord, requestJson, statusMessage, validateCatalogField, type IntegrationCatalogField,
 } from "./integrations-workspace-api.ts";
 
 const SETUP_TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -10,10 +10,28 @@ const SETUP_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export type IntegrationSetupField = IntegrationCatalogField & { stored: boolean };
 export type IntegrationSetupSchema = {
   provider: string; title: string; methodId: string; label: string; user: string; connection: string;
-  source: string; authMethod: string; scope: string; expiresAt: number; stored: string;
+  source: string; authMethod: string; scope: string; expiresAt: number; remainingAttempts?: number; stored: string;
   fields: IntegrationSetupField[]; steps: string[];
 };
 export type IntegrationSetupGrant = { token: string; schema: IntegrationSetupSchema };
+
+function setupAttempts(raw: unknown): number | undefined {
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 ? raw : undefined;
+}
+
+export class IntegrationSetupSaveError extends ApiError {
+  readonly field?: string;
+  readonly remainingAttempts?: number;
+  readonly reopen: boolean;
+
+  constructor(status: number, raw: unknown) {
+    const data = isRecord(raw) ? raw : {};
+    super(isNonEmpty(data.message) ? data.message.slice(0, 300) : statusMessage(status, "Secure setup save"), status);
+    this.field = isNonEmpty(data.field) ? data.field : undefined;
+    this.remainingAttempts = setupAttempts(data.remainingAttempts);
+    this.reopen = status === 401 || status === 409 || data.error === "setup_attempts_exhausted" || this.remainingAttempts === 0;
+  }
+}
 
 function validateSetupSchema(raw: unknown, provider: string): IntegrationSetupSchema {
   if (!isRecord(raw) || !isNonEmpty(raw.title) || !isNonEmpty(raw.method) || !Array.isArray(raw.fields)) {
@@ -32,6 +50,7 @@ function validateSetupSchema(raw: unknown, provider: string): IntegrationSetupSc
     authMethod: isNonEmpty(raw.authMethod) ? raw.authMethod : raw.method,
     scope: typeof raw.scope === "string" ? raw.scope : "",
     expiresAt: typeof raw.expiresAt === "number" ? raw.expiresAt : 0,
+    remainingAttempts: setupAttempts(raw.remainingAttempts),
     stored: typeof raw.store === "string" ? raw.store : "",
     fields: raw.fields.map((field) => ({
       ...validateCatalogField(field),
@@ -67,7 +86,7 @@ export async function saveIntegrationSetup(
   if (Object.keys(trimmed).length === 0) throw new ApiError("Enter at least one credential value.", 400);
   const payload = await requestJson("/api/integrations/setup", {
     method: "POST", label: "Secure setup save", authToken: token, timeoutMs: 45_000,
-    body: { action: "save", values: trimmed },
+    body: { action: "save", values: trimmed }, responseError: (status, data) => new IntegrationSetupSaveError(status, data),
   }, signal, fetcher, bridge);
   if (!isRecord(payload) || payload.ok !== true) throw new ApiError("The secure setup save response is invalid.", 502);
   return { verified: payload.verified === true, provider: canonicalProviderId(String(payload.provider ?? "")) };

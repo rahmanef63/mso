@@ -64,7 +64,6 @@
     grid-row: 2;
     justify-content: center;
   }
-  .reel-root .clip-mini-actions button { min-width: var(--ui-control-height); }
   .reel-root .timeline-shell .tracks-stage input[type="range"],
   .reel-root .timeline-shell .scrub-row input[type="range"] { min-height: var(--ui-control-height); }
   .reel-root .timeline-shell .caption-pill { min-width: calc(var(--ui-control-height) * 2 + 0.25rem); }

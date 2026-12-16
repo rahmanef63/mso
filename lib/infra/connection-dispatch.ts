@@ -1,3 +1,4 @@
+import { providerOperation } from "./provider-operations";
 import { queryComposioInventory } from "./composio-inventory";
 import { isGoogleProvider, GOOGLE_APP_PROVIDER, googlePublicOrigin } from "./google-native-config";
 import { bindGoogleApp, disconnectGoogle, runNativeGoogle, nativeGoogleStatus, googleOperations } from "./google-native";
@@ -50,10 +51,12 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
     // Spread first so the operation itself and the confirmation flag cannot be overridden.
     return integrationManage({...demoArgs as Record<string,unknown>,action:operation,confirm:a.confirm===true});
   }
-  if(operation==="dokploy.application.publicEnv.upsert"){
+  if(operation==="dokploy.application.publicEnv.upsert" || operation==="vercel.env.upsertPublic"){
     const {arguments:operationArgs,...meta}=a;metadataOnly(meta);
     const args=operationArgs;if(!args||typeof args!=="object"||Array.isArray(args))throw new IntegrationError("invalid_tool_arguments");
-    if(Object.keys(args).some(k=>!["applicationId","key","value","redeploy"].includes(k)))throw new IntegrationError("invalid_tool_arguments");
+    const {value,...rest}=args as Record<string,unknown>;
+    if(typeof value!=="string" || (operation==="dokploy.application.publicEnv.upsert"&&Object.keys(args).some(k=>!["applicationId","key","value","redeploy"].includes(k))))throw new IntegrationError("invalid_tool_arguments");
+    metadataOnly(rest);
   }else metadataOnly(a);
   if(Object.keys(a).some(k=>!["user","provider","connection","operation","arguments","tool","confirm"].includes(k)))throw new IntegrationError("invalid_execution_fields");
   const user=identity(a.user,"user"),provider=identity(a.provider,"provider"),connection=identity(a.connection,"connection"),selection={user,connection};
@@ -111,7 +114,7 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
     "mcp.tool":{provider:"mcp",fields:["name","arguments"],run:()=>callNamedMcpConnectionTool(selection,String((args as Record<string,unknown>).name??""),((args as Record<string,unknown>).arguments&&typeof (args as Record<string,unknown>).arguments==="object"&&!Array.isArray((args as Record<string,unknown>).arguments)?(args as Record<string,unknown>).arguments:{} ) as Record<string,unknown>)},
 
   };
-  const verb=verbs[operation];if(!verb||verb.provider!==canonical)throw new IntegrationError("provider_operation_mismatch");
+  const verb=providerOperation(operation,args as Record<string,unknown>,selection) ?? verbs[operation];if(!verb||verb.provider!==canonical)throw new IntegrationError("provider_operation_mismatch");
   if(route.source!=="direct")throw new IntegrationError("external_source_requires_own_executor",409);
   if(Object.keys(args).some(k=>!verb.fields.includes(k)))throw new IntegrationError("invalid_tool_arguments");
   // Self-hosted Convex shares the provider id but not every operation. Refuse the

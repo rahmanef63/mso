@@ -6,7 +6,7 @@ import path from "node:path";
 vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 let root: string;
 beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), "mso-setup-route-")); process.env.OS_INFRA_STORE = path.join(root, "infra.json"); process.env.OS_PUBLIC_ORIGIN = "https://mso.example.test"; process.env.OS_MCP_UI_ORIGIN = "https://mso-ui.example.test"; vi.resetModules(); });
-afterEach(async () => { delete process.env.OS_INFRA_STORE; delete process.env.OS_PUBLIC_ORIGIN; delete process.env.OS_MCP_UI_ORIGIN; await fs.rm(root, { recursive: true, force: true }); vi.resetModules(); });
+afterEach(async () => { vi.unstubAllGlobals(); vi.clearAllMocks(); delete process.env.OS_INFRA_STORE; delete process.env.OS_PUBLIC_ORIGIN; delete process.env.OS_MCP_UI_ORIGIN; await fs.rm(root, { recursive: true, force: true }); vi.resetModules(); });
 const endpoint = "https://mso.example.test/api/integrations/setup";
 function req(token: string, origin = "https://mso-ui.example.test", body: unknown = { action: "schema" }) {
   return new MsoRequest(endpoint, { method: "POST", headers: { origin, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -37,4 +37,23 @@ it("rejects oversized and non-JSON body before invoking any provider", async () 
 it("serves uncached, unframeable HTML without an authenticated key", async () => {
   const { GET } = await import("./route"); const response = GET();
   expect(response.headers.get("cache-control")).toContain("no-store"); expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+});
+
+it("audits a failed provider probe without exposing credential or provider response text", async () => {
+  const { audit } = await import("@/lib/host/audit-api");
+  const { openIntegrationSetup } = await import("@/lib/infra/setup-capability");
+  const { integrationManage } = await import("@/lib/infra/connection-manage");
+  const { POST } = await import("./route");
+  const canary = "synthetic_credential_never_log";
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(canary, { status: 403 })));
+  await integrationManage({ action: "user.create", confirm: true, user: "test-owner" });
+  await integrationManage({ action: "connection.create", confirm: true, user: "test-owner", provider: "convex", connection: "prod", authMethod: "deployment" });
+  const { token } = await openIntegrationSetup("convex", "test-device", "deployment", { user: "test-owner", connection: "prod" });
+  const response = await POST(req(token, undefined, { action: "save", values: { deployKey: `prod:happy-otter-123|${canary}` } }));
+  expect(response.status).toBe(422);
+  const body = await response.text();
+  expect(body).not.toContain(canary);
+  expect(JSON.parse(body)).toMatchObject({ error: "credential_validation_failed", message: expect.stringContaining("Deployment key"), field: "deployKey", remainingAttempts: 4 });
+  expect(audit).toHaveBeenCalledWith(expect.objectContaining({ actor: "test-device", action: "infra.write", target: "convex", ok: false, detail: "credential_validation_failed" }));
+  expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain(canary);
 });

@@ -118,6 +118,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+.files-shell:is(.is-android-files, .is-ios-files) .entry-row .entry-trailing {
+  flex: none;
+}
+.files-shell:is(.is-android-files, .is-ios-files) .entry-row .size-badge {
+  padding-inline: 0;
+}
 .files-shell.is-dashboard .entry-trailing {
   display: grid;
   grid-template-columns: 8rem 5rem 6rem;
