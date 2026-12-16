@@ -114,7 +114,10 @@ it.each([
   await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key,deploymentName:"wrong-deployment"})).rejects.toMatchObject({code:"convex_deployment_key_target_mismatch"});
   await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key.replace("prod:","dev:"),deploymentName})).rejects.toMatchObject({code:"convex_deployment_key_type",field:"deployKey",remainingAttempts:5});
   await expect(api.consumeIntegrationSetup(grant.token,{deployKey:"preview:test-team:test-project|fake-credential",deploymentName})).rejects.toMatchObject({code:"convex_deployment_key_type",field:"deployKey"});
-  await expect(api.consumeIntegrationSetup(grant.token,{deployKey:key.replace("|","|\n"),deploymentName})).rejects.toMatchObject({code:"invalid_fields",field:"deployKey"});
+  await expect(api.consumeIntegrationSetup(grant.token, {
+    deployKey: "prod:happy-otter-123|\nsynthetic_deploy_key_1234567890",
+    deploymentName,
+  })).rejects.toMatchObject({ code: "invalid_fields", field: "deployKey" });
   expect(mock).not.toHaveBeenCalled();
   const result = await api.consumeIntegrationSetup(grant.token,{deployKey:deploymentName ? `\tCONVEX_DEPLOY_KEY='${key}'\n` : `${key}\n`,deploymentName});
   expect(result.verified).toBe(true);
