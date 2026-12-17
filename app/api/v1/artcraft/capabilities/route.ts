@@ -14,6 +14,7 @@ export async function GET(req: Request) {
     action,
     inputPath: sp.get("path") ?? undefined,
     format: sp.get("format") ?? undefined,
+    outputFormat: sp.get("outputFormat") ?? undefined,
     appId: sp.get("appId") ?? undefined,
     preferEngine,
     fidelity,

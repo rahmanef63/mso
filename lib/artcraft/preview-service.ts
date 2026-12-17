@@ -40,7 +40,7 @@ export async function getOrGenerateUniversalPreview(input: {
   const revision = input.revision?.trim() || revisions.at(-1)?.revisionId || "source";
   const decision = routeArtCraftTask({ action: "preview", inputPath: validated.realPath });
   const app = decision.appId ? getArtCraftApp(decision.appId) : null;
-  const toolVersion = decision.engine === "pure-code" ? "pure-code-1" : (app?.version ?? "unknown");
+  const toolVersion = decision.engine === "pure-code" ? "pure-code-2" : (app?.version ?? "unknown");
   const cacheKey = computePreviewCacheKey({
     tenantId: scope.tenantId,
     projectId: scope.projectId,
@@ -53,19 +53,28 @@ export async function getOrGenerateUniversalPreview(input: {
   if (cached) return { ...cached, cached: true, revisions };
 
   if (decision.engine === "pure-code" && decision.allowed) {
-    const res = await runPureCodeOperation({ action: "preview", inputPath: validated.realPath });
-    const artifacts = withArtifactUrls(res.artifacts ?? [], scope, cacheKey);
-    const payload: UniversalPreviewPayload = {
-      cacheKey, cached: false, tenantId: scope.tenantId, projectId: scope.projectId,
-      sourcePath: validated.realPath, sourceName, sourceSha256, sourceSizeBytes: validated.sizeBytes,
-      kind: res.kind, engine: "pure-code", appId: null, toolVersion, status: "ready", reason: decision.reason,
-      artifacts, table: res.table, textPreview: res.textPreview, sanitizedSvg: res.sanitizedSvg,
-      revisions, createdAt: nowIso(),
-    };
-    const staged = res.outputPath && res.artifacts?.[0]
-      ? [{ srcPath: res.outputPath, fileName: res.artifacts[0].fileName }]
-      : [];
-    return writePreviewCache(dirs, payload, staged);
+    const ext = path.extname(validated.realPath).toLowerCase();
+    const raster = [".png", ".jpg", ".jpeg", ".webp"].includes(ext);
+    const temp = raster ? await fs.mkdtemp(path.join(dirs.staging, "preview-")) : undefined;
+    try {
+      const res = await runPureCodeOperation({
+        action: "preview", inputPath: validated.realPath,
+        outputPath: temp ? path.join(temp, "preview.webp") : undefined,
+      });
+      const artifacts = withArtifactUrls(res.artifacts ?? [], scope, cacheKey);
+      const payload: UniversalPreviewPayload = {
+        cacheKey, cached: false, tenantId: scope.tenantId, projectId: scope.projectId,
+        sourcePath: validated.realPath, sourceName, sourceSha256, sourceSizeBytes: validated.sizeBytes,
+        kind: res.kind, engine: "pure-code", appId: null, toolVersion, status: "ready", reason: decision.reason,
+        artifacts, table: res.table, textPreview: res.textPreview, sanitizedSvg: res.sanitizedSvg,
+        revisions, createdAt: nowIso(),
+      };
+      const srcPath = res.kind === "audio" ? validated.realPath : res.outputPath;
+      const staged = srcPath && artifacts[0] ? [{ srcPath, fileName: artifacts[0].fileName }] : [];
+      return await writePreviewCache(dirs, payload, staged);
+    } finally {
+      if (temp) await fs.rm(temp, { recursive: true, force: true });
+    }
   }
 
   if (!input.generate) {

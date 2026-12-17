@@ -6,7 +6,7 @@ import { buildArtCraftCommand, mimeTypeForFile } from "./adapters";
 import { installAllArtCraft, installArtCraftApp, readInstallState, resolveVerifiedBinary, verifyArtCraftInstall } from "./installer";
 import { ARTCRAFT_MANIFEST_VERSION, getArtCraftApp, listArtCraftApps, platformSupportFor, searchArtCraftApps } from "./manifest";
 import { measureMemoryBudget } from "./memory-budget";
-import { ensureArtCraftDirs, getArtCraftDirs, isPathInside, normalizeScope, sha256File, validateInputFile } from "./paths";
+import { ensureArtCraftDirs, getArtCraftDirs, normalizeScope, sha256File, validateInputFile, validateOutputPath } from "./paths";
 import { appendRevision } from "./preview-cache";
 import { runPureCodeOperation } from "./pure-code";
 import { createArtCraftQueue } from "./queue";
@@ -63,7 +63,7 @@ export async function listArtCraftCatalog(opts: { query?: string; priority?: Art
   return { manifestVersion: ARTCRAFT_MANIFEST_VERSION, storageRoot: getArtCraftDirs(opts.rootDir).root, totalApps: listArtCraftApps().length, apps, memory };
 }
 
-export async function inspectArtCraftCapabilities(input: { action: string; inputPath?: string; format?: string; appId?: string; preferEngine?: "pure-code" | "artcraft"; fidelity?: "standard" | "high"; rootDir?: string }) {
+export async function inspectArtCraftCapabilities(input: { action: string; inputPath?: string; format?: string; outputFormat?: string; appId?: string; preferEngine?: "pure-code" | "artcraft"; fidelity?: "standard" | "high"; rootDir?: string }) {
   const memory = await measureMemoryBudget();
   const decision = routeArtCraftTask({ ...input, memoryAdmissible: memory.admissible, memoryBlockReason: memory.blockReason });
   const app = decision.appId ? getArtCraftApp(decision.appId) ?? null : null;
@@ -86,12 +86,18 @@ export async function executeArtCraftJob(req: ArtCraftJobRequest, opts: { rootDi
   const scope = normalizeScope(req.tenantId, req.projectId);
   const allowedRoots = opts.allowedRoots ?? [];
   const validatedInput = req.inputPath ? await validateInputFile(req.inputPath, allowedRoots) : null;
-  const memory = await measureMemoryBudget();
-  const decision = routeArtCraftTask({
+  const requested = req.params?.outputFormat ?? req.params?.format;
+  const extension = req.outputPath ? path.extname(req.outputPath).slice(1).toLowerCase() : "";
+  const outputFormat = (typeof requested === "string" ? requested : extension).trim().toLowerCase().replace(/^\./, "");
+  const routing = {
     action: req.action, inputPath: validatedInput?.realPath ?? req.inputPath, appId: req.appId,
-    preferEngine: req.preferEngine, fidelity: req.fidelity,
-    memoryAdmissible: req.allowUnguardedMemory ? true : memory.admissible, memoryBlockReason: memory.blockReason,
-  });
+    preferEngine: req.preferEngine, fidelity: req.fidelity, outputFormat,
+  };
+  let decision = routeArtCraftTask(routing);
+  if (decision.allowed && decision.engine === "artcraft" && !req.allowUnguardedMemory) {
+    const memory = await measureMemoryBudget();
+    if (!memory.admissible) decision = routeArtCraftTask({ ...routing, memoryAdmissible: false, memoryBlockReason: memory.blockReason });
+  }
   const id = `ac_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
   const actor = req.actor?.trim() || "operator";
   if (!decision.allowed) {
@@ -103,7 +109,16 @@ export async function executeArtCraftJob(req: ArtCraftJobRequest, opts: { rootDi
     };
   }
   if (decision.engine === "pure-code") {
-    const out = await runPureCodeOperation({ action: req.action, inputPath: validatedInput?.realPath, outputPath: req.outputPath, params: req.params });
+    let outputPath = req.outputPath;
+    const action = req.action.trim().toLowerCase();
+    const raster = /\.(?:png|jpe?g|webp)$/i.test(validatedInput?.realPath ?? "");
+    if (raster && ["resize", "thumbnail", "convert"].includes(action)) {
+      const normalize = (fmt: string) => fmt === "jpg" ? "jpeg" : fmt;
+      if (extension && normalize(extension) !== normalize(outputFormat)) throw new Error("Output image format must match its extension");
+      outputPath ||= path.join(dirs.staging, id, `out.${outputFormat || "png"}`);
+    }
+    if (req.outputPath) outputPath = await validateOutputPath(req.outputPath, allowedRoots, validatedInput?.realPath);
+    const out = await runPureCodeOperation({ action: req.action, inputPath: validatedInput?.realPath, outputPath, params: req.params });
     let revisionId: string | undefined;
     if (validatedInput && out.outputPath && (await fs.stat(out.outputPath).catch(() => null))) {
       revisionId = `rev_${randomUUID().slice(0, 12)}`;
@@ -136,7 +151,9 @@ export async function executeArtCraftJob(req: ArtCraftJobRequest, opts: { rootDi
   }
   const stagingDir = path.join(dirs.staging, id);
   await fs.mkdir(stagingDir, { recursive: true, mode: 0o700 });
-  const cmd = await buildArtCraftCommand({ appId, action: req.action, inputPath: validatedInput?.realPath, stagingDir, params: req.params ?? {} });
+  const params = appId === "photocraft" && req.action === "convert" && outputFormat
+    ? { ...req.params, outputFormat } : req.params ?? {};
+  const cmd = await buildArtCraftCommand({ appId, action: req.action, inputPath: validatedInput?.realPath, stagingDir, params });
   const queue = opts.rootDir ? createArtCraftQueue({ rootDir: opts.rootDir }) : defaultQueue;
   const baseJob: ArtCraftJobRecord = {
     id, idempotencyKey: req.idempotencyKey, status: "queued", engine: "artcraft", appId, toolVersion: bin.version,
@@ -149,8 +166,7 @@ export async function executeArtCraftJob(req: ArtCraftJobRequest, opts: { rootDi
       const { refs, staged } = await collectStagedOutputs(cmd.expectedOutputFile, cmd.outputDirMode, cmd.outputKind);
       let finalOut = req.outputPath;
       if (finalOut && staged[0]) {
-        const resolvedOut = path.resolve(finalOut);
-        if (allowedRoots.length > 0 && !allowedRoots.some((r) => isPathInside(resolvedOut, r))) throw new Error("Output path outside authorized roots");
+        const resolvedOut = await validateOutputPath(finalOut, allowedRoots, validatedInput?.realPath);
         await fs.mkdir(path.dirname(resolvedOut), { recursive: true });
         const tmp = `${resolvedOut}.tmp.${id}`;
         await fs.copyFile(staged[0].srcPath, tmp);

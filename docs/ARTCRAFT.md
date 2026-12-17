@@ -2,6 +2,13 @@
 
 Current reference for the local CLI-only ArtCraft Complete integration and Universal Preview surface in MSO.
 
+## Choosing a tool
+
+- For a manual task open Jellykit Tools from the launcher. Its local catalog opens the selected tool in a separate tab. MSO sends no project files to Jellykit. See [Jellykit](JELLYKIT-EMBED.md).
+- For automation use `mso_apps` with `artcraft.execute`. Leave `app_id` and `prefer_engine` unset. Standard PNG, JPEG and WebP conversion, resize and thumbnail jobs run locally with Sharp. Thumbnails default to a 320 px long edge. Use `output_path` or `params.outputFormat` and request a distinct destination. For capability checks specify the target with `output_format` (HTTP query `outputFormat`).
+- For previews use Universal Preview in Files or Media Viewer, or `artcraft.preview`. Images use a capped WebP preview. MP3, WAV and Ogg use the original audio bytes in the scoped cache. Preview links require authorization. Repeated opens reuse cached results.
+- All 20 specialist CLIs remain on demand for agents. Layered outputs such as PSD still use PhotoCraft. Explicit CLI selection and high fidelity retain the RAM gate. Combining a CLI ID and a pure-code-only request is rejected. The CLI budget excludes external browser tabs.
+
 ## Architecture & Principles
 
 - **Pure-code first (VEA policy):** CSV/TSV inspection, JSON formatting/query, simple SVG sanitization, standard image resize/preview (via `sharp`, capped at 1920px long edge), text/Markdown/EML inspection, and cached preview reads run in-process with zero ArtCraft subprocess spawns.

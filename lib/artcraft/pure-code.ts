@@ -56,7 +56,7 @@ export function parseCsvPaginated(text: string, opts: { delimiter?: string; page
 const act = (input: PureCodeInput) => input.action.trim().toLowerCase();
 const needInput = (input: PureCodeInput) => { if (!input.inputPath) throw new Error("inputPath is required"); return input.inputPath; };
 const extOf = (p?: string): string => (p ? path.extname(p).slice(1).toLowerCase() : "");
-const MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", csv: "text/csv", tsv: "text/tab-separated-values", json: "application/json", txt: "text/plain", md: "text/markdown", eml: "message/rfc822" };
+const MIME: Record<string, string> = { wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml", csv: "text/csv", tsv: "text/tab-separated-values", json: "application/json", txt: "text/plain", md: "text/markdown", eml: "message/rfc822" };
 async function readTextBounded(filePath: string, maxBytes = 512 * 1024): Promise<{ text: string; bytes: number; truncated: boolean }> {
   const handle = await fs.open(filePath, "r");
   try { const stat = await handle.stat(); const size = Math.min(stat.size, maxBytes); const buf = Buffer.alloc(size); const { bytesRead } = await handle.read(buf, 0, size, 0); return { text: buf.subarray(0, bytesRead).toString("utf8"), bytes: stat.size, truncated: stat.size > maxBytes }; } finally { await handle.close(); }
@@ -145,7 +145,7 @@ async function handleSvg(input: PureCodeInput): Promise<PureCodeResult> {
 
 async function handleRaster(input: PureCodeInput, ext: string): Promise<PureCodeResult> {
   const action = act(input);
-  if (!["resize", "convert", "preview", "inspect"].includes(action)) throw new Error(`Unsupported image action: ${input.action}`);
+  if (!["resize", "thumbnail", "convert", "preview", "inspect"].includes(action)) throw new Error(`Unsupported image action: ${input.action}`);
   const inputPath = needInput(input);
   const meta = await sharp(inputPath, { failOn: "none" }).metadata(), stat = await fs.stat(inputPath);
   const metaData = { width: meta.width ?? null, height: meta.height ?? null, format: meta.format ?? null, bytes: stat.size };
@@ -155,7 +155,7 @@ async function handleRaster(input: PureCodeInput, ext: string): Promise<PureCode
     throw new Error(`outputPath is required for image ${action}`);
   }
   const p = input.params ?? {};
-  const maxLong = Math.max(1, Math.min(1920, Math.floor(typeof p.longEdge === "number" ? p.longEdge : typeof p.maxPx === "number" ? p.maxPx : 1920)));
+  const maxLong = Math.max(1, Math.min(1920, Math.floor(typeof p.longEdge === "number" ? p.longEdge : typeof p.maxPx === "number" ? p.maxPx : action === "thumbnail" ? 320 : 1920)));
   const rw = typeof p.width === "number" ? Math.floor(p.width) : undefined, rh = typeof p.height === "number" ? Math.floor(p.height) : undefined;
   let width = maxLong, height = maxLong;
   if (rw || rh) {
@@ -201,6 +201,10 @@ export async function runPureCodeOperation(input: PureCodeInput): Promise<PureCo
   const action = input.action.trim().toLowerCase();
   if (!action) throw new Error("action is required");
   const inputPath = needInput(input), ext = extOf(inputPath);
+  if (action === "preview" && ["wav", "mp3", "ogg"].includes(ext)) {
+    const artifact = await artifactFor(inputPath, "audio");
+    return { kind: "audio", artifacts: [{ ...artifact, fileName: `audio.${ext}` }], summary: "Browser-native audio preview." };
+  }
   if (ext === "csv" || ext === "tsv") return handleCsv(input, ext);
   if (ext === "json") return handleJson(input);
   if (ext === "svg") return handleSvg(input);
