@@ -137,6 +137,29 @@ export async function validateInputFile(
   return { realPath, sizeBytes: lstat.size, mtimeMs: lstat.mtimeMs };
 }
 
+// Resolve the closest existing parent before creating directories. Reject symlinks
+// and hard-linked targets so in-process writers cannot modify the source indirectly.
+export async function validateOutputPath(raw: string, roots: readonly string[], source?: string): Promise<string> {
+  const output = path.resolve(raw);
+  const resolvedRoots = await Promise.all(roots.map((root) => fs.realpath(root)));
+  let parent = path.dirname(output);
+  while (!(await fs.lstat(parent).catch((err) => {
+    if (err.code !== "ENOENT") throw err;
+    return null;
+  }))) parent = path.dirname(parent);
+  const target = path.resolve(await fs.realpath(parent), path.relative(parent, output));
+  if (isCredentialPath(output) || isCredentialPath(target) || target === source ||
+      (roots.length && !resolvedRoots.some((root) => isPathInside(target, root)))) {
+    throw new ArtCraftPathError("OUTSIDE_ROOTS", "Choose a separate output inside the authorized workspace");
+  }
+  const current = await fs.lstat(target).catch((err) => {
+    if (err.code !== "ENOENT") throw err;
+    return null;
+  });
+  if (current && (!current.isFile() || current.nlink !== 1)) throw new ArtCraftPathError("INVALID_PATH", "Unsafe output target");
+  return target;
+}
+
 export async function sha256File(filePath: string): Promise<string> {
   const hash = createHash("sha256");
   const handle = await fs.open(filePath, "r");

@@ -9,6 +9,7 @@ export interface RouteArtCraftTaskInput {
   action: string;
   inputPath?: string;
   format?: string;
+  outputFormat?: string;
   appId?: string;
   preferEngine?: ExecutionEngine;
   fidelity?: "standard" | "high";
@@ -40,15 +41,19 @@ const FORMAT_APP: Record<string, string> = {
   yaml: "craft-anything", yml: "craft-anything",
 };
 
-function pureCodeSupports(format: string, action: string, fidelity: "standard" | "high", includeConvert = false): boolean {
+function pureCodeSupports(format: string, action: string, fidelity: "standard" | "high", outputFormat?: string): boolean {
   const a = action.trim().toLowerCase();
   if ((format === "csv" || format === "tsv") && ["inspect", "preview", "filter"].includes(a)) return true;
   if (format === "json" && ["inspect", "preview", "format", "query"].includes(a)) return true;
   if ((format === "txt" || format === "md") && ["inspect", "preview"].includes(a)) return true;
   if (format === "eml" && ["inspect", "preview"].includes(a)) return true;
   if (format === "svg" && ["inspect", "preview", "sanitize"].includes(a) && fidelity !== "high") return true;
-  if (["png", "jpg", "jpeg", "webp"].includes(format) && ["resize", "thumbnail", "preview", "inspect"].includes(a) && (fidelity !== "high" || includeConvert)) return true;
-  if (includeConvert && ["png", "jpg", "jpeg", "webp"].includes(format) && a === "convert") return true;
+  if (["png", "jpg", "jpeg", "webp"].includes(format) && fidelity === "standard") {
+    if (["preview", "inspect"].includes(a)) return true;
+    if (["resize", "thumbnail", "convert"].includes(a)) {
+      return !outputFormat || ["png", "jpg", "jpeg", "webp"].includes(outputFormat.toLowerCase().replace(/^\./, ""));
+    }
+  }
   if (["wav", "mp3", "ogg"].includes(format) && a === "preview") return true;
   return false;
 }
@@ -114,6 +119,11 @@ export function routeArtCraftTask(input: RouteArtCraftTaskInput): RoutingDecisio
     return { ...base, engine: "pure-code", appId: null, reason: "Cached preview hit; zero ArtCraft spawn.", policySource: "vea", allowed: true };
   }
 
+  if (input.appId?.trim() && input.preferEngine === "pure-code") {
+    return { ...base, engine: "pure-code", appId: null, policySource: "explicit-override", allowed: false,
+      reason: "Conflicting engine selections.", blockReason: "Omit appId when requesting pure-code." };
+  }
+
   if (input.appId && input.appId.trim()) {
     const entry = getArtCraftApp(input.appId);
     if (!entry) {
@@ -127,7 +137,7 @@ export function routeArtCraftTask(input: RouteArtCraftTaskInput): RoutingDecisio
   }
 
   if (input.preferEngine === "pure-code") {
-    if (!pureCodeSupports(format, lower, "standard", true)) {
+    if (!pureCodeSupports(format, lower, "standard", input.outputFormat)) {
       const suggested = resolveApp(format, lower);
       return { ...base, engine: "pure-code", appId: null, reason: `Pure-code cannot handle ${format || "input"} ${action}.`, policySource: "explicit-override", allowed: false, blockReason: `Pure-code unsupported: format "${format || "unknown"}" action "${action}".`, fallbackHint: suggested ? `Use ArtCraft app ${suggested}.` : "Use a supported format or manifest appId." };
     }
@@ -146,7 +156,7 @@ export function routeArtCraftTask(input: RouteArtCraftTaskInput): RoutingDecisio
     return withGuards({ ...base, engine: "artcraft", appId: resolved, reason: `Explicit ArtCraft preference routed to ${resolved} for ${format || "input"} ${action}.`, policySource: "explicit-override", allowed: true }, input);
   }
 
-  if (pureCodeSupports(format, lower, fidelity)) {
+  if (pureCodeSupports(format, lower, fidelity, input.outputFormat)) {
     return { ...base, engine: "pure-code", appId: null, reason: `Pure-code ${format || "input"} ${lower}; zero ArtCraft spawn.`, policySource: "vea", allowed: true };
   }
 
