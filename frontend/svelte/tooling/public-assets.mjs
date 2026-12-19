@@ -71,7 +71,12 @@ function collectRelativeFiles(dir, prefix = "", out = []) {
   return out;
 }
 
-export function resolveBuildSha(repoRoot, env = process.env, runGit = execFileSync) {
+export function resolveBuildSha(repoRoot, env = {
+  MSO_BUILD_SHA: process.env.MSO_BUILD_SHA,
+  VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
+  GITHUB_SHA: process.env.GITHUB_SHA,
+  NEXT_PUBLIC_COMMIT_SHA: process.env.NEXT_PUBLIC_COMMIT_SHA,
+}, runGit = execFileSync) {
   const valid = (value) => /^[a-f0-9]{7,40}$/i.test(value?.trim() ?? "");
   const sha = [env.MSO_BUILD_SHA, env.VERCEL_GIT_COMMIT_SHA, env.GITHUB_SHA].find(valid);
   if (sha) return sha.trim().slice(0, 12);
