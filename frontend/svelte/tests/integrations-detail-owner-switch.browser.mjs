@@ -20,6 +20,7 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
+import { exerciseStoredField } from "./_integration-stored-field.mjs";
 import { launchChromium } from "./_browser-launch.mjs";
 import { mkdirSync } from "node:fs";
 
@@ -51,7 +52,11 @@ const OWNERS = [
   { id: "bob", label: "Bob", isDefault: false, connectionCount: 1 },
 ];
 const ROWS = {
-  alice: conn("alice", "github", "alice-gh", "Alice GitHub"),
+  alice: { ...conn("alice", "github", "alice-gh", "Alice GitHub"), fields: [
+    { key: "token", label: "API token", secret: true, stored: true },
+    { key: "account", label: "Account", secret: false, stored: true },
+    { key: "optional", label: "Optional", secret: true, stored: false },
+  ] },
   bob: conn("bob", "stripe", "bob-stripe", "Bob Stripe"),
 };
 const catalog = {
@@ -74,9 +79,14 @@ try {
 
   browser = await launchChromium();
   for (const width of [390, 1440]) {
+    const reads = [];
+    const sample = "synthetic-" + "x".repeat(80);
+    let response = "ok";
+    let release;
+    const paused = new Promise(resolve => { release = resolve; });
     const creates = [];
     const grants = [];
-    const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
+    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 1000 }, reducedMotion: "reduce", colorScheme: width === 390 ? "dark" : "light" });
     await context.route("**/api/**", async (route) => {
       const req = route.request();
       const url = new URL(req.url());
@@ -94,6 +104,12 @@ try {
       if (url.pathname !== "/api/v1/integrations") return send({});
       if (url.searchParams.get("view") === "catalog") return send(catalog);
       if (req.method() === "POST") {
+        if (req.postDataJSON().mode === "reveal") {
+          reads.push(req.postDataJSON());
+          if (response === "refuse") return send({ error: "private detail" }, 403);
+          if (response === "pause") await paused;
+          return send({ key: "token", value: sample });
+        }
         creates.push(req.postDataJSON());
         return send({ ok: true, action: "connection.create" });
       }
@@ -103,7 +119,9 @@ try {
         users: OWNERS, bindings: {}, variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
     });
 
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
     const page = await context.newPage();
+    await page.clock.install();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
@@ -121,12 +139,20 @@ try {
     }
     const detail = page.getByRole("region", { name: /GitHub/ });
     await expect(detail.getByText(/Alice GitHub/)).toBeVisible();
+    await exerciseStoredField({
+      page, detail, sample, reads, screenshot: `${OUT}/integrations-key-${width}.png`,
+      setResponse(mode) { response = mode; },
+    });
     // The mobile detail header returns to the directory before exposing the owner rail.
     if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
 
     const owner = page.getByRole("group", { name: "Credential owner" });
     await owner.getByRole("button", { name: /\bBob\b/ }).click();
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
+    release();
+    await expect(detail).toHaveCount(0);
+    assert.equal(await page.getByText(sample).count(), 0);
+    await expect.poll(() => page.evaluate(async () => await navigator.clipboard.readText() === "fixture cleared")).toBe(true);
     assert.equal(await page.getByRole("region", { name: /GitHub/ }).count(), 0, "an open detail must close on owner switch");
     assert.equal(await page.getByText("Alice GitHub").count(), 0, "the previous owner's connection must not remain visible");
 

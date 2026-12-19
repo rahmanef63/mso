@@ -3,7 +3,9 @@ import { ApiError } from "../host-api.ts";
 export type IntegrationUserProfile = { id: string; label: string; isDefault: boolean; connectionCount: number };
 export type IntegrationConnectionSource = "direct" | "composio" | "native-mcp";
 
+export type StoredSecretField = { key: string; label: string };
 export type IntegrationConnectionSummary = {
+  storedSecretFields?: StoredSecretField[];
   user: string; id: string; label: string; provider: string; source: IntegrationConnectionSource;
   authMethod: string; scope: string; isDefault: boolean; missing: string[]; state: string;
   verifiedAt: number | null; lastCheckResult: string | null; lastCheckDetail: string | null;
@@ -72,8 +74,18 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     lastCheckResult = typeof item.lastCheck.result === "string" ? item.lastCheck.result : null;
     lastCheckDetail = typeof item.lastCheck.detail === "string" ? item.lastCheck.detail : null;
   }
-  // Allowlisted metadata fields only; never retain credential values or secret payloads.
+  // The connection snapshot must never carry a credential value into component state.
+  const storedSecretFields: StoredSecretField[] = [];
+  if (item.source === "direct" && item.sharedFrom == null && Array.isArray(item.fields)) {
+    for (const field of item.fields) {
+      if (!isRecord(field) || field.secret !== true || field.stored !== true ||
+          !isNonEmpty(field.key) || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(field.key) || !isNonEmpty(field.label) ||
+          storedSecretFields.some(entry => entry.key === field.key)) continue;
+      storedSecretFields.push({ key: field.key, label: field.label });
+    }
+  }
   return {
+    ...(storedSecretFields.length ? { storedSecretFields } : {}),
     user: item.user, id: item.id, label: item.label, provider: canonicalProviderId(item.provider),
     source: item.source as IntegrationConnectionSource, authMethod: item.authMethod, scope: item.scope,
     isDefault: item.isDefault, missing: [...item.missing], state: item.state,

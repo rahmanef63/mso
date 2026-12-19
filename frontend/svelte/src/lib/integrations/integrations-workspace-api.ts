@@ -1,6 +1,6 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
-import { canonicalProviderId } from "./integrations-schema.ts";
+import { canonicalProviderId, type IntegrationConnectionSummary } from "./integrations-schema.ts";
 
 export { ApiError, canonicalProviderId };
 export type { ShellBridge };
@@ -34,7 +34,7 @@ export function statusMessage(status: number, label: string): string {
 }
 
 export type JsonRequest = {
-  method: "GET" | "POST"; label: string; body?: unknown; authToken?: string; timeoutMs?: number;
+  method: "GET" | "POST"; label: string; body?: unknown; authToken?: string; timeoutMs?: number; redirect?: RequestRedirect;
   responseError?: (status: number, detail: unknown) => ApiError;
 };
 
@@ -51,7 +51,7 @@ export async function requestJson(
   }
   const response = await fetcher(resolveApiUrl(path, bridge), {
     method: options.method, credentials: options.authToken ? "omit" : bridge.apiBaseOrigin ? "include" : "same-origin", cache: "no-store",
-    referrerPolicy: "no-referrer",
+    referrerPolicy: "no-referrer", redirect: options.redirect,
     signal: AbortSignal.any([signal, AbortSignal.timeout(options.timeoutMs ?? 20_000)]), headers,
     ...(bodyText !== undefined ? { body: bodyText } : {}),
   });
@@ -67,6 +67,25 @@ export async function requestJson(
   try { return await response.json(); } catch {
     throw new ApiError(`The MSO ${options.label.toLowerCase()} response is invalid.`, 502);
   }
+}
+
+/** Only the interactive Owner route may return the selected stored field. */
+export async function revealStoredField(
+  row: IntegrationConnectionSummary, key: string, signal: AbortSignal,
+  fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+): Promise<string> {
+  if (row.source !== "direct" || !row.storedSecretFields?.some(field => field.key === key)) {
+    throw new ApiError("This field is not available.", 403);
+  }
+  const response = await requestJson("/api/v1/integrations", {
+    method: "POST", label: "Stored credential", redirect: "error",
+    body: { mode: "reveal", provider: row.provider, user: row.user, connection: row.id, key },
+  }, signal, fetcher, bridge);
+  signal.throwIfAborted();
+  if (!isRecord(response) || response.key !== key || !isNonEmpty(response.value)) {
+    throw new ApiError("Could not read this field. Refresh the connection and retry.", 502);
+  }
+  return response.value;
 }
 
 export function validateCatalogField(raw: unknown): IntegrationCatalogField {

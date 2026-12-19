@@ -8,18 +8,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `oauth` offer explicit restricted session consent and revocation
-- `mcp` scope optional OAuth approval to owner login and exact project metadata
+- `integrations` restore Owner reveal and masked copy for saved credentials
 - `mcp` narrow authorized discovery by name and share scoped HTTP reads
 
 **Fixed**
 
-- `mcp` stop after rejected initialization and document update state
-- `mcp` reject session tokens when tool or argument permissions change
-- `update` verify active Rust shell listeners and build before reporting success
-- `mcp` expire pages with negotiated sessions and reject malformed fallback
-- `mcp` invalidate cached metadata when a provider refuses a request
-- `mcp` reject disallowed tools before upstream authentication and recheck after lookup
+- `update` pin private listener state before validation and reads
 - `rust` preserve MCP routing headers through the shell proxy
 - `svelte` type optional build stamps and the Git revision reader
 - `build` keep commit metadata inputs explicit for the configuration contract
@@ -29,15 +23,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `http` propagate disconnects through Bun routes and advertise allowed methods
 - `jellykit` enlarge attribution link targets on touch devices
 
+**Changed**
+
+- `integrations` separate stored field reads from credential setup
+
 **Tests**
 
-- `mcp` verify bounded OAuth consent and invalidate stale device grants
-- `mcp` benchmark verified discovery and count actual mock HTTP requests
 - `migration` detect framework regressions and measure the authenticated Svelte shell
 
 **Docs**
 
-- `mcp` clarify native runtime proof, scoped consent and tool selection
 - `migration` document the Svelte, Bun and optional Rust runtime boundaries
 
 ## 2026-12-17
