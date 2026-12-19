@@ -135,6 +135,21 @@ function applyProxyRequestHeaders(resHeaders: Headers, init?: ProxyInit): void {
   }
 }
 
+export function applyMiddlewareOverrides(reqHeaders: Headers, proxyRes: Response): Headers {
+  const nextHeaders = new Headers(reqHeaders);
+  const overrideList = proxyRes.headers.get("x-mso-override-headers");
+  if (!overrideList) return nextHeaders;
+  const allowed = new Set(overrideList.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+  for (const key of Array.from(nextHeaders.keys())) {
+    if (!allowed.has(key.toLowerCase())) nextHeaders.delete(key);
+  }
+  for (const key of allowed) {
+    const val = proxyRes.headers.get(`x-mso-request-${key}`);
+    if (val !== null) nextHeaders.set(key, val);
+  }
+  return nextHeaders;
+}
+
 export class MsoResponse<_Body = unknown> extends Response {
   readonly cookies: ResponseCookies;
   constructor(body?: BodyInit | null, init?: ResponseInit) {
