@@ -4,6 +4,13 @@ use std::net::TcpStream;
 
 pub const MAX_HEADER_BYTES: usize = 8192;
 
+#[derive(Debug, Clone, Default)]
+pub struct McpRoutingHeaders {
+    pub protocol_version: Option<String>,
+    pub method: Option<String>,
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct ParsedRequest {
     pub method: String,
@@ -12,6 +19,7 @@ pub struct ParsedRequest {
     pub x_forwarded_host: Option<String>,
     pub cookie: Option<String>,
     pub authorization: Option<String>,
+    pub mcp: McpRoutingHeaders,
     pub accept: Option<String>,
     pub accept_encoding: Option<String>,
     pub if_none_match: Option<String>,
@@ -51,6 +59,14 @@ fn append_header(header: &mut Option<String>, value: &str) {
     combined.push_str(value);
 }
 
+fn set_mcp_header(slot: &mut Option<String>, value: &str) -> Result<(), ReadError> {
+    if slot.is_some() || value.chars().any(char::is_control) {
+        return Err(ReadError::BadRequest);
+    }
+    *slot = Some(value.to_owned());
+    Ok(())
+}
+
 pub fn read_request_with_limit<F>(stream: &mut TcpStream, max_body_for: F) -> Result<ParsedRequest, ReadError>
 where
     F: FnOnce(&str, &str, Option<&str>) -> usize,
@@ -88,6 +104,8 @@ where
     let mut x_forwarded_host = None;
     let mut cookie = None;
     let mut authorization = None;
+    let is_mcp = target.split('?').next() == Some("/mcp");
+    let mut mcp = McpRoutingHeaders::default();
     let mut accept = None;
     let mut accept_encoding = None;
     let mut if_none_match = None;
@@ -114,6 +132,9 @@ where
                 "x-forwarded-host" => x_forwarded_host = Some(val.to_string()),
                 "cookie" => cookie = Some(val.to_string()),
                 "authorization" => authorization = Some(val.to_string()),
+                "mcp-protocol-version" if is_mcp => set_mcp_header(&mut mcp.protocol_version, val)?,
+                "mcp-method" if is_mcp => set_mcp_header(&mut mcp.method, val)?,
+                "mcp-name" if is_mcp => set_mcp_header(&mut mcp.name, val)?,
                 "accept" => accept = Some(val.to_string()),
                 "accept-encoding" => append_header(&mut accept_encoding, val),
                 "if-none-match" => append_header(&mut if_none_match, val),
@@ -174,6 +195,7 @@ where
         x_forwarded_host,
         cookie,
         authorization,
+        mcp,
         accept,
         accept_encoding,
         if_none_match,

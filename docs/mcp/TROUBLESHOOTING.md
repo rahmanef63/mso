@@ -20,6 +20,19 @@ Errors include `error.data = { mismatch: "protocol_version" | "method" | "name",
 
 **Fix:** send the matching headers for every modern request. For `tools/call` include `Mcp-Method: tools/call` and either `Mcp-Name: <tool>` or a valid base64-encoded `Mcp-Name`. Do not send modern `_meta` while omitting the headers. Legacy requests (`_meta` without a modern protocolVersion) do not require these headers.
 
+### Check the proxy path
+
+If a valid call succeeds directly on Bun and fails through the shell with
+`error.data.header` set to `null`, compare the routing headers at each hop.
+The Rust shell forwards `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`
+only to the cockpit's exact `/mcp` route, including requests with a query string.
+It rejects duplicate routing headers. Bun still checks the original header values
+against the JSON-RPC body. Keep credentials and session identifiers out of diagnostics.
+
+Run `cargo test --locked --offline -p mso-shell-core --test mcp_routing` in
+`rust-shell/` to check the proxy with a loopback upstream. Check the running
+host revision before attributing a live mismatch to this path.
+
 ## `initialize` handshake
 
 **Modern era:** stateless per-request protocol. `initialize` is rejected in the modern era with `-32601` (`initialize is only supported in the legacy MCP era`), returned as HTTP `404` with `Cache-Control: no-store`. Modern clients use `server/discover` and must send per-request `params._meta` with both `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities`; missing either returns `-32602` and HTTP `400`.

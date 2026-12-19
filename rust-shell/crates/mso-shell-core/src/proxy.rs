@@ -1,3 +1,4 @@
+use crate::http::McpRoutingHeaders;
 use crate::managed::{is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
 use crate::origin::HostOrigin;
 use std::io::{Read, Write};
@@ -220,6 +221,14 @@ pub fn match_route_policy(target: &str) -> Option<RoutePolicy> {
 }
 
 pub fn forward_api_request(upstream: &HostOrigin, req: &ForwardRequest<'_>) -> ProxyResponse {
+    forward_api_request_with_mcp(upstream, req, None)
+}
+
+pub(crate) fn forward_api_request_with_mcp(
+    upstream: &HostOrigin,
+    req: &ForwardRequest<'_>,
+    mcp: Option<&McpRoutingHeaders>,
+) -> ProxyResponse {
     let Some(policy) = match_route_policy(req.target) else {
         return json_error(404, "not_found");
     };
@@ -242,6 +251,7 @@ pub fn forward_api_request(upstream: &HostOrigin, req: &ForwardRequest<'_>) -> P
         UpstreamMode::Api {
             forward_authorization: policy.forward_authorization,
         },
+        if policy.path == "/mcp" { mcp } else { None },
     )
 }
 
@@ -265,7 +275,7 @@ pub fn forward_managed_app_request(
         return json_error(413, "request_too_large");
     }
     let rewritten = managed_app_proxy_target(app_id, req.target);
-    forward_upstream(upstream, req.method, &rewritten, req, UpstreamMode::ManagedApp(app_id))
+    forward_upstream(upstream, req.method, &rewritten, req, UpstreamMode::ManagedApp(app_id), None)
 }
 
 fn forward_upstream(
@@ -274,6 +284,7 @@ fn forward_upstream(
     target: &str,
     req: &ForwardRequest<'_>,
     mode: UpstreamMode<'_>,
+    mcp: Option<&McpRoutingHeaders>,
 ) -> ProxyResponse {
     if upstream.scheme != "http" {
         return json_error(501, "https_loopback_upstream_not_enabled");
@@ -304,6 +315,11 @@ fn forward_upstream(
     push_header_if_safe(&mut wire, "Cookie", req.cookie);
     push_header_if_safe(&mut wire, "Origin", req.origin);
     push_header_if_safe(&mut wire, "Sec-Fetch-Site", req.sec_fetch_site);
+    if let Some(headers) = mcp {
+        push_header_if_safe(&mut wire, "MCP-Protocol-Version", headers.protocol_version.as_deref());
+        push_header_if_safe(&mut wire, "Mcp-Method", headers.method.as_deref());
+        push_header_if_safe(&mut wire, "Mcp-Name", headers.name.as_deref());
+    }
     match mode {
         UpstreamMode::Api { forward_authorization: true } => {
             push_header_if_safe(&mut wire, "Authorization", req.authorization);

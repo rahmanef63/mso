@@ -60,7 +60,7 @@ and manager pages without the built module retain the DOM fallback.
 | `export const runtime` / `export const dynamic` on routes | 0 | the router never read them |
 | `app/**/route.ts` | 136 | Bun Web Fetch handlers |
 | `app/api/v1/**/route.ts` | 97 | current host API |
-| `rust-shell/crates/**/*.rs` | 23 | shell host, CLI and tests |
+| `rust-shell/crates/**/*.rs` | 24 | shell host, CLI and tests |
 
 `/api/v1` stays. Cleaning "v1" means the deleted `frontend/slices` React tree.
 Deleting the host API would remove Files, Terminal, and MCP.
