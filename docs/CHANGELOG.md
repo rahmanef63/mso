@@ -8,7 +8,19 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `build` stamp Svelte archives and protect assets served by Rust
+- `svelte` restore registered apps after sign-in and stabilize desktop startup
+- `rust` forward the Svelte ArtCraft viewer routes and check proxy coverage
+- `http` propagate disconnects through Bun routes and advertise allowed methods
 - `jellykit` enlarge attribution link targets on touch devices
+
+**Tests**
+
+- `migration` detect framework regressions and measure the authenticated Svelte shell
+
+**Docs**
+
+- `migration` document the Svelte, Bun and optional Rust runtime boundaries
 
 ## 2026-12-17
 
