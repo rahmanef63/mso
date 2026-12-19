@@ -25,7 +25,14 @@ export const APP_SLUGS: AppSlugMap = {
   "jellykit-video": "jellykit-video", "jellykit-audio": "jellykit-audio", "jellykit-developer": "jellykit-developer",
 };
 
-export function workspaceAppForPath(pathname: string): ReturnType<typeof urlToApp> {
+export function workspaceAppForPath(pathname: string, search = ""): ReturnType<typeof urlToApp> {
+  // The standalone Integrations sign-in link may name an app, never an arbitrary URL or file.
+  if (pathname === "/login") {
+    const destinations = new URLSearchParams(search).getAll("returnTo");
+    if (destinations.length !== 1) return null;
+    const app = Object.keys(APP_SLUGS).find((id) => destinations[0] === `/${APP_SLUGS[id]}`);
+    return app ? { app } : null;
+  }
   const path = /^\/browser\/?(?:[?#].*)?$/.test(pathname) ? "/camoufox" : pathname;
   return urlToApp(path, APP_SLUGS);
 }

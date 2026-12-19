@@ -25,7 +25,7 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(fixture.base + "/login?returnTo=%2Fstore");
     await page.locator('input[type="password"]').fill(fixture.password);
-    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Apps on your host" })).toBeVisible();
     await page.getByRole("button", { name: "Connect app", exact: true }).click();
     const form = page.getByRole("dialog");

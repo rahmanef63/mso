@@ -929,8 +929,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 2px;
-    height: 28px;
-    min-height: 28px;
+    height: var(--macos-menubar-height);
+    min-height: var(--macos-menubar-height);
     padding: 0 12px;
     color: var(--label, #1c1c1e);
     font-size: 13px;

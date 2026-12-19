@@ -207,6 +207,13 @@ async function runFullSuite(base, previewPort) {
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign in to the existing cockpit" }).waitFor();
+  await page.goto(base + "/login?returnTo=%2Fintegrations");
+  await page.getByLabel("Cockpit password").fill("owner-pass");
+  assert.equal(await page.locator('[data-win-app="integrations"]').count(), 0);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL(base + "/integrations");
+  await page.locator('[data-win-app="integrations"]').waitFor();
+  console.log("PASS Svelte sign-in restores the registered Integrations window");
   assert.deepEqual([...hosts], [`127.0.0.1:${previewPort}`]);
   assert.ok(cookieSeen);
   console.log("PASS Wave 9: Inc. 4 100% (Files Search/Copy/Move UI, Workflows SVG topology, 33/33 slices)");
