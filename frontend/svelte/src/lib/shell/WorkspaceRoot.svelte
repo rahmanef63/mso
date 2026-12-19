@@ -130,7 +130,8 @@
   let hotCorners = $state(false);
   let liveWallpaperChoice = $state<LiveWallpaperId | null>(null);
   let ctxState = $state<ContextMenuState>(ctxStore.getState());
-  let activeSession = $state<Session | null>(null);
+  // Undefined while checking the session. Center the form only after a signed-out result.
+  let activeSession = $state<Session | null>();
   let signingOut = $state(false);
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
@@ -665,7 +666,7 @@
     window.addEventListener("popstate", onPopState);
     const clockTimer = setInterval(() => { clockNow = new Date(); }, 30_000);
 
-    pendingDeepLink = workspaceAppForPath(window.location.pathname);
+    pendingDeepLink = workspaceAppForPath(window.location.pathname, window.location.search);
 
     const unsubWin = winStore.subscribe((next) => {
       if (isDesktopFloating && !locked && !restoringHistory) dockMotion.update(layout, next);
@@ -726,6 +727,10 @@
         restoringHistory = true;
         try {
           openAppById(target.app, target.path);
+          if (window.location.pathname === "/login") {
+            const appPath = stateToUrl(winStore.getState(), APP_SLUGS);
+            window.history.replaceState(window.history.state, "", appPath);
+          }
         } finally {
           restoringHistory = false;
         }
@@ -814,7 +819,7 @@
           >
             <LazyWindowBody
               {win}
-              session={activeSession}
+              session={activeSession ?? null}
               {layout}
               {chromeChoice}
               {resolvedChrome}
@@ -1073,6 +1078,8 @@
         onTile={() => winStore.tileWindows(desktopBounds)}
         onMinimizeAll={() => winStore.minimizeAll()}
       />
+    {:else if resolvedChrome === "macos"}
+      <div class="menubar-reserve" aria-hidden="true"></div>
     {/if}
 
     <main
@@ -1084,11 +1091,11 @@
       style:--side-dock-width={sideDockWidth ? `${sideDockWidth}px` : undefined}
       bind:clientWidth={stageWidth}
       bind:clientHeight={stageHeight}
-      class:signed-out-stage={!activeSession?.authenticated}
+      class:signed-out-stage={activeSession === null}
       oncontextmenu={openDesktopContextMenu}
     >
-      <div class:desktop-backdrop-layer={Boolean(activeSession?.authenticated)} class:lock-center-shell={!activeSession?.authenticated}>
-        <div class:desktop-top-widgets={Boolean(activeSession?.authenticated)}>
+      <div class:desktop-backdrop-layer={activeSession !== null} class:lock-center-shell={activeSession === null}>
+        <div class:desktop-top-widgets={activeSession !== null}>
           {@render monitorSnippet()}
         </div>
         {#if activeSession?.authenticated}

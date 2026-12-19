@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Standalone CLI for scaffolding, validating, and hot-deploying modular MSO features
-// into ~/.mso/features/<id>/ without rebuilding Next.js or restarting mso.service.
+// into ~/.mso/features/<id>/ without rebuilding the Svelte UI or restarting mso.service.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";

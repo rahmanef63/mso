@@ -36,6 +36,9 @@ const ROUTES = {
   "/api/v1/agent-vault": ["GET", "POST"],
   "/api/v1/local-agents": ["GET", "POST"],
   "/api/v1/app-catalog": ["GET"],
+  "/api/v1/artcraft/preview": ["GET"],
+  "/api/v1/artcraft/preview/artifact": ["GET"],
+  "/api/v1/artcraft/jobs/": ["GET", "DELETE"],
   "/api/v1/camoufox/service": ["GET", "POST"],
   "/api/v1/camoufox/session": ["GET", "POST", "DELETE"],
   "/api/v1/channels": ["GET", "POST"],
@@ -173,7 +176,8 @@ export function localReadProxy(value) {
     throw new Error("MSO_SVELTE_API_ORIGIN must be a loopback HTTP(S) origin without credentials or a path");
   }
   return Object.fromEntries(orderedRoutes().map(([path, methods]) => [
-    // A trailing slash marks a family key; everything below it is proxied.
+    // Only a single job ID is part of the viewer contract.
+    path === "/api/v1/artcraft/jobs/" ? `^${path}[^/?]+(?:\\?|$)` :
     path.endsWith("/") ? `^${path}` : `^${path}(?:\\?|$)`,
     {
       target: url.origin,

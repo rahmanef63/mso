@@ -1,6 +1,6 @@
 // Owner-private registry & asset loader for modular features installed under
 // ~/.mso/features/<id>/. Enables independent feature updates without rebuilding
-// or restarting the core MSO Next.js runtime.
+// or restarting the core MSO Bun runtime.
 import {
   cpSync,
   mkdirSync,

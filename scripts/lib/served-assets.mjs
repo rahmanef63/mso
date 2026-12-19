@@ -42,7 +42,7 @@ export async function verifyServedStaticAssets(baseUrl) {
   return { assetCount: assets.length, assets };
 }
 
-/** A new systemd MainPID does not imply that Next has started listening yet. */
+/** A new systemd MainPID does not imply that the server has started listening yet. */
 export async function waitForServedRoot(baseUrl, timeoutMs = 30_000, retryDelayMs = 250) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000 ||
       !Number.isInteger(retryDelayMs) || retryDelayMs < 1 || retryDelayMs > 1_000) {

@@ -12,8 +12,8 @@ use crate::managed::{
 };
 use crate::origin::HostOrigin;
 use crate::proxy::{
-    forward_api_request, forward_managed_app_request, match_route_policy, ForwardRequest,
-    GLOBAL_MAX_BODY_BYTES,
+    forward_api_request, forward_api_request_with_mcp, forward_managed_app_request,
+    match_route_policy, ForwardRequest, GLOBAL_MAX_BODY_BYTES,
 };
 use crate::sse::{
     is_assistant_stream_path, is_term_stream_path, stream_sse_request, SseRequest,
@@ -713,7 +713,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
     if is_machine_protocol_path(&req.target) {
         if let Some(upstream) = &cfg.api_origin {
             if match_route_policy(&req.target).is_some() {
-                let proxied = forward_api_request(upstream, &to_forward_req(&req));
+                let proxied = forward_api_request_with_mcp(upstream, &to_forward_req(&req), Some(&req.mcp));
                 let mut headers = proxied.extra_headers;
                 headers.push(("Cache-Control".into(), "no-store".into()));
                 let _ = write_response(stream, proxied.status, &proxied.content_type, &headers, &proxied.body);

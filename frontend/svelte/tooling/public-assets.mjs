@@ -71,17 +71,28 @@ function collectRelativeFiles(dir, prefix = "", out = []) {
   return out;
 }
 
-export function resolveBuildSha(repoRoot) {
-  const envSha = process.env.MSO_BUILD_SHA || process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA;
-  if (envSha && /^[a-f0-9]{7,40}$/i.test(envSha.trim())) return envSha.trim().slice(0, 12);
+function readGitHead(cwd) {
+  return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+  });
+}
+
+/** @param {{MSO_BUILD_SHA?: string, VERCEL_GIT_COMMIT_SHA?: string, GITHUB_SHA?: string, NEXT_PUBLIC_COMMIT_SHA?: string}} [env] */
+export function resolveBuildSha(repoRoot, env = {
+  MSO_BUILD_SHA: process.env.MSO_BUILD_SHA,
+  VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
+  GITHUB_SHA: process.env.GITHUB_SHA,
+  NEXT_PUBLIC_COMMIT_SHA: process.env.NEXT_PUBLIC_COMMIT_SHA,
+}, runGit = readGitHead) {
+  const valid = (value) => /^[a-f0-9]{7,40}$/i.test(value?.trim() ?? "");
+  const sha = [env.MSO_BUILD_SHA, env.VERCEL_GIT_COMMIT_SHA, env.GITHUB_SHA].find(valid);
+  if (sha) return sha.trim().slice(0, 12);
   try {
-    return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    return runGit(repoRoot).trim();
   } catch {
-    return "dev";
+    // The updater builds a Git archive and forwards its commit using the historical key.
+    const archived = env.NEXT_PUBLIC_COMMIT_SHA;
+    return valid(archived) ? archived.trim().slice(0, 12) : "dev";
   }
 }
 

@@ -45,7 +45,7 @@ try {
 
   await page.goto(fixture.base + '/login?returnTo=%2Fn8n');
   await page.locator('input[type="password"]').fill(fixture.password);
-  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(fixture.base + '/n8n');
   await expect(page.getByText('n8n', { exact: true }).first()).toBeVisible();
   await expect(page.locator('iframe[title="n8n automation editor"]')).toBeVisible();

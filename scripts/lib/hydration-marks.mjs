@@ -30,21 +30,13 @@ export function installMarks() {
 
   const poll = () => {
     const now = Math.round(performance.now());
-    // Shell mount means #main-content received its surface data-shell (not SSR skeleton)
     if (window.__marks.mounted == null && document.querySelector("#main-content[data-shell]")) {
       window.__marks.mounted = now;
     }
-    // Icons mark first appearance of squircle icons or shell wallpaper artwork
-    if (window.__marks.icons == null && document.querySelector(".shell-icon-tile, .shell-artwork")) {
+    if (window.__marks.icons == null && document.querySelector(".app-dock [data-app-icon], .ios-grid-section [data-app-icon]")) {
       window.__marks.icons = now;
     }
-    // Interactive mark first appearance of dock buttons or primary app icons
-    if (
-      window.__marks.interactive == null &&
-      document.querySelector(
-        '[aria-label*="System Monitor"], .macos-dock button, .macos-dock a, [data-slot="ios-dock"] button, [data-dock] button',
-      )
-    ) {
+    if (window.__marks.interactive == null && document.querySelector(".app-dock button:enabled [data-app-icon]")) {
       window.__marks.interactive = now;
     }
     // First contentful paint
@@ -57,33 +49,17 @@ export function installMarks() {
       const nav = performance.getEntriesByType("navigation")[0];
       if (nav && nav.responseStart > 0) window.__marks.ttfb = Math.round(nav.responseStart);
     }
-    // Last Next.js chunk response arrival
-    const js = performance.getEntriesByType("resource").filter((e) => {
-      try {
-        return e.name.includes("/_next/") && new URL(e.name, location.href).pathname.endsWith(".js");
-      } catch {
-        return false;
-      }
-    });
-    if (js.length > 0) {
-      let max = 0;
-      for (const r of js) if (r.responseEnd > max) max = r.responseEnd;
-      if (max > 0) window.__marks.lastJsDone = Math.round(max);
-    }
-    requestAnimationFrame(poll);
+    if (["mounted", "icons", "interactive", "fcp", "ttfb"].some((key) => window.__marks[key] == null)) requestAnimationFrame(poll);
   };
   requestAnimationFrame(poll);
 }
 
 export function readMarks() {
   const marks = { ...window.__marks };
-  const js = performance.getEntriesByType("resource").filter((e) => {
-    try {
-      return e.name.includes("/_next/") && new URL(e.name, location.href).pathname.endsWith(".js");
-    } catch {
-      return false;
-    }
-  });
+  // Chromium can record a zero-byte preload hint alongside the actual script response.
+  const js = performance.getEntriesByType("resource").filter((e) =>
+    e.decodedBodySize > 0 && e.name.startsWith(location.origin + "/_app/immutable/") &&
+    new URL(e.name).pathname.endsWith(".js"));
   if (js.length > 0) {
     let max = 0;
     for (const r of js) if (r.responseEnd > max) max = r.responseEnd;

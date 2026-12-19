@@ -346,6 +346,10 @@
     linear-gradient(160deg, #0b0b16, #141024);
 }
 
+/* Keep the desktop at its final offset while the menu chunk loads. */
+.workspace[data-chrome="macos"] { --macos-menubar-height: 28px; }
+.menubar-reserve { flex: 0 0 var(--macos-menubar-height); }
+
 .workspace[data-chrome="macos"] .desktop-backdrop-layer {
   padding: 1.25rem 1.5rem 6rem;
   gap: 1.25rem 1.75rem;

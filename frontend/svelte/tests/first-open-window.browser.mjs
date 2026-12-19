@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromium } from "./_browser-launch.mjs";
-import { measureMenubar, runDesktopSweep, windowTitles } from "./_window-geometry.mjs";
+import { measureMenubar, runDesktopSweep, watchMonitorPosition, windowTitles } from "./_window-geometry.mjs";
 
 const ownerSession = { authenticated: true, deviceId: "fixture-owner-0001", deviceLabel: "Owner fixture", role: "owner" };
 const stats = { cpu: { pct: 12, cores: 4 }, mem: { used: 1, total: 2 }, disk: { used: 1, total: 2 }, uptime: 1 };
@@ -79,6 +79,7 @@ try {
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await seed(page);
+    await watchMonitorPosition(page);
     await page.goto(base);
     await page.locator(".workspace").waitFor({ state: "visible", timeout: 20_000 });
     await page.getByRole("navigation", { name: "Workspace apps" }).waitFor({ timeout: 20_000 });
@@ -86,7 +87,12 @@ try {
     const titles = await windowTitles(page);
     assert.deepEqual(titles, [], `sign-in must not open an app, got ${JSON.stringify(titles)}`);
     assert.equal(await page.locator("[data-devices-state]").count(), 0, "Devices content mounted without being opened");
-    console.log("PASS first-open desktop: zero windows after owner sign-in");
+    const position = await page.locator(".os-desktop-stage .monitor-widget").evaluate((card) => {
+      const { x, y } = card.getBoundingClientRect();
+      return { initial: window.initialMonitorPosition, ready: { x, y } };
+    });
+    assert.deepEqual(position.initial, position.ready, "session lookup and menu loading must preserve monitor position");
+    console.log("PASS first-open desktop: stable monitor position and zero windows after owner sign-in");
 
     // The desktop widget stack is absolutely positioned on the wallpaper layer, so the icon
     // grid has to stop before it. Measured as real intersections, not as a CSS claim.

@@ -4,6 +4,18 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
+// Record the first layout before the lazy menu and session check finish.
+export const watchMonitorPosition = (page) => page.addInitScript(() => {
+  const observer = new MutationObserver(() => {
+    const card = document.querySelector(".os-desktop-stage .monitor-widget");
+    if (!card) return;
+    const { x, y } = card.getBoundingClientRect();
+    window.initialMonitorPosition = { x, y };
+    observer.disconnect();
+  });
+  observer.observe(document, { subtree: true, childList: true });
+});
+
 export const windowTitles = (page) => page.evaluate(() =>
   [...document.querySelectorAll("[aria-label$=' title bar']")].map((el) => el.getAttribute("aria-label")));
 

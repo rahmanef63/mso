@@ -1,8 +1,10 @@
 # Hybrid Svelte + Rust Shell Plan
 
-> **Implementation contract & post-cutover record (2026-11-24).**
-> **Next.js and React have been completely removed from `main`** (pre-removal checkpoint archived to private repo `rahmanef63/mso-nextjs-checkpoint`).
-> **Svelte 5 (`frontend/svelte/`, [current module coverage](./MIGRATION-STATUS.md), 5 OS shells, Files/Workflows SVG/Settings)** + **zero-Next Web Fetch API runtime (`lib/http/`, `scripts/server.mjs`)** + **Rust Shell (`rust-shell/`, Stages R0/R2/R4 100%, Stage R3 62 route policies + `/healthz`)** are now the sole repository architecture (`node_modules` shrunk from ~1.5 GiB to 289 MiB). Remaining item, in progress: real-device iPhone PWA proof. Stage R1 bundles and the Stage R3 cockpit cutover landed on 2026-12-13.
+> The Svelte 5 static build runs on the Bun Web Fetch server by default.
+> The optional Rust host serves the same UI and forwards selected routes to Bun.
+> See [migration status](./MIGRATION-STATUS.md) for current source coverage,
+> proxy exclusions and the outstanding physical iPhone checks.
+> The milestone tables record earlier drills and releases.
 
 ## 1. Progress percentage tracker (formula-based, 2026-11-22)
 
@@ -16,7 +18,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | Increment 2: Auth/devices/CSRF (2A) + managed-host/OAuth/MCP edge + Onboarding/Account/Password (2B) | 15% | **Done (100%)** | 100% | 15.0% |
 | Increment 3: AppShell window manager + URL sync + crash isolation + Files + Terminal | 25% | **Done (100%)** | 100% | 25.0% |
 | Increment 4: All 33 slices + 5 OS chromes + 10 AppShell features + deep UI parity | 35% | **Done (100%):** **33 / 33 slices**, **10 / 10 AppShell features**, **5 / 5 OS chromes**, `LazyWindowBody` + `LazyModals`, Files search/copy/move UI, Workflows SVG topology, 4-tab Settings | 100% | 35.0% |
-| Increment 5: Runtime selector + same-host benchmark + cutover drill + iOS PWA + live Next cutover | 15% | **Cutover drill + iOS PWA + runbook landed (60%):** `scripts/hybrid-runtime.mjs`, `scripts/bench-hybrid-same-host.mjs`, `scripts/cutover-drill.mjs` (SHA-256 `~/.mso` immutability), `manifest.webmanifest` + safe-area insets + `pwa-a11y.test.ts`, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) verified. The cockpit hostname reaches the Rust shell. A real-device iPhone proof is in progress. | 60% | 9.0% |
+| Increment 5: Runtime selector + same-host benchmark + cutover drill + iOS PWA + cockpit cutover | 15% | **Cutover drill + iOS PWA + runbook landed (60%):** `scripts/hybrid-runtime.mjs`, `scripts/bench-hybrid-same-host.mjs`, `scripts/cutover-drill.mjs` (SHA-256 `~/.mso` immutability), `manifest.webmanifest` + safe-area insets + `pwa-a11y.test.ts`, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) verified. The cockpit hostname reaches the Rust shell. A real-device iPhone proof is in progress. | 60% | 9.0% |
 | **Total Svelte Track** | **100%** | **Inc. 1-4 (100%) + Inc. 5 drill/bench/PWA/runbook (60%)** | **94.0%** | **94.0%** |
 
 ### B. Rust Shell & Native Desktop Track (weight in hybrid program: 40%)
@@ -26,7 +28,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | **R0:** `mso-shell-core` + loopback static host + asset jail + nonce CSP | 15% | **Done (100%)** | 100% | 15.0% |
 | **R1:** Tauri v2 native desktop client (`rust-shell/desktop-tauri/` + `mso-shell-core::desktop`) | 25% | **Done (100%).** Linux session, deb, and AppImage on 2026-12-13, then tag `desktop-v2026-12-13-4` uploaded linux, macOS arm64, and Windows x86_64 bundles. The score lives in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). | 100% | 25.0% |
 | **R2:** Auth/CSRF/body/cookie (R2A) + managed-app split-origin, OAuth/MCP/A2A, & WebSocket tunnel (R2B) | 25% | **Done (100%)** | 100% | 25.0% |
-| **R3:** Retire `next-server` + `scripts/server.mjs` in production (62 route policies + `/healthz` + SSE + WS) | 20% | **Done (100%).** Production-host cutover drill passed on 2026-12-13. The public cockpit hostname is served by `mso-shell-host` and proxies the API to Bun. | 100% | 20.0% |
+| **R3:** Serve the cockpit through Rust with Bun as the API upstream (route policies + `/healthz` + SSE + WS) | 20% | **Done (100%).** Production-host cutover drill passed on 2026-12-13. The public cockpit hostname is served by `mso-shell-host` and proxies the API to Bun. | 100% | 20.0% |
 | **R4:** Selective native host primitives (aligned with [`NATIVE-HOST-RELAY.md`](./NATIVE-HOST-RELAY.md)) | 15% | **Done (100%):** opt-in `--native-metrics` (`/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`) and `--native-fs-root` (`/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` blocking `.env`/`.ssh`/`.mso` and symlinks) tested in Chromium with a synthetic authority | 100% | 15.0% |
 | **Total Rust Shell Track** | **100%** | **R0 + R1 + R2 + R3 + R4 complete (100%)** | **100%** | **100%** |
 
@@ -39,7 +41,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 
 ### What runs in the default deployment
 
-**This is the current state, not a target.** A default install runs the Bun server, not Rust.
+A default install runs the Bun server. Launch the optional Rust host separately.
 
 | Layer | Default deployment | How it is selected |
 |---|---|---|
@@ -48,7 +50,7 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 | Rust shell host | **`[not enabled]`** | launch with `bun run start:rust` |
 
 Every Rust-shell RSS/latency number in this document is a standalone `mso-shell-host` process
-**[measured in isolation]**, not what a default install runs. Measured on the reference host at
+**[measured in isolation]**, not what a default install runs. The following historical Node comparison predates the Bun default. It was recorded at
 `main` `340d2821` (2026-12-01):
 
 ```sh
@@ -111,13 +113,14 @@ under a specific load and cannot predict total deployment RAM.
 | `ROUTE_POLICIES` in `rust-shell/crates/mso-shell-core/src/proxy.rs` forwards matching paths over `std::net::TcpStream` to `api_origin` | The current policy count is only in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). Re-check with `node scripts/check-proxy-parity.mjs`. |
 | Route-file counts and which paths Rust answers itself | [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). That file is the only place those counts are written. |
 | Native Linux metrics require a live Bun session. Native file reads are fixture-only. | `rust-shell/crates/mso-shell-core/src/server.rs` `try_handle_native_api`; the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags) distinguishes the session probe from data requests |
-| Everything else proxies. A request to the Rust host for `/api/health` returns the Node payload | `curl http://127.0.0.1:4201/api/health` -> `{"status":"ok","service":"mso","buildSha":"340d2821",...}` |
+| Other allowlisted requests reach Bun, including `/api/health` | Run the [local host pair](#run-the-rust-host) and compare the API responses on both ports. |
 
-**Consequence for memory.** A hybrid deployment's RSS is the Node backend **plus** ~2.5-3.5 MiB for
-the shell process, not 2.6 MiB. "~99% RSS reduction" is true only of the shell process measured
-alone, which is what the benchmark harness does. It is not a deployment figure.
+**Memory accounting.** Measure Bun and the Rust process together for hybrid deployments.
+The earlier shell-only RSS reduction excludes the API backend.
 
-Measured on the maintainer reference host (8 CPU / 32 GB, `main` `340d2821`, 2026-12-01):
+### Historical Node comparison
+
+The reference host had 8 CPUs and 32 GB of memory at `340d2821` on 2026-12-01.
 
 | Measurement | Rust shell host | Node live (`:4005`) |
 |---|---|---|
@@ -127,12 +130,8 @@ Measured on the maintainer reference host (8 CPU / 32 GB, `main` `340d2821`, 202
 | Health probe p50 | 0.74-10.1 ms (`/healthz`, host- and sample-dependent) | 2.91-3.2 ms (`/api/health`) |
 | Root document TTFB p50 | 0.68-1.06 ms | 3.45-4.1 ms |
 
-The ranges are real: the same host produced 0.74 ms and 10.1 ms for `/healthz` in separate runs,
-so treat the sub-millisecond figure as a warm-cache best case rather than a constant. What does not
-vary is the direction: **static asset TTFB is several times faster through Rust**, and **total
-memory does not drop** while Node stays resident. Native `/proc` and jailed `fs` reads also skip
-Node entirely.
-
+The same host recorded 0.74 ms and 10.1 ms for `/healthz` in separate runs.
+These historical values do not measure the current Bun deployment.
 
 ### D. Codebase language & scope breakdown (after Next.js/React removal, 2026-11-24)
 
@@ -191,7 +190,7 @@ flowchart LR
 | **R0** | **Rust shell core & loopback static host** (`mso-shell-core` + `mso-shell-host`, zero external crates). | **Done (100%)** | `RUSTFLAGS="-D warnings" cargo test --workspace`, `cargo build --release`. |
 | **R1** | **Tauri v2 native desktop client shell** (`rust-shell/desktop-tauri/` + `mso-shell-core::desktop`): multi-profile `profiles.rs`, `tauri.conf.json`, least-privilege `capabilities/default.json`, `build-desktop.workflow.yml.example`, cross-layer `desktop-contract.test.ts`. | **Done (100%).** Linux, macOS arm64, and Windows x86_64 bundles uploaded from `desktop-v2026-12-13-4`. | Real Linux/macOS/Windows bundle uploads. Current Tauri 2.13 needs Rust 1.92 or newer plus WebKitGTK 4.1 on Linux. Bundles are unsigned. |
 | **R2** | **CSRF depth-2, bounded bodies (`413`), multi `Set-Cookie`, split-origin managed hosts, OAuth/MCP/A2A passthrough, WebSocket tunnel.** | **Done (100%)** | Rust unit/loopback tests + live Chromium smoke. |
-| **R3** | **62 route policies + `/healthz` + GET/POST SSE + WS + `scripts/hybrid-runtime.mjs` fail-safe selector & zero-conversion rollback plan.** | **Done (100%).** Production-host drill passed. The cockpit hostname is served by `mso-shell-host`. | Same-host live cutover and rollback drill on the production host. |
+| **R3** | **Cockpit route policies + `/healthz` + GET/POST SSE + WS + `scripts/hybrid-runtime.mjs` fail-safe selector & zero-conversion rollback plan.** | **Done (100%).** Production-host drill passed. The cockpit hostname is served by `mso-shell-host`. | Same-host live cutover and rollback drill on the production host. |
 | **R4** | **Opt-in native host primitives** (`--native-metrics` for `/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`, and `--native-fs-root` for `/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` with credential denylist & symlink escape guard). | **Done (100%, live Chromium & benchmark verified)** | Live Chromium & `bench-hybrid-same-host.mjs` PASS with `upstreamCallsDuringNative: 0`. |
 
 ## 5. Same-host measured benchmark & progression (2026-11-22)

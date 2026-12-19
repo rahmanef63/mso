@@ -9,6 +9,15 @@ Current reference for the local CLI-only ArtCraft Complete integration and Unive
 - For previews use Universal Preview in Files or Media Viewer, or `artcraft.preview`. Images use a capped WebP preview. MP3, WAV and Ogg use the original audio bytes in the scoped cache. Preview links require authorization. Repeated opens reuse cached results.
 - All 20 specialist CLIs remain on demand for agents. Layered outputs such as PSD still use PhotoCraft. Explicit CLI selection and high fidelity retain the RAM gate. Combining a CLI ID and a pure-code-only request is rejected. The CLI budget excludes external browser tabs.
 
+### Viewer routes
+
+The Svelte dev proxy and optional Rust host forward GET requests for
+`/api/v1/artcraft/preview`, `/api/v1/artcraft/preview/artifact` and
+`/api/v1/artcraft/jobs/{id}`. The viewer can cancel one job with DELETE.
+Bun enforces authorization and job ownership. The Rust proxy retains its
+4 MiB buffered response limit. Use the Bun endpoint for HTTP catalog,
+capabilities, installation and job submission.
+
 ## Architecture & Principles
 
 - **Pure-code first (VEA policy):** CSV/TSV inspection, JSON formatting/query, simple SVG sanitization, standard image resize/preview (via `sharp`, capped at 1920px long edge), text/Markdown/EML inspection, and cached preview reads run in-process with zero ArtCraft subprocess spawns.

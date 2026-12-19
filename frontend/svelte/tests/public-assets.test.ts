@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { msoPublicAssetsPlugin, syncPublicAssets, trySendFile } from "../tooling/public-assets.mjs";
+import { msoPublicAssetsPlugin, resolveBuildSha, syncPublicAssets, trySendFile } from "../tooling/public-assets.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_ASSETS_SOURCE = path.resolve(HERE, "../tooling/public-assets.mjs");
@@ -36,6 +36,31 @@ function createMockRes(): MockRes {
 }
 
 describe("public-assets tooling", () => {
+  const noGit = () => { throw new Error("No Git metadata in archive"); };
+
+  it("stamps an updater archive with its forwarded commit when Git is unavailable", () => {
+    const archive = { NEXT_PUBLIC_COMMIT_SHA: "8e6fcb9" };
+    assert.equal(resolveBuildSha(HERE, archive, noGit), "8e6fcb9");
+    const full = "8e6fcb9b01b936183dc2d3a9e2bb4de1bb39e0e2";
+    assert.equal(resolveBuildSha(HERE, { NEXT_PUBLIC_COMMIT_SHA: ` ${full} ` }, noGit), full.slice(0, 12));
+  });
+
+  it("preserves MSO and CI build stamp precedence over the updater", () => {
+    const updater = { NEXT_PUBLIC_COMMIT_SHA: "1111111" };
+    const github = { ...updater, GITHUB_SHA: "2222222" };
+    const vercel = { ...github, VERCEL_GIT_COMMIT_SHA: "3333333" };
+    assert.equal(resolveBuildSha(HERE, updater, () => "aaaaaaa\n"), "aaaaaaa");
+    assert.equal(resolveBuildSha(HERE, github, noGit), "2222222");
+    assert.equal(resolveBuildSha(HERE, vercel, noGit), "3333333");
+    assert.equal(resolveBuildSha(HERE, { ...vercel, MSO_BUILD_SHA: "4444444" }, noGit), "4444444");
+  });
+
+  it("rejects malformed updater stamps without a Git fallback", () => {
+    for (const value of ["", "abc123", "abcdefg", "a".repeat(41), "1234567/release"]) {
+      assert.equal(resolveBuildSha(HERE, { NEXT_PUBLIC_COMMIT_SHA: value }, noGit), "dev");
+    }
+  });
+
   it("avoids check-then-use fs race patterns", () => {
     const src = readFileSync(PUBLIC_ASSETS_SOURCE, "utf8");
     assert.doesNotMatch(src, /\b(existsSync|statSync|lstatSync|accessSync)\b/);

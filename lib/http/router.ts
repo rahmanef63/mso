@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { MsoRequest, MsoResponse } from "./mso-fetch";
+import { applyMiddlewareOverrides, MsoRequest, MsoResponse } from "./mso-fetch";
 import { runWithRequestHeaders } from "./request-headers";
 import { onRequestError } from "./server-bootstrap";
 import { injectScriptNonces } from "./csp-nonce";
@@ -18,7 +18,12 @@ type RouteHandler = (
   ctx: { params: Promise<Record<string, string | string[] | undefined>> },
 ) => Promise<Response> | Response;
 
-type RouteModule = Partial<Record<"GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS", RouteHandler>>;
+const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
+type RouteModule = Partial<Record<typeof methods[number], RouteHandler>>;
+
+function routeHandler(mod: RouteModule, method: keyof RouteModule) {
+  return mod[method] ?? (method === "HEAD" ? mod.GET : undefined);
+}
 
 type CompiledRoute = {
   pattern: string;
@@ -96,30 +101,16 @@ export function compileRoutePattern(appRoot: string, filePath: string): Compiled
   };
 }
 
-let cachedRoutes: CompiledRoute[] | null = null;
+let cachedRoutes: { appRoot: string; routes: CompiledRoute[] } | undefined;
 
 export function getCompiledRoutes(rootDir = process.cwd()): CompiledRoute[] {
-  if (cachedRoutes) return cachedRoutes;
-  const appRoot = path.join(rootDir, "app");
-  cachedRoutes = scanRouteFiles(appRoot)
+  const appRoot = path.resolve(rootDir, "app");
+  if (cachedRoutes?.appRoot === appRoot) return cachedRoutes.routes;
+  const routes = scanRouteFiles(appRoot)
     .map((f) => compileRoutePattern(appRoot, f))
     .sort((a, b) => b.score - a.score || b.pattern.length - a.pattern.length);
-  return cachedRoutes;
-}
-
-function applyMiddlewareOverrides(reqHeaders: Headers, proxyRes: Response): Headers {
-  const nextHeaders = new Headers(reqHeaders);
-  const overrideList = proxyRes.headers.get("x-mso-override-headers");
-  if (!overrideList) return nextHeaders;
-  const allowed = new Set(overrideList.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
-  for (const key of Array.from(nextHeaders.keys())) {
-    if (!allowed.has(key.toLowerCase())) nextHeaders.delete(key);
-  }
-  for (const key of allowed) {
-    const val = proxyRes.headers.get(`x-mso-request-${key}`);
-    if (val !== null) nextHeaders.set(key, val);
-  }
-  return nextHeaders;
+  cachedRoutes = { appRoot, routes };
+  return routes;
 }
 
 function copyProxyResponseHeaders(target: Headers, proxyRes: Response): void {
@@ -151,47 +142,35 @@ export async function dispatchMsoRequest(rawReq: Request, rootDir = process.cwd(
   if (!rewrite && !isNext) return proxyRes;
 
   const overriddenHeaders = applyMiddlewareOverrides(req.headers, proxyRes);
-  if (rewrite) {
-    const destUrl = new URL(rewrite, req.msoUrl);
-    if (destUrl.origin !== req.msoUrl.origin) {
-      const upstream = await fetch(destUrl, {
-        method: req.method,
-        headers: overriddenHeaders,
-        body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
-        // @ts-expect-error Node fetch duplex stream support
-        duplex: "half",
-        redirect: "manual",
-      });
-      const resHeaders = new Headers(upstream.headers);
-      copyProxyResponseHeaders(resHeaders, proxyRes);
-      return new MsoResponse(upstream.body, { status: upstream.status, headers: resHeaders });
-    }
-    req = new MsoRequest(destUrl, {
-      method: req.method,
-      headers: overriddenHeaders,
-      body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
-      // @ts-expect-error Node fetch duplex stream support
-      duplex: "half",
-    });
-  } else {
-    req = new MsoRequest(req.url, {
-      method: req.method,
-      headers: overriddenHeaders,
-      body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
-      // @ts-expect-error Node fetch duplex stream support
-      duplex: "half",
-    });
+  const init = {
+    method: req.method,
+    headers: overriddenHeaders,
+    body: req.method === "GET" || req.method === "HEAD" ? undefined : req.body,
+    duplex: "half",
+    signal: rawReq.signal,
+  };
+  const destUrl = rewrite ? new URL(rewrite, req.msoUrl) : undefined;
+  if (destUrl && destUrl.origin !== req.msoUrl.origin) {
+    const upstream = await fetch(destUrl, { ...init, redirect: "manual" });
+    const resHeaders = new Headers(upstream.headers);
+    copyProxyResponseHeaders(resHeaders, proxyRes);
+    return new MsoResponse(upstream.body, { status: upstream.status, headers: resHeaders });
   }
-  if (req.msoUrl.pathname === "/sw.js" && (req.method === "GET" || req.method === "HEAD")) req = new MsoRequest(new URL("/api/sw", req.msoUrl), { method: req.method, headers: overriddenHeaders });
+  req = new MsoRequest(destUrl ?? req.url, init);
+  if (req.msoUrl.pathname === "/sw.js" && (req.method === "GET" || req.method === "HEAD")) {
+    req = new MsoRequest(new URL("/api/sw", req.msoUrl), init);
+  }
 
   const pathname = req.msoUrl.pathname;
   for (const route of getCompiledRoutes(rootDir)) {
     const match = route.regex.exec(pathname);
     if (!match) continue;
-    route.mod ??= (await import(pathToFileURL(route.filePath).href)) as RouteModule;
-    const m = req.method.toUpperCase() as keyof RouteModule;
-    const handler = route.mod[m] ?? (m === "HEAD" ? route.mod.GET : undefined);
-    if (!handler) return MsoResponse.json({ error: "Method Not Allowed" }, { status: 405 });
+    const mod = route.mod ??= (await import(pathToFileURL(route.filePath).href)) as RouteModule;
+    const handler = routeHandler(mod, req.method.toUpperCase() as keyof RouteModule);
+    if (!handler) {
+      const allow = methods.filter((method) => routeHandler(mod, method)).join(", ");
+      return MsoResponse.json({ error: "Method Not Allowed" }, { status: 405, headers: { allow } });
+    }
     try {
       const params = Promise.resolve(route.extract(match));
       const res = await runWithRequestHeaders(req.headers, () => handler(req, { params }));

@@ -98,7 +98,7 @@ try {
   const page = await context.newPage();
   await page.goto(fixture.base + "/login?returnTo=%2Fintegrations");
   await page.locator('input[type="password"]').fill(fixture.password);
-  await page.getByRole("button", { name: "Unlock", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(fixture.base + "/integrations");
   await settingsDraftJourney(page, fixture);
   await agentVaultJourney(page, fixture);

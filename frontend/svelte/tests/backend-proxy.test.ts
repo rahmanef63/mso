@@ -59,6 +59,28 @@ test("proxy allowlist matches exact Increments 1-5 paths, not siblings or exec",
   }
 });
 
+test("Universal Preview forwards reads and same-origin job cancellation only", () => {
+  const proxy = localReadProxy("http://127.0.0.1:4005")!;
+  function status(url: string, method: string, site = "same-origin") {
+    const key = Object.keys(proxy).find(pattern => new RegExp(pattern).test(url));
+    if (!key) return 404;
+    let result = 200;
+    proxy[key].bypass({ method, url, headers: { "sec-fetch-site": site } },
+      { writeHead: (code: number) => { result = code; }, end: () => {} });
+    return result;
+  }
+  const base = "/api/v1/artcraft";
+  for (const suffix of ["/preview?path=x", "/preview/artifact?file=x", "/jobs/abc"]) {
+    assert.equal(status(base + suffix, "GET"), 200);
+    assert.equal(status(base + suffix, "POST"), 405);
+  }
+  assert.equal(status(base + "/jobs/abc", "DELETE"), 200);
+  assert.equal(status(base + "/jobs/abc", "DELETE", "cross-site"), 403);
+  for (const suffix of ["", "/install", "/jobs", "/jobs/", "/jobs/a/b", "/preview/other"]) {
+    assert.equal(status(base + suffix, "GET"), 404);
+  }
+});
+
 test("every allowlisted path is also in the Rust policy table (proxy parity)", () => {
   // The full cross-table check is scripts/check-proxy-parity.mjs; this guards the local
   // file so a dev-proxy edit cannot silently widen the cockpit surface on its own.
@@ -77,6 +99,7 @@ test("route families are declared as prefixes in the Rust policy table", () => {
   const families = [...source.matchAll(/^\s*"(\/api[^"]*\/)"\s*:\s*\[/gm)].map((m) => m[1]);
   assert.deepEqual(families.sort(), [
     "/api/oauth/",
+    "/api/v1/artcraft/jobs/",
     "/api/v1/channels/discord/",
     "/api/v1/channels/telegram/",
     "/api/v1/features/",

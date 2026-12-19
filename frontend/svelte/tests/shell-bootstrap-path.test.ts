@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { workspaceAppForPath } from "../src/lib/shell/shell-registry.ts";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SHELL_PREFS,
@@ -48,4 +49,16 @@ test("a deliberate local choice always beats the server preset", () => {
 test("a palette preset or no tweaks leaves the local base untouched", () => {
   assert.deepEqual(resolveBootstrapShellPrefs(localWindows, { preset: "modern-minimal" }, false), localWindows);
   assert.deepEqual(resolveBootstrapShellPrefs(localWindows, undefined, false), localWindows);
+});
+
+test("login accepts only one explicit registered app path", () => {
+  for (const app of ["integrations", "store", "n8n", "jellykit"]) {
+    assert.deepEqual(workspaceAppForPath("/login", `?returnTo=%2F${app}`), { app });
+  }
+  for (const path of ["", "/", "//store", "https://example.org", "/files/notes.txt", "/store?x", "/login", "/unknown"]) {
+    assert.equal(workspaceAppForPath("/login", "?returnTo=" + encodeURIComponent(path)), null);
+  }
+  assert.equal(workspaceAppForPath("/login", "?returnTo=/store&returnTo=/files"), null);
+  assert.equal(workspaceAppForPath("/", "?returnTo=/integrations"), null);
+  assert.deepEqual(workspaceAppForPath("/files/a.txt"), { app: "files", path: "/a.txt" });
 });

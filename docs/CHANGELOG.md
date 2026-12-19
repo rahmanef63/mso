@@ -4,6 +4,27 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-19
+
+**Fixed**
+
+- `rust` preserve MCP routing headers through the shell proxy
+- `svelte` type optional build stamps and the Git revision reader
+- `build` keep commit metadata inputs explicit for the configuration contract
+- `build` stamp Svelte archives and protect assets served by Rust
+- `svelte` restore registered apps after sign-in and stabilize desktop startup
+- `rust` forward the Svelte ArtCraft viewer routes and check proxy coverage
+- `http` propagate disconnects through Bun routes and advertise allowed methods
+- `jellykit` enlarge attribution link targets on touch devices
+
+**Tests**
+
+- `migration` detect framework regressions and measure the authenticated Svelte shell
+
+**Docs**
+
+- `migration` document the Svelte, Bun and optional Rust runtime boundaries
+
 ## 2026-12-17
 
 **Added**
@@ -1277,50 +1298,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `security` document legacy cookie cleanup configuration
-
-## 2026-10-08
-
-**Fixed**
-
-- `macos` align window title and control edges
-- `appshell` inherit macOS menu colors without extra CSS
-- `appshell` align macOS menu symbol colors
-- `macos` unify shared menu glass material
-- `macos` unify shared menu typography with Figma reference
-- `fs` cap the complete enumeration response
-- `security` revalidate durable authority and bound follow-up scan paths
-- `heartbeat` preserve relative env paths in cron
-- `ux` reuse existing loading and glass styles within the shell budget
-- `heartbeat` use parseable multiline shell case statements
-- `ux` stack install notice above the update badge without overlap
-- `build` keep guarded host runtime paths out of asset tracing
-- `security` close resource and launcher gaps and repair gates
-- `security` inspect ZIP output through pinned descriptor
-- `ci` close gateway typing and audit file races
-- `security` pin NodeSource bootstrap bytes
-- `security` bound managed-app backup retention
-- `security` bound audit growth and tail reads
-- `security` bind gateway tunnels to proven local runtime
-- `ux` Spotlight contrast, cold-load splash, and safe P2 polish
-- `security` fail closed on mutable managed-app updates
-- `security` keep OpenClaw provider keys out of argv
-- `security` serialize managed-app lifecycle cross-process
-- `security` bound archive generation resources
-- `security` serialize bounded image imports
-- `security` require exec for A2A loopback discovery
-- `security` isolate PAT principals and revoke refresh replay
-- `ci` clear typecheck, OSV, and reviewed history gates
-- `security` require authenticated workflow webhooks
-- `security` block delegated writes to control plane
-
-**Changed**
-
-- `macos` centralize shared chrome geometry and typography
-- `security` keep authority fixes within architecture line limits
-
-**Tests**
-
-- `macos` measure menu width after opening animation
-- `security` distinguish synthetic A2A redaction fixture
-- `security` verify production sockets and preserve bounded project scans
-- `lock` wait for the privacy curtain keyboard listener before unlocking

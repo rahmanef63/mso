@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installer-side checkout lifecycle around dependency + in-place Next build work.
+# Installer-side checkout lifecycle around dependency + in-place Svelte build work.
 # Expected globals/functions: DIR, PORT, DO_SERVICE, SERVICE, die, sudo_do,
 # systemd_ready. The installer keeps this lifecycle open through service refresh.
 
@@ -75,7 +75,7 @@ install_runtime_active_service_preflight() {
   [ "$canonical_service" = "$UPDATE_CANONICAL_ROOT" ] \
     || die "$SERVICE belongs to $canonical_service, not installer checkout $UPDATE_CANONICAL_ROOT; stop it or rerun against that checkout"
   [ "$DO_SERVICE" -eq 1 ] \
-    || die "$SERVICE is active on this checkout; --no-service cannot rebuild its live .next tree"
+    || die "$SERVICE is active on this checkout; --no-service cannot rebuild its live Svelte build"
   INSTALL_RUNTIME_SERVICE_STOPPED=1
 }
 

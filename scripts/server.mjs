@@ -131,7 +131,11 @@ export function createMsoHttpServer({
       }
       const method = incoming.method ?? "GET";
       const body = method === "GET" || method === "HEAD" ? undefined : Readable.toWeb(incoming);
-      const req = new Request(url, { method, headers, body, duplex: body ? "half" : undefined });
+      const client = new AbortController();
+      outgoing.once("close", () => {
+        if (!outgoing.writableFinished) client.abort();
+      });
+      const req = new Request(url, { method, headers, body, signal: client.signal, duplex: body ? "half" : undefined });
       const res = await dispatch(req);
       // One exit point, so every response (route, static asset, 404, error) carries the baseline.
       applyBaselineSecurityHeaders(res.headers);

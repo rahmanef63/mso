@@ -46,13 +46,13 @@ describe("MSO fetch types and router", () => {
   });
 
   it("rewrites GET and HEAD /sw.js to the generated /api/sw route before any static check", async () => {
-    // getCompiledRoutes memoizes per process, so compile against the real app root
-    // first. A later tmpRoot would otherwise leave an empty route table behind.
-    await dispatchMsoRequest(
-      new Request("http://127.0.0.1:4005/api/health", { headers: { host: "127.0.0.1:4005" } }),
-    );
     const tmpRoot = fs.mkdtempSync(path.join(process.cwd(), ".tmp-router-sw-"));
     try {
+      const swDir = path.join(tmpRoot, "app/api/sw");
+      fs.mkdirSync(swDir, { recursive: true });
+      for (const file of ["route.ts", "handler.ts"]) {
+        fs.copyFileSync(path.join(process.cwd(), "app/api/sw", file), path.join(swDir, file));
+      }
       // A decoy on disk proves the rewrite wins over the static handler: the real
       // worker must never be replaced by whatever sits at that path in build/.
       const buildDir = path.join(tmpRoot, "frontend/svelte/build");

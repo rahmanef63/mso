@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import sharp from "sharp";
 import path from "node:path";
 import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
 
 const SHOT_DIR = path.resolve(process.cwd(), "../../.mso/artcraft-evidence/screenshots");
 mkdirSync(SHOT_DIR, { recursive: true });
-const REAL_PNG_PATH = path.resolve(process.cwd(), "../../.mso/artcraft-evidence/run-20/pdf-page1.png");
-const REAL_PNG = readFileSync(REAL_PNG_PATH);
+// A fresh checkout has no local ArtCraft output. Generate a valid slide-sized image.
+const REAL_PNG = await sharp({
+  create: { width: 1056, height: 816, channels: 3, background: "#c6d9ee" },
+}).png().toBuffer();
 
 const fixture = await startFixture();
 try {
