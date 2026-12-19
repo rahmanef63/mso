@@ -25,6 +25,7 @@
 //   4. every exact (non-family) table path corresponds to a real app/**/route.ts
 //      handler, so a stale entry cannot outlive its endpoint;
 //   5. every family has at least one real app handler beneath it.
+//   6. every handler is classified, including deliberate exclusions from both tables.
 //
 // A claimed method that the route handler does not export is reported, and fails
 // unless the path is in METHOD_WIDENINGS below.
@@ -153,6 +154,21 @@ for (const [path, policy] of rust) {
   } else if (missing.length === 0 && METHOD_WIDENINGS.has(path)) {
     problems.push(`stale method widening for ${path}: the route handler now exports ${policy.methods.join(",")}`);
   }
+}
+
+// A route missing from both tables would otherwise look like a successful match.
+// Deliberately keep internal, execution, installation and agent-only operations off the UI proxy.
+const bunOnly = new Set([
+  "/api/internal/socket-policy", "/api/v1/exec/run", "/api/v1/editor/exec",
+  "/api/v1/artcraft", "/api/v1/artcraft/capabilities", "/api/v1/artcraft/install", "/api/v1/artcraft/jobs",
+]);
+for (const path of app.keys()) {
+  const covered = rust.has(path) || [...rust].some(([prefix, p]) => p.prefix && path.startsWith(prefix));
+  if (!covered && !bunOnly.has(path)) problems.push(`unclassified handler absent from both proxies: ${path}`);
+  if (covered && bunOnly.has(path)) problems.push(`Bun-only handler covered by Rust policy: ${path}`);
+}
+for (const path of bunOnly) {
+  if (!app.has(path)) problems.push(`stale Bun-only route: ${path}`);
 }
 
 const shared = [...dev.keys()].filter((p) => rust.has(p));

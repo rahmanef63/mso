@@ -75,6 +75,10 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/v1/agent-groups", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-profiles", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-sessions", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
+    // Universal Preview delegates authorization and job ownership to Bun.
+    RoutePolicy { path: "/api/v1/artcraft/preview", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/artcraft/preview/artifact", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/artcraft/jobs/", prefix: true, methods: &["GET", "DELETE"], max_body_bytes: 0, forward_authorization: false },
     // Wave 3 / Stage R3E cockpit routes
     RoutePolicy { path: "/api/v1/shell-apps", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/shell-apps/", prefix: true, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
@@ -193,6 +197,11 @@ pub fn match_route_policy(target: &str) -> Option<RoutePolicy> {
     let path = target.split_once('?').map_or(target, |(p, _)| p);
     if path.contains("..") || path.contains('\\') {
         return None;
+    }
+    if let Some(id) = path.strip_prefix("/api/v1/artcraft/jobs/") {
+        if id.is_empty() || id.contains('/') {
+            return None;
+        }
     }
     // Exact policies win over families, and a longer family wins over a shorter one,
     // so "/api/v1/managed-apps/discover" never falls back to the "/api/v1/managed-apps/"
@@ -385,6 +394,9 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>) -> Option<ProxyRespon
                 {
                     extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
+                "content-security-policy" if matches!(mode, UpstreamMode::Api { .. }) && v == "sandbox" => {
+                    extra_headers.push(("Content-Security-Policy".into(), v.to_string()));
+                }
                 "location" | "cache-control" | "content-security-policy" | "etag"
                 | "last-modified" | "vary"
                     if matches!(mode, UpstreamMode::ManagedApp(_)) =>
@@ -423,6 +435,27 @@ mod tests {
     use crate::origin::parse_loopback_origin;
     use std::net::TcpListener;
     use std::thread;
+
+    #[test]
+    fn universal_preview_limits_methods_and_preserves_artifact_sandbox() {
+        for target in ["/api/v1/artcraft/preview?path=report.csv", "/api/v1/artcraft/preview/artifact?file=x"] {
+            let p = match_route_policy(target).unwrap();
+            assert_eq!(p.methods, &["GET"]);
+            assert!(!p.forward_authorization);
+        }
+        let job = match_route_policy("/api/v1/artcraft/jobs/example").unwrap();
+        assert_eq!(job.methods, &["GET", "DELETE"]);
+        assert!(!job.forward_authorization);
+        for target in ["/api/v1/artcraft", "/api/v1/artcraft/install", "/api/v1/artcraft/jobs",
+                       "/api/v1/artcraft/jobs/", "/api/v1/artcraft/jobs/a/b", "/api/v1/artcraft/preview/other"] {
+            assert!(match_route_policy(target).is_none(), "{target}");
+        }
+        let response = parse_http_response(
+            b"HTTP/1.1 200 OK\r\nContent-Security-Policy: sandbox\r\n\r\n",
+            UpstreamMode::Api { forward_authorization: false },
+        ).unwrap();
+        assert_eq!(response.extra_headers, vec![("Content-Security-Policy".into(), "sandbox".into())]);
+    }
 
     #[test]
     fn forwards_post_login_body_and_preserves_multiple_set_cookie_headers() {
