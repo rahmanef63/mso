@@ -9,6 +9,8 @@ export interface ApprovedDevice {
   approvedAt: number;
   lastSeen?: number;
   sessionsRevokedAt?: number;
+  /** Rotate when privileges change, even if the previous role is later restored. */
+  roleRevision?: string;
   role: DeviceRole;
   /** SHA-256 hex digest of the per-device HttpOnly secret proof cookie. */
   secretHash?: string;

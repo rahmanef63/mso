@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-type Mode = "modern" | "method-not-found" | "http-404" | "protocol-unsupported" | "invalid-params";
+type Mode = "modern" | "method-not-found" | "http-404" | "protocol-unsupported" | "invalid-params" | "wrong-id" | "wrong-version" | "plain-404" | "contradictory" | "notification-failure";
 const state = vi.hoisted(() => ({ calls: [] as Array<{ method: string; headers: Headers; params: Record<string, unknown> }>, serial: 0, mode: "modern" as Mode }));
 function rpcResult(id: unknown, result: unknown, extra: HeadersInit = {}, status = 200) {
   return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { status, headers: { "content-type": "application/json", ...extra } });
@@ -10,6 +10,11 @@ function rpcError(id: unknown, code: number, message: string, status = 200) {
 vi.mock("./ssrf", () => ({ safeProviderFetch: vi.fn(async (_url, init) => {
   const body = JSON.parse(init.body), headers = new Headers(init.headers); state.calls.push({ method: body.method, headers, params: body.params ?? {} });
   if (body.method === "server/discover") {
+    if (state.mode === "contradictory") return rpcResult(body.id, { resultType: "complete" }, {}, 400);
+    if (state.mode === "notification-failure") return rpcError(body.id, -32601, "Method not found");
+    if (state.mode === "wrong-id") return rpcError(null, -32020, "routing mismatch", 400);
+    if (state.mode === "wrong-version") return rpcResult(body.id, { resultType: "complete", supportedVersions: ["2025-06-18"] });
+    if (state.mode === "plain-404") return new Response("Not found", { status: 404 });
     if (state.mode === "method-not-found") return rpcError(body.id, -32601, "Method not found");
     if (state.mode === "http-404") return rpcError(body.id, -32601, "Method not found", 404);
     if (state.mode === "protocol-unsupported") return rpcError(body.id, -32022, "unsupported MCP protocol version", 400);
@@ -17,7 +22,7 @@ vi.mock("./ssrf", () => ({ safeProviderFetch: vi.fn(async (_url, init) => {
     return rpcResult(body.id, { resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} } });
   }
   if (body.method === "initialize") return rpcResult(body.id, { protocolVersion: "2025-06-18", capabilities: { tools: {} } }, { "mcp-session-id": "legacy-session" });
-  if (body.method === "notifications/initialized") return new Response(null, { status: 202 });
+  if (body.method === "notifications/initialized") return new Response(null, { status: state.mode === "notification-failure" ? 400 : 202 });
   const result = body.method === "tools/list" ? { tools: [
     { name: "echo", inputSchema: { type: "object", properties: { context: { type: "object", properties: { region: { type: "string", "x-mcp-header": "Region" } } } } } },
     { name: "bad", inputSchema: { type: "object", properties: { amount: { type: "number", "x-mcp-header": "Amount" } } } },
@@ -49,7 +54,7 @@ it("falls back to initialize when discover returns JSON-RPC -32601 on HTTP 200",
   expect(JSON.stringify(list)).not.toMatch(/token|secret|authorization/i);
 });
 it("falls back when modern discover is HTTP 404 method-not-found or protocol-version refusal", async () => {
-  for (const mode of ["http-404", "protocol-unsupported"] as const) {
+  for (const mode of ["http-404", "protocol-unsupported", "plain-404"] as const) {
     state.calls = []; state.serial++; state.mode = mode;
     const list = await withHttp(server(), rpc => rpc("tools/list", {}));
     expect((list.result as { tools: { name: string }[] }).tools.map(t => t.name)).toEqual(["echo", "bad"]);
@@ -67,4 +72,19 @@ it("rejects duplicate/composition annotations and unsafe integer values", () => 
   const binding = mcpHeaderBindings({ properties: { count: { type: "integer", "x-mcp-header": "Count" } } });
   expect(() => mcpArgumentHeaders(binding, { count: Number.MAX_SAFE_INTEGER + 1 })).toThrow();
   expect(mcpArgumentHeaders(binding, {})).toEqual({});
+});
+it("fails closed on missing error IDs or incompatible advertised versions without legacy retries", async () => {
+  for (const mode of ["wrong-id", "wrong-version"] as const) {
+    state.calls = []; state.serial++; state.mode = mode;
+    await expect(withHttp(server(), rpc => rpc("tools/list", {}))).rejects.toThrow(mode === "wrong-id" ? /-32020/ : /protocol version/);
+    expect(state.calls.map(c => c.method)).toEqual(["server/discover"]);
+  }
+});
+it("never sends a tool call after contradictory discovery or rejected legacy initialization", async () => {
+  for (const mode of ["contradictory", "notification-failure"] as const) {
+    state.calls = []; state.serial++; state.mode = mode;
+    await expect(withHttp(server(), rpc => rpc("tools/call", { name: "echo" }))).rejects.toThrow(/inconsistent|notification failed/);
+    expect(state.calls.map(c => c.method)).toEqual(mode === "contradictory" ? ["server/discover"]
+      : ["server/discover", "initialize", "notifications/initialized"]);
+  }
 });

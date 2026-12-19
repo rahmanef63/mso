@@ -1,6 +1,36 @@
 #!/usr/bin/env bash
 # Checkout-wide inventory of gateway-owned fallback runtimes around in-place builds.
 
+# Rust is independently supervised. Record its listeners before replacing any
+# artifact, then verify the same entry points after restoration without signalling them.
+update_rust_check() {
+  if [ ! -e "$ROOT/rust-shell" ] && [ ! -f "$ROOT/scripts/lib/rust-runtime.mjs" ]; then
+    # Older standalone installations have neither a native workspace nor a checker.
+    if [ "${1:-none}" = --inventory ]; then printf 'none\n'; else [ "${1:-none}" = none ]; fi
+    return
+  fi
+  (cd "$ROOT" && node scripts/lib/rust-runtime.mjs "$@")
+}
+
+update_rust_inventory() {
+  local ports
+  ports="$(update_rust_check --inventory)" || return 1
+  if [ "$ports" != none ]; then
+    [[ "$ports" =~ ^[0-9]+(,[0-9]+)*$ ]] || return 1
+    PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" command -v cargo >/dev/null 2>&1 \
+      || { printf 'A running Rust shell requires Cargo for this update.\n' >&2; return 1; }
+    printf '%s\n' "$ports" | mso_private_state_atomic_write "$UPDATE_STATE_DIR/rust-listeners" >/dev/null || return 1
+  fi
+  printf '%s\n' "$ports"
+}
+
+update_rust_complete() {
+  update_rust_check "$1" || return 1
+  if [ "$1" != none ]; then
+    mso_private_state_remove_file "$UPDATE_STATE_DIR/rust-listeners" >/dev/null || return 1
+  fi
+}
+
 update_gateway_restore_pending() {
   init_update_state
   if [ -e "$GATEWAY_RESTORE_FILE" ] || [ -L "$GATEWAY_RESTORE_FILE" ]; then

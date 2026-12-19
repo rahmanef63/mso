@@ -72,15 +72,46 @@ if incomplete. Downstream responses are bounded to 2 MiB; an individually very l
 descriptor may exceed the preferred 48 KiB page budget.
 
 HTTP probes modern `server/discover` once. JSON-RPC `-32601` (method not found),
-modern-protocol refusal (`-32022`), and HTTP 400/404/405 without a malformed-request
-error fall back to legacy `initialize` + `tools/list`. A JSON-RPC error on HTTP 200
-is treated as unsupported, not a hard failure. Modern stdio is opt-in with
+modern-protocol refusal (`-32022`), and plain HTTP 400/404/405 responses
+can fall back to legacy `initialize` + `tools/list`. A routing mismatch
+(`-32020`), malformed JSON-RPC reply or conflicting advertised version stops discovery. Modern stdio is opt-in with
 protocolVersion: 2026-07-28. Rich image/audio/resource results
 are preserved; downstream UI metadata is namespaced rather than trusted as MSO UI origins.
 
 Use **Store → MCP** or **Settings → MCP → MSO to External → MCP** for reviewed SI-Coder/Batonly installation, or `project_mcp_manage` with revision checks. Use Integrations → Add MCP for reusable private MCP credentials. Arbitrary HTTPS project MCPs can still be registered directly with `url`. See [automation flows](AUTOMATION-FLOWS.md) for CLI, sessions and assets.
 Tool arguments are objects, bounded to 128 KiB; downstream schema validation remains
 the application's authority. Descriptions/results are untrusted tool data.
+
+## Finding one downstream tool
+
+Resolve the account, exact project ID and server alias first. If two connectors
+have similarly named projects, ask which one to use. Tool names cannot resolve
+account identity. When the exact tool and current schema are already known and
+the action is approved, use `mso_mcp` with `action: "call"` once. Retain the
+normal permission checks. Never retry a mutation to resolve an uncertain result.
+
+Otherwise use `mso_mcp` with `action: "tools"` (legacy `project_mcp_tools`).
+For example, with a previously verified project and alias, send
+
+```json
+{"action":"tools","project":"0123456789abcdef0123456789abcdef/widget","server":"issues","query":"list issues"}
+```
+
+The optional `query` accepts up to 128 characters. It first checks the exact
+case-sensitive name. Otherwise it requires all normalized name
+tokens on the authorized upstream page. Filtering precedes local pagination.
+Keep the same query with each `nextCursor`, even on an empty page.
+`selection.status` is advisory. For `exact` or `unique`, verify
+`selection.name`, schema and intended target. With multiple upstream pages,
+`incomplete` can persist even on the final page. Check the combined matches
+before deciding. For `ambiguous` or `none`, clarify the request or refine the
+search. Discovery never invokes a matching tool.
+
+Concurrent identical HTTP catalog reads can share an upstream request. A
+cached description can lag a provider change for up to 30 seconds. Use
+`refresh: true` to start fresh after a schema change. Restart discovery
+after changing account, project, binding or permissions. A cached descriptor
+never authorizes execution.
 
 ## Baton
 

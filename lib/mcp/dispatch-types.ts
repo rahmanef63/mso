@@ -21,6 +21,8 @@ export interface RpcRequest {
 }
 
 export interface McpAgentContext {
+  /** Present only for bounded OAuth session approvals. */
+  sessionClient?: string;
   signal?:AbortSignal;
   liveAuthorization?:()=>Promise<void>;
   tenantContext?: TenantContext;

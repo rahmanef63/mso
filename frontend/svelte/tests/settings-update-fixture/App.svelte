@@ -1,4 +1,6 @@
 <script lang="ts">
+  import "../../src/styles.css";
+  import "../../src/lib/settings/SettingsApp.css";
   import SoftwareUpdateCard from "../../src/lib/settings/SoftwareUpdateCard.svelte";
 
   // Test-only harness: the real Settings card, rendered with the synthetic host
@@ -17,7 +19,7 @@
   });
 </script>
 
-<div data-testid="calls">{JSON.stringify(calls)}</div>
-<div data-testid="card">
+<div hidden data-testid="calls">{JSON.stringify(calls)}</div>
+<div class="detail-body" data-testid="card">
   <SoftwareUpdateCard {role} />
 </div>

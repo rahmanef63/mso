@@ -1,5 +1,6 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
 const DEVICE_ROLES = new Set(["viewer", "operator", "owner"]);
 const SECRET_HASH_RE = /^[a-f0-9]{64}$/;
 
@@ -76,6 +77,7 @@ function setRoleResult({ args, deviceIdRe, withMutation, read, write }) {
     if (roleOf(entry) === "owner" && role !== "owner" && owners <= 1) {
       throw new Error("at least one owner device must remain approved");
     }
+    if (roleOf(entry) !== role) entry.roleRevision = randomUUID();
     entry.role = role;
     write(store);
     return { label: entry.label, role };

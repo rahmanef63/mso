@@ -9,6 +9,9 @@ import { denyUrl, selfUrl } from "@/lib/mcp/redirect";
 import { defaultConsentScope, maxScope, mcpEnabled, type Scope } from "@/lib/mcp/scope";
 import { readRequestText, RequestBodyError } from "@/lib/security/request-body";
 import { approve } from "./actions";
+import { consentStyle } from "./consent-style";
+import { sessionConsentOffer } from "./session-consent";
+import { esc, hiddenInputs, sessionView } from "./session-view";
 
 const MAX_CONSENT_BODY_BYTES = 16 * 1024;
 
@@ -18,15 +21,12 @@ const TIERS: { value: Scope; label: string; blurb: string }[] = [
   { value: "exec", label: "Full shell", blurb: "Everything above, plus run any shell command as you, and power the browser session." },
 ];
 
-const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
 function htmlPage(title: string, body: string, status = 200, callback?: string): MsoResponse {
   // Chromium can block a cross-origin redirect chained from a form with
   // form-action 'self'. A fresh document ends that chain without relaxing CSP.
   // The URL comes only from approve(), which validates the callback and issuer.
   const handoff = callback ? `<meta http-equiv="refresh" content="1; url=${esc(callback)}">` : "";
-  const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${handoff}<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0b0f17;color:#f3f4f6;display:grid;grid-template-columns:minmax(0,1fr);min-height:100dvh;box-sizing:border-box;place-items:center;padding:16px}.card{box-sizing:border-box;width:100%;max-width:440px;min-width:0;border:1px solid #1f2937;border-radius:16px;background:#111827;padding:24px;box-shadow:0 20px 25px -5px rgba(0,0,0,.5)}h1{font-size:18px;margin:0 0 8px}p{font-size:13px;color:#9ca3af;line-height:1.5;margin:8px 0}.badge{display:inline-block;font-size:12px;font-weight:600;color:#fde68a;background:#3b2608;border:1px solid #92400e;border-radius:999px;padding:3px 10px;margin:0 0 10px}.meta{font-size:12px;color:#9ca3af;margin:6px 0 0;word-break:break-all}.meta code{color:#e5e7eb;font-family:ui-monospace,monospace}.box{border:1px solid #374151;background:#0b0f17;border-radius:8px;padding:12px;font-size:12px;margin:14px 0}.box-label{color:#9ca3af;font-weight:600}.host{font-family:ui-monospace,monospace;font-size:15px;font-weight:700;color:#f9fafb;word-break:break-all;margin:4px 0 8px}.mono{font-family:ui-monospace,monospace;word-break:break-all;color:#d1d5db;margin-top:4px}fieldset{border:0;padding:0;margin:14px 0}legend{font-size:13px;font-weight:600;margin-bottom:8px}.tier{display:flex;gap:10px;border:1px solid #1f2937;border-radius:8px;padding:10px;margin-bottom:8px;cursor:pointer}.actions{display:flex;gap:8px;margin-top:16px}button,.btn{flex:1;display:inline-flex;justify-content:center;align-items:center;min-height:40px;border-radius:8px;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;border:1px solid #374151;background:#2563eb;color:#fff}.btn-secondary{background:transparent;color:#d1d5db}a{color:#60a5fa}</style></head><body><main id="main-content" class="card">${body}</main></body></html>`;
+  const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${handoff}<style>${consentStyle}</style></head><body><main id="main-content" class="card">${body}</main></body></html>`;
   return new MsoResponse(doc, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" },
@@ -106,20 +106,29 @@ export async function GET(req: Request): Promise<MsoResponse> {
     issuer,
     offline_access: offlineAccess ? "1" : "0",
   };
-  const hiddenInputs = Object.entries(hidden)
-    .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`)
-    .join("");
+  const offer = registered ? await sessionConsentOffer({ ...hidden, offline_access: "0" }, registered) : null;
   const tierInputs = allowed
     .map(
       (t) =>
-        `<label class="tier"><input type="radio" name="scope" value="${esc(t.value)}"${t.value === preselected ? " checked" : ""}><span><strong>${esc(t.label)}</strong><br><small style="color:#9ca3af">${esc(t.blurb)}</small></span></label>`,
+        `<label class="tier"><input type="radio" name="scope" value="${esc(t.value)}"${t.value === preselected ? " checked" : ""}><span><strong>${esc(t.label)}</strong><br><small>${esc(t.blurb)}</small></span></label>`,
     )
     .join("");
   const cancelBtn = deny ? `<a class="btn btn-secondary" href="${esc(deny)}">Cancel</a>` : "";
 
   return htmlPage(
     `Connect ${displayName}`,
-    `<form method="POST" action="/oauth/authorize">${hiddenInputs}<h1>Connect ${esc(displayName)} to your VPS</h1><div class="badge">${esc(trustLabel)}</div><div class="meta">${esc(clientIdLabel)}: <code>${esc(clientId)}</code></div><p>It will be able to act on this machine as you until you revoke it in Settings → MCP.</p><div class="box"><div class="box-label">Sends authorization to host</div><div class="host">${esc(redirectOrigin)}</div><div class="meta">Full callback URL</div><div class="mono">${esc(redirectUri)}</div></div><fieldset><legend>What it may do</legend>${tierInputs}</fieldset><div class="actions"><button type="submit">Allow</button>${cancelBtn}</div></form>`,
+    `<h1>Connect ${esc(displayName)} to your VPS</h1>
+     <div class="badge">${esc(trustLabel)}</div>
+     <div class="meta">${esc(clientIdLabel)}: <code>${esc(clientId)}</code></div>
+     <div class="meta">Sends authorization to host</div><div class="host">${esc(redirectOrigin)}</div>
+     <div class="meta">Callback path: <code>${esc(new URL(redirectUri).pathname)}</code></div>
+     ${offer ? sessionView(offer, hidden) : ""}
+     <form method="POST" action="/oauth/authorize">${hiddenInputs(hidden)}
+       <fieldset><legend>${offer ? "Standard access" : "What it may do"}</legend>
+       <p>${offlineAccess ? "Includes offline access. " : ""}Revoke access in Settings → MCP.</p>
+       ${tierInputs}</fieldset>
+       <div class="actions"><button type="submit">Allow</button>${cancelBtn}</div>
+     </form>`,
   );
 }
 
@@ -157,9 +166,13 @@ export async function POST(req: Request): Promise<MsoResponse> {
   if (!result.ok) {
     return htmlPage("Authorization refused", `<h1>Authorization refused</h1><p role="alert">${esc(result.error)}</p>`, 400);
   }
+  if ("revoked" in result) {
+    return htmlPage("Session revoked", '<h1 lang="id">Izin sesi dicabut</h1><p lang="id">Tutup halaman ini dan hubungkan ulang jika perlu.</p>');
+  }
+  const title = result.denied ? "Authorization denied" : "Authorization approved";
   return htmlPage(
-    "Authorization approved",
-    `<h1>Authorization approved</h1><p>Returning to the app that requested access. If it does not open automatically, select Continue.</p><div class="actions"><a class="btn" href="${esc(result.redirectTo)}" rel="noreferrer">Continue</a></div>`,
+    title,
+    `<h1>${title}</h1><p>Returning to the app that requested access. If it does not open automatically, select Continue.</p><div class="actions"><a class="btn" href="${esc(result.redirectTo)}" rel="noreferrer">Continue</a></div>`,
     200,
     result.redirectTo,
   );

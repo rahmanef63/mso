@@ -50,6 +50,7 @@ export type AuditAction =
    *  signal that matters: a `read` connector repeatedly reaching for `exec_run`
    *  is what a prompt-injected model looks like from the outside. */
   | "mcp.denied"
+  | "mcp.session"
   | "auth.login"
   | "auth.pending"
   | "auth.denied"

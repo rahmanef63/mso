@@ -99,6 +99,13 @@
         tone: "neutral",
       };
     }
+    if (info.rustPending) {
+      return {
+        label: "Rust shell unverified",
+        detail: "Check the running Rust shell against this build with mso update status before using MCP.",
+        tone: "warn",
+      };
+    }
     if (info.pendingBuild) {
       return {
         label: "Rebuild pending",

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const fixture = vi.hoisted(() => ({ branch: "main", fetchFails: false, noGit: false, behind: 13, tags: "", targetSha: "7cffd11", dirty: false, ahead: 0 }));
+const fixture = vi.hoisted(() => ({ rustFails: false, branch: "main", fetchFails: false, noGit: false, behind: 13, tags: "", targetSha: "7cffd11", dirty: false, ahead: 0 }));
 vi.mock("node:fs", () => ({ promises: { readFile: vi.fn(async () => "") } }));
 vi.mock("@/lib/prefs/store", () => ({ readPrefs: vi.fn(async () => ({})) }));
 vi.mock("node:child_process", () => ({
@@ -8,6 +8,7 @@ vi.mock("node:child_process", () => ({
     let output = "", code = 0;
     const key = args.join(" ");
     if (command === "setsid" && args[0] === "--version") { output = "setsid from util-linux"; code = 0; }
+    else if (command === "node" && key === "scripts/lib/rust-runtime.mjs") code = fixture.rustFails ? 1 : 0;
     else if (command !== "git") code = 1; // This deployment has no systemd manager, but does have detached handoff.
     else if (key === "rev-parse --is-inside-work-tree") { output = "true"; code = fixture.noGit ? 1 : 0; }
     else if (key === "branch --show-current") output = fixture.branch;
@@ -35,7 +36,7 @@ const { getUpdateStatus, blockingReason } = await import("./self-update");
 beforeEach(() => {
   fixture.branch = "main"; fixture.fetchFails = false; fixture.noGit = false;
   fixture.behind = 13; fixture.tags = ""; fixture.targetSha = "7cffd11";
-  fixture.dirty = false; fixture.ahead = 0;
+  fixture.dirty = false; fixture.ahead = 0; fixture.rustFails = false;
 });
 
 describe("version discovery independent of restart mechanism", () => {
@@ -58,6 +59,15 @@ describe("version discovery independent of restart mechanism", () => {
   });
   it("does not claim a cached-only poll checked the remote", async () => {
     expect(await getUpdateStatus(false, "main")).toMatchObject({ behind: 13, remoteChecked: false });
+  });
+  it("reports a pending update when Bun matches but Rust cannot prove its identity", async () => {
+    vi.stubEnv("NEXT_PUBLIC_COMMIT_SHA", "16860d9");
+    try {
+      fixture.behind = 0;
+      expect(await getUpdateStatus(false, "main")).toMatchObject({ rustPending: false, pendingBuild: false });
+      fixture.rustFails = true;
+      expect(await getUpdateStatus(false, "main")).toMatchObject({ rustPending: true, pendingBuild: true });
+    } finally { vi.unstubAllEnvs(); }
   });
   it("keeps an archive deployment explicitly unknown", async () => {
     fixture.noGit = true;

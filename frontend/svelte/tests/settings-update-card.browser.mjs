@@ -97,6 +97,18 @@ try {
   assert.equal((await text(".update-pill")).trim(), "Rebuild pending");
   passed.push("pendingStale: pending build alone still tags rebuild pending");
 
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await load("staleRust");
+    assert.equal(await state(), "update-available");
+    assert.equal((await text(".update-pill")).trim(), "Rust shell unverified");
+    assert.doesNotMatch(await text(".update-metrics"), /differs from checkout|Up to date/);
+    assert.ok(await page.getByText(/mso update status/).isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    assert.equal((await calls()).filter((call) => call.method === "POST").length, 0);
+    passed.push(`staleRust: matching Bun with unverified Rust visible at ${width}px`);
+  }
+
   // 4. Fresh checkout stays up to date.
   await load("fresh");
   assert.equal(await state(), "up-to-date");
@@ -151,7 +163,7 @@ try {
 
   assert.deepEqual(pageErrors, [], `page errors: ${pageErrors.join("; ")}`);
   for (const line of passed) console.log(`PASS ${line}`);
-  console.log(`PASS browser checks: ${passed.length}/10`);
+  console.log(`PASS browser checks: ${passed.length}`);
 } finally {
   await browser?.close().catch(() => {});
   server.kill("SIGTERM");

@@ -45,6 +45,7 @@ function normalizeApproved(raw: unknown): Record<string, ApprovedDevice> {
       // Stores written before delegated roles had no role field. Preserve their
       // historical full access, while malformed future values fail down to viewer.
       role: storedDeviceRole(row.role),
+      ...(typeof row.roleRevision === "string" && /^[a-f0-9-]{36}$/.test(row.roleRevision) ? { roleRevision: row.roleRevision } : {}),
     };
   }
   return out;

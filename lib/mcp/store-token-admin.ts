@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { recordApproval, revokeSessionApproval } from "./session-approval";
 import { sha256hex } from "./pkce";
 import type { Scope } from "./scope";
 import { commitMcpStore as write, getPendingLastUsed, mutateMcpStore as mutate, readMcpStore as read, sweepMcpStore as sweep } from "./store-state";
@@ -15,8 +16,13 @@ export async function listTokens(): Promise<TokenView[]> {
     .map(([hash, token]) => {
       const pendingUsed = getPendingLastUsed(hash);
       const lastUsedAt = pendingUsed ? Math.max(token.lastUsedAt ?? 0, pendingUsed) : token.lastUsedAt;
+      const view = { ...token };
+      if (view.sessionApprovalId !== undefined) {
+        delete view.sessionApprovalId;
+        delete view.grantId;
+      }
       return {
-        ...token,
+        ...view,
         ...(lastUsedAt !== undefined ? { lastUsedAt } : {}),
         id: hash.slice(0, 16),
         status: token.revokedAt
@@ -41,6 +47,9 @@ export function revokeToken(id: string): Promise<boolean> {
     if (!hit || store.tokens[hit].revokedAt) return false;
     const now = Date.now();
     const grantId = store.tokens[hit].grantId;
+    const sessionId = store.tokens[hit].sessionApprovalId;
+    const session = sessionId ? store.sessionApprovals?.[sessionId] : undefined;
+    if (sessionId) revokeSessionApproval(store, sessionId);
     for (const token of Object.values(store.tokens)) {
       if (token === store.tokens[hit] || (grantId && token.grantId === grantId)) token.revokedAt = now;
     }
@@ -50,6 +59,7 @@ export function revokeToken(id: string): Promise<boolean> {
       }
     }
     await write(store);
+    if (session) await recordApproval("revoke", session.clientId, session.deviceId, session.project);
     for (const [hash,token] of Object.entries(store.tokens)) if (token.revokedAt) abortMcpTokenWaits(hash);
     return true;
   });
@@ -69,7 +79,10 @@ export function revokeAllTokens(): Promise<number> {
     for (const token of Object.values(store.refreshTokens)) {
       if (!token.revokedAt) token.revokedAt = now;
     }
-    if (count || Object.keys(store.refreshTokens).length) await write(store);
+    const grants = Object.entries(store.sessionApprovals ?? {});
+    for (const [id] of grants) revokeSessionApproval(store, id);
+    if (count || Object.keys(store.refreshTokens).length || grants.length) await write(store);
+    for (const [, grant] of grants) await recordApproval("revoke", grant.clientId, grant.deviceId, grant.project);
     for (const [hash,token] of Object.entries(store.tokens)) if (token.revokedAt) abortMcpTokenWaits(hash);
     return count;
   });

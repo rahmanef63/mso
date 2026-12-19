@@ -469,6 +469,39 @@ listener. Expand **Advanced OAuth settings**
 and compare the URLs if one badge is red. A proxy/domain mismatch is more likely than a token
 problem because this probe intentionally runs before OAuth authorization.
 
+### Check the running Rust host
+
+If a modern MCP request fails with `-32020`, inspect the mismatch category.
+A missing protocol header alongside body version `2026-07-28` means Bun
+received different values. A stale Rust proxy is one possible cause.
+Neither a healthy `/api/health` nor a successful `GET /mcp` tests POST routing.
+
+1. Identify the installed checkout and the listener serving the affected
+   connector. Compare the intended release with `git rev-parse HEAD` and
+   `mso update status`. The `buildSha` at `/api/health` identifies Bun.
+   When upgrading from an older updater, run these checks from the updated
+   checkout even if the previous script reported `UPDATE OK`.
+2. For hybrid mode, check `GET /healthz` on the actual Rust loopback listener.
+   Expect `runtime` equal to `mso-shell-host` and compare its `buildSha`
+   with the full release SHA. A missing or null value leaves the build unproven.
+3. From that checkout run `node scripts/lib/rust-runtime.mjs`. On Linux the
+   check compares the running image via `/proc/<pid>/exe` with
+   `rust-shell/target/release/mso-shell-host` for hosts serving the checkout's
+   `frontend/svelte/build`. It checks native health on the process's own
+   loopback socket. Replacing a file can leave the old image running.
+   A standalone installation may have no native host. For custom asset roots,
+   other process namespaces or external proxies, verify the serving process
+   with its owner. An empty local inventory cannot establish their identity.
+4. If the artifact is stale, the operator can rebuild the selected clean
+   release with `mso update --rebuild` and Cargo available. An independently
+   supervised host needs replacement through its own supervisor. Check the
+   running image again before retrying the connector.
+5. After a change, verify an authorized read through the original connector.
+   On cockpit `/mcp`, preserve `MCP-Protocol-Version`, `Mcp-Method` and
+   `Mcp-Name` where required. Keep mismatches as errors. Do not synthesize
+   headers or forward them to managed apps, login or OAuth endpoints.
+   Share only the revision, check outcome and mismatch category.
+
 ### `/mcp` or OAuth discovery returns 404
 
 `OS_MCP_ENABLED=1` is not active in the running service (or demo mode forced MCP off).

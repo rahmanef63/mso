@@ -108,10 +108,17 @@ export const V3_MCP_TOOL: CapabilityTool = defineV3Tool({
   title: "Project MCP",
   category: "mcp",
   description:
-    "Inspect, update, or remove MCP server bindings for one exact project or the MSO host, then discover and call their tools. " +
+    "Use one exact project or @host and server. Use tools with query for name terms. Clarify ambiguous matches. Call a known approved tool directly. " +
     "Mutations require the revision from inspect and preserve unrelated servers. " +
     "Configuration, environment, headers, and credentials stay server-side; project MCP tools never enter the global catalog.",
-  properties: TARGET_PROPERTIES,
+  properties: {
+    ...TARGET_PROPERTIES,
+    query: requireLegacyTool("project_mcp_tools").inputSchema.properties.query,
+    cursor: requireLegacyTool("project_mcp_tools").inputSchema.properties.cursor,
+    limit: requireLegacyTool("project_mcp_tools").inputSchema.properties.limit,
+    refresh: requireLegacyTool("project_mcp_tools").inputSchema.properties.refresh,
+    arguments: requireLegacyTool("project_mcp_call").inputSchema.properties.arguments,
+  },
   actions: [
     manageAction("inspect", "Inspect MCP bindings and current revision for one exact project or @host.", true),
     manageAction("upsert", "Install or update one MCP binding using the revision from inspect.", false),
@@ -120,7 +127,7 @@ export const V3_MCP_TOOL: CapabilityTool = defineV3Tool({
       "mcp.tools",
       "tools",
       "project_mcp_tools",
-      "List tools from one project or @host MCP server without exposing config or credentials.",
+      "List one server page. Query by exact tool ID or all name terms. Keep query with nextCursor. Discovery never executes a tool.",
     ),
     legacyAction(
       "mcp.call",

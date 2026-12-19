@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(),
   getClient: vi.fn(),
   approve: vi.fn(),
+  offer: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/require-session", () => ({ requireSession: mocks.requireSession }));
@@ -11,6 +12,7 @@ vi.mock("@/lib/mcp/store", () => ({
   getClient: mocks.getClient,
   isAutoRegisterableClientId: (id: string) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id) && !/^(manual:|pat:|mso_)/.test(id),
 }));
+vi.mock("./session-consent", () => ({ sessionConsentOffer: mocks.offer }));
 vi.mock("./actions", () => ({ approve: mocks.approve }));
 
 const { GET, POST } = await import("./route");
@@ -34,6 +36,7 @@ describe("/oauth/authorize GET consent hardening", () => {
     vi.stubEnv("OS_MCP_ENABLED", "1");
     vi.stubEnv("OS_MCP_MAX_SCOPE", "exec");
     vi.stubEnv("OS_PUBLIC_ORIGIN", "https://mso.example.test");
+    mocks.offer.mockResolvedValue(null);
     mocks.requireSession.mockResolvedValue(true);
     mocks.getClient.mockResolvedValue({
       name: "ChatGPT",
@@ -56,6 +59,33 @@ describe("/oauth/authorize GET consent hardening", () => {
     expect(html).not.toContain("\u2014");
   });
 
+  it("separates a read-only session from regular access, including offline requests", async () => {
+    mocks.offer.mockResolvedValueOnce({
+      proof: "fixture", account: "<owner>", expiresInSeconds: 900, activeUntil: null, project: null,
+    });
+    const html = await (await GET(new Request(authorizeUrl({ scope: "read write offline_access" })))).text();
+    const [session, normal] = html.match(/<form[^>]*>[\s\S]*?<\/form>/g) ?? [];
+    expect(session).toContain("Izinkan semua untuk sesi ini");
+    expect(session).toContain("&lt;owner&gt;");
+    expect(session).toContain('name="scope" value="read"');
+    expect(session).toContain('name="offline_access" value="0"');
+    expect(session).not.toMatch(/checked|value="(?:write|exec|reuse|revoke)"/);
+    expect(normal).toContain('name="offline_access" value="1"');
+    expect(normal).not.toContain("session_");
+  });
+
+  it("binds reuse and revoke to the displayed active project", async () => {
+    mocks.offer.mockResolvedValueOnce({
+      proof: "fixture", account: "Laptop", expiresInSeconds: 900, activeUntil: Date.now() + 5_000, project: "demo",
+    });
+    const html = await (await GET(new Request(authorizeUrl()))).text();
+    expect(html).toContain('name="session_project" value="demo"');
+    expect(html).toContain("<time datetime=");
+    expect(html).toContain("Cabut izin sesi");
+    expect(html).toContain("Gunakan izin sesi");
+    expect(html).not.toContain("Izinkan semua");
+  });
+
   it("does not display raw client_id as trusted name for unregistered clients", async () => {
     mocks.getClient.mockResolvedValueOnce(null);
     const res = await GET(new Request(authorizeUrl({
@@ -64,6 +94,7 @@ describe("/oauth/authorize GET consent hardening", () => {
     })));
     expect(res.status).toBe(200);
     const html = await res.text();
+    expect(mocks.offer).not.toHaveBeenCalled();
     expect(html).toContain("<h1>Connect unverified client to your VPS</h1>");
     expect(html).not.toContain("<h1>Connect Official-MSO-Admin to your VPS</h1>");
     expect(html).toContain("Unverified client (not pre-registered)");
@@ -105,6 +136,14 @@ describe("/oauth/authorize POST bounded form reading", () => {
     const html = await res.text();
     expect(html).toContain("Authorization approved");
     expect(html).not.toContain("\u2014");
+  });
+
+  it("shows revocation without redirecting to a client or claiming approval", async () => {
+    mocks.approve.mockResolvedValueOnce({ ok: true, revoked: true });
+    const res = await POST(new Request(authorizeUrl(), { method: "POST", body: new URLSearchParams({ session_approval: "revoke" }) }));
+    const html = await res.text();
+    expect(html).toContain("Izin sesi dicabut");
+    expect(html).not.toMatch(/Authorization approved|http-equiv="refresh"/);
   });
 
   it("rejects oversized POST bodies via content-length with 413 before approve()", async () => {

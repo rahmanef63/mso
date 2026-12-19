@@ -65,6 +65,7 @@ export async function handlePostMcp(req: Request): Promise<Response> {
     return unauthorized(bearer ? "invalid, revoked or expired MCP token" : "missing bearer token");
   }
   const effectiveScope = clampScope(token.scope);
+  const limited = token.sessionApprovalId !== undefined;
   if (rateLimited(`mcp:tok:${token.hash}`, CALLS_PER_MIN, 60_000)) {
     return Response.json(rpcError(null, RATE_LIMITED, "rate limited; retry in 60s"), { status: 429, headers: responseHeaders(req, { "Retry-After": "60", "Cache-Control": "no-store" }) });
   }
@@ -84,15 +85,16 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   if (wire.error) return Response.json(wire.error, { status: 400, headers: responseHeaders(req, { "Cache-Control": "no-store" }) });
   const responseCacheHeaders = (result: unknown, status: number): Record<string, string> => {
     const payload = result as { error?: unknown; result?: { error?: unknown } } | null;
-    const ok = wire.modern && status === 200 && isCacheableMcpMethod(rpc.method) && !payload?.error && !payload?.result?.error;
+    const ok = !limited && wire.modern && status === 200 && isCacheableMcpMethod(rpc.method) && !payload?.error && !payload?.result?.error;
     return ok ? { "Cache-Control": "private, max-age=60", Vary: "Authorization, Origin" } : { "Cache-Control": "no-store" };
   };
-  const principal = token.clientId ? `mcp-client:${token.clientId}` : `mcp-token:${token.hash}`;
+  const principal = !limited && token.clientId ? `mcp-client:${token.clientId}` : `mcp-token:${token.hash}`;
   const expectedResource = `${origin}/mcp`;
   if (token.resource && token.resource !== expectedResource) return unauthorized("token was minted for a different MCP resource");
   let tenantContext;
   try { tenantContext = await resolveMcpTenant(token); }
   catch { return unauthorized("tenant access is unavailable"); }
+  if (limited && tenantContext) return unauthorized("session approvals are unavailable for tenants");
   if (tenantContext) {
     const result = await dispatchTenantRpc(rpc, effectiveScope, `mcp:${token.hash.slice(0, 16)}`, {
       tenantContext, toolProfile: token.profile ?? "full",
@@ -106,7 +108,8 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   }
   const client = token.clientId ? await getClient(token.clientId).catch(() => null) : null;
   const toolProfile = token.profile ?? client?.profile ?? detectMcpToolProfile({ clientId: token.clientId, name: client?.name, redirectUris: client?.redirectUris });
-  const resolved = await resolveMcpSession(req, rpc, principal, token.label);
+  const resolved = limited && rpc.method === "tools/call" ? { conversationBound: false as const }
+    : await resolveMcpSession(req, rpc, principal, token.label);
   if ("response" in resolved) return resolved.response;
   const sessionHeaders = mcpSessionHeaders(wire.modern ? undefined : resolved.responseSessionId);
   if (isNotification(body)) return new Response(null, { status: 202, headers: responseHeaders(req, sessionHeaders) });
@@ -120,6 +123,7 @@ export async function handlePostMcp(req: Request): Promise<Response> {
     if (!current || mcpAuthorizationGrant(current,expectedResource).fingerprint !== grant.fingerprint) throw new Error("MCP authorization revoked, expired or changed");
   };
   const agentContext = {
+    ...(limited ? { sessionClient: token.clientId } : {}),
     authorizationGrant: grant,
     liveAuthorization,
     signal:req.signal,
@@ -133,7 +137,7 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   // Rehydrate durable standby listeners after process restart. This only reads
   // persisted control-plane state and schedules eligible work; it never keeps
   // the current MCP request open for model execution.
-  await ensureLocalAgentStandbyRuntime(msoCapabilityRuntime).catch(() => undefined);
+  if (!limited) await ensureLocalAgentStandbyRuntime(msoCapabilityRuntime).catch(() => undefined);
   const calledName = rpc.params?.name ?? "";
   const calledAction = typeof rpc.params?.arguments?.action === "string" ? rpc.params.arguments.action : "";
   const isWait = rpc.method === "tools/call" && (
@@ -142,9 +146,9 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   );
   const wait=isWait ? registerMcpTokenWait(token.hash,req.signal) : undefined;
   try {
-    if (isWait && !await liveAuthorization().then(()=>true,()=>false)) return unauthorized("invalid, revoked or expired MCP token");
+    if ((isWait || limited) && !await liveAuthorization().then(()=>true,()=>false)) return unauthorized("invalid, revoked or expired MCP token");
     const result = await dispatch(rpc, effectiveScope, actor, {...agentContext,signal:wait?.signal ?? req.signal});
-    if (isWait && !await liveAuthorization().then(()=>true,()=>false)) return unauthorized("invalid, revoked or expired MCP token");
+    if ((isWait || limited) && !await liveAuthorization().then(()=>true,()=>false)) return unauthorized("invalid, revoked or expired MCP token");
     const code = (result.error as { code?: number } | undefined)?.code;
     const status = code === RATE_LIMITED ? 429 : wire.modern && code === -32601 ? 404 : 200;
     return Response.json(wire.modern ? modernMcpResult(result, MCP_SERVER_VERSION, rpc.method) : result, {

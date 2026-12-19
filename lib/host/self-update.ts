@@ -118,7 +118,11 @@ export async function getUpdateStatus(fetchRemote = true, channel?: UpdateChanne
     return { ...base, reason: "this deployment is not a git checkout, so there is nothing to pull", running };
   }
 
-  const reason = await automaticUpdateReason(execRunner);
+  const [reason, rust] = await Promise.all([
+    automaticUpdateReason(execRunner),
+    execRunner("node", ["scripts/lib/rust-runtime.mjs"], 5_000),
+  ]);
+  const rustPending = rust.code !== 0;
   const ahead = facts.ahead;
   const dirty = facts.dirty;
   // READ-ONLY preflight, and only in the two states the operator can be in by
@@ -137,7 +141,9 @@ export async function getUpdateStatus(fetchRemote = true, channel?: UpdateChanne
     currentSubject: facts.subject,
     // Only when we know both: a build with no sha baked in (an archive export, a
     // dev server) must not be reported as permanently stale.
-    pendingBuild: Boolean(buildSha) && facts.head !== "unknown" && !buildSha.startsWith(facts.head) && !facts.head.startsWith(buildSha),
+    rustPending,
+    pendingBuild: rustPending || (Boolean(buildSha) && facts.head !== "unknown"
+      && !buildSha.startsWith(facts.head) && !facts.head.startsWith(buildSha)),
     ahead,
     behind: facts.behind,
     commits: facts.commits,

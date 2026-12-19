@@ -11,6 +11,7 @@ const BASE = {
   latest: "222222222222",
   buildSha: "111111111111",
   pendingBuild: false,
+  rustPending: false,
   ahead: 0,
   behind: 0,
   commits: [],
@@ -28,6 +29,7 @@ const STATUSES: Record<string, typeof BASE> = {
   pending: { ...BASE, behind: 0, pendingBuild: true, remoteChecked: true },
   pendingStale: { ...BASE, behind: 0, pendingBuild: true, remoteChecked: false },
   fresh: { ...BASE },
+  staleRust: { ...BASE, rustPending: true, pendingBuild: true },
   // A build with no commit SHA baked in (dev server, archive export) must not be
   // reported as matching the checkout, even with a clean tree and no fetch.
   noBuild: { ...BASE, buildSha: "" },

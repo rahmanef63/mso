@@ -157,6 +157,8 @@ print_status() {
       printf 'source is current at %s, but the active service build identity is unavailable. deployment verification/rebuild is pending. run: mso update --rebuild\n' "$head_short"
     elif [[ "$head" != "$running_sha"* ]]; then
       printf 'source is current at %s, but mso.service is still running %s. deployment verification/rebuild is pending. run: mso update --rebuild\n' "$head_short" "$running_sha"
+    elif ! update_rust_check; then
+      printf 'Bun matches %s. Rust shell verification is pending. Check its supervisor and native /healthz.\n' "$head_short"
     else
       printf 'mso is up to date (CLI %s, build %s)\n' "${local_v:-unknown}" "$head_short"
     fi
@@ -164,7 +166,7 @@ print_status() {
   fi
   init_update_state
   if [ -e "$DEPLOY_RECEIPT" ] || [ -L "$DEPLOY_RECEIPT" ]; then receipt="$(read_receipt)"; fi
-  if [ "$receipt" != "$head" ] || update_gateway_restore_pending; then
+  if [ "$receipt" != "$head" ] || update_gateway_restore_pending || ! update_rust_check; then
     printf 'source is current at %s, but offline deployment verification/restart is pending. run: mso update\n' "${head:0:7}"
   else
     printf 'mso is up to date (CLI %s, build %s)\n' "${local_v:-unknown}" "${head:0:7}"
@@ -246,13 +248,15 @@ notice() {
       if [ -n "$head_short" ] && { [ -z "$running_sha" ] || [[ "$head_full" != "$running_sha"* ]]; }; then
         printf 'MSO deployment rebuild pending: source %s, running %s. Run: mso update --rebuild\n' \
           "$head_short" "${running_sha:-unknown}" >&2
+      elif ! update_rust_check >/dev/null; then
+        printf 'MSO Rust shell verification pending. Check: mso update status\n' >&2
       fi
     fi
   fi
 }
 
 offline_build_locked() {
-  local rebuild_only="$1" n head receipt='' channel target
+  local rebuild_only="$1" n head receipt='' channel target rust_before
   require_checkout
   service_is_active && fail "mso.service became active while waiting for the offline update lock; rerun mso update"
   init_update_state
@@ -282,6 +286,7 @@ offline_build_locked() {
   head="$(git -C "$ROOT" rev-parse HEAD)"
   if [ -e "$DEPLOY_RECEIPT" ] || [ -L "$DEPLOY_RECEIPT" ]; then receipt="$(read_receipt)"; fi
   if [ "$rebuild_only" != 1 ] && [ "$receipt" = "$head" ] && ! update_gateway_restore_pending; then
+    update_rust_check || fail "Rust shell verification pending. Check its supervisor or use mso update --rebuild"
     printf 'MSO is already up to date and the offline deployment receipt matches.\n'
     return 0
   fi
@@ -298,20 +303,24 @@ offline_build_locked() {
   # window before any dependency/.next mutation.
   service_is_active && fail "mso.service became active before the offline build; rerun mso update"
   update_gateway_assert_offline_selected_origin_safe
+  rust_before="$(update_rust_inventory)" || fail "cannot establish Rust shell update prerequisites"
   update_gateway_quiesce_all
   (cd "$ROOT" && bun install --frozen-lockfile) || fail "dependency install failed"
   (cd "$ROOT" && bash scripts/verify-build.sh) || fail "candidate build verification failed"
   (cd "$ROOT" && bun run svelte:build) || fail "production build failed"
-  if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/rust-shell/Cargo.toml" ]; then
-    (cd "$ROOT/rust-shell" && cargo build --release --bin mso-shell-host) || fail "Rust shell build failed"
+  local cargo_bin
+  cargo_bin="$(PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" command -v cargo || true)"
+  if [ -n "$cargo_bin" ] && [ -f "$ROOT/rust-shell/Cargo.toml" ]; then
+    (cd "$ROOT/rust-shell" && "$cargo_bin" build --locked --release --target-dir target --bin mso-shell-host) || fail "Rust shell build failed"
   fi
   if [ -d "$ROOT/frontend/svelte/build" ]; then
     printf '{"buildSha":"%s","buildId":"%s"}\n' "${head:0:8}" "${head:0:8}" > "$ROOT/frontend/svelte/build/build-meta.json"
   fi
-  write_receipt
   runtime_exclusion_release
   update_gateway_restore_all
   if update_gateway_restore_pending; then fail "gateway runtime restore inventory remained after restore"; fi
+  update_rust_complete "$rust_before" || fail "Rust shell verification pending. Check its supervisor and native /healthz"
+  write_receipt
   printf 'updated to %s. No system service was active; run: mso web\n' "$(git -C "$ROOT" rev-parse --short HEAD)"
 }
 
@@ -360,13 +369,13 @@ wait_for_service_update() {
     [ "$loops" -lt "$max_loops" ] || fail "update is still running after 30 minutes; inspect: mso update log"
   done
   if ! grep -qx 'UPDATE OK' "$LOG" 2>/dev/null; then
-    tail -n 40 "$LOG" 2>/dev/null || true
-    fail "update did not finish successfully; inspect: mso update log"
+    fail "update did not finish successfully. Check mso update status and the Rust supervisor if active"
   fi
   local head running version
   head="$(git -C "$ROOT" rev-parse HEAD)"
   running="$(service_build_sha 5 2>/dev/null || true)"
   version="$(current_version)"
+  update_rust_check || fail "Rust shell verification pending. Check its supervisor and native /healthz"
   if [ -n "$running" ] && [[ "$head" = "$running"* ]]; then
     printf '✓ MSO %s is ready (%s)\n' "${version:-unknown}" "${head:0:7}"
   else
@@ -386,6 +395,7 @@ run_update() {
   if service_is_active; then
     require_service_checkout
     if [ "$rebuild_only" != 1 ] && service_source_matches_runtime; then
+      update_rust_check || fail "Rust shell verification pending. Check its supervisor or use mso update --rebuild"
       printf 'mso %s is already up to date (%s); no rebuild needed.\n' "$(current_version)" "$(git -C "$ROOT" rev-parse --short HEAD)"
       return 0
     fi
@@ -407,7 +417,7 @@ run_update() {
       fi
     else
       /bin/bash "$ROOT/scripts/mso-service-update" $arg
-      tail -n 30 "$LOG" 2>/dev/null || true
+      printf 'Update finished. Check mso update status for runtime verification.\n'
     fi
   else offline_build "$rebuild_only"; fi
 }

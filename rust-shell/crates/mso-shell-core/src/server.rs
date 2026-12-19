@@ -677,7 +677,11 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
 
     let req_path = req.target.split_once('?').map_or(req.target.as_str(), |(p, _)| p);
     if req_path == "/healthz" {
-        const HEALTHZ_BODY: &[u8] = br#"{"ok":true,"runtime":"mso-shell-host"}"#;
+        const HEALTHZ_BODY: &[u8] = concat!(
+            r#"{"ok":true,"runtime":"mso-shell-host","buildSha":"#,
+            env!("MSO_RUST_BUILD_SHA_JSON"),
+            "}",
+        ).as_bytes();
         if req.method == "GET" {
             let _ = write_response(
                 stream,
@@ -2519,11 +2523,14 @@ mod tests {
         assert!(r_get.contains("Content-Type: application/json; charset=utf-8\r\n"));
         assert!(r_get.contains("Cache-Control: no-store\r\n"));
         let body = r_get.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
-        assert_eq!(body, r#"{"ok":true,"runtime":"mso-shell-host"}"#);
+        let sha = env!("MSO_RUST_BUILD_SHA_JSON");
+        assert!(sha == "null" || (sha.len() == 42 && sha[1..41].bytes().all(|b| b.is_ascii_hexdigit())));
+        assert_eq!(body, format!(r#"{{"ok":true,"runtime":"mso-shell-host","buildSha":{sha}}}"#));
 
         let r_head = send("HEAD /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
         assert!(r_head.starts_with("HTTP/1.1 200 OK"), "got: {r_head}");
         assert!(r_head.contains("Cache-Control: no-store\r\n"));
+        assert!(r_head.contains(&format!("Content-Length: {}\r\n", body.len())));
         assert_eq!(r_head.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("x"), "");
 
         let r_post = send("POST /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{}");
