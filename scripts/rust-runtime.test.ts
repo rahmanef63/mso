@@ -92,6 +92,30 @@ describe("native shell update identity", () => {
     expect(f.requests).toEqual([]);
   });
 
+  it("rejects symlinks, hard links and non-private pending listener files", async () => {
+    const f = await fixture();
+    const target = path.join(f.root, "other");
+    fs.writeFileSync(target, f.port, { mode: 0o600 });
+    fs.symlinkSync(target, f.marker);
+    expect(await rustStatus(f.root, undefined, f.proc)).toBe("unverified");
+    fs.unlinkSync(f.marker);
+    fs.linkSync(target, f.marker);
+    expect(await rustStatus(f.root, undefined, f.proc)).toBe("unverified");
+    fs.unlinkSync(target);
+    fs.chmodSync(f.marker, 0o644);
+    expect(await rustStatus(f.root, undefined, f.proc)).toBe("unverified");
+    expect(f.requests).toEqual([]);
+  });
+
+  it("refuses a checkout state directory replaced by a symlink", async () => {
+    const f = await fixture();
+    const dir = path.dirname(f.marker);
+    fs.renameSync(dir, dir + ".previous");
+    fs.symlinkSync(dir + ".previous", dir);
+    expect(await rustStatus(f.root, undefined, f.proc)).toBe("unverified");
+    expect(f.requests).toEqual([]);
+  });
+
   it("fails closed with ambiguous sockets or unreadable process inventory", async () => {
     const f = await fixture();
     fs.symlinkSync("socket:[123]", path.join(f.pid, "fd/6"));

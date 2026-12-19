@@ -68,23 +68,35 @@ export function rustInventory(root, procRoot = "/proc") {
 function pendingPorts(root) {
   const key = createHash("sha256").update(fs.realpathSync(root)).digest("hex");
   const base = process.env.MSO_UPDATE_STATE_DIR || path.join(os.homedir(), ".mso/private/update-state");
-  const dir = path.join(base, key);
-  const marker = path.join(dir, "rust-listeners");
-  const entry = fs.lstatSync(marker, { throwIfNoEntry: false });
-  if (!entry) return [];
-  for (const folder of [base, dir]) {
-    const st = fs.lstatSync(folder);
-    if (!st.isDirectory() || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o700) throw new Error();
-  }
-  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
-  const fd = fs.openSync(marker, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK, O_DIRECTORY } = fs.constants;
+  const descriptors = [];
   try {
+    // Pin both private directories before opening the marker. Linux resolves
+    // each child relative to its open parent even if the path is renamed.
+    let next = base;
+    for (const child of [key, "rust-listeners"]) {
+      const dir = fs.openSync(next, O_RDONLY | O_NOFOLLOW | O_DIRECTORY);
+      descriptors.push(dir);
+      const st = fs.fstatSync(dir);
+      if (!st.isDirectory() || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o700) throw new Error();
+      next = path.join("/proc/self/fd", String(dir), child);
+    }
+    const fd = fs.openSync(next, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    descriptors.push(fd);
     const st = fs.fstatSync(fd);
-    if (!st.isFile() || st.size > 512 || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o600) throw new Error();
-    const ports = fs.readFileSync(fd, "utf8").trim().split(",");
+    if (!st.isFile() || st.nlink !== 1 || st.size > 512 || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o600) throw new Error();
+    const buffer = Buffer.alloc(513);
+    const length = fs.readSync(fd, buffer);
+    if (length !== st.size) throw new Error();
+    const ports = buffer.toString("utf8", 0, length).trim().split(",");
     if (ports.some((p) => !/^[1-9]\d{0,4}$/.test(p) || Number(p) > 65535)) throw new Error();
     return ports;
-  } finally { fs.closeSync(fd); }
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  } finally {
+    for (const fd of descriptors.reverse()) fs.closeSync(fd);
+  }
 }
 
 function revision(root) {
