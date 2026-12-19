@@ -98,6 +98,40 @@ fn never_leaks_mcp_routing_to_other_protocols_or_managed_apps() {
 }
 
 #[test]
+fn preserves_only_the_mcp_method_refusals_from_bun() {
+    for (method, target, allow, forwarded) in [
+        ("GET", "/mcp?fixture=1", "POST", true),
+        ("DELETE", "/mcp", "POST, GET", true),
+        ("GET", "/mcp", "POST, PATCH", false),
+        ("GET", "/api/health", "POST", false),
+    ] {
+        let (srv, upstream) = proxy();
+        let peer = std::thread::spawn(move || {
+            let (mut stream, _) = upstream.accept().unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut head = String::new();
+            while !head.ends_with("\r\n\r\n") {
+                assert_ne!(reader.read_line(&mut head).unwrap(), 0);
+            }
+            assert!(head.starts_with(&format!("{method} {target} ")));
+            if target.starts_with("/mcp") {
+                assert!(head.contains("\r\nMCP-Protocol-Version: 2026-07-28\r\n"));
+            }
+            write!(stream, "HTTP/1.1 405 Method Not Allowed\r\nallow: {allow}\r\nContent-Length: 0\r\n\r\n").unwrap();
+        });
+        let mut client = TcpStream::connect(srv.addr()).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+        write!(client, "{method} {target} HTTP/1.1\r\nHost: localhost\r\nMCP-Protocol-Version: 2026-07-28\r\n\r\n").unwrap();
+        let mut response = String::new();
+        client.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 405 "));
+        assert_eq!(response.contains(&format!("\r\nAllow: {allow}\r\n")), forwarded);
+        peer.join().unwrap();
+    }
+}
+
+#[test]
 fn rejects_ambiguous_mcp_routing_before_contacting_bun() {
     let (srv, upstream) = proxy();
     for extra in [

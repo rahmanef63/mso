@@ -1,3 +1,4 @@
+import { oauthSessionJourney } from "./oauth-session.mjs";
 import { mcpSessionsJourney } from "./mcp-sessions.mjs";
 import { mcpConnectionJourney } from "./mcp-connection.mjs";
 // Real production Settings routes, with synthetic owner state and bounded fault injection.
@@ -165,6 +166,7 @@ export async function oauthRegistrationJourney(page, fixture) {
     await page.goto(consent(clientId, "https://attacker.invalid/callback"));
     await expect(page.getByText("That redirect target is not registered for this client.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Allow", exact: true })).toHaveCount(0);
+    await oauthSessionJourney(page, consent(clientId), capture);
     await page.goto(consent(clientId));
     await expect(page.getByRole("heading", { name: "Connect Security fixture to your VPS" })).toBeVisible();
     await page.getByRole("radio", { name: /^Read only/ }).check();

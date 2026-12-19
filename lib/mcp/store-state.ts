@@ -104,6 +104,7 @@ export async function readMcpStore(): Promise<McpStore> {
   } finally { await handle?.close(); }
   const parsed = JSON.parse(raw) as Partial<McpStore>;
   return {
+    sessionApprovals: parsed.sessionApprovals ?? {},
     clients: parsed.clients ?? {},
     codes: parsed.codes ?? {},
     tokens: parsed.tokens ?? {},
@@ -115,8 +116,8 @@ export async function readMcpStore(): Promise<McpStore> {
 async function writeMcpStore(store: McpStore, preApplied?: [string, number][]): Promise<void> {
   const snapshot = preApplied ?? applyPendingTouches(store).snapshot;
   sweepMcpStore(store);
-  const limits = { clients: MAX_CLIENTS, codes: 256, tokens: 2048, refreshTokens: 256, spentRefreshTokens: 4096 };
-  for (const [key, limit] of Object.entries(limits)) if (Object.keys(store[key as keyof McpStore]).length > limit) throw new Error("MCP credential store capacity reached");
+  const limits = { sessionApprovals: 256, clients: MAX_CLIENTS, codes: 256, tokens: 2048, refreshTokens: 256, spentRefreshTokens: 4096 };
+  for (const [key, limit] of Object.entries(limits)) if (Object.keys(store[key as keyof McpStore] ?? {}).length > limit) throw new Error("MCP credential store capacity reached");
   for (const clientId of new Set(Object.values(store.tokens).map((token) => token.clientId))) {
     if (Object.values(store.tokens).filter((token) => token.clientId === clientId).length > 256 || Object.values(store.refreshTokens).filter((token) => token.clientId === clientId).length > 16) throw new Error("MCP client credential capacity reached");
   }
@@ -140,6 +141,9 @@ export function mutateMcpStore<T>(fn: () => Promise<T>): Promise<T> {
 
 export function sweepMcpStore(store: McpStore): McpStore {
   const now = Date.now();
+  for (const [key, grant] of Object.entries(store.sessionApprovals ?? {})) {
+    if (grant.expiresAt <= now) delete store.sessionApprovals![key];
+  }
   for (const [key, value] of Object.entries(store.codes)) {
     if (value.expiresAt < now) delete store.codes[key];
   }
@@ -197,6 +201,7 @@ export function sweepMcpStore(store: McpStore): McpStore {
 function referencedClientIds(store: McpStore): Set<string> {
   const now = Date.now();
   return new Set([
+    ...Object.values(store.sessionApprovals ?? {}).filter((row) => row.expiresAt > now).map((row) => row.clientId),
     ...Object.values(store.codes).filter((row) => row.expiresAt >= now).map((row) => row.clientId),
     ...Object.values(store.tokens).filter((row) => !row.revokedAt && (row.expiresAt === 0 || row.expiresAt >= now)).map((row) => row.clientId),
     ...Object.values(store.refreshTokens).filter((row) => !row.revokedAt && (row.expiresAt === 0 || row.expiresAt >= now)).map((row) => row.clientId),

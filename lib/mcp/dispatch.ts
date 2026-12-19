@@ -4,6 +4,7 @@ import { TOOLS } from "./tools";
 import { V3_TOOLS, mcpCatalogMode } from "./v3/catalog";
 import { MCP_APP_MIME_TYPE, MCP_UI_EXTENSION, MCP_UI_EXTENSION_CAPABILITY, listUiResources, readUiResource } from "./ui-resources";
 import { MCP_SKILLS_EXTENSION, getMcpSkill, listMcpSkills, readMcpSkillResource } from "./skills-extension";
+import { allowSessionRpc, sessionCatalog } from "./session-rpc";
 import { dispatchToolCall } from "./dispatch-tools";
 import { readMcpFileResource } from "./file-transfer-resource";
 import { ReadBusyError } from "@/lib/read-admission";
@@ -26,8 +27,8 @@ const toolAllowed = (name: string, allowedTools?: readonly string[]) => !allowed
 const discoveryCatalog = () => (mcpCatalogMode() === "legacy" ? TOOLS : V3_TOOLS);
 const visibleTools = (scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]) =>
   visibleToolsForProfile(discoveryCatalog(), scope, profile).filter((tool) => toolAllowed(tool.name, allowedTools));
-const toolList = (scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]) =>
-  visibleTools(scope, profile, allowedTools).map((tool) => toolDescriptor(tool, profile, scope));
+const listFor = (scope: Scope, context?: McpAgentContext) => context?.sessionClient !== undefined
+  ? sessionCatalog(context) : visibleTools(scope, context?.toolProfile, context?.allowedTools);
 
 const instructions = (scope: Scope, profile: McpToolProfile = "full", allowedTools?: readonly string[]) =>
   mcpCatalogMode() === "legacy" ? mcpInstructions(scope, profile, allowedTools) : mcpV3Instructions(scope, allowedTools);
@@ -71,6 +72,9 @@ export async function dispatch(req: RpcRequest, scope: Scope, actor?: string, ag
   const id = req.id ?? null;
   const modern = req.params?._meta?.["io.modelcontextprotocol/protocolVersion"] === MCP_PROTOCOL_LATEST;
   if (modern && (req.method === "initialize" || req.method === "notifications/initialized")) return rpcFail(id, -32601, "initialize is only supported in the legacy MCP era");
+  const limited = agentContext?.sessionClient !== undefined;
+  if (limited && !await allowSessionRpc(req, agentContext)) return rpcFail(id, -32602, "Additional authorization required.");
+  const capabilities = limited ? { tools: { listChanged: false } } : { tools: { listChanged: false }, resources: { listChanged: false }, extensions: serverExtensions };
   switch (req.method) {
     case "server/discover": {
       if (!modern) return rpcFail(id, -32601, "server/discover requires modern per-request metadata");
@@ -78,21 +82,21 @@ export async function dispatch(req: RpcRequest, scope: Scope, actor?: string, ag
       const ui = clientSupportsUi(req, true);
       activityFinish(activity, "protocol.discover", scope, actor, "completed", undefined, "client-ui=" + ui + ";server-ui=true");
       return rpcOk(id, { resultType: "complete", supportedVersions: [...MCP_PROTOCOLS],
-        capabilities: { tools: {}, resources: {}, extensions: serverExtensions },
+        capabilities: limited ? { tools: {} } : { tools: {}, resources: {}, extensions: serverExtensions },
         _meta: { "io.modelcontextprotocol/serverInfo": { name: "mso", version: MCP_SERVER_VERSION } },
-        instructions: instructions(scope, agentContext?.toolProfile, agentContext?.allowedTools), ttlMs: 30_000, cacheScope: "private" });
+        instructions: instructions(scope, agentContext?.toolProfile, agentContext?.allowedTools), ttlMs: limited ? 0 : 30_000, cacheScope: "private" });
     }
 
     case "initialize": {
       const profile = agentContext?.toolProfile ?? "full";
       const allowedTools = agentContext?.allowedTools;
-      const tools = visibleTools(scope, profile, allowedTools), toolset = toolsetInfo(tools, scope, profile);
+      const tools = listFor(scope, agentContext), toolset = toolsetInfo(tools, scope, profile);
       const activity = activityStart("protocol.initialize", scope, actor);
       const ui = clientSupportsUi(req, false);
       activityFinish(activity, "protocol.initialize", scope, actor, "completed", undefined, "client-ui=" + ui + ";server-ui=true");
       return rpcOk(id, {
         protocolVersion: negotiateMcpProtocol(req.params?.protocolVersion),
-        capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: serverExtensions },
+        capabilities,
         serverInfo: { name: "mso", version: MCP_SERVER_VERSION }, instructions: instructions(scope, profile, allowedTools),
         _meta: { toolset, ...(agentContext?.sessionId ? { agentSessionId: agentContext.sessionId } : {}) },
       });
@@ -101,9 +105,9 @@ export async function dispatch(req: RpcRequest, scope: Scope, actor?: string, ag
     case "ping": return rpcOk(id, {});
     case "tools/list": {
       const profile = agentContext?.toolProfile ?? "full";
-      const allowedTools = agentContext?.allowedTools;
-      const tools = visibleTools(scope, profile, allowedTools);
-      return rpcOk(id, { tools: toolList(scope, profile, allowedTools), _meta: { toolset: toolsetInfo(tools, scope, profile) } });
+      const tools = listFor(scope, agentContext);
+      return rpcOk(id, { tools: tools.map(tool => toolDescriptor(tool, profile, scope)),
+        ...(limited && modern ? { ttlMs: 0, cacheScope: "private" } : {}), _meta: { toolset: toolsetInfo(tools, scope, profile) } });
     }
     case "resources/list": {
       const activity = activityStart("resources.list", scope, actor);

@@ -35,7 +35,13 @@ export async function readMcpResponse(response: Response, expectedId?: string | 
       if (!done) continue;
       if (sse) throw new Error("project MCP SSE response contained no matching JSON-RPC result");
       if (!buffer.trim() && expectedId === undefined) return {};
-      const message = JSON.parse(buffer) as Rpc;
+      // Older HTTP servers can answer an unsupported endpoint with plain text.
+      // A broken JSON-RPC response must never be mistaken for that fallback.
+      if ([400, 404, 405].includes(response.status) && !/json/i.test(response.headers.get("content-type") ?? "") &&
+          !/^[\s]*[\[{]/.test(buffer) && !buffer.includes("-32020")) return {};
+      let message: Rpc;
+      try { message = JSON.parse(buffer) as Rpc; } catch { throw new Error("invalid project MCP JSON response"); }
+      if (message?.error?.code === -32020) throw new Error("project MCP error -32020: routing mismatch");
       if (expectedId !== undefined && message.id !== expectedId) throw new Error("project MCP response id mismatch");
       return message;
     }

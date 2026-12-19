@@ -690,6 +690,11 @@ service is active and source is already current, the notice/status path performs
 cannot be proven. The offline updater itself remains API-independent. A successful service finalizer
 log ends with `UPDATE OK`.
 
+For hybrid installations, verify the native host separately. The Bun build SHA
+and `mso doctor` reachability check do not identify the executable serving
+`/mcp`. See [Check the running Rust host](./TROUBLESHOOTING.md#check-the-running-rust-host)
+before declaring a connector repaired.
+
 If the installed source is correct but the production build tree is inconsistent, use:
 
 ```bash

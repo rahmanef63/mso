@@ -5,7 +5,7 @@ import { projectCapabilities } from "./project-capabilities";
 import { homeDir, isUnderRoot } from "./paths";
 import { validateProjectChild, validateProjectDescendant, validateRootHint } from "./project-candidate";
 import { linkedWorkflowWorktreeCanonicalPath } from "./project-worktree";
-import { configuredRootPaths, containerById, containerFor, listProjectDirsIn, projectContainers, type ProjectContainer } from "./project-roots";
+import { PROJECT_LIMITS, configuredRootPaths, containerById, containerFor, listProjectDirsIn, projectContainers, type ProjectContainer } from "./project-roots";
 
 export type ProjectResolution = {
   hint: string;
@@ -68,7 +68,7 @@ async function containersFor(rootHint?: string): Promise<ProjectContainer[]> {
  * matches. Scanning first would let a fuzzy hit in the first container beat an exact
  * directory in the second, which is the kind of answer nobody can reproduce.
  */
-export async function resolveProjectHint(hint: string, rootHint?: string): Promise<ProjectResolution | null> {
+export async function resolveProjectHint(hint: string, rootHint?: string, requireUnique = false): Promise<ProjectResolution | null> {
   const raw = hint.trim();
   if (!raw) return null;
   const containers = await containersFor(rootHint);
@@ -121,16 +121,25 @@ export async function resolveProjectHint(hint: string, rootHint?: string): Promi
   // Known aliases and exact directory names are the common path. Resolve them in one
   // bounded lstat per container instead of scanning and parsing every package.
   const directName = aliasTarget ?? (/^[a-z0-9._-]+$/i.test(raw) ? raw : undefined);
+  if (requireUnique && !rootHint && (await configuredRootPaths()).length > PROJECT_LIMITS.maxRoots) {
+    throw new Error("project search incomplete; provide the exact project ID");
+  }
   if (directName) {
+    let exact: ProjectResolution | undefined;
     for (const container of containers) {
       const candidate = await validateProjectChild(container, directName);
-      if (candidate.ok) return resolutionFor(container, candidate.path, raw, aliasTarget ? "alias" : "name");
+      if (!candidate.ok) continue;
+      if (exact && exact.path !== candidate.path) throw new Error("ambiguous project name; provide the exact project ID");
+      exact = await resolutionFor(container, candidate.path, raw, aliasTarget ? "alias" : "name");
+      if (!requireUnique) return exact;
     }
+    if (exact) return exact;
   }
 
   // Package/fuzzy runs over the SAME containers — and therefore the same validator —
   // the exact probe used, including an explicit rootHint absent from the capped list.
-  const { dirs } = await listProjectDirsIn(containers, { explicit: Boolean(rootHint) });
+  const { dirs, scan } = await listProjectDirsIn(containers, { explicit: Boolean(rootHint) });
+  if (requireUnique && scan.truncated) throw new Error("project search incomplete; provide the exact project ID");
   const candidates = await Promise.all(dirs.map(async ({ container, dir }) => {
     const name = path.basename(dir);
     const meta = await packageMeta(dir);
@@ -148,6 +157,9 @@ export async function resolveProjectHint(hint: string, rootHint?: string): Promi
   // Ties break on name then path, so the same box always answers the same way.
   const best = candidates.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || a.dir.localeCompare(b.dir))[0];
   if (!best || best.score < 60) return null;
+  if (requireUnique && best.matchedBy !== "fuzzy" && candidates.some(row => row.score === best.score && row.dir !== best.dir)) {
+    throw new Error("ambiguous project name; provide the exact project ID");
+  }
   return {
     hint: raw, id: `${best.container.id}/${best.name}`, name: best.name, path: best.dir,
     rootId: best.container.id, root: best.container.path, packageName: best.meta.name,

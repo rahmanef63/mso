@@ -9,6 +9,7 @@
     type IntegrationSetupGrant,
   } from "./integrations-setup-api.ts";
   import { credentialPointer, providerMcpShowcaseRows, setupPointer } from "./integrations-mcp.ts";
+  import StoredCredentialField from "./StoredCredentialField.svelte";
   import IntegrationSetupForm from "./IntegrationSetupForm.svelte";
   import ProviderLogo from "./ProviderLogo.svelte";
 
@@ -275,6 +276,12 @@
                 <p class="int-conn-meta">{row.user} · {row.source} · {row.authMethod}</p>
                 {#if row.missing.length > 0}
                   <p class="int-conn-warn">Missing: {row.missing.join(", ")}</p>
+                {/if}
+
+                {#if row.user === owner && row.source === "direct"}
+                  {#each row.storedSecretFields ?? [] as field (field)}
+                    <StoredCredentialField {row} {field} />
+                  {/each}
                 {/if}
 
                 <details class="int-detail-mcp">

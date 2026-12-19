@@ -9,7 +9,20 @@ export interface McpClient {
   createdAt: number;
 }
 
+export interface McpSessionApproval {
+  clientId: string;
+  resource: string;
+  callbackHash: string;
+  deviceId: string;
+  issuedAt: number;
+  loginExpiresAt: number;
+  expiresAt: number;
+  binding: string;
+  project: string | null;
+}
+
 export interface McpCode {
+  sessionApprovalId?: string;
   tenantBinding?: Readonly<TenantCredentialBinding>;
   clientId: string;
   redirectUri: string;
@@ -22,6 +35,7 @@ export interface McpCode {
 }
 
 export interface McpToken {
+  sessionApprovalId?: string;
   tenantBinding?: Readonly<TenantCredentialBinding>;
   /** Deprecated marker: subject-only credentials are rejected, never automatically upgraded. */
   tenantSubject?: string;
@@ -61,6 +75,7 @@ export interface McpSpentRefreshToken {
 }
 
 export interface McpStore {
+  sessionApprovals?: Record<string, McpSessionApproval>;
   clients: Record<string, McpClient>;
   codes: Record<string, McpCode>;
   tokens: Record<string, McpToken>;

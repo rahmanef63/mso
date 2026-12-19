@@ -19,6 +19,22 @@ describe("local device role CLI helpers", () => {
     });
   });
 
+  it("rotates derived session permissions after each CLI role change", () => {
+    const { setRoleResult } = require("./lib/device-role-cli");
+    const device = { role: "owner", roleRevision: "old" };
+    const change = (role: string) => setRoleResult({
+      args: ["--set-role", "fixture", role], deviceIdRe: /^fixture$/,
+      read: () => ({ approved: { fixture: device, other: { role: "owner" } } }),
+      write: () => {}, withMutation: (mutate: () => unknown) => mutate(),
+    });
+    change("viewer");
+    const revision = device.roleRevision;
+    expect(revision).not.toBe("old");
+    change("owner");
+    expect(device.roleRevision).not.toBe(revision);
+    expect(device.roleRevision).not.toBe("old");
+  });
+
   it("parses a quoted label independently from the explicit role option", () => {
     expect(parseApprovalArgs(["abc", "my phone", "--role", "viewer"])).toEqual({
       id: "abc", label: "my phone", role: "viewer",

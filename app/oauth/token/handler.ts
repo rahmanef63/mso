@@ -46,6 +46,13 @@ export async function handlePostToken(req: Request): Promise<Response> {
   if (rec.clientId !== p.client_id || rec.redirectUri !== p.redirect_uri || resource !== (rec.resource || expectedResource) || resource !== expectedResource) return json({ error: "invalid_grant" }, 400);
   if (!verifyPkce(p.code_verifier, rec.codeChallenge, "S256")) return json({ error: "invalid_grant" }, 400);
 
+  if (rec.sessionApprovalId !== undefined) {
+    const { storeSessionAccess } = await import("@/lib/mcp/session-approval");
+    const access = randomToken("mso_mcp_");
+    const end = await storeSessionAccess(rec, access);
+    if (!end) return json({ error: "invalid_grant" }, 400);
+    return json({ access_token: access, token_type: "Bearer", expires_in: Math.floor((end - Date.now()) / 1000), scope: "read" });
+  }
   const access = randomToken("mso_mcp_"), refresh = randomToken("mso_refresh_"), grantId = randomToken("grant_", 16);
   try { await storeOAuthGrant({ accessToken: access, refreshToken: refresh, label: `oauth · ${rec.clientId.slice(0, 14)}`, clientId: rec.clientId, scope: rec.scope, resource, profile: rec.profile, offlineAccess: rec.offlineAccess, grantId, tenantBinding: rec.tenantBinding }); }
   catch (error) { if (error instanceof TenantDenied) return json({ error: "invalid_grant" }, 400); throw error; }

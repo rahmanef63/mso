@@ -11,7 +11,8 @@ import { parseScope, clampScope, mcpEnabled, type Scope } from "@/lib/mcp/scope"
 
 export type ApprovalResult =
   | { ok: false; error: string }
-  | { ok: true; redirectTo: string };
+  | { ok: true; revoked: true }
+  | { ok: true; redirectTo: string; denied?: true };
 
 // The consent decision is a same-origin POST handled by route.ts, so the mutation
 // is same-origin by construction. Return the validated callback URL to the client
@@ -51,6 +52,10 @@ export async function approve(form: FormData): Promise<ApprovalResult> {
   if (!expectedIssuer || issuer !== expectedIssuer || resource !== `${expectedIssuer}/mcp`) return { ok: false, error: "OAuth resource/issuer mismatch." };
 
   const client = await getClient(clientId);
+  if ([...form.keys()].some(key => key.startsWith("session_"))) {
+    const { decideSessionConsent } = await import("./session-consent");
+    return decideSessionConsent(form, client);
+  }
   // An unknown but valid public client id is registered on demand here too: the
   // consent page already offered Allow for it (inert until this approval), and
   // ChatGPT's user-defined client caches its id across connects. Reserved MSO

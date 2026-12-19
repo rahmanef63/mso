@@ -199,6 +199,7 @@ const result = withMutation(() => {
   store.approved[id] = {
     label: sanitizeDisplayLabel(rawLabel, "seeded device"),
     approvedAt: Date.now(),
+    roleRevision: randomUUID(),
     role,
     ...(pending && typeof pending.secretHash === "string" && SECRET_HASH_RE.test(pending.secretHash)
       ? { secretHash: pending.secretHash }

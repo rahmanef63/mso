@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
 import { TenantDenied } from "@/lib/tenancy/authority";
 import { tenantCredentialFields } from "@/lib/tenancy/credentials";
 import { authorizeMcpTenantGrant } from "@/lib/tenancy/runtime";
 import type { TenantCredentialBinding } from "@/lib/tenancy/types";
+import { liveApproval, sessionLimits } from "./session-approval";
 import { sha256hex } from "./pkce";
 import type { Scope } from "./scope";
 import type { McpToolProfile } from "./tool-contract";
@@ -164,9 +166,16 @@ export function rotateOAuthGrant(input: {
 export async function validateToken(token: string): Promise<(McpToken & { hash: string }) | null> {
   if (!token) return null;
   const hash = sha256hex(token);
-  const rec = (await read()).tokens[hash];
+  const store = await read(), rec = store.tokens[hash];
   if (!rec || rec.revokedAt) return null;
   if (rec.expiresAt > 0 && rec.expiresAt < Date.now()) return null;
+  if (rec.sessionApprovalId !== undefined) {
+    const approval = await liveApproval(store, rec);
+    if (!approval || rec.grantId !== rec.sessionApprovalId || rec.expiresAt !== approval.expiresAt) return null;
+    const expected = sessionLimits(approval.project);
+    if (!isDeepStrictEqual(rec.allowedTools, expected.allowedTools) ||
+        !isDeepStrictEqual(rec.toolArgumentConstraints, expected.toolArgumentConstraints)) return null;
+  }
   const pendingUsed = getPendingLastUsed(hash);
   const lastUsedAt = pendingUsed ? Math.max(rec.lastUsedAt ?? 0, pendingUsed) : rec.lastUsedAt;
   try { return { ...rec, ...(lastUsedAt !== undefined ? { lastUsedAt } : {}), ...tenantCredentialFields(rec), hash }; } catch { return null; }

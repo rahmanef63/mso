@@ -11,7 +11,7 @@ export type UpdateConflictReport = {
 };
 export type SoftwareUpdateStatus = {
   supported: boolean; reason: string | null; current: string; currentSubject: string;
-  latest?: string; buildSha: string; pendingBuild: boolean; ahead: number; behind: number;
+  latest?: string; buildSha: string; pendingBuild: boolean; rustPending?: boolean; ahead: number; behind: number;
   commits: UpdateCommit[]; dirty: boolean; running: boolean; remoteChecked: boolean; log: string;
   channel?: UpdateChannel; target?: string; targetFallback?: boolean; conflict?: UpdateConflictReport;
 };
@@ -84,6 +84,7 @@ function parseUpdateStatus(v: unknown): SoftwareUpdateStatus {
   if (!isRecord(v) || typeof v.supported !== "boolean" || (v.reason !== null && typeof v.reason !== "string")
       || typeof v.current !== "string" || !v.current.trim() || typeof v.currentSubject !== "string"
       || typeof v.buildSha !== "string" || typeof v.pendingBuild !== "boolean"
+      || (v.rustPending !== undefined && typeof v.rustPending !== "boolean")
       || !isNonNegInt(v.ahead) || !isNonNegInt(v.behind) || !Array.isArray(v.commits)
       || typeof v.dirty !== "boolean" || typeof v.running !== "boolean"
       || typeof v.remoteChecked !== "boolean" || typeof v.log !== "string"
@@ -95,7 +96,8 @@ function parseUpdateStatus(v: unknown): SoftwareUpdateStatus {
   }
   return {
     supported: v.supported, reason: v.reason, current: v.current, currentSubject: v.currentSubject,
-    buildSha: v.buildSha, pendingBuild: v.pendingBuild, ahead: v.ahead, behind: v.behind,
+    buildSha: v.buildSha, pendingBuild: v.pendingBuild || v.rustPending === true, ahead: v.ahead, behind: v.behind,
+    ...(v.rustPending !== undefined ? { rustPending: v.rustPending } : {}),
     commits: v.commits.map(parseCommit), dirty: v.dirty, running: v.running,
     remoteChecked: v.remoteChecked, log: v.log,
     ...(v.latest !== undefined ? { latest: v.latest } : {}),

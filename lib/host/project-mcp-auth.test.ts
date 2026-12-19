@@ -66,7 +66,7 @@ describe("private modular MCP connection", () => {
   });
   it("refuses disallowed writes at call time before they reach the server", async () => {
     await expect(callMcpServerTool(server, "delete_project", {})).rejects.toThrow(/not allowed/);
-    expect(state.calls.some((call) => call.method === "tools/call")).toBe(false);
+    expect(state.calls).toHaveLength(0);
   });
   it("refuses retargeting a connection to another endpoint without sending its token", async () => {
     await expect(listMcpServerTools({ ...server, url: "https://other.example/mcp" } as ProjectMcpServer)).rejects.toThrow(/does not match/);

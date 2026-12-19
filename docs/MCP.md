@@ -116,6 +116,27 @@ credential maps and the serialized private store have finite admission limits (4
 A 404 from either well-known discovery document normally means `OS_MCP_ENABLED=1` is not
 active in the **running** process (demo mode also forces MCP off).
 
+## Limited session consent
+
+In the MSO OAuth popup, a signed-in Owner can choose **Izinkan semua untuk sesi ini**
+for a registered client. This option is off by default. Review the account and
+optional exact project ID first. With no project selected, the grant covers
+catalog help (`mso_help`) only. Selecting one project also permits its
+capability metadata (`mso_project` with `action: "capabilities"` or the
+legacy `project_capabilities`). Tenant preview is excluded.
+The grant expires within 15 minutes or when the login expires, whichever comes
+first. It issues no offline or refresh credential.
+
+Reopen consent for the same client to choose **Gunakan izin sesi** (reuse)
+or **Cabut izin sesi** (revoke). **Tolak** declines the request. Ordinary
+OAuth consent remains a separate choice. Audit entries under `mcp.session`
+record grants, reuse, use, denial, refusal and revocation.
+
+The grant excludes other reads, other accounts and projects, credential use,
+downstream calls, writes, deployment and deletion. Those operations still
+require their usual authorization. The choice affects MSO only. External
+clients control their own confirmation dialogs.
+
 ## The three scopes
 
 Picked per token, on the consent screen, capped by `OS_MCP_MAX_SCOPE`. New installations start with
@@ -265,6 +286,9 @@ MSO itself stays generic. A project may opt into capabilities inside its own val
 
 - `.mcp.json` — parsed privately and exposed only as sanitized server alias / transport / auth-class metadata. `project_mcp_tools` initializes one explicitly selected server and returns its dynamic tool schemas; `project_mcp_call` invokes one exact dynamic tool. Config contents, env values, headers, OAuth details and credentials are never returned, and project tool names never join the global MSO catalog.
 - `.mso/functions.json` — a bounded manifest of project-owned fixed-argv functions executed only through `project_function_call`.
+
+For optional `query` filtering, selection status and continuation rules, see
+[Finding one downstream tool](./PROJECT-MCP-CONNECTIONS.md#finding-one-downstream-tool).
 
 `project_mcp_tools` is exec scope even though it returns schemas because starting a stdio project MCP executes project code. Stdio uses no shell, enforces cwd containment, starts from MSO's credential-scrubbed child environment, and adds only project-declared env. Remote HTTP uses the existing HTTPS/SSRF/DNS-rebinding guard and bounded responses. A project MCP that declares OAuth but lacks explicit server-side authorization fails closed; MSO never imports or mints another project's credential implicitly.
 

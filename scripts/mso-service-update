@@ -39,6 +39,7 @@ printf 'UPDATE STARTING\n' | mso_private_state_atomic_write "$LOG" >/dev/null \
 update_lock_acquire
 runtime_exclusion_acquire_exclusive \
   || fail "could not acquire checkout runtime exclusion before service update"
+RUST_BEFORE="$(update_rust_inventory)" || fail "cannot establish Rust shell update prerequisites"
 update_gateway_quiesce_all
 
 if ! /bin/bash "$SELF_UPDATE" "$@"; then
@@ -50,6 +51,10 @@ fi
 
 runtime_exclusion_release
 update_gateway_restore_all
+if ! update_rust_complete "$RUST_BEFORE" >>"$LOG" 2>&1; then
+  printf 'FAILED: verify the Rust shell supervisor and native /healthz. Bun health alone cannot verify MCP.\n' >>"$LOG"
+  fail "Rust shell verification pending. Check its supervisor and native /healthz"
+fi
 # Settings polls this exact marker. It belongs to the OUTER lifecycle, not the
 # inner build/restart stage: fallback restoration is part of update success.
 printf 'UPDATE OK\n' >>"$LOG" || fail "could not persist final update success marker"

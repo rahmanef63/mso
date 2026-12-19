@@ -35,7 +35,7 @@ export PATH="$HOME/.bun/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 export NO_COLOR=1 TERM=dumb
 
 step() { printf '\n[%s] == %s\n' "$(date -Is)" "$*"; }
-die()  { printf '\n[%s] FAILED: %s\n' "$(date -Is)" "$*"; printf 'the running MSO was left untouched.\n'; exit 1; }
+die()  { printf '\n[%s] FAILED: %s\n' "$(date -Is)" "$*"; printf 'verify the deployment with mso update status.\n'; exit 1; }
 
 REBUILD_ONLY=0
 SHIP_FINALIZE=0
@@ -137,7 +137,8 @@ fi
 
 STAGED_SVELTE="$ROOT/frontend/svelte/.build-staged"
 rm -rf "$STAGED_SVELTE"
-BUILD_SHA="$(git rev-parse --short HEAD)"
+BUILD_HEAD="$(git rev-parse --verify HEAD)" || die "cannot identify update checkout"
+BUILD_SHA="$(git rev-parse --short "$BUILD_HEAD")" || die "cannot identify build revision"
 
 if [ "$SHIP_FINALIZE" -eq 1 ]; then
   step "using the exact commit already proven by the pre-push out-of-tree build"
@@ -151,16 +152,16 @@ else
   fi
 fi
 
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/rust-shell/Cargo.toml" ]; then
+  step "building Rust shell host binary (mso-shell-host)"
+  (cd "$ROOT/rust-shell" && cargo build --locked --release --target-dir target --bin mso-shell-host) || die "Rust shell build failed"
+fi
+
 if promote_staged_svelte_build "$ROOT" "$STAGED_SVELTE"; then
   step "promoted verified Svelte 5 artifact atomically (skipped duplicate build)"
 else
   step "building Svelte 5 bundle in place"
   NEXT_PUBLIC_COMMIT_SHA="$BUILD_SHA" bun run svelte:build || die "in-place Svelte build failed — check the build output above and disk space"
-fi
-
-if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/rust-shell/Cargo.toml" ]; then
-  step "building Rust shell host binary (mso-shell-host)"
-  (cd "$ROOT/rust-shell" && cargo build --release --bin mso-shell-host) || die "Rust shell build failed"
 fi
 
 printf '{"buildSha":"%s","buildId":"%s"}\n' "$BUILD_SHA" "$BUILD_SHA" > "$ROOT/frontend/svelte/build/build-meta.json"
@@ -217,6 +218,7 @@ printf 'restarted %s -> %s after %ss\n' "$OLD_PID" "$NEW_PID" "$((RESTART_WAIT_S
 SERVICE_PORT="$(systemctl show -p Environment --value mso.service 2>/dev/null \
   | tr ' ' '\n' | sed -n 's/^PORT=//p' | head -1)"
 PORT="${PORT:-${SERVICE_PORT:-4005}}"
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] && [ "$PORT" -gt 0 ] && [ "$PORT" -le 65535 ] || die "invalid service port"
 ASSET_BASE="http://127.0.0.1:$PORT"
 # MainPID becomes active before the server binds its socket. Wait for HTTP first,
 # then still verify every asset; a broken asset graph must never be treated as ready.
@@ -226,5 +228,12 @@ ASSET_BASE="http://127.0.0.1:$PORT"
 node scripts/check-served-assets.mjs "$ASSET_BASE" --wait-ms 60000 \
   || die "served static asset graph is inconsistent after replacement; use the supported MSO deploy/rebuild lifecycle and inspect ~/.mso/self-update.log"
 
-step "inner update stage complete — now at $(git rev-parse --short HEAD)"
+[ "$(git rev-parse --verify HEAD)" = "$BUILD_HEAD" ] || die "checkout moved during the build"
+curl --noproxy '*' -fsS --max-time 5 "$ASSET_BASE/api/health" 2>/dev/null \
+  | jq -e --arg sha "$BUILD_HEAD" '
+      select(.status == "ok" and .service == "mso") | .buildSha as $running
+      | ($running | test("^[0-9a-f]{7,40}$")) and ($sha | startswith($running))
+    ' >/dev/null 2>&1 \
+  || die "Bun build identity does not match the expected checkout"
+step "Bun build verified. The outer updater will verify Rust after gateway restoration."
 printf 'INNER STAGE COMPLETE\n'

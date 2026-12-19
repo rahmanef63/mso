@@ -7,7 +7,7 @@ import { resolveProjectHint } from "./projects-api";
 /** Explicit host scope, never an inherited project dependency or private credential store. */
 export async function resolveMcpInstallTarget(hint: string, create = false) {
   if (hint !== "@host") {
-    const project = await resolveProjectHint(hint);
+    const project = await resolveProjectHint(hint, undefined, true);
     if (!project || project.matchedBy === "fuzzy") throw new Error("exact project required");
     return { id: project.id, name: project.name, path: project.path, installationScope: "project" as const };
   }

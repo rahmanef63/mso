@@ -358,7 +358,8 @@ fn forward_upstream(
             Err(_) => return json_error(502, "upstream_read_failed"),
         }
     }
-    parse_http_response(&raw, mode).unwrap_or_else(|| json_error(502, "upstream_malformed_response"))
+    let is_mcp = matches!(mode, UpstreamMode::Api { .. }) && target.split('?').next() == Some("/mcp");
+    parse_http_response(&raw, mode, is_mcp).unwrap_or_else(|| json_error(502, "upstream_malformed_response"))
 }
 
 fn push_header_if_safe(wire: &mut String, name: &str, value: Option<&str>) {
@@ -381,7 +382,7 @@ fn json_error(status: u16, code: &str) -> ProxyResponse {
     }
 }
 
-fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>) -> Option<ProxyResponse> {
+fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool) -> Option<ProxyResponse> {
     let sep = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..sep]).ok()?;
     let body_raw = &raw[sep + 4..];
@@ -405,6 +406,9 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>) -> Option<ProxyRespon
                 "content-type" => content_type = v.to_string(),
                 "set-cookie" => extra_headers.push(("Set-Cookie".into(), v.to_string())),
                 "transfer-encoding" if v.to_ascii_lowercase().contains("chunked") => chunked = true,
+                "allow" if is_mcp && status == 405 && matches!(v, "POST" | "POST, GET") => {
+                    extra_headers.push(("Allow".into(), v.to_string()));
+                }
                 "mcp-session-id" | "www-authenticate"
                     if matches!(mode, UpstreamMode::Api { forward_authorization: true }) =>
                 {
@@ -469,6 +473,7 @@ mod tests {
         let response = parse_http_response(
             b"HTTP/1.1 200 OK\r\nContent-Security-Policy: sandbox\r\n\r\n",
             UpstreamMode::Api { forward_authorization: false },
+            false,
         ).unwrap();
         assert_eq!(response.extra_headers, vec![("Content-Security-Policy".into(), "sandbox".into())]);
     }

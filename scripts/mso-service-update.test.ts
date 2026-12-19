@@ -108,6 +108,29 @@ describe("service-active update lifecycle", () => {
     expect(inner).not.toContain("printf 'UPDATE OK");
   });
 
+  it("restores Bun fallbacks but withholds UPDATE OK while an observed shell is stale", () => {
+    const f = fixture();
+    const cargo = path.join(f.env.HOME!, ".cargo/bin/cargo");
+    fs.mkdirSync(path.dirname(cargo), { recursive: true });
+    fs.writeFileSync(cargo, "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+    fs.writeFileSync(path.join(f.repo, "scripts/lib/rust-runtime.mjs"), `
+      if (process.argv[2] === "--inventory") console.log("54321");
+      else if (process.argv[2] !== "54321" || !process.env.TEST_RUST_RECOVERED) process.exit(1);
+    `);
+    const out = spawnSync(WRAPPER, [], { env: f.env, encoding: "utf8" });
+    expect(out.status).not.toBe(0);
+    expect(out.stderr).toContain("Rust shell verification pending");
+    const key = createHash("sha256").update(fs.realpathSync(f.repo)).digest("hex");
+    const marker = path.join(f.base, "update-state", key, "rust-listeners");
+    const log = path.join(f.env.HOME!, ".mso/self-update.log");
+    expect(fs.readFileSync(marker, "utf8").trim()).toBe("54321");
+    expect(fs.readFileSync(f.capture, "utf8")).toContain("local-start");
+    expect(fs.readFileSync(log, "utf8")).not.toContain("UPDATE OK");
+    execFileSync(WRAPPER, [], { env: { ...f.env, TEST_RUST_RECOVERED: "1" } });
+    expect(fs.existsSync(marker)).toBe(false);
+    expect(fs.readFileSync(log, "utf8")).toContain("UPDATE OK");
+  });
+
   it("does not leave a success marker when fallback restoration fails", () => {
     const f = fixture(0, "http://127.0.0.1:4666");
     const out = spawnSync(WRAPPER, [], { env: f.env, encoding: "utf8" });

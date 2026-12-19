@@ -130,6 +130,7 @@ export function approveDevice(deviceId: string, label?: string, role: DeviceRole
     store.approved[deviceId] = {
       label: resolvedLabel,
       approvedAt: Date.now(),
+      roleRevision: randomUUID(),
       role,
       ...(pending?.secretHash && isValidSecretHash(pending.secretHash) ? { secretHash: pending.secretHash } : {}),
     };
@@ -148,6 +149,7 @@ export function setDeviceRole(deviceId: string, role: DeviceRole): Promise<void>
     if (entry.role === "owner" && role !== "owner" && ownerCount(store) <= 1) {
       throw new DeviceRoleError("at least one owner device must remain approved");
     }
+    if (entry.role !== role) entry.roleRevision = randomUUID();
     entry.role = role;
     await writeDeviceStore(store);
   });

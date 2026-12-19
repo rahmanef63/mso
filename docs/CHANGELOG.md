@@ -6,8 +6,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-19
 
+**Added**
+
+- `integrations` restore Owner reveal and masked copy for saved credentials
+- `mcp` narrow authorized discovery by name and share scoped HTTP reads
+
 **Fixed**
 
+- `update` pin private listener state before validation and reads
 - `rust` preserve MCP routing headers through the shell proxy
 - `svelte` type optional build stamps and the Git revision reader
 - `build` keep commit metadata inputs explicit for the configuration contract
@@ -16,6 +22,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `rust` forward the Svelte ArtCraft viewer routes and check proxy coverage
 - `http` propagate disconnects through Bun routes and advertise allowed methods
 - `jellykit` enlarge attribution link targets on touch devices
+
+**Changed**
+
+- `integrations` separate stored field reads from credential setup
 
 **Tests**
 
