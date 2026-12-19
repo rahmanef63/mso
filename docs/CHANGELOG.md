@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `rust` preserve MCP routing headers through the shell proxy
 - `svelte` type optional build stamps and the Git revision reader
 - `build` keep commit metadata inputs explicit for the configuration contract
 - `build` stamp Svelte archives and protect assets served by Rust
