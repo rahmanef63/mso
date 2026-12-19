@@ -416,6 +416,10 @@
   text-underline-offset: 2px;
 }
 
+@media (pointer: coarse) {
+  .jk-credit-link { min-height: 44px; }
+}
+
 .jk-credit-note {
   margin: 0;
   font-size: 0.75rem;
