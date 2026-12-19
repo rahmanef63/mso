@@ -93,7 +93,7 @@ describe("installer runtime lifecycle", () => {
 
   it("refuses --no-service before mutation when this checkout already owns an active service", () => {
     const f = fixture(true, 0); const out = spawnSync(f.runner, [], { encoding: "utf8" });
-    expect(out.status).not.toBe(0); expect(out.stderr).toContain("--no-service cannot rebuild its live .next tree");
+    expect(out.status).not.toBe(0); expect(out.stderr).toContain("--no-service cannot rebuild its live Svelte build");
     const calls = fs.existsSync(f.capture) ? fs.readFileSync(f.capture, "utf8") : "";
     expect(calls).not.toContain("MUTATE"); expect(calls).not.toContain("runtime-stop");
   });

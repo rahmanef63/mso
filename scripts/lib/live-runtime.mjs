@@ -6,6 +6,20 @@ function canonical(value) {
   try { return fs.realpathSync(value); } catch { return path.resolve(value); }
 }
 
+const RUST_HOST = "mso-shell-host";
+const DEFAULT_ASSETS = "frontend/svelte/build";
+
+function rustAssets(cwd, argv) {
+  let assets = DEFAULT_ASSETS;
+  for (let i = 1; i < argv.length; i++) {
+    if (argv[i] === "--assets") assets = argv[++i];
+    else if (["--port", "--api-origin", "--managed-host-template", "--native-fs-root"].includes(argv[i])) i++;
+  }
+  if (!assets) return null;
+  const absolute = path.isAbsolute(assets) ? assets : `${cwd}${path.sep}${assets}`;
+  try { return fs.realpathSync.native(absolute); } catch { return canonical(absolute); }
+}
+
 function runtimeCommand(comm, cmdline) {
   const text = `${comm} ${cmdline}`.replace(/\0/g, " ");
   return (
@@ -19,6 +33,7 @@ function runtimeCommand(comm, cmdline) {
 
 export function findCheckoutRuntime(root, procRoot = "/proc") {
   const target = canonical(root);
+  const build = canonical(path.join(target, DEFAULT_ASSETS));
   let entries;
   try { entries = fs.readdirSync(procRoot, { withFileTypes: true }); } catch { return null; }
 
@@ -27,10 +42,13 @@ export function findCheckoutRuntime(root, procRoot = "/proc") {
     const dir = path.join(procRoot, entry.name);
     let cwd, comm = "", cmdline = "";
     try { cwd = canonical(fs.readlinkSync(path.join(dir, "cwd"))); } catch { continue; }
-    if (cwd !== target) continue;
     try { comm = fs.readFileSync(path.join(dir, "comm"), "utf8").trim(); } catch { /* optional */ }
+    if (cwd !== target && comm !== RUST_HOST) continue;
     try { cmdline = fs.readFileSync(path.join(dir, "cmdline"), "utf8"); } catch { /* optional */ }
-    if (runtimeCommand(comm, cmdline)) {
+    const argv = cmdline.split("\0");
+    if (comm === RUST_HOST || path.basename(argv[0]) === RUST_HOST) {
+      if (rustAssets(cwd, argv) === build) return { pid: Number(entry.name), comm: RUST_HOST };
+    } else if (runtimeCommand(comm, cmdline)) {
       return { pid: Number(entry.name), comm: comm || "next-runtime" };
     }
   }
