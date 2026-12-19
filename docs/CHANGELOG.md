@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `build` keep commit metadata inputs explicit for the configuration contract
 - `build` stamp Svelte archives and protect assets served by Rust
 - `svelte` restore registered apps after sign-in and stabilize desktop startup
 - `rust` forward the Svelte ArtCraft viewer routes and check proxy coverage
