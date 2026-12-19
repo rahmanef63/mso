@@ -6,6 +6,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
 import { releaseFixture } from "./e2e/release-fixture.mjs";
+import { newPerfContext, SHELL_READY, SLOW_4G } from "./lib/browser-metrics.mjs";
 import { attributeLongTasks, formatLongTasks } from "./lib/trace-longtasks.mjs";
 
 const { values } = parseArgs({
@@ -35,7 +36,7 @@ let browser;
 try {
   const base = values.base ?? (fixture = await releaseFixture()).base;
   browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+  const context = await newPerfContext(browser, fixture, { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   await context.addInitScript(() => {
     localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" }));
     localStorage.setItem("mso:onboarding:v1", "done");
@@ -46,15 +47,14 @@ try {
   await cdp.send("Network.enable");
   // Slow 4G (Lighthouse): 150 ms RTT, 1.6 Mbps down, 750 kbps up. Tracing an
   // unthrottled load finds different tasks than the ones the gate measures.
-  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 204800, uploadThroughput: 93750 });
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, ...SLOW_4G });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 
   const complete = new Promise((resolve) => cdp.once("Tracing.tracingComplete", resolve));
   await cdp.send("Tracing.start", { categories: CATEGORIES, transferMode: "ReturnAsStream" });
 
   await page.goto(base, { waitUntil: "load", timeout: 60000 });
-  // The pre-hydration skeleton also has #main-content; data-shell means the shell mounted.
-  await page.locator("#main-content[data-shell]").waitFor({ state: "visible", timeout: 60000 });
+  await page.locator(SHELL_READY).waitFor({ state: "visible", timeout: 60000 });
   // Deferred panels arrive after mount and are still part of the load cost.
   await page.waitForTimeout(3000);
 

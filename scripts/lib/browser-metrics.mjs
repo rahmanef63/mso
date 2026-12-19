@@ -2,11 +2,35 @@
 // Kept out of the CLI files so the "what counts as a measurement" decisions live in one
 // place: the same TBT formula, the same shell-ready selector, the same throttle profile.
 //
-// Two traps this file exists to prevent:
-//   `#main-content` exists in the server-rendered skeleton, so it is not "the shell".
-//   `data-shell` is set on mount, and its value differs per surface (macos vs ios).
+// The signed-out workspace also has a main stage. Wait for the authenticated dock.
+export const SHELL_READY = ".app-dock:has(button:enabled [data-app-icon])";
 
-export const SHELL_READY = "#main-content[data-shell]";
+// Keep the synthetic login in memory per fixture. New contexts still load every app cold.
+const fixtureSessions = new WeakMap();
+
+export async function newPerfContext(browser, fixture, options) {
+  if (!fixture) return browser.newContext(options);
+  const storageState = fixtureSessions.get(fixture);
+  const context = await browser.newContext({ ...options, storageState });
+  try {
+    if (!storageState) {
+      const response = await context.request.post(fixture.base + "/api/auth/login", {
+        headers: { origin: fixture.base },
+        data: { password: fixture.password, deviceId: fixture.device },
+        maxRedirects: 0,
+      });
+      if (!response.ok()) throw new Error(`Performance fixture login failed (${response.status()})`);
+      fixtureSessions.set(fixture, await context.storageState());
+    }
+    await context.addInitScript(({ device, base }) => {
+      if (window === window.top && location.origin === base) localStorage.setItem("mso.device.id", device);
+    }, { device: fixture.device, base: fixture.base });
+    return context;
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}
 
 // Lighthouse "Slow 4G": 150 ms RTT, 1.6 Mbps down, 750 kbps up. CDP takes bytes/second.
 // 200 kbps is Slow 3G — at that rate the ~900 KB shell needs ~37 s to arrive and the
@@ -52,7 +76,10 @@ export function readPerfMetrics() {
   const paint = performance.getEntriesByType("paint").find((e) => e.name === "first-contentful-paint");
   const longTasks = window.__perfLongTasks ?? [];
   const resources = performance.getEntriesByType("resource");
-  const js = resources.filter((e) => e.name.includes("/_next/static/") && new URL(e.name).pathname.endsWith(".js"));
+  // Chromium can record a zero-byte preload hint alongside the actual script response.
+  const js = resources.filter((e) =>
+    e.decodedBodySize > 0 && e.name.startsWith(location.origin + "/_app/immutable/") &&
+    new URL(e.name).pathname.endsWith(".js"));
 
   return {
     fcpMs: paint ? Math.round(paint.startTime) : null,

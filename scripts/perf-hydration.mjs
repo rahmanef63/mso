@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
 import { releaseFixture } from "./e2e/release-fixture.mjs";
-import { SLOW_4G, SHELL_READY } from "./lib/browser-metrics.mjs";
+import { newPerfContext, SLOW_4G, SHELL_READY } from "./lib/browser-metrics.mjs";
 import { installMarks, readMarks } from "./lib/hydration-marks.mjs";
 
 const { values } = parseArgs({
@@ -40,7 +40,7 @@ function commit() {
 }
 
 async function measure(browser, base, { label, viewport }, { cpuRate, isNetThrottled }) {
-  const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const context = await newPerfContext(browser, fixture, { viewport, reducedMotion: "reduce" });
   try {
     await context.addInitScript(installMarks);
     const page = await context.newPage();
@@ -54,11 +54,7 @@ async function measure(browser, base, { label, viewport }, { cpuRate, isNetThrot
     }
 
     await page.goto(base, { waitUntil: "load", timeout: 60000 });
-    try {
-      await page.locator("#main-content[data-shell]").waitFor({ state: "attached", timeout: 60000 });
-    } catch {
-      // Shell failed to mount within timeout; mounted remains null
-    }
+    await page.locator(SHELL_READY).waitFor({ state: "visible", timeout: 60000 });
 
     // Wait for LCP observer to record the post-mount element
     await page.waitForFunction(() => window.__marks?.lcp != null, null, { timeout: 30000 }).catch(() => {});
@@ -134,7 +130,7 @@ try {
   // Warm-up boot, discarded, same reason as perf-probe: a session's first cold load pays
   // disk-cache misses for ~940 KB of chunks and inflates every mark by a few hundred ms,
   // which would publish numbers that disagree with perf:probe for the same commit.
-  const warm = await browser.newContext({ viewport: RUNS[0].viewport, reducedMotion: "reduce" });
+  const warm = await newPerfContext(browser, fixture, { viewport: RUNS[0].viewport, reducedMotion: "reduce" });
   try {
     await warm.addInitScript(installMarks);
     const page = await warm.newPage();
@@ -168,7 +164,7 @@ try {
     process.stdout.write(`${formatTable(report)}\n`);
   }
 
-  if (runs.some((r) => r.mounted == null)) {
+  if (runs.some((r) => r.mounted == null || r.icons == null || r.interactive == null || !r.firstLoadJsBytes)) {
     process.exitCode = 1;
   }
 } catch (error) {

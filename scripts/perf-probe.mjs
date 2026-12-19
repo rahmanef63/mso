@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
 import { releaseFixture } from "./e2e/release-fixture.mjs";
 import { formatTable } from "./lib/perf-report.mjs";
-import { SHELL_READY, SLOW_4G, installPerfObservers, readPerfMetrics } from "./lib/browser-metrics.mjs";
+import { newPerfContext, SHELL_READY, SLOW_4G, installPerfObservers, readPerfMetrics } from "./lib/browser-metrics.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -35,7 +35,7 @@ function commit() {
 }
 
 async function measure(browser, base, { label, viewport }) {
-  const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const context = await newPerfContext(browser, fixture, { viewport, reducedMotion: "reduce" });
   try {
     await context.addInitScript(installPerfObservers);
     const page = await context.newPage();
@@ -63,7 +63,9 @@ async function measure(browser, base, { label, viewport }) {
       await page.waitForTimeout(100);
     }
 
-    return { label, viewport, ...(await page.evaluate(readPerfMetrics)) };
+    const metrics = await page.evaluate(readPerfMetrics);
+    if (!metrics.firstLoadJsBytes) throw new Error(`${label}: missing Svelte JavaScript resource timings`);
+    return { label, viewport, ...metrics };
   } finally {
     await context.close();
   }
@@ -78,7 +80,7 @@ try {
   // Warm-up boot, discarded. The first cold load of a session pays disk-cache misses for
   // ~900 KB of chunks and measured TBT 418 ms against 164 ms once warm — a 2.5x error that
   // would fail the gate on every fresh CI runner. Not reported, not counted.
-  const warm = await browser.newContext({ viewport: RUNS[0].viewport });
+  const warm = await newPerfContext(browser, fixture, { viewport: RUNS[0].viewport });
   try {
     await warm.addInitScript(installPerfObservers);
     const page = await warm.newPage();
