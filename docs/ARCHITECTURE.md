@@ -12,7 +12,9 @@ host layer rather than each implementing filesystem or process access.
 
 ```mermaid
 flowchart LR
-  B[Browser / phone] -->|HTTPS + live device role| N[MSO Rust Shell / HTTP :4005]
+  B[Browser / phone] -->|HTTPS + live device role| N[Bun HTTP :4005]
+  B -->|optional hybrid entry| R[Rust shell :4174]
+  R -->|allowlisted API| N
   C[CLI `mso`] -->|local HTTP + approved device role| N
   T[Terminal MSO Agent] -->|SSE chat| N
   T -->|owner-only agent-tools bridge| M[/mcp dispatcher]
@@ -64,8 +66,8 @@ existing preference store.
 ## 2. Repository layout
 
 ```text
-app/                         Web Fetch API, MCP, A2A, and OAuth route handlers (128 routes)
-frontend/svelte/             Svelte 5 static cockpit (22 feature modules covering 33 slices)
+app/                         Web Fetch API, MCP, A2A, and OAuth route handlers
+frontend/svelte/             Svelte 5 static cockpit
   src/lib/shell/             Window manager, dock, command palette, lock screen, 5 OS chromes
   src/lib/infra/             Dokploy and Cloudflare infrastructure views
   src/lib/integrations/      Integrations and Channels workspace

@@ -160,10 +160,8 @@ Immediately after checkout, the installer installs and validates the CLI **befor
 installation, the production build, or systemd setup**. It always creates `~/.local/bin/mso`;
 when the invoking shell already has `/usr/local/bin` on `PATH`, it also installs a guarded
 `/usr/local/bin/mso` launcher (using sudo when needed). That order matters on WSL: even if a
-subsequent Bun/Next build fails, `mso -h` remains available for diagnosis and a safe rerun.
-The production build invokes Next's installed Node entrypoint directly instead of resolving
-`next` through Bun's `.bin` remapper, avoiding Bun 1.3.x's intermittent WSL `bin metadata file`
-corruption path.
+subsequent Svelte build fails, `mso -h` remains available for diagnosis and a safe rerun.
+The installer runs the Svelte build with Bun. The optional Rust shell uses the same static assets.
 
 A child `curl | bash` process cannot modify its parent shell's `PATH`. The installer therefore
 checks the **original invoking PATH** after creating the launchers and explicitly reports whether
@@ -377,7 +375,7 @@ TLS/VPN notes, filesystem roots, update/rollback and onboarding details live in
 ```mermaid
 flowchart LR
   USER["Browser / CLI / MCP client"] --> AUTH["Authentication + role / scope"]
-  AUTH --> MSO["MSO · Next.js / Node"]
+  AUTH --> MSO["MSO · Svelte UI, Bun API, optional Rust host"]
   MSO --> HOST["Guarded host capabilities"]
   HOST --> FILES["Files · PTY · metrics · services"]
   MSO --> AI["Optional model provider"]

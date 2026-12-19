@@ -44,14 +44,14 @@ marker in that file as the authority and re-count before quoting a new number.
 
 | Surface | Count | Source |
 |---|---|---|
-| Feature modules under `frontend/svelte/src/lib/` | 24 directories | `readdirSync` in `scripts/check-docs.mjs` |
-| Declared feature contracts | 24 (`frame` 19, `support` 2, `iframe` 2, `shell` 1) | `feature-contracts.ts` `surfaceKind` |
-| Registered app IDs | 37 | `APP_SLUGS` in `shell-registry.ts` |
-| Dock entries | 37 | `DOCK_APPS` in `shell-registry.ts` |
-| Lazy window loaders | 37 | `LOADERS` in `LazyWindowBody.svelte` |
+| Feature modules under `frontend/svelte/src/lib/` | 25 directories | `readdirSync` in `scripts/check-docs.mjs` |
+| Declared feature contracts | 25 (`frame` 20, `support` 2, `iframe` 2, `shell` 1) | `feature-contracts.ts` `surfaceKind` |
+| Registered app IDs | 43 | `APP_SLUGS` in `shell-registry.ts` |
+| Dock entries | 43 | `DOCK_APPS` in `shell-registry.ts` |
+| Lazy window loaders | 43 | `LOADERS` in `LazyWindowBody.svelte` |
 | Lazy modals | 5 (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`) | `LAZY_MODAL_KEYS` in `lazy-modals-meta.ts` |
 | Shell chromes | 5 (`macos`, `windows`, `dashboard`, `ios`, `android`) | `ChromeProfile` in `chrome-profile.ts` |
-| Settings sections | 11 | `SECTIONS` in `settings/settings-sections.ts` |
+| Settings sections | 11 | `SETTINGS_SECTIONS` in `settings/settings-sections.ts` |
 
 ## Ownership: shell, feature, shared primitives
 
@@ -61,7 +61,7 @@ marker in that file as the authority and re-count before quoting a new number.
 | Feature | Content hierarchy, local override, loading/data/error state, feature actions | A component under `frontend/svelte/src/lib/<module>/` loaded through `LazyWindowBody` `LOADERS` |
 | Shared primitives | Control geometry, semantic colour, focus, disabled/busy states, dialogs | `frontend/svelte/src/lib/shell/*.svelte` and the `:root` token sheet in `styles.css` |
 
-There is no separate UI-kit package. The 36 Svelte components under
+There is no separate UI-kit package. The Svelte components under
 `frontend/svelte/src/lib/shell/` (window frame, sheets, segmented controls, switches,
 sliders, context menu, palette, notifications, lock screen, per-shell chrome) plus the
 token sheet in `frontend/svelte/src/styles.css` are the shared layer. A new feature
@@ -235,8 +235,8 @@ The same contract applies to every family below; use the catalog for exact featu
 1. Reproduce the original problem; preserve the first error or screenshot and identify the real
    repository and runtime. Choose the smallest authoritative reversible fix.
 2. Add behaviour tests for state or interaction regressions. The Svelte suite runs with
-   `node --experimental-strip-types --test tests/*.test.ts` (66 test files at the time of
-   writing) plus three browser journeys in `tests/*.browser.mjs`. Do not add tests that only
+   `node --experimental-strip-types --test tests/*.test.ts` plus the browser journeys
+   listed under `test:browser` in `frontend/svelte/package.json`. Do not add tests that only
    mirror cosmetic markup. Wire important journeys into existing mandatory gates.
 3. Inspect the actual frontend using synthetic fixtures for sensitive writes. Follow the
    operator's chosen design and browser tools. When pen.dev MCP and Browser are requested, use
