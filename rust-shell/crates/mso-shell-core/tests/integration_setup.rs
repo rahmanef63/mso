@@ -127,3 +127,65 @@ fn setup_stays_csrf_protected_and_rejects_duplicate_credentials() {
         std::io::ErrorKind::WouldBlock
     );
 }
+
+const UI: &str = "https://mso-ui.example.test";
+
+fn widget(server: &RunningServer, method: &str, headers: &str, body: &str) -> String {
+    let mut conn = TcpStream::connect(server.addr()).unwrap();
+    conn.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+    write!(conn, "{method} {SETUP} HTTP/1.1\r\nHost: mso.example.test\r\nOrigin: {UI}\r\nSec-Fetch-Site: same-site\r\n{headers}\
+        Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+    let mut response = String::new();
+    conn.read_to_string(&mut response).unwrap();
+    response
+}
+
+#[test]
+fn widget_preflight_and_submit_require_matching_bun_consent() {
+    let (server, upstream) = proxy();
+    let auth = format!("Authorization: Bearer {}\r\n", "x".repeat(43));
+    let peer = std::thread::spawn(move || {
+        for allowed in [UI, ORIGIN, UI, UI] {
+            let (mut conn, _) = upstream.accept().unwrap();
+            let req = read_request(&mut conn, 16384).unwrap();
+            assert_eq!(req.origin.as_deref(), Some(UI));
+            assert_eq!(req.target, SETUP);
+            assert!(req.cookie.is_none());
+            let status = if req.method == "OPTIONS" {
+                assert!(req.authorization.is_none() && req.body.is_empty());
+                "204 No Content"
+            } else {
+                assert_eq!(req.method, "POST");
+                assert!(req.authorization.is_some() && req.body == SAVE.as_bytes());
+                "200 OK"
+            };
+            write!(conn, "HTTP/1.1 {status}\r\nAccess-Control-Allow-Origin: {allowed}\r\n\
+                Access-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\n\
+                Access-Control-Allow-Credentials: true\r\nSet-Cookie: hidden\r\nContent-Length: 0\r\n\r\n").unwrap();
+        }
+    });
+    let res = widget(&server, "OPTIONS", "", "");
+    assert!(res.starts_with("HTTP/1.1 204 "));
+    assert!(res.contains("Access-Control-Allow-Methods: POST, OPTIONS"));
+    assert!(res.contains("Access-Control-Allow-Headers: Authorization, Content-Type"));
+    assert!(!res.contains("Allow-Credentials") && !res.contains("hidden"));
+    assert!(widget(&server, "POST", &auth, SAVE).starts_with("HTTP/1.1 403 "));
+    let ok = widget(&server, "POST", &auth, SAVE);
+    assert!(ok.starts_with("HTTP/1.1 200 "));
+    assert!(ok.contains(&format!("Access-Control-Allow-Origin: {UI}")));
+    assert!(!ok.contains("Allow-Credentials") && !ok.contains("hidden"));
+    peer.join().unwrap();
+}
+
+#[test]
+fn widget_rejects_ambient_authority_and_ambiguous_origins_before_forwarding() {
+    let (server, upstream) = proxy();
+    let auth = format!("Authorization: Bearer {}\r\n", "x".repeat(43));
+    let cookies = format!("Cookie: session=fixture\r\n{auth}");
+    let duplicate = format!("Origin: {ORIGIN}\r\n{auth}");
+    assert!(widget(&server, "POST", "", SAVE).starts_with("HTTP/1.1 403 "));
+    assert!(widget(&server, "POST", &cookies, SAVE).starts_with("HTTP/1.1 403 "));
+    assert!(widget(&server, "POST", &duplicate, SAVE).starts_with("HTTP/1.1 400 "));
+    upstream.set_nonblocking(true).unwrap();
+    assert_eq!(upstream.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+}

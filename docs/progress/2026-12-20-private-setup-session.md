@@ -16,3 +16,19 @@ configuration from authorizing a Google account.
 Reproduce with `node scripts/e2e/mcp-page.mjs` and
 `bun run test app/api/integrations/setup/`. Provider checks in the
 catalog test use synthetic values and a stubbed network boundary.
+
+## Hybrid shell and sibling UI origin
+
+The browser preflight from the configured sibling widget origin returned
+204 at Bun and 405 at the Rust listener. Both proxies now allow OPTIONS
+on the exact private setup route. Before sending any same-site widget
+submission upstream, Rust checks that Bun approves that exact HTTPS origin
+using a bodyless, credential-free OPTIONS request. The submitted request
+must be cookie-free JSON with a setup bearer. Bun still checks the origin,
+grant, identity, expiry, attempts and connection revision on the POST.
+Cross-site mutations and unrelated endpoints retain their previous policy.
+
+Ten Chromium journeys passed through local HTTPS, the Rust host and the
+Bun router with separate widget and API origins. Provider transport and
+account data were synthetic. Tests include a consumed grant, expiry in a
+suspended tab, mismatched metadata, and recovery from provider rejection.

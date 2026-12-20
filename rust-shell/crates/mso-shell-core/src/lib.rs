@@ -11,6 +11,7 @@ mod native_auth;
 pub mod origin;
 pub mod proxy;
 pub mod server;
+mod setup_cors;
 pub mod sse;
 pub mod sys_metrics;
 pub mod sys_procs;
