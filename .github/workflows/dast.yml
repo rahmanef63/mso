@@ -1,8 +1,13 @@
 name: OWASP ZAP Baseline
 
+# The scan target is an operator host that sleeps and reboots during the day. A weekly cron
+# landed on an offline host (Cloudflare 530) more often than not, so the baseline now tries
+# every six hours. An offline run scans nothing and proves nothing: it only stays green while a
+# reviewed scan has passed in the last seven days, and fails once that evidence is older.
+
 on:
   schedule:
-    - cron: "13 5 * * 4"
+    - cron: "13 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -13,8 +18,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  probe:
+    name: Is the scan target serving MSO
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      online: ${{ steps.probe.outputs.online }}
+    steps:
+      - name: Checkout target guard
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Exit 1 is a configuration error and fails here. Exit 2 means the configured host is not
+      # serving MSO; retry briefly so a tunnel reconnect does not count as offline.
+      - name: Probe the configured target
+        id: probe
+        run: |
+          online=false
+          for attempt in 1 2 3; do
+            set +e; node scripts/check-dast-target.mjs; code=$?; set -e
+            if [ "$code" -eq 0 ]; then online=true; break; fi
+            if [ "$code" -ne 2 ]; then exit "$code"; fi
+            [ "$attempt" -lt 3 ] && sleep 60
+          done
+          echo "online=$online" >> "$GITHUB_OUTPUT"
+          [ "$online" = true ] || echo "::warning::DAST target is offline; no scan this run."
+        env:
+          MSO_DAST_URL: ${{ vars.MSO_DAST_URL }}
+
   baseline:
     name: Passive production baseline
+    needs: probe
+    if: needs.probe.outputs.online == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -54,3 +95,36 @@ jobs:
         run: node scripts/check-zap-report.mjs report_json.json "${{ steps.zap.outcome }}"
         env:
           MSO_DAST_URL: ${{ vars.MSO_DAST_URL }}
+
+      - name: Record a passed reviewed scan
+        run: date -u +%Y-%m-%dT%H:%M:%SZ > zap-gate-passed.txt
+
+      - name: Keep the pass marker for offline runs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-gate-passed
+          path: zap-gate-passed.txt
+          retention-days: 30
+
+  freshness:
+    name: Recent passed scan while target is offline
+    needs: probe
+    if: needs.probe.outputs.online != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Require a passed scan in the last 7 days
+        run: |
+          last=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=zap-gate-passed&per_page=1" --jq '.artifacts[0].created_at // empty')
+          if [ -z "$last" ]; then
+            echo "::error::DAST target is offline and no reviewed scan has ever passed."; exit 1
+          fi
+          age=$(( ($(date -u +%s) - $(date -u -d "$last" +%s)) / 86400 ))
+          echo "Last passed scan: $last ($age days ago)"
+          if [ "$age" -ge 7 ]; then
+            echo "::error::DAST target is offline and the last passed scan is $age days old."; exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -40,4 +40,20 @@ describe("passive DAST requires an explicit safe target", () => {
     expect(rules.every(line => line.split("\t")[1] === "INFO")).toBe(true);
     expect(workflow).not.toContain("-I");
   });
+  it("scans only an online target and fails an offline run once the last pass is a week old", () => {
+    const workflow = readFileSync(".github/workflows/dast.yml", "utf8");
+    expect(workflow).toContain("if: needs.probe.outputs.online == 'true'");
+    expect(workflow).toContain("if: needs.probe.outputs.online != 'true'");
+    expect(workflow).toContain('if [ "$code" -ne 2 ]; then exit "$code"; fi');
+    expect(workflow).toContain("name: zap-gate-passed");
+    expect(workflow).toContain('if [ "$age" -ge 7 ]; then');
+    const marker = workflow.indexOf("- name: Record a passed reviewed scan");
+    expect(marker).toBeGreaterThan(workflow.indexOf("- name: Require only reviewed passive findings"));
+    expect(workflow.slice(marker, workflow.indexOf("freshness:"))).not.toMatch(/^\s*if:/m);
+  });
+  it("exits 2 for a configured but unreachable target", () => {
+    const result = spawnSync(process.execPath, ["scripts/check-dast-target.mjs"], { encoding: "utf8", env: { ...process.env, MSO_DAST_URL: "https://127.0.0.1:1/" } });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("does not serve the application");
+  });
 });
