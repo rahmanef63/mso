@@ -13,6 +13,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `integrations` verify the sibling widget origin through the hybrid host
+- `integrations` pair private setup grants with their forms and recover expired submissions
 - `integrations` preserve private setup through Rust and document Cloudflare MCP
 - `skills` recognize bilingual word order and service failure variants
 

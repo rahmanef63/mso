@@ -15,6 +15,15 @@ describe("integration connection registry", () => {
     expect(connectionMethods("github", "direct")[0]?.label).toBe("Personal access token fallback");
   });
 
+  it("offers Cloudflare provider OAuth separately from direct credentials and Composio", () => {
+    expect(connectionSources("cloudflare")).toEqual(["direct", "composio", "native-mcp"]);
+    const [native] = connectionMethods("cloudflare", "native-mcp");
+    expect(native).toMatchObject({ id: "provider-oauth", fields: [] });
+    expect(native.guidance.steps.join(" ")).toContain("https://mcp.cloudflare.com/mcp");
+    expect(native.guidance.reference).toContain("servers-for-cloudflare/");
+    expect(connectionMethods("cloudflare", "direct")[0].fields.some(f => f.key === "apiToken" && f.required)).toBe(true);
+  });
+
   it("does not reorder unrelated providers", () => {
     expect(connectionSources("vercel")).toEqual(["direct", "composio", "native-mcp"]);
   });

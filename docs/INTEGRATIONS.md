@@ -97,6 +97,21 @@ Cloudflare also documents bearer tokens for automation. Keep them in the
 client's secret store. Never paste a credential into an MSO tool argument,
 a setup URL or a chat message.
 
+A read-only example for an existing OAuth client uses the Cloudflare MCP
+`execute` tool. Replace the example domain with the one you manage.
+
+```js
+async () => {
+  const response = await cloudflare.request({
+    method: "GET", path: "/zones", query: { name: "example.com" }
+  });
+  return response.result.map(({ name, status }) => ({ name, status }));
+}
+```
+
+When using Composio, verify the selected toolkit with an account read. An active
+connection record alone cannot prove the upstream request will authenticate.
+
 ## Ownership and managed SI-Coder
 
 MSO Integrations owns provider/account authority. Batonly owns project plans, task state,
@@ -184,11 +199,17 @@ fields preserve existing values. Keys go directly to the MSO HTTPS endpoint, nev
 through MCP tool arguments, chat messages, widget state or browser storage. Success,
 expiry and navigation clear inputs. A failed provider check never replaces an old key.
 
-`render_mso_page` with `/integrations` opens this same manager. Page v7 retains
+`render_mso_page` with `/integrations` opens this same manager. Page v18 retains
 resource aliases for older clients, initializes the standard MCP Apps bridge, and
 uses the actual display mode returned by the host. Fullscreen fills the iframe's
 available viewport instead of retaining an inline height cap. The host still controls
 whether fullscreen is available and how large its viewport is.
+
+Choose **Reopen secure setup** to request a new, blank form for the same
+connection. A session closes on successful save or after ten minutes. An expired
+form discards the draft. Reopening never resubmits it. Environment destinations
+still require explicit confirmation. A missing authorization header can mean the
+proxy did not forward it. Keep the header private and check the forwarding rule.
 
 A connector that cached old tools must refresh to discover the new actions. A missing
 action or private grant is an explicit recoverable error, not evidence of successful

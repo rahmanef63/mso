@@ -5,6 +5,7 @@ import { LEGACY_PAGE_V12_URI, LEGACY_PAGE_V11_URI, LEGACY_PAGE_V10_URI, LEGACY_P
 describe("MCP Page lifecycle and cached resource migration", () => {
   it("serves current bytes to cached Page clients without advertising legacy aliases", async () => {
     const page = await readUiResource(MSO_PAGE_URI);
+    expect(await readUiResource("ui://mso/page-v17.html")).toMatchObject({ uri: "ui://mso/page-v17.html", text: page?.text });
     expect(await readUiResource("ui://mso/page-v13.html")).toMatchObject({ uri: "ui://mso/page-v13.html", text: page?.text });
     expect(await readUiResource(LEGACY_PAGE_V12_URI)).toMatchObject({ uri: LEGACY_PAGE_V12_URI, text: page?.text });
     expect(await readUiResource(LEGACY_PAGE_V11_URI)).toMatchObject({ uri: LEGACY_PAGE_V11_URI, text: page?.text });

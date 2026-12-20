@@ -83,7 +83,26 @@ function mountIntegrationForm(root,setup,access){
   root.replaceChildren();root.classList.add("integration");
   const token=access&&access.token,endpoint=access&&access.endpoint;
   const back=()=>{if(typeof access?.onBack==="function"){const b=integrationNode("button","← All integrations");b.type="button";b.className="back-link";b.addEventListener("click",access.onBack);root.append(b)}};back();
-  if(!token||!endpoint){root.append(integrationNode("h2","Secure form unavailable"),integrationNode("p","The chat host did not deliver private setup authorization. Reopen the form or use the browser entrypoint; never paste a credential into chat."));if(access?.openBrowser){const b=integrationNode("button","Open Integrations in browser");b.type="button";b.addEventListener("click",()=>access.openBrowser());root.append(b)}return()=>{root.replaceChildren();root.classList.remove("integration")}}
+  if(!token||!endpoint){
+    const message=integrationNode("p","The chat host did not deliver matching private setup authorization. Reopen the form or use the browser. Never paste a credential into chat.");
+    message.setAttribute("role","status");
+    root.append(integrationNode("h2","Secure form unavailable"),message);
+    if(access?.onReopen){
+      const retry=integrationNode("button","Reopen secure setup");
+      retry.type="button";retry.className="primary";
+      retry.addEventListener("click",async()=>{
+        retry.disabled=true;
+        try{await access.onReopen()}catch{message.textContent="Could not reopen setup. Open Integrations in the browser and select the same connection."}
+        finally{retry.disabled=false}
+      });
+      root.append(retry);
+    }
+    if(access?.openBrowser){
+      const browser=integrationNode("button","Open Integrations in browser");
+      browser.type="button";browser.addEventListener("click",()=>access.openBrowser());root.append(browser);
+    }
+    return()=>{root.replaceChildren();root.classList.remove("integration")};
+  }
   const convexDeployment=setup.provider==="convex"&&setup.method==="deployment";
   root.classList.add("setup-mounted");
   const card=integrationNode("section"),header=integrationNode("header"),heading=integrationNode("h2","Connect "+setup.title),identity=integrationNode("div");
@@ -162,7 +181,9 @@ function mountIntegrationForm(root,setup,access){
   form.addEventListener("submit",e=>e.preventDefault());
   form.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement){e.preventDefault();save.click()}});
   save.addEventListener("click",async e=>{
-    e.preventDefault();if(used||save.disabled||!form.reportValidity())return;
+    e.preventDefault();if(used||save.disabled)return;
+    if(setup.expiresAt<=Date.now()){clearTimeout(timer);expire("Setup expired. Reopen secure setup.");return}
+    if(!form.reportValidity())return;
     inputs.forEach(f=>f.actions?.mask());
     save.disabled=true;showError(configurationOnly?"Saving app configuration…":"Checking provider access…");
     const values={};for(const f of inputs)if(f.input.value)values[f.key]=setup.environment?f.input.value:f.input.value.trim();
@@ -177,7 +198,9 @@ function mountIntegrationForm(root,setup,access){
         return;
       }
       closeFields();clearTimeout(timer);attempts.textContent="";save.textContent="Saved";
-      status.textContent=setup.environment?"Environment secret saved at the provider.":data.verified?"Verified and saved in MSO.":"Saved in MSO. Verification is separate for this credential.";
+      status.textContent=setup.environment?"Environment secret saved at the provider.":
+        configurationOnly?"OAuth app configuration saved. Authorize the Google account separately.":
+        data.verified?"Verified and saved in MSO.":"Saved in MSO. Verification is separate for this credential.";
     }catch{if(!abort.signal.aborted&&!used)showError("Could not reach MSO. Check your connection and try again.")}
     finally{if(!used)save.disabled=false;for(const key of Object.keys(values))delete values[key]}
   });

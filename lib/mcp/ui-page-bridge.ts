@@ -22,12 +22,18 @@ function rpcRequest(method,params){
   });
 }
 function acceptPageResult(result){
-  captureIntegrationAccess(result);captureIntegrationAccess(window.openai&&window.openai.toolResponseMetadata);
   const value=unbox(result);
   if(!value||typeof value!=="object"||!validRoute(value.route)||!["home","monitor","project","diff","browser","app","integrations","sessions","assets"].includes(value.kind))return false;
   if(value.kind==="app"&&!safeAppResult(value.app))return false;
-  const key=JSON.stringify([value.route,value.kind,value.project,value.sha,value.app?.url,value.setup?.expiresAt]);
-  if(key===lastOutputKey){if(value.kind==="integrations"&&value.setup&&integrationAccess&&!body.querySelector("form")){current=value;render()}return true;}
+  const setup=value.kind==="integrations"?value.setup:null;
+  const access=integrationFormAccess(result,setup);
+  const key=JSON.stringify([value.route,value.kind,value.project,value.sha,value.app?.url,setup?.formId,setup?.expiresAt]);
+  if(key===lastOutputKey){
+    // Late private metadata can enable a waiting form. Duplicate events must preserve the draft.
+    if(access&&!integrationAccess){integrationAccess=access;render()}
+    return true;
+  }
+  integrationAccess=access;
   lastOutputKey=key;current=value;render();return true;
 }
 function acceptPageInput(params){
@@ -45,7 +51,7 @@ function onHostMessage(event){
   if(msg.method==="ui/notifications/tool-result"){if(msg.params?.isError)showError(new Error("The page tool reported an error. Retry from chat."));else if(!acceptPageResult(msg.params))showError(new Error("The host returned invalid page data."))}
   if(msg.method==="ui/notifications/tool-input")acceptPageInput(msg.params);
   if(msg.method==="ui/notifications/host-context-changed"){hostContext={...hostContext,...msg.params};applyHostGlobals()}
-  if(msg.method==="ui/resource-teardown"&&msg.id!==undefined){viewCleanup();pageResizeObserver?.disconnect();window.parent.postMessage({jsonrpc:"2.0",id:msg.id,result:{}},"*")}
+  if(msg.method==="ui/resource-teardown"&&msg.id!==undefined){integrationAccess=null;viewCleanup();pageResizeObserver?.disconnect();window.parent.postMessage({jsonrpc:"2.0",id:msg.id,result:{}},"*")}
 }
 async function initializeMcpPage(){
   try{

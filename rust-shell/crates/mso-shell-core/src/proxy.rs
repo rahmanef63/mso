@@ -114,7 +114,7 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/assistant", prefix: false, methods: &["POST"], max_body_bytes: 640 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/term/stream", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     // No general auth or machine response headers. Only the one-use setup bearer below.
-    RoutePolicy { path: "/api/integrations/setup", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/integrations/setup", prefix: false, methods: &["POST", "OPTIONS"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/mcp/activity", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/mcp/tokens", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/models/discover", prefix: false, methods: &["POST"], max_body_bytes: 8 * 1024, forward_authorization: false },
@@ -241,6 +241,9 @@ pub(crate) fn forward_api_request_with_mcp(
             body: br#"{"error":"method_not_allowed"}"#.to_vec(),
         };
     }
+    if req.method == "OPTIONS" && crate::setup_cors::is_setup(req.target) && !req.body.is_empty() {
+        return json_error(400, "unexpected_body");
+    }
     if req.body.len() > policy.max_body_bytes {
         return json_error(413, "request_too_large");
     }
@@ -313,7 +316,10 @@ fn forward_upstream(
 
     let mut wire = format!("{method} {target} HTTP/1.1\r\nHost: {host_header}\r\nConnection: close\r\n");
     push_header_if_safe(&mut wire, "Accept", Some(accept));
-    push_header_if_safe(&mut wire, "Cookie", req.cookie);
+    let setup = matches!(mode, UpstreamMode::Api { .. }) && crate::setup_cors::is_setup(target);
+    if !setup {
+        push_header_if_safe(&mut wire, "Cookie", req.cookie);
+    }
     push_header_if_safe(&mut wire, "Origin", req.origin);
     push_header_if_safe(&mut wire, "Sec-Fetch-Site", req.sec_fetch_site);
     if let Some(headers) = mcp {
@@ -325,11 +331,7 @@ fn forward_upstream(
         UpstreamMode::Api { .. } if is_integration_setup(method, target) => {
             // Mirror the Bun setup handler's wire format. Bun still validates the
             // origin, grant, expiry, attempts and exact connection revision.
-            let bearer = req.authorization.filter(|value| {
-                value.strip_prefix("Bearer ").is_some_and(|token| {
-                    token.len() == 43 && token.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-                })
-            });
+            let bearer = crate::setup_cors::setup_bearer(req.authorization);
             push_header_if_safe(&mut wire, "Authorization", bearer);
         }
         UpstreamMode::Api { forward_authorization: true } => {
@@ -370,7 +372,7 @@ fn forward_upstream(
         }
     }
     let is_mcp = matches!(mode, UpstreamMode::Api { .. }) && target.split('?').next() == Some("/mcp");
-    parse_http_response(&raw, mode, is_mcp).unwrap_or_else(|| json_error(502, "upstream_malformed_response"))
+    parse_http_response(&raw, mode, is_mcp, setup.then_some(req)).unwrap_or_else(|| json_error(502, "upstream_malformed_response"))
 }
 
 fn push_header_if_safe(wire: &mut String, name: &str, value: Option<&str>) {
@@ -393,7 +395,7 @@ fn json_error(status: u16, code: &str) -> ProxyResponse {
     }
 }
 
-fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool) -> Option<ProxyResponse> {
+fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: Option<&ForwardRequest<'_>>) -> Option<ProxyResponse> {
     let sep = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
     let head = std::str::from_utf8(&raw[..sep]).ok()?;
     let body_raw = &raw[sep + 4..];
@@ -415,7 +417,17 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool) -> Opti
             let v = val.trim();
             match key.as_str() {
                 "content-type" => content_type = v.to_string(),
-                "set-cookie" => extra_headers.push(("Set-Cookie".into(), v.to_string())),
+                "set-cookie" if setup.is_none() => extra_headers.push(("Set-Cookie".into(), v.to_string())),
+                "access-control-allow-origin" if setup.and_then(|request| request.origin) == Some(v) && v != "*" && v != "null" => {
+                    extra_headers.push(("Access-Control-Allow-Origin".into(), v.to_string()));
+                    extra_headers.push(("Vary".into(), "Origin".into()));
+                }
+                "access-control-allow-methods" if setup.is_some() && v == "POST, OPTIONS" => {
+                    extra_headers.push(("Access-Control-Allow-Methods".into(), v.to_string()));
+                }
+                "access-control-allow-headers" if setup.is_some() && v.eq_ignore_ascii_case("Authorization, Content-Type") => {
+                    extra_headers.push(("Access-Control-Allow-Headers".into(), v.to_string()));
+                }
                 "transfer-encoding" if v.to_ascii_lowercase().contains("chunked") => chunked = true,
                 "allow" if is_mcp && status == 405 && matches!(v, "POST" | "POST, GET") => {
                     extra_headers.push(("Allow".into(), v.to_string()));
@@ -485,6 +497,7 @@ mod tests {
             b"HTTP/1.1 200 OK\r\nContent-Security-Policy: sandbox\r\n\r\n",
             UpstreamMode::Api { forward_authorization: false },
             false,
+            None,
         ).unwrap();
         assert_eq!(response.extra_headers, vec![("Content-Security-Policy".into(), "sandbox".into())]);
     }

@@ -758,6 +758,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
                 req.x_forwarded_host.as_deref(),
                 req.cookie.as_deref(),
             )
+            && !crate::setup_cors::widget_allowed(cfg.api_origin.as_ref(), &to_forward_req(&req))
         {
             let _ = write_response(
                 stream,
