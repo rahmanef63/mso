@@ -71,6 +71,32 @@ and holds a short operation lease against concurrent deletion/relink/rotation.
 Provider-MCP OAuth is completed in the provider's client. Returning that route does
 not prove the external session is authorized, and MSO never falls back to a local key.
 
+### Connect Cloudflare
+
+For DNS inventory, choose **Cloudflare → MSO direct**. Create a
+[user API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
+with Zone Read for the intended zones. Add DNS Edit only for DNS changes.
+Paste the raw token in **API token**, with no `Bearer` prefix. Leave optional IDs
+blank unless you intend to select a particular target. MSO checks the user
+token and lists zones. A setup session error happens before those checks.
+
+For the [Cloudflare API MCP server](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/),
+choose **Cloudflare → Provider MCP**. The connection records the route. Add
+the following example to a client that supports remote MCP and complete
+Cloudflare OAuth in the browser. Review the requested permissions there.
+
+```json
+{
+  "mcpServers": {
+    "cloudflare-api": { "url": "https://mcp.cloudflare.com/mcp" }
+  }
+}
+```
+
+Cloudflare also documents bearer tokens for automation. Keep them in the
+client's secret store. Never paste a credential into an MSO tool argument,
+a setup URL or a chat message.
+
 ## Ownership and managed SI-Coder
 
 MSO Integrations owns provider/account authority. Batonly owns project plans, task state,

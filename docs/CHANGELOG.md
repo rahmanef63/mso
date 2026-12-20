@@ -13,11 +13,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `integrations` preserve private setup through Rust and document Cloudflare MCP
 - `skills` recognize bilingual word order and service failure variants
 
 **Changed**
 
 - `mcp` keep search helpers and access tests within module boundaries
+
+**Tests**
+
+- `integrations` keep the setup fixture fully parseable by Semgrep
 
 ## 2026-12-19
 

@@ -1,4 +1,4 @@
-use crate::http::McpRoutingHeaders;
+use crate::http::{is_integration_setup, McpRoutingHeaders};
 use crate::managed::{is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
 use crate::origin::HostOrigin;
 use std::io::{Read, Write};
@@ -113,6 +113,7 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/.well-known/oauth-", prefix: true, methods: &["GET"], max_body_bytes: 0, forward_authorization: true },
     RoutePolicy { path: "/api/assistant", prefix: false, methods: &["POST"], max_body_bytes: 640 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/term/stream", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    // No general auth or machine response headers. Only the one-use setup bearer below.
     RoutePolicy { path: "/api/integrations/setup", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/mcp/activity", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/mcp/tokens", prefix: false, methods: &["GET", "POST", "DELETE"], max_body_bytes: 16 * 1024, forward_authorization: false },
@@ -321,6 +322,16 @@ fn forward_upstream(
         push_header_if_safe(&mut wire, "Mcp-Name", headers.name.as_deref());
     }
     match mode {
+        UpstreamMode::Api { .. } if is_integration_setup(method, target) => {
+            // Mirror the Bun setup handler's wire format. Bun still validates the
+            // origin, grant, expiry, attempts and exact connection revision.
+            let bearer = req.authorization.filter(|value| {
+                value.strip_prefix("Bearer ").is_some_and(|token| {
+                    token.len() == 43 && token.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                })
+            });
+            push_header_if_safe(&mut wire, "Authorization", bearer);
+        }
         UpstreamMode::Api { forward_authorization: true } => {
             push_header_if_safe(&mut wire, "Authorization", req.authorization);
         }

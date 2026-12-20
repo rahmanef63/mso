@@ -26,8 +26,8 @@ const definitions: Record<InfraProviderId, InfraProviderDefinition> = {
     description: "Inspect zones and perform bounded per-record DNS changes; bulk zone writes are intentionally unavailable.",
     feature: true,
     fields: [
-      { key: "apiToken", label: "API token", secret: true, required: true, description: "Cloudflare token scoped to Zone:Read + DNS:Edit for the intended zones." },
-      { key: "zoneId", label: "Zone ID", secret: false, required: false, description: "Optional zone pin. MSO verifies the pinned zone still contains the requested hostname before writing." },
+      { key: "apiToken", label: "API token", secret: true, required: true, description: "Paste the user API token alone, without the Bearer prefix. Scope Zone Read to your zones. Add DNS Edit only for writes." },
+      { key: "zoneId", label: "Zone ID", secret: false, required: false, placeholder: "32 hexadecimal characters", description: "Optional zone pin. MSO verifies the pinned zone still contains the requested hostname before writing." },
       { key: "accountId", label: "Account ID", secret: false, required: false, description: "Optional account identifier for future account-scoped operations." },
     ],
   },
