@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { decodeCursor } from "@/lib/host/project-cursor";
 import { listProjectDirs, shortId } from "@/lib/host/project-roots";
 import { SKILL_FILE, SKILL_SCAN_LIMITS, type ProjectRef, type SkillTrust } from "./catalog-types";
 
@@ -44,9 +45,10 @@ export async function projectSkillReadable(skillDir: string, projectPath: string
 
 /** Every project on the box, already containment- and ownership-checked by
  *  `listProjectDirs`, as catalog-facing refs plus that walk's truncation report. */
-export async function discoveredProjects(): Promise<{ projects: ProjectRef[]; truncationReasons: string[] }> {
-  const { dirs, scan } = await listProjectDirs();
+export async function discoveredProjects(cursor?: string): Promise<{ projects: ProjectRef[]; truncationReasons: string[]; next?: string }> {
+  const { dirs, scan } = await listProjectDirs(decodeCursor(cursor));
   return {
+    next: scan.continuation?.cursor,
     projects: dirs.map(({ container, dir }) => projectRefFor(dir, container.path)),
     truncationReasons: scan.truncationReasons.map((reason) => `projects:${reason}`),
   };

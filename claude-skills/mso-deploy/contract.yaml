@@ -19,6 +19,9 @@ lifecycle:
   verify:
     - health
     - runtime
+    - rust-active-image
+    - rust-native-health
+    - mcp-read
 state:
   source_of_truth: live
   refresh: before-write

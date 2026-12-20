@@ -23,6 +23,11 @@ not missing features.
 - **Required context:** token scope (`read`/`write`/`exec`) and whether the project
   id/path is already known.
 
+Use exact tool and skill IDs when known. A search decision of `ambiguous` or `none`
+requires clarification before acting. Honor `read-only` across follow-up steps.
+Read prerequisite guides in order and validate each listed check. A guide or
+previous successful workflow cannot grant permission to act.
+
 ## Fast route
 
 1. `skills_search` query `mso-agent-bootstrap`, or `skills_read` this id. ChatGPT may

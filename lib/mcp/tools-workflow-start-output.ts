@@ -18,6 +18,8 @@ export const WORKFLOW_START_OUTPUT = {
     context: {
       type: "object",
       properties: {
+        guides: { type: "array", items: { type: "string" } },
+        selection: { type: "string" },
         memory: {
           type: "array", maxItems: 10, items: {
             type: "object",
@@ -78,6 +80,7 @@ export function workflowStartProjection(result: unknown): Record<string, unknown
   const bootstrap = row.bootstrap && typeof row.bootstrap === "object" ? row.bootstrap as Record<string, unknown> : {};
   const orchestration = bootstrap.orchestration && typeof bootstrap.orchestration === "object"
     ? bootstrap.orchestration as Record<string, unknown> : {};
+  const search = row.search as { selection?: { status?: string }; guides?: Array<{ id: string; checks: string[] }> } | undefined;
   const memory: Array<Record<string, unknown>> = [];
 
   if (Array.isArray(orchestration.agentMemory)) {
@@ -138,6 +141,8 @@ export function workflowStartProjection(result: unknown): Record<string, unknown
     ...progress,
     ...(workspace ? { workspace } : {}),
     context: {
+      ...(search?.selection ? { selection: search.selection.status } : {}),
+      ...(search?.guides ? { guides: search.guides.map(g => [g.id, ...g.checks].join(" · ")) } : {}),
       memory: memory.slice(0, 10),
       memoryHits: Number.isFinite(Number(orchestration.memoryHits))
         ? Math.max(0, Math.min(100, Math.round(Number(orchestration.memoryHits))))

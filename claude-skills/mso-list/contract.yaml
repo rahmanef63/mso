@@ -14,6 +14,10 @@ lifecycle:
     - skills_search
   validate:
     - catalog-freshness
+  verify:
+    - complete-pagination
+    - required-fields
+    - client-action-parity
 state:
   source_of_truth: live
   refresh: contextual

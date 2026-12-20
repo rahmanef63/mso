@@ -21,8 +21,8 @@ function normalize(parsed: SkillScanCursor): SkillScanCursor | undefined {
   const doneRoots = Array.isArray(parsed.doneRoots)
     ? [...new Set(parsed.doneRoots.filter((r): r is string => typeof r === "string" && r.length > 0 && r.length <= 4096))].slice(0, 512)
     : [];
-  const projectOffset = Number.isFinite(parsed.projectOffset)
-    ? Math.min(SKILL_SCAN_LIMITS.maxProjects, Math.max(0, Math.floor(parsed.projectOffset)))
+  const projectOffset = Number.isSafeInteger(parsed.projectOffset)
+    ? Math.max(0, Math.floor(parsed.projectOffset))
     : 0;
   const root = parsed.resume && typeof parsed.resume.root === "string" && parsed.resume.root.length <= 4096
     ? parsed.resume.root
@@ -34,6 +34,7 @@ function normalize(parsed: SkillScanCursor): SkillScanCursor | undefined {
   return {
     doneRoots,
     projectOffset,
+    ...(typeof parsed.projectCursor === "string" ? { projectCursor: parsed.projectCursor } : {}),
     ...(root ? { resume: { root, entriesConsumed: entries } } : {}),
   };
 }
@@ -64,4 +65,10 @@ export function decodeSkillCursor(raw: string | undefined): SkillScanCursor | un
   } catch {
     return undefined;
   }
+}
+
+/** External callers must not accidentally restart at page one after a key rotation. */
+export function checkedSkillCursor(raw: string | undefined) {
+  if (raw !== undefined && !decodeSkillCursor(raw)) throw new Error("Invalid or expired skill cursor. Restart at the first page.");
+  return raw;
 }

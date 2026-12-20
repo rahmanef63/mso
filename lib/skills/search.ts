@@ -1,8 +1,11 @@
-import { catalogSkillsDetailed, readSkillFile, type ProjectRef, type SkillInfo, type SkillScanReport } from "./catalog";
+import { catalogSkillsDetailed, type ProjectRef, type SkillInfo, type SkillScanReport } from "./catalog";
 import { listLearnedRecipes, type LearnedRecipe, type RecipeAccess, type RecipeMaturity } from "@/lib/workflow";
 import { recipeMaturity } from "@/lib/workflow/maturity";
 import { embedSkillText, hybridSemanticScore, prepareSemanticQuery, SKILL_EMBEDDING_VERSION } from "./semantic";
 import { compactSkillContract } from "./skill-contract";
+import { documentVector } from "./search-index";
+import { guidePlan } from "./guide-plan";
+import { normalizeIntent, officialCue, preferHealth, rankCandidates, restrictToReads, type Decision } from "./intent";
 
 export type SkillSearchToolDoc = {
   name: string;
@@ -33,6 +36,10 @@ export type SkillSearchHit = {
 
 export type SkillSearchOptions = {
   topK?: number;
+  cursor?: string;
+  cachePartition?: string;
+  recipeProject?: string;
+  readOnly?: boolean;
   includeUntrusted?: boolean;
   toolDocs?: SkillSearchToolDoc[];
   appDir?: string;
@@ -64,15 +71,23 @@ export async function searchSkillMemory(query: string, options: SkillSearchOptio
    *  catalog is a search over part of the box, and the caller has to be able to say so. */
   catalog: SkillScanReport;
   recommendedRecipe?: SkillSearchHit;
+  selection?: Decision;
+  guides?: ReturnType<typeof guidePlan>;
 }> {
   const preparedQuery = prepareSemanticQuery(query);
   const q = preparedQuery.raw;
+  const normalized = normalizeIntent(q);
+  const readOnly = options.readOnly || restrictToReads(q);
+  const partition = options.cachePartition ?? JSON.stringify(options.recipeAccess ?? null);
+  const score = (identity: string, text: string) =>
+    hybridSemanticScore(preparedQuery, text, documentVector(partition, identity, text));
   const topK = Math.min(Math.max(Math.round(options.topK ?? 8), 1), 20);
   const hits: SkillSearchHit[] = [];
-  const availableTools = options.toolDocs?.length ? new Set(options.toolDocs.map((t) => t.name)) : null;
+  const availableTools = options.toolDocs ? new Set(options.toolDocs.map((t) => t.name)) : null;
 
-  const recipes = options.recipeAccess ? await listLearnedRecipes(options.recipeAccess) : [];
+  const recipes = !readOnly && options.recipeAccess ? await listLearnedRecipes(options.recipeAccess) : [];
   for (const recipe of recipes) {
+    if (options.recipeProject && recipe.project !== options.recipeProject) continue;
     const maturity = recipeMaturity(recipe);
     const text = [
       recipe.intent,
@@ -102,18 +117,23 @@ export async function searchSkillMemory(query: string, options: SkillSearchOptio
     });
   }
 
-  const { skills, scan } = await catalogSkillsDetailed({ appDir: options.appDir, homeDir: options.homeDir, projects: options.projects });
+  const excerpts = new WeakMap<SkillInfo, string>();
+  const { skills, scan } = await catalogSkillsDetailed({
+    appDir: options.appDir, homeDir: options.homeDir, projects: options.projects, cursor: options.cursor, excerpts,
+  });
   for (const skill of skills) {
     if (!options.includeUntrusted && skill.trust === "untrusted") continue;
-    const content = skill.trust === "untrusted" ? "" : (await readSkillFile(skill.path))?.slice(0, 18_000) ?? "";
+    if (readOnly && !(skill.trust === "official" && skill.contract?.context.mode === "read")) continue;
+    const content = excerpts.get(skill) ?? "";
     const contractText = skill.contract ? JSON.stringify(compactSkillContract(skill.contract)) : "";
     const text = `${skill.id}\n${skill.name}\n${skill.project?.name ?? ""}\n${skill.description}\n${contractText}\n${content}`;
+    const base = score(JSON.stringify([skill.source, skill.trust, skill.path]), text) + skillQuality(skill);
     hits.push({
       kind: "skill",
       id: skill.id,
       name: skill.name,
       ...(skill.project ? { project: skill.project } : {}),
-      score: Math.max(0, Math.min(1, hybridSemanticScore(preparedQuery, text) + skillQuality(skill))),
+      score: Math.max(0, Math.min(1, base + (officialCue(skill, normalized) ? 0.55 : 0))),
       description: skill.description,
       source: skill.source,
       trust: skill.trust,
@@ -122,13 +142,14 @@ export async function searchSkillMemory(query: string, options: SkillSearchOptio
   }
 
   for (const tool of options.toolDocs ?? []) {
+    if (readOnly && tool.scope !== "read") continue;
     const params = Object.keys(tool.inputSchema?.properties ?? {}).join(" ");
     const text = `${tool.name}\n${tool.description}\n${params}`;
     hits.push({
       kind: "tool",
       id: tool.name,
       name: tool.name,
-      score: Math.min(1, hybridSemanticScore(preparedQuery, text) + 0.055),
+      score: Math.min(1, score(tool.scope, text) + (readOnly && preferHealth(tool.name, normalized) ? 0.7 : 0.055)),
       description: tool.description,
       source: "mcp",
       trust: "official",
@@ -136,18 +157,24 @@ export async function searchSkillMemory(query: string, options: SkillSearchOptio
     });
   }
 
-  const sorted = hits
-    .filter((h) => h.score >= 0.04)
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-    .slice(0, topK)
+  const { ranked, selection } = rankCandidates(hits, q, readOnly);
+  // Unknown text may have accidental vector collisions. Never present a
+  // mutation or a learned sequence as the first fallback for such a query.
+  const safeFallback = (h: SkillSearchHit) => h.kind === "tool" ? h.scope === "read"
+    : h.kind === "skill" && (h.trust === "untrusted" || h.contract?.mode === "read");
+  const candidates = selection.status === "none" ? ranked.filter(safeFallback) : selection.status === "ambiguous"
+    ? ranked.filter(h => h.kind === "skill" || (h.kind === "tool" && h.scope === "read")) : ranked;
+  const sorted = candidates.slice(0, topK)
     .map((h) => ({ ...h, score: Math.round(h.score * 1000) / 1000 }));
   return {
     engine: SKILL_EMBEDDING_VERSION,
     query: q,
     hits: sorted,
+    selection,
+    guides: "id" in selection && selection.kind === "skill" ? guidePlan(selection.id, skills) : undefined,
     catalog: scan,
-    recommendedRecipe: sorted.find((h) =>
-      h.kind === "recipe" && h.score >= 0.22 && h.maturity !== "observed" && (h.attempts ?? 0) >= 2,
+    recommendedRecipe: selection.status !== "suggested" ? undefined : sorted.find((h) =>
+      h.kind === "recipe" && !h.missingTools?.length && h.score >= 0.22 && h.maturity !== "observed" && (h.attempts ?? 0) >= 2,
     ),
   };
 }

@@ -1,5 +1,6 @@
 import { inspectProject, resolveProjectHint } from "@/lib/host/projects-api";
 import { discardWorkflowWorktreeIfUnchanged } from "@/lib/host/project-worktree";
+import { workflowUsage } from "@/lib/resources/workflow-usage";
 import { activeWorkflowForActor, cancelWorkflow, finishWorkflow, workflowStepProvenance } from "@/lib/workflow";
 import { getAgentSession } from "@/lib/agent/session-store";
 import { agentSessionLabel } from "@/lib/agent/session-name";
@@ -74,7 +75,7 @@ export const WORKFLOW_LIFECYCLE_TOOLS: McpTool[] = [
       });
       if (workflowActor)
         await disarmLocalAgentStandbyWorkflow(workflowActor, cancelled.workflow.id, "workflow cancelled");
-      return { ...cancelled, cleanup: await workflowCleanupResult(cancelled.workflow) };
+      return { ...cancelled, metrics: workflowUsage(cancelled.workflow.steps, false, false), cleanup: await workflowCleanupResult(cancelled.workflow) };
     },
   },
   {
@@ -199,7 +200,7 @@ export const WORKFLOW_LIFECYCLE_TOOLS: McpTool[] = [
         evidence: { receipt, valid: validation.valid, errors: validation.errors, path: evidencePath },
         automation,
         metrics: {
-          toolCalls: workflow.steps.length,
+          ...workflowUsage(workflow.steps, success, validation.valid),
           executionDurationMs: finished.currentDurationMs,
           retries: finished.recipe.lastQuality?.retries ?? 0,
           memoryHits: workflow.orchestration?.memoryHits ?? 0,

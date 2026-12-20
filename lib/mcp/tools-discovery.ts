@@ -1,7 +1,8 @@
 import { listProjects, inspectProject, projectCapabilities, publicProjectMcpServers, readProjectMcpServers, resolveProjectHint, PROJECT_LIMITS } from "@/lib/host/projects-api";
 import { projectCandidateRevision, searchProjectCandidateIndex } from "@/lib/host/project-candidate-index";
 import { catalogSkillsDetailed, resolveSkill, readSkillFile, skillIsExecutableByDefault, SKILL_SCAN_LIMITS } from "@/lib/skills/catalog";
-import { compactSkillContract } from "@/lib/skills/skill-contract";
+import { checkedSkillCursor } from "@/lib/skills/catalog-cursor";
+import { skillPage } from "@/lib/skills/catalog-page";
 import { type McpTool, str, opt, S, READ_ONLY } from "./tool-kit";
 
 // GLOBAL discovery: every project container the owner configured, and every skill
@@ -107,8 +108,8 @@ export const DISCOVERY_TOOLS: McpTool[] = [
       "List every SKILL.md MSO can see: the global roots (operator ~/.mso/skills, official MSO skills, hash-verified bundles, generic agent registries) AND the per-project roots " +
       "(.mso/skills, .claude/skills, .hermes/skills, .agents/skills, .codex/skills) of every project across every configured container. " +
       "Each row carries the exact catalog id to pass to skills_read — a project skill is <rootId>/<project>/<name>, so two projects may ship the same skill name in the same or different roots — plus trust, source and its project. " +
-      "Trust is earned, not assumed: a project skill is only `local` after realpath containment, owner uid and a regular non-symlink SKILL.md. " +
-      "Check `scan.truncated` before concluding a skill does not exist; when it is true, pass `scan.continuation.cursor` back as `cursor` to resume the scan.",
+      "Project skills are metadata only. Finish nextOffset pages with the same cursor, then reset offset and advance scan.continuation.cursor. " +
+      "For exact project skills on a resumed scan pass the same input cursor to skills_read.",
     scope: "read",
     annotations: READ_ONLY,
     limit: { key: "skills.list", max: 30, windowMs: 60_000 },
@@ -124,7 +125,7 @@ export const DISCOVERY_TOOLS: McpTool[] = [
       const project = opt(a, "project");
       const trust = opt(a, "trust");
       const query = opt(a, "query")?.toLowerCase();
-      const { skills: all, scan } = await catalogSkillsDetailed({ cursor: opt(a, "cursor") });
+      const { skills: all, scan } = await catalogSkillsDetailed({ cursor: checkedSkillCursor(opt(a, "cursor")) });
       const matched = all.filter((skill) => {
         if (project && !(skill.project?.id === project || skill.project?.path === project || skill.project?.name === project)) return false;
         if (trust && skill.trust !== trust) return false;
@@ -139,28 +140,7 @@ export const DISCOVERY_TOOLS: McpTool[] = [
           .filter((row, i, rows) => rows.findIndex((r) => r.projectId === row.projectId) === i)
         : undefined;
       const { limit, offset } = page(a, SKILL_PAGE_MAX, 100);
-      const pageRows = matched.slice(offset, offset + limit);
-      const hasMore = offset + pageRows.length < matched.length;
-      return {
-        total: matched.length,
-        offset,
-        limit,
-        hasMore,
-        ...(hasMore ? { nextOffset: offset + pageRows.length } : {}),
-        scan,
-        ...(ambiguousProjects ? { ambiguousProjects } : {}),
-        skills: pageRows.map((skill) => ({
-          id: skill.id,
-          name: skill.name,
-          description: skill.description,
-          source: skill.source,
-          trust: skill.trust,
-          instructionsReadable: skillIsExecutableByDefault(skill),
-          ...(skill.project ? { project: skill.project } : {}),
-          ...(skill.provenance ? { provenance: skill.provenance } : {}),
-          ...(skill.contract ? { contract: compactSkillContract(skill.contract) } : {}),
-        })),
-      };
+      return skillPage(matched, scan, offset, limit, ambiguousProjects);
     },
   },
   {
@@ -168,7 +148,7 @@ export const DISCOVERY_TOOLS: McpTool[] = [
     description:
       "Read one skill's SKILL.md by its EXACT catalog id from skills_list or skills_search (a project skill is <rootId>/<project>/<name>). " +
       "A bare name is accepted only when it is unambiguous; when several projects ship that name the call is refused and lists the exact ids, rather than guessing which project's instructions you meant. " +
-      "Instructions are returned for official, hash-verified, operator-local and ownership-verified project skills. " +
+      "Instructions are returned for official, hash-verified and operator-local skills. " +
       "An untrusted skill returns metadata only — inspect it as a file and move it into ~/.mso/skills after review to promote it. " +
       "The reader opens only a realpath'd file named SKILL.md, refuses a symlink at that name, and skips anything over the size cap.",
     scope: "read",
@@ -176,13 +156,16 @@ export const DISCOVERY_TOOLS: McpTool[] = [
     limit: { key: "skills.read", max: 60, windowMs: 60_000 },
     inputSchema: S({
       name: { type: "string", description: "Exact catalog id from skills_list, or an unambiguous bare name." },
+      cursor: { type: "string", description: "Same input cursor used to list the exact ID." },
     }, ["name"]),
     run: async (a) => {
       const id = str(a, "name");
-      const { skills, scan } = await catalogSkillsDetailed();
+      const cursor = checkedSkillCursor(opt(a, "cursor"));
+      const { skills, scan } = await catalogSkillsDetailed({ cursor });
       const { skill, ambiguous } = resolveSkill(skills, id);
       if (ambiguous)
         throw new Error(`"${id}" is ambiguous across projects — call skills_read with one exact id: ${ambiguous.join(", ")}`);
+      if (skill && (cursor || scan.truncated) && skill.id !== id) throw new Error("Incomplete scan: use an exact skill id");
       if (!skill) {
         const hint = scan.truncated ? " (the catalog scan was truncated: " + scan.truncationReasons.join(", ") + ")" : "";
         throw new Error(`unknown skill id "${id}" — call skills_list for the exact ids${hint}`);

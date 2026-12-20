@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { projectMcpRequestSent } from "@/lib/resources/workflow-usage";
 import { safeProviderFetch } from "./ssrf";
 import { readMcpResponse, type Rpc } from "./project-mcp-wire";
 import { mcpArgumentHeaders, mcpHeaderBindings, mcpHeaderValue } from "./project-mcp-headers";
@@ -26,7 +27,7 @@ async function post(server: Server, method: string, params: unknown, connection:
     if (["tools/call", "resources/read", "prompts/get"].includes(method) && typeof name === "string") headers.set("Mcp-Name", mcpHeaderValue(name));
     for (const [key, value] of Object.entries(mcpArgumentHeaders(bindings ?? [], input.arguments))) headers.set(key, value);
   } else if (connection.sessionId) headers.set("Mcp-Session-Id", connection.sessionId);
-  const response = await safeProviderFetch(server.url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
+  const response = await safeProviderFetch(server.url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) }, projectMcpRequestSent);
   const sessionId = response.headers.get("mcp-session-id") ?? undefined;
   if (notification) {
     await response.body?.cancel();

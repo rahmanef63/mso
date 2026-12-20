@@ -44,6 +44,8 @@ export type WorkflowStep = {
   target?: string;
   args?: Record<string, string | number | boolean>;
   durationMs?: number;
+  /** Requests written by the project MCP HTTP transport, including negotiation. */
+  projectMcpHttpRequests?: number;
   ts: string;
   replay?: WorkflowReplayHandle[];
   provenance?: WorkflowStepProvenance;

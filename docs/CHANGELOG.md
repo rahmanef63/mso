@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `mcp` resume sparse skill catalogs and rank trusted guides by intent
 - `integrations` use eye and copy icons for private key inputs
 
 ## 2026-12-19

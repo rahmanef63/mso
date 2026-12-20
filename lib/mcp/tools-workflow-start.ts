@@ -9,6 +9,7 @@ import { searchRepoMemory } from "@/lib/orchestration/repo-memory";
 import { readAutomationScript } from "@/lib/orchestration/repo-memory-artifacts";
 import type { WorkflowOrchestrationSnapshot } from "@/lib/orchestration/types";
 import { type McpTool, opt, S, str } from "./tool-kit";
+import { scoringPartition, workflowSearch } from "./skill-routing";
 import { toolsetInfo } from "./toolset";
 import { optionalStringList, visibleTools } from "./tools-learning-shared";
 import { WORKFLOW_START_OUTPUT, workflowStartProjection } from "./tools-workflow-start-output";
@@ -42,15 +43,15 @@ export const WORKFLOW_START_TOOL: McpTool = {
       const projectHint = opt(a, "project");
       const project = projectHint ? await resolveProjectHint(projectHint).catch(() => null) : null;
       if (project?.path && context.principal && context.sessionId) await updateAgentSessionLocation(context.principal, context.sessionId, project.path).catch(() => undefined);
-      const tools = await visibleTools(context.scope, context.toolProfile);
       const intentRoute = routeIntentText(intent);
-      const routedTools = intentRoute.catalogMatched ? tools.filter((tool) => intentRoute.tools.includes(tool.name) || tool.name === "workflow_start") : tools;
+      const { tools, readOnly, catalogMatched, routedTools } = workflowSearch(
+        await visibleTools(context.scope, context.toolProfile), context, intent, opt(a, "constraints"), intentRoute);
       const [repository, projectKnowledge] = project ? await Promise.all([inspectProject(project, { includeGitStatus: context.scope === "exec" }).catch(() => undefined),
         readProjectKnowledge(project.path).catch(() => undefined)]) : [undefined, undefined] as const;
       const changedPaths = gitChangedPaths(repository?.git.changes ?? []);
       const { search, reusablePool, candidateSearch, candidatePool } = await workflowStartCandidateContext({
         intent, recipeOwner, scope: context.scope, project, projectHint, repository,
-        catalogMatched: intentRoute.catalogMatched, routedTools,
+        catalogMatched, routedTools, readOnly, cachePartition: scoringPartition(context, project?.path),
       });
       const affectedPaths = optionalStringList(a.affected_paths, 80), reservedResources = optionalStringList(a.reserved_resources, 40);
       const contention = project
@@ -68,7 +69,7 @@ export const WORKFLOW_START_TOOL: McpTool = {
         ? await readAutomationScript(project.path, `script_${search.recommendedRecipe.id}`).catch(() => null)
         : null;
       const projectKeys = [project?.id, project?.path, project?.name, projectHint].filter((value): value is string => Boolean(value));
-      let graphAutomation = await findMatchingWorkflowGraph(recipeOwner, intent, projectKeys).catch(() => null);
+      let graphAutomation = readOnly || (search.selection && search.selection.status !== "suggested") || (projectHint && !project) ? null : await findMatchingWorkflowGraph(recipeOwner, intent, projectKeys).catch(() => null);
       if (!graphAutomation && search.recommendedRecipe) {
         const fullRecipe = (await listLearnedRecipes({ actor: recipeOwner, scope: context.scope })).find((recipe) => recipe.id === search.recommendedRecipe?.id);
         if (fullRecipe) graphAutomation = await ensureLearnedWorkflowGraph(fullRecipe).catch(() => null);
@@ -87,7 +88,7 @@ export const WORKFLOW_START_TOOL: McpTool = {
             : "This is a candidate route from repeated successes. Use it as a planning shortcut, but verify the current task independently.",
       } : undefined;
       const compactSearch = {
-        engine: search.engine,
+        engine: search.engine, selection: search.selection, guides: search.guides,
         query: search.query,
         catalog: search.catalog,
         hits: search.hits.slice(0, 5).map((hit) => ({
@@ -127,7 +128,7 @@ export const WORKFLOW_START_TOOL: McpTool = {
       };
       const toolset = {
         ...toolsetInfo(tools, context.scope, context.toolProfile),
-        activePack: { source: intentRoute.catalogMatched ? "catalog" : "semantic-fallback",
+        activePack: { source: catalogMatched ? "catalog" : "semantic-fallback",
           count: routedTools.length, names: routedTools.map((tool) => tool.name).slice(0, 20) },
       };
       const discovery = {
@@ -196,7 +197,7 @@ export const WORKFLOW_START_TOOL: McpTool = {
             `[MSO] connected · ${context.scope} scope · ${toolset.toolCount} tools · ${toolset.version}/${toolset.hash}`,
             project ? `[Project] ${project.hint} → ${project.path} (${project.matchedBy})` : `[Project] ${projectHint ?? "not specified"}`,
             `[Risk] ${classification.risk} · ${classification.complexity} complexity · ${classification.contention} contention · ${classification.isolation}`,
-            `[Catalog] ${intentRoute.catalogMatched ? intentRoute.routeIds.join(", ") : "semantic fallback"} · ${routedTools.length}/${tools.length} tool docs scored`,
+            `[Catalog] ${catalogMatched ? intentRoute.routeIds.join(", ") : "semantic fallback"} · ${routedTools.length}/${tools.length} tool docs scored`,
             `[Knowledge] ${projectKnowledge?.exists ? `${projectKnowledge.bytes} bytes always-on` : "not configured"}`,
             `[Memory] ${agentMemory.length} agent + ${repoMemory.length} repo-local hit(s) · ${search.recommendedRecipe ? `${search.recommendedRecipe.maturity ?? "candidate"} recipe available` : "no reusable recipe selected"} · ~${contextEstimateTokens} context tokens`,
             ...(recipePlan ? [`[Recipe] ${recipePlan.maturity} · ${recipePlan.attempts} attempts · ${recipePlan.successRate}% success · ${recipePlan.steps.length} reusable step(s)`] : []),

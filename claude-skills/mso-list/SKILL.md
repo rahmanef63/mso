@@ -9,6 +9,14 @@ metadata:
 
 # /mso-list — capability inventory + live audit
 
+For skills, drain `nextOffset` with the current cursor before advancing to
+`scan.continuation.cursor` at offset zero. Keep the input cursor with each exact ID
+for `skills_read`. Stop and report an incomplete inventory on a repeated cursor.
+Count readable and metadata-only skills separately. Compare the client's argument
+names, including `project_mcp_tools.query` and `integration_setup_open.environment`,
+against a fresh `tools/list` for the same profile, scope and account. If they differ,
+refresh client actions after the operator updates the server and verify with a read.
+
 Run the audit from the installed repo, not a hardcoded home path:
 
 ```bash

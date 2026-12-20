@@ -427,6 +427,37 @@ land in a truncated page is stream order.
 There are deliberately **two** paginations and a client needs both: `hasMore`/`nextOffset`
 walks the rows of one scan, `scan.continuation.cursor` resumes the scan itself past a cap.
 
+Drain each skill page with its **input** cursor and `nextOffset`. The result byte budget
+can shorten a page below the requested limit. Once `hasMore` is false, reset the offset
+to zero and pass the scan continuation, including across a window of empty projects.
+Save the input cursor with an exact ID for `skills_read`. On an invalid or expired
+cursor, start a fresh scan. Use `skills_search.cursor` for another scan window.
+Scores and totals apply to the current window. An untrusted result is metadata only.
+
+### Routing and verification
+
+Exact visible IDs precede curated guide aliases and semantic ranking. English and
+Indonesian cues can promote official guides. A `read-only` decision excludes write
+and execution recommendations. Clarify an `ambiguous` or `none` decision before
+acting. The ordered `guides` list contains reading prerequisites and verification
+checks. Execution still requires the current caller's permissions and approvals.
+
+Only derived document vectors are cached for up to 30 seconds, at most 512 entries.
+The key includes the current account, session, grant, visibility, available project
+context, document content and versions. The scanner still checks trust on every
+search. After an operator update compare a fresh `tools/list` with the connected
+client's action definitions under the same scope. Refresh stale actions and check
+`project_mcp_tools.query`, `integration_setup_open.environment` and the skill cursors
+in the legacy profile. In V3 use the corresponding domain actions and help schemas.
+
+Workflow finish and cancel metrics cover the recorded step window (up to 300).
+`toolCalls` counts recorded operations, excluding lifecycle calls and skill search.
+`projectMcpHttpRequests` counts requests sent by the project MCP HTTP transport,
+including protocol negotiation. Coalesced reads count once at the sending invocation.
+Historical steps may lack request counts. Other provider APIs and stdio are outside
+this metric. The p50 and p95 durations use nearest ranks over timed steps. Success
+and validity of the supplied evidence are separate fields.
+
 ### Ids, so nothing shadows anything
 
 A global skill is addressed by bare name. A project is `<rootId>/<name>` and a project

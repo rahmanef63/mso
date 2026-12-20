@@ -3,6 +3,7 @@ import { projectCandidateRevision, searchProjectCandidateIndex } from "@/lib/hos
 import { inspectProject, type ProjectResolution } from "@/lib/host/projects-api";
 import { findReusableRecipe, recipeMaturity, type WorkflowCandidatePool } from "@/lib/workflow";
 import { searchSkillMemory } from "@/lib/skills/search";
+import { ambiguousIntent, isGuideAlias } from "@/lib/skills/intent";
 import type { McpTool } from "./tool-kit";
 export async function workflowStartCandidateContext(input: {
   intent: string;
@@ -13,10 +14,14 @@ export async function workflowStartCandidateContext(input: {
   repository?: Awaited<ReturnType<typeof inspectProject>>;
   catalogMatched: boolean;
   routedTools: McpTool[];
+  readOnly?: boolean;
+  cachePartition?: string;
 }) {
   const { intent, recipeOwner, scope, project, projectHint, repository, catalogMatched, routedTools } = input;
   const recipeProject = project?.path ?? projectHint;
-  const reusableRecipe = recipeProject
+  const reuse = !input.readOnly && !ambiguousIntent(intent) && !isGuideAlias(intent) && !routedTools.some(t => t.name === intent)
+    && !/^[\w-]+$/.test(intent) && !(projectHint && !project);
+  const reusableRecipe = reuse && recipeProject
     ? await findReusableRecipe({ actor: recipeOwner, scope: scope, intent, project: recipeProject }).catch(() => undefined)
     : undefined;
   const reusablePool = reusableRecipe?.candidatePool;
@@ -58,12 +63,13 @@ export async function workflowStartCandidateContext(input: {
         })),
       ],
       catalog: { truncated: false, truncationReasons: [], scannedRoots: 0, scannedProjects: 0 },
-      ...(maturity === "observed" ? {} : { recommendedRecipe: recipeHit }),
+      ...(maturity === "observed" || missingTools.length ? {} : { recommendedRecipe: recipeHit }),
     };
   } else {
     search = await searchSkillMemory(intent, {
       topK: catalogMatched ? 5 : 7,
-      recipeAccess: { actor: recipeOwner, scope: scope },
+      cachePartition: input.cachePartition, readOnly: input.readOnly, recipeProject: project?.path,
+      ...(reuse ? { recipeAccess: { actor: recipeOwner, scope } } : {}),
       toolDocs: routedTools.map((tool) => ({
         name: tool.name, description: tool.description, scope: tool.scope, inputSchema: tool.inputSchema,
       })),

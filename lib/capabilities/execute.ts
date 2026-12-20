@@ -15,6 +15,7 @@ import { recipeActor, workflowActor, type CapabilityAgentContext } from "./actor
 import { capabilityRateLimited } from "./rate-limit";
 import { flowFields, recordAgentEvent, sessionDetail, workflowFromResult } from "./execution-support";
 import { withIsolatedFilesystem } from "@/lib/host/fs-api";
+import { requestUsage } from "@/lib/resources/workflow-usage";
 import { beginSliceCall, recordSliceUsage, serializedBytes, sliceConcurrency } from "@/lib/resources/ledger";
 import { sliceForTool } from "@/lib/resources/attribution";
 
@@ -150,6 +151,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
   const trail = resolved.audit, auditTarget = trail?.targetArg != null ? String(args[trail.targetArg] ?? "") : undefined;
   const activityId = newActivityId();
   if (!workflowProbe) void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "started", scope, ...initialFlow, target });
+  const usage = { projectMcpHttpRequests: 0 };
   try {
     if (presence)
       await touchLocalAgentPresence(
@@ -165,7 +167,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     const needsIsolation = !lifecycle && activeWorkflow?.orchestration?.isolation === "isolated-worktree";
     const isolatedRoot = needsIsolation ? activeWorkflow?.orchestration?.workspacePath : undefined;
     if (needsIsolation && effectiveScope !== "read" && !isolatedRoot) throw new Error("isolated workflow has no verified workspace");
-    const result = await withIsolatedFilesystem(isolatedRoot, () => tool.run(args, {
+    const result = await requestUsage.run(usage, () => withIsolatedFilesystem(isolatedRoot, () => tool.run(args, {
       signal:context?.signal,
       liveAuthorization:context?.liveAuthorization,
       actor,
@@ -181,7 +183,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
       capabilities: context?.capabilities,
       authorizationGrant: context?.authorizationGrant,
       toolProfile: context?.toolProfile,
-    }), { readOnly: effectiveScope === "read" });
+    }), { readOnly: effectiveScope === "read" }));
     const reportedFailure = capabilityReportedFailure(result) || trail?.outcome?.(result)?.ok === false;
     const completedState = reportedFailure ? "failed" : "completed";
     if (trail) {
@@ -193,7 +195,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: completedState, scope, ...flowFields(completedWorkflow), target, durationMs });
       await recordWorkflowStep(flowActor, completedWorkflow?.id, {
-        id: activityId, tool: name, state: completedState, target, args, durationMs, ts: new Date().toISOString(),
+        id: activityId, tool: name, state: completedState, target, args, durationMs, ...usage, ts: new Date().toISOString(),
         ...(replay.length ? { replay } : {}),
       });
       await recordAgentEvent(context, name, completedState, args, completedWorkflow?.id, target);
@@ -206,7 +208,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     if (trail) void audit({ action: trail.action, actor, target: auditTarget, ok: false, detail: message.slice(0, 200), meta: { via: "mcp", scope } });
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "failed", scope, ...initialFlow, target, durationMs, detail: message.slice(0, 220) });
-      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "failed", target, args, durationMs, ts: new Date().toISOString() });
+      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "failed", target, args, durationMs, ...usage, ts: new Date().toISOString() });
       await recordAgentEvent(context, name, "failed", args, activeWorkflow?.id, target);
     }
     if (presence)
