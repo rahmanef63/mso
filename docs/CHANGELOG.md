@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `mcp` follow the host theme and protect private setup in AI widgets
 - `mcp` resume sparse skill catalogs and rank trusted guides by intent
 - `integrations` use eye and copy icons for private key inputs
 
