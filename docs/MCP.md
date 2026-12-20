@@ -140,7 +140,7 @@ clients control their own confirmation dialogs.
 ## The three scopes
 
 Picked per token, on the consent screen, capped by `OS_MCP_MAX_SCOPE`. New installations start with
-a `read` ceiling. The consent screen defaults to `read` even when the ceiling is higher. The OAuth
+a `read` ceiling, and a deployment that leaves the variable unset, empty or invalid also gets `read`. The consent screen defaults to `read` even when the ceiling is higher. The OAuth
 discovery metadata advertises `read`, `write`, `exec`, and `offline_access`; lowering the ceiling does
 not remove the protocol vocabulary, it prevents consent from granting a higher operational tier.
 

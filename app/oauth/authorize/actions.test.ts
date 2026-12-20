@@ -105,3 +105,26 @@ describe("OAuth consent approval", () => {
     expect(mocks.storeCode).not.toHaveBeenCalled();
   });
 });
+
+describe("OAuth consent issuer binding", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireSession.mockResolvedValue(true);
+    mocks.randomToken.mockReturnValue("mso_code_test");
+    mocks.getClient.mockResolvedValue({ name: "ChatGPT", profile: "chatgpt", redirectUris: ["https://chatgpt.com/connector/oauth/test"] });
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("refuses when neither OS_PUBLIC_ORIGIN nor the route supplies an issuer", async () => {
+    vi.stubEnv("OS_PUBLIC_ORIGIN", "");
+    await expect(approve(form())).resolves.toEqual({ ok: false, error: "OAuth resource/issuer mismatch." });
+    expect(mocks.storeCode).not.toHaveBeenCalled();
+  });
+
+  it("uses the issuer the route resolved when OS_PUBLIC_ORIGIN is unset", async () => {
+    vi.stubEnv("OS_PUBLIC_ORIGIN", "");
+    await expect(approve(form(), "https://mso.example.test")).resolves.toMatchObject({ ok: true });
+    await expect(approve(form(), "https://other.example.test")).resolves.toEqual({ ok: false, error: "OAuth resource/issuer mismatch." });
+  });
+});

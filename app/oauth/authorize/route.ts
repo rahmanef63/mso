@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/auth/require-session";
 import { getClient, isAutoRegisterableClientId } from "@/lib/mcp/store";
 import { isAllowedRedirect } from "@/lib/mcp/pkce";
 import { denyUrl, selfUrl } from "@/lib/mcp/redirect";
+import { publicOrigin } from "@/lib/mcp/origin";
 import { defaultConsentScope, maxScope, mcpEnabled, type Scope } from "@/lib/mcp/scope";
 import { readRequestText, RequestBodyError } from "@/lib/security/request-body";
 import { approve } from "./actions";
@@ -33,17 +34,10 @@ function htmlPage(title: string, body: string, status = 200, callback?: string):
   });
 }
 
-function resolveIssuer(h: Headers): string {
-  const configured = process.env.OS_PUBLIC_ORIGIN?.trim();
-  const forwardedHost = h.get("x-forwarded-host")?.split(",")[0].trim();
-  const host = forwardedHost || h.get("host")?.trim() || "";
-  const isLoopback = host.startsWith("localhost") || host.startsWith("127.") || host.startsWith("[::1]");
-  const proto = h.get("x-forwarded-proto")?.split(",")[0].trim() || (isLoopback ? "http" : "https");
-  try {
-    return configured ? new URL(configured).origin : new URL(`${proto}://${host}`).origin;
-  } catch {
-    return "";
-  }
+// Same origin rule as /oauth/token and the discovery documents: OS_PUBLIC_ORIGIN,
+// otherwise the request's own Host. Forwarded host headers are never trusted.
+function resolveIssuer(req: Request): string {
+  return publicOrigin(req);
 }
 
 export async function GET(req: Request): Promise<MsoResponse> {
@@ -54,7 +48,7 @@ export async function GET(req: Request): Promise<MsoResponse> {
   const one = (k: string) => q[k] ?? "";
 
   const clientId = one("client_id");
-  const issuer = resolveIssuer(req.headers);
+  const issuer = resolveIssuer(req);
   const expectedResource = issuer ? `${issuer}/mcp` : "";
   const resource = one("resource") || expectedResource;
   const offlineAccess = one("scope").split(/\s+/).includes("offline_access");
@@ -162,7 +156,7 @@ export async function POST(req: Request): Promise<MsoResponse> {
     }
     return htmlPage("Authorization refused", '<h1>Authorization refused</h1><p role="alert">Invalid authorization form body.</p>', 400);
   }
-  const result = await approve(form);
+  const result = await approve(form, resolveIssuer(req));
   if (!result.ok) {
     return htmlPage("Authorization refused", `<h1>Authorization refused</h1><p role="alert">${esc(result.error)}</p>`, 400);
   }

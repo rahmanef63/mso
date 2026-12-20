@@ -53,3 +53,11 @@ if (protectedRoots.some((root) => under(real(os.tmpdir()), root))) {
     process.env.TEMP = usable;
   }
 }
+
+// The MCP token store defaults to ~/.mso/mcp.json. A suite that imports the store
+// before pointing OS_MCP_STORE at a fixture would otherwise write test grants into
+// the operator's real store (120 "fixture" exec tokens were found there on
+// 2026-12-21). Give every worker a throwaway store unless the suite sets its own.
+if (!process.env.OS_MCP_STORE) {
+  process.env.OS_MCP_STORE = path.join(os.tmpdir(), `mso-vitest-mcp-${process.pid}`, "mcp.json");
+}

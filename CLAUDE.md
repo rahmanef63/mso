@@ -305,8 +305,12 @@ the real runtime and working analogue before changing a tool or skill contract.
 - Scope ladder `read < write < exec`, picked per token on the consent page, capped by
   `OS_MCP_MAX_SCOPE`. Fresh installs write `OS_MCP_ENABLED=0` and `OS_MCP_MAX_SCOPE=read`
   (explicitly set `OS_MCP_ENABLED=1` and raise `OS_MCP_MAX_SCOPE` to `write` or `exec` only
-  when required; if `OS_MCP_MAX_SCOPE` is omitted from the environment, the runtime ceiling
-  defaults to `exec`). On `/oauth/authorize`, consent always preselects `read` regardless of
+  when required; if `OS_MCP_MAX_SCOPE` is omitted, empty or not a known scope, the runtime
+  ceiling fails closed to `read`, and unattended workflow webhooks inherit that ceiling). The
+  Rust port of this rule is `rust-shell/crates/mso-shell-core/src/mcp_policy.rs`; both runtimes
+  test against `security/mcp-scope-ceiling.tsv`, so change them together. The OAuth issuer on
+  `/oauth/authorize` uses `publicOrigin(req)` like `/oauth/token` and discovery: `OS_PUBLIC_ORIGIN`,
+  otherwise the request Host, never `X-Forwarded-Host`. On `/oauth/authorize`, consent always preselects `read` regardless of
   the configured ceiling. `tools/list` filters by granted scope AND `tools/call` re-checks it —
   a client can call a name it was never shown.
 - **Tool names are an MSO public API contract.** Keep global names MSO-owned and generic.

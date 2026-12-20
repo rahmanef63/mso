@@ -1,0 +1,16 @@
+# OS_MCP_MAX_SCOPE -> effective MCP ceiling. Shared by the Bun runtime test
+# (lib/capabilities/scope-policy.parity.test.ts) and the Rust port
+# (rust-shell/crates/mso-shell-core/src/mcp_policy.rs) so both prove the same rule.
+# Columns: expected<TAB>raw value. <unset> means the variable is absent.
+read	<unset>
+read	
+read	   
+read	read
+write	write
+exec	exec
+exec	 Exec 
+write	WRITE
+read	root
+read	admin
+read	exec,write
+read	read write exec

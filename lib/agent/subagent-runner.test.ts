@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// This suite exercises an exec-enabled deployment; the runtime default is read.
+process.env.OS_MCP_MAX_SCOPE = "exec";
 const stream = vi.fn();
 const dispatch = vi.fn();
 const device = vi.hoisted(() => vi.fn());

@@ -84,12 +84,14 @@ describe("the scope ladder is the ONLY thing that narrows the catalog", () => {
     vi.stubEnv("OS_MCP_MAX_SCOPE", "write");
     expect(clampScope("exec")).toBe("write");
     vi.stubEnv("OS_MCP_MAX_SCOPE", "nonsense");
-    expect(maxScope(), "a malformed ceiling must fail closed, never open").toBe("write");
+    expect(maxScope(), "a malformed ceiling must fail closed, never open").toBe("read");
     vi.unstubAllEnvs();
   });
 
   it("defaults OAuth consent to least-privilege read even when ceiling allows exec", () => {
     vi.stubEnv("OS_MCP_MAX_SCOPE", "");
+    expect(maxScope(), "an unset ceiling fails closed").toBe("read");
+    vi.stubEnv("OS_MCP_MAX_SCOPE", "exec");
     expect(maxScope()).toBe("exec");
     expect(defaultConsentScope(maxScope())).toBe("read");
     expect(parseScope(undefined), "an absent request is still least-privilege").toBe("read");
