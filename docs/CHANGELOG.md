@@ -20,6 +20,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `mcp` keep search helpers and access tests within module boundaries
 
+**Tests**
+
+- `integrations` keep the setup fixture fully parseable by Semgrep
+
 ## 2026-12-19
 
 **Added**
