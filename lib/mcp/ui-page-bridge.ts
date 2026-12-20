@@ -24,13 +24,19 @@ function rpcRequest(method,params){
 }
 function acceptPageResult(result){
   if(pageStopped)return false;
-  captureIntegrationAccess(result);captureIntegrationAccess(window.openai&&window.openai.toolResponseMetadata);
   const payload=unbox(result);
   const value=payload?.ok===true&&["render_page","render_surface"].includes(payload.action)?payload.data:payload;
   if(!value||typeof value!=="object"||!validRoute(value.route)||!["home","monitor","project","diff","browser","app","integrations","sessions","assets"].includes(value.kind))return false;
   if(value.kind==="app"&&!safeAppResult(value.app))return false;
-  const key=JSON.stringify([value.route,value.kind,value.project,value.sha,value.app?.url,value.setup?.expiresAt]);
-  if(key===lastOutputKey){if(value.kind==="integrations"&&value.setup&&integrationAccess&&!body.querySelector("form")){current=value;render()}return true;}
+  const setup=value.kind==="integrations"?value.setup:null;
+  const access=integrationFormAccess(result,setup);
+  const key=JSON.stringify([value.route,value.kind,value.project,value.sha,value.app?.url,setup?.formId,setup?.expiresAt]);
+  if(key===lastOutputKey){
+    // Late private metadata can enable a waiting form. Duplicate events must preserve the draft.
+    if(access&&!integrationAccess){integrationAccess=access;render()}
+    return true;
+  }
+  integrationAccess=access;
   lastOutputKey=key;current=value;render();return true;
 }
 function acceptPageInput(params){

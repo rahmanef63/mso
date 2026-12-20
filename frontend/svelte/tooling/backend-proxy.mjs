@@ -89,7 +89,7 @@ const ROUTES = {
   "/api/v1/term/input": ["POST"],
   "/api/v1/term/resize": ["POST"],
   "/api/v1/term/close": ["POST"],
-  "/api/integrations/setup": ["POST"],
+  "/api/integrations/setup": ["POST", "OPTIONS"],
   "/api/mcp/activity": ["GET"],
   "/api/mcp/tokens": ["GET", "POST", "DELETE"],
   "/api/models/discover": ["POST"],

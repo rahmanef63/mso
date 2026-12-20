@@ -1,3 +1,4 @@
+import { SETUP_SECRET_ACTIONS } from "./setup-secret-actions";
 import { SETTINGS_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
 // The same DOM-only form runs in a temporary browser page and in MSO Page.
 // No input, capability, or provider response is sent through the MCP bridge.
@@ -34,72 +35,31 @@ export const INTEGRATION_FORM_STYLE = String.raw`
 
 export const INTEGRATION_FORM_SCRIPT = String.raw`
 function integrationNode(tag,value){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n}
-function setupSecretActions(input,label,row,signal,openBrowser){
-  const notice=integrationNode("small");
-  notice.setAttribute("role","status");
-  let timer,revision=0,pending=false;
-  const external=integrationNode("button","Open Integrations in MSO");
-  external.type="button";external.hidden=true;
-  external.addEventListener("click",async()=>{
-    const request=revision;
-    external.disabled=true;
-    try{
-      const result=await openBrowser();
-      if(result?.isError)throw new Error("Unavailable");
-    }catch{
-      if(request===revision)notice.textContent="Open MSO in your browser and select Integrations.";
-    }finally{if(request===revision)external.disabled=false}
-  },{signal});
-  function mask(){
-    revision++;clearTimeout(timer);pending=false;
-    external.hidden=true;external.disabled=false;
-    input.type="password";notice.textContent="";
-    decorateConnectionAction(eye,"Show "+label,"eye",true);
-    eye.setAttribute("aria-pressed","false");
-    eye.disabled=input.disabled;copy.disabled=input.disabled||!input.value;
-  }
-  const eye=connectionAction("Show "+label,"eye",()=>{
-    if(input.type==="text"){mask();return}
-    mask();input.type="text";
-    decorateConnectionAction(eye,"Hide "+label,"eye-off",true);
-    eye.setAttribute("aria-pressed","true");
-    timer=setTimeout(mask,30000);
-  },"",true);
-  eye.setAttribute("aria-controls",input.id);
-  const copy=connectionAction("Copy "+label,"copy",async()=>{
-    if(!input.value||pending||input.disabled)return;
-    mask();pending=true;
-    const request=revision;
-    try{
-      await navigator.clipboard.writeText(input.value);
-      if(request===revision)notice.textContent="Copied.";
-    }catch{
-      if(request===revision){
-        external.hidden=typeof openBrowser!=="function";
-        notice.textContent=external.hidden?"Copy failed. Check clipboard permissions.":"Copy failed. This host restricts the clipboard. Your draft stays here.";
-      }
-    }finally{
-      if(request===revision){pending=false;if(external.hidden)timer=setTimeout(mask,3000)}
-    }
-  },"",true);
-  input.autocapitalize="off";
-  input.addEventListener("input",()=>{
-    if(!input.value||pending||notice.textContent)mask();
-    copy.disabled=input.disabled||!input.value;
-  });
-  row.addEventListener("keydown",event=>{if(event.key==="Escape")mask()});
-  window.addEventListener("blur",mask,{signal});
-  window.addEventListener("pagehide",mask,{signal});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)mask()},{signal});
-  signal.addEventListener("abort",mask,{once:true});
-  row.append(eye,copy);mask();
-  return {notice,mask,external};
-}
+${SETUP_SECRET_ACTIONS}
 function mountIntegrationForm(root,setup,access){
   root.replaceChildren();root.classList.add("integration");
   const token=access&&access.token,endpoint=access&&access.endpoint;
   const back=()=>{if(typeof access?.onBack==="function"){const b=integrationNode("button","← All integrations");b.type="button";b.className="back-link";b.addEventListener("click",access.onBack);root.append(b)}};back();
-  if(!token||!endpoint){root.append(integrationNode("h2","Secure form unavailable"),integrationNode("p","The chat host did not deliver private setup authorization. Reopen the form or use the browser entrypoint; never paste a credential into chat."));if(access?.openBrowser){const b=integrationNode("button","Open Integrations in browser");b.type="button";b.addEventListener("click",()=>access.openBrowser());root.append(b)}return()=>{root.replaceChildren();root.classList.remove("integration")}}
+  if(!token||!endpoint){
+    const message=integrationNode("p","The chat host did not deliver matching private setup authorization. Reopen the form or use the browser. Never paste a credential into chat.");
+    message.setAttribute("role","status");
+    root.append(integrationNode("h2","Secure form unavailable"),message);
+    if(access?.onReopen){
+      const retry=integrationNode("button","Reopen secure setup");
+      retry.type="button";retry.className="primary";
+      retry.addEventListener("click",async()=>{
+        retry.disabled=true;
+        try{await access.onReopen()}catch{message.textContent="Could not reopen setup. Open Integrations in the browser and select the same connection."}
+        finally{retry.disabled=false}
+      });
+      root.append(retry);
+    }
+    if(access?.openBrowser){
+      const browser=integrationNode("button","Open Integrations in browser");
+      browser.type="button";browser.addEventListener("click",()=>access.openBrowser());root.append(browser);
+    }
+    return()=>{root.replaceChildren();root.classList.remove("integration")};
+  }
   const convexDeployment=setup.provider==="convex"&&setup.method==="deployment";
   root.classList.add("setup-mounted");
   const card=integrationNode("section"),header=integrationNode("header"),heading=integrationNode("h2","Connect "+setup.title),identity=integrationNode("div");
@@ -178,7 +138,9 @@ function mountIntegrationForm(root,setup,access){
   form.addEventListener("submit",e=>e.preventDefault());
   form.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement){e.preventDefault();save.click()}});
   save.addEventListener("click",async e=>{
-    e.preventDefault();if(used||save.disabled||!form.reportValidity())return;
+    e.preventDefault();if(used||save.disabled)return;
+    if(setup.expiresAt<=Date.now()){clearTimeout(timer);expire("Setup expired. Reopen secure setup.");return}
+    if(!form.reportValidity())return;
     inputs.forEach(f=>f.actions?.mask());
     save.disabled=true;showError(configurationOnly?"Saving app configuration…":"Checking provider access…");
     const values={};for(const f of inputs)if(f.input.value)values[f.key]=setup.environment?f.input.value:f.input.value.trim();
@@ -193,7 +155,9 @@ function mountIntegrationForm(root,setup,access){
         return;
       }
       closeFields();clearTimeout(timer);attempts.textContent="";save.textContent="Saved";
-      status.textContent=setup.environment?"Environment secret saved at the provider.":data.verified?"Verified and saved in MSO.":"Saved in MSO. Verification is separate for this credential.";
+      status.textContent=setup.environment?"Environment secret saved at the provider.":
+        configurationOnly?"OAuth app configuration saved. Authorize the Google account separately.":
+        data.verified?"Verified and saved in MSO.":"Saved in MSO. Verification is separate for this credential.";
     }catch{if(!abort.signal.aborted&&!used)showError("Save status unknown. Check Integrations before trying again.")}
     finally{if(!used)save.disabled=false;for(const key of Object.keys(values))delete values[key]}
   });

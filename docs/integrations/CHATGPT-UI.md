@@ -8,7 +8,7 @@ chooses List, Block or Page as a separate render step. The probe exists only to 
 | --- | --- | --- | --- |
 | List | `render_mso_list` | `ui://mso/list-v4.html` | Searchable compact collections and item actions |
 | Block | `render_mso_block` | `ui://mso/block-v6.html` | Validation, actions, bounded CRUD input/output |
-| Page | `render_mso_page`, `integration_setup_open` | `ui://mso/page-v18.html` | Native workspaces, session assets and reviewed project previews |
+| Page | `render_mso_page`, `integration_setup_open` | `ui://mso/page-v19.html` | Native workspaces, session assets and reviewed project previews |
 | Native probe | `mso_native_ui_probe` | `ui://mso/native-probe-v2.html` | Static diagnostic text only; no bridge, iframe, fetch, router or external dependency |
 
 ## Layout and identity
@@ -96,6 +96,12 @@ browser. Credentials travel directly to MSO using private, expiring setup author
 never through chat or ordinary tool arguments. Public guides remain readable without
 write access. Project MCP and automation contracts are in [automation flows](../AUTOMATION-FLOWS.md).
 
+Page v19 pairs each setup with private metadata using an independent, public
+`formId`. This identifier grants no access. The one-use authorization remains
+in private metadata. A missing or mismatched pair cannot mount editable fields.
+Late matching metadata can complete the form without reusing an earlier session.
+Hosts that still request the v17 resource receive the current implementation.
+
 User-installed HTML apps cannot grant themselves Page trust. The authenticated cockpit
 retains its framing protections; external sites keep their own authentication boundaries.
 
@@ -125,7 +131,7 @@ exact tools, counts and scopes are generated in [the catalog](../generated/MCP-C
 Resource CSP is explicit: Block allows no nested frames; Page includes only exact reviewed iframe origins and permits its MSO origin for private setup requests. OpenAI requires stricter review for `frameDomains`; this is an official review boundary, not a blanket iframe ban. `OS_MCP_UI_ORIGIN` controls the widget origin, otherwise
 the configured public origin derives it. Legacy redirect metadata supports Open in MSO.
 
-The three product resources and the isolated Native UI diagnostic probe are listed. Immediately previous canonical URIs remain read aliases after a cache-busting release (list-v3, block-v5, page-v17, native-probe-v1), together with the older compatibility aliases. Only the newest canonical URIs are advertised by resources/list. `workflow_status` and `render_mso_surface` remain app-only compatibility tools. `workflow_start` has no UI binding.
+The three product resources and the isolated Native UI diagnostic probe are listed. Immediately previous canonical URIs remain read aliases after a cache-busting release (list-v3, block-v5, page-v18, native-probe-v1), together with the older compatibility aliases. Only the newest canonical URIs are advertised by resources/list. `workflow_status` and `render_mso_surface` remain app-only compatibility tools. `workflow_start` has no UI binding.
 
 ## Verification and deployment
 
@@ -163,3 +169,13 @@ Official references:
 Native MSO UI must be invoked through the registered ChatGPT MCP App rather than a nested function wrapper. Each MSO installation therefore keeps its registered OpenAI App ID in the owner-private **OpenAI / ChatGPT App** Integrations connection. The public source repository does not contain the maintainer's App ID.
 
 Users get their own ID by enabling ChatGPT developer mode, registering their MSO remote MCP endpoint, completing tool scan/OAuth, and copying the App ID from app details (or the equivalent `plugin_asdk_app_...` technical ID from the browser URL). The private staging command writes canonical `asdk_app_...` only into the owner-private package. Version IDs are version-scoped metadata; MSO intentionally does not store or use them.
+
+### Private setup on the hybrid host
+
+Serve the widget on its configured HTTPS sibling origin. The browser sends
+a credential-free preflight to the public MSO origin before the JSON POST.
+The Rust host checks the sibling origin against Bun and forwards only the
+setup CORS response headers for this route. A preflight should return 204
+with the exact widget origin. If a host uses a different site, open
+Integrations directly in the browser. Never forward a session cookie or
+store a bearer in the app configuration to resolve a preflight failure.

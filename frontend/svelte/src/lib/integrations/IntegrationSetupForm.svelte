@@ -37,14 +37,15 @@
     values = {};
   }
   $effect(() => () => { controller.abort(); clearDraft(); });
+  function expire() {
+    expired = true;
+    fieldError = undefined;
+    error = "Setup expired. Reopen secure setup.";
+    clearDraft();
+  }
   $effect(() => {
     if (grant.schema.expiresAt <= 0) return;
-    const timer = setTimeout(() => {
-      expired = true;
-      fieldError = undefined;
-      error = "Setup expired. Reopen secure setup.";
-      clearDraft();
-    }, Math.max(0, grant.schema.expiresAt - Date.now()));
+    const timer = setTimeout(expire, Math.max(0, grant.schema.expiresAt - Date.now()));
     return () => clearTimeout(timer);
   });
   async function reopen() {
@@ -63,6 +64,8 @@
   }
   async function submit() {
     if (busy || expired) return;
+    // A background tab can resume before its expiry timer runs.
+    if (grant.schema.expiresAt > 0 && grant.schema.expiresAt <= Date.now()) return expire();
     attempted = true;
     error = "";
     fieldError = undefined;
@@ -75,7 +78,9 @@
       const result = await saveIntegrationSetup(grant.token, values, controller.signal);
       if (controller.signal.aborted) return;
       clearDraft();
-      onSaved(result.verified
+      onSaved(grant.schema.provider === "google-oauth-app"
+        ? "OAuth app configuration saved. Authorize the Google account separately."
+        : result.verified
         ? `${grant.schema.title} verified and saved.`
         : `${grant.schema.title} saved. Verification is unavailable for this provider, so nothing was probed.`);
     } catch (cause) {
@@ -86,8 +91,7 @@
       if (cause instanceof IntegrationSetupSaveError) {
         remainingAttempts = cause.remainingAttempts ?? remainingAttempts;
         expired = cause.reopen;
-        if (expired) clearDraft();
-        fieldError = grant.schema.fields.some((field) => field.key === cause.field) ? cause.field : undefined;
+        fieldError = !expired && grant.schema.fields.some((field) => field.key === cause.field) ? cause.field : undefined;
         if (expired) clearDraft();
       }
     } finally {

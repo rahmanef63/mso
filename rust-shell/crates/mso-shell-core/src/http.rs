@@ -5,7 +5,7 @@ use std::net::TcpStream;
 pub const MAX_HEADER_BYTES: usize = 8192;
 
 pub(crate) fn is_integration_setup(method: &str, target: &str) -> bool {
-    method == "POST" && target.split('?').next() == Some("/api/integrations/setup")
+    method == "POST" && crate::setup_cors::is_setup(target)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -148,6 +148,9 @@ where
                 "range" => append_header(&mut range, val),
                 "if-range" => has_if_range = true,
                 "last-event-id" => last_event_id = Some(val.to_string()),
+                "origin" if origin.is_some() && crate::setup_cors::is_setup(&target) => {
+                    return Err(ReadError::BadRequest);
+                }
                 "origin" => origin = Some(val.to_string()),
                 "sec-fetch-site" => sec_fetch_site = Some(val.to_string()),
                 "content-type" => content_type = Some(val.to_string()),

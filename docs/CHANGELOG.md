@@ -8,13 +8,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `mcp` follow the host theme and protect private setup in AI widgets
 - `mcp` resume sparse skill catalogs and rank trusted guides by intent
 - `integrations` use eye and copy icons for private key inputs
 
 **Fixed**
 
-- `mcp` share browser fixtures and handle grouped UI results
+- `integrations` verify the sibling widget origin through the hybrid host
+- `integrations` pair private setup grants with their forms and recover expired submissions
 - `integrations` preserve private setup through Rust and document Cloudflare MCP
 - `skills` recognize bilingual word order and service failure variants
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isGoogleProvider } from "@/lib/infra/google-native-config";
 import { SETUP_METHOD_IDS } from "@/lib/infra/setup-guidance";
 import { IntegrationError, metadataOnly } from "@/lib/infra/identity";
@@ -83,14 +84,17 @@ export async function privateSetupPage(input: Record<string, unknown>, principal
     purpose = { operation, arguments: args, confirm };
   }
   const grant = await openIntegrationSetup(str(input, "provider"), principal, opt(input, "method"), selectionFrom(input), purpose);
+  // Public correlation only. It cannot authorize a request or identify the credential.
+  // The host may deliver the Page and its private metadata in separate events.
+  const formId = randomUUID();
   const output = { route: "/integrations", kind: "integrations", title: "Integrations", openPath: "/integrations",
-    catalog: await publicSurfaceApps(), setup: grant.setup, ...(fromExecute ? { result: { privateSetupRequired: true } } : {}) };
+    catalog: await publicSurfaceApps(), setup: { ...grant.setup, formId }, ...(fromExecute ? { result: { privateSetupRequired: true } } : {}) };
   const message = purpose
     ? "Check the destination and enter the environment value only in the private form. If it is unavailable, use integration_setup_open with the same selection and environment { operation, arguments, confirm }."
     : "Secure " + grant.setup.title + " setup opened. Enter the credential in the form, never in chat.";
   return mcpDirect([{ type: "text", text: message }], false, output, {
     ...(fromExecute ? { ui: { resourceUri: MSO_PAGE_URI }, "ui/resourceUri": MSO_PAGE_URI } : {}),
-    integrationSetup: { token: grant.token, endpoint: MSO_ORIGIN + "/api/integrations/setup" },
+    integrationSetup: { formId, token: grant.token, endpoint: MSO_ORIGIN + "/api/integrations/setup" },
   });
 }
 

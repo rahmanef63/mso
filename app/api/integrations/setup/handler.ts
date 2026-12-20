@@ -41,7 +41,10 @@ export async function handlePostSetup(req: MsoRequest): Promise<Response> {
   const headers = cors(req);
   if (!headers) return MsoResponse.json({ error: "origin_not_allowed" }, { status: 403, headers: BASE_HEADERS });
   const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get("authorization") ?? "");
-  if (!match) return MsoResponse.json({ error: "setup_expired_or_invalid", message: SETUP_MESSAGES.setup_expired_or_invalid }, { status: 401, headers });
+  if (!match) return MsoResponse.json({
+    error: "setup_expired_or_invalid",
+    message: "MSO did not receive valid setup authorization. Reopen secure setup in MSO. If this repeats, check that the proxy forwards the Authorization header.",
+  }, { status: 401, headers });
   let saving = false;
   try {
     const body = await readSetupJson(req);

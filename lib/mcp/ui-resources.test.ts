@@ -24,7 +24,7 @@ describe("MCP Apps List, Block and Page contract", () => {
     for (const [oldUri, currentUri] of [
       ["ui://mso/list-v3.html", MSO_LIST_URI],
       ["ui://mso/block-v5.html", MSO_BLOCK_URI],
-      ["ui://mso/page-v17.html", MSO_PAGE_URI],
+      ["ui://mso/page-v18.html", MSO_PAGE_URI],
     ]) {
       expect(uris).toContain(currentUri);
       expect(uris).not.toContain(oldUri);
@@ -203,7 +203,7 @@ describe("MCP Apps List, Block and Page contract", () => {
     });
     expect(content._meta.ui.csp.frameDomains).toBeUndefined();
     expect(content._meta["openai/widgetCSP"]).toEqual({ connect_domains: [MSO_ORIGIN], redirect_domains: [MSO_ORIGIN] });
-    expect(MSO_PAGE_URI).toContain("page-v18.html");
+    expect(MSO_PAGE_URI).toContain("page-v19.html");
     expect(content.text).not.toContain("createElement(\"iframe\")");
     expect(content.text).not.toContain("mountReviewedFrame");
   });

@@ -30,12 +30,12 @@ const setup = {
   structuredContent: {
     route: "/integrations", openPath: "/integrations", title: "Integrations", kind: "integrations", catalog: [],
     setup: {
-      provider: "github", user: "studio", connection: "demo", title: "GitHub", method: "direct",
+      formId: "demo-setup", provider: "github", user: "studio", connection: "demo", title: "GitHub", method: "direct",
       fields: [{ key: "apiKey", label: "API key", stored: true, secret: true, required: true, description: "Enter a replacement." }],
       expiresAt: Date.now() + 600000, guidance: { steps: [], url: "https://example.com", reference: "https://example.com" },
     },
   },
-  _meta: { integrationSetup: { token: "a".repeat(43), endpoint: "https://mso.example.com/api/integrations/setup" } },
+  _meta: { integrationSetup: { formId: "demo-setup", token: "a".repeat(43), endpoint: "https://mso.example.com/api/integrations/setup" } },
 };
 const hostHtml = `<!doctype html><style>*{margin:0;border:0}iframe{display:block;width:100%;height:100vh}</style>
 <iframe sandbox="allow-scripts allow-same-origin" src="${widget}"></iframe>

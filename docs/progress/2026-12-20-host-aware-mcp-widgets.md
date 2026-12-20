@@ -6,7 +6,7 @@ cancelled states, and avoid automatic retries if delivery is uncertain.
 Long action groups retain their choices under More actions. Editable
 Block values and List filters stay out of persisted widget state.
 
-Page v18 offers a private Integrations handoff after clipboard refusal.
+Page v19 offers a private Integrations handoff after clipboard refusal.
 The link contains no input or authorization material. A cancelled Page
 clears the draft. Stored key retrieval and server permissions are unchanged.
 Refresh the connector for the new bindings. Previous URIs remain readable.
