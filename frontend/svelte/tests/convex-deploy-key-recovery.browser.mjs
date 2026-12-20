@@ -92,7 +92,9 @@ try {
       return send({ version: 2, user, resolution: "explicit", users: owners, bindings: {}, variables: {}, connections: state.rows });
     });
 
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
     const page = await context.newPage();
+    await page.clock.install();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
@@ -101,23 +103,54 @@ try {
 
     // 1. Deploy-key form can infer the deployment name from the key.
     await page.locator("li.int-card", { hasText: "Convex" }).getByRole("button", { name: /Convex/ }).click();
-    const detail = page.getByRole("region", { name: /Convex/ });
+    const detail = page.getByRole("region", { name: "Convex", exact: true });
     await detail.getByRole("button", { name: "Rotate credential" }).click();
 
     const key = page.getByLabel("Deployment key *", { exact: true });
     await expect(key).toBeVisible();
     await expect(page.getByLabel("Deployment name", { exact: true })).toBeHidden();
 
-    // Fill inert placeholders, then save through the stub.
-    await key.fill("prod:fixture-deployment|synthetic-key");
-    await page.getByRole("button", { name: "Show Deployment key" }).click();
+    const show = detail.getByRole("button", { name: "Show Deployment key", exact: true });
+    const copy = detail.getByRole("button", { name: "Copy Deployment key", exact: true });
+    await expect(copy).toBeDisabled();
+    assert.equal(await detail.getByRole("button", { name: /^(Show|Copy) Deployment name/ }).count(), 0);
+    const draft = "prod:fixture-deployment|synthetic-key";
+    await key.fill(draft);
+    for (const button of [show, copy]) {
+      await expect(button).toBeEnabled();
+      await expect(button).toHaveText("");
+      await expect(button.locator("svg")).toBeVisible();
+      assert.ok(await button.evaluate(el => el.offsetWidth >= 44 && el.offsetHeight >= 44));
+    }
+    assert.ok(await detail.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await key.press("Tab");
+    await expect(show).toBeFocused();
+    await show.press("Enter");
     await expect(key).toHaveAttribute("type", "text");
     await page.getByRole("button", { name: "Hide Deployment key" }).click();
     await expect(key).toHaveAttribute("type", "password");
+    await copy.click();
+    await expect(detail.getByRole("status").filter({ hasText: "Copied" })).toBeVisible();
+    assert.ok(await page.evaluate(async sample => await navigator.clipboard.readText() === sample, draft));
+    await expect(key).toHaveAttribute("type", "password");
+    assert.equal(saves, 0);
+    await show.click();
+    await page.keyboard.press("Escape");
+    await expect(key).toHaveAttribute("type", "password");
+    await show.click();
+    await page.clock.fastForward(30_100);
+    await expect(key).toHaveAttribute("type", "password");
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }));
+    await copy.click();
+    await expect(detail.getByRole("status").filter({ hasText: "Copy failed" })).toBeVisible();
+    await expect(key).toHaveAttribute("type", "password");
+    await expect(key).toHaveValue(draft);
     await key.press("Enter");
     await expect(page.getByText("1 validation attempt left")).toBeVisible();
     await expect(key).toHaveAttribute("aria-invalid", "true");
     await page.getByRole("button", { name: "Verify & save" }).click();
+    await expect(copy).toBeDisabled();
+    await expect(key).toHaveValue("");
     await page.getByRole("button", { name: "Reopen secure setup" }).click();
     await expect(page.getByText("5 validation attempts left")).toBeVisible();
     await expect(key).toHaveValue("");

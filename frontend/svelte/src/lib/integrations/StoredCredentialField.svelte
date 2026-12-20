@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import UtilityIcon from "../shell/UtilityIcon.svelte";
+  import CredentialActions from "./CredentialActions.svelte";
   import { ApiError } from "../host-api.ts";
   import type { IntegrationConnectionSummary, StoredSecretField } from "./integrations-schema.ts";
   import { revealStoredField } from "./integrations-workspace-api.ts";
@@ -10,8 +10,6 @@
   let visible = $state("");
   let pending = $state(false);
   let status = $state("");
-  let action = $derived(`${visible ? "Hide" : "Show"} ${field.label} for ${row.label}`);
-  let copyLabel = $derived(`Copy ${field.label} for ${row.label}`);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let current: AbortController | undefined;
   let observer: MutationObserver | undefined;
@@ -98,16 +96,8 @@
       <code aria-hidden="true">••••••••</code>
     {/if}
   </div>
-  <div class="controls">
-    <button type="button" title={action} aria-label={action} aria-pressed={Boolean(visible)}
-      aria-disabled={pending} onclick={() => void access(false)}>
-      <UtilityIcon name={visible ? "eye-off" : "eye"} />
-    </button>
-    <button type="button" title={copyLabel} aria-label={copyLabel}
-      aria-disabled={pending} onclick={() => void access(true)}>
-      <UtilityIcon name="copy" />
-    </button>
-  </div>
+  <CredentialActions label={`${field.label} for ${row.label}`} visible={Boolean(visible)} {pending}
+    onToggle={() => void access(false)} onCopy={() => void access(true)} />
   <span class="response" role="status">{status}</span>
 </div>
 
@@ -124,21 +114,5 @@
   .field-value span, .response { color: var(--muted); font-size: 0.75rem; }
   code { color: var(--text); font: 0.8125rem/1.4 var(--font-mono); white-space: pre-wrap; user-select: all; }
   code[aria-hidden] { user-select: none; }
-  .controls { display: flex; gap: 0.25rem; }
-  button {
-    display: grid;
-    place-items: center;
-    width: max(44px, var(--ui-control-height));
-    height: max(44px, var(--ui-control-height));
-    padding: 0;
-    border: 1px solid var(--sep);
-    border-radius: 0.5rem;
-    color: var(--text);
-    background: var(--panel-solid);
-    cursor: pointer;
-  }
-  button:hover, button[aria-pressed="true"] { background: var(--fill); border-color: var(--accent); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  button[aria-disabled="true"] { cursor: progress; opacity: 0.65; }
   .response { flex-basis: 100%; overflow-wrap: anywhere; }
 </style>

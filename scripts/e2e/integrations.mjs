@@ -43,6 +43,11 @@ try{
   if(url.pathname==="/integrations")return servePage(route,pages.standalone);
   if(url.pathname==="/integrations/manager"||url.pathname==="/integrations/embed")return servePage(route,pages.embedded);
   if(url.pathname===navigationPath)return route.fulfill({contentType:"application/javascript",body:navigationBundle});
+  if(url.pathname==="/api/v1/infra/setup")return route.fulfill({json:{
+    token:"a".repeat(43),setup:{provider:"github",user:"studio",connection:"work",title:"GitHub",method:"direct",
+      fields:[{key:"apiKey",label:"API key",stored:true,secret:true,required:true,description:"Enter a replacement."}],
+      expiresAt:Date.now()+600000,guidance:{steps:[],url:"https://example.com",reference:"https://example.com"}},
+  }});
   if(url.pathname==="/api/auth/me")return route.fulfill({json:{role:"owner"}});
   if(url.pathname==="/api/v1/integrations"&&route.request().method()==="GET")return route.fulfill({json:snapshot(url.searchParams.get("user")||users.find(row=>row.isDefault)?.id||users[0]?.id||null)});
   if(url.pathname==="/api/v1/integrations"){
@@ -97,6 +102,29 @@ try{
  await page.getByRole("button",{name:"Hide API key",exact:true}).click();assert.equal(await secret.innerText(),"••••••••");assert.equal(await eye().getAttribute("aria-pressed"),"false");checks++;
  await eye().click();await page.getByRole("button",{name:"Hide API key",exact:true}).waitFor();assert.equal(reveals,2,"hide clears the cached value");await page.clock.fastForward(30001);assert.equal(await secret.innerText(),"••••••••");assert.equal(await eye().getAttribute("title"),"Reveal API key");checks++;
  await page.evaluate(()=>window.testClipboard.fail=true);await copy().click();await page.getByRole("status").filter({hasText:"Clipboard unavailable"}).waitFor();assert.equal(await secret.innerText(),"••••••••");assert.equal(reveals,3);await page.evaluate(()=>window.testClipboard.fail=false);await eye().click();await page.getByRole("button",{name:"Hide API key",exact:true}).waitFor();assert.equal(reveals,4,"failed clipboard read is discarded");await page.getByRole("button",{name:"Hide API key",exact:true}).click();checks++;
+ await page.getByRole("button",{name:"Update credentials",exact:true}).click();
+ const draft=page.locator("#setup-apiKey");
+ const revealDraft=page.getByRole("button",{name:"Show API key",exact:true});
+ await draft.waitFor();
+ assert.ok(await copy().isDisabled());
+ assert.equal(await revealDraft.textContent(),"");
+ assert.equal(await copy().textContent(),"");
+ await draft.fill("synthetic-replacement");
+ await copy().click();
+ await page.getByText("Copied.",{exact:true}).waitFor();
+ assert.equal(await draft.getAttribute("type"),"password");
+ assert.equal(await page.evaluate(()=>window.testClipboard.writes.at(-1)),"synthetic-replacement");
+ assert.equal(reveals,4,"draft copy never reads a stored credential");
+ await revealDraft.press("Enter");
+ assert.equal(await draft.getAttribute("type"),"text");
+ await page.keyboard.press("Escape");
+ assert.equal(await draft.getAttribute("type"),"password");
+ await revealDraft.click();
+ await page.clock.fastForward(30001);
+ assert.equal(await draft.getAttribute("type"),"password");
+ await page.getByRole("button",{name:"All integrations"}).click();
+ await waitDelivery("after discarding the draft");
+ checks++;
  const beforeDelete=mutations;await page.getByRole("button",{name:"Remove API key",exact:true}).click();await page.getByRole("alertdialog",{name:"Remove credential field"}).waitFor();await page.getByRole("button",{name:"Remove credential field",exact:true}).click();assert.equal(mutations,beforeDelete,"deletion needs typed confirmation");await page.keyboard.press("Escape");await waitDelivery("cancel credential deletion");assert(await page.getByRole("button",{name:"Remove API key",exact:true}).evaluate(node=>node===document.activeElement),"cancel returns focus to the exact icon action");checks++;
  const connectionCard=page.getByRole("article").filter({hasText:"Delivery GitHub"});
  const more=()=>connectionCard.getByRole("button",{name:"More actions for Delivery GitHub",exact:true});await more().click();await connectionCard.getByRole("button",{name:"Delete",exact:true}).click();await page.getByRole("alertdialog",{name:"Delete named connection"}).waitFor();await page.keyboard.press("Escape");await waitDelivery("cancel connection deletion");assert(await more().evaluate(node=>node===document.activeElement),"menu confirmation cancel returns focus to the closed trigger");assert.equal(mutations,beforeDelete);checks++;
