@@ -25,7 +25,7 @@ update_rust_inventory() {
 }
 
 update_rust_complete() {
-  update_rust_check "$1" || return 1
+  update_rust_check "$1" --restored || return 1
   if [ "$1" != none ]; then
     mso_private_state_remove_file "$UPDATE_STATE_DIR/rust-listeners" >/dev/null || return 1
   fi

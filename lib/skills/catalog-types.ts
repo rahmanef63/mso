@@ -65,6 +65,8 @@ export type SkillScanCursor = {
   /** Projects every one of whose roots finished cleanly. A partially consumed project is
    *  deliberately NOT counted here — it is re-listed and resumed at `resume`. */
   projectOffset: number;
+  /** Start of this bounded host discovery page, signed with the offset. */
+  projectCursor?: string;
   /** The exact dirent position inside the one root that was interrupted. */
   resume?: { root: string; entriesConsumed: number };
 };

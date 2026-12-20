@@ -47,6 +47,16 @@ async function drain(opts: { appDir: string; homeDir: string; projects: ReturnTy
 describe("maxProjectSkills continuation returns the remainder of a partially consumed root", () => {
   // These assertions measure the count cap; the independent deadline is tested below.
   beforeEach(() => { const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now); });
+  it("finds an untrusted skill beyond two windows of empty projects", async () => {
+    const workspace = await temp();
+    const projects = Array.from({ length: 150 }, (_, i) => projectRefFor(path.join(workspace, "example-" + i), workspace));
+    const last = projects[149];
+    await skillsIn(path.join(last.path, ".mso/skills"), 1, "late");
+    const opts = { appDir: await temp(), homeDir: await temp(), projects };
+    const ids = await drain(opts);
+    expect([...ids].filter(id => id.includes("/"))).toEqual([last.id + "/late0000"]);
+  }, LARGE_FS_TEST_TIMEOUT_MS);
+
   it("drains 150 + 160 project skills across pages without losing the last 10", async () => {
     const workspace = await temp();
     const one = path.join(workspace, "one");

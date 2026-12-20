@@ -88,6 +88,7 @@ export async function scanRoot(
   deadlineAt: number,
   skipEntries = 0,
   budget = Number.POSITIVE_INFINITY,
+  excerpts?: WeakMap<SkillInfo, string>,
 ): Promise<{ found: Array<{ skill: SkillInfo; priority: number }>; stop?: "maxEntriesPerRoot" | "deadline" | "budget"; consumed: number }> {
   const found: Array<{ skill: SkillInfo; priority: number }> = [];
   let consumed = skipEntries;
@@ -131,9 +132,7 @@ export async function scanRoot(
             provenance = verified.provenance;
           }
           const contract = trust === "untrusted" ? undefined : await readSkillContract(dir).catch(() => undefined);
-          found.push({
-            priority: spec.priority,
-            skill: {
+          const skill: SkillInfo = {
               id: spec.project ? `${spec.project.id}/${entry.name}` : entry.name,
               name: entry.name,
               path: path.join(dir, SKILL_FILE),
@@ -143,8 +142,9 @@ export async function scanRoot(
               ...(spec.project ? { project: spec.project } : {}),
               ...(provenance ? { provenance } : {}),
               ...(contract ? { contract } : {}),
-            },
-          });
+          };
+          if (trust !== "untrusted") excerpts?.set(skill, md.slice(0, 18_000));
+          found.push({ priority: spec.priority, skill });
         }
       }
       consumed = seen; // ONLY now — the entry is fully handled.

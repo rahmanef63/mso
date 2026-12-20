@@ -160,7 +160,7 @@ function responseHeaders(raw: NodeJS.Dict<string | string[]>): Headers {
 /** Fetch-compatible transport for custom AI providers. It resolves on every request,
  * rejects any non-public answer, then pins the actual socket lookup to the reviewed IP.
  * Redirects are deliberately not followed, so an API key cannot cross to a new host. */
-export async function safeProviderFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export async function safeProviderFetch(input: RequestInfo | URL, init?: RequestInit, onSent?: () => void): Promise<Response> {
   const request = new Request(input, init);
   const pinned = await resolveSafeProviderEndpoint(request.url);
   const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
@@ -186,6 +186,7 @@ export async function safeProviderFetch(input: RequestInfo | URL, init?: Request
     const abort = () => upstream.destroy(new DOMException("The operation was aborted", "AbortError"));
     if (request.signal.aborted) abort();
     else request.signal.addEventListener("abort", abort, { once: true });
+    if (onSent) upstream.once("finish", onSent);
     upstream.once("error", reject);
     upstream.once("close", () => request.signal.removeEventListener("abort", abort));
     if (body?.length) upstream.write(body);

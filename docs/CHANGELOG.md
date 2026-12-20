@@ -8,7 +8,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `mcp` resume sparse skill catalogs and rank trusted guides by intent
 - `integrations` use eye and copy icons for private key inputs
+
+**Fixed**
+
+- `skills` recognize bilingual word order and service failure variants
+
+**Changed**
+
+- `mcp` keep search helpers and access tests within module boundaries
 
 ## 2026-12-19
 

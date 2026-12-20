@@ -21,6 +21,8 @@ type CatalogOptions = {
   projects?: ProjectRef[];
   /** A `scan.continuation.cursor` from a truncated build, to resume it. */
   cursor?: string;
+  /** Request-local trusted text for scoring. Never serialized in a catalog row. */
+  excerpts?: WeakMap<SkillInfo, string>;
 };
 
 /**
@@ -60,9 +62,11 @@ export async function catalogSkillsDetailed(options: CatalogOptions = {}): Promi
   const cursor = decodeSkillCursor(options.cursor);
   const reasons: string[] = [];
 
+  let nextHostPage: string | undefined;
   let projects = options.projects;
   if (!projects) {
-    const discovered = await discoveredProjects();
+    const discovered = await discoveredProjects(cursor?.projectCursor);
+    nextHostPage = discovered.next;
     projects = discovered.projects;
     reasons.push(...discovered.truncationReasons);
   }
@@ -85,7 +89,6 @@ export async function catalogSkillsDetailed(options: CatalogOptions = {}): Promi
   const chosen = new Map<string, { skill: SkillInfo; priority: number }>();
   const completedRoots: string[] = [];
   const pendingRoots: string[] = [];
-  const consumedProjects: string[] = [];
   let projectSkills = 0;
   let resume: SkillScanCursor["resume"];
   let stoppedAt = -1;
@@ -108,7 +111,7 @@ export async function catalogSkillsDetailed(options: CatalogOptions = {}): Promi
       break;
     }
 
-    const { found, stop, consumed } = await scanRoot(spec, deadlineAt, skipEntries, budget);
+    const { found, stop, consumed } = await scanRoot(spec, deadlineAt, skipEntries, budget, options.excerpts);
     for (const candidate of found) {
       if (spec.project) projectSkills += 1;
       const current = chosen.get(candidate.skill.id);
@@ -123,22 +126,27 @@ export async function catalogSkillsDetailed(options: CatalogOptions = {}): Promi
       break;
     }
     completedRoots.push(spec.path);
-    // A project counts as consumed only once EVERY one of its roots finished cleanly.
-    if (spec.project && specs.slice(index + 1).every((later) => later.project?.id !== spec.project!.id)) {
-      consumedProjects.push(spec.project.id);
-    }
   }
 
+  // Count positions in the original window, including projects with zero roots.
+  // When a root is interrupted only its predecessors are complete.
+  const window = remaining.slice(0, SKILL_SCAN_LIMITS.maxProjects);
+  const blocked = specs[stoppedAt]?.project;
+  const scannedProjects = stoppedAt < 0 ? window.length : blocked ? window.indexOf(blocked) : 0;
+  const advanceHost = stoppedAt < 0 && !projectsCapped && nextHostPage !== undefined;
+  // Completed project paths are already covered by the offset. Retain only
+  // global roots and earlier roots of the partially scanned project.
+  const keep = new Set([...globalSpecs, ...projectRoots.filter(r => r.project === blocked)].map(r => r.path));
   if (stoppedAt >= 0) pendingRoots.push(...specs.slice(stoppedAt).map((r) => r.path));
   const truncationReasons = [...new Set(reasons)];
-  const pendingProjects = Math.max(0, projects.length - projectOffset - consumedProjects.length);
+  const pendingProjects = Math.max(0, projects.length - projectOffset - scannedProjects);
   return {
     skills: [...chosen.values()].map(({ skill }) => skill).sort((a, b) => a.id.localeCompare(b.id)),
     scan: {
       truncated: truncationReasons.length > 0,
       truncationReasons,
       scannedRoots: specs.length,
-      scannedProjects: consumedProjects.length,
+      scannedProjects,
       ...(truncationReasons.length ? {
         continuation: {
           pendingRoots: [...new Set(pendingRoots)],
@@ -147,8 +155,9 @@ export async function catalogSkillsDetailed(options: CatalogOptions = {}): Promi
           cursorSemantics: "readdir-position" as const,
           note: "Pass `cursor` back to resume at the exact dirent the scan stopped on. Positions are readdir stream order and are valid while the directories are unchanged.",
           cursor: encodeSkillCursor({
-            doneRoots: completedRoots,
-            projectOffset: projectOffset + consumedProjects.length,
+            doneRoots: completedRoots.filter(root => keep.has(root)),
+            projectCursor: advanceHost ? nextHostPage : cursor?.projectCursor,
+            projectOffset: advanceHost ? 0 : projectOffset + scannedProjects,
             ...(resume ? { resume } : {}),
           }),
         },

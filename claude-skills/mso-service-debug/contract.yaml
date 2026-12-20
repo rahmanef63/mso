@@ -16,8 +16,11 @@ lifecycle:
   validate:
     - runtime-evidence
   verify:
-    - apps_status
+    - apps_list
     - health
+    - rust-active-image
+    - rust-native-health
+    - mcp-read
 state:
   source_of_truth: live
   refresh: before-write

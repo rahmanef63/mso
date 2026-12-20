@@ -130,6 +130,30 @@ export async function rustStatus(root, expected = "none", procRoot = "/proc") {
   }
 }
 
+// Only the post-restore path waits for a supervisor to publish its listener.
+// A confirmed artifact or SHA mismatch is terminal. No restart or fallback.
+export async function verifyRestoredRust(check, delay = (ms) => new Promise(resolve => setTimeout(resolve, ms))) {
+  for (const ms of [0, 200, 400, 800]) {
+    if (ms) await delay(ms);
+    const state = await check();
+    if (state !== "missing" && state !== "unverified") return state;
+    if (ms === 800) return state;
+  }
+}
+
+function recoveryHint(root, state) {
+  if (state === "different") {
+    try {
+      const pid = Number(execFileSync("systemctl", ["--user", "show", "mso-shell-host.service", "-p", "MainPID", "--value"],
+        { encoding: "utf8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] }).trim());
+      if (pid > 0 && checkoutRustPids(root).includes(pid)) {
+        return "After operator approval, run systemctl --user restart mso-shell-host.service and recheck mso update status.";
+      }
+    } catch { /* The supervisor is optional. Never print process or unit details. */ }
+  }
+  return "Check the Rust supervisor and native /healthz, then run mso update status before trusting MCP.";
+}
+
 const messages = {
   standalone: "No checkout-owned Rust shell detected. Only the Bun deployment can be verified.",
   matched: "Running Rust shell matches the release artifact and checkout.",
@@ -151,10 +175,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = 1;
     }
   } else {
-    const state = await rustStatus(root, process.argv[2]);
+    const check = () => rustStatus(root, process.argv[2]);
+    const state = process.argv[3] === "--restored" ? await verifyRestoredRust(check) : await check();
     if (state === "standalone" || state === "matched") console.log(messages[state]);
     else {
-      console.error(messages[state], "Check the Rust supervisor and native /healthz before trusting MCP.");
+      console.error(messages[state], recoveryHint(root, state));
       process.exitCode = 1;
     }
   }

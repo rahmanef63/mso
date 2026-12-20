@@ -119,7 +119,11 @@ function compactSchema(value: unknown): unknown {
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     if (key === "additionalProperties" && item === true || key === "required" && Array.isArray(item) && item.length === 0) continue;
-    if (key === "workflow_id" && item && typeof item === "object") out[key] = { type:"string" };
+    // Data field names (including "title" and "description") are not schema keywords.
+    if (key === "properties" && item && typeof item === "object") {
+      out.properties = Object.fromEntries(Object.entries(item).map(([name, schema]) =>
+        [name, name === "workflow_id" ? { type: "string" } : compactSchema(schema)]));
+    }
     else if (key === "additionalProperties" && item && typeof item === "object") out[key] = true;
     else if (key === "items" && item && typeof item === "object" && (item as Record<string, unknown>).type === "object") { const row=compactSchema(item) as Record<string,unknown>; delete row.additionalProperties; out[key]=row; }
     else if (key === "description" || key === "title") continue;
@@ -130,6 +134,30 @@ function compactSchema(value: unknown): unknown {
 
 const COMPACT_DESCRIPTIONS: Record<string, string> = {
   workflow_start: "First call: multi-step",
+  skills_read: "Read guide by ID",
+  skills_list: "Page through skills",
+  project_mcp_tools: "Find by name or query",
+  flow_catalog: "Find flows",
+  flow_status: "Step results",
+  project_agent_vault_read: "Read repo vault",
+  project_agent_vault_sync: "Sync repo vault",
+  fs_stat: "File metadata",
+  fs_usage: "Disk usage",
+  fs_glob: "Match paths",
+  fs_grep: "Search file text",
+  fs_search: "Find directories",
+  fs_read: "Read text",
+  fs_export_file: "Export one file",
+  apps_list: "Managed apps",
+  apps_logs: "Recent logs",
+  browser_status: "Browser state",
+  sys_stats: "VPS health",
+  sys_processes: "Top processes",
+  project_candidate_search: "Find project files",
+  project_capabilities: "Inspect project",
+  session_artifacts: "Session files",
+  workflow_status: "Redacted progress",
+  workflow_cancel: "Cancel by ID",
 };
 
 export function toolDescriptor(tool: McpTool, profile: McpToolProfile = "full", callerScope?: Scope) {

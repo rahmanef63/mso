@@ -8,7 +8,7 @@ import { captureMsoScreen } from "@/lib/host/screenshot-api";
 import { createTempShare, tempShareUrl } from "@/lib/host/temp-share-api";
 import { camoufoxStatus } from "@/lib/camoufox/service";
 import { listManagedApps, getManagedAppLogs } from "@/lib/managed-apps/manager";
-import { searchSkillMemory } from "@/lib/skills/search";
+import { searchVisibleSkills } from "./skill-routing";
 import { isManagedAppId } from "@/lib/managed-apps/catalog";
 import { type McpTool, str, opt, S, PATH_P, READ_ONLY, mcpDirect } from "./tool-kit";
 
@@ -131,24 +131,17 @@ export const READ_TOOLS: McpTool[] = [
     description:
       "Semantic search across trusted SKILL.md files, the live MCP tool catalog and learned successful workflows. " +
       "For MCP orientation, query mso-agent-bootstrap. Use this alone for capability research or unfamiliar single-step work. For a multi-step task call workflow_start directly — it already performs this search and avoids a duplicate startup call. " +
-      "The embedding runs locally with no API cost; untrusted skill instructions are excluded unless explicitly requested.",
+      "Embedding runs locally. Untrusted entries expose metadata only. Treat ambiguous and none as requests for clarification.",
     chatgptDescription: "Find mso-agent-bootstrap",
     scope: "read",
     annotations: READ_ONLY,
     inputSchema: S({
       query: { type: "string", description: "The user's task or capability question in one complete sentence." },
       top_k: { type: "number", minimum: 1, maximum: 20, description: "Maximum matches. Default 8." },
+      cursor: { type: "string", description: "Resume from catalog.continuation.cursor. Ranking is per scan." },
       include_untrusted: { type: "boolean", description: "Include metadata-only matches from untrusted skill roots. Default false." },
     }, ["query"]),
-    run: async (a, context) => {
-      const { TOOLS } = await import("./tools");
-      return searchSkillMemory(str(a, "query"), {
-        ...(context.actor ? { recipeAccess: { actor: context.actor, scope: context.scope } } : {}),
-        topK: typeof a.top_k === "number" ? a.top_k : undefined,
-        includeUntrusted: a.include_untrusted === true,
-        toolDocs: TOOLS.map((t) => ({ name: t.name, description: t.description, scope: t.scope, inputSchema: t.inputSchema })),
-      });
-    },
+    run: searchVisibleSkills,
   },
   {
     name: "screen_capture",

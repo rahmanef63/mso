@@ -130,6 +130,9 @@ export function sanitizeStoredStep(value: unknown): WorkflowStep | null {
     id: safeMemoryText(row.id, 160), tool: safeMemoryText(row.tool, 120), state: row.state as WorkflowStepState,
     target: safeTarget(row.tool, row.target), args: safeArgs(row.tool, row.args),
     ...(durationMs != null ? { durationMs } : {}),
+    ...(typeof row.projectMcpHttpRequests === "number" && Number.isSafeInteger(row.projectMcpHttpRequests)
+      && row.projectMcpHttpRequests > 0 && row.projectMcpHttpRequests <= 1_000_000
+      ? { projectMcpHttpRequests: row.projectMcpHttpRequests } : {}),
     ts: Number.isFinite(Date.parse(row.ts)) ? new Date(row.ts).toISOString() : new Date(0).toISOString(),
     ...(sanitizeReplayHandles(row.replay) ? { replay: sanitizeReplayHandles(row.replay) } : {}),
     ...(safeProvenance(row.provenance) ? { provenance: safeProvenance(row.provenance) } : {}),
