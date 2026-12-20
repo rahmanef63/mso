@@ -49,7 +49,7 @@ stored as hashes.
 |---|---|---|
 | MSO server (Rust binary) | Everything | Vault + its own config only |
 | Owner terminal (cookie session, approved device) | Everything | Owner tool credentials yes; MSO stores no |
-| MCP bearer `exec`, subagents, A2A, project scripts/functions, managed-app jobs | Everything | No MSO stores, no owner tool credential files; "use, don't read" grants only |
+| MCP bearer `exec`, subagents, A2A, project scripts/functions, managed-app jobs | Everything | No MSO stores, no owner tool credential files except `~/.ssh` (owner decision, 2026-12-21); "use, don't read" grants for the rest |
 | MCP bearer `read`/`write` (FS API) | Blocked by denylist | Same policy crate as the sandbox |
 
 ## 4. Design
@@ -63,7 +63,8 @@ One source of truth, used by the FS API and the sandbox.
 - Path rules: port of `path-credentials.ts` (`SENSITIVE_HOME`, `.env*`, `*.pem`, private-key
   basenames, `.mcp.json`, `.npmrc`, `.netrc`, MSO stores, relocated stores via
   `OS_INFRA_STORE` / `OS_AGENT_PROFILES_DIR`), plus `~/openbot-credentials`, `~/.cloudflared`,
-  `~/.codex`, and the vault directory.
+  `~/.codex`, and the vault directory. The sandbox's agent profile leaves `~/.ssh` readable
+  (owner decision, 2026-12-21); the FS API keeps blocking it as today.
 - Env rules: allowlist for the agent profile (`HOME USER LOGNAME SHELL PATH LANG LC_* TERM
   COLORTERM TZ TMPDIR PWD NODE_ENV` + explicit per-project env). The owner profile keeps the
   denylist, extended with `*_PAT`, `*_CREDENTIALS`, `*_AUTH`, `*_COOKIE`, `*_DSN`,
@@ -105,11 +106,12 @@ Crates: `rustix` (unshare, mount, prctl), `seccompiler`, `landlock`, `portable-p
 
 ### 4.3 Grants: use without reading
 
-An agent sometimes needs a credential to work (for example `git push` over SSH). It gets a
-handle, not the file:
+An agent sometimes needs a credential to work (for example `git push`). Except for SSH, it
+gets a handle, not the file:
 
-- SSH: an `ssh-agent` started by the server holds the keys; only the agent socket is bound
-  into the sandbox (`SSH_AUTH_SOCK`). Key files stay hidden.
+- SSH: `~/.ssh` stays readable inside the sandbox, so agents push over SSH as today. The
+  owner chose this on 2026-12-21 over an `ssh-agent` socket. Trade-off: an agent can still copy
+  the SSH keys. Switching later means binding only `SSH_AUTH_SOCK` and hiding `~/.ssh`.
 - Git over HTTPS: a credential helper inside the sandbox asks the server over a Unix socket;
   the server answers only for hosts in the token's grant list.
 - Provider APIs: stay behind `mso_integration` / `mso_infra` operations, as today.
@@ -152,7 +154,7 @@ separate system user with a broker socket; that needs root once.
 
 1. Import the stores into the vault. A 0600 backup of each JSON file stays under
    `~/.mso/private/backups/` until the vault is verified; then the plain files are removed.
-2. Turn the agent profile on (fail closed). Agents then push over the SSH-agent socket only.
+2. Turn the agent profile on (fail closed).
 3. Rotate every secret in section 2 that was readable (provider tokens, `OS_SESSION_SECRET`,
    login password, browser secret, agent token, outbound A2A tokens, channel tokens).
 4. Optional: separate system user for the vault.
@@ -167,7 +169,7 @@ profile has no off switch through MCP.
 - Sandbox integration: inside each profile, `test -r` on every path in section 2 fails for
   hidden paths; `/proc` shows only the sandbox's processes; `env` holds no secret-shaped name
   or URL with userinfo; `ptrace` of the server fails; PTY, jobs and timeouts still work;
-  `git push` over the agent socket works.
+  `git push` over SSH works; `~/.ssh` is readable in the agent profile.
 - Negative: with user namespaces disabled, the agent profile refuses to run.
 - Vault: round trip, tamper detection (changed ciphertext or associated data fails), atomic
   write under concurrent writers, migration from v1/v2 JSON with backup.
