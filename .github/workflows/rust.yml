@@ -1,0 +1,62 @@
+name: Rust workspace
+
+# Builds and tests the Rust port (docs/RUST-PORT.md) on Linux and enforces the crate
+# policy with cargo deny. The existing native-host job in ci.yml only runs the shell
+# host smoke test on macOS and Windows.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rust-shell/**"
+      - "package.json"
+      - ".github/workflows/rust.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "rust-shell/**"
+      - "package.json"
+      - ".github/workflows/rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (format, clippy, test, crate policy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust-shell
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+          rustup default 1.99.1
+          cargo --version
+
+      - name: Format (ported crates)
+        run: cargo fmt -p mso-server --check
+
+      - name: Clippy (ported crates)
+        run: cargo clippy -p mso-server --all-targets --locked -- -D warnings
+
+      - name: Test workspace
+        run: cargo test --workspace --locked
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.22.3 --locked
+
+      - name: Crate policy
+        run: cargo deny check advisories bans licenses sources
