@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-20
+
+**Added**
+
+- `integrations` use eye and copy icons for private key inputs
+
 ## 2026-12-19
 
 **Added**
@@ -22,10 +28,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `rust` forward the Svelte ArtCraft viewer routes and check proxy coverage
 - `http` propagate disconnects through Bun routes and advertise allowed methods
 - `jellykit` enlarge attribution link targets on touch devices
-
-**Changed**
-
-- `integrations` separate stored field reads from credential setup
 
 **Tests**
 
@@ -1280,31 +1282,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Other**
 
 - `mcp` keep local agent tools within architecture limit
-
-## 2026-10-09
-
-**Added**
-
-- `apps` reuse MSO sessions for private connected apps
-- `agent-vault` isolate repository progress in private Obsidian vaults
-
-**Fixed**
-
-- `security` close rescan authorization and isolation gaps
-- `agent-vault` reuse shared styles within the shell bundle budget
-- `security` pin bounded MCP store reads to one descriptor
-- `oauth` keep registered consent within narrow viewports
-- `security` enforce live delegated grants and bound provider and OAuth state
-- `security` close remaining repository scan trust boundaries
-
-**Tests**
-
-- `security` assert oversized admission before body transfer
-- `security` preserve regressions without synthetic scanner matches
-- `security` exercise managed app authorization on its actual host
-- `workflow` pin grant fixture time during revocation checks
-- `security` run app cookie proof in the browser release lane
-
-**Docs**
-
-- `security` document legacy cookie cleanup configuration
