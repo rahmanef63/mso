@@ -11,6 +11,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `mcp` resume sparse skill catalogs and rank trusted guides by intent
 - `integrations` use eye and copy icons for private key inputs
 
+**Changed**
+
+- `mcp` keep search helpers and access tests within module boundaries
+
 ## 2026-12-19
 
 **Added**

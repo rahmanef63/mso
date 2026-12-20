@@ -8,10 +8,7 @@ import { captureMsoScreen } from "@/lib/host/screenshot-api";
 import { createTempShare, tempShareUrl } from "@/lib/host/temp-share-api";
 import { camoufoxStatus } from "@/lib/camoufox/service";
 import { listManagedApps, getManagedAppLogs } from "@/lib/managed-apps/manager";
-import { restrictToReads } from "@/lib/skills/intent";
-import { scoringPartition, searchTools } from "./skill-routing";
-import { checkedSkillCursor } from "@/lib/skills/catalog-cursor";
-import { searchSkillMemory } from "@/lib/skills/search";
+import { searchVisibleSkills } from "./skill-routing";
 import { isManagedAppId } from "@/lib/managed-apps/catalog";
 import { type McpTool, str, opt, S, PATH_P, READ_ONLY, mcpDirect } from "./tool-kit";
 
@@ -144,18 +141,7 @@ export const READ_TOOLS: McpTool[] = [
       cursor: { type: "string", description: "Resume from catalog.continuation.cursor. Ranking is per scan." },
       include_untrusted: { type: "boolean", description: "Include metadata-only matches from untrusted skill roots. Default false." },
     }, ["query"]),
-    run: async (a, context) => {
-      const { TOOLS } = await import("./tools");
-      const query = str(a, "query");
-      const visible = searchTools(TOOLS, context, restrictToReads(query));
-      return searchSkillMemory(query, {
-        cursor: checkedSkillCursor(opt(a, "cursor")), cachePartition: scoringPartition(context),
-        ...(context.actor ? { recipeAccess: { actor: context.actor, scope: context.scope } } : {}),
-        topK: typeof a.top_k === "number" ? a.top_k : undefined,
-        includeUntrusted: a.include_untrusted === true,
-        toolDocs: visible.map((t) => ({ name: t.name, description: t.description, scope: t.scope, inputSchema: t.inputSchema })),
-      });
-    },
+    run: searchVisibleSkills,
   },
   {
     name: "screen_capture",

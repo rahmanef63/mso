@@ -15,8 +15,9 @@ import { optionalStringList, visibleTools } from "./tools-learning-shared";
 import { WORKFLOW_START_OUTPUT, workflowStartProjection } from "./tools-workflow-start-output";
 import { workflowStartAgentMemory } from "./workflow-start-memory";
 import { AGENT_BOOTSTRAP_SKILL, workflowOrientation, workflowStartPolicy } from "./instructions";
-import { workflowStartCandidateContext } from "./workflow-start-candidates";
-import { prepareWorkflowStartWorkspace, startWorkflowWithWorkspace, workflowWorkspaceResources } from "./workflow-start-workspace"; import { updateAgentSessionLocation } from "@/lib/agent/session-store";
+import { compactWorkflowSearch, workflowStartCandidateContext } from "./workflow-start-candidates";
+import { prepareWorkflowStartWorkspace, startWorkflowWithWorkspace, workflowWorkspaceResources } from "./workflow-start-workspace";
+import { updateAgentSessionLocation } from "@/lib/agent/session-store";
 export const WORKFLOW_START_TOOL: McpTool = {
     name: "workflow_start",
     description: "First call for multi-step work: resolve project context, search trusted skills/recipes/graphs, and return workflow_id. Carry that exact id on later steps. Read official skill mso-agent-bootstrap when learning the MSO map.",
@@ -87,21 +88,7 @@ export const WORKFLOW_START_TOOL: McpTool = {
             ? "Prefer this verified bounded route when current evidence and tool availability remain compatible."
             : "This is a candidate route from repeated successes. Use it as a planning shortcut, but verify the current task independently.",
       } : undefined;
-      const compactSearch = {
-        engine: search.engine, selection: search.selection, guides: search.guides,
-        query: search.query,
-        catalog: search.catalog,
-        hits: search.hits.slice(0, 5).map((hit) => ({
-          kind: hit.kind, id: hit.id, name: hit.name, score: hit.score,
-          description: hit.description.slice(0, 600), source: hit.source, trust: hit.trust, scope: hit.scope, project: hit.project,
-          successRate: hit.successRate, attempts: hit.attempts, maturity: hit.maturity, missingTools: hit.missingTools, contract: hit.contract,
-        })),
-        recommendedRecipe: search.recommendedRecipe ? {
-          ...search.recommendedRecipe,
-          description: search.recommendedRecipe.description.slice(0, 800),
-          steps: search.recommendedRecipe.steps?.slice(0, 12),
-        } : undefined,
-      };
+      const compactSearch = compactWorkflowSearch(search);
       const contextEstimateTokens = Math.ceil([
         intent,
         ...(projectKnowledge?.content ? [projectKnowledge.content] : []),

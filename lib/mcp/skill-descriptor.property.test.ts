@@ -5,7 +5,8 @@ import { TOOLS } from "./tools";
 import { V3_TOOLS } from "./v3/catalog";
 import { visibleV3Actions } from "./v3/descriptor";
 import { toolDescriptor, visibleToolsForProfile } from "./tool-contract";
-import { searchTools, workflowSearch } from "./skill-routing";
+import { createVectorIndex } from "@/lib/skills/search-index";
+import { scoringPartition, searchTools, workflowSearch } from "./skill-routing";
 
 const opts = { seed: 52405, numRuns: 140 };
 type Schema = { type?: string; properties?: Record<string, Schema>; required?: string[]; items?: Schema };
@@ -68,5 +69,26 @@ it("does not leak capabilities through fallback or re-enable a negated mutation"
     assert.equal(route.catalogMatched, false);
     const visible = searchTools(TOOLS, c, false);
     assert.ok(visible.every(t => allowedTools.includes(t.name) && (scope !== "read" || t.scope === "read")));
+  }), opts);
+});
+
+it("invalidates vectors on account, project, visibility, document, identity, TTL and eviction", () => {
+  fc.assert(fc.property(fc.string({ maxLength: 70 }), fc.string({ minLength: 1, maxLength: 25 }), (body, user) => {
+    let now = 0;
+    const index = createVectorIndex(8, () => now);
+    const ctx = { actor: user, scope: "read" as const, allowedTools: ["skills_search"] };
+    const base = scoringPartition(ctx, "demo"), first = index(base, "guide", body);
+    assert.equal(first, index(base, "guide", body));
+    for (const key of [scoringPartition({ ...ctx, actor: user + "2" }, "demo"),
+      scoringPartition({ ...ctx, allowedTools: [] }, "demo"), scoringPartition(ctx, "another")]) {
+      assert.notEqual(index(key, "guide", body), first);
+    }
+    assert.notEqual(index(base, "guide", body + "!"), first);
+    assert.notEqual(index(base, "other", body), first);
+    now += 30_000;
+    const expired = index(base, "guide", body);
+    assert.notEqual(expired, first);
+    for (let i = 0; i < 9; i++) index(base, "key" + i, body);
+    assert.notEqual(index(base, "guide", body), expired);
   }), opts);
 });

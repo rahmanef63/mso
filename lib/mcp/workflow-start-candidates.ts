@@ -100,3 +100,21 @@ export async function workflowStartCandidateContext(input: {
   const candidatePool = discoveredPool ?? reusablePool;
   return { search, reusablePool, candidateSearch, candidatePool };
 }
+
+export function compactWorkflowSearch(search: Awaited<ReturnType<typeof searchSkillMemory>>) {
+  return {
+    engine: search.engine, selection: search.selection, guides: search.guides,
+    query: search.query,
+    catalog: search.catalog,
+    hits: search.hits.slice(0, 5).map((hit) => ({
+      kind: hit.kind, id: hit.id, name: hit.name, score: hit.score,
+      description: hit.description.slice(0, 600), source: hit.source, trust: hit.trust, scope: hit.scope, project: hit.project,
+      successRate: hit.successRate, attempts: hit.attempts, maturity: hit.maturity, missingTools: hit.missingTools, contract: hit.contract,
+    })),
+    recommendedRecipe: search.recommendedRecipe ? {
+      ...search.recommendedRecipe,
+      description: search.recommendedRecipe.description.slice(0, 800),
+      steps: search.recommendedRecipe.steps?.slice(0, 12),
+    } : undefined,
+  };
+}

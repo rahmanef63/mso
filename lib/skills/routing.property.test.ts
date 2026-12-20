@@ -4,8 +4,6 @@ import { it } from "vitest";
 import { rankCandidates, restrictToReads } from "./intent";
 import { guidePlan } from "./guide-plan";
 import type { SkillInfo } from "./catalog";
-import { createVectorIndex } from "./search-index";
-import { scoringPartition } from "@/lib/mcp/skill-routing";
 
 const opts = { seed: 52402, numRuns: 150 };
 const unit = fc.integer({ min: 0, max: 100 }).map(n => n / 100);
@@ -60,26 +58,5 @@ it("topologically orders each verified dependency once and rejects cycles and un
     assert.equal(guidePlan(last, [{ ...rows[0], trust: "untrusted" }, ...rows.slice(1)], graph), undefined);
     graph.set("0", [last]);
     assert.equal(guidePlan(last, rows, graph), undefined);
-  }), opts);
-});
-
-it("invalidates vectors on account, project, visibility, document, identity, TTL and eviction", () => {
-  fc.assert(fc.property(fc.string({ maxLength: 70 }), fc.string({ minLength: 1, maxLength: 25 }), (body, user) => {
-    let now = 0;
-    const index = createVectorIndex(8, () => now);
-    const ctx = { actor: user, scope: "read" as const, allowedTools: ["skills_search"] };
-    const base = scoringPartition(ctx, "demo"), first = index(base, "guide", body);
-    assert.equal(first, index(base, "guide", body));
-    for (const key of [scoringPartition({ ...ctx, actor: user + "2" }, "demo"),
-      scoringPartition({ ...ctx, allowedTools: [] }, "demo"), scoringPartition(ctx, "another")]) {
-      assert.notEqual(index(key, "guide", body), first);
-    }
-    assert.notEqual(index(base, "guide", body + "!"), first);
-    assert.notEqual(index(base, "other", body), first);
-    now += 30_000;
-    const expired = index(base, "guide", body);
-    assert.notEqual(expired, first);
-    for (let i = 0; i < 9; i++) index(base, "key" + i, body);
-    assert.notEqual(index(base, "guide", body), expired);
   }), opts);
 });
