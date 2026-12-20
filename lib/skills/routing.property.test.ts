@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { it } from "vitest";
-import { rankCandidates, restrictToReads } from "./intent";
+import { normalizeIntent, officialCue, rankCandidates, restrictToReads } from "./intent";
 import { guidePlan } from "./guide-plan";
 import type { SkillInfo } from "./catalog";
 
@@ -59,4 +59,21 @@ it("topologically orders each verified dependency once and rejects cycles and un
     graph.set("0", [last]);
     assert.equal(guidePlan(last, rows, graph), undefined);
   }), opts);
+});
+
+it("recognizes bilingual intent fragments without promoting a project-supplied guide", () => {
+  const examples = fc.constantFrom(
+    ["mso-deploy", "upgrade", "MSO"], ["mso-deploy", "perbarui", "MSO"],
+    ["mso-mcp-feature-engineering", "parameter", "tool MCP"], ["mso-mcp-feature-engineering", "MCP", "parameters"],
+    ["mso-list", "API routes", "audit"], ["mso-list", "inventaris", "API"],
+    ["mso-service-debug", "layanan", "sering mati"], ["mso-service-debug", "service", "is down"],
+    ["mso-image-editor", "edit", "a photo"], ["mso-image-editor", "sunting", "gambar"],
+  );
+  fc.assert(fc.property(examples, fc.constantFrom(" ... ", " - ", "\n", " / "), fc.boolean(), ([id, a, b], sep, uppercase) => {
+    const text = [a, b].join(sep);
+    const q = normalizeIntent(uppercase ? text.toUpperCase() : text);
+    const row = fixture(id);
+    assert.equal(officialCue(row, q), true);
+    assert.equal(officialCue({ ...row, trust: "untrusted", source: "project" }, q), false);
+  }), { seed: 52407, numRuns: 200 });
 });

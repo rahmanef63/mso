@@ -23,6 +23,24 @@ const pairs = [
   ["mso-skill-authoring", "Cara membuat skill tepercaya baru dengan templat resmi MSO", "How to create a trusted skill with the official MSO template"],
   ["provider-automation", "Panduan otomasi alur kerja API penyedia yang berulang di proyek", "Guide to automating repeatable provider API workflows in a project"]
 ];
+const variants = [
+  ["a2a", "Bagaimana menyambungkan CLI eksternal dengan agen lain?", "Link an external CLI agent to this workflow"],
+  ["integrations", "Di mana saya bisa menambah kredensial layanan?", "Add a provider connection for my own account"],
+  ["mso", "Apa saja panduan umum MSO untuk pemula?", "I need a general guide to using MSO on a server"],
+  ["mso-agent-bootstrap", "Sudah masuk, langkah awal pakai MCP apa?", "Which first steps should a new MSO client take?"],
+  ["mso-agent-fleet", "Pantau armada agen yang sedang bekerja", "Coordinate several agent sessions in Orca"],
+  ["mso-apps", "Cara memakai beberapa aplikasi MSO dengan aman", "How do I use the MSO apps safely?"],
+  ["mso-camoufox", "Cek VNC untuk sesi browser", "Is the remote Camoufox browser ready?"],
+  ["mso-deploy", "Bagaimana cara upgrade MSO di server sendiri?", "How should I upgrade the MSO host safely?"],
+  ["mso-image-editor", "Bagaimana memakai editor gambar?", "How can I edit a photo inside MSO?"],
+  ["mso-list", "Bantu inventaris semua endpoint API yang ada", "Which API routes can we audit?"],
+  ["mso-mcp-feature-engineering", "Saya mau mengubah parameter tool MCP", "Change an MCP descriptor and update the client"],
+  ["mso-project-deploy", "Panduan memasang aplikasi saya di Dokploy", "How can I publish my project on Vercel?"],
+  ["mso-repo-work", "Periksa perubahan repositori dan jalankan tes", "Check the git diff before opening a PR"],
+  ["mso-service-debug", "Kenapa layanan saya sering mati?", "How to troubleshoot a failed app restart?"],
+  ["mso-skill-authoring", "Bagaimana menulis panduan skill baru?", "Write a new skill for my team"],
+  ["provider-automation", "Tolong rancang otomasi API untuk pekerjaan berkala", "Plan a repeatable provider task against an API"],
+];
 const tools = visibleToolsForProfile(TOOLS, "exec", "chatgpt");
 
 async function measure(queries: string[][]) {
@@ -44,5 +62,7 @@ async function measure(queries: string[][]) {
 for (const [language, queries] of Object.entries({
   id: pairs.map(([id, query]) => [id, query]),
   en: pairs.map(([id, , query]) => [id, query]),
+  idVariants: variants.map(([id, query]) => [id, query]),
+  enVariants: variants.map(([id, , query]) => [id, query]),
   exact: [...pairs.map(([id]) => id), ...tools.map(t => t.name)].map(id => [id, id]),
 })) console.log(JSON.stringify({ language, ...await measure(queries) }));
