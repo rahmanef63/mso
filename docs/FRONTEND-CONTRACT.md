@@ -94,7 +94,8 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   feature-specific reason; do not add another global scale, and do not scatter OS checks
   through feature components.
 - Edge-to-edge features (terminal, editors, canvases, Files) are declared in `EDGE_APPS`
-  (`shell-design.ts:38`). Everything else renders inside the padded window body.
+  (`shell-design.ts:40`), together with Settings and Integrations, which own their
+  shell-matched outer padding. Everything else renders inside the padded window body.
 - Adapt to the **feature container**, including a narrow desktop window. `MOBILE_VIEWPORT_MAX_PX`
   (`chrome-profile.ts:11`, `640`) decides the shell surface, not the feature layout.
   Viewport width alone cannot decide whether a feature sidebar is inline or a drawer.
@@ -126,10 +127,12 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   by window ID, so desktop, Dashboard, iOS and Android mounts read the same bucket, and
   `clearWinState` prunes it on window close. Closing the window clears the state; a
   browser reload does not imply unsaved drafts are durable.
-  Current adopters are `editor/CodeEditorApp.svelte` (`editor.draft`),
-  `files/FilesManager.svelte` and `files/files-mount.ts` (`files.draft`), and
-  `settings/SettingsApp.svelte` (`settings.section`). Most feature state is still local
-  `$state`; this contract does not claim a whole-product migration.
+  Adopters include `editor/CodeEditorApp.svelte` (`editor.draft`),
+  `files/FilesManager.svelte` and `files/files-mount.ts` (`files.draft`) and
+  `settings/SettingsApp.svelte` (`settings.section`), plus eight more modules; run
+  `rg -l "getWinState|setWinState" frontend/svelte/src/lib` for the current list. Most
+  feature state is still local `$state`; this contract does not claim a whole-product
+  migration.
 - Use Svelte 5 runes for reactivity: `$state` for mutable local state, `$derived` and
   `$derived.by` for computed values, `$effect` for DOM and lifecycle synchronisation,
   `$props` for inputs. Do not reintroduce stores, subscriptions or manual dirty flags for
@@ -147,7 +150,7 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   `mso:desktop-icon-order` through `desktop-icons-data.ts`, normalized to a deduplicated
   array of known app ids and treated as device-local, never synced; appearance preferences
   use `mso.shell.accent`, `mso.shell.boldText` and `mso.shell.textSize` through the try/catch
-  helpers in `WorkspaceRoot.svelte`. The ratchet `rawLocalStorageSlices` currently allows 12
+  helpers in `WorkspaceRoot.svelte`. The ratchet `rawLocalStorageSlices` currently allows 2
   and measures 1; do not raise it.
 - Layout persistence uses `serializeLayout` / `hydrateLayout` (version 1 in
   `window-store.ts:334-338`). Invalid geometry, duplicate IDs and unsafe keys
@@ -263,11 +266,15 @@ The same contract applies to every family below; use the catalog for exact featu
 
 `scripts/check-features.mjs` compares the real directories under `frontend/svelte/src/lib/`
 against `feature-contracts.ts` and fails on a missing contract or an orphan contract entry.
-It computes and gates all eight ratchets in `feature.boundaries.json`: `slicesMissingContract`,
+It computes and gates all ten ratchets in `feature.boundaries.json`: `slicesMissingContract`,
 `orphanContractEntries`, `slicesWithoutBarrel` (cross-module deep imports bypassing barrels),
 `slicesWithoutTests` (feature modules without test coverage), `frameSlicesWithoutAppFrame`
 (shell reachability for `frame` surfaces), `rawConfirmCalls` (0 ceiling), `rawLocalStorageSlices`
-(2 ceiling), and `minifiedProductionFiles` (70 ceiling).
+(2 ceiling), `minifiedProductionFiles` (70 ceiling), `fixedRadiusDeclarations` and
+`pixelFontSizeDeclarations`. The last two count fixed corner radii (not a token, pill,
+circle or reset) and `px` font sizes in every feature module except `shell`; on failure the
+script prints the count per module. Replace them with `--ui-control-radius`,
+`--feature-panel-radius`, `--feature-type` or `em`, then lower the ceiling in the same PR.
 
 ### Evidence row for each feature in a whole-product audit
 
