@@ -4,6 +4,10 @@ use std::net::TcpStream;
 
 pub const MAX_HEADER_BYTES: usize = 8192;
 
+pub(crate) fn is_integration_setup(method: &str, target: &str) -> bool {
+    method == "POST" && target.split('?').next() == Some("/api/integrations/setup")
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct McpRoutingHeaders {
     pub protocol_version: Option<String>,
@@ -131,6 +135,9 @@ where
                 "host" => host = Some(val.to_string()),
                 "x-forwarded-host" => x_forwarded_host = Some(val.to_string()),
                 "cookie" => cookie = Some(val.to_string()),
+                "authorization" if authorization.is_some() && is_integration_setup(&method, &target) => {
+                    return Err(ReadError::BadRequest);
+                }
                 "authorization" => authorization = Some(val.to_string()),
                 "mcp-protocol-version" if is_mcp => set_mcp_header(&mut mcp.protocol_version, val)?,
                 "mcp-method" if is_mcp => set_mcp_header(&mut mcp.method, val)?,
