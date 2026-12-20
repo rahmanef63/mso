@@ -180,5 +180,8 @@ the current-reference doc.
 - [CUTOVER-RUNBOOK.md](./CUTOVER-RUNBOOK.md) records the opt-in hybrid preflight checks, automated
   cutover/rollback drill, Stage R4 native flags, real-device iOS PWA checklist and zero-data-loss
   rollback procedure.
+- [HOST-CREDENTIAL-BOUNDARY.md](./HOST-CREDENTIAL-BOUNDARY.md) records the host credential
+  inventory and the design (not implemented) that keeps exec/PTY children away from MSO
+  secrets in the Rust port: policy crate, `mso-sandbox`, use-without-read grants, `mso-vault`.
 
 Next.js and React have been removed from `main` (archived in private `mso-nextjs-checkpoint`); Svelte 5 + Rust Shell + zero-Next Web Fetch API is now the sole repository architecture.
