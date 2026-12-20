@@ -16,6 +16,7 @@ export const LEGACY_LIST_V1_URI = "ui://mso/list-v1.html";
 export const LEGACY_BLOCK_V4_URI = "ui://mso/block-v4.html";
 export const LEGACY_BLOCK_V3_URI = "ui://mso/block-v3.html";
 export const LEGACY_BLOCK_V2_URI = "ui://mso/block-v2.html";
+export const LEGACY_PAGE_V17_URI = "ui://mso/page-v17.html";
 export const LEGACY_PAGE_V16_URI = "ui://mso/page-v16.html";
 export const LEGACY_PAGE_V15_URI = "ui://mso/page-v15.html";
 export const LEGACY_PAGE_V14_URI = "ui://mso/page-v14.html";
@@ -47,6 +48,7 @@ export type McpUiResource = {
 };
 
 const LEGACY_PAGE_URIS = new Set([
+  LEGACY_PAGE_V17_URI,
   LEGACY_PAGE_V16_URI,
   LEGACY_PAGE_V15_URI,
   LEGACY_PAGE_V14_URI,

@@ -57,3 +57,41 @@ it("audits a failed provider probe without exposing credential or provider respo
   expect(audit).toHaveBeenCalledWith(expect.objectContaining({ actor: "test-device", action: "infra.write", target: "convex", ok: false, detail: "credential_validation_failed" }));
   expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain(canary);
 });
+
+it("distinguishes a missing authorization header from a closed setup without revealing a grant", async () => {
+  const { POST } = await import("./route");
+  const input = req("x".repeat(43));
+  input.headers.delete("authorization");
+  const response = await POST(input);
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ error: "setup_expired_or_invalid", message: expect.stringContaining("Authorization header") });
+});
+
+it("verifies a fresh Cloudflare form after rejection, never reusing a consumed session", async () => {
+  const { openIntegrationSetup } = await import("@/lib/infra/setup-capability");
+  const { integrationManage } = await import("@/lib/infra/connection-manage");
+  const { POST } = await import("./route");
+  const target = { user: "demo", connection: "dns" };
+  await integrationManage({ action: "user.create", confirm: true, user: target.user });
+  await integrationManage({ action: "connection.create", confirm: true, ...target, provider: "cloudflare", authMethod: "direct" });
+  const open = () => openIntegrationSetup("cloudflare", "demo-owner", "direct", target);
+  const key = "synthetic-example-credential-never-log";
+  const probe = vi.fn(async (url: string, init: RequestInit) => {
+    expect(new Headers(init.headers).get("authorization")).toBe("Bearer " + key);
+    expect(new URL(url).hostname).toBe("api.cloudflare.com");
+    return Response.json({ success: true, result: [] });
+  });
+  vi.stubGlobal("fetch", probe);
+  const submit = (token: string) => POST(req(token, undefined, { action: "save", values: { apiToken: key } }));
+  const first = await open();
+  probe.mockResolvedValueOnce(Response.json({ success: false }, { status: 403 }));
+  const rejection = await submit(first.token);
+  expect(rejection.status).toBe(422);
+  expect(await rejection.json()).toMatchObject({ error: "credential_validation_failed", remainingAttempts: 4 });
+  expect((await submit(first.token)).status).toBe(200);
+  expect((await submit(first.token)).status).toBe(401);
+  const next = await open();
+  expect((await submit(next.token)).status).toBe(200);
+  expect(probe).toHaveBeenCalledTimes(5);
+  expect(JSON.stringify(next.setup)).not.toContain(key);
+});

@@ -7,6 +7,7 @@ import { chromium } from "@playwright/test";
 import path from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
 import { checkIntegrationLayout } from "./mcp-page-integrations-layout.mjs";
+import { checkSetupSessions } from "./mcp-setup.mjs";
 
 const registry = [{
   id: "play-together",
@@ -52,7 +53,7 @@ const output = {
 assert.equal(listResource.uri, "ui://mso/list-v3.html");
 assert.deepEqual(listResource._meta.ui.csp.connectDomains, []);
 assert.deepEqual(listResource._meta.ui.csp.resourceDomains, []);
-assert.equal(resource.uri, "ui://mso/page-v17.html");
+assert.equal(resource.uri, "ui://mso/page-v18.html");
 assert.deepEqual(resource._meta.ui.csp.frameDomains, [registry[0].origin]);
 assert.deepEqual(resource._meta["openai/widgetCSP"].frame_domains, [registry[0].origin]);
 assert(resource.text.includes('el("iframe","preview-frame")'));
@@ -62,6 +63,7 @@ assert(resource.text.includes('"renderer":"iframe"'));
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {}), args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 let assertions = 9;
 try {
+  await checkSetupSessions(browser, resource);
   const listContext=await browser.newContext({viewport:{width:640,height:720}});
   const listPage=await listContext.newPage();
   const listOutput={title:"Projects",description:"Model-selected projects",layout:"list",searchable:true,emptyMessage:"No projects.",items:[

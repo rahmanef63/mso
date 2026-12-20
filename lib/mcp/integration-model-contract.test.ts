@@ -45,9 +45,15 @@ it("exposes the bounded Dokploy application operations through integration_execu
 it("returns identity-bound setup only in UI-private metadata on both supported MCP profiles",async()=>{
   const {integrationManage}=await import("@/lib/infra/connection-manage");await integrationManage({action:"user.create",user:"alice",confirm:true});await integrationManage({action:"connection.create",user:"alice",provider:"github",connection:"work",source:"direct",authMethod:"direct",confirm:true});
   const {dispatch}=await import("./dispatch");
+  const ids = new Set<string>();
   for(const profile of ["full","chatgpt"] as const){
     const result=await dispatch({id:1,method:"tools/call",params:{name:"integration_setup_open",arguments:{user:"alice",provider:"github",connection:"work"}}},"write","test",{principal:"mcp-client:integration-contract",sessionId:"integration-contract",toolProfile:profile});
     const wire=result.result as any;expect(result.error).toBeUndefined();expect(wire.structuredContent.setup).toMatchObject({user:"alice",connection:"work",source:"direct"});
+    const formId = wire.structuredContent.setup.formId;
+    expect(formId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(wire._meta?.integrationSetup?.formId).toBe(formId);
+    expect(ids.has(formId)).toBe(false);
+    ids.add(formId);
     const token=wire._meta?.integrationSetup?.token;expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);expect(JSON.stringify(wire.content)).not.toContain(token);expect(JSON.stringify(wire.structuredContent)).not.toContain(token);
   }
 });
