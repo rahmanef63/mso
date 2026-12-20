@@ -25,7 +25,8 @@ function rpcRequest(method,params){
 function acceptPageResult(result){
   if(pageStopped)return false;
   captureIntegrationAccess(result);captureIntegrationAccess(window.openai&&window.openai.toolResponseMetadata);
-  const value=unbox(result);
+  const payload=unbox(result);
+  const value=payload?.ok===true&&["render_page","render_surface"].includes(payload.action)?payload.data:payload;
   if(!value||typeof value!=="object"||!validRoute(value.route)||!["home","monitor","project","diff","browser","app","integrations","sessions","assets"].includes(value.kind))return false;
   if(value.kind==="app"&&!safeAppResult(value.app))return false;
   const key=JSON.stringify([value.route,value.kind,value.project,value.sha,value.app?.url,value.setup?.expiresAt]);

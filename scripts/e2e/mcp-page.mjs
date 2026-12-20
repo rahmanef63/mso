@@ -20,20 +20,13 @@ const registry = [{
   environment: "production",
   sandbox: "allow-scripts allow-same-origin",
 }];
-const resource = JSON.parse(execFileSync(
-  "bun",
-  ["-e", 'import { MSO_PAGE_RESOURCE } from "./lib/mcp/ui-surface"; console.log(JSON.stringify(await MSO_PAGE_RESOURCE))'],
-  { encoding: "utf8", env: { ...process.env, MSO_SURFACE_APPS_JSON: JSON.stringify(registry), OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
-));
-const listResource = JSON.parse(execFileSync(
-  "bun",
-  ["-e", 'import { MSO_LIST_RESOURCE } from "./lib/mcp/ui-list"; console.log(JSON.stringify(MSO_LIST_RESOURCE))'],
-  { encoding: "utf8", env: { ...process.env, OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
-));
-const blockResource = JSON.parse(execFileSync(
-  "bun", ["-e", 'import { MSO_BLOCK_RESOURCE } from "./lib/mcp/ui-block"; console.log(JSON.stringify(MSO_BLOCK_RESOURCE))'],
-  { encoding: "utf8", env: { ...process.env, OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
-));
+const { resource, listResource, blockResource } = JSON.parse(execFileSync("bun", ["-e", `
+  import { MSO_PAGE_RESOURCE } from "./lib/mcp/ui-surface";
+  import { MSO_LIST_RESOURCE as listResource } from "./lib/mcp/ui-list";
+  import { MSO_BLOCK_RESOURCE as blockResource } from "./lib/mcp/ui-block";
+  console.log(JSON.stringify({ resource: await MSO_PAGE_RESOURCE, listResource, blockResource }));
+`], { encoding: "utf8", env: { ...process.env, MSO_SURFACE_APPS_JSON: JSON.stringify(registry),
+  OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } }));
 const output = {
   route: "/apps/play-together",
   kind: "app",

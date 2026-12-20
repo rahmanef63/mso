@@ -86,7 +86,14 @@ async function inspect(browser, width, kind, resource) {
       await expect(frame.locator("#feedback")).toContainText("unavailable");
       await notify("tool-input", { arguments: {} });
     }
-    await notify("tool-result", kind === "page" ? setup : { structuredContent: kind === "list" ? list : block });
+    const data = kind === "page" ? setup.structuredContent : kind === "list" ? list : block;
+    const grouped = action => ({ result: { ok: true, action, data } });
+    if (width === 1440 && kind !== "page") {
+      await notify("tool-result", { structuredContent: grouped("render_page") });
+      await expect(frame.locator("#feedback")).toContainText("invalid widget data");
+    }
+    const structuredContent = width === 1440 ? grouped("render_" + kind) : data;
+    await notify("tool-result", { ...(kind === "page" ? setup : {}), structuredContent });
     if (kind === "page") {
       const input = frame.locator("#setup-apiKey");
       const copy = frame.getByRole("button", { name: "Copy API key", exact: true });

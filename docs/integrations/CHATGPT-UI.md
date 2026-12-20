@@ -48,6 +48,8 @@ check chat before starting a new interaction.
 
 ## List behavior
 
+Hosts that bind a presentation resource can pass direct results or the matching grouped `mso_ui` render result. A grouped action alone does not guarantee that a host mounts a widget. Use the resource-bound tools in the table for native display. When a host cannot display the UI, summarize the result and next step in text. Keep credentials in private setup.
+
 List is a pure presentation tool. The model first calls a normal list/search/read tool, reasons over the returned structured data, and then passes only the selected bounded items to `render_mso_list`. It accepts at most 40 items, four metadata pairs per item, two item actions and three collection actions. `layout` is `list` or `grid`; optional local search filters only the already-rendered items and makes no network request. Icons are semantic tokens, not arbitrary image URLs.
 
 List actions behave like Block actions: a click sends a bounded follow-up message to ChatGPT with the item id/title and requested continuation. The widget never names or directly calls an MSO mutation tool, so OAuth scope, confirmations, concurrency guards, audit and workflow ownership remain authoritative.

@@ -54,6 +54,13 @@ function msoSetPhase(phase,notice){
 function msoRender(raw,legacy=false){
   if(msoPhase==="closed"||msoPhase==="cancelled"||!raw||typeof raw!=="object")return;
   if(legacy&&msoUiConnected&&(msoPhase==="loading"||msoPhase==="failed"))return;
+  const packet=raw.result??raw;
+  if(packet.action!==undefined||packet.ok!==undefined){
+    if(packet.ok!==true||packet.action!==${JSON.stringify(appName === "MSO List" ? "render_list" : "render_block")}||!packet.data||typeof packet.data!=="object"||Array.isArray(packet.data)){
+      msoStop("failed","The host returned invalid widget data.");return;
+    }
+    raw=packet.data;
+  }
   const key=JSON.stringify(raw);
   // A globals update may repeat the previous result while the user is typing.
   if(key===msoLastOutput||(legacy&&msoUiConnected&&msoLastOutput))return;
