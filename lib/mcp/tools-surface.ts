@@ -128,8 +128,8 @@ export const SURFACE_TOOLS: McpTool[] = [
   {
     name: "render_mso_page",
     title: "Render MSO Page",
-    description: "Render the full MSO Page MCP App for native operator views or registry-backed external app handoff. Use an MSO-style route such as /, /integrations, /monitor, /project, /diff, /sessions, /assets, /browser, or /apps/<reviewed-app-id>. For project/diff views pass project separately. This tool never accepts raw HTML or arbitrary external URLs; external apps are resolved from the server-owned registry, embedded only when renderer=iframe, otherwise handed to the browser.",
-    chatgptDescription: "Render the full secure MSO Page in ChatGPT. Native routes: /, /integrations, /monitor, /project, /diff, /sessions, /assets, /browser; configured app route: /apps/<configured-app-id>. Raw HTML and arbitrary URLs are rejected.",
+    description: "Render the full MSO Page MCP App for multi-step native operator views or registry-backed external app handoff. Use an MSO-style route such as /, /integrations, /monitor, /project, /diff, /sessions, /assets, /browser, or /apps/<reviewed-app-id>. For project/diff views pass project separately. This tool never accepts raw HTML or arbitrary external URLs; external apps are resolved from the server-owned registry, embedded only when renderer=iframe, otherwise handed to the browser.",
+    chatgptDescription: "Use MSO Page for multi-step tasks. Let the user choose fullscreen. Native routes: /, /integrations, /monitor, /project, /diff, /sessions, /assets, /browser; configured app route: /apps/<configured-app-id>. Raw HTML and arbitrary URLs are rejected.",
     scope: "read", annotations: READ_ONLY,
     inputSchema: PAGE_INPUT,
     outputSchema: PAGE_OUTPUT,

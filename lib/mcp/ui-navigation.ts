@@ -8,7 +8,7 @@ export function openInMsoControls(primaryClass = "primary", targetPath = "/"): s
   const classAttr = primaryClass ? ` class="${primaryClass}"` : "";
   const path = safePath(targetPath);
   const href = new URL(path, MSO_ORIGIN).href;
-  return `<button${classAttr} type="button" id="open" data-mso-path="${path}"><span class="open-label">Open in MSO</span> <span class="open-mark" aria-hidden="true">&#8599;</span></button><a class="open-direct" id="open-direct" href="${href}" target="_blank" rel="noopener noreferrer" hidden>Open directly ↗</a><span class="open-feedback" id="open-feedback" role="status" aria-live="polite"></span>`;
+  return `<button${classAttr} type="button" id="open" data-mso-path="${path}"><span class="open-label">Open in MSO</span> <svg class="open-mark" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></button><a class="open-direct" id="open-direct" href="${href}" target="_blank" rel="noopener noreferrer" hidden>Open directly ↗</a><span class="open-feedback" id="open-feedback" role="status" aria-live="polite"></span>`;
 }
 
 export const OPEN_IN_MSO_SCRIPT = String.raw`

@@ -9,13 +9,15 @@ export const MCP_UI_EXTENSION = "io.modelcontextprotocol/ui";
 export const MCP_UI_EXTENSION_CAPABILITY = { mimeTypes: [MCP_APP_MIME_TYPE] } as const;
 
 // Read-only aliases keep already-cached ChatGPT action descriptors functional
-// across the UI-contract migration. They are intentionally not advertised by
-// resources/list advertises the three product presentation levels plus the isolated Native UI diagnostic probe.
+// across UI migrations. Only the latest resources appear in resources/list.
+export const LEGACY_LIST_V3_URI = "ui://mso/list-v3.html";
 export const LEGACY_LIST_V2_URI = "ui://mso/list-v2.html";
 export const LEGACY_LIST_V1_URI = "ui://mso/list-v1.html";
+export const LEGACY_BLOCK_V5_URI = "ui://mso/block-v5.html";
 export const LEGACY_BLOCK_V4_URI = "ui://mso/block-v4.html";
 export const LEGACY_BLOCK_V3_URI = "ui://mso/block-v3.html";
 export const LEGACY_BLOCK_V2_URI = "ui://mso/block-v2.html";
+export const LEGACY_PAGE_V17_URI = "ui://mso/page-v17.html";
 export const LEGACY_PAGE_V16_URI = "ui://mso/page-v16.html";
 export const LEGACY_PAGE_V15_URI = "ui://mso/page-v15.html";
 export const LEGACY_PAGE_V14_URI = "ui://mso/page-v14.html";
@@ -47,6 +49,7 @@ export type McpUiResource = {
 };
 
 const LEGACY_PAGE_URIS = new Set([
+  LEGACY_PAGE_V17_URI,
   LEGACY_PAGE_V16_URI,
   LEGACY_PAGE_V15_URI,
   LEGACY_PAGE_V14_URI,
@@ -75,12 +78,12 @@ export async function listUiResources(): Promise<Array<{ uri: string; name: stri
 
 export async function readUiResource(uri: string): Promise<McpUiResource | undefined> {
   if (uri === MSO_LIST_URI) return MSO_LIST_RESOURCE;
-  if (uri === LEGACY_LIST_V2_URI || uri === LEGACY_LIST_V1_URI) return { ...MSO_LIST_RESOURCE, uri };
+  if (uri === LEGACY_LIST_V3_URI || uri === LEGACY_LIST_V2_URI || uri === LEGACY_LIST_V1_URI) return { ...MSO_LIST_RESOURCE, uri };
   if (uri === MSO_BLOCK_URI) return MSO_BLOCK_RESOURCE;
   if (uri === MSO_PAGE_URI) return msoPageResource();
   if (uri === MSO_NATIVE_UI_PROBE_URI) return MSO_NATIVE_UI_PROBE_RESOURCE;
   if (uri === LEGACY_NATIVE_UI_PROBE_V1_URI) return { ...MSO_NATIVE_UI_PROBE_RESOURCE, uri };
-  if (uri === LEGACY_BLOCK_V4_URI || uri === LEGACY_BLOCK_V3_URI || uri === LEGACY_BLOCK_V2_URI || uri === LEGACY_BLOCK_V1_URI || uri === LEGACY_WORKFLOW_PROGRESS_URI) return { ...MSO_BLOCK_RESOURCE, uri };
+  if (uri === LEGACY_BLOCK_V5_URI || uri === LEGACY_BLOCK_V4_URI || uri === LEGACY_BLOCK_V3_URI || uri === LEGACY_BLOCK_V2_URI || uri === LEGACY_BLOCK_V1_URI || uri === LEGACY_WORKFLOW_PROGRESS_URI) return { ...MSO_BLOCK_RESOURCE, uri };
   if (LEGACY_PAGE_URIS.has(uri)) return { ...(await msoPageResource()), uri };
   return undefined;
 }

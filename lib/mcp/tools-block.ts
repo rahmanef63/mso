@@ -139,9 +139,9 @@ export const BLOCK_TOOLS: McpTool[] = [
     title: "Render MSO Block",
     description:
       "Render a compact MCP App block only when a visible interaction helps: validation state, action buttons, or CRUD input-output. " +
-      "workflow_start is headless and never opens this automatically. Buttons send a user-approved follow-up to ChatGPT; the actual read/write/exec operation still uses the normal scoped tool, approval, and audit path. Raw HTML and arbitrary executable actions are not accepted.",
+      "Use one primary action and at most one secondary. Keep credentials in private setup. workflow_start is headless and never opens this automatically. Buttons send a user-approved follow-up to ChatGPT; the actual read/write/exec operation still uses the normal scoped tool, approval, and audit path. Raw HTML and arbitrary executable actions are not accepted.",
     chatgptDescription:
-      "Render a compact validation/action/CRUD block. Use it only for user-facing confirmation or structured input-output; workflow_start stays invisible. Button presses return a follow-up to the chat and do not bypass tool approvals.",
+      "Show validation, one decision or non-secret input. Prefer one primary action and one optional secondary. Use integration_setup_open for keys. Buttons send follow-ups to chat. Tool approvals still apply.",
     scope: "read",
     annotations: READ_ONLY,
     inputSchema: S({

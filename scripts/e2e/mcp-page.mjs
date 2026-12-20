@@ -7,6 +7,7 @@ import { chromium } from "@playwright/test";
 import path from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
 import { checkIntegrationLayout } from "./mcp-page-integrations-layout.mjs";
+import { checkWidgets } from "./mcp-widget-host.mjs";
 
 const registry = [{
   id: "play-together",
@@ -29,6 +30,10 @@ const listResource = JSON.parse(execFileSync(
   ["-e", 'import { MSO_LIST_RESOURCE } from "./lib/mcp/ui-list"; console.log(JSON.stringify(MSO_LIST_RESOURCE))'],
   { encoding: "utf8", env: { ...process.env, OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
 ));
+const blockResource = JSON.parse(execFileSync(
+  "bun", ["-e", 'import { MSO_BLOCK_RESOURCE } from "./lib/mcp/ui-block"; console.log(JSON.stringify(MSO_BLOCK_RESOURCE))'],
+  { encoding: "utf8", env: { ...process.env, OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
+));
 const output = {
   route: "/apps/play-together",
   kind: "app",
@@ -49,10 +54,10 @@ const output = {
   },
 };
 
-assert.equal(listResource.uri, "ui://mso/list-v3.html");
+assert.equal(listResource.uri, "ui://mso/list-v4.html");
 assert.deepEqual(listResource._meta.ui.csp.connectDomains, []);
 assert.deepEqual(listResource._meta.ui.csp.resourceDomains, []);
-assert.equal(resource.uri, "ui://mso/page-v17.html");
+assert.equal(resource.uri, "ui://mso/page-v18.html");
 assert.deepEqual(resource._meta.ui.csp.frameDomains, [registry[0].origin]);
 assert.deepEqual(resource._meta["openai/widgetCSP"].frame_domains, [registry[0].origin]);
 assert(resource.text.includes('el("iframe","preview-frame")'));
@@ -62,6 +67,7 @@ assert(resource.text.includes('"renderer":"iframe"'));
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {}), args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 let assertions = 9;
 try {
+  await checkWidgets(browser, { list: listResource, block: blockResource, page: resource });
   const listContext=await browser.newContext({viewport:{width:640,height:720}});
   const listPage=await listContext.newPage();
   const listOutput={title:"Projects",description:"Model-selected projects",layout:"list",searchable:true,emptyMessage:"No projects.",items:[
