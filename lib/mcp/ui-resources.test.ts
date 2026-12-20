@@ -18,6 +18,21 @@ const {
 const { MCP_UI_DOMAIN, MSO_ORIGIN } = await import("./ui-config");
 
 describe("MCP Apps List, Block and Page contract", () => {
+  it("keeps previously cached widget URIs readable without advertising old versions", async () => {
+    const { listUiResources, readUiResource } = await import("./ui-resources");
+    const uris = (await listUiResources()).map(item => item.uri);
+    for (const [oldUri, currentUri] of [
+      ["ui://mso/list-v3.html", MSO_LIST_URI],
+      ["ui://mso/block-v5.html", MSO_BLOCK_URI],
+      ["ui://mso/page-v18.html", MSO_PAGE_URI],
+    ]) {
+      expect(uris).toContain(currentUri);
+      expect(uris).not.toContain(oldUri);
+      const resource = await readUiResource(currentUri);
+      expect(resource?.mimeType).toBe(MCP_APP_MIME_TYPE);
+      expect(await readUiResource(oldUri)).toEqual({ ...resource, uri: oldUri });
+    }
+  });
   it("keeps workflow_start headless and binds only explicit presentation/probe tools", async () => {
     const initialized = await dispatch({ id: 1, method: "initialize" }, "write", "mcp:ui-init");
     expect(initialized.result).toMatchObject({
@@ -163,7 +178,7 @@ describe("MCP Apps List, Block and Page contract", () => {
     });
     expect(content._meta.ui.csp.frameDomains).toBeUndefined();
     expect(content._meta["openai/widgetCSP"]).toEqual({ redirect_domains: [MSO_ORIGIN] });
-    expect(MSO_BLOCK_URI).toContain("block-v5.html");
+    expect(MSO_BLOCK_URI).toContain("block-v6.html");
   });
 
   it("serves the full Page without external frame domains by default", async () => {
@@ -188,7 +203,7 @@ describe("MCP Apps List, Block and Page contract", () => {
     });
     expect(content._meta.ui.csp.frameDomains).toBeUndefined();
     expect(content._meta["openai/widgetCSP"]).toEqual({ connect_domains: [MSO_ORIGIN], redirect_domains: [MSO_ORIGIN] });
-    expect(MSO_PAGE_URI).toContain("page-v18.html");
+    expect(MSO_PAGE_URI).toContain("page-v19.html");
     expect(content.text).not.toContain("createElement(\"iframe\")");
     expect(content.text).not.toContain("mountReviewedFrame");
   });

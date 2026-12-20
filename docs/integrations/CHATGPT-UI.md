@@ -6,9 +6,9 @@ chooses List, Block or Page as a separate render step. The probe exists only to 
 
 | Surface | Entry tool | Resource | Purpose |
 | --- | --- | --- | --- |
-| List | `render_mso_list` | `ui://mso/list-v3.html` | Searchable compact collections and item actions |
-| Block | `render_mso_block` | `ui://mso/block-v5.html` | Validation, actions, bounded CRUD input/output |
-| Page | `render_mso_page`, `integration_setup_open` | `ui://mso/page-v18.html` | Native workspaces, session assets and reviewed project previews |
+| List | `render_mso_list` | `ui://mso/list-v4.html` | Searchable compact collections and item actions |
+| Block | `render_mso_block` | `ui://mso/block-v6.html` | Validation, actions, bounded CRUD input/output |
+| Page | `render_mso_page`, `integration_setup_open` | `ui://mso/page-v19.html` | Native workspaces, session assets and reviewed project previews |
 | Native probe | `mso_native_ui_probe` | `ui://mso/native-probe-v2.html` | Static diagnostic text only; no bridge, iframe, fetch, router or external dependency |
 
 ## Layout and identity
@@ -31,7 +31,24 @@ follow the existing MSO workbench. List, Block, Page and native Integrations emb
 `public/icon.svg` mark without an image request; the shell uses that same public asset.
 Presentation colors, fonts, type scale, spacing, control size, focus, radii and scroll tokens remain in `lib/presentation/widget-tokens.ts`.
 
+## Choosing a view
+
+Answer a single factual question in text. Choose List for a comparison of
+already fetched items, Block for a decision or non-secret input, and Page
+for multi-step work. The user chooses fullscreen. Confirm the real tool
+result even when a client does not mount any UI.
+
+List and Block take the initial theme and later changes from MCP Apps.
+An unrelated update such as a locale change leaves the theme and draft
+intact. Clearing the theme restores the OpenAI or system fallback. Both
+widgets report their size, keep two actions visible per group, and put
+additional choices under More actions. Only one visible action gets primary
+emphasis. No message is retried automatically. When delivery is uncertain,
+check chat before starting a new interaction.
+
 ## List behavior
+
+Hosts that bind a presentation resource can pass direct results or the matching grouped `mso_ui` render result. A grouped action alone does not guarantee that a host mounts a widget. Use the resource-bound tools in the table for native display. When a host cannot display the UI, summarize the result and next step in text. Keep credentials in private setup.
 
 List is a pure presentation tool. The model first calls a normal list/search/read tool, reasons over the returned structured data, and then passes only the selected bounded items to `render_mso_list`. It accepts at most 40 items, four metadata pairs per item, two item actions and three collection actions. `layout` is `list` or `grid`; optional local search filters only the already-rendered items and makes no network request. Icons are semantic tokens, not arbitrary image URLs.
 
@@ -43,7 +60,17 @@ Block accepts bounded structured fields, checks, scalar outputs and up to eight 
 it never accepts raw HTML or an arbitrary tool name. A click sends a bounded follow-up
 message containing the selected action and field values. The agent then uses ordinary
 scoped tools. Server authorization, validation, rate limits and audit remain authoritative.
-Private widget state contains current form values. Block has no network or frame allowlist.
+Drafts stay in the current document. Widget state does not persist field
+values or filter text. Use private setup for credentials. Block refuses
+common credential field names as an extra precaution. Free text is still
+sent to chat on submission and should never contain secrets. Block has no
+network or frame allowlist.
+
+In private setup, a clipboard refusal masks the draft and offers to open
+Integrations in MSO when the host supports it. The link carries no draft,
+grant or provider credentials. Cancelling or tearing down the Page removes
+the private form. An interrupted save can have reached the server, so
+verify the connection before retrying.
 
 ## Page routes and trust
 
@@ -69,7 +96,7 @@ browser. Credentials travel directly to MSO using private, expiring setup author
 never through chat or ordinary tool arguments. Public guides remain readable without
 write access. Project MCP and automation contracts are in [automation flows](../AUTOMATION-FLOWS.md).
 
-Page v18 pairs each setup with private metadata using an independent, public
+Page v19 pairs each setup with private metadata using an independent, public
 `formId`. This identifier grants no access. The one-use authorization remains
 in private metadata. A missing or mismatched pair cannot mount editable fields.
 Late matching metadata can complete the form without reusing an earlier session.
@@ -104,9 +131,23 @@ exact tools, counts and scopes are generated in [the catalog](../generated/MCP-C
 Resource CSP is explicit: Block allows no nested frames; Page includes only exact reviewed iframe origins and permits its MSO origin for private setup requests. OpenAI requires stricter review for `frameDomains`; this is an official review boundary, not a blanket iframe ban. `OS_MCP_UI_ORIGIN` controls the widget origin, otherwise
 the configured public origin derives it. Legacy redirect metadata supports Open in MSO.
 
-The three product resources and the isolated Native UI diagnostic probe are listed. Immediately previous canonical URIs remain read aliases after a cache-busting release (list-v2, block-v4, page-v15, native-probe-v1), together with the older compatibility aliases. Only the newest canonical URIs are advertised by resources/list. `workflow_status` and `render_mso_surface` remain app-only compatibility tools. `workflow_start` has no UI binding.
+The three product resources and the isolated Native UI diagnostic probe are listed. Immediately previous canonical URIs remain read aliases after a cache-busting release (list-v3, block-v5, page-v18, native-probe-v1), together with the older compatibility aliases. Only the newest canonical URIs are advertised by resources/list. `workflow_status` and `render_mso_surface` remain app-only compatibility tools. `workflow_start` has no UI binding.
 
 ## Verification and deployment
+
+Run the following checks with synthetic data after refreshing the connector.
+
+| Request or event | Expected outcome |
+| --- | --- |
+| Ask what a provider is | Answer in text without opening a private tool |
+| Compare saved connections | Present a filtered List of the fetched metadata |
+| Verify a repository | State what was read without inferring write scope or authentication method |
+| Change a key | Open private setup and never request the value in chat |
+| Cancel or lose connectivity | Clear cancelled drafts and check the result before repeating a write |
+
+The browser fixture in `scripts/e2e/mcp-widget-host.mjs` exercises the three
+resources in cross-origin frames under a clipboard restriction. It runs as
+part of `node scripts/e2e/mcp-page.mjs`.
 
 Run `node scripts/e2e/mcp-page.mjs` for a small initial host frame, standard-versus-legacy
 height precedence, fixed/flexible resize, light/dark theme, 280–1280 px widths and 320 × 200 layouts, logo,

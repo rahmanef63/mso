@@ -1,3 +1,4 @@
+import { SETUP_SECRET_ACTIONS } from "./setup-secret-actions";
 import { SETTINGS_COMPACT_MAX } from "@/lib/presentation/responsive-contract";
 // The same DOM-only form runs in a temporary browser page and in MSO Page.
 // No input, capability, or provider response is sent through the MCP bridge.
@@ -34,51 +35,7 @@ export const INTEGRATION_FORM_STYLE = String.raw`
 
 export const INTEGRATION_FORM_SCRIPT = String.raw`
 function integrationNode(tag,value){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n}
-function setupSecretActions(input,label,row,signal){
-  const notice=integrationNode("small");
-  notice.setAttribute("role","status");
-  let timer,revision=0,pending=false;
-  function mask(){
-    revision++;clearTimeout(timer);pending=false;
-    input.type="password";notice.textContent="";
-    decorateConnectionAction(eye,"Show "+label,"eye",true);
-    eye.setAttribute("aria-pressed","false");
-    eye.disabled=input.disabled;copy.disabled=input.disabled||!input.value;
-  }
-  const eye=connectionAction("Show "+label,"eye",()=>{
-    if(input.type==="text"){mask();return}
-    mask();input.type="text";
-    decorateConnectionAction(eye,"Hide "+label,"eye-off",true);
-    eye.setAttribute("aria-pressed","true");
-    timer=setTimeout(mask,30000);
-  },"",true);
-  eye.setAttribute("aria-controls",input.id);
-  const copy=connectionAction("Copy "+label,"copy",async()=>{
-    if(!input.value||pending||input.disabled)return;
-    mask();pending=true;
-    const request=revision;
-    try{
-      await navigator.clipboard.writeText(input.value);
-      if(request===revision)notice.textContent="Copied.";
-    }catch{
-      if(request===revision)notice.textContent="Copy failed. Check clipboard permissions.";
-    }finally{
-      if(request===revision){pending=false;timer=setTimeout(mask,3000)}
-    }
-  },"",true);
-  input.autocapitalize="off";
-  input.addEventListener("input",()=>{
-    if(!input.value||pending||notice.textContent)mask();
-    copy.disabled=input.disabled||!input.value;
-  });
-  row.addEventListener("keydown",event=>{if(event.key==="Escape")mask()});
-  window.addEventListener("blur",mask,{signal});
-  window.addEventListener("pagehide",mask,{signal});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden)mask()},{signal});
-  signal.addEventListener("abort",mask,{once:true});
-  row.append(eye,copy);mask();
-  return {notice,mask};
-}
+${SETUP_SECRET_ACTIONS}
 function mountIntegrationForm(root,setup,access){
   root.replaceChildren();root.classList.add("integration");
   const token=access&&access.token,endpoint=access&&access.endpoint;
@@ -126,10 +83,10 @@ function mountIntegrationForm(root,setup,access){
     const help=integrationNode("small",f.description),feedback=integrationNode("small");
     help.id=input.id+"-help";feedback.id=input.id+"-error";feedback.className="field-error";feedback.setAttribute("aria-live","polite");feedback.hidden=true;
     input.setAttribute("aria-describedby",help.id);row.append(input);
-    const actions=f.secret?setupSecretActions(input,f.label,row,abort.signal):null;
+    const actions=f.secret?setupSecretActions(input,f.label,row,abort.signal,access.openBrowser):null;
     inputs.push({key:f.key,input,help,feedback,actions});
     wrap.append(label,row,help,feedback);
-    if(actions)wrap.append(actions.notice);
+    if(actions)wrap.append(actions.notice,actions.external);
     if(convexDeployment&&f.key==="deploymentName"){
       const target=integrationNode("details"),label=integrationNode("summary","Deployment name");
       target.className="setup-target";label.append(integrationNode("span",f.stored?"Saved for this connection":"Inferred from the key"));
@@ -201,7 +158,7 @@ function mountIntegrationForm(root,setup,access){
       status.textContent=setup.environment?"Environment secret saved at the provider.":
         configurationOnly?"OAuth app configuration saved. Authorize the Google account separately.":
         data.verified?"Verified and saved in MSO.":"Saved in MSO. Verification is separate for this credential.";
-    }catch{if(!abort.signal.aborted&&!used)showError("Could not reach MSO. Check your connection and try again.")}
+    }catch{if(!abort.signal.aborted&&!used)showError("Save status unknown. Check Integrations before trying again.")}
     finally{if(!used)save.disabled=false;for(const key of Object.keys(values))delete values[key]}
   });
   return()=>{abort.abort();clearTimeout(timer);inputs.forEach(f=>{f.input.value=""});root.replaceChildren();root.classList.remove("integration","setup-mounted")};

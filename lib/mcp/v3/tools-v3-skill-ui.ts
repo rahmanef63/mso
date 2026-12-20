@@ -111,7 +111,7 @@ export const V3_UI_TOOL: CapabilityTool = defineV3Tool({
   name: "mso_ui",
   title: "UI Resources",
   description:
-    "Render compact MSO interface resources for lists, structured blocks, pages, and diagnostics. Present already-fetched data without executing mutations. Buttons only send follow-up prompts to the user. Use render_page for native routes and reviewed apps; render_surface exists only for older cached widgets. This capability only reads and never accepts raw HTML.",
+    "Use text for a single fact. Compare already-fetched items with render_list, confirm one non-secret decision with render_block, and open multi-step views or reviewed apps with render_page. Keep keys in private setup. This read-only tool accepts no raw HTML. Buttons request user-approved follow-up prompts. Use render_surface only for older widgets.",
   category: "ui",
   properties: unionProps(uiActions),
   actions: uiActions,

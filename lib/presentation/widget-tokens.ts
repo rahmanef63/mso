@@ -95,8 +95,13 @@ color-scheme:light;
 
 /** Keep a ChatGPT widget synchronized with the host theme, with media fallback. */
 export const MSO_WIDGET_THEME_SCRIPT = String.raw`
-function applyHostTheme(){
-  const theme=window.openai&&window.openai.theme;
+let msoStandardTheme;
+function applyHostTheme(context){
+  if(context&&Object.prototype.hasOwnProperty.call(context,"theme")){
+    const next=context.theme;
+    msoStandardTheme=next==="light"||next==="dark"?next:undefined;
+  }
+  const theme=msoStandardTheme??(window.openai&&window.openai.theme);
   if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme;
   else document.documentElement.removeAttribute("data-theme");
 }

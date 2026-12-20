@@ -8,6 +8,7 @@ import path from "node:path";
 import { mkdir, chmod } from "node:fs/promises";
 import { checkIntegrationLayout } from "./mcp-page-integrations-layout.mjs";
 import { checkSetupSessions } from "./mcp-setup.mjs";
+import { checkWidgets } from "./mcp-widget-host.mjs";
 
 const registry = [{
   id: "play-together",
@@ -20,16 +21,13 @@ const registry = [{
   environment: "production",
   sandbox: "allow-scripts allow-same-origin",
 }];
-const resource = JSON.parse(execFileSync(
-  "bun",
-  ["-e", 'import { MSO_PAGE_RESOURCE } from "./lib/mcp/ui-surface"; console.log(JSON.stringify(await MSO_PAGE_RESOURCE))'],
-  { encoding: "utf8", env: { ...process.env, MSO_SURFACE_APPS_JSON: JSON.stringify(registry), OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
-));
-const listResource = JSON.parse(execFileSync(
-  "bun",
-  ["-e", 'import { MSO_LIST_RESOURCE } from "./lib/mcp/ui-list"; console.log(JSON.stringify(MSO_LIST_RESOURCE))'],
-  { encoding: "utf8", env: { ...process.env, OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } },
-));
+const { resource, listResource, blockResource } = JSON.parse(execFileSync("bun", ["-e", `
+  import { MSO_PAGE_RESOURCE } from "./lib/mcp/ui-surface";
+  import { MSO_LIST_RESOURCE as listResource } from "./lib/mcp/ui-list";
+  import { MSO_BLOCK_RESOURCE as blockResource } from "./lib/mcp/ui-block";
+  console.log(JSON.stringify({ resource: await MSO_PAGE_RESOURCE, listResource, blockResource }));
+`], { encoding: "utf8", env: { ...process.env, MSO_SURFACE_APPS_JSON: JSON.stringify(registry),
+  OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } }));
 const output = {
   route: "/apps/play-together",
   kind: "app",
@@ -50,10 +48,10 @@ const output = {
   },
 };
 
-assert.equal(listResource.uri, "ui://mso/list-v3.html");
+assert.equal(listResource.uri, "ui://mso/list-v4.html");
 assert.deepEqual(listResource._meta.ui.csp.connectDomains, []);
 assert.deepEqual(listResource._meta.ui.csp.resourceDomains, []);
-assert.equal(resource.uri, "ui://mso/page-v18.html");
+assert.equal(resource.uri, "ui://mso/page-v19.html");
 assert.deepEqual(resource._meta.ui.csp.frameDomains, [registry[0].origin]);
 assert.deepEqual(resource._meta["openai/widgetCSP"].frame_domains, [registry[0].origin]);
 assert(resource.text.includes('el("iframe","preview-frame")'));
@@ -64,6 +62,7 @@ const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? {executabl
 let assertions = 9;
 try {
   await checkSetupSessions(browser, resource);
+  await checkWidgets(browser, { list: listResource, block: blockResource, page: resource });
   const listContext=await browser.newContext({viewport:{width:640,height:720}});
   const listPage=await listContext.newPage();
   const listOutput={title:"Projects",description:"Model-selected projects",layout:"list",searchable:true,emptyMessage:"No projects.",items:[

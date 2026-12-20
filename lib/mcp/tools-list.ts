@@ -17,8 +17,8 @@ function normalizeList(input:Record<string,unknown>){
 
 export const LIST_TOOLS:McpTool[]=[{
   name:"render_mso_list",title:"Render MSO List",
-  description:"Render a compact searchable MCP App list/grid after a data tool has returned the relevant items. Use it for projects, files, sessions, workflows, apps, integrations, agents, or other bounded collections. Keep data tools headless; this render tool only presents model-selected data. Item/global buttons send follow-up prompts and never execute mutations directly.",
-  chatgptDescription:"Render a compact list/grid from already-fetched MSO data. Use after list/search tools; buttons only return follow-ups to chat.",
+  description:"Render a compact searchable MCP App list/grid after a data tool has returned the relevant items. Prefer text for a single fact. Use it to compare projects, files, sessions, workflows, apps, integrations, agents, or other bounded collections. Keep data tools headless; this render tool only presents model-selected data. Item/global buttons send follow-up prompts and never execute mutations directly.",
+  chatgptDescription:"Compare or filter already-fetched MSO items. Prefer text for one fact. Buttons only send follow-ups to chat.",
   scope:"read",annotations:READ_ONLY,
   inputSchema:S({title:{type:"string",minLength:1,maxLength:240},description:{type:"string",maxLength:1000},layout:{type:"string",enum:["list","grid"]},searchable:{type:"boolean"},emptyMessage:{type:"string",maxLength:240},items:{type:"array",maxItems:40,items:ITEM_SCHEMA},actions:{type:"array",maxItems:3,items:ACTION_SCHEMA}},["title","items"]),
   outputSchema:LIST_OUTPUT_SCHEMA,

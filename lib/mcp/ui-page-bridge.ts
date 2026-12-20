@@ -1,9 +1,10 @@
 // Browser-side MCP Apps lifecycle. Source-checked postMessage remains inside the host bridge.
 export const MSO_PAGE_BRIDGE_SCRIPT = String.raw`
 let hostConnected=false, hostContext={}, lastOutputKey="", viewCleanup=()=>{};
+let pageStopped=false;
 let lastPageSize="";
 function reportPageSize(){
-  if(document.documentElement.dataset.displayMode==="fullscreen")return;const root=document.querySelector(".surface");if(!root)return;
+  if(pageStopped||document.documentElement.dataset.displayMode==="fullscreen")return;const root=document.querySelector(".surface");if(!root)return;
   const rect=root.getBoundingClientRect(),style=getComputedStyle(document.body);
   const height=Math.ceil(rect.height+(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0));
   const width=Math.ceil(document.documentElement.clientWidth),key=width+","+height;
@@ -22,7 +23,9 @@ function rpcRequest(method,params){
   });
 }
 function acceptPageResult(result){
-  const value=unbox(result);
+  if(pageStopped)return false;
+  const payload=unbox(result);
+  const value=payload?.ok===true&&["render_page","render_surface"].includes(payload.action)?payload.data:payload;
   if(!value||typeof value!=="object"||!validRoute(value.route)||!["home","monitor","project","diff","browser","app","integrations","sessions","assets"].includes(value.kind))return false;
   if(value.kind==="app"&&!safeAppResult(value.app))return false;
   const setup=value.kind==="integrations"?value.setup:null;
@@ -41,17 +44,37 @@ function acceptPageInput(params){
   const args=params&&params.arguments;
   if(args&&validRoute(args.route)){routeEl.textContent=args.route;body.replaceChildren(el("div","loading","Waiting for page data…"))}
 }
+function stopPage(){
+  pageStopped=true;viewVersion++;
+  viewCleanup();viewCleanup=()=>{};
+  integrationAccess=null;lastOutputKey="";
+  for(const request of pending.values()){
+    clearTimeout(request.timer);request.reject(new DOMException("View closed","AbortError"));
+  }
+  pending.clear();
+  pageResizeObserver?.disconnect();
+  body.replaceChildren();
+}
 function onHostMessage(event){
-  if(event.source!==window.parent)return;
+  if(event.source!==window.parent||(pageStopped&&event.data?.method!=="ui/resource-teardown"))return;
   const msg=event.data;if(!msg||msg.jsonrpc!=="2.0")return;
-  if(msg.id!==undefined&&pending.has(msg.id)){
+  if(!msg.method&&msg.id!==undefined&&pending.has(msg.id)){
     const request=pending.get(msg.id);pending.delete(msg.id);clearTimeout(request.timer);
     msg.error?request.reject(new Error(text(msg.error.message,"Host request failed"))):request.resolve(msg.result);return;
   }
   if(msg.method==="ui/notifications/tool-result"){if(msg.params?.isError)showError(new Error("The page tool reported an error. Retry from chat."));else if(!acceptPageResult(msg.params))showError(new Error("The host returned invalid page data."))}
   if(msg.method==="ui/notifications/tool-input")acceptPageInput(msg.params);
   if(msg.method==="ui/notifications/host-context-changed"){hostContext={...hostContext,...msg.params};applyHostGlobals()}
-  if(msg.method==="ui/resource-teardown"&&msg.id!==undefined){integrationAccess=null;viewCleanup();pageResizeObserver?.disconnect();window.parent.postMessage({jsonrpc:"2.0",id:msg.id,result:{}},"*")}
+  if(msg.method==="ui/notifications/tool-cancelled"){
+    stopPage();
+    document.querySelector(".bar").remove();
+    body.append(el("p","notice","Cancelled. Check the current status in MSO before repeating an action."));
+  }
+  if(msg.method==="ui/resource-teardown"){
+    stopPage();
+    window.removeEventListener("message",onHostMessage);
+    if(msg.id!==undefined)window.parent.postMessage({jsonrpc:"2.0",id:msg.id,result:{}},"*");
+  }
 }
 async function initializeMcpPage(){
   try{
@@ -61,6 +84,7 @@ async function initializeMcpPage(){
       appCapabilities:{availableDisplayModes:["inline","fullscreen","pip"]}
     });
     if(!result||typeof result.protocolVersion!=="string")throw new Error("Invalid host initialization response");
+    if(pageStopped)return;
     hostConnected=true;lastPageSize="";hostContext=result.hostContext||{};applyHostGlobals();
     window.parent.postMessage({jsonrpc:"2.0",method:"ui/notifications/initialized",params:{}},"*");
     const root=document.querySelector(".surface");if(root)pageResizeObserver?.observe(root);reportPageSize();

@@ -93,7 +93,7 @@ function persistRoute(){
 async function rpcCall(name,args){const version=viewVersion;const result=await rpcRequest("tools/call",{name,arguments:args});if(version!==viewVersion){const error=new Error("View changed");error.name="AbortError";throw error}if(result?.isError||result?.error)throw new Error("MSO could not complete this action. Check the selected context and connection.");return result}
 function unbox(result){if(!result||typeof result!=="object")return result;if(result.structuredContent)return unbox(result.structuredContent);if(result.result&&!(result.kind==="integrations"&&result.setup))return unbox(result.result);return result}
 function nav(route,extra={}){
-  if(!validRoute(route))return;
+  if(pageStopped||!validRoute(route))return;
   extra={...(current.project?{project:current.project}:{}),...extra};
   if(route!=="/integrations")integrationAccess=null;
   lastOutputKey="";current={route,kind:route==="/"?"home":"loading",title:"MSO",openPath:"/assistant/mcp",catalog:current.catalog,...extra};render();
@@ -148,6 +148,7 @@ function renderAssets(offset=0){
 function renderBrowser(){const box=el("div","notice"),inner=el("div");inner.append(el("h3","","Remote Browser seam"),el("p","","Sites that deny iframe embedding stay isolated. MSO can continue them through Camoufox without exposing its VNC password or authenticated viewer URL to this widget."));const row=el("div","row");row.append(button("Open MSO Browser",()=>openMso(),"primary"));inner.append(row);box.append(inner);body.append(box);openPath("/browser")}
 function render(){viewVersion++;viewCleanup();viewCleanup=()=>{};clear(body);titleEl.textContent="MSO";routeEl.textContent=text(current.project||current.title,"Workspace");$("surface-nav").value=current.route;openPath(text(current.openPath,"/assistant/mcp"));persistRoute();if(current.kind==="home")renderHome();else if(current.kind==="integrations")renderIntegrations();else if(current.kind==="monitor")renderMonitor();else if(current.kind==="project")renderProject("project");else if(current.kind==="diff")renderProject("diff");else if(current.kind==="sessions")renderSessions();else if(current.kind==="assets")renderAssets();else if(current.kind==="app")renderApp();else if(current.kind==="browser")renderBrowser();else body.append(el("div","loading","Loading MSO Page…"))}
 function readOutput(){
+  if(pageStopped)return false;
   const output=window.openai?.toolOutput;
   // Host theme/size changes may repeat an earlier output while a nested tool is open.
   if(current.setup&&hostConnected&&unbox(output)?.setup?.formId!==current.setup.formId)return false;
