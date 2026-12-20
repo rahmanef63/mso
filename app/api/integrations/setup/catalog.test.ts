@@ -21,7 +21,7 @@ vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 // Keep real store, normalization, grant checks and Cloudflare's HTTP adapter.
 // Stub the other remote verifiers. No test can contact a provider.
 vi.mock("@/lib/infra/clients", async importOriginal => {
-  const real = await importOriginal<typeof import("@/lib/infra/clients")>();
+  const real = await importOriginal() as typeof import("@/lib/infra/clients");
   return { ...real, doctorInfraProvider: (id: Parameters<typeof real.doctorInfraProvider>[0], values: Record<string, string>) =>
     id === "cloudflare" ? real.doctorInfraProvider(id, values) : Promise.resolve({ id, ok: true }) };
 });
