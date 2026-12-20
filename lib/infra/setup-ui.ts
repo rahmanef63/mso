@@ -25,6 +25,7 @@ export const INTEGRATION_FORM_STYLE = String.raw`
 .integration .setup-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
 .integration .setup-actions small{margin:0}.integration .primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
 .integration .setup-card .setup-status{min-height:0}.integration .setup-card .setup-status:empty{display:none}
+.integration .setup-card small[role=status]:empty{display:none}
 .integration .setup-card .field-error{color:var(--destructive-text)}.integration .setup-card [aria-invalid=true]{border-color:var(--destructive-text)}
 .integration .setup-card summary{display:list-item;align-content:center}
 .integration .setup-target summary span{margin-inline-start:var(--space-2);color:var(--muted-foreground);font-weight:var(--weight-medium)}
@@ -33,6 +34,51 @@ export const INTEGRATION_FORM_STYLE = String.raw`
 
 export const INTEGRATION_FORM_SCRIPT = String.raw`
 function integrationNode(tag,value){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;return n}
+function setupSecretActions(input,label,row,signal){
+  const notice=integrationNode("small");
+  notice.setAttribute("role","status");
+  let timer,revision=0,pending=false;
+  function mask(){
+    revision++;clearTimeout(timer);pending=false;
+    input.type="password";notice.textContent="";
+    decorateConnectionAction(eye,"Show "+label,"eye",true);
+    eye.setAttribute("aria-pressed","false");
+    eye.disabled=input.disabled;copy.disabled=input.disabled||!input.value;
+  }
+  const eye=connectionAction("Show "+label,"eye",()=>{
+    if(input.type==="text"){mask();return}
+    mask();input.type="text";
+    decorateConnectionAction(eye,"Hide "+label,"eye-off",true);
+    eye.setAttribute("aria-pressed","true");
+    timer=setTimeout(mask,30000);
+  },"",true);
+  eye.setAttribute("aria-controls",input.id);
+  const copy=connectionAction("Copy "+label,"copy",async()=>{
+    if(!input.value||pending||input.disabled)return;
+    mask();pending=true;
+    const request=revision;
+    try{
+      await navigator.clipboard.writeText(input.value);
+      if(request===revision)notice.textContent="Copied.";
+    }catch{
+      if(request===revision)notice.textContent="Copy failed. Check clipboard permissions.";
+    }finally{
+      if(request===revision){pending=false;timer=setTimeout(mask,3000)}
+    }
+  },"",true);
+  input.autocapitalize="off";
+  input.addEventListener("input",()=>{
+    if(!input.value||pending||notice.textContent)mask();
+    copy.disabled=input.disabled||!input.value;
+  });
+  row.addEventListener("keydown",event=>{if(event.key==="Escape")mask()});
+  window.addEventListener("blur",mask,{signal});
+  window.addEventListener("pagehide",mask,{signal});
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)mask()},{signal});
+  signal.addEventListener("abort",mask,{once:true});
+  row.append(eye,copy);mask();
+  return {notice,mask};
+}
 function mountIntegrationForm(root,setup,access){
   root.replaceChildren();root.classList.add("integration");
   const token=access&&access.token,endpoint=access&&access.endpoint;
@@ -52,7 +98,7 @@ function mountIntegrationForm(root,setup,access){
   const form=integrationNode("form");form.autocomplete="off";form.setAttribute("action","#");
   let status=null;
   function link(url,label){const a=integrationNode("a",label);try{const u=new URL(url);if(u.protocol!=="https:")return integrationNode("span",label);a.href=u.href}catch{return integrationNode("span",label)}a.target="_blank";a.rel="noopener noreferrer";if(typeof access.openLink==="function")a.addEventListener("click",e=>{e.preventDefault();Promise.resolve(access.openLink(a.href)).catch(()=>{if(status)status.textContent="The host could not open this reference. Open the provider dashboard in your browser."})});return a}
-  const inputs=[];
+  const inputs=[],abort=new AbortController();
   for(const f of setup.fields){
     const wrap=integrationNode("div"),label=integrationNode("label"),row=integrationNode("div"),input=integrationNode("input");
     label.append(document.createTextNode(f.label+(f.required&&!f.stored?" *":"")));
@@ -60,9 +106,11 @@ function mountIntegrationForm(root,setup,access){
     wrap.className="field";row.className="input-row";input.id="setup-"+f.key;label.htmlFor=input.id;input.type=f.secret?"password":"text";input.autocomplete="off";input.spellcheck=false;input.maxLength=setup.environment?8192:4096;input.required=f.required&&!f.stored;input.placeholder=f.stored?"Already stored, leave blank to keep":(f.placeholder||"");
     const help=integrationNode("small",f.description),feedback=integrationNode("small");
     help.id=input.id+"-help";feedback.id=input.id+"-error";feedback.className="field-error";feedback.setAttribute("aria-live","polite");feedback.hidden=true;
-    input.setAttribute("aria-describedby",help.id);row.append(input);inputs.push({key:f.key,input,help,feedback});
-    if(f.secret){const toggle=integrationNode("button","Show");toggle.type="button";toggle.setAttribute("aria-label","Show or hide "+f.label);toggle.addEventListener("click",()=>{input.type=input.type==="password"?"text":"password";toggle.textContent=input.type==="password"?"Show":"Hide"});row.append(toggle)}
+    input.setAttribute("aria-describedby",help.id);row.append(input);
+    const actions=f.secret?setupSecretActions(input,f.label,row,abort.signal):null;
+    inputs.push({key:f.key,input,help,feedback,actions});
     wrap.append(label,row,help,feedback);
+    if(actions)wrap.append(actions.notice);
     if(convexDeployment&&f.key==="deploymentName"){
       const target=integrationNode("details"),label=integrationNode("summary","Deployment name");
       target.className="setup-target";label.append(integrationNode("span",f.stored?"Saved for this connection":"Inferred from the key"));
@@ -81,7 +129,7 @@ function mountIntegrationForm(root,setup,access){
   guide.append(link(setup.guidance.url,"Open official provider dashboard"));for(const text of setup.guidance.steps)steps.append(integrationNode("li",text));guide.append(steps,link(setup.guidance.reference,"Official documentation"));
   const storage=integrationNode("details");storage.append(integrationNode("summary","Storage and privacy"),integrationNode("p",setup.store),integrationNode("p",setup.environment?"This form expires in 10 minutes. It permits one write to the destination shown.":"The form expires after 10 minutes and closes after a successful save. Existing keys are never displayed. Blank fields keep existing values. If a key was shared publicly, revoke it at its provider."));
   card.append(form,guide,storage);heading.focus({preventScroll:true});
-  let used=false;const abort=new AbortController();
+  let used=false;
   function remaining(count){
     if(!Number.isInteger(count)||count<0)return;
     attempts.textContent=count===1?"1 validation attempt left":count+" validation attempts left";
@@ -97,7 +145,7 @@ function mountIntegrationForm(root,setup,access){
       entry.input.setAttribute("aria-describedby",entry.help.id+(invalid?" "+entry.feedback.id:""));
     }
   }
-  function closeFields(){used=true;save.disabled=true;inputs.forEach(f=>{f.input.value="";f.input.disabled=true})}
+  function closeFields(){used=true;save.disabled=true;inputs.forEach(f=>{f.input.value="";f.input.disabled=true;f.actions?.mask()})}
   function expire(message){
     closeFields();status.textContent=message;attempts.textContent="";save.hidden=true;
     reopen.hidden=!(access.onReopen||access.openBrowser);
@@ -115,6 +163,7 @@ function mountIntegrationForm(root,setup,access){
   form.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target instanceof HTMLInputElement){e.preventDefault();save.click()}});
   save.addEventListener("click",async e=>{
     e.preventDefault();if(used||save.disabled||!form.reportValidity())return;
+    inputs.forEach(f=>f.actions?.mask());
     save.disabled=true;showError(configurationOnly?"Saving app configuration…":"Checking provider access…");
     const values={};for(const f of inputs)if(f.input.value)values[f.key]=setup.environment?f.input.value:f.input.value.trim();
     try{

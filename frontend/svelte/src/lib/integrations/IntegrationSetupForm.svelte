@@ -5,6 +5,7 @@
     type IntegrationSetupGrant,
   } from "./integrations-setup-api.ts";
   import { ApiError } from "./integrations-api.ts";
+  import SetupInput from "./SetupInput.svelte";
   import ProviderLogo from "./ProviderLogo.svelte";
 
   let {
@@ -28,14 +29,12 @@
   let attempts = $derived(remainingAttempts ?? grant.schema.remainingAttempts);
   let expired = $state(false);
   const controller = new AbortController();
-  let visible = $state<Record<string, boolean>>({});
   let convexDeployment = $derived(grant.schema.provider === "convex" && grant.schema.methodId === "deployment");
   let missing = $derived(
     grant.schema.fields.filter((field) => field.required && !field.stored && !(values[field.key] ?? "").trim()),
   );
   function clearDraft() {
     values = {};
-    visible = {};
   }
   $effect(() => () => { controller.abort(); clearDraft(); });
   $effect(() => {
@@ -87,6 +86,7 @@
       if (cause instanceof IntegrationSetupSaveError) {
         remainingAttempts = cause.remainingAttempts ?? remainingAttempts;
         expired = cause.reopen;
+        if (expired) clearDraft();
         fieldError = grant.schema.fields.some((field) => field.key === cause.field) ? cause.field : undefined;
         if (expired) clearDraft();
       }
@@ -112,28 +112,11 @@
         <label for={`setup-${field.key}`}>
           {field.label}{field.required ? " *" : ""}
         </label>
-        <div class="setup-input">
-          <input
-            id={`setup-${field.key}`}
-            type={field.secret && !visible[field.key] ? "password" : "text"}
-            autocomplete="off"
-            spellcheck="false"
-            maxlength="4096"
-            disabled={expired}
-            placeholder={field.secret && field.stored ? "Stored. Leave blank to keep it." : field.placeholder ?? ""}
-            aria-invalid={touched}
-            aria-describedby={`setup-help-${field.key}${fieldError === field.key ? ` setup-error-${field.key}` : ""}`}
-            value={values[field.key] ?? ""}
-            oninput={(event) => { values = { ...values, [field.key]: event.currentTarget.value }; }}
-          />
-          {#if field.secret}
-            <button type="button" disabled={expired} aria-controls={`setup-${field.key}`}
-              aria-label={`${visible[field.key] ? "Hide" : "Show"} ${field.label}`}
-              onclick={() => { visible = { ...visible, [field.key]: !visible[field.key] }; }}>
-              {visible[field.key] ? "Hide" : "Show"}
-            </button>
-          {/if}
-        </div>
+        <SetupInput {field} disabled={expired || busy} invalid={touched}
+          describedBy={`setup-help-${field.key}${fieldError === field.key ? ` setup-error-${field.key}` : ""}`}
+          value={values[field.key] ?? ""}
+          onChange={value => { values = { ...values, [field.key]: value }; }}
+        />
         <p class="setup-help" id={`setup-help-${field.key}`}>{field.description}</p>
         {#if error && fieldError === field.key}
           <p class="feedback error" id={`setup-error-${field.key}`} role="alert">{error}</p>
@@ -188,12 +171,8 @@
   .setup-target summary span { margin-inline-start: 0.375rem; color: var(--muted); font-weight: 400; }
   .setup-steps ol { margin: 0.5rem 0 0; padding-left: 1.25rem; color: var(--muted); display: grid; gap: 0.25rem; }
   .setup-form { display: grid; gap: var(--feature-gap); min-width: 0; }
-  .setup-input { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem; }
   .setup-help { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .setup-stored { margin: 0; font-size: 0.75rem; color: var(--ok); }
-  .field input { width: 100%; min-width: 0; min-height: var(--ui-control-height); font-family: var(--font-mono); }
-  .field input::placeholder { color: var(--muted); opacity: 1; }
-  .field input[aria-invalid="true"] { border-color: var(--danger); }
   @container feature (max-width: 420px) {
     .actions button { flex: 1 1 100%; }
   }
