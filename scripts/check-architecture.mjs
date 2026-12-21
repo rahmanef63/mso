@@ -35,6 +35,13 @@ const lineCount = (file) => readFileSync(file, "utf8").split("\n").filter((line)
 const physicalLines = (file) => readFileSync(file, "utf8").split("\n").length;
 const filesOver220 = sourceFiles.filter((file) => physicalLines(file) > 220).length;
 const filesOver500 = sourceFiles.filter((file) => physicalLines(file) > 500).length;
+// Svelte components have their own size ratchets (the TS ones above keep their meaning), and the
+// only <iframe> allowed in the app is the shared EmbeddedFrame primitive with its policy table.
+const svelteSources = extended.files.filter((file) => file.endsWith(".svelte"));
+const svelteOver500 = svelteSources.filter((file) => physicalLines(file) > 500).length;
+const svelteOver800 = svelteSources.filter((file) => physicalLines(file) > 800).length;
+const rawIframeElements = svelteSources.filter((file) => !file.endsWith("/shell/EmbeddedFrame.svelte"))
+  .reduce((count, file) => count + (readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "").match(/<iframe\b/gi)?.length ?? 0), 0);
 const serverFrontendImports = imports.filter((row) => rel(ROOT, row.from).startsWith("lib/") && row.spec.startsWith("@/features/")).length;
 const appshellSelfBarrelImports = imports.filter((row) => rel(ROOT, row.from).startsWith("frontend/slices/appshell/") && row.spec === "@/features/appshell").length;
 const nonMcpMcpImports = imports.filter((row) => {
@@ -65,7 +72,7 @@ const crossProtocol = structural.filter(({ ring }) => {
   const domains = new Set(ring.slice(0, -1).map(domain));
   return domains.has("lib/mcp") && (domains.has("lib/a2a") || domains.has("lib/agent"));
 });
-const metrics = { structuralCycles: structural.length, crossDomainCycles: crossDomain.length, crossProtocolCycles: crossProtocol.length, filesOver220, filesOver500, serverFrontendImports, appshellSelfBarrelImports, nonMcpMcpImports, legacyWorkflowFacadeImports, hostFacadeImports, legacyHostMockSeams, osShellAppShellProxyExports, cliEntrypointLines, installerCoreLines };
+const metrics = { structuralCycles: structural.length, crossDomainCycles: crossDomain.length, crossProtocolCycles: crossProtocol.length, filesOver220, filesOver500, svelteOver500, svelteOver800, rawIframeElements, serverFrontendImports, appshellSelfBarrelImports, nonMcpMcpImports, legacyWorkflowFacadeImports, hostFacadeImports, legacyHostMockSeams, osShellAppShellProxyExports, cliEntrypointLines, installerCoreLines };
 let failed = false;
 console.log("Architecture health");
 for (const [key, current] of Object.entries(metrics)) {

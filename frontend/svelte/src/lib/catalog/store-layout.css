@@ -49,7 +49,6 @@
   .mso-app-store .status-list > p { margin: 0 0 0.45rem; }
   .mso-app-store .store-hint { color: var(--muted); font-size: 0.875em; }
   .mso-app-store .store-more { margin-block-start: var(--feature-gap); }
-  .mso-app-store iframe { display: block; border: var(--feature-rule); border-radius: var(--feature-panel-radius); width: 100%; height: min(63dvh, 44rem); }
   .mso-app-store .external { display: inline-flex; align-items: center; min-height: var(--ui-control-height); color: var(--feature-action); }
 
   .mso-app-store[data-profile="macos"] { --store-action-radius: 999px; }

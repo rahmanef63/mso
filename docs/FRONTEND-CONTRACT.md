@@ -197,6 +197,11 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   permissions. `visibleDockApps(role)` hides Owner-only dock entries, but hiding is a
   convenience, not the control: the API route still enforces the role. Do not weaken
   iframe, origin, filesystem or service policy to make a preview appear successful.
+- A frame is only for a page MSO cannot render itself (a third-party app, the Camoufox
+  viewer, an untrusted package preview, the browser PDF viewer). MSO's own screens are Svelte.
+  Use `shell/EmbeddedFrame.svelte` with a named policy from `shell/frame-policy.ts`; never
+  write `<iframe>` or a `sandbox` string in a feature. `check:architecture` gates this as
+  `rawIframeElements` (0), and gates component size as `svelteOver500` and `svelteOver800`.
 
 ## Accessibility, theme and motion
 

@@ -5,6 +5,7 @@
   import { shouldAutoUniversalPreview } from "./universal-preview-formats.ts";
   import MediaPlayback from "./MediaPlayback.svelte";
   import MediaText from "./MediaText.svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
 
   type UniversalPreviewComp = Component<{ path: string; rawSourceUrl?: string }>;
 
@@ -87,7 +88,7 @@
     <MediaPlayback src={mediaUrl} name={fileNameOf(path)} kind={mediaKind} {onError} />
   {/key}
 {:else if mediaKind === "pdf" && mediaUrl}
-  <iframe class="mv-frame" src={mediaUrl} title={fileNameOf(path)}></iframe>
+  <EmbeddedFrame policy="document" src={mediaUrl} title={fileNameOf(path)} minHeight="32rem" paper />
   <p class="mv-caption"><code>{path}</code></p>
 {:else if isTextualKind(mediaKind)}
   {#key path}
@@ -108,7 +109,6 @@
   .mv-figure img { max-width: 100%; max-height: 26rem; object-fit: contain; border-radius: 0.375rem; transition: transform 160ms ease; }
   .mv-figure figcaption, .mv-caption { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .mv-caption { color: #d6d8e0; }
-  .mv-frame { width: 100%; min-height: 32rem; border: 0; border-radius: 0.375rem; background: #ffffff; }
   .mv-fallback { display: grid; gap: 0.5rem; justify-items: center; text-align: center; padding: 1.5rem 1rem; max-width: 30rem; }
   .mv-fallback p { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .mv-download {
