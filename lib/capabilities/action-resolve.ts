@@ -35,6 +35,11 @@ export function resolveCapabilityAction(
   };
 }
 
+export function canonicalToolName(tool: CapabilityTool, args: Record<string, unknown>): string {
+  const resolved = resolveCapabilityAction(tool, args);
+  return resolved.ok && resolved.spec?.canonicalTool ? resolved.spec.canonicalTool : tool.name;
+}
+
 /** The single-purpose identity of a call: a V3 action resolves to the tool it delegates to. */
 export function canonicalCall(tool: CapabilityTool, args: Record<string, unknown>, spec?: CapabilityActionSpec) {
   if (!spec?.canonicalTool) return { name: tool.name, args };

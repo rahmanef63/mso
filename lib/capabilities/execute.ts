@@ -9,7 +9,7 @@ import { activeWorkflowForActor, recordWorkflowStep, replayHandlesFromResult } f
 import { allows, type Scope } from "./scope";
 import type { CapabilityRuntime } from "./runtime";
 import type { CapabilityTool } from "./tool";
-import { actionProtocolErrorMessage, actionResultData, canonicalCall, invalidActionArgs, resolveCapabilityAction, validateActionArgs } from "./action-resolve";
+import { actionProtocolErrorMessage, actionResultData, canonicalCall, canonicalToolName, invalidActionArgs, resolveCapabilityAction, validateActionArgs } from "./action-resolve";
 import { activityTarget, newActivityId, recordCapabilityActivity } from "./activity";
 import { recipeActor, workflowActor, type CapabilityAgentContext } from "./actors";
 import { capabilityRateLimited } from "./rate-limit";
@@ -46,7 +46,7 @@ export async function executeCapabilityCall(input: {
   actor?: string;
   context?: CapabilityExecutionContext;
 }): Promise<CapabilityExecutionResult> {
-  const slice = sliceForTool(input.tool.name);
+  const slice = sliceForTool(canonicalToolName(input.tool, input.args));
   const release = beginSliceCall(slice);
   const concurrent = sliceConcurrency(slice);
   const cpuStart = process.cpuUsage();

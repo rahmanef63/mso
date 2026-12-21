@@ -100,6 +100,12 @@ describe("a V3 action keeps the identity of the capability it delegates to", () 
     expect(bases.at(-1)).toMatchObject({ kind: "error", message: expect.stringContaining("rate limited") });
   });
 
+  it("attributes resource usage to the feature behind the action", async () => {
+    const begin = vi.spyOn(await import("@/lib/resources/ledger"), "beginSliceCall");
+    await call("mso_infra", { action: "providers" }, "read");
+    expect(begin).toHaveBeenLastCalledWith("infra");
+  });
+
   it("stops a command at the shorter timeout the caller asked for", async () => {
     const started = Date.now();
     const result = await call("mso_terminal", { action: "execute", command: "sleep 6", cwd: project, timeout_ms: 300 });
