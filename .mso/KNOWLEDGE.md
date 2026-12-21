@@ -12,9 +12,11 @@ Short durable facts for fleet agents. Routing/policy lives in `AGENTS.md` and `C
 - Svelte 5 + SvelteKit static adapter in `frontend/svelte/` (build output
   `frontend/svelte/build/`), TypeScript, hand-authored CSS tokens in
   `frontend/svelte/src/styles.css`.
-- Runtime is the zero-framework Web Fetch router: `scripts/server.mjs` + `lib/http/router.ts`
-  dispatch `app/**/route.ts`, apply `proxy.ts`, and serve the static bundle. Optional native
-  host: `rust-shell/` (`mso-shell-host`).
+- Target (Rahman, 2026-12-21): Svelte 5 for the UI and Rust for the server, nothing else. New
+  server work goes to Rust; the Bun API retires route group by route group.
+- Runtime today is the zero-framework Web Fetch router: `scripts/server.mjs` + `lib/http/router.ts`
+  dispatch `app/**/route.ts`, apply `proxy.ts`, and serve the static bundle. Native host:
+  `rust-shell/` (`mso-shell-host`).
 - React, Next.js, Tailwind and the archived `frontend/slices/` tree are gone. `os-browser/`
   survives only as the Playwright install used by `scripts/e2e`.
 - Next 16 RCE history (#147) is historical; it no longer pins any live dependency.

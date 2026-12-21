@@ -5,6 +5,9 @@
 > historical inputs, not runtime contracts.
 
 MSO is a self-hosted Rust Shell + Svelte 5 + Bun/Node Web Fetch application running under a non-root Linux runtime (Next.js and React have been removed from `main`).
+The target since 2026-12-21 is two runtimes only: Svelte 5 for the UI and Rust for the server.
+The Bun/Node API described below is the current state and retires route group by route group as
+the Rust port lands; it is not the end state.
 On Linux that runtime is native; macOS, Windows and Android can supply it through the platform
 adapters documented in [PLATFORMS.md](./PLATFORMS.md). iOS/iPadOS is a client/PWA surface.
 The browser UI, CLI, Alfa assistant, and optional MCP connector all converge on the same bounded
