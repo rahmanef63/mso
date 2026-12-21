@@ -36,3 +36,8 @@ it("audits failed provider operations without copying rejected fields into the l
   }));
   expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toMatch(/untrusted-selector|never-log-this|PRIVATE_KEY/);
 });
+it("returns the demo login refusal code the workspace explains to the owner",async()=>{
+  const {POST}=await import("./route");
+  const response=await POST(req({mode:"manage",action:"demo.create",confirm:true,cwd:root,email:"demo@example.com"}));
+  expect([response.status,await response.json()]).toEqual([409,{error:"workspace_folder_not_bound"}]);
+});
