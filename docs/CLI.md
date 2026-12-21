@@ -158,6 +158,7 @@ Commands:
   build                Compile HEAD out-of-tree (safe against the live checkout)
   deploy               Rebuild active service with runtime quiesce/restore
   update [--rebuild]   Update safely from the configured channel; works even when the web runtime is down
+  update --rust-restart on|off  Allow verified updates to restart this checkout's Rust user service
   update --auto on|off Enable/disable the nightly unattended update timer
   update --channel stable|main  Follow release tags (stable) or rolling main
   update status        Show the channel, timer state and last unattended attempt

@@ -1,3 +1,6 @@
+#[cfg(target_os = "linux")]
+mod update_restart;
+
 use mso_shell_core::assets::AssetRoot;
 use mso_shell_core::managed::ManagedHostConfig;
 use mso_shell_core::origin::parse_loopback_origin;
@@ -18,9 +21,36 @@ fn usage() -> ! {
 }
 
 fn main() {
+    if env::args().nth(1).as_deref() == Some("--build-sha") {
+        if env::args().len() != 2 {
+            usage();
+        }
+        let Some(sha) = mso_shell_core::build_sha() else {
+            process::exit(1)
+        };
+        println!("{sha}");
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(action @ ("--prepare-update-restart" | "--finish-update-restart")) =
+        env::args().nth(1).as_deref()
+    {
+        if env::args().len() != 3 {
+            usage();
+        }
+        let input = env::args().nth(2).unwrap_or_else(|| usage());
+        if update_restart::run(action, &input).is_err() {
+            eprintln!("Could not verify the checkout's Rust supervisor or complete the restart. Check mso update status.");
+            process::exit(1);
+        }
+        return;
+    }
+
     let mut assets_dir = String::from("frontend/svelte/build");
     let mut port: u16 = 4174;
-    let mut api_origin_raw = env::var("MSO_SVELTE_API_ORIGIN").ok().filter(|v| !v.is_empty());
+    let mut api_origin_raw = env::var("MSO_SVELTE_API_ORIGIN")
+        .ok()
+        .filter(|v| !v.is_empty());
     let mut managed_host_template = env::var("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE")
         .ok()
         .filter(|v| !v.is_empty());

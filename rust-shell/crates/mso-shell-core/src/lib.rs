@@ -17,3 +17,10 @@ pub mod sse;
 pub mod sys_metrics;
 pub mod sys_procs;
 pub mod ws;
+
+/// Use the same immutable build identity as the native /healthz response.
+pub fn build_sha() -> Option<&'static str> {
+    env!("MSO_RUST_BUILD_SHA_JSON")
+        .strip_prefix('"')?
+        .strip_suffix('"')
+}
