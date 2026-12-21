@@ -89,7 +89,7 @@ try {
       const user = url.searchParams.get("user") ?? "alice";
       gets.push(user);
       return send({ version: 2, user, resolution: url.searchParams.get("user") ? "explicit" : "default",
-        users: OWNERS, bindings: {}, variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
+        users: OWNERS, bindings: [], variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
     });
 
     const page = await context.newPage();

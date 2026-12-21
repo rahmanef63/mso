@@ -45,6 +45,7 @@
   import ComposioSessionPanel from "./ComposioSessionPanel.svelte";
   import IntegrationTransferPanel from "./IntegrationTransferPanel.svelte";
   import ConvexSnapshotsPanel from "./ConvexSnapshotsPanel.svelte";
+  import OwnerRoutingPanel from "./OwnerRoutingPanel.svelte";
   import { deleteWinStateKey } from "../shell/window-feature-state.ts";
   import type { MobileNavSpec } from "../shell/shell-design.ts";
 
@@ -217,6 +218,15 @@
     void controller?.refresh(id);
   }
 
+  /** A rename, duplicate or delete moves the console to the owner that now holds the work. */
+  function onOwnerChanged(message: string, nextOwner: string | null) {
+    if (!isOwner) return;
+    clearSearch();
+    userFilter = nextOwner;
+    notice = message;
+    void controller?.refresh(nextOwner ?? undefined);
+  }
+
   function openProvider(id: string) {
     history = pushNavRoute(history, { kind: "provider", providerId: id });
   }
@@ -344,6 +354,12 @@
             />
           {:else if view.kind === "loading"}
             <p class="int-scope-note" role="status">Loading Convex snapshots for {activeUserLabel}...</p>
+          {/if}
+        {:else if route.kind === "section" && route.section === "owner"}
+          {#if view.kind === "ready"}
+            <OwnerRoutingPanel snapshot={view.snapshot} {onChanged} {onOwnerChanged} />
+          {:else if view.kind === "loading"}
+            <p class="int-scope-note" role="status">Loading {activeUserLabel}...</p>
           {/if}
         {:else if route.kind === "section" && route.section === "transfer"}
           <IntegrationTransferPanel onClose={() => openSection("apps")} />

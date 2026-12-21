@@ -93,7 +93,7 @@ try {
       requests.push(`${width}:${url.pathname}${url.search}`);
       const body = {
         version: 2, user, resolution: url.searchParams.get("user") ? "explicit" : "default",
-        users: OWNERS, bindings: {}, variables: {},
+        users: OWNERS, bindings: [], variables: {},
         connections: ROWS[user] ? [ROWS[user]] : [],
       };
       if (user === "bob" && stateHold.bob) {

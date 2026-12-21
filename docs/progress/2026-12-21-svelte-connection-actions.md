@@ -19,14 +19,23 @@ Added to the Svelte provider detail, for each named connection:
 for each action. Checked with `tests/integrations-manage-api.test.ts` and the browser test
 `tests/integrations-connection-actions.browser.mjs` at 390 and 1440 pixels.
 
+## Owner and routing
+
+A second change adds an "Owner and routing" section to the Svelte view: settings for the
+owner on screen (set as default, rename, duplicate with or without credentials, delete),
+folder routes (route a folder to the owner, optionally pinned to one connection, and remove
+a route) and integration variables (name a connection, remove a name). After a rename,
+duplicate or delete the console moves to the owner that now holds the work. Checked with
+`tests/integrations-owner-routing.browser.mjs` at 390 and 1440 pixels.
+
 ## What the old manager still does that the Svelte view does not
 
 | Area | Old manager | Svelte view |
 |---|---|---|
 | Connection actions | yes | yes, from this change |
-| Credential owners: rename, duplicate, set default, delete | yes | create and switch only |
-| Folder to connection routing | yes | no |
-| Integration variables | yes | no |
+| Credential owners: rename, duplicate, set default, delete | yes | yes, "Owner and routing" section |
+| Folder to connection routing | yes | yes, "Owner and routing" section |
+| Integration variables | yes | yes, "Owner and routing" section |
 | Demo logins per project | yes | no |
 | Google OAuth bind, consent and disconnect | yes | no |
 | Composio hosted authorization | yes | session panel only |

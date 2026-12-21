@@ -1,4 +1,7 @@
 import { ApiError } from "../host-api.ts";
+import {
+  validateBindings, validateVariables, type IntegrationFolderBinding, type IntegrationVariable,
+} from "./integrations-routing-schema.ts";
 
 export type IntegrationUserProfile = { id: string; label: string; isDefault: boolean; connectionCount: number };
 export type IntegrationConnectionSource = "direct" | "composio" | "native-mcp";
@@ -18,7 +21,13 @@ export type IntegrationSharedFrom = { user: string; connection: string | null };
 export type IntegrationsSnapshot = {
   version: 2; user: string | null; resolution: string;
   users: IntegrationUserProfile[]; connections: IntegrationConnectionSummary[];
+  /** Folders routed to a credential owner, optionally pinned to named connections. */
+  bindings?: IntegrationFolderBinding[];
+  /** Named variables that point at one connection. Metadata only, never a secret. */
+  variables?: Record<string, IntegrationVariable>;
 };
+
+export type { IntegrationFolderBinding, IntegrationVariable };
 
 export type ChannelProviderId = "telegram" | "discord";
 export type ChannelProviderInfo = {
@@ -112,6 +121,7 @@ export function validateIntegrationsSnapshot(value: unknown): IntegrationsSnapsh
   return {
     version: 2, user: value.user, resolution: value.resolution,
     users: value.users.map(validateUserProfile), connections: value.connections.map(validateConnection),
+    bindings: validateBindings(value.bindings), variables: validateVariables(value.variables, canonicalProviderId),
   };
 }
 

@@ -37,6 +37,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   unknown_credential_field: "This provider has no credential field with that key.",
   user_not_found: "That credential owner no longer exists. Refresh the page.",
   broker_has_linked_connections: "Connections still authorize through this one. Remove them first.",
+  user_exists: "An owner with that id already exists. Choose another id.",
+  user_has_shared_dependents: "Other owners use connections shared by this owner. Unshare those first.",
+  connection_busy: "A connection of this owner is in use right now. Try again in a moment.",
+  connection_not_found: "That connection no longer exists. Refresh the page.",
+  integration_has_variables: "An integration variable points at this owner or connection. Remove that variable first.",
+  invalid_folder: "Enter an absolute folder path, such as /home/user/project.",
+  invalid_variable_key: "Use capital letters, digits and underscores, starting with a letter (for example DEPLOY_TOKEN).",
+  invalid_variable_reference: "That variable must point at an existing connection.",
 };
 
 export function manageErrorMessage(code: unknown, fallback: string): string {
@@ -119,4 +127,71 @@ export async function shareConnection(
 
 export async function unshareConnection(ref: ConnectionRef, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge()) {
   await manage("connection.unshare", refFields(ref), "Unshare", signal, fetcher, bridge);
+}
+
+// Credential owners -------------------------------------------------------------
+
+export async function renameOwner(
+  user: string, target: string, label: string, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge(),
+) {
+  const next = requireIdentity(target, "owner id");
+  await manage("user.rename", { user, target: next, label: requireLabel(label) }, "Rename owner", signal, fetcher, bridge);
+}
+
+export async function duplicateOwner(
+  user: string, target: string, label: string, copyCredentials: boolean,
+  signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge(),
+) {
+  const next = requireIdentity(target, "owner id");
+  if (next === user) throw new ApiError(ERROR_MESSAGES.user_exists, 400);
+  await manage("user.duplicate", { user, target: next, label: requireLabel(label), copyCredentials },
+    "Duplicate owner", signal, fetcher, bridge);
+}
+
+export async function setDefaultOwner(user: string, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge()) {
+  await manage("user.default", { user }, "Set default owner", signal, fetcher, bridge);
+}
+
+export async function deleteOwner(user: string, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge()) {
+  await manage("user.delete", { user }, "Delete owner", signal, fetcher, bridge);
+}
+
+// Folder routing ----------------------------------------------------------------
+
+function requireFolder(path: string): string {
+  const clean = path.trim();
+  if (!clean.startsWith("/") || clean.length > 4096 || /[\x00-\x1f]/.test(clean)) {
+    throw new ApiError(ERROR_MESSAGES.invalid_folder, 400);
+  }
+  return clean;
+}
+
+/** Routes a folder to an owner. With `pin`, the folder also uses that named connection for its provider. */
+export async function mapFolder(
+  user: string, path: string, pin: { provider: string; connection: string } | null,
+  signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge(),
+) {
+  const fields: Record<string, string> = { user, path: requireFolder(path) };
+  if (pin) Object.assign(fields, { provider: pin.provider, connection: pin.connection });
+  await manage("folder.map", fields, "Route folder", signal, fetcher, bridge);
+}
+
+export async function unmapFolder(path: string, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge()) {
+  await manage("folder.unmap", { path }, "Remove folder route", signal, fetcher, bridge);
+}
+
+// Integration variables ---------------------------------------------------------
+
+const VARIABLE_KEY = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+export async function setVariable(
+  key: string, ref: ConnectionRef, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge(),
+) {
+  const clean = key.trim();
+  if (!VARIABLE_KEY.test(clean)) throw new ApiError(ERROR_MESSAGES.invalid_variable_key, 400);
+  await manage("variable.set", { key: clean, ...refFields(ref) }, "Save variable", signal, fetcher, bridge);
+}
+
+export async function deleteVariable(key: string, signal: AbortSignal, fetcher = fetch, bridge = detectShellBridge()) {
+  await manage("variable.delete", { key }, "Remove variable", signal, fetcher, bridge);
 }

@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  clearConnectionCredentials, copyConnection, deleteConnection, manageErrorMessage, renameConnection,
-  setDefaultConnection, shareConnection, unshareConnection, type ConnectionRef,
+  clearConnectionCredentials, copyConnection, deleteConnection, deleteOwner, deleteVariable, duplicateOwner,
+  manageErrorMessage, mapFolder, renameConnection, renameOwner, setDefaultConnection, setDefaultOwner, setVariable,
+  shareConnection, unmapFolder, unshareConnection, type ConnectionRef,
 } from "../src/lib/integrations/integrations-manage-api.ts";
 import { validateIntegrationsSnapshot } from "../src/lib/integrations/integrations-schema.ts";
 import { SIGNAL } from "./_integrations-fixtures.ts";
@@ -17,6 +18,14 @@ const SERVER_SHAPES: Record<string, string[]> = {
   "connection.duplicate": ["user", "provider", "connection", "target", "targetConnection", "label", "copyCredentials", "makeDefault"],
   "connection.unshare": ["user", "provider", "connection"],
   "credential.delete": ["user", "provider", "connection", "key"],
+  "user.rename": ["user", "target", "label"],
+  "user.duplicate": ["user", "target", "label", "copyCredentials"],
+  "user.delete": ["user"],
+  "user.default": ["user"],
+  "folder.map": ["user", "path", "provider", "connection"],
+  "folder.unmap": ["path"],
+  "variable.set": ["key", "user", "provider", "connection"],
+  "variable.delete": ["key"],
 };
 
 const REF: ConnectionRef = { user: "alice", provider: "cloudflare", connection: "production" };
@@ -105,4 +114,47 @@ test("a shared alias keeps who shared it and never exposes stored fields", () =>
   const row = snapshot.connections[0];
   assert.deepEqual(row.sharedFrom, { user: "alice", connection: "production" });
   assert.equal(row.storedSecretFields, undefined);
+});
+
+test("owner, folder and variable actions send only the fields the server accepts", async () => {
+  const { bodies, fetcher } = recorder();
+  await renameOwner("alice", "alice-work", "Alice (work)", SIGNAL(), fetcher);
+  await duplicateOwner("alice", "alice-copy", "Alice copy", false, SIGNAL(), fetcher);
+  await setDefaultOwner("alice", SIGNAL(), fetcher);
+  await deleteOwner("alice", SIGNAL(), fetcher);
+  await mapFolder("alice", " /srv/site ", null, SIGNAL(), fetcher);
+  await mapFolder("alice", "/srv/site", { provider: "cloudflare", connection: "production" }, SIGNAL(), fetcher);
+  await unmapFolder("/srv/site", SIGNAL(), fetcher);
+  await setVariable("DNS_TOKEN", REF, SIGNAL(), fetcher);
+  await deleteVariable("DNS_TOKEN", SIGNAL(), fetcher);
+  assert.equal(bodies.length, 9);
+  bodies.forEach(assertShape);
+  assert.equal(bodies[1].copyCredentials, false);
+  assert.equal(bodies[4].path, "/srv/site");
+  assert.equal(bodies[4].provider, undefined);
+  assert.deepEqual([bodies[5].provider, bodies[5].connection], ["cloudflare", "production"]);
+  assert.deepEqual([bodies[7].key, bodies[7].user, bodies[7].connection], ["DNS_TOKEN", "alice", "production"]);
+});
+
+test("owner, folder and variable input is checked before any request", async () => {
+  const { bodies, fetcher } = recorder();
+  await assert.rejects(renameOwner("alice", "bad id", "L", SIGNAL(), fetcher), /Invalid owner id/);
+  await assert.rejects(duplicateOwner("alice", "alice", "L", false, SIGNAL(), fetcher), /already exists/);
+  await assert.rejects(mapFolder("alice", "relative/path", null, SIGNAL(), fetcher), /absolute folder path/);
+  await assert.rejects(setVariable("dns_token", REF, SIGNAL(), fetcher), /capital letters/);
+  assert.equal(bodies.length, 0);
+});
+
+test("the snapshot keeps folder routes and variables, and tolerates hosts that omit them", () => {
+  const base = { version: 2, user: "alice", resolution: "explicit", users: [], connections: [] };
+  const full = validateIntegrationsSnapshot({
+    ...base,
+    bindings: [{ path: "/srv/site", user: "alice", connections: { cloudflare: "production" } }],
+    variables: { DNS_TOKEN: { provider: "convex-cloud", user: "alice", connection: "prod" } },
+  });
+  assert.deepEqual(full.bindings, [{ path: "/srv/site", user: "alice", connections: { cloudflare: "production" } }]);
+  assert.deepEqual(full.variables, { DNS_TOKEN: { provider: "convex", user: "alice", connection: "prod" } });
+  const bare = validateIntegrationsSnapshot(base);
+  assert.deepEqual([bare.bindings, bare.variables], [[], {}]);
+  assert.throws(() => validateIntegrationsSnapshot({ ...base, bindings: [{ path: "/x" }] }), /response is invalid/);
 });
