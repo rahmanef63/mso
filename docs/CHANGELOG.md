@@ -18,6 +18,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `assistant` adapt the Manef chat layout and handle missing Alfa reads
 - verify the demo folder on write and stabilize Rust loopback fixtures
 - format Dokploy retries and clarify installer and scanner failures
 - validate owner routing, MCP, installers, shell and Rust integration
