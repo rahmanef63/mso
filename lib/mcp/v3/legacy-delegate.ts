@@ -3,6 +3,7 @@ import type { CapabilityActionSpec, CapabilityAuditSpec, CapabilityRisk, Capabil
 import { v3Ok } from "@/lib/capabilities/response";
 import type { McpTool } from "@/lib/mcp/tool-kit";
 import { TOOLS_BY_NAME } from "@/lib/mcp/tools";
+import { completeToolAnnotations } from "@/lib/mcp/tool-contract";
 
 export type LegacyActionConfig = {
   id: string;
@@ -66,8 +67,10 @@ function unwrapLegacyAudit(audit: CapabilityAuditSpec): CapabilityAuditSpec {
  */
 export function fromLegacyTool(cfg: LegacyActionConfig): CapabilityActionSpec {
   const legacy = requireLegacyTool(cfg.legacyName);
+  // Resolved hints, not only the declared ones: most destructive tools are named in the contract.
+  const annotations = completeToolAnnotations(legacy);
   const risk: CapabilityRisk = cfg.risk
-    ?? (legacy.annotations?.destructiveHint ? "destructive" : legacy.scope);
+    ?? (annotations.destructiveHint ? "destructive" : legacy.scope);
 
   const canonicalArgs = cfg.mapArgs ?? stripV3ControlArgs;
   return {
@@ -78,7 +81,7 @@ export function fromLegacyTool(cfg: LegacyActionConfig): CapabilityActionSpec {
     risk,
     ...(cfg.required ? { required: cfg.required } : {}),
     ...(cfg.properties ? { properties: cfg.properties } : {}),
-    ...(legacy.annotations ? { annotations: legacy.annotations } : {}),
+    annotations,
     ...((cfg.audit ?? legacy.audit) ? { audit: cfg.audit ?? unwrapLegacyAudit(legacy.audit!) } : {}),
     ...(legacy.limit ? { limit: legacy.limit } : {}),
     ...(legacy.result ? { result: legacy.result } : {}),
