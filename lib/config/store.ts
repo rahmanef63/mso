@@ -4,33 +4,9 @@ import path from "path";
 import { envCredentialStore, PROVIDERS } from "@/lib/models";
 import { DEFAULT_PROVIDER, defaultModelFor } from "@/lib/models/defaults";
 import { mutateConfigFile, readConfigFile } from "./store-io";
+import type { CustomProviderConn, OAuthBundle, OsConfig } from "./store-types";
 
-export interface CustomProviderConn {
-  baseUrl: string;
-  protocol?: "openai" | "anthropic";
-  models?: string[];
-}
-
-export interface OAuthBundle {
-  kind: "oauth";
-  access: string;
-  refresh?: string;
-  expires: number;
-  accountId?: string;
-  ghToken?: string;
-  copilotToken?: string;
-}
-
-export interface OsConfig {
-  keys?: Record<string, string>;
-  provider?: string;
-  model?: string;
-  customProviders?: Record<string, CustomProviderConn>;
-  oauthTokens?: Record<string, OAuthBundle>;
-  tokenSaver?: "off" | "caveman" | "ponytail";
-  /** @deprecated back-compat read alias for keys.anthropic. */
-  anthropicApiKey?: string;
-}
+export type { CustomProviderConn, OAuthBundle, OsConfig } from "./store-types";
 
 const OWNER_CONFIG_PATH = expandOwnerStorePath(process.env.OS_CONFIG_STORE ?? path.join(os.homedir(), ".mso", "config.json"));
 const MULTIUSER_ROOT = expandOwnerStorePath(process.env.OS_MULTIUSER_ROOT ?? path.join(os.homedir(), ".mso", "users"));

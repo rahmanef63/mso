@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { OsConfig } from "./store";
+import type { OsConfig } from "./store-types";
 
 // Durable file I/O for the provider-credential store. The service process is the
 // only writer, so one in-process queue makes every read-modify-write atomic.
