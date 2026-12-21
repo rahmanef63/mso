@@ -9,7 +9,11 @@ export type IntegrationConnectionSummary = {
   user: string; id: string; label: string; provider: string; source: IntegrationConnectionSource;
   authMethod: string; scope: string; isDefault: boolean; missing: string[]; state: string;
   verifiedAt: number | null; lastCheckResult: string | null; lastCheckDetail: string | null;
+  /** Set when this row is a read-only alias of another owner's connection. */
+  sharedFrom?: IntegrationSharedFrom;
 };
+
+export type IntegrationSharedFrom = { user: string; connection: string | null };
 
 export type IntegrationsSnapshot = {
   version: 2; user: string | null; resolution: string;
@@ -74,6 +78,12 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     lastCheckResult = typeof item.lastCheck.result === "string" ? item.lastCheck.result : null;
     lastCheckDetail = typeof item.lastCheck.detail === "string" ? item.lastCheck.detail : null;
   }
+  let sharedFrom: IntegrationSharedFrom | undefined;
+  if (item.sharedFrom !== undefined && item.sharedFrom !== null) {
+    const ref = item.sharedFrom;
+    if (!isRecord(ref) || !isNonEmpty(ref.user)) throw new ApiError("The MSO integrations response is invalid.", 502);
+    sharedFrom = { user: ref.user, connection: isNonEmpty(ref.connection) ? ref.connection : null };
+  }
   // The connection snapshot must never carry a credential value into component state.
   const storedSecretFields: StoredSecretField[] = [];
   if (item.source === "direct" && item.sharedFrom == null && Array.isArray(item.fields)) {
@@ -90,6 +100,7 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     source: item.source as IntegrationConnectionSource, authMethod: item.authMethod, scope: item.scope,
     isDefault: item.isDefault, missing: [...item.missing], state: item.state,
     verifiedAt: typeof item.verifiedAt === "number" ? item.verifiedAt : null, lastCheckResult, lastCheckDetail,
+    ...(sharedFrom ? { sharedFrom } : {}),
   };
 }
 

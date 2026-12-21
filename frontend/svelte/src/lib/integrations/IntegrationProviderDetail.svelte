@@ -12,6 +12,7 @@
   import StoredCredentialField from "./StoredCredentialField.svelte";
   import IntegrationSetupForm from "./IntegrationSetupForm.svelte";
   import ProviderLogo from "./ProviderLogo.svelte";
+  import ConnectionActions from "./ConnectionActions.svelte";
 
   let {
     provider,
@@ -304,7 +305,9 @@
                   <p class="int-mcp-note">{setup.note}</p>
                 </details>
               </div>
-              {#if row.source === "direct"}
+              {#if row.sharedFrom}
+                <p class="int-hint">Shared by {row.sharedFrom.user}. Its credential is changed there.</p>
+              {:else if row.source === "direct"}
                 <button
                   type="button"
                   class="int-btn-secondary"
@@ -314,6 +317,7 @@
               {:else}
                 <p class="int-hint">Authorize this connection in its provider. MSO never stores those tokens.</p>
               {/if}
+              <ConnectionActions {row} {users} {onChanged} />
             </li>
           {/each}
         </ul>

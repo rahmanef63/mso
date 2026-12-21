@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-21
+
+**Added**
+
+- `integrations` manage named connections from the Svelte view
+
 ## 2026-12-20
 
 **Added**
@@ -1266,37 +1272,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `agent-group` spawn hermes by name to keep build tracing static
-
-## 2026-10-10
-
-**Added**
-
-- `vault` read agent knowledge natively in MSO
-
-**Fixed**
-
-- `security` preserve worker grants and bound file reads
-- `mcp` retain scanner limits and document mailbox parity
-- `security` close credential sinks and revoke pending sessions
-- `mcp` preserve managed configuration behind credential guards
-- `security` bind receipts to authority and pin browser artifacts
-- `security` keep connected app bootstrap code static
-- `security` protect public admission and OAuth registration trust
-
-**Faster**
-
-- `vault` bound unfinished Markdown link matching
-
-**Tests**
-
-- `security` keep raw stream fixture fully parseable
-- `e2e` scope MCP refresh to its tab panel
-- `managed-apps` wait for durable job finalization before cleanup
-- `workflows` complete waited receipt fixture schema
-- `oauth` receive consent callbacks outside the shell
-- `security` exercise webhook admission with explicit proxy trust
-- `auth` isolate default proxy policy from host configuration
-
-**Other**
-
-- `mcp` keep local agent tools within architecture limit
