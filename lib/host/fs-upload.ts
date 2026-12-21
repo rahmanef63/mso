@@ -9,6 +9,7 @@ import path from "path";
 import { HostError } from "./host-error";
 import { assertUploadTarget, safeWritePath } from "./paths";
 import { pinDirectory, type PinnedDirectory } from "./fs-descriptors";
+import { applyReplacedMetadata, writeReplacement } from "./fs-replace";
 
 const MAX_UPLOAD = 100 * 1024 * 1024; // 100 MiB per file
 
@@ -40,8 +41,7 @@ export async function uploadInto(
       parent = await pinDirectory(path.dirname(full), true, true);
       const target = await parent.child(path.basename(full));
       tmp = privateTempPath(target);
-      await fs.writeFile(tmp, data, { mode: 0o600, flag: "wx" });
-      await fs.chmod(tmp, 0o644);
+      await writeReplacement(tmp, target, data, 0o644);
       const destination = await parent.child(path.basename(full));
       if (options.overwrite === false) await fs.link(tmp, destination);
       else await fs.rename(tmp, destination);
@@ -104,7 +104,7 @@ export async function streamFileInto(
     }
     if (tooLarge) return "too-large";
     if (failed) throw new HostError("Failed to write upload");
-    await handle!.chmod(0o644);
+    await applyReplacedMetadata(handle!, await parent.child(path.basename(full)), 0o644);
     await handle!.close(); handle = undefined;
     await fs.rename(tmp, await parent.child(path.basename(full)));
     return "ok";

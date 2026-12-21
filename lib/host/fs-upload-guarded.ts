@@ -5,6 +5,7 @@ import { HostError } from "./host-error";
 import { assertUploadTarget } from "./paths";
 import { resolveUploadDest } from "./fs-upload";
 import { openReadableHandle, pinDirectory } from "./fs-descriptors";
+import { writeReplacement } from "./fs-replace";
 
 export type UploadConflictPolicy = "error" | "rename" | "replace";
 export type GuardedUploadResult = {
@@ -75,8 +76,7 @@ async function createExclusive(full: string, data: Uint8Array): Promise<boolean>
 async function replaceAtomic(full: string, data: Uint8Array): Promise<void> {
   const tmp = `${full}.mso-upload-${process.pid}-${randomUUID()}.tmp`;
   try {
-    await fs.writeFile(tmp, data, { mode: 0o600, flag: "wx" });
-    await fs.chmod(tmp, 0o644);
+    await writeReplacement(tmp, full, data, 0o644);
     await fs.rename(tmp, full);
   } finally {
     await fs.rm(tmp, { force: true }).catch(() => undefined);
