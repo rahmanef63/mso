@@ -29,7 +29,7 @@ const SAFE_OS_VARS = new Set(["OS_FS_READ_ROOTS", "OS_FS_WRITE_ROOTS"]);
 function isSecretVar(k: string): boolean {
   if (SECRET_VARS.has(k)) return true;
   if (k.startsWith("OS_") && !SAFE_OS_VARS.has(k)) return true;
-  return /(_SECRET|_TOKEN|_PASSWORD|_KEY)$/i.test(k);
+  return /(?:^|_)(?:SECRETS?|TOKENS?|PASSWORD|PASSWD|PASS|PAT|API_?KEY)$|_KEY$/i.test(k);
 }
 
 export function childEnv(): Record<string, string> {
