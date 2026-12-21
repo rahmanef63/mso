@@ -11,13 +11,13 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - skills_search
+    - mso_skill.search
   validate:
     - skill-contract-v1
     - openai-skill-interface-v1
     - skill-check
   verify:
-    - skills_search
+    - mso_skill.search
 state:
   source_of_truth: live
   refresh: before-write

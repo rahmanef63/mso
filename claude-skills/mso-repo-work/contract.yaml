@@ -11,13 +11,13 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - workflow_start
-    - project_get
+    - mso_workflow.start
+    - mso_project.get
   validate:
     - diff-boundary
     - targeted-tests
   verify:
-    - project_diff
+    - mso_project.diff
     - tests
 state:
   source_of_truth: live

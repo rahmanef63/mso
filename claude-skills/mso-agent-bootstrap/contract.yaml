@@ -15,15 +15,15 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - skills_search
-    - skills_read
-    - projects_list
-    - workflow_start
+    - mso_skill.search
+    - mso_skill.read
+    - mso_project.list
+    - mso_workflow.start
   validate:
     - token-scope
     - project-identity
   verify:
-    - workflow_finish
+    - mso_workflow.finish
 state:
   source_of_truth: live
   refresh: always

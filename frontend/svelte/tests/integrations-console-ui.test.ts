@@ -88,16 +88,16 @@ test("search matches provider, user, state and missing fields, and combines with
 
 test("credential pointer names the read call an agent should make for one connection", () => {
   const pointer = credentialPointer(conn({}));
-  assert.equal(pointer.tool, "integration_query");
-  assert.deepEqual(pointer.args, { view: "connections", user: "alice", provider: "github", connection: "production" });
-  assert.equal(pointer.call, 'integration_query({ view: "connections", user: "alice", provider: "github", connection: "production" })');
+  assert.equal(pointer.tool, "mso_integration");
+  assert.deepEqual(pointer.args, { action: "query", view: "connections", user: "alice", provider: "github", connection: "production" });
+  assert.equal(pointer.call, 'mso_integration({ action: "query", view: "connections", user: "alice", provider: "github", connection: "production" })');
   assert.match(pointer.note, /never returns secret values/i);
 });
 
 test("setup pointer names the owner-only form route and carries no secret", () => {
   const pointer = setupPointer(conn({ user: "bob", id: "work", provider: "stripe" }));
-  assert.equal(pointer.tool, "integration_setup_open");
-  assert.deepEqual(pointer.args, { user: "bob", provider: "stripe", connection: "work" });
+  assert.equal(pointer.tool, "mso_integration");
+  assert.deepEqual(pointer.args, { action: "setup_open", user: "bob", provider: "stripe", connection: "work" });
   assert.doesNotMatch(JSON.stringify(pointer), /secret|token|password/i, "the pointer must not carry credential material");
 });
 
@@ -176,8 +176,8 @@ test("MCP showcase rows stay real, non-secret and canonically named", () => {
     { user: "alice", provider: "convex-cloud", id: "production", label: "Production" },
   ]);
   assert.equal(live.length, 3);
-  assert.match(live[0].call, /^integration_query\(\{ view: "connections"/);
-  assert.match(live[1].call, /^integration_setup_open\(/);
+  assert.match(live[0].call, /^mso_integration\(\{ action: "query", view: "connections"/);
+  assert.match(live[1].call, /^mso_integration\(\{ action: "setup_open"/);
   const discovery = providerMcpShowcaseRows("convex-cloud", "alice", []);
   assert.equal(discovery.length, 2);
   assert.deepEqual(discovery.map((row) => row.key), ["convex:list", "convex:catalog"]);

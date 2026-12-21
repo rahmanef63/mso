@@ -11,7 +11,7 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - skills_search
+    - mso_skill.search
   validate:
     - catalog-freshness
   verify:

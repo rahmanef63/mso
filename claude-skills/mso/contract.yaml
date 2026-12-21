@@ -11,13 +11,13 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - workflow_start
+    - mso_workflow.start
   validate:
     - bounded-first
     - scope-policy
     - progressive-verification
   verify:
-    - workflow_finish
+    - mso_workflow.finish
 state:
   source_of_truth: live
   refresh: before-write

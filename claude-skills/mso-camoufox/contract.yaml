@@ -11,12 +11,12 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - browser_status
+    - mso_browser.status
   validate:
     - browser-session-policy
     - credential-boundary
   verify:
-    - browser_status
+    - mso_browser.status
 state:
   source_of_truth: live
   refresh: before-write
