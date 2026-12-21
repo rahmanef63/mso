@@ -102,9 +102,19 @@ function ingest(host: Host, chunk: string): void {
   }
 }
 
+/** A signalled child keeps `exitCode === null`; `signalCode` is what records it. */
+function alive(host: Host): boolean {
+  return host.proc.exitCode === null && host.proc.signalCode === null && !host.proc.killed;
+}
+
+/** Keystrokes can race the host's death. Its exit event reports the loss. */
+function post(host: Host, message: Record<string, unknown>): void {
+  if (alive(host) && host.proc.stdin.writable) host.proc.stdin.write(`${JSON.stringify(message)}\n`);
+}
+
 function ensureHost(): Host {
   const current = g.__osPtyNodeHost;
-  if (current && current.proc.exitCode === null && !current.proc.killed) return current;
+  if (current && alive(current)) return current;
   const proc = spawn(nodeBinary(), [hostScript()], {
     stdio: ["pipe", "pipe", "pipe"],
     env: childEnv(),
@@ -114,7 +124,8 @@ function ensureHost(): Host {
   proc.stdout.setEncoding("utf8");
   proc.stdout.on("data", (chunk: string) => ingest(host, chunk));
   proc.stderr.resume();
-  proc.on("exit", () => failAll(host));
+  proc.stdin.on("error", () => {}); // Unhandled, an EPIPE from a dead host is an uncaught exception.
+  for (const event of ["error", "exit"]) proc.on(event, () => failAll(host));
   g.__osPtyNodeHost = host;
   return host;
 }
@@ -134,7 +145,7 @@ export function spawnNodeHostPty(
   options: { name?: string; cols?: number; rows?: number; cwd?: string; env?: Record<string, string | undefined> },
 ): IPty {
   const host = ensureHost();
-  if (host.proc.exitCode !== null) throw new HostError("Terminal host exited before the shell started.");
+  if (!alive(host)) throw new HostError("Terminal host exited before the shell started.");
   const id = `p${++seq}`;
   const session: Session = {
     pid: -1,
@@ -150,10 +161,10 @@ export function spawnNodeHostPty(
   for (const [key, value] of Object.entries(options.env ?? {})) {
     if (typeof value === "string") env[key] = value;
   }
-  host.proc.stdin.write(`${JSON.stringify({
+  post(host, {
     op: "open", id, shell: file, args, name: options.name ?? "xterm-256color",
     cols: session.cols, rows: session.rows, cwd: options.cwd, env,
-  })}\n`);
+  });
   return {
     get pid() { return session.pid; },
     get cols() { return session.cols; },
@@ -174,15 +185,15 @@ export function spawnNodeHostPty(
     resize(columns, rows) {
       session.cols = columns;
       session.rows = rows;
-      host.proc.stdin.write(`${JSON.stringify({ op: "resize", id, cols: columns, rows })}\n`);
+      post(host, { op: "resize", id, cols: columns, rows });
     },
     clear() {},
     write(data) {
       const text = typeof data === "string" ? data : Buffer.from(data).toString("utf8");
-      host.proc.stdin.write(`${JSON.stringify({ op: "write", id, data: Buffer.from(text, "utf8").toString("base64") })}\n`);
+      post(host, { op: "write", id, data: Buffer.from(text, "utf8").toString("base64") });
     },
     kill(signal) {
-      host.proc.stdin.write(`${JSON.stringify({ op: "kill", id, signal })}\n`);
+      post(host, { op: "kill", id, signal });
     },
     pause() {},
     resume() {},
