@@ -9,7 +9,7 @@ import { activeWorkflowForActor, recordWorkflowStep, replayHandlesFromResult } f
 import { allows, type Scope } from "./scope";
 import type { CapabilityRuntime } from "./runtime";
 import type { CapabilityTool } from "./tool";
-import { actionProtocolErrorMessage, invalidActionArgs, resolveCapabilityAction, validateActionArgs } from "./action-resolve";
+import { actionProtocolErrorMessage, actionResultData, canonicalCall, invalidActionArgs, resolveCapabilityAction, validateActionArgs } from "./action-resolve";
 import { activityTarget, newActivityId, recordCapabilityActivity } from "./activity";
 import { recipeActor, workflowActor, type CapabilityAgentContext } from "./actors";
 import { capabilityRateLimited } from "./rate-limit";
@@ -99,12 +99,13 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
   if (presence)
     await touchLocalAgentPresence(presence.principal, presence.sessionId, "ready", presence.instanceId).catch(() => undefined);
 
-  const workflowProbe = name === "workflow_status";
+  const canonical = canonicalCall(tool, args, resolved.spec), step = canonical.name;
+  const workflowProbe = step === "workflow_status";
   const requestedWorkflowId = typeof args.workflow_id === "string" && args.workflow_id ? args.workflow_id : undefined;
   const flowActor = workflowActor(actor, context), learnedActor = recipeActor(actor, context);
-  const lifecycle = name === "workflow_finish" || name === "workflow_cancel";
+  const lifecycle = step === "workflow_finish" || step === "workflow_cancel";
   const activeWorkflow = requestedWorkflowId ? await activeWorkflowForActor(flowActor, requestedWorkflowId) : null;
-  const initialFlow = flowFields(activeWorkflow), target = activityTarget(args);
+  const initialFlow = flowFields(activeWorkflow), target = activityTarget(canonical.args);
   const effectiveScope = resolved.scope, actionLabel = resolved.actionName ? `${name}.${resolved.actionName}` : name;
 
   if (!allows(scope, effectiveScope)) {
@@ -112,8 +113,8 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     const activityId = newActivityId();
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "denied", scope, ...initialFlow, target, detail: `scope ${scope} < ${effectiveScope}` });
-      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "denied", target, args, ts: new Date().toISOString() });
-      await recordAgentEvent(context, name, "denied", args, activeWorkflow?.id, target);
+      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: step, state: "denied", target, args: canonical.args, ts: new Date().toISOString() });
+      await recordAgentEvent(context, step, "denied", canonical.args, activeWorkflow?.id, target);
     }
     return { kind: "error", message: `error: this token holds scope "${scope}"; ${actionLabel} needs "${effectiveScope}".` };
   }
@@ -124,31 +125,31 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     const activityId = newActivityId(), detail = `${name} needs { ${(tool.inputSchema.required ?? []).join(", ")} }`;
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "invalid_args", scope, ...initialFlow, target, detail });
-      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "invalid_args", target, args, ts: new Date().toISOString() });
-      await recordAgentEvent(context, name, "invalid_args", args, activeWorkflow?.id, target);
+      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: step, state: "invalid_args", target, args: canonical.args, ts: new Date().toISOString() });
+      await recordAgentEvent(context, step, "invalid_args", canonical.args, activeWorkflow?.id, target);
     }
     return { kind: "protocol_error", code: -32602, message: detail };
   }
 
-  if (requestedWorkflowId && !lifecycle && !workflowProbe && name !== "workflow_start" && name !== "skills_search" && !activeWorkflow) {
+  if (requestedWorkflowId && !lifecycle && !workflowProbe && step !== "workflow_start" && step !== "skills_search" && !activeWorkflow) {
     const activityId = newActivityId(), message = "workflow_id was not found for this MSO session";
     void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "failed", scope, target, detail: message });
-    await recordAgentEvent(context, name, "failed", args, undefined, target);
+    await recordAgentEvent(context, step, "failed", canonical.args, undefined, target);
     return { kind: "error", message: `error: ${message}. Use this conversation's exact workflow_id.` };
   }
 
-  if (resolved.actionName === undefined ? capabilityRateLimited(tool, args, actor) : capabilityRateLimited(tool, args, actor, resolved.limit, resolved.actionName)) {
+  if (!resolved.spec || resolved.spec.canonicalTool ? capabilityRateLimited(tool, canonical.args, actor, resolved.limit) : capabilityRateLimited(tool, args, actor, resolved.limit, resolved.actionName)) {
     void audit({ action: "mcp.denied", actor, target: name, ok: false, detail: "rate limited" });
     const activityId = newActivityId();
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "rate_limited", scope, ...initialFlow, target, detail: "rate limited" });
-      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "rate_limited", target, args, ts: new Date().toISOString() });
-      await recordAgentEvent(context, name, "rate_limited", args, activeWorkflow?.id, target);
+      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: step, state: "rate_limited", target, args: canonical.args, ts: new Date().toISOString() });
+      await recordAgentEvent(context, step, "rate_limited", canonical.args, activeWorkflow?.id, target);
     }
     return { kind: "error", message: `error: ${name} is rate limited.` };
   }
 
-  const trail = resolved.audit, auditTarget = trail?.targetArg != null ? String(args[trail.targetArg] ?? "") : undefined;
+  const trail = resolved.audit, auditTarget = trail?.targetArg != null ? String(canonical.args[trail.targetArg] ?? args[trail.targetArg] ?? "") : undefined;
   const activityId = newActivityId();
   if (!workflowProbe) void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "started", scope, ...initialFlow, target });
   const usage = { projectMcpHttpRequests: 0 };
@@ -157,11 +158,11 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
       await touchLocalAgentPresence(
         presence.principal,
         presence.sessionId,
-        name === "local_agent_inbox" ? "idle" : "busy",
+        step === "local_agent_inbox" ? "idle" : "busy",
         presence.instanceId,
       ).catch(() => undefined);
-    const titleHint = sessionDetail(name, args, target);
-    if (titleHint && context?.principal && context.sessionId && !["agent_session_current", "workflow_status", "agent_subagent_run"].includes(name))
+    const titleHint = sessionDetail(step, canonical.args, target);
+    if (titleHint && context?.principal && context.sessionId && !["agent_session_current", "workflow_status", "agent_subagent_run"].includes(step))
       await maybeAutoTitleAgentSession(context.principal, context.sessionId, titleHint).catch(() => undefined);
 
     const needsIsolation = !lifecycle && activeWorkflow?.orchestration?.isolation === "isolated-worktree";
@@ -184,21 +185,22 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
       authorizationGrant: context?.authorizationGrant,
       toolProfile: context?.toolProfile,
     }), { readOnly: effectiveScope === "read" }));
-    const reportedFailure = capabilityReportedFailure(result) || trail?.outcome?.(result)?.ok === false;
+    const raw = actionResultData(resolved.spec, result);
+    const reportedFailure = capabilityReportedFailure(raw) || trail?.outcome?.(result)?.ok === false;
     const completedState = reportedFailure ? "failed" : "completed";
     if (trail) {
       const outcome = trail.outcome?.(result);
       void audit({ action: outcome?.action ?? trail.action, actor, target: auditTarget, ok: !reportedFailure, detail: outcome?.detail, meta: { via: "mcp", scope } });
     }
-    const durationMs = Date.now() - startedAt, completedWorkflow = workflowFromResult(result) ?? activeWorkflow;
-    const replay = replayHandlesFromResult(result);
+    const durationMs = Date.now() - startedAt, completedWorkflow = workflowFromResult(raw) ?? activeWorkflow;
+    const replay = replayHandlesFromResult(raw);
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: completedState, scope, ...flowFields(completedWorkflow), target, durationMs });
       await recordWorkflowStep(flowActor, completedWorkflow?.id, {
-        id: activityId, tool: name, state: completedState, target, args, durationMs, ...usage, ts: new Date().toISOString(),
+        id: activityId, tool: step, state: completedState, target, args: canonical.args, durationMs, ...usage, ts: new Date().toISOString(),
         ...(replay.length ? { replay } : {}),
       });
-      await recordAgentEvent(context, name, completedState, args, completedWorkflow?.id, target);
+      await recordAgentEvent(context, step, completedState, canonical.args, completedWorkflow?.id, target);
     }
     if (presence)
       await touchLocalAgentPresence(presence.principal, presence.sessionId, "idle", presence.instanceId).catch(() => undefined);
@@ -208,8 +210,8 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     if (trail) void audit({ action: trail.action, actor, target: auditTarget, ok: false, detail: message.slice(0, 200), meta: { via: "mcp", scope } });
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "failed", scope, ...initialFlow, target, durationMs, detail: message.slice(0, 220) });
-      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: name, state: "failed", target, args, durationMs, ...usage, ts: new Date().toISOString() });
-      await recordAgentEvent(context, name, "failed", args, activeWorkflow?.id, target);
+      await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: step, state: "failed", target, args: canonical.args, durationMs, ...usage, ts: new Date().toISOString() });
+      await recordAgentEvent(context, step, "failed", canonical.args, activeWorkflow?.id, target);
     }
     if (presence)
       await touchLocalAgentPresence(presence.principal, presence.sessionId, "idle", presence.instanceId).catch(() => undefined);

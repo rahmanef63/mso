@@ -32,7 +32,8 @@ export function requireLegacyTool(name: string): McpTool {
 export function stripV3ControlArgs(args: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {
-    if (k === "action" || v === undefined) continue;
+    // `out["__proto__"] = v` would install a caller-supplied prototype behind the own-key checks.
+    if (k === "action" || k === "__proto__" || v === undefined) continue;
     out[k] = v;
   }
   return out;
@@ -68,6 +69,7 @@ export function fromLegacyTool(cfg: LegacyActionConfig): CapabilityActionSpec {
   const risk: CapabilityRisk = cfg.risk
     ?? (legacy.annotations?.destructiveHint ? "destructive" : legacy.scope);
 
+  const canonicalArgs = cfg.mapArgs ?? stripV3ControlArgs;
   return {
     id: cfg.id,
     action: cfg.action,
@@ -81,13 +83,15 @@ export function fromLegacyTool(cfg: LegacyActionConfig): CapabilityActionSpec {
     ...(legacy.limit ? { limit: legacy.limit } : {}),
     ...(legacy.result ? { result: legacy.result } : {}),
     ...(cfg.claimLegacyAlias === false ? {} : { legacyAliases: [cfg.legacyName] }),
+    canonicalTool: cfg.legacyName,
+    canonicalArgs,
     ...(cfg.examples ? { examples: cfg.examples } : {}),
     ...(cfg.hiddenInDefault ? { hiddenInDefault: true } : {}),
     async run(args, context) {
       const startedAt = Date.now();
       const raw = cfg.run
         ? await cfg.run(args, context)
-        : await legacy.run(cfg.mapArgs ? cfg.mapArgs(args) : stripV3ControlArgs(args), context);
+        : await legacy.run(canonicalArgs(args), context);
       if (isCapabilityDirectResult(raw)) return raw;
       const truncated = Boolean(raw && typeof raw === "object" && (raw as Record<string, unknown>).truncated === true);
       return v3Ok(cfg.action, raw, { duration_ms: Date.now() - startedAt, truncated });
