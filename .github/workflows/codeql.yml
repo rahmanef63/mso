@@ -14,10 +14,11 @@ permissions:
 
 # A cancelled main run is a commit without SAST, which is exactly what Scorecard
 # reports as "SAST tool detected but not run on all commits" (alert 137). Back-to-back
-# pushes to main must all finish, so only pull requests may cancel their predecessor.
+# pushes to main must all finish, so only pull requests share a group: within one group
+# GitHub also drops a run that is merely waiting, even without cancel-in-progress.
 concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   analyze:
