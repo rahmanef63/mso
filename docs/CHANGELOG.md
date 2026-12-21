@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `mcp` call V3 tools from the MCP Apps widget
 - `mcp` return V3 tool names from workflow start orientation
 
 **Docs**
