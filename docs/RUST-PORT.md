@@ -15,6 +15,9 @@ Status on 2026-12-21: step 0 (workspace, crate policy, test home, CI). One route
 |---|---|
 | `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Existing zero-dependency static host that forwards the API to Bun |
 | `rust-shell/crates/mso-server` | The port: axum server, route ownership table, state directory resolver, test home |
+| `rust-shell/crates/mso-credential-policy` | Which paths and environment variables hold credentials, shared by the FS API and the sandbox ([`HOST-CREDENTIAL-BOUNDARY.md`](./HOST-CREDENTIAL-BOUNDARY.md)) |
+| `rust-shell/crates/mso-sandbox` | Launcher for every child process: namespaces, hidden credential paths, private `/proc`, clean environment |
+| `rust-shell/crates/mso-vault` | Encrypted credential store (XChaCha20-Poly1305) |
 | `rust-shell/fixtures/mso-home/` | Synthetic `~/.mso` files with placeholder values only |
 | `rust-shell/deny.toml` | Crate policy checked by `cargo deny` |
 | `.github/workflows/rust.yml` | Linux format, clippy, workspace tests and crate policy |

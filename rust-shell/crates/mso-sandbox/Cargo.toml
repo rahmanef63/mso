@@ -1,0 +1,20 @@
+[package]
+name = "mso-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Starts MSO child processes (exec, jobs, PTY, scripts) without access to host credentials (docs/HOST-CREDENTIAL-BOUNDARY.md section 4.2)."
+
+[[bin]]
+name = "mso-sandbox"
+path = "src/main.rs"
+
+# nix: safe wrappers for unshare, mount, fork, signals, prctl and memfd.
+# seccompiler: builds and installs the seccomp filter (from the Firecracker project).
+# libc: syscall numbers for that filter.
+[dependencies]
+libc = "0.2"
+mso-credential-policy = { path = "../mso-credential-policy" }
+nix = { version = "0.30", features = ["fs", "mount", "process", "sched", "signal", "user"] }
+seccompiler = "0.5"

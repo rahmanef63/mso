@@ -4,6 +4,9 @@ members = [
   "crates/mso-shell-core",
   "crates/mso-shell-host",
   "crates/mso-server",
+  "crates/mso-credential-policy",
+  "crates/mso-vault",
+  "crates/mso-sandbox",
 ]
 
 [workspace.package]

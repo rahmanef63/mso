@@ -1,7 +1,7 @@
-# Host credential boundary (design for the Rust port)
+# Host credential boundary (Rust port)
 
-Status: design, not implemented. Target: the Rust + Svelte port (port stages 2 and 3).
-No TypeScript patch is planned; the fix is written once in Rust.
+Status: crates written and tested (2026-12-21), not yet used by an install. Target: the Rust +
+Svelte port (port stages 2 and 3). No TypeScript patch is planned; the fix is written once in Rust.
 Origin: audit "Peta dan audit repo MSO", task 4 "Lindungi kredensial di host", 2026-12-21.
 
 ## 1. Problem
@@ -55,54 +55,73 @@ stored as hashes.
 ## 4. Design
 
 Crates allowed by the owner on 2026-12-21 ("common crates", pinned, checked with `cargo deny`).
+The three crates below are in `rust-shell/crates/`. Nothing in an install uses them yet:
+exec, jobs and PTY still run in the Bun process until port step 3 moves them.
 
-### 4.1 `mso-credential-policy` (library)
+### 4.1 `mso-credential-policy` (library, no dependencies)
 
 One source of truth, used by the FS API and the sandbox.
 
-- Path rules: port of `path-credentials.ts` (`SENSITIVE_HOME`, `.env*`, `*.pem`, private-key
-  basenames, `.mcp.json`, `.npmrc`, `.netrc`, MSO stores, relocated stores via
-  `OS_INFRA_STORE` / `OS_AGENT_PROFILES_DIR`), plus `~/openbot-credentials`, `~/.cloudflared`,
-  `~/.codex`, and the vault directory. The sandbox's agent profile leaves `~/.ssh` readable
-  (owner decision, 2026-12-21); the FS API keeps blocking it as today.
-- Env rules: allowlist for the agent profile (`HOME USER LOGNAME SHELL PATH LANG LC_* TERM
-  COLORTERM TZ TMPDIR PWD NODE_ENV` + explicit per-project env). The owner profile keeps the
-  denylist, extended with `*_PAT`, `*_CREDENTIALS`, `*_AUTH`, `*_COOKIE`, `*_DSN`,
-  `*_PRIVATE_KEY`, any value that is a URL with userinfo (`scheme://user:pass@`), and all `OS_*`
-  except `OS_FS_READ_ROOTS` / `OS_FS_WRITE_ROOTS`.
-- Parity: record the current TypeScript behaviour (`path-credentials`, `child-env`, their
-  tests) with `rust-anything record`, replay with `rust-anything diff`, then `gate`.
-- Crates: `serde`, `globset`.
+- Path rules (`paths.rs`): port of `path-credentials.ts` (`SENSITIVE_HOME`, `.env*`, `*.pem`,
+  private-key basenames, `.mcp.json`, `.npmrc`, `.pypirc`, `.netrc`, MSO stores, relocated
+  stores). `sandbox_masks` lists what a sandboxed child must not read: MSO's stores and the
+  app's `.env*` for both profiles; for agents also `SENSITIVE_HOME`, `~/openbot-credentials`
+  and `~/.cloudflared`. The agent profile leaves `~/.ssh` readable (owner decision,
+  2026-12-21); `is_credential_path` (the FS API rule) keeps denying it as today.
+- Env rules (`env.rs`, `secret_shape.rs`): allow list for the agent profile (`HOME USER LOGNAME
+  SHELL PATH LANG LANGUAGE LC_* TERM COLORTERM TZ TMPDIR PWD NODE_ENV` plus names the caller
+  asks for). The owner profile keeps the deny list of `child-env.ts`, extended with `*_PAT`,
+  `*_CREDENTIAL(S)`, `*_AUTH`, `*_COOKIE`, `*_DSN`, `*_PASSPHRASE`. Both profiles also drop any
+  value that is a URL with `user:password@`, a known service token, a JWT or a PEM private key.
+- Shell start-up files (`rc.rs`): `sanitize_rc` turns secret exports into comments that keep
+  only the variable name.
+- Parity: the Rust tests repeat the cases of `child-env.test.ts` and the path rules. Recording
+  the TypeScript behaviour with `rust-anything` waits until it is installed on the host.
 
-### 4.2 `mso-sandbox` (small binary, used for every child process)
+### 4.2 `mso-sandbox` (binary, used for every child process)
 
-Every child is started as `mso-sandbox --profile <owner|agent> -- <cmd>`; the policy is passed
-on an inherited file descriptor, never in argv or env. One binary covers exec, jobs, PTY
-(`portable-pty` spawns `mso-sandbox`, which then execs the shell), scripts, functions,
-managed-app jobs and ACP agent processes. Before `execve` it:
+Every child is started as
+`mso-sandbox --profile <owner|agent> [--home] [--app-dir] [--mso-home] [--hide PATH]...
+[--allow-env NAME]... [--cwd] -- <command>`. Only paths and names go on the command line,
+never a secret. One binary covers exec, jobs, PTY (`portable-pty` spawns `mso-sandbox`),
+scripts, functions, managed-app jobs and ACP agent processes. It:
 
-1. `unshare(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWPID | CLONE_NEWIPC)`, maps the same uid/gid,
-   makes all mounts private.
-2. Mounts an empty read-only tmpfs over every hidden path of the profile (directories) and
-   bind-mounts `/dev/null` over hidden files. Shell rc files get a sanitized copy without
-   `export *TOKEN/KEY/SECRET/PASSWORD/PAT` lines, so login shells still work.
-3. Mounts a fresh `/proc` for the new PID namespace, so the server's `/proc/<pid>/environ`
-   and fds are invisible.
-4. Joins a new anonymous session keyring, sets `PR_SET_NO_NEW_PRIVS`, applies a seccomp
-   filter that denies `ptrace`, `process_vm_readv/writev`, `kcmp`, `mount`, `umount2`,
-   `unshare`, `setns`, `keyctl` on foreign keyrings (`seccompiler`), and, where the kernel
-   supports it, a Landlock rule set (`landlock`) as a second layer.
-5. Builds the env from the policy (4.1) and execs.
+1. builds the child environment from 4.1 and sets `HOME` to `--home`;
+2. `unshare(CLONE_NEWUSER | CLONE_NEWNS | CLONE_NEWPID | CLONE_NEWIPC)`, maps only its own
+   uid and gid (no root mapping), makes all mounts private;
+3. mounts an empty read-only tmpfs (mode 000) over each hidden directory, binds an unreadable
+   empty file over each hidden file, and binds a sanitized copy over each shell start-up file.
+   The kernel only binds sources from the caller's mount namespace, so the copies are written
+   to a private staging tmpfs that is detached afterwards;
+4. replaces root-owned `/etc/ssh/ssh_config` and `ssh_config.d/*` with user-owned copies,
+   because with only one uid mapped they look owned by the overflow uid and OpenSSH refuses
+   them; without this, `git` over SSH fails in the sandbox;
+5. forks a small init (PID 1 of the new namespace) that mounts a private `/proc`, so the MSO
+   server's `/proc/<pid>/environ` and open files are out of sight. Init forwards signals,
+   reports the command's exit code (128 + signal if it was killed) and, when it exits, the
+   kernel kills everything left in the namespace;
+6. starts the command with `no_new_privs` and a seccomp filter that makes `keyctl`,
+   `add_key` and `request_key` fail: kernel keyrings are shared by every process of the same
+   uid and are not namespaced.
 
-Fail closed: if the namespaces cannot be created, the agent profile refuses to run
-(`sandbox_unavailable`). The owner may turn the owner profile off with an explicit setting.
-The server itself sets `PR_SET_DUMPABLE=0` so no same-uid process can read its memory or
-environ.
+Why not more: the command runs without capabilities (the uid is not root in the namespace),
+and mounts copied into any namespace it creates later are locked by the kernel, so it cannot
+lift the masks (checked: nested `umount`, `mount --bind` and `mount --rbind` all fail to reveal
+a hidden file). Other processes are invisible in the PID namespace. Denying `ptrace`, `mount`
+or `unshare` would therefore protect no credential and would break debuggers and a browser's
+own sandbox. Landlock is not used: it grants access by path tree and cannot carve hidden
+paths out of `$HOME`.
 
-Checked on the production host: kernel 6.18 (WSL2), Ubuntu 26.04, unprivileged user + mount
-namespaces work, Yama `ptrace_scope=1`.
+Fail closed: if the namespaces cannot be created, the agent profile exits with 125 and
+`sandbox_unavailable`. The owner profile can opt out with `--allow-unconfined`. Exit codes:
+125 sandbox failure, 127 command not found, otherwise the command's own code.
+`harden_current_process()` sets `PR_SET_DUMPABLE=0` for the server itself.
 
-Crates: `rustix` (unshare, mount, prctl), `seccompiler`, `landlock`, `portable-pty`.
+Checked on the production host (kernel 6.18 WSL2, Ubuntu 26.04) with a synthetic home: hidden
+paths unreadable, owner and agent profiles differ as designed, private `/proc`, keyring calls
+refused, PTY works, `git ls-remote` over SSH works in the agent profile, no stray processes.
+
+Crates: `nix` (unshare, mount, fork, signals, prctl), `seccompiler`, `libc`.
 
 ### 4.3 Grants: use without reading
 
@@ -113,7 +132,7 @@ gets a handle, not the file:
   owner chose this on 2026-12-21 over an `ssh-agent` socket. Trade-off: an agent can still copy
   the SSH keys. Switching later means binding only `SSH_AUTH_SOCK` and hiding `~/.ssh`.
 - Git over HTTPS: a credential helper inside the sandbox asks the server over a Unix socket;
-  the server answers only for hosts in the token's grant list.
+  the server answers only for hosts in the token's grant list. Built with the MCP port (step 2).
 - Provider APIs: stay behind `mso_integration` / `mso_infra` operations, as today.
 
 Grants are stored per MCP token, shown on the consent screen, and default to none.
@@ -124,17 +143,23 @@ One encrypted store replaces the plain-JSON secrets in section 2 (`infra-provide
 secrets in `config.json`, `a2a-credentials.json`, channel bot tokens, `.env.local` secrets,
 gateway artifacts).
 
-- File: `~/.mso/private/vault/vault.bin`, one record per secret, XChaCha20-Poly1305 with the
-  record id and revision as associated data (`chacha20poly1305`). Writes are atomic (temp file +
-  rename, 0600, `O_NOFOLLOW`), like `connection-storage.ts` today.
-- Key: 32 random bytes. Under systemd, delivered with `LoadCredentialEncrypted=` (encrypted with
-  the host key, readable only by the service at run time). Without systemd, a key file in a
-  directory that every sandbox profile hides. Today the Bun server on the production host is
-  started outside systemd (`npm run start`, parent pid 1), so the Rust binary should ship as a
-  systemd user unit to get `LoadCredentialEncrypted=`.
-- Memory: `secrecy` + `zeroize`; secrets are never logged, never put in a child env.
+- File: one owner-only JSON file (proposed `~/.mso/private/vault/vault.json`), one record per
+  secret, XChaCha20-Poly1305 with `mso-vault/v1`, the record id and its revision as associated
+  data, so an edited, swapped or rolled-back record fails to open. Writes are atomic (new 0600
+  temp file, fsync, rename, directory fsync) under an exclusive lock file. Reads refuse
+  symlinks, files owned by another user and files with group or other bits.
+- Key: 32 random bytes. `VaultKey::from_systemd` reads `$CREDENTIALS_DIRECTORY/mso-vault-key`
+  (`LoadCredentialEncrypted=`, encrypted with the host key). `VaultKey::load_or_create` keeps a
+  0600 key file in a directory every sandbox profile hides. Today the Bun server on the
+  production host is started outside systemd (`npm run start`, parent pid 1), so the Rust
+  binary should ship as a systemd user unit to get `LoadCredentialEncrypted=`.
+- Memory: keys and decrypted values are `zeroize`d on drop; errors never carry a value.
 - Metadata (provider, label, scope, revision) stays readable for the UI; values are only
   decrypted inside the operation that uses them.
+- Not built yet: the importer from the current JSON stores. It comes with the port of the
+  integration store, and running it needs the owner's yes (section 6).
+
+Crates: `chacha20poly1305`, `getrandom`, `zeroize`, `base64`, `serde`, `serde_json`, `libc`.
 
 Honest limit: a same-uid process outside the sandbox (for example an SSH login as the owner)
 can still read the key file. Encryption at rest protects copies (backups, zip exports, sync,
@@ -143,12 +168,14 @@ separate system user with a broker socket; that needs root once.
 
 ## 5. Order of work
 
-| Port stage | Work |
-|---|---|
-| 0 (parent task) | Workspace, `cargo deny` policy with the crates above |
-| 2 Auth, OAuth, MCP | `mso-credential-policy`, `mso-vault`, per-token grants in the MCP token record |
-| 3 Host operations | `mso-sandbox`, exec/jobs/PTY spawn through it, `PR_SET_DUMPABLE=0` |
-| Cutover | Import existing stores into the vault, switch children to the sandbox, rotate secrets |
+| Port stage | Work | Status |
+|---|---|---|
+| 0 (parent task) | Workspace, `cargo deny` policy | Draft PR |
+| 2 Auth, OAuth, MCP | `mso-credential-policy`, `mso-vault` | Crates written and tested |
+| 2 Auth, OAuth, MCP | Per-token grants, git credential helper, store importer | Not started |
+| 3 Host operations | `mso-sandbox` | Binary written and tested |
+| 3 Host operations | Exec, jobs, PTY spawn through `mso-sandbox`; `harden_current_process()` at start-up | Not started |
+| Cutover | Import existing stores into the vault, switch children to the sandbox, rotate secrets | Needs the owner's yes |
 
 ## 6. Steps that need the owner's yes
 
@@ -159,17 +186,21 @@ separate system user with a broker socket; that needs root once.
    login password, browser secret, agent token, outbound A2A tokens, channel tokens).
 4. Optional: separate system user for the vault.
 
-Rollback: the JSON backups and an owner setting that turns the owner profile off. The agent
-profile has no off switch through MCP.
+Rollback: the JSON backups and the owner profile's `--allow-unconfined`. The agent profile has
+no off switch through MCP.
 
 ## 7. Tests
 
-- Policy parity: recorded TypeScript cases replayed against the Rust crate (`rust-anything
-  diff` / `gate`).
-- Sandbox integration: inside each profile, `test -r` on every path in section 2 fails for
-  hidden paths; `/proc` shows only the sandbox's processes; `env` holds no secret-shaped name
-  or URL with userinfo; `ptrace` of the server fails; PTY, jobs and timeouts still work;
-  `git push` over SSH works; `~/.ssh` is readable in the agent profile.
-- Negative: with user namespaces disabled, the agent profile refuses to run.
-- Vault: round trip, tamper detection (changed ciphertext or associated data fails), atomic
-  write under concurrent writers, migration from v1/v2 JSON with backup.
+`cargo test -p mso-credential-policy -p mso-vault -p mso-sandbox` (39 tests on 2026-12-21).
+
+- Policy: secret names and values from `child-env.test.ts` and the audit, the path rules of
+  `path-credentials.ts`, both sandbox profiles, shell start-up file sanitizing.
+- Vault: round trip, no plaintext on disk, 0600/0700 modes, wrong key, swapped and
+  rolled-back records, unsafe file refused (group bits, symlink), key file reuse, 8 concurrent
+  writers, invalid ids.
+- Sandbox (runs the binary on a synthetic home): hidden paths per profile, `~/.ssh` readable
+  for agents, sanitized `.bashrc`, environment without secrets, private `/proc`, exit codes and
+  signals, no stray background processes, argument errors. Where the kernel refuses
+  unprivileged user namespaces (some CI runners), these tests check that the agent profile
+  refuses to run and skip the rest. One test lowers `max_user_namespaces` to 0 and checks that
+  the agent profile exits with 125 while the owner opt-out still runs.
