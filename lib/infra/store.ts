@@ -3,7 +3,7 @@ import { clearGoogleRuntime } from "./google-native-state";
 import { assertNoVariableReferences } from "./connection-variables";
 import {randomUUID} from "node:crypto";
 import { getInfraProviderDefinition, canonicalProviderId, convexDeploymentKind, normalizeInfraValues, resolveProviderId } from "./catalog";
-import { CONVEX_LEGACY_PROVIDER_ID } from "./types";
+import { CONVEX_LEGACY_PROVIDER_ID, INFRA_PROVIDER_IDS } from "./types";
 import { mutateIntegrationState } from "./connection-storage";
 import { currentIntegrationSelection, directConnectionValues, createConnectionIn } from "./connection-service";
 import { legacyMethod, connectionMethod } from "./connection-registry";
@@ -81,4 +81,14 @@ export function summarizeInfraProvider(id: InfraProviderRef, values: InfraProvid
     .filter((field) => values[field.key])
     .map((field) => [field.key, field.secret ? mask(values[field.key]) : values[field.key]]));
   return { id: canonical, title: def.title, description: def.description, feature: def.feature, configured: missing.length === 0, missing, values: safeValues, fields: def.fields };
+}
+const ROW_UNAVAILABLE=new Set(["external_source_requires_own_executor","connection_ambiguous","connection_not_found"]);
+/** Every provider's summary. One externally managed or ambiguous connection marks its own row, never fails the list. */
+export async function listInfraProviders():Promise<InfraProviderSummary[]>{
+  return Promise.all(INFRA_PROVIDER_IDS.map(async id=>{
+    try{return summarizeInfraProvider(id,await readInfraProvider(id));}catch(error){
+      if(!(error instanceof IntegrationError)||!ROW_UNAVAILABLE.has(error.code))throw error;
+      return{...summarizeInfraProvider(id,{}),unavailable:error.code};
+    }
+  }));
 }

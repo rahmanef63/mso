@@ -54,3 +54,18 @@ it("removes a Convex row still stored under the retired provider key", async () 
   expect(alice.connections["convex-cloud"]).toEqual({});
   expect(alice.defaults).toEqual({});
 });
+
+it("lists every provider when one default is externally managed and another is ambiguous", async () => {
+  const f = await fixture();
+  await f.manage({ action: "user.create", user: "alice" });
+  await f.setInfraProvider("vercel", { apiKey: "synthetic_vercel_token_123456" });
+  await f.manage({ action: "connection.create", user: "alice", provider: "github", connection: "hosted", source: "composio", authMethod: "oauth2", makeDefault: true });
+  for (const connection of ["one", "two"]) await f.manage({ action: "connection.create", user: "alice", provider: "linear", connection, source: "direct", authMethod: "direct" });
+  await f.mutateIntegrationState((state) => { delete state.users.alice.defaults.linear; });
+  const rows = Object.fromEntries((await f.listInfraProviders()).map((row) => [row.id, row]));
+  expect(rows.vercel).toMatchObject({ configured: true });
+  expect(rows.vercel).not.toHaveProperty("unavailable");
+  expect(rows.github).toMatchObject({ configured: false, unavailable: "external_source_requires_own_executor" });
+  expect(rows.linear).toMatchObject({ configured: false, unavailable: "connection_ambiguous" });
+  await expect(f.withIntegrationSelection({ user: "nobody" }, () => f.listInfraProviders())).rejects.toMatchObject({ code: "user_not_found", status: 404 });
+});
