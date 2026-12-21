@@ -1,0 +1,67 @@
+# Integration provider: Project MCP
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "mcp"
+title = "Project MCP"
+description = """\
+  Connect a modular MCP server through MSO using a named, endpoint-bound bearer \
+  credential."""
+feature = false
+
+[[fields]]
+key = "endpoint"
+label = "MCP endpoint"
+secret = false
+required = true
+description = "Exact public HTTPS MCP URL. Must match the project's declared endpoint."
+
+[[fields]]
+key = "accessToken"
+label = "MCP access token"
+secret = true
+required = true
+description = """\
+  A token issued by this MCP server to the intended user or assistant. Never use the \
+  MSO connector token."""
+
+[[fields]]
+key = "principalLabel"
+label = "Account / assistant label"
+secret = false
+required = false
+description = "Operator reminder only; the downstream token determines real identity and permissions."
+
+[[fields]]
+key = "allowedTools"
+label = "Allowed tools"
+secret = false
+required = false
+description = """\
+  Optional exact comma-separated MCP tool names. Blank permits all tools allowed by \
+  the downstream token."""
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+reference = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+steps = [
+  "Sign in to the target application's account that the assistant should use.",
+  """\
+    Create a dedicated expiring MCP token with the least required scope. For Baton: \
+    Settings → External access → MCP → Advanced token management.""",
+  """\
+    Enter the exact MCP URL and token only in this private MSO form. Set an optional \
+    exact tool allowlist.""",
+  """\
+    Bind the project MCP declaration to this named MSO user/connection; MSO verifies \
+    tool discovery, while the downstream server enforces its token identity and live \
+    project roles.""",
+]

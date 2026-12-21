@@ -1,0 +1,106 @@
+# Integration provider: Vercel
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "vercel"
+title = "Vercel"
+description = "Verify a Vercel API token for the selected account."
+feature = false
+
+[[fields]]
+key = "teamId"
+label = "Team ID"
+secret = false
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "apiKey"
+label = "API token"
+secret = true
+required = true
+description = "A Vercel API token. Access is limited by the token owner and any team permissions."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://vercel.com/account/tokens"
+reference = "https://vercel.com/docs/rest-api#creating-an-access-token"
+steps = [
+  "Open Account Settings → Tokens in Vercel.",
+  "Create a token with an expiry appropriate for this integration.",
+  "Use the account or team that owns the intended Vercel resources.",
+  """\
+    Copy the token into this form; its permissions are determined by that account or \
+    team membership.""",
+]
+
+[[sources]]
+id = "composio"
+label = "Composio"
+
+[[sources.methods]]
+id = "oauth2"
+label = "OAuth2"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/vercel"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]
+
+[[sources.methods]]
+id = "api-key"
+label = "Hosted API key"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/vercel"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]
+
+[[sources]]
+id = "native-mcp"
+label = "Provider MCP"
+
+[[sources.methods]]
+id = "provider-oauth"
+label = "Provider-owned MCP / OAuth"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://vercel.com/docs/mcp/vercel-mcp"
+reference = "https://vercel.com/docs/mcp/vercel-mcp"
+steps = [
+  "Connect to https://mcp.vercel.com in your MCP client.",
+  "Complete authorization in that provider's browser flow.",
+  """\
+    Use this named MSO connection to identify the intended provider route; the \
+    authenticated MCP session remains client-owned.""",
+  """\
+    MSO does not copy provider access/refresh tokens or silently fall back to a local \
+    key.""",
+]

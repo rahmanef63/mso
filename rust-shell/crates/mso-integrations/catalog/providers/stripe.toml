@@ -1,0 +1,69 @@
+# Integration provider: Stripe
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "stripe"
+title = "Stripe"
+description = "Verify a Stripe secret key for account API access."
+feature = false
+
+[[fields]]
+key = "publishableKey"
+label = "Publishable key"
+secret = false
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "webhookSecret"
+label = "Webhook signing secret"
+secret = true
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "apiKey"
+label = "Secret key"
+secret = true
+required = true
+description = "A Stripe secret key for the intended account and mode."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://dashboard.stripe.com/apikeys"
+reference = "https://docs.stripe.com/keys"
+steps = [
+  "Open Developers → API keys in the intended Stripe account.",
+  "Use a restricted key when its available permissions cover the integration.",
+  "Confirm whether you are using test or live mode before copying the secret key.",
+  "Copy the key once and rotate it promptly if it is exposed.",
+]
+
+[[sources]]
+id = "composio"
+label = "Composio"
+
+[[sources.methods]]
+id = "api-key"
+label = "Hosted API key"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/stripe"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]

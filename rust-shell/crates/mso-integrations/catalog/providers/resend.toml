@@ -1,0 +1,64 @@
+# Integration provider: Resend
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "resend"
+title = "Resend"
+description = "Verify a Resend API key and inspect accessible sending domains."
+feature = false
+
+[[fields]]
+key = "fromDomain"
+label = "Sending domain"
+secret = false
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "apiKey"
+label = "API key"
+secret = true
+required = true
+description = "A Resend API key. Domain access and sending permissions depend on the key's scope."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://resend.com/api-keys"
+reference = "https://resend.com/docs/dashboard/api-keys/introduction"
+steps = [
+  "Open API Keys in the Resend dashboard.",
+  "Create a key for the intended environment.",
+  """\
+    Choose Full access only when domain management is required. Sending-only keys \
+    cannot pass the domain-list check.""",
+  "Copy the key once; verified domains and account policy still control sending access.",
+]
+
+[[sources]]
+id = "composio"
+label = "Composio"
+
+[[sources.methods]]
+id = "api-key"
+label = "Hosted API key"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/resend"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]

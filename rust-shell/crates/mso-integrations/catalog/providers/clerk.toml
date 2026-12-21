@@ -1,0 +1,47 @@
+# Integration provider: Clerk
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "clerk"
+title = "Clerk"
+description = "Verify a Clerk secret key for Backend API access."
+feature = false
+
+[[fields]]
+key = "publishableKey"
+label = "Publishable key"
+secret = false
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "frontendUrl"
+label = "Frontend API URL"
+secret = false
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "apiKey"
+label = "Secret key"
+secret = true
+required = true
+description = "A Clerk secret key. Access remains subject to the associated Clerk instance."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://dashboard.clerk.com"
+reference = "https://clerk.com/docs/guides/development/api-keys"
+steps = [
+  "Open the intended Clerk instance in the Clerk dashboard.",
+  "Find its secret key in the API Keys or Developers settings.",
+  "Keep the key server-side and limit access to the intended instance.",
+  "Copy it into this form; this check only confirms Backend API authentication.",
+]

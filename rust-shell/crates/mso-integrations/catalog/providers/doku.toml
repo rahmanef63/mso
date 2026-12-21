@@ -1,0 +1,160 @@
+# Integration provider: DOKU
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "doku"
+title = "DOKU"
+description = """\
+  Verify DOKU Payment REST or DOKU MCP merchant credentials without copying secrets \
+  into project configuration."""
+feature = false
+
+[[fields]]
+key = "paymentClientId"
+label = "Payment Client ID"
+secret = true
+required = false
+placeholder = "MCH-0001-xxxxxxxxxxxxxxx"
+description = """\
+  Client ID from DOKU Back Office for the same environment selected below. DOKU \
+  documents MCH-… as a common Non-SNAP merchant Client-Id shape."""
+
+[[fields.links]]
+label = "Sandbox API Keys"
+url = "https://sandbox.doku.com/bo/developer/api-keys"
+
+[[fields.links]]
+label = "Production API Keys"
+url = "https://dashboard.doku.com/bo/developer/api-keys"
+
+[[fields]]
+key = "paymentSecretKey"
+label = "Payment Secret Key"
+secret = true
+required = false
+placeholder = "SK-EXAMPLE-DO-NOT-USE"
+description = """\
+  Secret Key from the same DOKU Back Office/environment as the Client ID. Used only \
+  for HMAC signing; this is not the MCP API Key."""
+
+[[fields.links]]
+label = "Sandbox API Keys"
+url = "https://sandbox.doku.com/bo/developer/api-keys"
+
+[[fields.links]]
+label = "Production API Keys"
+url = "https://dashboard.doku.com/bo/developer/api-keys"
+
+[[fields]]
+key = "paymentEnvironment"
+label = "Payment Environment"
+secret = false
+required = false
+placeholder = "sandbox"
+description = """\
+  You do not copy this from a credential field. Enter sandbox when using Sandbox \
+  Client ID + Secret Key (testing), or production when using Production credentials \
+  (real payments)."""
+
+[[fields.links]]
+label = "Environment guide"
+url = "https://developers.doku.com/accept-payments/doku-checkout/integration-guide/backend-integration"
+
+[[fields.links]]
+label = "Sandbox signup"
+url = "https://sandbox.doku.com/bo/sandbox-registration"
+
+[[fields]]
+key = "mcpClientId"
+label = "MCP Client ID"
+secret = true
+required = false
+placeholder = "BRN-EXAMPLE-000000000000"
+description = "DOKU-issued Client ID for MCP access in the selected environment."
+
+[[fields.links]]
+label = "DOKU MCP guide"
+url = "https://developers.doku.com/accept-payments/doku-mcp-server"
+
+[[fields]]
+key = "mcpApiKey"
+label = "MCP API Key"
+secret = true
+required = false
+placeholder = "DOKU-MCP-API-KEY-EXAMPLE"
+description = "DOKU-issued MCP API Key. It is distinct from the REST payment HMAC Secret Key."
+
+[[fields.links]]
+label = "DOKU MCP guide"
+url = "https://developers.doku.com/accept-payments/doku-mcp-server"
+
+[[fields]]
+key = "environment"
+label = "MCP Environment"
+secret = false
+required = false
+placeholder = "sandbox"
+description = """\
+  Enter sandbox for the DOKU sandbox MCP endpoint or production for live access. MSO \
+  derives the official endpoint from this value."""
+
+[[fields.links]]
+label = "DOKU MCP guide"
+url = "https://developers.doku.com/accept-payments/doku-mcp-server"
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "payment"
+label = "Payment REST · Client ID + Secret Key"
+scope = "merchant"
+fields = [
+  "paymentClientId",
+  "paymentSecretKey",
+  "paymentEnvironment",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://dashboard.doku.com/bo/developer/api-keys"
+reference = "https://developers.doku.com/get-started-with-doku-api/signature-component/non-snap/signature-component-from-request-header"
+steps = [
+  "Open DOKU Back Office → Developer → API Keys.",
+  """\
+    Use Client ID + Secret Key for the signed Non-SNAP payment API; the API Key is not \
+    a substitute for the HMAC Secret Key.""",
+  "Choose sandbox first unless this project is explicitly approved for live payments.",
+  """\
+    Enter credentials only in this private setup form. MSO verifies them with a signed \
+    read-only status lookup before saving.""",
+]
+
+[[sources.methods]]
+id = "mcp"
+label = "MCP · Client ID + API Key"
+scope = "merchant"
+fields = [
+  "mcpClientId",
+  "mcpApiKey",
+  "environment",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://developers.doku.com/accept-payments/doku-mcp-server"
+reference = "https://developers.doku.com/accept-payments/doku-mcp-server"
+steps = [
+  """\
+    Open DOKU's official MCP Server guide and choose Sandbox first unless this project \
+    is explicitly approved for production payments.""",
+  """\
+    Use the DOKU MCP Client ID + MCP API Key; do not substitute the Payment REST \
+    Secret Key.""",
+  """\
+    Enter them only in this private setup form; do not paste them into chat, Baton \
+    notes, RR, Git, or project MCP JSON.""",
+  """\
+    MSO calls the fixed official DOKU MCP endpoint with a read-only MCP initialize \
+    request before saving the connection.""",
+]
