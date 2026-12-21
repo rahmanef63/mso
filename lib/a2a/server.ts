@@ -103,10 +103,8 @@ export async function handleA2ARequest(req: Request, capabilities: CapabilityRun
     if (method === "GetTask") {
       const taskId = String(params.id || "").trim();
       if (!taskId) return a2aJson(a2aRpcError(id, -32602, "Invalid params"));
-      const historyLength = Math.max(
-        0,
-        Math.min(100, Math.trunc(Number(params.historyLength)) || 10),
-      );
+      const requested = Math.trunc(Number(params.historyLength ?? 10));
+      const historyLength = Number.isFinite(requested) ? Math.max(0, Math.min(100, requested)) : 10;
       const task = await getA2ATaskForPrincipal(
         taskId,
         principal,
@@ -128,6 +126,8 @@ export async function handleA2ARequest(req: Request, capabilities: CapabilityRun
       if (A2A_TERMINAL_STATES.has(String(existing.status.state)))
         return a2aJson(a2aRpcError(id, -32002, "Task not cancelable"));
       const task = await cancelA2AActiveTask(taskId, principal);
+      if (task.status.state !== "TASK_STATE_CANCELED")
+        return a2aJson(a2aRpcError(id, -32002, "Task not cancelable"));
       void audit({
         action: "a2a.task",
         actor: principal,

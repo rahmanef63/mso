@@ -6,6 +6,7 @@ import path from "node:path";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
 import type { Scope } from "@/lib/capabilities/scope";
 import { isA2ATaskActive } from "./task-active";
+import { isTerminalA2ATaskState, retainedA2ATasks } from "./task-retention";
 import type { A2AMessage, A2ATaskRecord, A2ATaskState } from "./task-types";
 
 type Store = { version: 1; tasks: A2ATaskRecord[] };
@@ -45,10 +46,8 @@ async function readUnlocked(): Promise<Store> {
 }
 
 async function writeUnlocked(store: Store): Promise<void> {
-  store.tasks = store.tasks
-    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
-    .slice(-MAX_TASKS);
-  const body = JSON.stringify(store, null, 2);
+  store.tasks = retainedA2ATasks(store.tasks, MAX_TASKS, MAX_STORE_BYTES);
+  const body = JSON.stringify(store);
   if (Buffer.byteLength(body, "utf8") > MAX_STORE_BYTES)
     throw new Error("A2A task store exceeds 4 MiB");
   const dir = path.dirname(A2A_TASK_STORE_PATH);
@@ -62,9 +61,8 @@ async function writeUnlocked(store: Store): Promise<void> {
 }
 
 export function taskPublicView(task: A2ATaskRecord, historyLength = 10) {
-  const history = task.history.slice(
-    -Math.max(0, Math.min(100, Math.trunc(historyLength))),
-  );
+  const wanted = Math.max(0, Math.min(100, Math.trunc(historyLength)));
+  const history = wanted ? task.history.slice(-wanted) : []; // slice(-0) is everything
   return {
     id: task.id,
     contextId: task.contextId,
@@ -90,14 +88,7 @@ export async function createA2ATask(
         (row) => row.id === requestedId && row.principal === principal,
       );
       if (!existing) throw new Error("A2A task not found");
-      if (
-        [
-          "TASK_STATE_COMPLETED",
-          "TASK_STATE_FAILED",
-          "TASK_STATE_CANCELED",
-          "TASK_STATE_REJECTED",
-        ].includes(existing.status.state)
-      )
+      if (isTerminalA2ATaskState(existing.status.state))
         throw new Error(
           "A2A task is terminal and cannot accept another message",
         );
@@ -151,6 +142,8 @@ export async function updateA2ATask(
       (row) => row.id === id && row.principal === principal,
     );
     if (!task) throw new Error("A2A task not found");
+    // The first terminal state wins when a cancel races the result.
+    if (isTerminalA2ATaskState(task.status.state)) return task;
     const now = new Date().toISOString();
     if (patch.output !== undefined) {
       const text = patch.output.slice(0, 64 * 1024);

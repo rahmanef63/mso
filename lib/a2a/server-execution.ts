@@ -44,9 +44,8 @@ export async function executeInboundA2ATask(
   let pendingDelta = "";
   let sentArtifact = false;
   try {
-    task = await updateA2ATask(task.id, principal, {
-      state: "TASK_STATE_WORKING",
-    });
+    task = await updateA2ATask(task.id, principal, { state: "TASK_STATE_WORKING" });
+    if (A2A_TERMINAL_STATES.has(task.status.state)) return task; // canceled first
     publishA2AEvent(task.id, a2aStatusUpdate(task));
     void audit({
       action: "a2a.inbound",
@@ -88,10 +87,7 @@ export async function executeInboundA2ATask(
         a2aArtifactUpdate(task, pendingDelta, sentArtifact, true),
       );
     }
-    task = await updateA2ATask(task.id, principal, {
-      state: "TASK_STATE_COMPLETED",
-      output: result.text,
-    });
+    task = await updateA2ATask(task.id, principal, { state: "TASK_STATE_COMPLETED", output: result.text });
     publishA2AEvent(task.id, a2aStatusUpdate(task));
     void audit({
       action: "a2a.inbound",
@@ -108,10 +104,14 @@ export async function executeInboundA2ATask(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const canceled = controller.signal.aborted || /cancel/i.test(message);
-    task = await updateA2ATask(task.id, principal, {
-      state: canceled ? "TASK_STATE_CANCELED" : "TASK_STATE_FAILED",
-      error: message,
-    });
+    const state = canceled ? "TASK_STATE_CANCELED" : "TASK_STATE_FAILED";
+    // Callers may run this detached. If the store itself failed, report the outcome
+    // from memory: an unhandled rejection would end the server process.
+    task = await updateA2ATask(task.id, principal, { state, error: message }).catch(() => ({
+      ...task,
+      status: { state, timestamp: new Date().toISOString() },
+      error: message.slice(0, 500),
+    }) satisfies A2ATaskRecord);
     publishA2AEvent(task.id, a2aStatusUpdate(task));
     void audit({
       action: "a2a.inbound",
