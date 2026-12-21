@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-22
+
+**Fixed**
+
+- `assistant` adapt the Manef chat layout and handle missing Alfa reads
+
 ## 2026-12-21
 
 **Added**
@@ -18,7 +24,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
-- `assistant` adapt the Manef chat layout and handle missing Alfa reads
 - verify the demo folder on write and stabilize Rust loopback fixtures
 - format Dokploy retries and clarify installer and scanner failures
 - validate owner routing, MCP, installers, shell and Rust integration
