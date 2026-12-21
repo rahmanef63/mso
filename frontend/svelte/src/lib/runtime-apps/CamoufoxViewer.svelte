@@ -130,10 +130,10 @@
     min-width: 0; border: var(--feature-rule); border-radius: var(--feature-panel-radius);
     background: var(--feature-panel); overflow-wrap: anywhere;
   }
-  .cf-message { display: flex; gap: var(--feature-gap); flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 0; padding: var(--feature-padding); }
+  .cf-message { display: flex; gap: var(--feature-gap); flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 0; padding: var(--feature-gap, 0.75rem); }
   .cf-message p, .cf-diagnostics p { margin: 0; }
-  .cf-diagnostics p { padding: 0 var(--feature-padding) var(--feature-padding); color: var(--muted); }
-  .cf-command { display: flex; align-items: center; gap: var(--feature-gap); flex-wrap: wrap; padding: var(--feature-padding); }
+  .cf-diagnostics p { padding: 0 var(--feature-gap, 0.75rem) var(--feature-gap, 0.75rem); color: var(--muted); }
+  .cf-command { display: flex; align-items: center; gap: var(--feature-gap); flex-wrap: wrap; padding: var(--feature-gap, 0.75rem); }
   .cf-password { display: grid; min-width: 0; gap: .25rem; }
   .cf-password input { width: 100%; }
   button, a { min-height: var(--ui-control-height); }

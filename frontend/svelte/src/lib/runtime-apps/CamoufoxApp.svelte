@@ -173,7 +173,7 @@
   .cf-app { display: grid; gap: var(--feature-gap); min-width: 0; }
   .cf-bar {
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--feature-gap);
-    padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius);
+    padding: var(--feature-gap, 0.75rem); border: var(--feature-rule); border-radius: var(--feature-panel-radius);
     background: var(--feature-panel); overflow-wrap: anywhere;
   }
   .cf-state.running { color: var(--ok); }

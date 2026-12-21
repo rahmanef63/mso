@@ -90,7 +90,7 @@
   .infra-list { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0; border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .infra-row {
     display: flex; gap: 0.625rem; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;
-    padding: var(--feature-gap) var(--feature-padding); min-width: 0; overflow-wrap: anywhere;
+    padding: var(--feature-gap); min-width: 0; overflow-wrap: anywhere;
   }
   .infra-row + .infra-row { border-block-start: var(--feature-rule); }
   .infra-info { display: grid; gap: 0.25rem; min-width: 0; flex: 1 1 10rem; }

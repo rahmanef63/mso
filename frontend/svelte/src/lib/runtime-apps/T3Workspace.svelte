@@ -82,7 +82,7 @@
     display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0;
     block-size: 100%; gap: var(--feature-gap, 0.75rem); color: var(--text);
   }
-  .intro { background: var(--feature-panel); border-radius: var(--feature-panel-radius); display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-padding, 0.75rem); }
+  .intro { background: var(--feature-panel); border-radius: var(--feature-panel-radius); display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-gap, 0.75rem); }
   h3, p { margin: 0; }
   p { max-width: 65ch; color: var(--muted); overflow-wrap: anywhere; }
   .actions, .managed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--feature-gap, 0.75rem); }

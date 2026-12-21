@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` remove the extra window inset and add Change OS to right-click
 - `assistant` adapt the Manef chat layout and handle missing Alfa reads
 - `update` restart a replaced Rust shell after verified updates with owner opt-in
 

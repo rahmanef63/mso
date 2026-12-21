@@ -219,7 +219,7 @@
 <style>
   .utility-search { flex: 1 1 17rem; }
   .ch-grid { display: grid; gap: var(--feature-gap); grid-template-columns: repeat(auto-fit, minmax(min(25rem, 100%), 1fr)); min-width: 0; }
-  .ch-empty { display: grid; gap: var(--feature-gap); padding: var(--feature-padding); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
+  .ch-empty { display: grid; gap: var(--feature-gap); padding: var(--feature-gap, 0.75rem); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .ch-empty h3 { margin: 0; }
   .ch-empty p { margin: 0; font-size: 0.875rem; color: var(--muted); }
   section { display: grid; gap: var(--feature-gap); align-content: start; min-width: 0; }

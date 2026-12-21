@@ -61,7 +61,7 @@
   }
 
   .terminal-pane > .stage { padding: .5rem .625rem .25rem; }
-  .terminal-pane .emulator-error { margin: auto; padding: var(--feature-padding); }
+  .terminal-pane .emulator-error { margin: auto; padding: var(--feature-gap, 0.75rem); }
   @container feature (width < 61rem) {
     .terminal-pane > .dock .tools-open .snippets:has(.menu) { flex-basis: 100%; }
     .terminal-pane > .dock .tools-open .menu { position: static; max-width: 100%; min-width: 0; margin-top: .375rem; }

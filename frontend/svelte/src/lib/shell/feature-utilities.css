@@ -11,7 +11,7 @@
   color: var(--text);
   background: var(--panel-solid);
   box-shadow: 0 12px 42px rgb(0 0 0 / 24%);
-  padding: var(--feature-padding);
+  padding: var(--feature-gap, 0.75rem);
 }
 dialog.feature-dialog::backdrop { background: rgb(0 0 0 / 32%); }
 :where([data-chrome="android"]) dialog.feature-dialog { border-radius: 1.5rem; }

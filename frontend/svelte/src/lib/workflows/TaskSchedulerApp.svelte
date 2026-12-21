@@ -223,7 +223,7 @@
     align-items: start;
     grid-template-columns: minmax(0, 1fr);
     margin-top: var(--feature-gap, 0.75rem);
-    gap: var(--feature-padding, 1rem);
+    gap: var(--feature-gap, 0.75rem);
   }
   .schedule-content > section {
     container: schedules / inline-size;
@@ -235,7 +235,7 @@
   }
   h3 { margin: 0 0 0.65rem; }
   ul { list-style: none; padding: 0; margin: 0; border-radius: var(--feature-panel-radius, 0.6rem); background: var(--feature-panel, var(--surface)); }
-  .schedule-row { display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-padding, 0.75rem); }
+  .schedule-row { display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-gap, 0.75rem); }
   .schedule-row + .schedule-row { border-top: 1px solid var(--border); }
   .task-scheduler > .feedback { margin: var(--feature-gap, 0.75rem) 0 0; }
 </style>

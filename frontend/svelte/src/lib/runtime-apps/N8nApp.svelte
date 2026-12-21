@@ -166,12 +166,12 @@
   }
   .n8n-frame { border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--surface); }
   .n8n-fallback {
-    display: grid; justify-items: start; gap: var(--feature-gap); padding: var(--feature-padding); border: 1px solid var(--border);
+    display: grid; justify-items: start; gap: var(--feature-gap); padding: var(--feature-gap, 0.75rem); border: 1px solid var(--border);
     border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface));
   }
   .n8n-fallback > * { max-width: 65ch; overflow-wrap: anywhere; }
   .n8n-fallback p, .n8n-note { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .n8n-diag { margin: 0; padding: .5rem var(--feature-padding); color: var(--warn); overflow-wrap: anywhere; }
+  .n8n-diag { margin: 0; padding: .5rem var(--feature-gap, 0.75rem); color: var(--warn); overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }

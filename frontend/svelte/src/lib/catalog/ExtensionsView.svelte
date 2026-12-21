@@ -255,7 +255,7 @@
   .ext-card {
     display: grid;
     gap: 0.375rem;
-    padding: var(--feature-padding, 0.875rem);
+    padding: var(--feature-gap, 0.75rem);
     border: 1px solid var(--border);
     border-radius: var(--feature-panel-radius, 0.75rem);
     background: var(--feature-panel, var(--panel-solid));
