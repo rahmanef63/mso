@@ -175,13 +175,21 @@ export async function safeProviderFetch(input: RequestInfo | URL, init?: Request
       headers: Object.fromEntries(request.headers.entries()),
       lookup: pinnedProviderLookup(pinned.address, pinned.family),
     }, (response) => {
-      const status = response.statusCode ?? 502;
-      const stream = Readable.toWeb(response) as ReadableStream<Uint8Array>;
-      resolve(new Response(stream, {
-        status,
-        statusText: response.statusMessage,
-        headers: responseHeaders(response.headers),
-      }));
+      // A throw in this callback escapes the promise and becomes a process-wide
+      // uncaught exception, so the remote end must not be able to cause one.
+      try {
+        const status = response.statusCode ?? 502;
+        const init = { status, statusText: response.statusMessage, headers: responseHeaders(response.headers) };
+        if (status === 204 || status === 205 || status === 304) {
+          response.resume();
+          resolve(new Response(null, init));
+        } else {
+          resolve(new Response(Readable.toWeb(response) as ReadableStream<Uint8Array>, init));
+        }
+      } catch {
+        upstream.destroy();
+        reject(new Error("Provider returned an invalid HTTP response"));
+      }
     });
     const abort = () => upstream.destroy(new DOMException("The operation was aborted", "AbortError"));
     if (request.signal.aborted) abort();
