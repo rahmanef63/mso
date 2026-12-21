@@ -9,6 +9,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `assistant` adapt the Manef chat layout and handle missing Alfa reads
+- `update` restart a replaced Rust shell after verified updates with owner opt-in
 
 ## 2026-12-21
 
