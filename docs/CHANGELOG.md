@@ -18,6 +18,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- format Dokploy retries and clarify installer and scanner failures
 - validate owner routing, MCP, installers, shell and Rust integration
 - `mcp` publish the ChatGPT file upload bridge on mso_terminal
 - `mcp` call V3 tools from the MCP Apps widget

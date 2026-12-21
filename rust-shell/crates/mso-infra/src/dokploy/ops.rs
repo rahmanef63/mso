@@ -838,7 +838,10 @@ impl<T: Transport> Dokploy<T> {
         };
         let ledger_key = match &key {
             Some(key) => format!("recover:{id}:{key}"),
-            None => format!("recover-auto:{id}:{}:{branch}", fingerprint(&custom_git_url)),
+            None => format!(
+                "recover-auto:{id}:{}:{branch}",
+                fingerprint(&custom_git_url)
+            ),
         };
         if already_git || key.is_some() {
             if let Some(mut outcome) = self.done::<RecoverOutcome>(&ledger_key)? {

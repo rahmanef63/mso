@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-trap 'rc=$?; trap - EXIT; if ((rc==0)); then echo "Stopped before verified-core handoff" >&2; exit 97; fi; exit "$rc"' EXIT
+rc=0; trap 'rc=$?; trap - EXIT; if ((rc==0)); then echo "Stopped before verified-core handoff" >&2; exit 97; fi; exit "$rc"' EXIT
 set -Eeuo pipefail
 umask 077
 tmp=
