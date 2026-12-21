@@ -5,6 +5,7 @@ import type { Readable } from "stream";
 import { once } from "node:events";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { appSecretExcludes, assertSafeName, zipStream } from "./fs-zip";
+import { becomeUnprivileged, giveToUnprivileged } from "@/scripts/test-support/unprivileged";
 
 describe("assertSafeName", () => {
   it("accepts a plain basename", () => {
@@ -118,11 +119,14 @@ describe("zipStream against the real zip binary", () => {
     writeFileSync(path.join(dir, "readable.txt"), "fine\n");
     writeFileSync(path.join(dir, "locked.txt"), "nope\n");
     chmodSync(path.join(dir, "locked.txt"), 0o000);
+    giveToUnprivileged(base); // Mode 000 does not stop root, so a root-started suite drops to `nobody`.
+    const restoreIdentity = becomeUnprivileged();
     try {
       const names = entries(await read(await zipStream(dir, ["readable.txt", "locked.txt"])));
       expect(names).toContain("readable.txt"); // the whole point: not an empty error
       expect(names).not.toContain("locked.txt");
     } finally {
+      restoreIdentity();
       chmodSync(path.join(dir, "locked.txt"), 0o644);
     }
   });
