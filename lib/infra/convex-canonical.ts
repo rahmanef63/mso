@@ -1,7 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { obj } from "./http";
 import { IntegrationError } from "./identity";
-import { convexCloudManagementToken } from "./convex-cloud-key";
+import { convexCloudManagementToken, withConvexEphemeralDeployKey } from "./convex-cloud-key";
 import {
   convexAuthHeaders,
   convexCanonicalOrigin,
@@ -21,69 +19,16 @@ const EPHEMERAL_ACTIONS = [
   "deployment:env:view",
   "deployment:env:write",
 ] as const;
-async function withEphemeralDeployKey<T>(
-  deployment: string,
-  token: string,
-  fn: (deployKey: string) => Promise<T>,
-  fetchImpl: FetchLike,
-): Promise<T> {
-  const name = `mso-canonical-${randomUUID()}`;
-  const created = obj(
-    await convexCheckedJson(
-      "convex_cloud",
-      convexManagementUrl(deployment, "create_deploy_key"),
-      {
-        method: "POST",
-        headers: convexAuthHeaders(token, "Bearer"),
-        body: JSON.stringify({ name, allowedActions: [...EPHEMERAL_ACTIONS] }),
-      },
-      fetchImpl,
-    ),
-  );
-  const deployKey = created.deployKey;
-  if (
-    typeof deployKey !== "string" ||
-    deployKey.length < 20 ||
-    /[\x00-\x20\x7f]/.test(deployKey)
-  )
-    throw new IntegrationError("invalid_convex_deploy_key_response", 502);
-  let result: T | undefined, primary: unknown;
-  try {
-    result = await fn(deployKey);
-  } catch (error) {
-    primary = error;
-  }
-  try {
-    await convexCheckedJson(
-      "convex_cloud",
-      convexManagementUrl(deployment, "delete_deploy_key"),
-      {
-        method: "POST",
-        headers: convexAuthHeaders(token, "Bearer"),
-        body: JSON.stringify({ id: name }),
-      },
-      fetchImpl,
-    );
-  } catch {
-    throw new IntegrationError(
-      primary
-        ? "convex_operation_and_ephemeral_cleanup_failed"
-        : "convex_ephemeral_cleanup_failed",
-      502,
-    );
-  }
-  if (primary) throw primary;
-  return result as T;
-}
 export async function getConvexCanonicalUrls(
   name: string,
   fetchImpl: FetchLike = fetch,
 ) {
   const deployment = convexDeploymentName(name),
     token = await convexCloudManagementToken();
-  const canonical = await withEphemeralDeployKey(
+  const canonical = await withConvexEphemeralDeployKey(
     deployment,
     token,
+    [...EPHEMERAL_ACTIONS],
     async (deployKey) => {
       const origin = await resolveConvexDeploymentOrigin(deployment, deployKey, fetchImpl);
       const body = await convexCheckedJson(
@@ -127,9 +72,10 @@ export async function setConvexCanonicalUrl(
     if (custom.verificationTime === null)
       throw new IntegrationError("convex_canonical_domain_not_verified", 409);
   }
-  const canonical = await withEphemeralDeployKey(
+  const canonical = await withConvexEphemeralDeployKey(
     deployment,
     token,
+    [...EPHEMERAL_ACTIONS],
     async (deployKey) => {
       const origin = await resolveConvexDeploymentOrigin(deployment, deployKey, fetchImpl);
       await convexCheckedJson(
