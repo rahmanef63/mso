@@ -6,6 +6,9 @@ import { attachPty, closePty, hasPty } from "@/lib/host/terminal-api";
 
 const HEARTBEAT_MS = 15_000;
 const AUTHORITY_CHECK_MS = 1_000;
+// A full 256K-char replay is ~342 KiB of base64 plus framing. With a smaller queue every
+// reconnect to a busy shell was cut mid-replay and waited out another EventSource retry.
+const QUEUE_BYTES = 512 * 1024;
 
 export interface TermStreamOptions {
   authorityIntervalMs?: number;
@@ -104,6 +107,10 @@ export async function handleTermStream(
         end();
         return;
       }
+      // The replay ran before `detach` existed, so a stream that ended during it is still
+      // registered. A leaked listener pins the shell: never idle-reaped, never reclaimed.
+      if (req.signal.aborted) cleanup();
+      if (closed) detach();
       if (!closed) {
         heartbeat = setInterval(() => send(`: ping\n\n`), HEARTBEAT_MS);
         heartbeat.unref?.();
@@ -121,7 +128,7 @@ export async function handleTermStream(
       if (authorityTimer) clearInterval(authorityTimer);
       detach?.();
     },
-  }, new ByteLengthQueuingStrategy({ highWaterMark: 256 * 1024 }));
+  }, new ByteLengthQueuingStrategy({ highWaterMark: QUEUE_BYTES }));
 
   return new Response(stream, {
     headers: {
