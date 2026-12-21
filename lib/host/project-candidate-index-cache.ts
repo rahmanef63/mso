@@ -166,7 +166,7 @@ export async function candidateEntriesFromSeed(projectPath: string, seedPaths: s
     const real = await fs.realpath(absolute).catch(() => "");
     if (!real || (real !== root && !real.startsWith(root + path.sep))) continue;
     if (isCredentialPath(real)) continue;
-    const handle = await fs.open(real, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => null);
+    const handle = await fs.open(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(() => null);
     if (!handle) continue;
     try {
       const stat = await handle.stat();
