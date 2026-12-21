@@ -134,12 +134,12 @@ export function updateRefusal(status: UpdateStatus, rebuildOnly: boolean): Updat
 /** Files whose unattended replacement can strand the host: the updater itself, its
  *  lifecycle wrapper, and the unit/restart logic. A human must apply these. */
 export const UPDATER_PATHS = [
-  "lib/host/self-update.ts",
-  "lib/host/update-decision.ts",
-  "lib/host/self-update-channel.ts",
-  "lib/host/self-update-timer.ts",
+  "lib/host/self-update.ts", "lib/host/update-decision.ts",
+  "lib/host/self-update-channel.ts", "lib/host/self-update-timer.ts",
   "scripts/mso-service-update", "scripts/mso-update",
   "scripts/lib/live-runtime.mjs", "scripts/lib/rust-runtime.mjs", "scripts/lib/update-gateway-runtimes.sh",
+  "rust-shell/crates/mso-shell-host/src/main.rs", "rust-shell/crates/mso-shell-host/src/update_restart.rs",
+  "rust-shell/crates/mso-shell-core/src/lib.rs", "rust-shell/crates/mso-shell-core/build.rs",
   "scripts/self-update.sh",
   "scripts/self-update-auto.ts",
   "scripts/mso-auto-update",

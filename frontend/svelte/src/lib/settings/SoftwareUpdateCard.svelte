@@ -25,6 +25,23 @@
   let isOwner = $derived(role === "owner");
   let polling = $derived(isOwner && view.kind === "ready" && view.status.running);
 
+  // A Rust listener can briefly disappear during a supervised restart. Read
+  // once more without submitting an update or fetching the remote. Depending
+  // on the boolean edge keeps a persistent failure from causing a poll loop.
+  let recheckRust = $derived(!demo && isOwner && !busy && view.kind === "ready"
+    && view.status.supported && !view.status.running && view.status.rustPending === true);
+  $effect(() => {
+    if (!recheckRust) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const status = await readSoftwareUpdate(ctrl.signal);
+        if (!ctrl.signal.aborted && recheckRust) view = { kind: "ready", status };
+      } catch { /* Keep the last warning until a successful read. */ }
+    }, 3000);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  });
+
   function canStart(info: SoftwareUpdateStatus) {
     return info.supported && !info.running && !info.dirty && info.ahead === 0
       && info.remoteChecked && info.conflict?.safe !== false;
@@ -84,6 +101,13 @@
   function statusSummary(info: SoftwareUpdateStatus): { label: string; detail: string; tone: "ok" | "warn" | "neutral" } {
     if (info.running) return { label: "Updating", detail: "An update job is currently running on the host.", tone: "warn" };
     if (!info.supported) return { label: "Unavailable", detail: info.reason ?? "This deployment cannot update itself.", tone: "neutral" };
+    if (info.rustPending) {
+      return {
+        label: "Rust shell unverified",
+        detail: "Run mso update status before using MCP. If the running file was replaced, restart its service and refresh.",
+        tone: "warn",
+      };
+    }
     if (info.behind > 0 && info.remoteChecked) {
       const target = info.latest ? `${info.target ?? "remote"} (${info.latest.slice(0, 8)})` : (info.target ?? "remote");
       return {
@@ -97,13 +121,6 @@
         label: "Update status unknown",
         detail: `${info.behind} commit(s) behind the last known target; the remote check has not run.`,
         tone: "neutral",
-      };
-    }
-    if (info.rustPending) {
-      return {
-        label: "Rust shell unverified",
-        detail: "Check the running Rust shell against this build with mso update status before using MCP.",
-        tone: "warn",
       };
     }
     if (info.pendingBuild) {
@@ -216,6 +233,16 @@
           </div>
         </dl>
 
+        {#if view.status.rustPending && !view.status.running && view.status.supported && !demo}
+          <p class="metric-note">
+            For a single systemd user service, run <code>mso update --rust-restart on</code>
+            once to let future verified updates restart this checkout’s Rust shell.
+            {#if view.status.behind > 0 && view.status.remoteChecked}
+              An update is also available ({view.status.behind} commits).
+            {/if}
+          </p>
+        {/if}
+
         {#if view.status.conflict && !view.status.conflict.safe}
           <p class="feedback pending" role="status">
             Update preflight detected conflicts ({view.status.conflict.conflicted.length} conflicted, {view.status.conflict.overlap.length} overlapping).
@@ -239,7 +266,7 @@
           <div class="feedback pending">
             <p>
               {confirmAction === "update" ? "Install the available update" : "Rebuild the current checkout"}
-              and restart MSO?
+              and restart MSO? If enabled, the Rust shell may also restart and briefly disconnect MCP.
             </p>
             <div class="actions">
               <button

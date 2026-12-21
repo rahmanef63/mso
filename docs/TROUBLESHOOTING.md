@@ -496,10 +496,35 @@ Neither a healthy `/api/health` nor a successful `GET /mcp` tests POST routing.
    release with `mso update --rebuild` and Cargo available. An independently
    supervised host needs replacement through its own supervisor. Check the
    running image again before retrying the connector.
+   On a current install, `rust-shell/target/release/mso-shell-host --build-sha`
+   prints the revision of the file on disk. An older binary may lack this option.
 5. After a change, verify an authorized read through the original connector.
    On cockpit `/mcp`, preserve `MCP-Protocol-Version`, `Mcp-Method` and
    `Mcp-Name` where required. Keep mismatches as errors. Do not synthesize
    headers or forward them to managed apps, login or OAuth endpoints.
+
+#### Restart the Rust shell on future updates
+
+On Linux, the owner can run `mso update --rust-restart on` once for a checkout
+served by a single active `mso-shell-host.service` in the user systemd manager.
+This permits a brief MCP interruption during verified updates. The setting
+defaults to off. Run `mso update --rust-restart off` to revoke it. Neither
+command starts an update or changes the nightly timer. Use the same private
+update-state directory as the updater.
+
+An update first checks the service, working directory, release path, user
+and listening socket. After the build and gateway restoration, the installed
+binary must report the full checkout revision. If the same service process
+still holds the replaced image, the updater requests one `try-restart`. It
+never starts an inactive unit. Final verification checks the original port,
+release inode and native health before clearing the pending listener record.
+An unexpected supervisor or ambiguous inventory requires manual inspection.
+
+When upgrading from a version without this option, the previous updater is
+already running. Verify the new file first. If the old image is still running,
+have the owner restart the confirmed unit once, then recheck the native health,
+`mso update status` and the connector. Enable the option for later updates
+only after installing the new binary. Custom supervisors remain operator-managed.
    Share only the revision, check outcome and mismatch category.
 
 ### `/mcp` or OAuth discovery returns 404

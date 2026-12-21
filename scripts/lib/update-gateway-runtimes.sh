@@ -2,7 +2,8 @@
 # Checkout-wide inventory of gateway-owned fallback runtimes around in-place builds.
 
 # Rust is independently supervised. Record its listeners before replacing any
-# artifact, then verify the same entry points after restoration without signalling them.
+# artifact, then verify the same entry points after restoration. Only an explicit
+# per-checkout opt-in lets the native host request a user-unit restart.
 update_rust_check() {
   if [ ! -e "$ROOT/rust-shell" ] && [ ! -f "$ROOT/scripts/lib/rust-runtime.mjs" ]; then
     # Older standalone installations have neither a native workspace nor a checker.
@@ -13,20 +14,34 @@ update_rust_check() {
 }
 
 update_rust_inventory() {
-  local ports
+  local ports token policy="$UPDATE_STATE_DIR/rust-restart"
   ports="$(update_rust_check --inventory)" || return 1
   if [ "$ports" != none ]; then
     [[ "$ports" =~ ^[0-9]+(,[0-9]+)*$ ]] || return 1
     PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" command -v cargo >/dev/null 2>&1 \
       || { printf 'A running Rust shell requires Cargo for this update.\n' >&2; return 1; }
+    if [ -e "$policy" ] || [ -L "$policy" ]; then
+      mso_private_state_validate_file "$policy" >/dev/null || return 1
+      [ "$(stat -c '%h:%s' -- "$policy")" = 1:3 ] && [ "$(cat -- "$policy")" = on ] || return 1
+      [[ "$ports" =~ ^[0-9]+$ ]] || { printf 'Rust restart requires exactly one listener.\n' >&2; return 1; }
+      token="$(cd "$ROOT" && rust-shell/target/release/mso-shell-host --prepare-update-restart "$ports")" || return 1
+      [[ "$token" =~ ^[0-9]+:[0-9]+:[0-9]+$ ]] && [ "${token%%:*}" = "$ports" ] || return 1
+    fi
     printf '%s\n' "$ports" | mso_private_state_atomic_write "$UPDATE_STATE_DIR/rust-listeners" >/dev/null || return 1
   fi
-  printf '%s\n' "$ports"
+  printf '%s\n' "${token:-$ports}"
 }
 
 update_rust_complete() {
-  update_rust_check "$1" --restored || return 1
-  if [ "$1" != none ]; then
+  local ports="${1%%:*}"
+  if [[ "$1" == *:* ]]; then
+    # Capture and restore run under the same exclusive checkout update lock.
+    [[ "$1" =~ ^[0-9]+:[0-9]+:[0-9]+$ ]] || return 1
+    [ "$(update_rust_check --inventory)" = "$ports" ] || return 1
+    (cd "$ROOT" && rust-shell/target/release/mso-shell-host --finish-update-restart "$1") || return 1
+  fi
+  update_rust_check "$ports" --restored || return 1
+  if [ "$ports" != none ]; then
     mso_private_state_remove_file "$UPDATE_STATE_DIR/rust-listeners" >/dev/null || return 1
   fi
 }
