@@ -1,9 +1,9 @@
 import { expandOwnerStorePath } from "@/lib/owner-store-path.js";
-import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
 import { envCredentialStore, PROVIDERS } from "@/lib/models";
 import { DEFAULT_PROVIDER, defaultModelFor } from "@/lib/models/defaults";
+import { mutateConfigFile, readConfigFile } from "./store-io";
 
 export interface CustomProviderConn {
   baseUrl: string;
@@ -94,22 +94,21 @@ function recordDelete<T>(record: Record<string, T> | undefined, key: string): Re
   return Object.fromEntries(Object.entries(record ?? {}).filter(([name]) => name !== key));
 }
 
+/** Reads degrade to "nothing configured"; writes refuse a damaged store instead. */
 export async function readConfig(tenant?: string): Promise<OsConfig> {
   try {
-    return JSON.parse(await fs.readFile(configPath(tenant), "utf8")) as OsConfig;
+    return await readConfigFile(configPath(tenant));
   } catch {
     return {};
   }
 }
 
+async function mutateConfig(patch: (current: OsConfig) => OsConfig, tenant?: string): Promise<void> {
+  await mutateConfigFile(configPath(tenant), patch);
+}
+
 export async function writeConfig(patch: OsConfig, tenant?: string): Promise<void> {
-  const target = configPath(tenant);
-  const current = await readConfig(tenant);
-  const next: OsConfig = { ...current, ...patch };
-  await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-  const tmp = `${target}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(next, null, 2), { encoding: "utf8", mode: 0o600 });
-  await fs.rename(tmp, target);
+  await mutateConfig(() => patch, tenant);
 }
 
 export async function resolveModelRef(tenant?: string): Promise<string> {
@@ -136,13 +135,11 @@ export function hostCredentialStore() {
     },
     async setKey(tenant: string | undefined, provider: string, key: string) {
       const safe = safeProviderId(provider);
-      const c = await readConfig(tenant);
-      await writeConfig({ keys: recordSet(c.keys, safe, key) }, tenant);
+      await mutateConfig((c) => ({ keys: recordSet(c.keys, safe, key) }), tenant);
     },
     async deleteKey(tenant: string | undefined, provider: string) {
       const safe = safeProviderId(provider);
-      const c = await readConfig(tenant);
-      await writeConfig({ keys: recordDelete(c.keys, safe) }, tenant);
+      await mutateConfig((c) => ({ keys: recordDelete(c.keys, safe) }), tenant);
     },
   };
 }
@@ -174,14 +171,12 @@ export async function selectedCustomConn(tenant?: string): Promise<CustomProvide
 
 export async function upsertCustomProvider(slug: string, conn: CustomProviderConn, tenant?: string): Promise<void> {
   const safe = safeProviderId(slug);
-  const c = await readConfig(tenant);
-  await writeConfig({ customProviders: recordSet(c.customProviders, safe, conn) }, tenant);
+  await mutateConfig((c) => ({ customProviders: recordSet(c.customProviders, safe, conn) }), tenant);
 }
 
 export async function removeCustomProvider(slug: string, tenant?: string): Promise<void> {
   const safe = safeProviderId(slug);
-  const c = await readConfig(tenant);
-  await writeConfig({ customProviders: recordDelete(c.customProviders, safe) }, tenant);
+  await mutateConfig((c) => ({ customProviders: recordDelete(c.customProviders, safe) }), tenant);
 }
 
 export async function readOAuthBundle(slug: string, tenant?: string): Promise<OAuthBundle | null> {
@@ -192,12 +187,10 @@ export async function readOAuthBundle(slug: string, tenant?: string): Promise<OA
 
 export async function writeOAuthBundle(slug: string, bundle: OAuthBundle, tenant?: string): Promise<void> {
   const safe = safeProviderId(slug);
-  const c = await readConfig(tenant);
-  await writeConfig({ oauthTokens: recordSet(c.oauthTokens, safe, bundle) }, tenant);
+  await mutateConfig((c) => ({ oauthTokens: recordSet(c.oauthTokens, safe, bundle) }), tenant);
 }
 
 export async function removeOAuthBundle(slug: string, tenant?: string): Promise<void> {
   const safe = safeProviderId(slug);
-  const c = await readConfig(tenant);
-  await writeConfig({ oauthTokens: recordDelete(c.oauthTokens, safe) }, tenant);
+  await mutateConfig((c) => ({ oauthTokens: recordDelete(c.oauthTokens, safe) }), tenant);
 }
