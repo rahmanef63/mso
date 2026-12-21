@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **CI**
 
+- `dast` compare pass age by epoch so Semgrep can parse the gate
 - `dast` scan only an online target and gate offline runs on a recent pass
 
 ## 2026-12-20

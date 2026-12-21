@@ -46,7 +46,8 @@ describe("passive DAST requires an explicit safe target", () => {
     expect(workflow).toContain("if: needs.probe.outputs.online != 'true'");
     expect(workflow).toContain('if [ "$code" -ne 2 ]; then exit "$code"; fi');
     expect(workflow).toContain("name: zap-gate-passed");
-    expect(workflow).toContain('if [ "$age" -ge 7 ]; then');
+    expect(workflow).toContain('cutoff=$(date -u -d "7 days ago" +%s)');
+    expect(workflow).toContain('if [ "$(date -u -d "$last" +%s)" -le "$cutoff" ]; then');
     const marker = workflow.indexOf("- name: Record a passed reviewed scan");
     expect(marker).toBeGreaterThan(workflow.indexOf("- name: Require only reviewed passive findings"));
     expect(workflow.slice(marker, workflow.indexOf("freshness:"))).not.toMatch(/^\s*if:/m);

@@ -121,10 +121,10 @@ jobs:
           if [ -z "$last" ]; then
             echo "::error::DAST target is offline and no reviewed scan has ever passed."; exit 1
           fi
-          age=$(( ($(date -u +%s) - $(date -u -d "$last" +%s)) / 86400 ))
-          echo "Last passed scan: $last ($age days ago)"
-          if [ "$age" -ge 7 ]; then
-            echo "::error::DAST target is offline and the last passed scan is $age days old."; exit 1
+          cutoff=$(date -u -d "7 days ago" +%s)
+          echo "Last passed scan: $last"
+          if [ "$(date -u -d "$last" +%s)" -le "$cutoff" ]; then
+            echo "::error::DAST target is offline and the last passed scan ($last) is 7 or more days old."; exit 1
           fi
         env:
           GH_TOKEN: ${{ github.token }}
