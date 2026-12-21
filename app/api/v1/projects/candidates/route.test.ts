@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   session: vi.fn(),
+  auth: vi.fn(),
   limited: vi.fn(),
   resolve: vi.fn(),
   inspect: vi.fn(),
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   search: vi.fn(),
 }));
 
+vi.mock("@/lib/agent/server", () => ({ verifyAuth: mocks.auth }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionContext: mocks.session }));
 vi.mock("@/lib/host/limits-api", () => ({ rateLimited: mocks.limited }));
 vi.mock("@/lib/host/projects-api", () => ({
@@ -24,6 +26,7 @@ const { GET } = await import("./route");
 
 describe("GET /api/v1/projects/candidates", () => {
   beforeEach(() => {
+    mocks.auth.mockReset().mockResolvedValue(true);
     mocks.session.mockReset().mockResolvedValue({
       role: "viewer",
       session: { device_id: "device-1" },
@@ -53,6 +56,14 @@ describe("GET /api/v1/projects/candidates", () => {
     const res = await GET(new Request("http://mso.test/api/v1/projects/candidates?project=mso&q=replay"));
     expect(res.status).toBe(401);
     expect(mocks.search).not.toHaveBeenCalled();
+  });
+
+  it("refuses before any project work when the shared role gate does", async () => {
+    mocks.auth.mockResolvedValue(false);
+    const req = new Request("http://mso.test/api/v1/projects/candidates?project=mso&q=replay");
+    expect((await GET(req)).status).toBe(401);
+    expect(mocks.auth).toHaveBeenCalledWith(req, "viewer");
+    expect(mocks.resolve).not.toHaveBeenCalled();
   });
 
   it("shares the 30/min read bound with the MCP capability", async () => {

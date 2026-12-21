@@ -1,11 +1,14 @@
 import { json } from "@/lib/api/route";
+import { verifyAuth } from "@/lib/agent/server";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { rateLimited } from "@/lib/host/limits-api";
 import { projectCandidateRevision, searchProjectCandidateIndex } from "@/lib/host/project-candidate-index";
 import { inspectProject, resolveProjectHint } from "@/lib/host/projects-api";
 
 export async function handleProjectCandidates(req: Request): Promise<Response> {
-  const context = await getSessionContext();
+  // Explicit, because the route policy sends every unlisted path to Owner: this returns
+  // only names and lines from read roots that /api/v1/fs already serves to a Viewer.
+  const context = await verifyAuth(req, "viewer") ? await getSessionContext() : null;
   if (!context?.session.device_id) {
     return json({ error: "unauthorized" }, 401);
   }
