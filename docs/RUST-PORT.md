@@ -15,6 +15,7 @@ Status on 2026-12-21: step 0 (workspace, crate policy, test home, CI). One route
 |---|---|
 | `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Existing zero-dependency static host that forwards the API to Bun |
 | `rust-shell/crates/mso-server` | The port: axum server, route ownership table, state directory resolver, test home |
+| `rust-shell/crates/mso-infra` | Provider clients for step 4. Starts with a Dokploy client that is safe to retry ([`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md)); no route uses it yet |
 | `rust-shell/fixtures/mso-home/` | Synthetic `~/.mso` files with placeholder values only |
 | `rust-shell/deny.toml` | Crate policy checked by `cargo deny` |
 | `.github/workflows/rust.yml` | Linux format, clippy, workspace tests and crate policy |
@@ -61,7 +62,7 @@ rust-anything is not installed on the MSO host yet; installing it waits for the 
 | 1. Read API | Health, sys, file reads, `auth/me` | `app/api/v1/sys`, `fs`, `lib/host` | Dead modules are not ported | Not started |
 | 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE, `/mcp` with the 20 v3 tools only | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Safe defaults, encrypted credentials, no legacy catalog | Not started |
 | 3. Host operations | Exec, jobs, PTY, file writes, terminal SSE | `lib/host` | Environment scrub, credential limits | Not started |
-| 4. Infra and integrations | Dokploy, Cloudflare, GitHub, Vercel, Convex and the rest; setup pages in Svelte | `lib/infra`, `app/integrations` | Idempotent Dokploy calls, no compressed code | Not started |
+| 4. Infra and integrations | Dokploy, Cloudflare, GitHub, Vercel, Convex and the rest; setup pages in Svelte | `lib/infra`, `app/integrations` | Idempotent Dokploy calls (client in `mso-infra`, not wired to a route yet), no compressed code | Started |
 | 5. Managed apps | Hermes, OpenClaw, 9Router, Orca, n8n, Camoufox, ArtCraft, Docker, systemd | `lib/managed-apps`, `lib/camoufox`, `lib/artcraft`, `scripts/managed-app-*` | Orca tests | Not started |
 | 6. Agents and workflows | Agent sessions, subagents, workflows, schedules, A2A, channels, model streams, memory | `lib/agent`, `lib/workflow`, `lib/a2a`, `lib/channels`, `lib/ai`, `lib/models` | | Not started |
 | 7. Retire Bun | `mso` CLI in Rust, installer downloads a signed release binary, Bun and backend `package.json` removed | `bin/`, `scripts/cli`, `scripts/install*` | Installer pinned to releases, docs cleanup | Not started |

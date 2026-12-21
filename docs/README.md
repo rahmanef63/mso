@@ -33,6 +33,7 @@ evidence and review freshness. The repository quality gate runs both automatical
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Current runtime, shell, role, host, Agent/Local Agent/subagent, MCP and deployment architecture |
 | [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md) | Single count of Svelte, Node, and Rust cutover. README and the shell plan link here |
 | [`RUST-PORT.md`](./RUST-PORT.md) | Target from 2026-12-21: Svelte 5 UI plus a Rust server, crate policy, the eight port steps and how one route group moves from Bun to Rust |
+| [`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md) | Why the Bun Dokploy client can deploy or create twice, and the retry rules of the Rust client in `mso-infra` |
 | [`GATEWAY.md`](./GATEWAY.md) | Provider-neutral gateway state, health, ownership, supervisor and deployment contract |
 | [`COGNITIVE-RUNTIME.md`](./COGNITIVE-RUNTIME.md) | Provider-neutral MCP/session/context/tool-routing runtime and benchmark contract |
 | [`AGENT-BOOTSTRAP.md`](./AGENT-BOOTSTRAP.md) | Canonical first-call sequence and capability-parity matrix across CLI, MCP, and Alfa |

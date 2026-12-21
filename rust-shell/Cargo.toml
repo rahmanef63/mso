@@ -4,6 +4,7 @@ members = [
   "crates/mso-shell-core",
   "crates/mso-shell-host",
   "crates/mso-server",
+  "crates/mso-infra",
 ]
 
 [workspace.package]
