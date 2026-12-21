@@ -11,7 +11,7 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - apps_list
+    - mso_apps.list
   validate:
     - managed-app-policy
   verify:

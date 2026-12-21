@@ -3,7 +3,6 @@ import {constants,promises as fs} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type {DemoCredentialSummary} from "./demo-credentials";
-// `integrationManage` returns the union of every action's result; these tests know which one they called.
 type DemoList={demoUsers:DemoCredentialSummary[]};
 // Live authorization is exercised for real in the route; here we assert this layer refuses when it says no.
 const liveAuth=vi.hoisted(()=>({allowed:true}));
@@ -57,6 +56,15 @@ it("creates, lists, reads, updates and deletes a demo login, bumping revision",a
   await expect(demo.getDemoCredential({cwd:f.aliceDir,id:created.id})).rejects.toMatchObject({code:"demo_credential_not_found"});
 });
 
+it("rejects demo creation after owner reassignment or fallback to a parent route",async()=>{
+  const {manage,aliceDir:cwd}=await fixture(),create={action:"demo.create",cwd,confirm:true,email:EMAIL,password:DEMO_PASSWORD,expectedOwner:"alice"};
+  await manage({action:"folder.map",path:cwd,user:"bob",confirm:true});
+  await expect(manage(create)).rejects.toMatchObject({code:"demo_route_changed",status:409});
+  await manage({action:"folder.map",path:root,user:"alice",confirm:true});
+  await manage({action:"folder.unmap",path:cwd,confirm:true});
+  await expect(manage(create)).rejects.toMatchObject({code:"demo_route_changed",status:409});
+  await expect(manage({...create,cwd:await fs.realpath(root)})).resolves.toMatchObject({owner:"alice"});
+});
 it("rejects duplicate emails, bad input, and a cwd with no folder binding",async()=>{
   const f=await fixture(),demo=await import("./demo-credentials");
   await f.manage({action:"demo.create",confirm:true,cwd:f.aliceDir,email:EMAIL,password:DEMO_PASSWORD});

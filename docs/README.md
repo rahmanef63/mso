@@ -32,6 +32,9 @@ evidence and review freshness. The repository quality gate runs both automatical
 | [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md) | Shipped Svelte 5 + Rust shell preflight, automated cutover/verification drill, Stage R4 native flags, real-device PWA checklist, and private checkpoint rollback notes |
 | [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Current runtime, shell, role, host, Agent/Local Agent/subagent, MCP and deployment architecture |
 | [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md) | Single count of Svelte, Node, and Rust cutover. README and the shell plan link here |
+| [`RUST-PORT.md`](./RUST-PORT.md) | Target from 2026-12-21: Svelte 5 UI plus a Rust server, crate policy, the eight port steps and how one route group moves from Bun to Rust |
+| [`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md) | Why the Bun Dokploy client can deploy or create twice, and the retry rules of the Rust client in `mso-infra` |
+| [`COMPRESSED-CODE.md`](./COMPRESSED-CODE.md) | The production files packed onto lines over 400 characters, where they came from and which Rust or Svelte step replaces each group |
 | [`GATEWAY.md`](./GATEWAY.md) | Provider-neutral gateway state, health, ownership, supervisor and deployment contract |
 | [`COGNITIVE-RUNTIME.md`](./COGNITIVE-RUNTIME.md) | Provider-neutral MCP/session/context/tool-routing runtime and benchmark contract |
 | [`AGENT-BOOTSTRAP.md`](./AGENT-BOOTSTRAP.md) | Canonical first-call sequence and capability-parity matrix across CLI, MCP, and Alfa |
@@ -180,5 +183,8 @@ the current-reference doc.
 - [CUTOVER-RUNBOOK.md](./CUTOVER-RUNBOOK.md) records the opt-in hybrid preflight checks, automated
   cutover/rollback drill, Stage R4 native flags, real-device iOS PWA checklist and zero-data-loss
   rollback procedure.
+- [HOST-CREDENTIAL-BOUNDARY.md](./HOST-CREDENTIAL-BOUNDARY.md) records the host credential
+  inventory and the Rust crates (written, not yet wired in) that keep exec/PTY children away from MSO
+  secrets in the Rust port: policy crate, `mso-sandbox`, use-without-read grants, `mso-vault`.
 
 Next.js and React have been removed from `main` (archived in private `mso-nextjs-checkpoint`); Svelte 5 + Rust Shell + zero-Next Web Fetch API is now the sole repository architecture.

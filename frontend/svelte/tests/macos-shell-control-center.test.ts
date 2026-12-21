@@ -9,6 +9,9 @@ const readRel = (rel: string) => readFileSync(new URL(rel, import.meta.url), "ut
 
 const SHELL_FILES = [
   "../src/lib/shell/MacosMenuBar.svelte",
+  "../src/lib/shell/MacosMenubarStatusItems.svelte",
+  "../src/lib/shell/MacosMenubarDeviceStatus.svelte",
+  "../src/lib/shell/MacosMenubarAiUsage.svelte",
   "../src/lib/shell/MacosDock.svelte",
   "../src/lib/shell/ControlCenter.svelte",
   "../src/lib/shell/WindowFrame.svelte",
@@ -62,7 +65,10 @@ test("apps without a .webp asset get an inline SVG squircle, and cached URIs sta
 });
 
 test("macOS menubar drops the fabricated battery and keeps the E2E selector contract", () => {
-  const src = readRel("../src/lib/shell/MacosMenuBar.svelte");
+  // The status items live in their own component; the menu bar renders them.
+  const src = readRel("../src/lib/shell/MacosMenuBar.svelte")
+    + readRel("../src/lib/shell/MacosMenubarStatusItems.svelte")
+    + readRel("../src/lib/shell/MacosMenubarDeviceStatus.svelte");
   assert.equal(src.includes("87%"), false, "hardcoded 87% battery must be gone");
   assert.equal(src.includes("getBattery"), true, "battery must come from navigator.getBattery when available");
   assert.equal(src.includes("batteryLevel === null"), true, "battery must render only when a real level exists");

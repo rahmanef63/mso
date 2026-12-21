@@ -146,9 +146,13 @@ data and is never injected.
 
 ## 4. Radius and elevation
 
-Radius has no single token in the shipped sheet. `--radius` does not exist in
-`frontend/svelte/src/styles.css`, and there are 700 `border-radius` declarations across
-`frontend/svelte/src/` using literal values. The recurring ones are:
+Radius has no global token in the shipped sheet: `--radius` does not exist in
+`frontend/svelte/src/styles.css`. Inside a window, `shell/feature-surface.css` sets two
+per-shell radius tokens, `--ui-control-radius` (macOS 0.4375rem, Windows and Dashboard
+0.25rem, iOS 0.625rem, Android 0.75rem) and `--feature-panel-radius`. Feature modules
+still hold 334 fixed radii that ignore them (measured 2026-12-21, pills, circles and resets
+excluded), counted by `fixedRadiusDeclarations` in `scripts/check-features.mjs`, which may
+only go down. The recurring values in the global sheet are:
 
 ```
 0.375rem  (buttons, inputs, cards)     styles.css:271
@@ -263,16 +267,20 @@ Honest list. None of these are fixed here; this file only records them.
    inject them. `--shadow-win` and `--shadow-pop` stay at their stock values under every
    preset. Current behaviour is consistent (one elevation language), but the registry data is
    misleading.
-5. **Radius has no token.** 700 literal `border-radius` declarations with five recurring
-   values and no `--radius` in the shipped sheet. Rhythm is convention in component styles,
-   not a token.
+5. **Radius tokens are partly adopted.** `--ui-control-radius` and `--feature-panel-radius`
+   exist per shell in `shell/feature-surface.css`, but feature modules still hold 334 fixed
+   radii and 103 `px` font sizes (2026-12-21) that look the same in every shell. Both counts
+   are ratcheted in `feature.boundaries.json`. Integrations, Image Editor, Files and Settings
+   carry most of them.
 6. **Dashboard lacks a fixed rhythm token.** Its profile declares `density: "dense"`, but the
    spacing base is `0.25rem` for every preset and no dashboard-specific spacing token exists.
-7. **Feature spacing tokens are undeclared.** `--feature-padding`, `--feature-gap` and
-   `--ui-control-padding` are read with inline fallbacks at two call sites, and
-   `--feature-sidebar-width` has no consumer at all. There is no working feature-metric scale
-   in the shipped sheet; `--ui-control-height: 2.5rem` (`styles.css:47`, 35 consumers) is the
-   only real control-geometry token.
+7. **Feature tokens live outside the global sheet.** `--feature-padding`, `--feature-gap`,
+   `--feature-sidebar-width`, `--feature-type`, `--ui-control-radius` and
+   `--ui-control-padding` are declared per shell on `.win-frame` in
+   `shell/feature-surface.css` and read by more than 20 feature modules. `styles.css` itself
+   declares only `--ui-control-height: 2.5rem` (`styles.css:47`), which the window overrides
+   per shell. Most feature font sizes are still fixed `rem` values, so they do not follow
+   `--feature-type` between desktop and mobile shells.
 
 Enforced quality bar that is real and not aspirational: `node scripts/check-contrast.mjs`
 fails the build on any WCAG AA (4.5:1) regression across 4 pairs (`text`, `muted text`,

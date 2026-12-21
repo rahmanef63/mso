@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { probeDastTarget, requireDastTarget } from "./check-dast-target.mjs";
+import { DastTargetUnreachable, probeDastTarget, requireDastTarget } from "./check-dast-target.mjs";
 
 const TARGET = "https://mso.example.com/";
 
@@ -35,6 +35,31 @@ describe("probeDastTarget", () => {
     await expect(probeDastTarget(TARGET, fetchImpl)).rejects.toThrow(
       /does not serve the application: getaddrinfo ENOTFOUND mso\.example\.com/,
     );
+  });
+});
+
+describe("unreachable classification", () => {
+  it("marks a tunnel 530 as unreachable, not as a configuration error", async () => {
+    const fetchImpl = async () => reply(530, "error code: 1033");
+    await expect(probeDastTarget(TARGET, fetchImpl)).rejects.toBeInstanceOf(DastTargetUnreachable);
+  });
+
+  it.each([301, 302, 401, 403, 404, 429, 500])("fails closed for HTTP %i", async (status) => {
+    const probe = probeDastTarget(TARGET, async () => reply(status));
+    await expect(probe).rejects.toThrow(/Unexpected HTTP/);
+    await expect(probe).rejects.not.toBeInstanceOf(DastTargetUnreachable);
+  });
+
+  it("marks a network failure as unreachable", async () => {
+    const fetchImpl = async () => {
+      throw new Error("connect ECONNREFUSED");
+    };
+    await expect(probeDastTarget(TARGET, fetchImpl)).rejects.toBeInstanceOf(DastTargetUnreachable);
+  });
+
+  it("keeps a missing or invalid target a configuration error", async () => {
+    await expect(probeDastTarget("", async () => reply(200))).rejects.not.toBeInstanceOf(DastTargetUnreachable);
+    expect(() => requireDastTarget("http://mso.example.com")).toThrow(Error);
   });
 });
 

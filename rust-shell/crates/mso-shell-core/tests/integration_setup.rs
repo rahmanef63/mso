@@ -32,13 +32,12 @@ fn proxy() -> (RunningServer, TcpListener) {
 fn post(server: &RunningServer, path: &str, headers: &str, body: &str) -> String {
     let mut conn = TcpStream::connect(server.addr()).unwrap();
     conn.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
-    write!(
-        conn,
+    let request = format!(
         "POST {path} HTTP/1.1\r\nHost: mso.example.test\r\nOrigin: {ORIGIN}\r\n{headers}\
         Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
-    )
-    .unwrap();
+    );
+    conn.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
     conn.read_to_string(&mut response).unwrap();
     response
@@ -133,8 +132,13 @@ const UI: &str = "https://mso-ui.example.test";
 fn widget(server: &RunningServer, method: &str, headers: &str, body: &str) -> String {
     let mut conn = TcpStream::connect(server.addr()).unwrap();
     conn.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
-    write!(conn, "{method} {SETUP} HTTP/1.1\r\nHost: mso.example.test\r\nOrigin: {UI}\r\nSec-Fetch-Site: same-site\r\n{headers}\
-        Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+    // Queue the complete request before an invalid header can trigger early rejection.
+    let request = format!(
+        "{method} {SETUP} HTTP/1.1\r\nHost: mso.example.test\r\nOrigin: {UI}\r\nSec-Fetch-Site: same-site\r\n{headers}\
+        Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    conn.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
     conn.read_to_string(&mut response).unwrap();
     response

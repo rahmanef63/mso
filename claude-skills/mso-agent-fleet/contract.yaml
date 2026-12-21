@@ -19,15 +19,15 @@ lifecycle:
     - orca_status
     - orca_host_list
     - orca_worktree_list
-    - workflow_start
+    - mso_workflow.start
   validate:
     - host-label-matches-handle
     - repo-identity-exact
     - subagent-scope-not-widened
   verify:
     - orca_worktree_ps
-    - exec_job_status
-    - workflow_finish
+    - mso_terminal.job.status
+    - mso_workflow.finish
 state:
   source_of_truth: live
   refresh: always

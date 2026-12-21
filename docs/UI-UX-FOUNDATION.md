@@ -73,9 +73,11 @@ when the user resizes a window without changing the active OS profile.
 | `android` | comfortable | `android-list` | `android-files` | no | android |
 | `dashboard` | dense | `dashboard-tabs` | `dashboard` | no | none |
 
-`EDGE_APPS` (`shell-design.ts:38`) is shared by all five profiles and lists the surfaces
+`EDGE_APPS` (`shell-design.ts:40`) is shared by all five profiles and lists the 13 surfaces
 that render without window padding: `terminal`, `editor`, `workflows`, `memory`,
-`image-editor`, `media-studio`, `reel-editor`, `camoufox`, `n8n`, `t3`, `files`.
+`image-editor`, `media-studio`, `reel-editor`, `camoufox`, `n8n`, `t3`, `files`,
+`settings` and `integrations`. Settings and Integrations own their shell-matched outer
+padding, so they opt out of the window body padding too.
 
 The mobile surface is chosen by `resolveActiveShell` in `shell-prefs-store.ts`, with
 `MOBILE_VIEWPORT_MAX_PX = 640` (`chrome-profile.ts:11`) as the boundary. Defaults are
@@ -97,9 +99,12 @@ The map is keyed by window ID, so every shell mount of the same window reads the
 bucket, and window close prunes it via `clearWinState(id)` in `WorkspaceRoot.svelte`.
 Nothing is written to disk and nothing is shared across users.
 
-Adopters today: `editor/CodeEditorApp.svelte` (`editor.draft`), `files/FilesManager.svelte`
-and `files/files-mount.ts` (`files.draft`), and `settings/SettingsApp.svelte`
-(`settings.section`). Every other module holds local `$state`. Reactivity comes from
+Adopters today include `editor/CodeEditorApp.svelte` (`editor.draft`),
+`files/FilesManager.svelte` and `files/files-mount.ts` (`files.draft`) and
+`settings/SettingsApp.svelte` (`settings.section`), plus Agent Groups, Agent Vault,
+Assistant, App Store, Create App, Docs, Integrations and Jellykit. Run
+`rg -l "getWinState|setWinState" frontend/svelte/src/lib` for the current list. The rest of
+each module's state is local `$state`. Reactivity comes from
 Svelte 5 runes: `$state`, `$derived`, `$derived.by`, `$effect`, `$props`. There is no
 `useFeatureState` hook and no external store library.
 
@@ -161,15 +166,21 @@ leaving other windows usable.
 
 Stated plainly because a green gate does not cover them:
 
-- **`AppFrame` is not a thing here.** `scripts/check-features.mjs` reports
-  `frameSlicesWithoutAppFrame`, `slicesWithoutBarrel` and `slicesWithoutTests` as zero
-  without computing them. A passing run proves contract coverage and three ratchets only.
+- **`AppFrame` is not a thing here.** `scripts/check-features.mjs` keeps the V1 metric names
+  but measures the Svelte equivalent: `frameSlicesWithoutAppFrame` is reachability from the
+  shell, `slicesWithoutBarrel` is cross-module imports into an implementation subtree, and
+  `slicesWithoutTests` is a module no test imports. A passing run does not prove that every
+  journey inside a module works.
+- **Fixed style values are ratcheted, not removed.** `fixedRadiusDeclarations` and
+  `pixelFontSizeDeclarations` count corner radii that are not a token, pill, circle or reset,
+  and `px` font sizes, in every feature module except `shell`. Those values ignore the
+  per-shell tokens in `shell/feature-surface.css`. The counts may only go down.
 - **Most modules keep local `$state`.** Three modules use the exact-window store. Do not
   infer whole-product migration from that.
-- **Settings has 10 sections, not 4.** The earlier four-tab description (Preferences,
-  Account, Updates, Audit) is stale: `SECTIONS` in `settings/SettingsApp.svelte` declares
-  `appearance`, `quicklinks`, `models`, `mcp`, `memory`, `system`, `account`, `updates`,
-  `audit` and `about`, rendered in five different navigation modes.
+- **Settings has 11 sections, not 4.** The earlier four-tab description (Preferences,
+  Account, Updates, Audit) is stale: `SETTINGS_SECTIONS` in `settings/settings-sections.ts`
+  declares `appearance`, `quicklinks`, `models`, `mcp`, `a2a`, `memory`, `system`, `account`,
+  `updates`, `audit` and `about`, rendered in five different navigation modes.
 
 ## Verification and operational limits
 

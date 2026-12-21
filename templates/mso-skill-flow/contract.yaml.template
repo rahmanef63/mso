@@ -11,11 +11,11 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - workflow_start
+    - mso_workflow.start
   validate:
     - targeted-checks
   verify:
-    - workflow_finish
+    - mso_workflow.finish
 state:
   source_of_truth: live
   refresh: before-write

@@ -52,9 +52,13 @@ test("MacosDock exposes optional onFocusOrOpenApp fallback and respects reducedM
 
 test("LockScreen sits above dock/menu bar, auto-focuses Unlock, traps Tab, supports Enter/Space, and has no em dashes", () => {
   const lockSrc = readRel("../src/lib/shell/LockScreen.svelte");
-  const dockSrc = readRel("../src/lib/shell/MacosDock.svelte");
+  const dockSrc = readRel("../src/lib/shell/MacosDock.svelte")
+    + readRel("../src/lib/shell/DockPopover.svelte")
+    + readRel("../src/lib/shell/DockSystemGlyph.svelte");
   const taskbarSrc = readRel("../src/lib/shell/WindowsTaskbar.css");
-  const menuSrc = readRel("../src/lib/shell/MacosMenuBar.svelte");
+  const menuSrc = readRel("../src/lib/shell/MacosMenuBar.svelte")
+    + readRel("../src/lib/shell/MacosMenubarStatusItems.svelte")
+    + readRel("../src/lib/shell/MacosMenubarAiUsage.svelte");
 
   const lockZ = maxZIndex(lockSrc);
   const highestShellChromeZ = Math.max(maxZIndex(dockSrc), maxZIndex(taskbarSrc), maxZIndex(menuSrc));
@@ -78,7 +82,7 @@ test("LockScreen sits above dock/menu bar, auto-focuses Unlock, traps Tab, suppo
 
 test("os-chrome.css implements iOS Modern glass chrome, solid app surfaces, and accessibility fallbacks", () => {
   const css = readRel("../src/lib/shell/os-chrome.css");
-  const ios = readRel("../src/lib/shell/IosHomeScreen.svelte");
+  const ios = readRel("../src/lib/shell/IosHomeScreen.svelte") + readRel("../src/lib/shell/IosStatusBar.svelte");
 
   for (const selector of [
     '.workspace[data-chrome="ios"][data-ios-style="modern"] .ios-shell .ios-status-bar.workspace-header',
@@ -127,8 +131,14 @@ test("All shell-modern-polish owned files keep line length <= 400 and zero em da
     "../src/lib/shell/WindowsStartMenu.svelte",
     "../src/lib/shell/WindowsStartMenu.css",
     "../src/lib/shell/MacosDock.svelte",
+    "../src/lib/shell/DockPopover.svelte",
+    "../src/lib/shell/DockSystemGlyph.svelte",
     "../src/lib/shell/LockScreen.svelte",
     "../src/lib/shell/IosHomeScreen.svelte",
+    "../src/lib/shell/IosStatusBar.svelte",
+    "../src/lib/shell/IosDock.svelte",
+    "../src/lib/shell/IosHomeIndicator.svelte",
+    "../src/lib/shell/IosAppLibrary.svelte",
     "../src/lib/shell/os-chrome.css",
   ];
   for (const rel of files) {

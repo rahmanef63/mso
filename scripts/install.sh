@@ -1,88 +1,105 @@
 #!/usr/bin/env bash
-trap 'rc=$?; trap - EXIT; [ -z "${TMP_INSTALLER:-}" ] || rm -f "$TMP_INSTALLER"; [ -z "${TMP_PLATFORM:-}" ] || rm -f "$TMP_PLATFORM"; if [ "$rc" -eq 0 ]; then printf "mso installer bootstrap ended before verified-core handoff; retry the download.\n" >&2; exit 97; fi; exit "$rc"' EXIT
-# MSO public installer bootstrap.
-#
-# Linux executes the verified Linux installer core. macOS and Android/Termux are
-# routed to verified compatibility bootstraps first. Git Bash/MSYS/Cygwin prints
-# the supported Windows/WSL2 PowerShell entrypoint instead of pretending Win32
-# provides the Linux host primitives MSO requires.
+trap 'if (( $? == 0 )); then echo "Stopped before verified-core handoff" >&2; exit 97; fi' EXIT
 set -Eeuo pipefail
 umask 077
-
-RAW_BASE="${MSO_INSTALL_RAW_BASE:-https://raw.githubusercontent.com/rahmanef63/mso/main/scripts}"
-CORE_URL="${MSO_INSTALL_CORE_URL:-https://raw.githubusercontent.com/rahmanef63/mso/main/scripts/install-core.sh}"
+tmp=
+# BEGIN release pin (rust-shell: cargo run -p mso-release -- pin <tag>)
+RELEASE_TAG="v0.3.0"
+RELEASE_COMMIT="786722676e8500e7143f068e33e22f9b5f3ed86d"
 CORE_SHA256="02870560ab504d5dadb7389e012f8800f8cdd8aa698683f421d78a5ad26570f8"
-CORE_EOF='# MSO_INSTALLER_CORE_EOF'
 MACOS_SHA256="668ec3c8bbf3ee36dc2ae70952c3ba43c6f73ebc3acd6956fa4be2f65a076bfe"
 TERMUX_SHA256="39049a610b3577e398c789f8c88093c3200f5b979d917e27078693fbca158600"
-TMP_INSTALLER=''
-TMP_PLATFORM=''
+# END release pin
+RAW_BASE="${MSO_INSTALL_RAW_BASE:-https://raw.githubusercontent.com/rahmanef63/mso/$RELEASE_COMMIT/scripts}"
+CORE_URL="${MSO_INSTALL_CORE_URL:-$RAW_BASE/install-core.sh}"
+CORE_EOF='# MSO_INSTALLER_CORE_EOF'
 
+fail() { echo "mso: $*" >&2; exit 1; }
+[ -z "${MSO_INSTALL_CORE_URL:-}" ] || CORE_SHA256="${MSO_INSTALL_CORE_SHA256:-}"
+[ -n "$CORE_SHA256" ] || fail 'MSO_INSTALL_CORE_URL needs MSO_INSTALL_CORE_SHA256.'
 
-fail() { printf 'mso installer bootstrap: %s\n' "$*" >&2; exit 1; }
-command -v curl >/dev/null 2>&1 || fail 'curl is required.'
-
-sha256_file() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print $1}'
-  elif command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 "$1" | awk '{print $1}'
+fetch() {
+  local sum
+  curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 15 --max-time 180 "$1" -o "$2"
+  if command -v sha256sum >/dev/null; then
+    sum=$(sha256sum <"$2")
   else
-    fail 'sha256sum or shasum is required to verify installer payloads.'
+    sum=$(shasum -a 256 <"$2")
   fi
+  [ "${sum%% *}" = "$3" ] || fail 'installer payload hash mismatch'
 }
 
-run_platform_bootstrap() {
-  local name="$1" expected="$2" url="$RAW_BASE/$1"
+platform() {
+  fetch "$RAW_BASE/install-$1.sh" "$tmp/os" "$2"
   shift 2
-  TMP_PLATFORM="$(mktemp "${TMPDIR:-/tmp}/mso-platform.XXXXXX")"
-  curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 15 --max-time 180 "$url" -o "$TMP_PLATFORM" \
-    || fail "$name download failed."
-  [ "$(sha256_file "$TMP_PLATFORM")" = "$expected" ] || fail "$name hash mismatch (main may have changed during download); retry."
-  bash -n "$TMP_PLATFORM" || fail "$name failed shell syntax validation."
-
-  trap - EXIT
-  set +e
-  bash "$TMP_PLATFORM" "$@"
-  local rc=$?
-  set -e
-  rm -f "$TMP_PLATFORM"
-  TMP_PLATFORM=''
-  exit "$rc"
+  bash -n "$tmp/os"
+  bash "$tmp/os" "$@"
+  cleanup
+  trap - EXIT; exit 0
 }
 
-case "$(uname -s 2>/dev/null || printf unknown)" in
-  Darwin)
-    run_platform_bootstrap install-macos.sh "$MACOS_SHA256" "$@"
-    ;;
-  Linux)
-    case "${PREFIX:-}" in
-      */com.termux/files/usr)
-        run_platform_bootstrap install-termux.sh "$TERMUX_SHA256" "$@"
-        ;;
-    esac
-    ;;
+echo "mso $RELEASE_TAG. For newer checkouts use mso update or explicitly select --ref main." >&2
+os=$(uname -s)
+base=${TMPDIR:-/tmp}
+case "$os" in
+  Darwin) base=$HOME ;;
   MINGW*|MSYS*|CYGWIN*)
     printf '%s\n' 'MSO on Windows uses WSL2. Open PowerShell and run:'
     printf '%s\n' "iwr -useb $RAW_BASE/install-windows.ps1 | iex"
     exit 64
     ;;
 esac
+cleanup() {
+  if [[ -n $tmp ]]; then
+    rm -f "$tmp/core" "$tmp/os" "$tmp/run"
+    rmdir "$tmp"
+    tmp=
+  fi
+}
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  cleanup
+  if ((rc==0)); then echo "Stopped before verified-core handoff" >&2; exit 97; fi
+  exit "$rc"
+}
+trap on_exit EXIT
+if [[ $os = Linux && $# = 0 && -z ${MSO_REF:-} && -z ${PREFIX:-} ]]; then
+  dir=${MSO_DIR:-$HOME/mso}
+  service=$(systemctl show -p WorkingDirectory --value mso.service 2>/dev/null || true)
+  if [[ -n $service && -d $service/.git ]]; then dir=$service; fi
+  if [[ -d $dir/.git ]] && git -C "$dir" merge-base --is-ancestor "$RELEASE_COMMIT" HEAD &&
+     [[ $(git -C "$dir" rev-parse HEAD) != "$RELEASE_COMMIT" ]]; then
+    fail 'Newer checkout preserved. Use mso update or --ref main.'
+  fi
+fi
+tmp=$(mktemp -d "$base/.mso.XXXXXX")
+export MSO_REF="${MSO_REF:-$RELEASE_COMMIT}"
+case "$os:${PREFIX:-}" in
+  Linux:*/com.termux/files/usr)
+    [[ ${1:-} != --ref ]] || MSO_REF=${2:?Missing ref}
+    export MSO_TERMUX_REF="${MSO_TERMUX_REF:-$MSO_REF}"
+    [ -n "${MSO_TERMUX_INSTALL_URL:-}" ] || export MSO_TERMUX_INSTALL_URL="$CORE_URL" MSO_TERMUX_INSTALL_SHA256="$CORE_SHA256"
+    platform termux "$TERMUX_SHA256" "$@"
+    ;;
+esac
 
-TMP_INSTALLER="$(mktemp "${TMPDIR:-/tmp}/mso-install-core.XXXXXX")"
-curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 15 --max-time 180 \
-  "$CORE_URL" -o "$TMP_INSTALLER" || fail 'installer payload download failed.'
+TMP_INSTALLER=$tmp/core
+fetch "$CORE_URL" "$TMP_INSTALLER" "$CORE_SHA256"
+[ "$(wc -c <"$TMP_INSTALLER")" -ge 20000 ] || fail 'installer payload is unexpectedly short'
+[ "$(tail -n 1 "$TMP_INSTALLER")" = "$CORE_EOF" ] || fail 'EOF marker missing'
+bash -n "$TMP_INSTALLER"
 
-[ "$(wc -c <"$TMP_INSTALLER")" -ge 20000 ] || fail 'installer payload is unexpectedly short; refusing partial execution.'
-[ "$(tail -n 1 "$TMP_INSTALLER")" = "$CORE_EOF" ] || fail 'installer payload is incomplete; EOF marker missing.'
-ACTUAL_SHA="$(sha256_file "$TMP_INSTALLER")"
-[ "$ACTUAL_SHA" = "$CORE_SHA256" ] || fail 'installer payload hash mismatch (main may have changed during download); retry.'
-bash -n "$TMP_INSTALLER" || fail 'installer payload failed shell syntax validation.'
+if [ "$os" = Darwin ]; then
+  # Lima mounts the host home. Pass only a local launcher to the verified shim.
+  [[ $tmp =~ ^/[a-zA-Z0-9_./-]+$ ]] || fail 'Unsupported Lima home path'
+  [[ ${1:-} != --ref ]] || MSO_REF=${2:?Missing ref}
+  printf 'if echo "%s  %s" | sha256sum -c -; then MSO_REF=%q bash "%s" "%s"; else exit 1; fi\n' \
+    "$CORE_SHA256" "$TMP_INSTALLER" "$MSO_REF" "$TMP_INSTALLER" "\$@" >"$tmp/run"
+  export MSO_INSTALL_URL="file://$tmp/run"
+  platform macos "$MACOS_SHA256" "$@"
+fi
 
-# Linux has /proc/self/fd. The Darwin/Android compatibility paths have already
-# exited above, so retaining the verified payload by fd keeps the Linux bootstrap
-# atomic without adding a second pathname race.
 exec 3<"$TMP_INSTALLER"
-rm -f "$TMP_INSTALLER"
-TMP_INSTALLER=''
+cleanup
 exec bash /proc/self/fd/3 "$@"

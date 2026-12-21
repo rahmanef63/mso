@@ -11,14 +11,14 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - workflow_start
-    - agent_session_current
+    - mso_workflow.start
+    - mso_session.current
   validate:
     - session-workflow-correlation
     - redacted-progress-events
   verify:
-    - agent_session_flow
-    - workflow_finish
+    - mso_session.flow
+    - mso_workflow.finish
 state:
   source_of_truth: live
   refresh: before-write

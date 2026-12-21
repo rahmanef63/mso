@@ -89,7 +89,7 @@ try {
       const user = url.searchParams.get("user") ?? "alice";
       gets.push(user);
       return send({ version: 2, user, resolution: url.searchParams.get("user") ? "explicit" : "default",
-        users: OWNERS, bindings: {}, variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
+        users: OWNERS, bindings: [], variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
     });
 
     const page = await context.newPage();
@@ -97,8 +97,9 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
+    const owners = page.getByRole("group", { name: "Credential owner" });
     await page.locator("#integrations-title").waitFor();
-    await page.getByRole("button", { name: /^Bob/ }).click();
+    await owners.getByRole("button", { name: /\bBob\b/ }).click();
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
     await page.locator("li.int-card", { hasText: "Stripe" }).getByRole("button", { name: /Stripe/ }).click();
     const detail = page.getByRole("region", { name: /Stripe/ });
@@ -118,12 +119,14 @@ try {
     await page.screenshot({ path: `${OUT}/integrations-race-pending-${width}.png`, fullPage: true });
 
     // 3. Switch owner mid-flight.
-    await page.getByRole("button", { name: /^Alice/ }).click();
+    if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
+    await owners.getByRole("button", { name: /\bAlice\b/ }).click();
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
     const getsBeforeRelease = gets.length;
     state.holdCreate = false;
-    state.release?.();
-    await page.waitForTimeout(900);
+    await expect.poll(() => typeof state.release).toBe("function");
+    state.release();
+    await expect(page.getByText(/It belongs to bob;/)).toBeVisible();
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
     assert.ok(!gets.slice(getsBeforeRelease).includes("bob"),
       `a late create must not re-fetch the submitting owner, got ${gets.slice(getsBeforeRelease).join(", ")}`);
@@ -134,7 +137,7 @@ try {
     await expect(page.getByText(/It belongs to bob;/)).toBeVisible();
 
     // 4. Error state re-enables the form and names the failure.
-    await page.getByRole("button", { name: /^Bob/ }).click();
+    await owners.getByRole("button", { name: /\bBob\b/ }).click();
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
     await page.locator("li.int-card", { hasText: "Stripe" }).getByRole("button", { name: /Stripe/ }).click();
     const detail2 = page.getByRole("region", { name: /Stripe/ });

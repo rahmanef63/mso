@@ -27,6 +27,7 @@ import {
 } from "../src/lib/catalog/catalog-market.ts";
 import type { ModularFeatureSummary } from "../src/lib/catalog/catalog-api.ts";
 import { jsonFetch, marketPayload, signal, snapshot } from "./catalog-refactor-fixtures.ts";
+import { FRAME_POLICIES } from "../src/lib/shell/frame-policy.ts";
 
 test("safeExternalUrl admits only absolute http(s) URLs without credentials", () => {
   assert.equal(safeExternalUrl("https://grafana.example.com/dash"), "https://grafana.example.com/dash");
@@ -208,9 +209,10 @@ test("category pill list keeps stable labels so the toolbar cannot drift from fi
 test("modular feature catalog views enforce opaque iframe sandbox and zero em dashes", () => {
   const card = readFileSync(new URL("../src/lib/catalog/FeatureCard.svelte", import.meta.url), "utf8");
   const inspector = readFileSync(new URL("../src/lib/catalog/FeatureInspector.svelte", import.meta.url), "utf8");
-  assert.equal(card.includes('sandbox="allow-scripts"'), true);
+  assert.equal(card.includes('policy="package-preview"'), true);
+  assert.equal(card.includes("<iframe"), false);
   assert.equal(card.includes("allow-same-origin"), false);
-  assert.equal(card.includes('referrerpolicy="no-referrer"'), true);
+  assert.equal(FRAME_POLICIES["package-preview"].sandbox, "allow-scripts");
   assert.equal(card.includes("\u2014"), false);
   assert.equal(inspector.includes("\u2014"), false);
 });

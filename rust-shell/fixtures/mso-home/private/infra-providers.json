@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "instanceId": "00000000-0000-4000-8000-000000000000",
+  "defaultUser": "fixture",
+  "users": {
+    "fixture": {
+      "id": "fixture",
+      "uid": "fixture-uid",
+      "label": "Synthetic fixture owner",
+      "defaults": {
+        "dokploy": "default"
+      },
+      "connections": {
+        "dokploy": {
+          "default": {
+            "id": "default",
+            "uid": "fixture:dokploy:default",
+            "label": "Synthetic Dokploy",
+            "provider": "dokploy",
+            "source": "direct",
+            "authMethod": "direct",
+            "scope": "server",
+            "revision": 1,
+            "values": {
+              "apiUrl": "http://127.0.0.1:9/api",
+              "apiKey": "fixture-placeholder-not-a-key",
+              "publicIp": "203.0.113.10"
+            },
+            "createdAt": 0,
+            "updatedAt": 0
+          }
+        }
+      }
+    }
+  },
+  "bindings": []
+}

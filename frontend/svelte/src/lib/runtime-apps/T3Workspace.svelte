@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import type { ManagedAppItem } from "../managed-apps/managed-apps-api.ts";
   import { ApiError } from "../host-api.ts";
-  import { managedT3Dashboard, readManagedT3, T3_CONNECT_SANDBOX, T3_CONNECT_URL } from "./t3-workspace.ts";
+  import { managedT3Dashboard, readManagedT3, T3_CONNECT_URL } from "./t3-workspace.ts";
 
   let showing = $state(false);
   let managedApp = $state<ManagedAppItem | null>(null);
@@ -72,7 +73,7 @@
     {/if}
   </div>
   {#if showing}
-    <iframe title="T3 Connect workspace" src={T3_CONNECT_URL} sandbox={T3_CONNECT_SANDBOX} referrerpolicy="no-referrer"></iframe>
+    <EmbeddedFrame policy="t3-connect" title="T3 Connect workspace" src={T3_CONNECT_URL} minHeight="17rem" grow />
   {/if}
 </section>
 
@@ -91,7 +92,6 @@
     min-width: 0; overflow-wrap: anywhere;
   }
   a { color: var(--feature-action); text-decoration: underline; }
-  iframe { border: 0; display: block; flex: 1 0 17rem; inline-size: 100%; min-block-size: 17rem; }
   @media (pointer: coarse) { button, a { min-height: max(44px, var(--ui-control-height)); } }
   @container feature (max-width: 640px) {
     .intro { min-width: 0; max-width: 100%; }

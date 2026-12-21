@@ -7,6 +7,8 @@ process.env.OS_A2A_CREDENTIAL_STORE = path.join(root, "outbound.json");
 process.env.OS_A2A_INBOUND_TOKEN_STORE = path.join(root, "inbound.json");
 process.env.OS_A2A_TASK_STORE = path.join(root, "tasks.json");
 process.env.OS_A2A_INBOUND_ENABLED = "1";
+// This suite exercises an exec-enabled deployment; the runtime default is read.
+process.env.OS_MCP_MAX_SCOPE = "exec";
 process.env.OS_PUBLIC_ORIGIN = "https://mso.example.test";
 process.env.NEXT_PUBLIC_OS_DEMO = "0";
 const runner = vi.hoisted(() => vi.fn());

@@ -88,6 +88,12 @@ async function scope(input: Record<string, unknown>) {
   if (typeof input.cwd !== "string" || !input.cwd) throw new DemoCredentialError("workspace_cwd_required");
   const workspace = canonicalFolder(input.cwd), state = await readIntegrationState();
   const binding = folderBinding(state, workspace);
+  // A named project may have been reassigned or removed since the form loaded.
+  // Reject ancestor fallback even if that route belongs to the same owner.
+  if (Object.hasOwn(input, "expectedOwner") &&
+      (!binding || binding.user !== input.expectedOwner || binding.path !== input.cwd || binding.path !== workspace)) {
+    throw new IntegrationError("demo_route_changed", 409);
+  }
   if (!binding) throw new DemoCredentialError("workspace_folder_not_bound", 409);
   return { owner: identity(binding.user, "user"), workspace: binding.path };
 }
@@ -97,6 +103,15 @@ function find(store: Store, owner: string, workspace: string, id: string) {
   return row;
 }
 export async function createDemoCredential(input: Record<string, unknown>) {
+  // Keep the folder map stable until the guarded write finishes. Always take
+  // the infra lock first, then the separate demo store lock inside mutate().
+  if (Object.hasOwn(input, "expectedOwner")) {
+    return withSecurityStoreLock(INFRA_STORE_PATH, () => createForBinding(input));
+  }
+  return createForBinding(input);
+}
+
+async function createForBinding(input: Record<string, unknown>) {
   const { owner, workspace } = await scope(input), email = cleanEmail(input.email), password = cleanPassword(input.password);
   const fields = { label: optionalText(input.label, "invalid_demo_label", 120), site: optionalText(input.site, "invalid_demo_site", 2048), notes: optionalText(input.notes, "invalid_demo_notes", 2000) };
   return mutate(store => {

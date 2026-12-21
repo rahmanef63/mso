@@ -1,0 +1,75 @@
+# Integration provider: Hostinger
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "hostinger"
+title = "Hostinger"
+description = """\
+  Hostinger VPS/DNS plus Hostinger Mail orders, mailboxes, aliases, forwarders, \
+  autoreplies and catch-alls."""
+feature = false
+
+[[fields]]
+key = "apiToken"
+label = "Account API token"
+secret = true
+required = false
+description = "Hostinger account API token for VPS, DNS and account-level Mail API access."
+
+[[fields]]
+key = "mailApiToken"
+label = "Mail API token"
+secret = true
+required = false
+description = "Optional mailbox-scoped Hostinger Email API token."
+
+[[fields]]
+key = "mailOrderId"
+label = "Mail order ID"
+secret = false
+required = false
+description = "Mail order resource ID bound to a scoped Email API token."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Account API token"
+scope = "account"
+fields = [
+  "apiToken",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://hpanel.hostinger.com/"
+reference = "https://developers.hostinger.com/"
+steps = [
+  "Sign in to the intended Hostinger account.",
+  "Open Dev Tools → API in the hPanel sidebar.",
+  "Create a named account token with a limited expiry.",
+  """\
+    This token can manage VPS/DNS and, when the account has mail service, Hostinger \
+    Mail API orders.""",
+]
+
+[[sources.methods]]
+id = "mail"
+label = "Scoped Mail API token"
+scope = "mail-order"
+fields = [
+  "mailApiToken",
+  "mailOrderId",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://hpanel.hostinger.com/"
+reference = "https://developers.hostinger.com/"
+steps = [
+  "Use the Hostinger Mail API token created for the intended mail order.",
+  "Keep its scope limited to only the mailboxes this connection should manage.",
+  "Copy the token and its mail order ID into this named connection.",
+  "MSO validates it by listing one mailbox from that exact order.",
+]

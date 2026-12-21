@@ -1,0 +1,100 @@
+# Integration provider: Cloudflare
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "cloudflare"
+title = "Cloudflare"
+description = """\
+  Inspect zones and perform bounded per-record DNS changes; bulk zone writes are \
+  intentionally unavailable."""
+feature = true
+
+[[fields]]
+key = "apiToken"
+label = "API token"
+secret = true
+required = true
+description = """\
+  Paste the user API token alone, without the Bearer prefix. Scope Zone Read to your \
+  zones. Add DNS Edit only for writes."""
+
+[[fields]]
+key = "zoneId"
+label = "Zone ID"
+secret = false
+required = false
+placeholder = "32 hexadecimal characters"
+description = """\
+  Optional zone pin. MSO verifies the pinned zone still contains the requested \
+  hostname before writing."""
+
+[[fields]]
+key = "accountId"
+label = "Account ID"
+secret = false
+required = false
+description = "Optional account identifier for future account-scoped operations."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://dash.cloudflare.com/profile/api-tokens"
+reference = "https://developers.cloudflare.com/fundamentals/api/get-started/create-token/"
+steps = [
+  "Open My Profile → API Tokens.",
+  "Choose Create Token, then scope it to the intended zones only.",
+  "Use Zone Read for inventory and DNS Edit only when DNS writes are needed.",
+  "Copy the token. Zone ID and Account ID are optional pins, not secrets.",
+]
+
+[[sources]]
+id = "composio"
+label = "Composio"
+
+[[sources.methods]]
+id = "api-key"
+label = "Hosted API key"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/cloudflare"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]
+
+[[sources]]
+id = "native-mcp"
+label = "Provider MCP"
+
+[[sources.methods]]
+id = "provider-oauth"
+label = "Provider-owned MCP / OAuth"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/"
+reference = "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/"
+steps = [
+  "Connect to https://mcp.cloudflare.com/mcp in your MCP client.",
+  "Complete authorization in that provider's browser flow.",
+  """\
+    Use this named MSO connection to identify the intended provider route; the \
+    authenticated MCP session remains client-owned.""",
+  """\
+    MSO does not copy provider access/refresh tokens or silently fall back to a local \
+    key.""",
+]

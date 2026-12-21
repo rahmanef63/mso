@@ -30,7 +30,7 @@ const sampleRun = {
 const sampleIntegrations = {
   version: 2, user: "default", resolution: "default",
   users: [{ id: "default", label: "Default", isDefault: true, connectionCount: 2 }],
-  bindings: {}, variables: {},
+  bindings: [], variables: {},
   connections: [
     {
       user: "default", id: "prod", label: "Convex Prod", provider: "convex-cloud", source: "direct",
@@ -117,7 +117,7 @@ test("readIntegrations canonicalizes convex-cloud to convex and drops secret fie
 
 test("the controller loads one owner on demand and drops a late response from an aborted owner", async () => {
   const pageFor = (user: string) => ({
-    version: 2, user, resolution: "explicit", bindings: {}, variables: {},
+    version: 2, user, resolution: "explicit", bindings: [], variables: {},
     users: [
       { id: "alice", label: "Alice", isDefault: true, connectionCount: 1 },
       { id: "bob", label: "Bob", isDefault: false, connectionCount: 1 },

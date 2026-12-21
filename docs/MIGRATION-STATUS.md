@@ -4,6 +4,12 @@ This file is the only place that states how far the Svelte and Rust cutover is.
 README and [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md) link here. Do not copy the
 counts into a second doc.
 
+## Target from 2026-12-21
+
+MSO moves to two runtimes only: Svelte 5 for the UI and Rust for the server. The Bun
+API retires route group by route group, as [`RUST-PORT.md`](./RUST-PORT.md) describes.
+The hybrid milestones below record how the shell got here; they are not the end state.
+
 ## Historical milestone score (2026-12-13)
 
 The [hybrid plan](./RUST-SHELL-PLAN.md) recorded these weighted milestones.
@@ -52,7 +58,7 @@ and manager pages without the built module retain the DOM fallback.
 
 | Surface | Count | Reading |
 |---|---|---|
-| `frontend/svelte/src/**/*.svelte` | 260 | Svelte 5 UI source |
+| `frontend/svelte/src/**/*.svelte` | 263 | Svelte 5 UI source |
 | `*.tsx` / `*.jsx` under `frontend`, `app`, `lib`, `scripts` | 0 | React UI is gone |
 | `react`, `react-dom` and `next` | absent | root and Svelte manifests and resolved Bun packages |
 | files importing `next/server`, `next/headers`, or `next/dist/...` | 0 | handlers import `lib/http/mso-fetch.ts` |
@@ -60,7 +66,7 @@ and manager pages without the built module retain the DOM fallback.
 | `export const runtime` / `export const dynamic` on routes | 0 | the router never read them |
 | `app/**/route.ts` | 136 | Bun Web Fetch handlers |
 | `app/api/v1/**/route.ts` | 97 | current host API |
-| `rust-shell/crates/**/*.rs` | 24 | shell host, CLI and tests |
+| `rust-shell/crates/**/*.rs` | 36 | shell host, CLI, the `mso-server` port and tests |
 
 `/api/v1` stays. Cleaning "v1" means the deleted `frontend/slices` React tree.
 Deleting the host API would remove Files, Terminal, and MCP.
@@ -83,7 +89,8 @@ Keep `--native-fs-root` disabled on real hosts. Bun denies native filesystem acc
 while root and rate-limit policies differ. See the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags).
 
 Write, copy, delete, upload, exec,
-terminal, auth, and MCP stay on the Bun process. `fs/*` as a whole is not native.
+terminal, auth, and MCP still run on the Bun process until their
+[port step](./RUST-PORT.md#steps) lands. `fs/*` as a whole is not native.
 Hybrid memory is the Bun process plus the shell, not a Rust-only process.
 
 The Rust host has 118 route policies. The Svelte dev proxy shares 109 of

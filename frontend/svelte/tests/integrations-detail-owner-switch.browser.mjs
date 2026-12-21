@@ -116,7 +116,7 @@ try {
       const user = url.searchParams.get("user") ?? "alice";
       requests.push(`${width}:GET ${url.search || "(default)"}`);
       return send({ version: 2, user, resolution: url.searchParams.get("user") ? "explicit" : "default",
-        users: OWNERS, bindings: {}, variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
+        users: OWNERS, bindings: [], variables: {}, connections: ROWS[user] ? [ROWS[user]] : [] });
     });
 
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });

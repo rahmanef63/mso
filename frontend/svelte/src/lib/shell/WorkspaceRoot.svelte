@@ -43,7 +43,7 @@
   import { applyDockMigration } from "./dock-appearance";
   import { accentForeground, parseAccent, readPrefs } from "../settings/prefs-api";
   import { applyThemePresetToDom } from "../settings/theme-presets.ts";
-  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, workspaceAppForPath, type DockAppDef } from "./shell-registry";
+  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, workspaceAppForPath, type DockAppDef, type WorkspaceDeepLink } from "./shell-registry";
   import { nextWallpaper, resolveWallpaperBackground, resolveWallpaperUrl, type WallpaperId } from "./wallpaper-store";
   import {
     createWindowStore,
@@ -215,7 +215,7 @@
   const mobileNavHandlers = new Map<string, () => void>();
   let monitorRef: { refresh: () => void } | undefined;
 
-  let pendingDeepLink: { app: string; path?: string } | null = null;
+  let pendingDeepLink: WorkspaceDeepLink | null = null;
   let deepLinkApplied = false;
   let restoringHistory = false;
   let prefsBootAbort: AbortController | undefined;
@@ -726,7 +726,7 @@
         pendingDeepLink = null;
         restoringHistory = true;
         try {
-          openAppById(target.app, target.path);
+          openAppById(target.app, target.payload ?? target.path);
           if (window.location.pathname === "/login") {
             const appPath = stateToUrl(winStore.getState(), APP_SLUGS);
             window.history.replaceState(window.history.state, "", appPath);

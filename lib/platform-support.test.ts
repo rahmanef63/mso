@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,18 +15,27 @@ const MACOS_INSTALLER = fs.readFileSync(path.join(ROOT, "scripts/install-macos.s
 const TERMUX_INSTALLER = fs.readFileSync(path.join(ROOT, "scripts/install-termux.sh"), "utf8");
 const WINDOWS_INSTALLER = fs.readFileSync(path.join(ROOT, "scripts/install-windows.ps1"), "utf8");
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+// The bootstrap pins a release: payload digests describe that commit, not the working tree.
+const RELEASE_COMMIT = INSTALLER.match(/^RELEASE_COMMIT="([0-9a-f]{40})"$/m)?.[1] ?? "";
+const releaseBlob = (rel: string) =>
+  execFileSync("git", ["cat-file", "blob", `${RELEASE_COMMIT}:${rel}`], { cwd: ROOT, maxBuffer: 8 << 20 });
 
 function dispatcherSmoke(uname: string, extraEnv: Partial<NodeJS.ProcessEnv> = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mso-platform-dispatch-"));
   const log = path.join(tmp, "dispatch.log");
+  const raw = path.join(tmp, "raw");
+  fs.mkdirSync(raw);
+  for (const name of ["install-core.sh", "install-macos.sh", "install-termux.sh"]) {
+    fs.writeFileSync(path.join(raw, name), releaseBlob(`scripts/${name}`));
+  }
   fs.writeFileSync(path.join(tmp, "uname"), "#!/bin/sh\nprintf '%s\\n' \"$FAKE_UNAME\"\n", { mode: 0o755 });
   fs.writeFileSync(
     path.join(tmp, "bash"),
     `#!/bin/sh
 [ "\${1:-}" = -n ] && exit 0
 if grep -q 'macOS compatibility bootstrap' "\${1:-}" 2>/dev/null; then printf macos >"$MSO_TEST_DISPATCH_LOG"; fi
-if grep -q 'Termux is only the launcher' "\${1:-}" 2>/dev/null; then printf android >"$MSO_TEST_DISPATCH_LOG"; fi
+if grep -q 'Termux is only the launcher' "\${1:-}" 2>/dev/null; then printf 'android %s %s' "\${MSO_TERMUX_REF:-}" "\${MSO_TERMUX_INSTALL_URL:-}" >"$MSO_TEST_DISPATCH_LOG"; fi
 exit 0
 `,
     { mode: 0o755 },
@@ -37,9 +46,10 @@ exit 0
       ...process.env,
       ...extraEnv,
       PATH: `${tmp}:${process.env.PATH ?? ""}`,
+      HOME: tmp,
       FAKE_UNAME: uname,
       MSO_TEST_DISPATCH_LOG: log,
-      MSO_INSTALL_RAW_BASE: `file://${path.join(ROOT, "scripts")}`,
+      MSO_INSTALL_RAW_BASE: `file://${raw}`,
     },
     encoding: "utf8",
   });
@@ -89,8 +99,8 @@ describe("MSO platform support contract", () => {
   });
 
   it("pins compatibility bootstraps from the public dispatcher", () => {
-    expect(INSTALLER).toContain('MACOS_SHA256="' + sha256(MACOS_INSTALLER) + '"');
-    expect(INSTALLER).toContain('TERMUX_SHA256="' + sha256(TERMUX_INSTALLER) + '"');
+    expect(INSTALLER).toContain('MACOS_SHA256="' + sha256(releaseBlob("scripts/install-macos.sh")) + '"');
+    expect(INSTALLER).toContain('TERMUX_SHA256="' + sha256(releaseBlob("scripts/install-termux.sh")) + '"');
     expect(TERMUX_INSTALLER).toContain('GUEST_INSTALL_SHA256_DEFAULT="' + sha256(INSTALL_CORE) + '"');
     expect(INSTALLER).toContain("*/com.termux/files/usr)");
     expect(INSTALLER).toContain("MINGW*|MSYS*|CYGWIN*)");
@@ -136,7 +146,10 @@ describe("MSO platform support contract", () => {
 
     const android = dispatcherSmoke("Linux", { PREFIX: "/data/data/com.termux/files/usr" });
     expect(android.status, android.stderr).toBe(0);
-    expect(android.dispatched).toBe("android");
+    expect(android.dispatched.split(" ")[0]).toBe("android");
+    // Termux builds the pinned release commit from the pinned core, not main.
+    expect(android.dispatched.split(" ")[1]).toBe(RELEASE_COMMIT);
+    expect(android.dispatched.split(" ")[2]).toMatch(/\/install-core\.sh$/);
   });
 
   it("redirects Windows POSIX shells to the PowerShell/WSL2 entrypoint", () => {

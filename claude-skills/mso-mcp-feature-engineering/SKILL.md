@@ -62,11 +62,11 @@ For a trusted workflow skill:
 
 - generate with `bun run skill:new` and keep it under 200 lines;
 - make use/do-not-use triggers and required context precise enough for semantic routing;
-- prefer bounded direct tools; use one `workflow_start` for multi-step work and carry its exact
+- prefer bounded direct tools; use one `mso_workflow(action="start")` for multi-step work and carry its exact
   `workflow_id` on every operational call;
 - define expected state, targeted checks, runtime/visual proof, diff boundary and rollback;
 - keep volatile project facts and every secret out of the skill;
-- validate with `bun run skill:check` and confirm `skills_search` routes intended prompts;
+- validate with `bun run skill:check` and confirm `mso_skill(action="search")` routes intended prompts;
 - remember that trust is derived from root/provenance/ownership, never frontmatter.
 
 ## MCP App/UI contract
@@ -87,8 +87,8 @@ then verify the script result before returning. Do not turn script convenience i
 
 ## Project function contract
 
-Keep project function names as data behind the stable `project_capabilities` and
-`project_function_call` pair. Validate `.mso/functions.json`, declared arguments, working
+Keep project function names as data behind the stable `mso_project(action="capabilities")` and
+`mso_project(action="function_call")` pair. Validate `.mso/functions.json`, declared arguments, working
 directory, scope and refusal behavior. Do not add one global MCP tool per project function.
 
 ## Modular project MCPs
@@ -103,10 +103,10 @@ pass is not proof of authenticated access to the user's live app.
 ## Fast route
 
 - One direct operation: use the exact bounded tool and verify it.
-- Multi-step task: call `workflow_start` once with complete intent/project/constraints; do not
-  call `skills_search` first for the same task.
+- Multi-step task: call `mso_workflow(action="start")` once with complete intent/project/constraints; do not
+  call `mso_skill(action="search")` first for the same task.
 - Repository search, Git, tests, build, or three or more related reads: use one narrow
-  `exec_run` batch when exec scope is available.
+  `mso_terminal(action="execute")` batch when exec scope is available.
 - Long-running MSO release: use the repository handoff path and poll its owner unit/log; replacing
   `mso.service` terminates the MCP request that initiated it.
 

@@ -45,30 +45,51 @@
   import ComposioSessionPanel from "./ComposioSessionPanel.svelte";
   import IntegrationTransferPanel from "./IntegrationTransferPanel.svelte";
   import ConvexSnapshotsPanel from "./ConvexSnapshotsPanel.svelte";
+  import OwnerRoutingPanel from "./OwnerRoutingPanel.svelte";
+  import DemoLoginsPanel from "./DemoLoginsPanel.svelte";
+  import { GOOGLE_APP_PROVIDER } from "./integrations-google-schema.ts";
+  import {
+    deepLinkKey, deepLinkRoute, googleReturnNotice, type IntegrationsDeepLink,
+  } from "./integrations-deep-link.ts";
+  import { getWinState, setWinState } from "../shell/window-feature-state.ts";
   import { deleteWinStateKey } from "../shell/window-feature-state.ts";
   import type { MobileNavSpec } from "../shell/shell-design.ts";
 
   let {
     role = null,
     winId,
+    deepLink = null,
     onMobileNavChange,
   }: {
     role?: "viewer" | "operator" | "owner" | null;
     winId?: string;
+    /** An address this window was opened with, such as `/integrations?provider=…`. */
+    deepLink?: IntegrationsDeepLink | null;
     onMobileNavChange?: (nav: MobileNavSpec | null) => void;
   } = $props();
 
   const restored = untrack(() => loadIntegrationsWinState(winId));
+  // A link is applied once per window: a restored layout carries it again, and
+  // re-applying it would undo whatever the operator did since.
+  const LINK_KEY = "integrations.link";
+  const initialLink = untrack(() =>
+    deepLink && getWinState(winId, LINK_KEY, "") !== deepLinkKey(deepLink) ? deepLink : null);
+  let appliedLink = untrack(() => (deepLink ? deepLinkKey(deepLink) : ""));
+  if (initialLink) untrack(() => setWinState(winId, LINK_KEY, appliedLink));
 
   let view = $state<IntegrationsState>({ kind: "loading" });
   let catalog = $state<IntegrationCatalogState>({ kind: "loading" });
-  let history = $state<IntegrationsNavHistory>(createNavHistory(restored.route));
+  let history = $state<IntegrationsNavHistory>(
+    createNavHistory((initialLink && deepLinkRoute(initialLink)) ?? restored.route));
   let category = $state<IntegrationCategoryId>(restored.category);
   let status = $state<ProviderStatus>("all");
   let searchDraft = $state("");
   let appliedQuery = $derived(searchDraft.trim());
-  let userFilter = $state<string | null>(restored.userFilter);
-  let notice = $state("");
+  let userFilter = $state<string | null>(initialLink ? (initialLink.user ?? null) : restored.userFilter);
+  let notice = $state(initialLink ? googleReturnNotice(initialLink) : "");
+  let focus = $state<{ provider: string; connection: string } | null>(
+    initialLink?.provider && initialLink.connection ? { provider: initialLink.provider, connection: initialLink.connection } : null);
+  let demoCwd = $state<string | null>(initialLink?.cwd ?? null);
   let controller: ReturnType<typeof createIntegrationsController> | undefined;
   let catalogController: ReturnType<typeof createIntegrationCatalogController> | undefined;
   let knownOwners = $state<{ users: IntegrationsSnapshot["users"]; user: string | null }>({ users: [], user: null });
@@ -118,6 +139,7 @@
     return facets.find((f) => f.id === id)?.label ?? id;
   });
 
+  let googleApps = $derived(connectionsFor(GOOGLE_APP_PROVIDER, scopedConnections));
   let composioConnections = $derived(scopedConnections.filter((row) => row.provider === "composio"));
   let profileNames = $derived.by<string[]>(() => facets.map((facet) => facet.id));
   let showsDirectory = $derived(
@@ -187,6 +209,31 @@
     };
   });
 
+  // A link that arrives while the window is open (the address bar, or the Google
+  // callback landing again) moves the open console to it.
+  $effect(() => {
+    const link = deepLink;
+    if (!link || !isOwner) return;
+    const key = deepLinkKey(link);
+    if (key === untrack(() => appliedLink)) return;
+    appliedLink = key;
+    setWinState(winId, LINK_KEY, key);
+    untrack(() => applyLink(link));
+  });
+
+  function applyLink(link: IntegrationsDeepLink) {
+    clearSearch();
+    status = "all";
+    category = "all";
+    userFilter = link.user ?? null;
+    notice = googleReturnNotice(link);
+    focus = link.provider && link.connection ? { provider: link.provider, connection: link.connection } : null;
+    demoCwd = link.cwd ?? null;
+    const target = deepLinkRoute(link);
+    if (target) history = pushNavRoute(history, target);
+    void controller?.refresh(userFilter ?? undefined);
+  }
+
   export function refresh() {
     if (!isOwner) return;
     notice = "";
@@ -201,6 +248,8 @@
     category = "all";
     userFilter = id;
     notice = "";
+    focus = null;
+    demoCwd = null;
     // Provider detail and the composio session belong to the workspace that opened
     // them, so a switch drops them instead of leaving a stale view under a new owner.
     history = resetNavOnOwnerSwitch(history);
@@ -215,6 +264,19 @@
     history = createNavHistory({ kind: "section", section: "apps" });
     notice = `Workspace ${label} created.`;
     void controller?.refresh(id);
+  }
+
+  /** A rename, duplicate or delete moves the console to the owner that now holds the work. */
+  function onOwnerChanged(message: string, nextOwner: string | null, originalOwner: string) {
+    if (!isOwner) return;
+    if (showingOwner !== originalOwner) {
+      notice = message;
+      return;
+    }
+    clearSearch();
+    userFilter = nextOwner;
+    notice = message;
+    void controller?.refresh(nextOwner ?? undefined);
   }
 
   function openProvider(id: string) {
@@ -326,6 +388,9 @@
                 onForward={handleForward}
                 onClose={closeDetail}
                 {onChanged}
+                {googleApps}
+                focusConnection={focus?.provider === selectedProvider.id ? focus.connection : null}
+                onOpenProvider={openProvider}
               />
             {/key}
           {:else if view.kind === "loading" || catalog.kind === "loading"}
@@ -344,6 +409,19 @@
             />
           {:else if view.kind === "loading"}
             <p class="int-scope-note" role="status">Loading Convex snapshots for {activeUserLabel}...</p>
+          {/if}
+        {:else if route.kind === "section" && route.section === "owner"}
+          {#if view.kind === "ready"}
+            <OwnerRoutingPanel snapshot={view.snapshot} {onChanged} {onOwnerChanged} />
+          {:else if view.kind === "loading"}
+            <p class="int-scope-note" role="status">Loading {activeUserLabel}...</p>
+          {/if}
+        {:else if route.kind === "section" && route.section === "demo"}
+          {#if view.kind === "ready"}
+            <DemoLoginsPanel owner={view.snapshot.user} bindings={view.snapshot.bindings ?? []} initialCwd={demoCwd}
+              onChanged={(message) => { notice = message; }} />
+          {:else if view.kind === "loading"}
+            <p class="int-scope-note" role="status">Loading {activeUserLabel}...</p>
           {/if}
         {:else if route.kind === "section" && route.section === "transfer"}
           <IntegrationTransferPanel onClose={() => openSection("apps")} />

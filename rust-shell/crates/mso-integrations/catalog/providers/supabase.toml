@@ -1,0 +1,108 @@
+# Integration provider: Supabase
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "supabase"
+title = "Supabase"
+description = "Verify a Supabase management access token and list accessible projects."
+feature = false
+
+[[fields]]
+key = "organizationId"
+label = "Organization ID"
+secret = false
+required = false
+description = "Optional connection-specific configuration; retained during JSON transfer."
+
+[[fields]]
+key = "managementToken"
+label = "Management access token"
+secret = true
+required = true
+description = """\
+  A Supabase personal access token for the Management API; it is distinct from project \
+  API keys."""
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://supabase.com/dashboard/account/tokens"
+reference = "https://supabase.com/docs/reference/api/introduction"
+steps = [
+  "Open Account → Access Tokens in the Supabase dashboard.",
+  "Generate a personal access token for the account that owns the intended projects.",
+  "Give it a clear name and an appropriate expiry.",
+  """\
+    Copy it once into this form; project API keys cannot be used as Management API \
+    tokens.""",
+]
+
+[[sources]]
+id = "composio"
+label = "Composio"
+
+[[sources.methods]]
+id = "oauth2"
+label = "OAuth2"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/supabase"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]
+
+[[sources.methods]]
+id = "api-key"
+label = "Hosted API key"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/toolkits/supabase"
+steps = [
+  "Configure a Composio project key under this same credential user.",
+  "Choose a matching authentication configuration for this provider and method.",
+  """\
+    Open the hosted authorization link. Enter credentials only on the \
+    provider/Composio page.""",
+  "Return and refresh status. MSO stores routing identifiers, not provider OAuth tokens.",
+]
+
+[[sources]]
+id = "native-mcp"
+label = "Provider MCP"
+
+[[sources.methods]]
+id = "provider-oauth"
+label = "Provider-owned MCP / OAuth"
+scope = "account"
+fields = []
+
+[sources.methods.guidance]
+url = "https://supabase.com/docs/guides/getting-started/mcp"
+reference = "https://supabase.com/docs/guides/getting-started/mcp"
+steps = [
+  "Connect to https://mcp.supabase.com/mcp in your MCP client.",
+  "Complete authorization in that provider's browser flow.",
+  """\
+    Use this named MSO connection to identify the intended provider route; the \
+    authenticated MCP session remains client-owned.""",
+  """\
+    MSO does not copy provider access/refresh tokens or silently fall back to a local \
+    key.""",
+]

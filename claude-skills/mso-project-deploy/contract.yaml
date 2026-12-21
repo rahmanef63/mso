@@ -11,8 +11,8 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - project_get
-    - connections_list
+    - mso_project.get
+    - mso_integration.connections
   validate:
     - provider-policy
     - project-identity

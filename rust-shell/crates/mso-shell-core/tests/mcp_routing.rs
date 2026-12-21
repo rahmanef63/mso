@@ -31,13 +31,14 @@ fn proxy() -> (RunningServer, TcpListener) {
 fn send(srv: &RunningServer, host: &str, path: &str, headers: &str) -> String {
     let mut client = TcpStream::connect(srv.addr()).unwrap();
     client.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
-    write!(
-        client,
+    // Buffer the headers and body together. The server rejects duplicate
+    // routing headers before reading the body and can close immediately.
+    let request = format!(
         "POST {path} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n{headers}Content-Type: application/json\r\n\
          Content-Length: {}\r\n\r\n{BODY}",
         BODY.len()
-    )
-    .unwrap();
+    );
+    client.write_all(request.as_bytes()).unwrap();
     let mut response = String::new();
     client.read_to_string(&mut response).unwrap();
     response

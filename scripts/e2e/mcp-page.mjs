@@ -28,6 +28,8 @@ const { resource, listResource, blockResource } = JSON.parse(execFileSync("bun",
   console.log(JSON.stringify({ resource: await MSO_PAGE_RESOURCE, listResource, blockResource }));
 `], { encoding: "utf8", env: { ...process.env, MSO_SURFACE_APPS_JSON: JSON.stringify(registry),
   OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_MCP_UI_ORIGIN: "https://mso-ui.example.com" } }));
+const { sandbox, ...appMetadata } = registry[0];
+assert.ok(sandbox.includes("allow-scripts"));
 const output = {
   route: "/apps/play-together",
   kind: "app",
@@ -35,14 +37,7 @@ const output = {
   openPath: "/browser",
   catalog: [],
   app: {
-    id: "play-together",
-    title: "Play Together",
-    description: "Controlled external app fixture",
-    origin: "https://game.example.com",
-    startPath: "/embed",
-    renderer: "iframe",
-    presentation: "inline",
-    environment: "production",
+    ...appMetadata,
     reason: "External apps use the remote-browser seam so the ChatGPT Page stays free of nested external iframes.",
     url: "https://game.example.com/embed",
   },
@@ -51,7 +46,7 @@ const output = {
 assert.equal(listResource.uri, "ui://mso/list-v4.html");
 assert.deepEqual(listResource._meta.ui.csp.connectDomains, []);
 assert.deepEqual(listResource._meta.ui.csp.resourceDomains, []);
-assert.equal(resource.uri, "ui://mso/page-v19.html");
+assert.equal(resource.uri, "ui://mso/page-v20.html");
 assert.deepEqual(resource._meta.ui.csp.frameDomains, [registry[0].origin]);
 assert.deepEqual(resource._meta["openai/widgetCSP"].frame_domains, [registry[0].origin]);
 assert(resource.text.includes('el("iframe","preview-frame")'));
@@ -144,13 +139,16 @@ try {
     else if(m.method==="ui/notifications/size-changed"){window.lastSize=m.params;frame.style.height=m.params.height+"px";return}
     else if(m.method==="ui/request-display-mode"){window.hostContext.displayMode=m.params.mode;frame.style.height=m.params.mode==="fullscreen"?"900px":"680px";result={mode:m.params.mode}}
     else if(m.method==="tools/call"){
-      window.lastTool=m.params;const name=m.params.name,args=m.params.arguments;
+      window.lastTool=m.params;const name=m.params.name+"."+m.params.arguments.action,args=m.params.arguments;
       let data=${JSON.stringify(snapshot)};
-      if(name==="render_mso_page")data={route:args.route,kind:args.route.slice(1),title:args.route.slice(1),project:args.project,openPath:"/assistant/mcp"};
-      if(name==="vps_status")data={health:{cpu:{pct:12,cores:4},mem:{used:32,total:100},disk:{used:44,total:100}},apps:[]};
-      if(name==="agent_sessions_list")data=[{id:"session-fixture",title:"Delivery session",source:"mcp"}];
-      if(name==="session_artifacts")data={artifacts:[{id:"asset-fixture",filename:"Preview image",mimeType:"image/png",bytes:12}]};
-      result={structuredContent:{result:data}};
+      if(name==="mso_ui.render_page")data={route:args.route,kind:args.route.slice(1),title:args.route.slice(1),project:args.project,openPath:"/assistant/mcp"};
+      if(name==="mso_system.vps_status")data={health:{cpu:{pct:12,cores:4},mem:{used:32,total:100},disk:{used:44,total:100}},apps:[]};
+      if(name==="mso_session.list")data=[{id:"session-fixture",title:"Delivery session",source:"mcp"}];
+      if(name==="mso_session.artifacts.list")data={artifacts:[{id:"asset-fixture",filename:"Preview image",mimeType:"image/png",bytes:12}]};
+      const envelope={ok:true,action:args.action,data:name==="mso_integration.query"?{result:data}:data,meta:{duration_ms:0,truncated:false}};
+      result=window.fullProfile
+        ? {content:[{type:"text",text:JSON.stringify(envelope)}]}
+        : {structuredContent:{result:envelope}};
     }
     else return;
     if(m.id!==undefined)event.source.postMessage({jsonrpc:"2.0",id:m.id,result},"https://mso-ui.example.com");
@@ -198,6 +196,8 @@ try {
   if(imageDir)await saveScreenshot("mso-page-320x200.png");
   await component.getByRole("combobox",{name:"MSO page",exact:true}).selectOption("/monitor");
   for(const metric of ["12%","32%","44%"]){await component.getByText(metric,{exact:true}).waitFor();assertions++}
+  // Replay navigation and data loads with the full MCP text fallback.
+  await page.evaluate(()=>{window.fullProfile=true});
   await component.getByRole("combobox",{name:"MSO page",exact:true}).selectOption("/sessions");
   await component.getByText("Delivery session",{exact:true}).waitFor();assertions++;
   await component.getByRole("combobox",{name:"MSO page",exact:true}).selectOption("/assets");

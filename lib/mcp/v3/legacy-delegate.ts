@@ -39,6 +39,25 @@ export function stripV3ControlArgs(args: Record<string, unknown>): Record<string
 }
 
 /**
+ * A legacy audit `outcome` reads the legacy handler's raw result, but a V3 action
+ * returns that result inside a success envelope. Without unwrapping, every V3
+ * exec was audited as `ok:false` with `exit undefined`, and a refused command was
+ * never recorded as `exec.blocked`.
+ */
+function unwrapLegacyAudit(audit: CapabilityAuditSpec): CapabilityAuditSpec {
+  const outcome = audit.outcome;
+  if (!outcome) return audit;
+  return {
+    ...audit,
+    outcome: (result) => {
+      const envelope = result as { ok?: unknown; data?: unknown } | null;
+      const raw = envelope && typeof envelope === "object" && envelope.ok === true && "data" in envelope ? envelope.data : result;
+      return outcome(raw);
+    },
+  };
+}
+
+/**
  * Wraps an existing canonical MSO tool handler as a V3 CapabilityActionSpec.
  * Preserves the exact underlying scope, audit metadata, rate limits, result
  * budgets, and direct MCP results (images, binary exports, UI resources)
@@ -58,7 +77,7 @@ export function fromLegacyTool(cfg: LegacyActionConfig): CapabilityActionSpec {
     ...(cfg.required ? { required: cfg.required } : {}),
     ...(cfg.properties ? { properties: cfg.properties } : {}),
     ...(legacy.annotations ? { annotations: legacy.annotations } : {}),
-    ...((cfg.audit ?? legacy.audit) ? { audit: cfg.audit ?? legacy.audit } : {}),
+    ...((cfg.audit ?? legacy.audit) ? { audit: cfg.audit ?? unwrapLegacyAudit(legacy.audit!) } : {}),
     ...(legacy.limit ? { limit: legacy.limit } : {}),
     ...(legacy.result ? { result: legacy.result } : {}),
     ...(cfg.claimLegacyAlias === false ? {} : { legacyAliases: [cfg.legacyName] }),
