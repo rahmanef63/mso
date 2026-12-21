@@ -69,3 +69,11 @@ it("lists every provider when one default is externally managed and another is a
   expect(rows.linear).toMatchObject({ configured: false, unavailable: "connection_ambiguous" });
   await expect(f.withIntegrationSelection({ user: "nobody" }, () => f.listInfraProviders())).rejects.toMatchObject({ code: "user_not_found", status: 404 });
 });
+
+it("labels Convex rows by their stored method in the project view", async () => {
+  const f = await fixture();
+  await f.manage({ action: "user.create", user: "alice" });
+  for (const [connection, authMethod] of [["cloud", "deployment"], ["home", "admin"]]) await f.manage({ action: "connection.create", user: "alice", provider: "convex", connection, source: "direct", authMethod });
+  const kinds = (await f.projectProviderQuery()).providers.map((row) => [row.connection, row.kind]);
+  expect(kinds).toEqual([["cloud", "cloud"], ["home", "self-hosted"]]);
+});
