@@ -11,6 +11,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `assistant` adapt the Manef chat layout and handle missing Alfa reads
 - `update` restart a replaced Rust shell after verified updates with owner opt-in
 
+**Tests**
+
+- `update` recheck the release at restart and retain an explicit remote check
+
 ## 2026-12-21
 
 **Added**
