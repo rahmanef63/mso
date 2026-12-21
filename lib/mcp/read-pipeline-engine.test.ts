@@ -54,6 +54,18 @@ describe("read_pipeline engine", () => {
     await expect(runReadPipeline({ calls: [{ id: "bad", tool: "inventory", arguments: { workflow_id: "other" } }] }, { scope: "read", actor: "pipeline:test-7" }, resolver([inventory]))).rejects.toThrow(/child workflow_id is forbidden/);
   });
 
+  it("cannot reach a tool or an argument that a restricted token does not hold", async () => {
+    let ran = 0;
+    const secret = readTool("secret_read", async () => { ran += 1; return {}; });
+    const run = (args: Record<string, unknown>, limits: object) => runReadPipeline(
+      { calls: [{ id: "x", tool: "secret_read", arguments: args }] }, { scope: "read", actor: "pipeline:restricted", ...limits }, resolver([secret]));
+    await expect(run({}, { allowedTools: ["read_pipeline"] })).rejects.toThrow("tool is not allowed for this token");
+    const limits = { allowedTools: ["read_pipeline", "secret_read"], toolArgumentConstraints: { secret_read: { project: ["mine"] } } };
+    await expect(run({ project: "other" }, limits)).rejects.toThrow("input is not allowed for this token");
+    expect(ran).toBe(0);
+    await expect(run({ project: "mine" }, limits)).resolves.toMatchObject({ ok: true });
+  });
+
   it("preserves the child tool's own rate limit", async () => {
     const limited = readTool("limited", async () => ({ ok: true }), { key: "pipeline-test-limit", max: 1, windowMs: 60_000 });
     const out = await runReadPipeline({ mode: "sequential", continueOnError: true, calls: [
