@@ -18,7 +18,7 @@ interface Run {
 }
 
 /** Run `mso_cmd_runtime desktop …` with the transport replaced. */
-function run(args: string[]): Run {
+function run(args: string[], env: Record<string, string> = {}): Run {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mso-desktop-cli-"));
   const calls = path.join(dir, "calls");
   // Tab-separated so a JSON body is never re-split; the label is a fixed token.
@@ -46,7 +46,7 @@ mso_cmd_runtime desktop ${args.map((a) => JSON.stringify(a)).join(" ")}
     out = execFileSync("bash", ["-c", script], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, MSO_DESKTOP_TEST_ROOT: root, MSO_DESKTOP_TEST_CALLS: calls },
+      env: { ...process.env, MSO_DESKTOP_TEST_ROOT: root, MSO_DESKTOP_TEST_CALLS: calls, ...env },
     });
   } catch (error) {
     refused = String((error as { stderr?: Buffer }).stderr ?? "");
@@ -63,6 +63,16 @@ describe("mso desktop", () => {
     expect(run(["containers"]).calls).toEqual(["GET /api/v1/desktop/containers"]);
     // status renders a table from the same call, so an empty inventory says so.
     expect(run(["status"]).out.trim()).toBe("no bot desktop containers (label grokbot.desktop=1)");
+  });
+
+  it("still answers status on a minimal host without the optional `column` tool", () => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "mso-desktop-bin-"));
+    try {
+      for (const tool of ["bash", "cat", "jq"]) {
+        fs.symlinkSync(execFileSync("bash", ["-c", 'command -v "$1"', "_", tool], { encoding: "utf8" }).trim(), path.join(bin, tool));
+      }
+      expect(run(["status"], { PATH: bin })).toMatchObject({ out: "no bot desktop containers (label grokbot.desktop=1)\n", refused: "" });
+    } finally { fs.rmSync(bin, { recursive: true, force: true }); }
   });
 
   it("streams the screenshot to stdout as binary", () => {
