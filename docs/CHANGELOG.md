@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-21
 
+**Fixed**
+
+- `mcp` return V3 tool names from workflow start orientation
+
 **Docs**
 
 - `mcp` name V3 tools in official skills and integration pointers
