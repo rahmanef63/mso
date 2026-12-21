@@ -9,8 +9,12 @@ const roots: string[] = [];
 
 // An operator's global git config can rewrite URLs (`url.<base>.insteadOf`),
 // which would make these assertions depend on the machine instead of on the
-// helper under test. Point every git call at no config at all.
-const HERMETIC_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+// helper under test. Point every git call at no config at all, including the
+// GIT_CONFIG_COUNT/KEY/VALUE entries that cloud workspaces inject through the environment.
+const HERMETIC_ENV = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_CONFIG"))),
+  GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+} as unknown as NodeJS.ProcessEnv;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync("git", args, { cwd, encoding: "utf8", env: HERMETIC_ENV }).trim();
