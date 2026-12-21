@@ -100,6 +100,13 @@ describe("OAuth consent approval", () => {
     expect(mocks.storeCode).toHaveBeenCalledWith("mso_code_test", expect.objectContaining({ clientId: "chatgpt-mso", profile: "full" }));
   });
 
+  it("explains a full registration list instead of failing with a server error", async () => {
+    mocks.getClient.mockResolvedValue(null);
+    mocks.ensureClient.mockRejectedValueOnce(new Error("MCP client registration capacity reached"));
+    await expect(approve(form())).resolves.toMatchObject({ ok: false, error: expect.stringContaining("Too many clients") });
+    expect(mocks.storeCode).not.toHaveBeenCalled();
+  });
+
   it("does not authorize a registered client at another callback", async () => {
     expect(await approve(form("https://attacker.example/callback"))).toMatchObject({ ok: false });
     expect(mocks.storeCode).not.toHaveBeenCalled();
