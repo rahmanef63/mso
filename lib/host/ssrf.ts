@@ -88,8 +88,14 @@ function isForbiddenIpv6(address: string): boolean {
   const mapped = bytes.slice(0, 10).every((value) => value === 0) &&
     ((bytes[10] === 0xff && bytes[11] === 0xff) || (bytes[10] === 0 && bytes[11] === 0));
   if (mapped) return isForbiddenIpv4(`${bytes[12]}.${bytes[13]}.${bytes[14]}.${bytes[15]}`);
+  // Transition prefixes deliver to the IPv4 address they carry (NAT64, SIIT, 6to4).
+  const v4At = (at: number) => isForbiddenIpv4(bytes.slice(at, at + 4).join("."));
+  const zeros = (from: number, to: number) => bytes.slice(from, to).every((value) => value === 0);
+  if (bytes[0] === 0 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b) return !zeros(4, 12) || v4At(12);
+  if (zeros(0, 8) && bytes[8] === 0xff && bytes[9] === 0xff && zeros(10, 12)) return v4At(12);
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) return v4At(2);
   if ((bytes[0] & 0xfe) === 0xfc) return true; // fc00::/7 unique-local
-  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  if (bytes[0] === 0xfe && (bytes[1] & 0x80) === 0x80) return true; // fe80::/10 link-local, fec0::/10 site-local
   if (bytes[0] === 0xff) return true; // multicast
   if (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x0d && bytes[3] === 0xb8) return true; // docs
   if (bytes[0] === 0x01 && bytes.slice(1, 8).every((value) => value === 0)) return true; // discard-only 100::/64
