@@ -1,4 +1,5 @@
 import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
+import { readRequestJson } from "@/lib/security/request-body";
 import {
   approveDevice,
   isApproved,
@@ -32,7 +33,7 @@ export async function handlePostDevices(req: MsoRequest): Promise<Response> {
 
   let body: { action?: string; deviceId?: string; label?: string; role?: unknown };
   try {
-    body = await req.json();
+    body = await readRequestJson(req, 16 * 1024);
   } catch {
     return MsoResponse.json({ error: "Invalid request body" }, { status: 400 });
   }

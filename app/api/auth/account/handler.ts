@@ -1,4 +1,5 @@
 import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
+import { readRequestJson } from "@/lib/security/request-body";
 import { AccountProfileError, readAccountProfile, writeAccountProfile } from "@/lib/auth/account-profile";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
@@ -25,7 +26,7 @@ export async function handlePostAccount(req: MsoRequest): Promise<Response> {
   }
   let body: { name?: unknown; icon?: unknown };
   try {
-    body = await req.json();
+    body = await readRequestJson(req, 128 * 1024);
   } catch {
     return MsoResponse.json({ error: "invalid_body" }, { status: 400, headers: noStore });
   }

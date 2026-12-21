@@ -1,4 +1,5 @@
 import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
+import { readRequestJson } from "@/lib/security/request-body";
 import { LoginPasswordError, rotateLoginPassword, type LoginPasswordCode } from "@/lib/auth/login-password";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
@@ -25,7 +26,7 @@ export async function handlePostPassword(req: MsoRequest): Promise<Response> {
   }
   let body: { currentPassword?: unknown; newPassword?: unknown; confirmPassword?: unknown };
   try {
-    body = await req.json();
+    body = await readRequestJson(req, 16 * 1024);
   } catch {
     return MsoResponse.json({ error: "invalid_body" }, { status: 400, headers: noStore });
   }

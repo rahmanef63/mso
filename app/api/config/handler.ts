@@ -177,6 +177,9 @@ export async function handleDeleteConfig(req: MsoRequest): Promise<Response> {
   }
   const slug = new URL(req.url).searchParams.get("provider")?.trim();
   if (!slug) return MsoResponse.json({ error: "provider required" }, { status: 400 });
+  try { safeProviderId(slug); } catch (error) {
+    return MsoResponse.json({ error: errorMessage(error) }, { status: 400 });
+  }
   await hostCredentialStore().deleteKey(undefined, slug);
   await removeCustomProvider(slug);
   await removeOAuthBundle(slug);
