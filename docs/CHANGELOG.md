@@ -38,6 +38,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- submit complete setup requests before early rejection
 - `orca` run every scripts/**/*.test.mjs suite in bun run check
 
 **Docs**
