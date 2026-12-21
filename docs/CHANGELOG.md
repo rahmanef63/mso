@@ -10,8 +10,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` keep feature content clear of window edges across five shells
 - `shell` remove the extra window inset and add Change OS to right-click
-- `assistant` adapt the Manef chat layout and handle missing Alfa reads
 - `update` restart a replaced Rust shell after verified updates with owner opt-in
+- `assistant` adapt the Manef chat layout and handle missing Alfa reads
 
 **Tests**
 
@@ -26,14 +26,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `integrations` manage named connections from the Svelte view
 - `rust` move the integrations catalog out of compressed TypeScript
 - `rust` add a Dokploy client that is safe to retry
-- `rust` add credential policy, sandbox and vault crates
 - `rust` start the Rust server port with step 0
 
 **Fixed**
 
 - verify the demo folder on write and stabilize Rust loopback fixtures
 - format Dokploy retries and clarify installer and scanner failures
-- validate owner routing, MCP, installers, shell and Rust integration
 - `mcp` publish the ChatGPT file upload bridge on mso_terminal
 - `mcp` call V3 tools from the MCP Apps widget
 - `frontend` keep the frame comment filter parseable for Semgrep
@@ -57,11 +55,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `mcp` name V3 tools in official skills and integration pointers
-- `security` keep ~/.ssh readable in the agent sandbox profile
-- `security` design host credential boundary for the Rust port
 
 **Chores**
 
+- remove dead code and stale evidence docs
 - `features` ratchet fixed radius and px font sizes in feature modules
 
 **CI**
@@ -1324,14 +1321,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `e2e` right-click the desktop from its measured box
 - `e2e` scope workflow directory assertions to the panel
-
-## 2026-10-12
-
-**Added**
-
-- `channels` start an Agent group from a bound Telegram group
-- `agent-group` multi-agent discussion groups over Hermes profiles
-
-**Fixed**
-
-- `agent-group` spawn hermes by name to keep build tracing static

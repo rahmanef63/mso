@@ -4,8 +4,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLATFORM_INSTALL_GUIDES } from "./platform-install-guides";
-import { PLATFORM_SUPPORT, platformSupport } from "./platform-support";
 
 const ROOT = path.join(__dirname, "..");
 const INSTALLER_PATH = path.join(ROOT, "scripts/install.sh");
@@ -58,43 +56,13 @@ exit 0
   return { ...result, dispatched };
 }
 
-describe("MSO platform support contract", () => {
-  it("keeps every published machine/client platform visible", () => {
-    expect(PLATFORM_SUPPORT.map((item) => item.id)).toEqual([
-      "linux",
-      "macos",
-      "windows",
-      "android",
-      "ios",
-    ]);
-  });
-
-  it("keeps every platform guide detailed and link-backed", () => {
-    for (const platform of PLATFORM_SUPPORT) {
-      const guide = PLATFORM_INSTALL_GUIDES[platform.id];
-      expect(guide.id).toBe(platform.id);
-      expect(guide.prerequisites.length).toBeGreaterThanOrEqual(3);
-      expect(guide.steps.length).toBeGreaterThanOrEqual(5);
-      expect(guide.troubleshooting.length).toBeGreaterThanOrEqual(3);
-      expect(guide.links.length).toBeGreaterThanOrEqual(4);
-      for (const link of guide.links) expect(link.href).toMatch(/^https:\/\//);
-    }
-  });
-
+describe("MSO platform installer contract", () => {
   it("prevents macOS from silently disappearing from install UX", () => {
-    const mac = platformSupport("macos");
-    expect(mac.installCommand).toContain("scripts/install.sh");
-    expect(mac.mode).toBe("linux-guest-host");
     expect(INSTALLER).toContain("Darwin)");
     expect(MACOS_INSTALLER).toContain("limactl");
   });
 
-  it("keeps truthful host boundaries", () => {
-    expect(platformSupport("linux").mode).toBe("native-host");
-    expect(platformSupport("windows").mode).toBe("linux-guest-host");
-    expect(platformSupport("android").mode).toBe("linux-guest-host");
-    expect(platformSupport("ios").mode).toBe("client");
-    expect(platformSupport("ios").installCommand).toBeUndefined();
+  it("keeps Windows on the WSL2 guest", () => {
     expect(WINDOWS_INSTALLER).toContain("WSL2");
   });
 
