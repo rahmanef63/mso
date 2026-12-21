@@ -83,7 +83,7 @@
 
 <style>
   .app-card {
-    display: grid; gap: 0.625rem; min-width: 0; padding: var(--feature-padding, 0.875rem);
+    display: grid; gap: 0.625rem; min-width: 0; padding: var(--feature-gap, 0.75rem);
     border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.75rem); background: var(--feature-panel, var(--panel));
   }
   .app-card[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }

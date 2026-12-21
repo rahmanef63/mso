@@ -44,7 +44,7 @@
 <style>
   .docs-groups { display: grid; gap: 0.625rem; min-width: 0; }
   .docs-note { overflow-wrap: anywhere; margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .docs-card { padding: var(--feature-padding, 0.875rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; }
+  .docs-card { padding: var(--feature-gap, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; }
   .docs-card h3 { margin: 0 0 0.5rem; font-size: 1.075em; color: var(--text); }
   ul { margin: 0; padding-inline-start: 1.375rem; overflow-wrap: anywhere; }
   li + li { margin-block-start: 0.375rem; }

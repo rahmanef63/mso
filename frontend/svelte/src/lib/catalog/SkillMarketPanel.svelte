@@ -143,7 +143,7 @@
     display: grid;
     gap: 0.375rem;
     justify-items: start;
-    padding: var(--feature-padding);
+    padding: var(--feature-gap, 0.75rem);
     border: var(--feature-rule);
     border-radius: var(--feature-panel-radius);
     background: var(--feature-panel);

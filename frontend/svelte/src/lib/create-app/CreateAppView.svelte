@@ -201,7 +201,7 @@
   .ca-inputs { margin: 0; padding: 0; border: none; min-width: 0; }
   .ca-switch { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-block-start: var(--feature-gap); }
   .ca-switch [aria-pressed="true"] { background: var(--feature-action); color: var(--accent-text); }
-  .ca-manifest { min-width: 0; align-self: start; background: var(--feature-panel); padding: var(--feature-padding);
+  .ca-manifest { min-width: 0; align-self: start; background: var(--feature-panel); padding: var(--feature-gap, 0.75rem);
     border: var(--feature-rule); border-radius: var(--feature-panel-radius); }
   .ca-manifest pre { font: 0.875em/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
   .ca-registry-panel { min-width: 0; margin-block-start: var(--feature-gap); }

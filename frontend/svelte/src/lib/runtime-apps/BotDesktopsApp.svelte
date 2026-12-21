@@ -217,7 +217,7 @@
 </section>
 
 <style>
-  .bd-empty { margin-block: var(--feature-padding); padding: var(--feature-padding); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
+  .bd-empty { margin-block: var(--feature-gap, 0.75rem); padding: var(--feature-gap, 0.75rem); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .bd-empty p { margin: .25rem 0 0; max-width: 55ch; }
   .bd-bar { flex-wrap: wrap; gap: 0.5rem; }
   .bd-flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }

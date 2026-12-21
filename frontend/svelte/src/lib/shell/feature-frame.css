@@ -43,7 +43,7 @@
 }
 
 .win-frame[data-chrome="dashboard"] .win-bar {
-  padding: 0.25rem var(--feature-padding);
+  padding: 0.25rem var(--feature-gap, 0.75rem);
   background: var(--panel-solid);
 }
 

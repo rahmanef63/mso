@@ -151,7 +151,7 @@
 </article>
 
 <style>
-  .card { display: grid; gap: var(--feature-gap); padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); min-width: 0; overflow-wrap: anywhere; align-content: start; container-type: inline-size; }
+  .card { display: grid; gap: var(--feature-gap); padding: var(--feature-gap, 0.75rem); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); min-width: 0; overflow-wrap: anywhere; align-content: start; container-type: inline-size; }
   .card[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .card-title h3, .card-confirm p { margin: 0; }

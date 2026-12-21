@@ -215,7 +215,7 @@
 </section>
 
 <style>
-  .connect { display: grid; gap: var(--feature-gap); min-width: 0; padding: var(--feature-padding); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
+  .connect { display: grid; gap: var(--feature-gap); min-width: 0; padding: var(--feature-gap, 0.75rem); border-radius: var(--feature-panel-radius); background: var(--feature-panel); }
   .hint { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .modes { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .modes button, .actions button { min-height: var(--ui-control-height); font-size: 0.8125rem; }

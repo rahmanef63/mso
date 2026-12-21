@@ -57,7 +57,7 @@ Tokens with real declared values, all in the token sheet:
 | `--blur` | `26px` | `26px` | `:19`, `:68`, `:115` |
 | `--ui-control-height` | `2.5rem` | `2.5rem` | `:47` |
 
-Each window overrides the base control height and declares `--feature-padding`,
+Each window overrides the base control height and declares
 `--feature-gap`, `--ui-control-padding` and `--feature-sidebar-width` in
 `shell/feature-surface.css`. Use the [presentation rules](./FRONTEND-CONTRACT.md)
 for sizing and navigation. A feature can change the arrangement of its tools

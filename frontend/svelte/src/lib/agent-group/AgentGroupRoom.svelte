@@ -101,7 +101,7 @@
 </div>
 
 <style>
-  .ag-room { padding: var(--feature-padding); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); display: grid; gap: var(--feature-gap); min-width: 0; overflow-wrap: anywhere; }
+  .ag-room { padding: var(--feature-gap, 0.75rem); border: var(--feature-rule); border-radius: var(--feature-panel-radius); background: var(--feature-panel); display: grid; gap: var(--feature-gap); min-width: 0; overflow-wrap: anywhere; }
   .ag-room-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .ag-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .ag-topic-form { display: grid; gap: 0.5rem; }

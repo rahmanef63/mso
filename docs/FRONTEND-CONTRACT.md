@@ -85,7 +85,7 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   Keep primary actions visible. Move secondary actions into reachable rows or menus.
   Keep local scroll and zoom on canvases, editors and wide tables.
 - Inherit theme colors from `styles.css`. `shell/feature-surface.css` supplies
-  `--feature-padding`, `--feature-gap`, `--feature-sidebar-width`, `--feature-panel`,
+  `--feature-gap`, `--feature-sidebar-width`, `--feature-panel`,
   `--feature-panel-radius` and `--ui-control-padding` per OS. Respect
   `--ui-control-height` (44px minimum on iOS, 48px on Android) for touch actions.
 - Sidebar and rail widths belong to the shell. Compose the shell chrome component; do not

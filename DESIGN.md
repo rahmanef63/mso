@@ -274,7 +274,7 @@ Honest list. None of these are fixed here; this file only records them.
    carry most of them.
 6. **Dashboard lacks a fixed rhythm token.** Its profile declares `density: "dense"`, but the
    spacing base is `0.25rem` for every preset and no dashboard-specific spacing token exists.
-7. **Feature tokens live outside the global sheet.** `--feature-padding`, `--feature-gap`,
+7. **Feature tokens live outside the global sheet.** `--feature-gap`,
    `--feature-sidebar-width`, `--feature-type`, `--ui-control-radius` and
    `--ui-control-padding` are declared per shell on `.win-frame` in
    `shell/feature-surface.css` and read by more than 20 feature modules. `styles.css` itself

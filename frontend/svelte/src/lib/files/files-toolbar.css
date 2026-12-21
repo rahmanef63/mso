@@ -83,7 +83,7 @@
 }
 .files-shell.is-dashboard { display: flex; flex-direction: column; padding: 0; gap: 0; height: 100%; }
 .files-shell.is-dashboard .files-body { overflow-y: auto; flex: 1; align-content: start; }
-.files-shell.is-dashboard .files-compact-footer { padding-inline: var(--feature-padding); }
+.files-shell.is-dashboard .files-compact-footer { padding-inline: var(--feature-gap, 0.75rem); }
 .files-shell:is(.is-ios-files, .is-android-files) .files-toolbar {
   grid-template-columns: minmax(0, 1fr) auto;
   background: transparent;
