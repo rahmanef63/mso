@@ -1,14 +1,15 @@
+import { HostError } from "@/lib/host/host-error";
 import { runProgram } from "@/lib/managed-apps/runner";
 
 // The Camoufox display is a systemd USER unit (`~/.config/systemd/user/`), which is
-// the whole reason this module can exist: mso runs as `User=rahman`, so
+// the whole reason this module can exist: mso runs as an ordinary user, so
 // `systemctl --user` needs neither sudo nor a polkit rule. It used to be a system
 // unit, and then nothing short of a root shell could stop it — the Browser app could
 // hide itself from the dock while a headless Firefox + Xvfb + x11vnc kept burning a
 // core and 1.5 GB on the host. Turning the app off in the UI now turns the process
 // off, because these are the same switch.
 //
-// Boot survival is `loginctl enable-linger rahman` (already set), NOT the unit.
+// Boot survival is `loginctl enable-linger <service user>` (the installer sets it), NOT the unit.
 const UNIT = "camoufox-vnc.service";
 
 export interface CamoufoxServiceStatus {
@@ -114,8 +115,8 @@ export async function camoufoxStatus(): Promise<CamoufoxServiceStatus> {
  *  steady state now, not a bug. */
 export async function setCamoufoxEnabled(on: boolean): Promise<CamoufoxServiceStatus> {
   const status = await show();
-  if (status.bus === "unavailable") throw new Error("The user service bus is unreachable.");
-  if (!status.installed) throw new Error("camoufox-vnc.service is not installed on this host");
+  if (status.bus === "unavailable") throw new HostError("The user service bus is unreachable.", 503);
+  if (!status.installed) throw new HostError("camoufox-vnc.service is not installed on this host", 409);
 
   const result = await runProgram("systemctl", ["--user", on ? "start" : "stop", UNIT], 30_000);
   if (result.code !== 0) {
