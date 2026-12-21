@@ -10,6 +10,9 @@ const bool = (description: string) => ({ type: "boolean", description });
 export const V3_TERMINAL_TOOL: CapabilityTool = defineV3Tool({
   name: "mso_terminal",
   title: "MSO Terminal & Files",
+  // ChatGPT passes a conversation file only to parameters listed here; the
+  // legacy fs_upload_file bridge carried it, and the upload action needs it too.
+  meta: { "openai/fileParams": ["file"] },
   description:
     "Consolidated terminal and filesystem capability for one runtime. Use for directory listing, reading, writing, editing, copying, moving, deleting, metadata, glob and content search, guarded uploads and exports, disk usage, shell execution, bounded background jobs, and interactive PTY sessions. Filesystem changes stay inside configured roots; execute and PTY actions require exec scope, reject mismatched targets, and never grant admin privilege via arguments.",
   category: "terminal",
