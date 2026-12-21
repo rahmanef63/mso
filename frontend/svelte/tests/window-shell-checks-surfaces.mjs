@@ -57,12 +57,13 @@ export async function runSurfaceChecks({ check, browser, base }) {
             padding: getComputedStyle(body).padding,
             overflow: body.scrollWidth - body.clientWidth,
             secondRow: field.bottom <= button.top,
-            fieldHeight: field.height,
-            buttonHeight: button.height,
+            fieldHeight: field.height, buttonHeight: button.height,
+            inset: field.left - body.getBoundingClientRect().left,
           };
         });
         assert.equal(sizes.container, "feature");
         assert.equal(sizes.padding, "0px");
+        assert.ok(sizes.inset >= 8 && sizes.inset <= 20, `${profile} search inset is ${sizes.inset}px`);
         assert.ok(sizes.overflow <= 1, `${profile} overflows by ${sizes.overflow}px`);
         assert.ok(sizes.secondRow, "actions need their own row below the narrow search field");
         if (mobile) {
@@ -106,7 +107,6 @@ export async function runSurfaceChecks({ check, browser, base }) {
       }
     });
   }
-
   await check("changing a device role requires confirmation", async () => {
     const page = await browser.newPage();
     const writes = [];
