@@ -1,3 +1,4 @@
+import { assertNoConnectionDependents } from "./connection-dependents";
 import { clearGoogleRuntime } from "./google-native-state";
 import { isGoogleProvider, GOOGLE_APP_PROVIDER } from "./google-native-config";
 import { variableKey, assertNoVariableReferences } from "./connection-variables";
@@ -95,10 +96,7 @@ export async function integrationManage(input:Record<string,unknown>){
     if(action==="connection.default")profile.defaults[provider]=connection;
     if(action==="connection.rename"){c.label=connectionLabel(input.label);c.updatedAt=Date.now();}
     if(action==="connection.delete"){
-      if(provider===GOOGLE_APP_PROVIDER&&Object.values(profile.connections).some(rows=>Object.values(rows).some(x=>isGoogleProvider(x.provider)&&x.values.appConnection===connection)))throw new IntegrationError("google_app_has_connections",409);
-      if(Object.values(state.users).some(u=>Object.values(u.connections).some(rows=>Object.values(rows).some(x=>x.sharedFrom?.user===user&&x.sharedFrom.connection===connection&&x.provider===provider))))throw new IntegrationError("connection_has_shared_dependents",409);
-      if(state.bindings.some(b=>b.user===user&&b.connections[provider]===connection))throw new IntegrationError("connection_has_folder_binding",409);
-      if(Object.values(profile.connections).some(rows=>Object.values(rows).some(x=>x.source==="composio"&&x.external?.brokerConnection===connection&&provider==="composio")))throw new IntegrationError("broker_has_linked_connections",409);
+      assertNoConnectionDependents(state,user,provider,connection);
       delete profile.connections[provider][connection];if(profile.defaults[provider]===connection)delete profile.defaults[provider];return{ok:true,action,user,provider,connection};
     }
     if(action==="credential.delete"){
