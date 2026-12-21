@@ -97,6 +97,13 @@ describe("a V3 action keeps the identity of the capability it delegates to", () 
     expect(bases.at(-1)).toMatchObject({ kind: "error", message: expect.stringContaining("rate limited") });
   });
 
+  it("stops a command at the shorter timeout the caller asked for", async () => {
+    const started = Date.now();
+    const result = await call("mso_terminal", { action: "execute", command: "sleep 6", cwd: project, timeout_ms: 300 });
+    expect(result).toMatchObject({ kind: "success", result: { data: { stderr: expect.stringContaining("timed out") } } });
+    expect(Date.now() - started).toBeLessThan(4_000);
+  });
+
   it("never lets a __proto__ key supply an argument", async () => {
     const args = JSON.parse('{"action":"mkdir","path":"x","__proto__":{"to":"inherited"}}') as Record<string, unknown>;
     const mapped = V3_TOOLS_BY_NAME.get("mso_terminal")!.actions!.mkdir!.canonicalArgs!(args);
