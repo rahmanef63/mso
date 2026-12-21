@@ -6,6 +6,7 @@ import type {
 } from "./types";
 import type { Scope } from "@/lib/capabilities/scope";
 import { assertA2ADestinationAuthority } from "./destination-authority";
+import { isA2ALoopbackUrl } from "./network";
 import {
   a2aObject,
   a2aTransport,
@@ -228,5 +229,8 @@ export async function discoverA2AAgent(
   const card = normalizeA2AAgentCard(raw);
   const selectedInterface = selectA2AInterface(card);
   assertA2ADestinationAuthority(selectedInterface.url, scope);
+  // Exec authority covers loopback the owner named, not loopback a remote peer chose.
+  if (isA2ALoopbackUrl(selectedInterface.url) && !isA2ALoopbackUrl(cardUrl))
+    throw new Error("A2A public Agent Card must not select a loopback interface");
   return { cardUrl, card, selectedInterface, authorityScope: scope };
 }
