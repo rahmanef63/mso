@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { buildLimitedSpawn, measureMemoryBudget, MIN_WORKER_FLOOR_MIB, sampleProcessTreeRssMiB, WORKER_HARD_CAP_MIB } from "./memory-budget";
 import { atomicWriteJson, ensureArtCraftDirs, isPathInside } from "./paths";
+import { processGroupRuns } from "./process-group";
 import type { ArtCraftJobRecord } from "./types";
 const execFileAsync = promisify(execFile);
 const DEFAULT_MAX_OUTPUT = 256 * 1024, DEFAULT_TIMEOUT_MS = 60_000, KILL_GRACE_MS = 400, LOCK_STALE_MS = 30 * 60_000, LOCK_WAIT_MAX_MS = 120_000, LOCK_POLL_MS = 40;
@@ -30,7 +31,6 @@ function systemdBusEnv(base: Record<string, string>): Record<string, string> {
 }
 const errCode = (err: unknown): string => (err as NodeJS.ErrnoException).code ?? "";
 const isPidAlive = (pid: number): boolean => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (err) { return errCode(err) === "EPERM"; } };
-const isGroupAlive = (pid: number): boolean => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(-pid, 0); return true; } catch (err) { return errCode(err) === "EPERM"; } };
 interface JobsFile { schemaVersion: 1; updatedAt: string; jobs: Record<string, ArtCraftJobRecord>; } interface LockInfo { pid: number; jobId: string; acquiredAt: string; }
 interface QueueOptions { rootDir?: string; maxOutputBytes?: number; } interface HookResult { artifacts?: ArtCraftJobRecord["artifacts"]; outputPath?: string; result?: Record<string, unknown>; }
 interface EnqueueSpec { job: ArtCraftJobRecord; binaryPath: string; argv: string[]; timeoutMs?: number; limitMiB?: number; allowUnguardedMemory?: boolean; forceHardLimitAvailable?: boolean; onBeforePublish?: (stagingDir: string) => Promise<HookResult>; } interface ActiveEntry { pid: number; unitName?: string; cancelRequested: boolean; done: Promise<void>; }
@@ -67,7 +67,7 @@ async function killProcessTree(pid: number, unitName: string | undefined): Promi
 }
 async function reapProcessGroup(pid: number, unitName: string | undefined): Promise<boolean> {
   if (unitName) await execFileAsync("systemctl", ["--user", "kill", unitName]).catch(() => {}); if (pid > 0) { try { process.kill(-pid, "SIGKILL"); } catch { /* gone */ } }
-  for (let i = 0; i < 25; i += 1) { if (!isGroupAlive(pid)) return true; await sleep(20); } return !isGroupAlive(pid);
+  for (let i = 0; i < 25; i += 1) { if (!(await processGroupRuns(pid))) return true; await sleep(20); } return !(await processGroupRuns(pid));
 }
 export function createArtCraftQueue(opts: QueueOptions = {}) {
   const maxOutputBytes = opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
