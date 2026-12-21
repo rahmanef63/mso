@@ -10,14 +10,19 @@ pub struct Repo {
 
 impl Repo {
     pub fn at(root: &Path) -> Self {
-        Repo { root: root.to_path_buf() }
+        Repo {
+            root: root.to_path_buf(),
+        }
     }
 
     /// Repository that contains the current directory.
     pub fn discover() -> Result<Self, String> {
         let out = run(Path::new("."), &["rev-parse", "--show-toplevel"])?;
-        let root = String::from_utf8(out).map_err(|_| "repository path is not UTF-8".to_string())?;
-        Ok(Repo { root: PathBuf::from(root.trim_end()) })
+        let root =
+            String::from_utf8(out).map_err(|_| "repository path is not UTF-8".to_string())?;
+        Ok(Repo {
+            root: PathBuf::from(root.trim_end()),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -38,7 +43,11 @@ impl Repo {
     }
 
     pub fn tag_commit(&self, tag: &str) -> Result<String, String> {
-        let out = self.git(&["rev-parse", "--verify", &format!("refs/tags/{tag}^{{commit}}")])?;
+        let out = self.git(&[
+            "rev-parse",
+            "--verify",
+            &format!("refs/tags/{tag}^{{commit}}"),
+        ])?;
         Ok(String::from_utf8_lossy(&out).trim().to_string())
     }
 

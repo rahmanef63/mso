@@ -9,7 +9,10 @@ const USAGE: &str = "usage: mso-release <command>
   pin <tag>    rewrite the release-pin block in scripts/install.sh for <tag>, then check";
 
 fn print_report(report: &Report) {
-    println!("installer pinned to {} ({})", report.pin.tag, report.pin.commit);
+    println!(
+        "installer pinned to {} ({})",
+        report.pin.tag, report.pin.commit
+    );
     for ((key, file), digest) in mso_release::pin::PAYLOADS.iter().zip(&report.pin.digests) {
         println!("  {key:<14} scripts/{file:<18} {digest}");
     }
@@ -25,7 +28,12 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    let result = match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         ["check"] => installer::check(&repo),
         ["pin", tag] => installer::pin_release(&repo, tag),
         _ => {

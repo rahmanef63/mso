@@ -32,27 +32,44 @@ pub struct Pin {
 
 /// Same grammar the self-update stable channel accepts, with the `v` required.
 pub fn valid_tag(tag: &str) -> bool {
-    let Some(rest) = tag.strip_prefix('v') else { return false };
+    let Some(rest) = tag.strip_prefix('v') else {
+        return false;
+    };
     let parts: Vec<&str> = rest.split('.').collect();
     parts.len() == 3
-        && parts.iter().all(|p| (1..=4).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
+        && parts
+            .iter()
+            .all(|p| (1..=4).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
 pub fn valid_hex(value: &str, len: usize) -> bool {
-    value.len() == len && value.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    value.len() == len
+        && value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// Line span `(begin, end)` of the single pin block (indices of the marker lines).
 fn block_span(lines: &[&str]) -> Result<(usize, usize), String> {
-    let begins: Vec<usize> = lines.iter().enumerate().filter(|(_, l)| l.starts_with(BEGIN)).map(|(i, _)| i).collect();
-    let ends: Vec<usize> = lines.iter().enumerate().filter(|(_, l)| l.trim_end() == END).map(|(i, _)| i).collect();
+    let begins: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.starts_with(BEGIN))
+        .map(|(i, _)| i)
+        .collect();
+    let ends: Vec<usize> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.trim_end() == END)
+        .map(|(i, _)| i)
+        .collect();
     match (begins.as_slice(), ends.as_slice()) {
         ([b], [e]) if b < e => Ok((*b, *e)),
         _ => Err("scripts/install.sh must contain exactly one release-pin block".into()),
     }
 }
 
-fn assignment<'a>(line: &'a str) -> Option<(&'a str, &'a str)> {
+fn assignment(line: &str) -> Option<(&str, &str)> {
     let (key, value) = line.split_once('=')?;
     let value = value.strip_prefix('"')?.strip_suffix('"')?;
     Some((key, value))
@@ -63,16 +80,24 @@ pub fn parse(bootstrap: &str) -> Result<Pin, String> {
     let (begin, end) = block_span(&lines)?;
     let mut fields: Vec<(&str, &str)> = Vec::new();
     for line in &lines[begin + 1..end] {
-        let (key, value) = assignment(line).ok_or_else(|| format!("unexpected line in release pin: {line}"))?;
+        let (key, value) =
+            assignment(line).ok_or_else(|| format!("unexpected line in release pin: {line}"))?;
         if fields.iter().any(|(k, _)| *k == key) {
             return Err(format!("duplicate {key} in release pin"));
         }
         fields.push((key, value));
     }
-    let get = |key: &str| fields.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string());
+    let get = |key: &str| {
+        fields
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.to_string())
+    };
     let expected = 2 + PAYLOADS.len();
     if fields.len() != expected {
-        return Err(format!("release pin must have exactly {expected} assignments"));
+        return Err(format!(
+            "release pin must have exactly {expected} assignments"
+        ));
     }
     let tag = get("RELEASE_TAG").ok_or("release pin is missing RELEASE_TAG")?;
     let commit = get("RELEASE_COMMIT").ok_or("release pin is missing RELEASE_COMMIT")?;
@@ -90,11 +115,18 @@ pub fn parse(bootstrap: &str) -> Result<Pin, String> {
         }
         digests.push(digest);
     }
-    Ok(Pin { tag, commit, digests })
+    Ok(Pin {
+        tag,
+        commit,
+        digests,
+    })
 }
 
 fn render_fields(pin: &Pin) -> Vec<String> {
-    let mut out = vec![format!("RELEASE_TAG=\"{}\"", pin.tag), format!("RELEASE_COMMIT=\"{}\"", pin.commit)];
+    let mut out = vec![
+        format!("RELEASE_TAG=\"{}\"", pin.tag),
+        format!("RELEASE_COMMIT=\"{}\"", pin.commit),
+    ];
     for ((key, _), digest) in PAYLOADS.iter().zip(&pin.digests) {
         out.push(format!("{key}=\"{digest}\""));
     }
@@ -120,12 +152,18 @@ mod tests {
     use super::*;
 
     fn sample(tag: &str) -> Pin {
-        Pin { tag: tag.into(), commit: "a".repeat(40), digests: vec!["b".repeat(64), "c".repeat(64), "d".repeat(64)] }
+        Pin {
+            tag: tag.into(),
+            commit: "a".repeat(40),
+            digests: vec!["b".repeat(64), "c".repeat(64), "d".repeat(64)],
+        }
     }
 
     fn bootstrap_with(pin: &Pin) -> String {
         let body = render_fields(pin).join("\n");
-        format!("#!/usr/bin/env bash\nset -e\n{BEGIN} (tool)\n{body}\n{END}\nRAW=\"$RELEASE_COMMIT\"\n")
+        format!(
+            "#!/usr/bin/env bash\nset -e\n{BEGIN} (tool)\n{body}\n{END}\nRAW=\"$RELEASE_COMMIT\"\n"
+        )
     }
 
     #[test]
@@ -153,7 +191,14 @@ mod tests {
         for ok in ["v0.3.0", "v10.0.1", "v1234.1.1"] {
             assert!(valid_tag(ok), "{ok}");
         }
-        for bad in ["0.3.0", "v0.3", "v0.3.0-rc1", "v12345.0.0", "vx.y.z", "v0..1"] {
+        for bad in [
+            "0.3.0",
+            "v0.3",
+            "v0.3.0-rc1",
+            "v12345.0.0",
+            "vx.y.z",
+            "v0..1",
+        ] {
             assert!(!valid_tag(bad), "{bad}");
         }
     }
