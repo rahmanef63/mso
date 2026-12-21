@@ -9,10 +9,8 @@
     activeThreadId,
     status,
     note,
-    onSelect,
-    onNew,
-    onRename,
-    onDelete,
+    onSelect, onNew,
+    onRename, onDelete,
     onReload,
     onClose,
   }: {
@@ -29,11 +27,11 @@
   } = $props();
 
   let query = $state("");
+  let searchOpen = $state(false);
   let confirmDeleteId = $state<string | null>(null);
   let deletePending = $state(false);
   let editingId = $state<string | null>(null);
   let editingTitle = $state("");
-  const searchId = $props.id();
 
   let visibleThreads = $derived.by(() => {
     const needle = query.trim().toLowerCase();
@@ -56,7 +54,11 @@
     event.stopPropagation();
     if (deletePending) return;
     if (editingId || confirmDeleteId) void restoreRow();
-    else onClose?.();
+    else if (searchOpen) {
+      query = "";
+      searchOpen = false;
+      void tick().then(() => sidebar.querySelector<HTMLButtonElement>(".find-chat")?.focus());
+    } else onClose?.();
   }
 
   async function beginRename(thread: ThreadSummary) {
@@ -80,7 +82,7 @@
     deletePending = false;
     if (deleted) confirmDeleteId = null;
     await tick();
-    if (deleted) sidebar?.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+    if (deleted) sidebar?.querySelector<HTMLButtonElement>(".create-chat")?.focus();
     else pendingRow?.querySelector<HTMLButtonElement>(".cancel-delete")?.focus();
   }
 </script>
@@ -88,9 +90,14 @@
 <svelte:window onkeydown={(event) => { if (sidebar?.contains(event.target as Node)) handleKey(event); }} />
 <aside bind:this={sidebar} class="threads-pane" aria-label="Conversation threads">
   <div class="pane-head">
-    <button type="button" class="create-chat" onclick={onNew}>
-      <svg width="19" height="19" aria-hidden="true"><use href="#g-compose" /></svg>
-      New chat
+    <strong>Alfa</strong>
+    <button type="button" class="find-chat" aria-label="Search chats" title="Search chats" aria-expanded={searchOpen}
+      onclick={async () => {
+        searchOpen = !searchOpen;
+        if (!searchOpen) query = "";
+        else { await tick(); sidebar.querySelector<HTMLInputElement>("input[type=search]")?.focus(); }
+      }}>
+      <svg width="17" height="17" aria-hidden="true"><use href="#g-search" /></svg>
     </button>
     {#if onClose}
       <button type="button" class="hide-chats" onclick={onClose} aria-label="Close chats" title="Close chats">
@@ -99,23 +106,19 @@
     {/if}
   </div>
 
-  <label class="search-wrap" for={searchId}>
-    <span class="sr-only">Search chats</span>
-    <input
-      id={searchId}
-      type="search"
-      bind:value={query}
-      placeholder="Search chats"
-      autocomplete="off"
-    />
-  </label>
-
-  <h3>Chats{threads.length ? ` (${threads.length})` : ""}</h3>
+  <button type="button" class="create-chat" onclick={onNew}>
+    <svg width="17" height="17" aria-hidden="true"><use href="#g-compose" /></svg>
+    New chat
+  </button>
+  {#if searchOpen}
+    <input type="search" aria-label="Search chats" bind:value={query} placeholder="Search chats" autocomplete="off" />
+  {/if}
+  <h3>Recent chats</h3>
 
   <div class="thread-list" role={visibleThreads.length ? "list" : undefined}>
     {#if status === "loading" && threads.length === 0}
       <p class="pane-empty" role="status">Loading threads...</p>
-    {:else if visibleThreads.length === 0}
+    {:else if visibleThreads.length === 0 && (query.trim() || !note)}
       <p class="pane-empty">{query.trim() ? "No matching chats." : "No chats yet."}</p>
     {:else}
       {#each visibleThreads as thread (thread.id)}

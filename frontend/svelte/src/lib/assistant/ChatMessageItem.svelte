@@ -1,14 +1,10 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { formatRelativeTime } from "./assistant-presets";
   import type { AssistantMessage } from "./assistant-types";
   import MessageContent from "./MessageContent.svelte";
 
-  let {
-    msg,
-    streaming,
-    isLastAssistant,
-    onRetry,
-  }: {
+  let { msg, streaming, isLastAssistant, onRetry }: {
     msg: AssistantMessage;
     streaming: boolean;
     isLastAssistant: boolean;
@@ -18,9 +14,8 @@
   let copyLabel = $state("Copy");
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
-  let senderLabel = $derived(
-    msg.role === "user" ? "You" : msg.profileName ? `Alfa (${msg.profileName})` : "Alfa",
-  );
+  onDestroy(() => clearTimeout(copyTimer));
+  let senderLabel = $derived(msg.role === "user" ? "You" : msg.profileName ? `Alfa (${msg.profileName})` : "Alfa");
   let timeLabel = $derived(formatRelativeTime(msg.createdAt));
   let activitySummary = $derived.by(() => {
     if (msg.role !== "assistant") return null;
@@ -53,10 +48,7 @@
 </script>
 
 <article class={`chat-msg chat-${msg.role}`} data-role={msg.role}>
-  <header class="msg-head" class:sr-only={msg.role === "user"}>
-    <span class="msg-sender">{senderLabel}</span>
-    {#if timeLabel}<span class="msg-time">{timeLabel}</span>{/if}
-  </header>
+  <span class="sr-only">{senderLabel}</span>
   {#if activitySummary}
     <div class={`activity-row tone-${activitySummary.tone}`} role="status">
       <span class="activity-dot" aria-hidden="true"></span>
@@ -88,7 +80,16 @@
     </div>
   {/if}
   {#if msg.text}
-    <button type="button" class="msg-copy-btn" aria-live="polite" title={`Copy message from ${senderLabel}`} onclick={copyMessage}>{copyLabel}</button>
+    <footer class="msg-head">
+      {#if msg.profileName}<span class="msg-sender">{msg.profileName}</span>{/if}
+      {#if timeLabel}<span class="msg-time">{timeLabel}</span>{/if}
+      <button type="button" class="msg-copy-btn" aria-live="polite" title={`Copy message from ${senderLabel}`} onclick={copyMessage}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <rect x="8" y="8" width="13" height="13" rx="3" /><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" />
+        </svg>
+        <span class:sr-only={copyLabel === "Copy"}>{copyLabel}</span>
+      </button>
+    </footer>
   {/if}
 </article>
 
@@ -104,26 +105,25 @@
   }
   .chat-user {
     align-self: flex-end;
-    max-width: 85%;
+    max-width: 80%;
     justify-items: end;
   }
   .chat-user .msg-user-text {
     padding: 0.65rem 1rem;
-    border-radius: 1.25rem;
-    background: color-mix(in srgb, var(--accent) 10%, var(--panel-solid));
+    border-radius: var(--feature-panel-radius);
+    background: var(--fill);
   }
-  .msg-head {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    flex-wrap: wrap;
-  }
+  .msg-head { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
   .msg-sender { font-weight: 600; color: var(--text); }
   .msg-time { font-size: 0.84em; color: var(--muted); }
   .msg-copy-btn {
-    width: fit-content;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: var(--ui-control-height);
     font-size: 0.85em;
-    padding-inline: 0.4rem;
+    padding: 0;
     color: var(--muted);
     background: transparent;
     min-height: var(--ui-control-height);
@@ -135,7 +135,7 @@
     gap: 0.45rem;
     padding: 0.3rem 0.55rem;
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     font-size: 0.78rem;
     color: var(--muted);
@@ -154,7 +154,7 @@
   .activity-label { min-width: 0; overflow-wrap: anywhere; }
   .reasoning-box {
     border: 1px solid var(--border);
-    border-radius: 0.4rem;
+    border-radius: var(--ui-control-radius);
     padding: 0.35rem 0.6rem;
     background: var(--surface);
     min-width: 0;
@@ -186,7 +186,7 @@
     gap: 0.5rem;
     flex-wrap: wrap;
     padding: 0.5rem 0.625rem;
-    border-radius: 0.4rem;
+    border-radius: var(--ui-control-radius);
     border: 1px solid var(--danger);
     background: var(--danger-bg);
     color: var(--danger);
