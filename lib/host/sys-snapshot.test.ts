@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { collectSystemSnapshot, detectHostEnvironment, redactProcessArgs } from "./sys-snapshot";
 
 describe("collectSystemSnapshot", () => {
@@ -118,5 +121,36 @@ describe("redactProcessArgs", () => {
     expect(env).toContain("https://[REDACTED]@example.com");
     expect(env).toContain("Bearer [REDACTED]");
     expect(redactProcessArgs("")).toBe("");
+  });
+});
+
+describe("disks on an ordinary Ubuntu + Docker host", () => {
+  it("keeps readable mounts when df fails on one, and ignores full read-only images", async () => {
+    const bin = mkdtempSync(path.join(tmpdir(), "mso-df-"));
+    try {
+      // df exits 1 when any single mount is unreadable, after printing all the others.
+      writeFileSync(path.join(bin, "df"), `#!/bin/sh
+cat <<'EOF'
+Filesystem 1024-blocks Used Available Capacity Mounted on
+/dev/vda1 1000 400 600 40% /
+/dev/vdb1 1000 900 100 90% /data
+/dev/loop3 100 100 0 100% /snap/core20/1974
+efivarfs 1 1 0 95% /sys/firmware/efi/efivars
+EOF
+echo 'df: /run/user/1000/doc: Operation not permitted' >&2
+exit 1
+`, { mode: 0o700 });
+      vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+      const snapshot = await collectSystemSnapshot();
+      expect(snapshot.disks.map((disk) => disk.mount)).toEqual(["/", "/data"]);
+      expect(snapshot.warnings.filter((line) => line.startsWith("disk"))).toEqual(["disk /data usage is 90% (threshold 85%)"]);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
+  it("redacts a URL password that has no user name", () => {
+    expect(redactProcessArgs("redis-cli -u redis://:hunter2@db:6379")).toBe("redis-cli -u redis://[REDACTED]@db:6379");
   });
 });
