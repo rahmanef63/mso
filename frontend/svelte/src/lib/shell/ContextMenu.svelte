@@ -81,7 +81,8 @@
       onClose();
     };
 
-    const onScroll = () => {
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && menuEl?.contains(event.target)) return;
       onClose();
     };
 

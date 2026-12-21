@@ -23,7 +23,7 @@
     display: grid;
     justify-items: center;
     gap: var(--feature-gap);
-    padding: 2rem var(--feature-padding);
+    padding: 2rem var(--feature-gap, 0.75rem);
     text-align: center;
   }
   svg { color: var(--muted); }

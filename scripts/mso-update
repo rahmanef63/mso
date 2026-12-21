@@ -434,7 +434,21 @@ print_automation() {
   fi
 }
 
+set_rust_restart() {
+  local policy="$UPDATE_STATE_DIR/rust-restart"
+  case "$1" in
+    on) printf 'on\n' | mso_private_state_atomic_write "$policy" >/dev/null || fail "cannot enable Rust shell restarts" ;;
+    off) mso_private_state_remove_file "$policy" >/dev/null || fail "cannot disable Rust shell restarts" ;;
+    *) fail "usage: mso update --rust-restart on|off" ;;
+  esac
+  printf 'Rust shell restart after verified updates for this checkout: %s\n' "$1"
+}
+
 case "${1:-run}" in
+  --rust-restart)
+    [ "$#" = 2 ] || fail "usage: mso update --rust-restart on|off"
+    git_root || fail "Rust restart settings require the installed checkout"
+    update_with_lock set_rust_restart "$2" ;;
   notice) notice ;;
   status|check) print_status; print_automation ;;
   reconcile) reconcile_checkout ;;
@@ -442,8 +456,8 @@ case "${1:-run}" in
   run) case "${2-}" in
     "" ) run_update 0 ;;
     --rebuild|--rebuild-only) run_update 1 ;;
-    *) fail "usage: mso update [--rebuild] | status | reconcile | log | --auto on|off | --channel stable|main" ;;
+    *) fail "usage: mso update [--rebuild] | status | reconcile | log | --auto on|off | --rust-restart on|off | --channel stable|main" ;;
   esac ;;
   --rebuild|--rebuild-only) run_update 1 ;;
-  *) fail "usage: mso update [--rebuild] | status | reconcile | log | --auto on|off | --channel stable|main" ;;
+  *) fail "usage: mso update [--rebuild] | status | reconcile | log | --auto on|off | --rust-restart on|off | --channel stable|main" ;;
 esac

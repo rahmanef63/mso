@@ -9,7 +9,7 @@ metadata:
 
 # /mso-service-debug — diagnose before touching service state
 
-Call `workflow_start` directly for a multi-step incident and carry its exact `workflow_id` on every operational call. Begin with `sys_stats`, `apps_list`, and `apps_logs`; these answer most CPU, memory, stopped-service, and journal questions without shell power.
+Call `mso_workflow(action="start")` directly for a multi-step incident and carry its exact `workflow_id` on every operational call. Begin with `mso_system(action="stats")`, `mso_apps(action="list")`, and `mso_apps(action="logs")`; these answer most CPU, memory, stopped-service, and journal questions without shell power.
 
 For MCP failures, compare Bun `/api/health` with `mso update status`. The latter locates
 the checkout even when invoked from a Windows-mounted WSL directory. The optional
@@ -23,4 +23,4 @@ and one harmless authenticated read through the same client. For protocol mismat
 check the header and body version through the MCP route. Preserve strict validation.
 Summarize only the status and error class. Never paste service arguments or raw logs.
 
-Do not restart first and erase the failure state. Record the first concrete error, inspect its configuration/source, then make the smallest repair. Prefer `apps_power` for known managed applications. After restart, verify active state, endpoint health, relevant logs, and—when UI changed—capture the MSO screen. Save the verified route with `workflow_finish`.
+Do not restart first and erase the failure state. Record the first concrete error, inspect its configuration/source, then make the smallest repair. Prefer `mso_apps(action="power")` for known managed applications. After restart, verify active state, endpoint health, relevant logs, and—when UI changed—capture the MSO screen. Save the verified route with `mso_workflow(action="finish")`.

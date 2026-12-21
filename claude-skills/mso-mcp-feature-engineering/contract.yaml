@@ -11,7 +11,7 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - workflow_start
+    - mso_workflow.start
   validate:
     - mcp-contract
     - scope-policy

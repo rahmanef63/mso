@@ -11,7 +11,7 @@
 .runtime-diagnostics summary {
   cursor: pointer;
   min-height: var(--ui-control-height);
-  padding: .6rem var(--feature-padding);
+  padding: .6rem var(--feature-gap, 0.75rem);
   font-weight: 600;
 }
 
@@ -25,7 +25,7 @@
   align-items: baseline;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--feature-gap);
-  padding: .55rem var(--feature-padding);
+  padding: .55rem var(--feature-gap, 0.75rem);
   background: transparent;
   border: 0;
   border-top: var(--feature-rule);

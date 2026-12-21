@@ -1,5 +1,4 @@
 [data-workflows-state] {
-  padding: var(--feature-padding);
   overflow-wrap: anywhere;
 }
 .wf-tabs, .wf-mobile-nav {
@@ -51,7 +50,7 @@
 }
 .wf-unsaved-pill { font-size: 0.8rem; font-weight: 600; color: var(--warn); }
 .wf-body { margin-top: var(--feature-gap); min-width: 0; }
-.wf-body .wf-empty { margin: 0; padding: var(--feature-padding); font-size: var(--feature-type); color: var(--muted); }
+.wf-body .wf-empty { margin: 0; padding: var(--feature-gap, 0.75rem); font-size: var(--feature-type); color: var(--muted); }
 .wf-studio { display: grid; gap: var(--feature-gap); grid-template-columns: minmax(0, 1fr); }
 .wf-studio > div { min-width: 0; }
 .wf-studio :is(.wf-rail, .wf-inspector) {

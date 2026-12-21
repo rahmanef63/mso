@@ -290,7 +290,7 @@
   .ag-field { display: grid; gap: .375rem; margin: var(--feature-gap) 0; }
   .ag-field label { font-weight: 600; }
   .ag-field input { width: 100%; }
-  .ag-empty { display: grid; gap: .5rem; padding: var(--feature-padding); }
+  .ag-empty { display: grid; gap: .5rem; padding: var(--feature-gap, 0.75rem); }
   .ag-empty p { margin: 0; }
   .ag-workspace { display: grid; grid-template-columns: minmax(13rem, var(--feature-sidebar-width)) minmax(0, 1fr); gap: var(--feature-gap); align-items: start; }
   .ag-back { display: none; justify-self: start; }

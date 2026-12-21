@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import BackupsTab from "./BackupsTab.svelte";
   import JobsLogsTab from "./JobsLogsTab.svelte";
   import LifecycleTab from "./LifecycleTab.svelte";
@@ -140,12 +141,8 @@
 
   {#if frame}
     <div class="frame">
-      <iframe
-        src={frame.url}
-        title={`${brand.name} dashboard`}
-        sandbox="allow-forms allow-modals allow-same-origin allow-scripts allow-downloads"
-        referrerpolicy="no-referrer"
-      ></iframe>
+      <EmbeddedFrame policy="managed-dashboard" src={frame.url} title={`${brand.name} dashboard`}
+        height="clamp(18rem, 55dvh, 40rem)" />
     </div>
     <p class="hint">
       The dashboard is served from its own host, so its scripts cannot reach this cockpit session.
@@ -237,7 +234,6 @@
   .titles p, .hint, .pill { margin: 0; font-size: .875em; color: var(--muted); }
   .links, .tabs { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
   .links a { display: inline-flex; align-items: center; min-height: var(--ui-control-height); color: var(--feature-action); }
-  .frame iframe { display: block; width: 100%; height: clamp(18rem, 55dvh, 40rem); border: 0; }
   .tabs { gap: .25rem; }
   .tabs button.active { background: var(--feature-action); color: var(--accent-text); }
   .panel { min-width: 0; }

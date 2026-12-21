@@ -20,9 +20,9 @@ Use this skill only for the durable workflow described below. Keep project-speci
 ## Fast route
 
 - One direct operation: call the exact bounded tool and verify it; do not start a workflow merely for ceremony.
-- Multi-step work: call `workflow_start` once with the complete intent, project alias, and constraints. It already searches trusted skills and recipes. Carry its exact `workflow_id` on every operational call; separate conversations may run isolated workflows in parallel.
-- Repository-wide search, Git, tests, builds, or three or more related reads: use one narrow `exec_run` batch when exec scope is available.
-- Never scan every folder or call `skills_search` immediately before `workflow_start` for the same task.
+- Multi-step work: call `mso_workflow(action="start")` once with the complete intent, project alias, and constraints. It already searches trusted skills and recipes. Carry its exact `workflow_id` on every operational call; separate conversations may run isolated workflows in parallel.
+- Repository-wide search, Git, tests, builds, or three or more related reads: use one narrow `mso_terminal(action="execute")` batch when exec scope is available.
+- Never scan every folder or call `mso_skill(action="search")` immediately before `mso_workflow(action="start")` for the same task.
 
 ## Tool routing
 
@@ -32,7 +32,7 @@ Use this skill only for the durable workflow described below. Keep project-speci
 | Small mutation | bounded write tool with precondition | blind overwrite |
 | Repository batch | scoped terminal batch | one call per file/folder |
 | Long-running work | managed job/update route | fixed `sleep` loops |
-| Visual proof | `screen_capture` | claiming UI success from source only |
+| Visual proof | `mso_browser(action="capture")` | claiming UI success from source only |
 
 ## Execution flow
 
@@ -41,7 +41,7 @@ Use this skill only for the durable workflow described below. Keep project-speci
 3. **Change** — make the smallest reversible mutation. Preserve file hashes, backups, and project conventions.
 4. **Verify** — run the narrow test first, then the project verification/build required by the changed surface.
 5. **Prove** — verify runtime health and visual output when applicable.
-6. **Finish** — call `workflow_finish` with the exact `workflow_id` only after independent verification. Cancel the same ID when abandoning the task.
+6. **Finish** — call `mso_workflow(action="finish")` with the exact `workflow_id` only after independent verification. Cancel the same ID when abandoning the task.
 
 ## Visible trace
 

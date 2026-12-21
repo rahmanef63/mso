@@ -1131,7 +1131,7 @@
 
   .win-body {
     container: feature / inline-size;
-    padding: var(--feature-padding);
+    padding: 0;
     min-width: 0;
     min-height: 0;
     overflow: auto;

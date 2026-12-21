@@ -2,6 +2,11 @@
 // A configured passive scan must execute; an absent target is not security evidence.
 import { pathToFileURL } from "node:url";
 
+// The target is configured correctly but is not serving MSO right now (host asleep, tunnel up
+// without an origin). The workflow treats this as "no scan this run", never as a passed scan.
+export class DastTargetUnreachable extends Error {}
+export const EXIT_UNREACHABLE = 2;
+
 export function requireDastTarget(value) {
   if (typeof value !== "string" || !value.trim()) {
     throw new Error("MSO_DAST_URL is required. Configure the approved HTTPS instance before running the passive baseline.");
@@ -57,14 +62,17 @@ export async function probeDastTarget(target, fetchImpl = fetch, timeoutMs = 150
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    throw new Error(`MSO_DAST_URL does not serve the application: ${error?.message ?? String(error)}`);
+    throw new DastTargetUnreachable(`MSO_DAST_URL does not serve the application: ${error?.message ?? String(error)}`);
+  }
+  if (response.status === 530) {
+    throw new DastTargetUnreachable(`MSO_DAST_URL does not serve the application: HTTP ${response.status}. The passive scan needs the live application, not an edge or tunnel error.`);
   }
   if (response.status !== 200 && response.status !== 204) {
-    throw new Error(`MSO_DAST_URL does not serve the application: HTTP ${response.status}. The passive scan needs the live application, not an edge or tunnel error.`);
+    throw new Error(`Unexpected HTTP ${response.status} from DAST target. Check the route and access policy.`);
   }
   const prefix = await readPrefix(response, 4096);
   if (/error code: 1033/i.test(prefix) || prefix.includes("<title>Error 1033")) {
-    throw new Error(`MSO_DAST_URL does not serve the application: HTTP ${response.status} served a Cloudflare error page (1033).`);
+    throw new DastTargetUnreachable(`MSO_DAST_URL does not serve the application: HTTP ${response.status} served a Cloudflare error page (1033).`);
   }
   return { status: response.status };
 }
@@ -75,5 +83,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { status } = await probeDastTarget(target);
     console.log(`DAST target reachable: HTTP ${status}`);
   }
-  catch (error) { console.error(error.message); process.exitCode = 1; }
+  catch (error) {
+    console.error(error.message);
+    process.exitCode = error instanceof DastTargetUnreachable ? EXIT_UNREACHABLE : 1;
+  }
 }

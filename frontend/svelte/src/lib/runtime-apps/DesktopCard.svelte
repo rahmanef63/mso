@@ -92,7 +92,7 @@
 
 <style>
   .bd-flex { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-  .bd-card { display: grid; gap: 0.5rem; padding: var(--feature-padding, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+  .bd-card { display: grid; gap: 0.5rem; padding: var(--feature-gap, 0.75rem); border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); min-width: 0; overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
   .bd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .bd-info { display: grid; gap: 0.25rem; min-width: 0; flex: 1 1 12rem; }
   .bd-name { font-family: var(--font-mono); font-size: 0.8125rem; overflow-wrap: anywhere; }

@@ -11,7 +11,7 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - connections_list
+    - mso_integration.connections
   validate:
     - provider-policy
     - identity-policy

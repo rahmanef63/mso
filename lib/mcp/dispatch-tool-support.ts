@@ -15,15 +15,29 @@ function boundedStructuredValue(result: unknown, policy?: { maxTextBytes?: numbe
 export function structuredResult(toolName: string, result: unknown, profile: McpToolProfile = "full", resolvedTool?: McpTool) {
   const tool = resolvedTool ?? TOOLS_BY_NAME.get(toolName);
   if (isMcpDirectResult(result)) {
+    // Private setup and hosted authorization use a direct result, not a V3
+    // success envelope. Their UI payload is public, the grant stays in _meta.
+    const integration = tool?.v3 && toolName === "mso_integration";
+    const meta = capabilityPrivateMeta(result);
+    const setup = integration && meta?.integrationSetup;
+    const page = setup ? TOOLS_BY_NAME.get("integration_setup_open")?.meta?.["ui/resourceUri"] : undefined;
+    const pageMeta = typeof page === "string" ? { ui: { resourceUri: page }, "ui/resourceUri": page } : {};
+    const payload = setup && profile === "chatgpt" ? { result: result.structuredContent } : result.structuredContent;
     return {
       content: result.content,
-      ...(capabilityPrivateMeta(result) ? { _meta: capabilityPrivateMeta(result) } : {}),
-      ...((profile === "chatgpt" || tool?.outputSchema) && result.structuredContent ? { structuredContent: result.structuredContent } : {}),
+      ...(meta ? { _meta: { ...pageMeta, ...meta } } : {}),
+      ...((profile === "chatgpt" || tool?.outputSchema || integration) && payload ? { structuredContent: payload } : {}),
       ...(result.isError ? { isError: true } : {}),
     };
   }
 
   const text = boundedResultText(result, tool?.result);
+  // Select the resource on the rendering action only. Binding the whole
+  // consolidated tool would mount a Page for unrelated UI actions.
+  const envelope = result as { ok?: unknown; action?: unknown } | null;
+  const renderPage = tool?.v3 && toolName === "mso_ui" && envelope?.ok === true && envelope.action === "render_page";
+  const page = renderPage ? TOOLS_BY_NAME.get("render_mso_page")?.meta?.["ui/resourceUri"] : undefined;
+  const pageMeta = typeof page === "string" ? { _meta: { ui: { resourceUri: page }, "ui/resourceUri": page } } : {};
   if (tool?.outputSchema) {
     const structured = tool.toStructuredContent
       ? tool.toStructuredContent(result)
@@ -35,10 +49,11 @@ export function structuredResult(toolName: string, result: unknown, profile: Mcp
 
   if (profile === "chatgpt") {
     return {
+      ...pageMeta,
       structuredContent: { result: boundedStructuredValue(result, tool?.result) },
       // Avoid duplicating the same bounded JSON in the ChatGPT transcript.
       content: [{ type: "text" as const, text: `Structured result returned by ${toolName}.` }],
     };
   }
-  return { content: [{ type: "text" as const, text }] };
+  return { ...pageMeta, content: [{ type: "text" as const, text }] };
 }

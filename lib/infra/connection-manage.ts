@@ -10,7 +10,7 @@ import { createDemoCredential, listDemoCredentials, getDemoCredential, updateDem
 // Demo logins are agent-created, workspace-scoped throwaways, not API keys: they are
 // CRUD'd through this same manager so an agent needs no second surface.
 export const DEMO_ACTIONS=["demo.create","demo.list","demo.get","demo.update","demo.delete"] as const;
-const DEMO_FIELDS:Record<string,string[]>={"demo.create":["cwd","email","password","label","site","notes"],"demo.list":["cwd"],"demo.get":["cwd","id"],"demo.update":["cwd","id","email","password","label","site","notes"],"demo.delete":["cwd","id"]};
+const DEMO_FIELDS:Record<string,string[]>={"demo.create":["cwd","expectedOwner","email","password","label","site","notes"],"demo.list":["cwd"],"demo.get":["cwd","id"],"demo.update":["cwd","id","email","password","label","site","notes"],"demo.delete":["cwd","id"]};
 /** The password is a real secret, so these actions run BEFORE metadataOnly: every
  *  other action keeps rejecting secret-shaped keys. */
 export async function runDemoAction(action:string,input:Record<string,unknown>){

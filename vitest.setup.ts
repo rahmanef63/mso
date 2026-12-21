@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -53,3 +54,8 @@ if (protectedRoots.some((root) => under(real(os.tmpdir()), root))) {
     process.env.TEMP = usable;
   }
 }
+
+// Never inherit an operator's token store. Each suite can still select a
+// fixture before importing store-state. The store creates this directory
+// lazily, so suites that never use MCP leave no files behind.
+process.env.OS_MCP_STORE = path.join(os.tmpdir(), `mso-vitest-mcp-${randomUUID()}`, "mcp.json");

@@ -43,7 +43,7 @@
   import { applyDockMigration } from "./dock-appearance";
   import { accentForeground, parseAccent, readPrefs } from "../settings/prefs-api";
   import { applyThemePresetToDom } from "../settings/theme-presets.ts";
-  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, workspaceAppForPath, type DockAppDef } from "./shell-registry";
+  import { APP_SLUGS, DOCK_APPS, PINNED_DOCK_APPS, SHORTCUTS, buildShellCommands, visibleDockApps, workspaceAppForPath, type DockAppDef, type WorkspaceDeepLink } from "./shell-registry";
   import { nextWallpaper, resolveWallpaperBackground, resolveWallpaperUrl, type WallpaperId } from "./wallpaper-store";
   import {
     createWindowStore,
@@ -215,7 +215,7 @@
   const mobileNavHandlers = new Map<string, () => void>();
   let monitorRef: { refresh: () => void } | undefined;
 
-  let pendingDeepLink: { app: string; path?: string } | null = null;
+  let pendingDeepLink: WorkspaceDeepLink | null = null;
   let deepLinkApplied = false;
   let restoringHistory = false;
   let prefsBootAbort: AbortController | undefined;
@@ -505,10 +505,17 @@
   }
 
   function openDesktopContextMenu(event: MouseEvent) {
-    if (!activeSession?.authenticated) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("input, textarea, select, button, a, [data-win-id], .app-dock, .macos-menubar, .win-taskbar, .ctx-menu, .desktop-icon-tile")) return;
+    if (!activeSession?.authenticated || event.defaultPrevented || locked) return;
+    const target = event.target;
+    if (!(target instanceof Element) || !target.closest(".workspace main[data-shell]")) return;
+    if (target.closest("input, textarea, select, button, a, [contenteditable], [role=button], [role=dialog], [data-win-id], .app-dock, .macos-menubar, .win-taskbar, .ctx-menu, .desktop-icon-tile")) return;
     event.preventDefault();
+    const { clientX: x, clientY: y } = event;
+    const changeOS = { id: "change-os", label: "Change OS…", onSelect: () => showShellChoices(x, y) };
+    if (!isDesktopShell) {
+      ctxStore.open(x, y, [changeOS]);
+      return;
+    }
     const windows = resolvedChrome === "windows";
     const items: ContextMenuItem[] = [
       { id: "open-alfa", label: "Open Alfa Assistant", onSelect: () => openApp("assistant", "Alfa Assistant") },
@@ -516,6 +523,7 @@
       ...(activeSession.role === "owner" ? [{ id: "open-term", label: "Open Terminal", onSelect: () => openApp("terminal", "Terminal") }] : []),
       { id: "open-settings", label: windows ? "Settings" : "System Settings...", onSelect: () => openApp("settings", "Settings") },
       { type: "sep" },
+      changeOS,
       { id: "edit-widgets", label: windows ? "Edit widgets" : "Edit Widgets…", onSelect: editWidgets },
       { id: "presets", label: "Theme presets…", onSelect: () => openPanel("themes") },
       { id: "wp-cycle", label: windows ? "Next wallpaper" : "Change Wallpaper", onSelect: cycleWallpaper },
@@ -536,6 +544,10 @@
   function openShellMenu(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
+    showShellChoices(event.clientX, event.clientY);
+  }
+
+  function showShellChoices(x: number, y: number) {
     const items: ContextMenuItem[] = [
       { id: "shell-auto", label: `Auto (${resolvedChrome})`, checked: chromeChoice === "auto", onSelect: () => setChrome("auto") },
       ...CHROME_PROFILES.map((p): ContextMenuItem => ({
@@ -545,7 +557,7 @@
         onSelect: () => setChrome(p.id),
       })),
     ];
-    ctxStore.open(event.clientX, event.clientY, items);
+    ctxStore.open(x, y, items, "Change OS");
   }
 
   function openIconContextMenu(event: MouseEvent, items: ContextMenuItem[]) {
@@ -726,7 +738,7 @@
         pendingDeepLink = null;
         restoringHistory = true;
         try {
-          openAppById(target.app, target.path);
+          openAppById(target.app, target.payload ?? target.path);
           if (window.location.pathname === "/login") {
             const appPath = stateToUrl(winStore.getState(), APP_SLUGS);
             window.history.replaceState(window.history.state, "", appPath);
@@ -874,7 +886,7 @@
   {@render windowsSnippet(false)}
 {/snippet}
 
-<svelte:window onkeydown={handleGlobalKeydown} />
+<svelte:window onkeydown={handleGlobalKeydown} oncontextmenu={openDesktopContextMenu} />
 <svelte:head><title>MSO</title></svelte:head>
 <AppleIcons />
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -1092,7 +1104,6 @@
       bind:clientWidth={stageWidth}
       bind:clientHeight={stageHeight}
       class:signed-out-stage={activeSession === null}
-      oncontextmenu={openDesktopContextMenu}
     >
       <div class:desktop-backdrop-layer={activeSession !== null} class:lock-center-shell={activeSession === null}>
         <div class:desktop-top-widgets={activeSession !== null}>

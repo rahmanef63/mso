@@ -11,7 +11,7 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - fs_read
+    - mso_terminal.read
   validate:
     - image-input
     - output-path

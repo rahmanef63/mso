@@ -11,6 +11,8 @@ vi.mock("@/lib/capabilities/execute", () => ({ executeCapabilityCall: async ({ t
 
 const dir = await mkdtemp(path.join(os.tmpdir(), "mso-graph-controls-"));
 process.env.OS_AGENT_SESSIONS_DIR = dir;
+// This suite exercises an exec-enabled deployment; the runtime default is read.
+process.env.OS_MCP_MAX_SCOPE = "exec";
 const { createWorkflowGraph } = await import("./graph-store");
 const { requestWorkflowGraphStop, startWorkflowGraph, workflowGraphRunStatus } = await import("./graph-engine");
 const tables = await import("./data-table-store");

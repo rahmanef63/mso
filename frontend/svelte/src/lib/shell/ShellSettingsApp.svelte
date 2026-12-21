@@ -502,7 +502,7 @@
   .ss-scale input[type="range"] { width: 100%; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .ss-toggles {
     display: grid; gap: var(--feature-gap, 0.5rem); min-width: 0;
-    margin: 1rem 0 0; padding: var(--feature-padding, 0.75rem);
+    margin: 1rem 0 0; padding: var(--feature-gap, 0.75rem);
     border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem);
     background: var(--feature-panel, var(--panel-solid));
   }

@@ -45,11 +45,10 @@
   .mso-app-store .filters select { max-width: 100%; }
   .mso-app-store .app-list { margin: 0; padding: 0; list-style: none; }
   .mso-app-store .app-list li + li { border-top: var(--feature-rule); }
-  .mso-app-store .empty { color: var(--muted); margin: 0; padding: var(--feature-padding) 0; }
+  .mso-app-store .empty { color: var(--muted); margin: 0; padding: var(--feature-gap, 0.75rem) 0; }
   .mso-app-store .status-list > p { margin: 0 0 0.45rem; }
   .mso-app-store .store-hint { color: var(--muted); font-size: 0.875em; }
   .mso-app-store .store-more { margin-block-start: var(--feature-gap); }
-  .mso-app-store iframe { display: block; border: var(--feature-rule); border-radius: var(--feature-panel-radius); width: 100%; height: min(63dvh, 44rem); }
   .mso-app-store .external { display: inline-flex; align-items: center; min-height: var(--ui-control-height); color: var(--feature-action); }
 
   .mso-app-store[data-profile="macos"] { --store-action-radius: 999px; }

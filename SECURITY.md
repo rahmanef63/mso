@@ -171,7 +171,8 @@ review the actual proposed mutation, not only the model's explanation.
 
 The MCP server is off unless `OS_MCP_ENABLED=1`. External clients authenticate through MSO's
 OAuth 2.1 + PKCE flow and receive a bearer with `read`, `write` or `exec` scope, capped by
-`OS_MCP_MAX_SCOPE`.
+`OS_MCP_MAX_SCOPE`. If that variable is absent, empty or invalid, the ceiling is `read`;
+`write` and `exec` have to be set explicitly.
 
 An MCP bearer is a standing credential. At `exec` scope it can execute host commands as the
 MSO user. Scope is rechecked on every tool call. Tool inputs and results are also processed

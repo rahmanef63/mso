@@ -27,7 +27,6 @@ mkdirSync(OUT, { recursive: true });
 
 // Lets a test hold one owner's response open to exercise the late-response guard.
 const stateHold = { bob: false };
-let releaseHeld = () => {};
 let held = null;
 
 const reservation = createServer();
@@ -93,7 +92,7 @@ try {
       requests.push(`${width}:${url.pathname}${url.search}`);
       const body = {
         version: 2, user, resolution: url.searchParams.get("user") ? "explicit" : "default",
-        users: OWNERS, bindings: {}, variables: {},
+        users: OWNERS, bindings: [], variables: {},
         connections: ROWS[user] ? [ROWS[user]] : [],
       };
       if (user === "bob" && stateHold.bob) {
@@ -108,6 +107,7 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
+    const owners = page.getByRole("group", { name: "Credential owner" });
     await page.getByRole("heading", { name: "Connections", level: 2 }).waitFor();
     const category = page.getByRole("combobox", { name: "Provider category" });
     await expect(category).toHaveValue("all");
@@ -121,7 +121,7 @@ try {
 
     // 1. Every owner is offered; no cross-owner "All users" claim is made.
     for (const owner of ["Alice", "Bob"]) {
-      await page.getByRole("button", { name: new RegExp("^" + owner) }).waitFor();
+      await owners.getByRole("button", { name: new RegExp("\\b" + owner + "\\b") }).waitFor();
     }
     assert.equal(await page.getByRole("button", { name: /^All users/ }).count(), 0, "the console must not claim an all-owner total");
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
@@ -129,7 +129,7 @@ try {
     await page.screenshot({ path: `${OUT}/integrations-${width}-all.png`, fullPage: true });
 
     // 2. Bob is loaded on demand and Bob's provider must read as connected.
-    await page.getByRole("button", { name: /^Bob/ }).click();
+    await owners.getByRole("button", { name: /\bBob\b/ }).click();
     await grid.waitFor();
     const bobCard = page.locator("li.int-card", { hasText: "Stripe" });
     await bobCard.waitFor();
@@ -147,13 +147,17 @@ try {
 
     // 4. Fast switch: Bob then Alice before Bob's response lands. A late Bob
     //    response must never paint over Alice.
+    await owners.getByRole("button", { name: /\bAlice\b/ }).click();
+    await expect(page.locator("li.int-card", { hasText: "GitHub" })).toContainText("1 connected");
     stateHold.bob = true;
-    await page.getByRole("button", { name: /^Bob/ }).click();
-    await page.getByRole("button", { name: /^Alice/ }).click();
+    await owners.getByRole("button", { name: /\bBob\b/ }).click();
+    await expect.poll(() => typeof held).toBe("function");
+    await owners.getByRole("button", { name: /\bAlice\b/ }).click();
     stateHold.bob = false;
     const release = () => { const fn = held; if (fn) fn(); };
     release();
-    await page.locator("li.int-card", { hasText: "GitHub" }).getByText(/1 connected/).waitFor();    await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
+    await page.locator("li.int-card", { hasText: "GitHub" }).getByText(/1 connected/).waitFor();
+    await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
     assert.match(await page.locator("li.int-card", { hasText: "Stripe" }).innerText(), /not connected/, "a late Bob response must not repaint Alice's grid");
 
     // 5. Search still narrows inside the selected owner.

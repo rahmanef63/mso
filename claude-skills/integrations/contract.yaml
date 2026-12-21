@@ -11,12 +11,12 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - connections_list
+    - mso_integration.connections
   validate:
     - identity-policy
     - secret-boundary
   verify:
-    - connections_list
+    - mso_integration.connections
 state:
   source_of_truth: live
   refresh: before-write

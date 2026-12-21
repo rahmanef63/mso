@@ -1,0 +1,10 @@
+[package]
+name = "mso-credential-policy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "One credential policy for the MSO file API and the process sandbox (docs/HOST-CREDENTIAL-BOUNDARY.md)."
+
+# No dependencies: pure string and path rules, shared by mso-sandbox and the ported FS API.
+[dependencies]

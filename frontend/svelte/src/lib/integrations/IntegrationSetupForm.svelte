@@ -163,7 +163,7 @@
 </section>
 
 <style>
-  .setup { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: var(--feature-padding); background: var(--panel); overflow-wrap: anywhere; }
+  .setup { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: var(--feature-gap, 0.75rem); background: var(--panel); overflow-wrap: anywhere; }
   .setup-header { display: flex; align-items: center; gap: var(--feature-gap); margin-bottom: var(--feature-gap); }
   .setup-header h3, .setup-meta { margin: 0; }
   .setup-meta { font-size: 0.8125rem; color: var(--muted); }

@@ -1,0 +1,59 @@
+# Integration provider: Discord
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "discord"
+title = "Discord"
+description = """\
+  Connect a Discord bot/application for MSO Channels with REST sending and signed \
+  Interactions."""
+feature = false
+
+[[fields]]
+key = "botToken"
+label = "Bot token"
+secret = true
+required = true
+description = "Discord bot token. Kept only in MSO Integrations."
+
+[[fields]]
+key = "applicationId"
+label = "Application ID"
+secret = false
+required = false
+description = """\
+  Discord application snowflake used to bind signed interaction payloads to this \
+  application."""
+
+[[fields]]
+key = "publicKey"
+label = "Interactions public key"
+secret = false
+required = false
+description = """\
+  64-character Ed25519 public key from the Discord Developer Portal for interaction \
+  signature verification."""
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://discord.com/developers/applications"
+reference = "https://discord.com/developers/docs/quick-start/getting-started"
+steps = [
+  "Open the intended application in the Discord Developer Portal.",
+  """\
+    Create/reset the bot token only if needed and enter it in this private \
+    Integrations form.""",
+  """\
+    For inbound interactions also copy the Application ID and Interactions Endpoint \
+    public key.""",
+  """\
+    MSO verifies the bot token through the Discord REST API; signed interactions are \
+    verified separately at the public channel endpoint.""",
+]

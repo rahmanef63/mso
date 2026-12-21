@@ -9,7 +9,10 @@ file found four source files that no production entry point reaches:
 - `frontend/svelte/src/lib/integrations/integrations-mobile-state.ts` was read
   only by its own test.
 
-All four and the two tests that only exercised them are removed.
+All four are removed, with the test that only exercised the integrations state.
+`lib/platform-support.test.ts` also held the installer contract (pinned payload
+digests, dispatcher routing, WSL2 guards). Those checks stay, now in
+`lib/platform-installers.test.ts`; only its assertions on the removed data are gone.
 `lib/tenancy/memory-write.ts` is also reached only from a test, but it is
 kept: its header marks it as an internal seam waiting for the tenant write
 contract.

@@ -30,3 +30,31 @@ MSO MCP V3 reduces default discovery noise without breaking existing clients, ca
 - **Subagent runner** (`lib/agent/subagent-runner.ts`): updated to deny `mso_agent`, `mso_session`, `mso_a2a`, and `mso_memory` alongside legacy prefixes.
 - **HTTP wait re-authorization** (`app/mcp/handler.ts`): updated to recheck bearer revocation/expiry on `mso_agent` (`local.inbox`, `local.request_wait`) in addition to legacy `local_agent_inbox` and `local_agent_request_wait`.
 - **Internal test suites & generators**: legacy mode compatibility tests and V3 default catalog tests both run in CI.
+
+## Retiring the legacy names (December 2026)
+
+MSO is moving to a Rust server and Svelte UI, and the Rust port only implements
+the V3 catalog. The legacy names are retired in two steps:
+
+1. **Callers move to V3.** Official skills (`claude-skills/`), the skill
+   template, `skills/README.md` and the Integrations console pointers now name
+   V3 tools with an explicit `action`, for example
+   `mso_workflow(action="start")` instead of `workflow_start`. Skill
+   `contract.yaml` lifecycle entries use `tool.action`, for example
+   `mso_workflow.start`.
+2. **The legacy surface is removed** in a separate change, only after
+   `~/.mso/mcp-activity.log` shows no legacy tool names for at least a week on
+   every MSO host.
+
+Callers outside this repository that still used legacy names in December 2026:
+
+| Caller | What still names legacy tools |
+|---|---|
+| Hermes profiles on each MSO host | MCP schema cache from before V3 (`~/.hermes/**/cache/mcp_schema_cache.json`) and the `mso-sc-gateway` skill |
+| Codex | Cached app tool list (`~/.codex/cache/codex_apps_tools/`) |
+| Baton capability hub | Federation operation names such as `mso:projects_list` |
+| MCP-builder remote MCP adapter | `x-upstream` legacy names in `mso.connector.json` |
+| Lara agent-hq | Routine and wiki notes |
+
+Federation operation names (`lib/mcp/federation/execution.ts`) are a separate
+surface from MCP `tools/call` and are not changed by this retirement.

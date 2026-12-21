@@ -4,9 +4,9 @@
   import { createAssistantController, initialAssistantState, type AssistantState } from "./assistant-controller";
   import { DEFAULT_STARTERS, findPlaybook } from "./assistant-presets";
   import { chatKey, syncDraft } from "./assistant-drafts";
-  import AssistantEmptyState from "./AssistantEmptyState.svelte";
+  import ChatHeader from "./ChatHeader.svelte";
   import ChatComposer from "./ChatComposer.svelte";
-  import ChatMessageItem from "./ChatMessageItem.svelte";
+  import ChatTranscript from "./ChatTranscript.svelte";
   import InspectorDrawer from "./InspectorDrawer.svelte";
   import ThreadsSidebar from "./ThreadsSidebar.svelte";
   import { deleteWinStateKey, getWinState, setWinState } from "../shell/window-feature-state";
@@ -26,20 +26,11 @@
   let showThreads = $derived(compact ? historyPage && !showInspector : (threadsPreference ?? true) && (!showInspector || paneWidth >= 1050));
   let root: HTMLElement;
   let textareaEl = $state<HTMLTextAreaElement>();
-  let follow = $state(true);
-  let logEl = $state<HTMLDivElement | undefined>(undefined);
   let controller: ReturnType<typeof createAssistantController> | undefined;
   let activeProfile = $derived(view.profiles.find((p) => p.id === view.activeProfileId) ?? null);
   let activePlaybook = $derived(findPlaybook(view.activePlaybookId));
   let activeModeLabel = $derived(activeProfile ? `Profile: ${activeProfile.name}` : activePlaybook ? `Playbook: ${activePlaybook.name}` : null);
-  let promptStarters = $derived(
-    [...new Set([...(activePlaybook?.starters ?? []), ...DEFAULT_STARTERS])].slice(0, 6),
-  );
-
-  $effect(() => {
-    void view.messages;
-    if (logEl && follow) logEl.scrollTop = logEl.scrollHeight;
-  });
+  let promptStarters = $derived([...new Set([...(activePlaybook?.starters ?? []), ...DEFAULT_STARTERS])].slice(0, 6));
 
   $effect(() => {
     const id = winId;
@@ -66,12 +57,10 @@
       });
     }, { restored });
     controller = nextController;
-    if (autoLoadModels) {
-      untrack(() => {
-        void nextController.loadModels();
-        void nextController.loadWorkspace();
-      });
-    }
+    if (autoLoadModels) untrack(() => {
+      void nextController.loadModels();
+      void nextController.loadWorkspace();
+    });
     return () => { nextController.dispose(); controller = undefined; };
   });
 
@@ -82,8 +71,8 @@
   function submitDraft() {
     const text = drafts[draftKey]?.trim();
     if (!text || view.streaming || !controller) return;
-    follow = true;
     drafts[draftKey] = "";
+    if (!matchMedia("(pointer: coarse)").matches) textareaEl?.focus();
     void controller?.sendMessage(text);
   }
 
@@ -106,8 +95,8 @@
     }
     await tick();
     const selector = history
-      ? open ? ".threads-pane input[type=search]" : ".show-chats"
-      : open ? ".drawer-head button" : ".tools-toggle";
+      ? open ? ".threads-pane .find-chat" : ".show-chats"
+      : open ? ".drawer-tabs [aria-selected=true]" : ".tools-toggle";
     root?.querySelector<HTMLElement>(selector)?.focus();
   }
 
@@ -115,17 +104,15 @@
     if (id && view.activeThreadId !== id) await controller?.selectThread(id);
     if (id && view.activeThreadId !== id) return;
     if (!id) controller?.newChat();
-    follow = true;
     historyPage = false;
     await tick();
-    if (!id || compact) textareaEl?.focus();
+    textareaEl?.focus();
   }
 </script>
 
 <section
   class="assistant-shell"
-  bind:clientWidth={paneWidth}
-  bind:this={root}
+  bind:clientWidth={paneWidth} bind:this={root}
   aria-label="Alfa Assistant"
   aria-busy={view.streaming || view.modelsLoading}
   data-assistant-streaming={view.streaming ? "true" : "false"}
@@ -136,39 +123,25 @@
   <div class="cockpit-grid" class:compact class:has-threads={showThreads} class:has-inspector={showInspector}>
     {#if showThreads}
       <ThreadsSidebar
-        threads={view.threads}
-        activeThreadId={view.activeThreadId}
-        status={view.threadsStatus}
-        note={view.threadsNote}
-        onSelect={openChat}
-        onNew={() => openChat()}
+        threads={view.threads} activeThreadId={view.activeThreadId}
+        status={view.threadsStatus} note={view.threadsNote}
+        onSelect={openChat} onNew={() => openChat()}
         onRename={(id, title) => void controller?.renameThread(id, title)}
         onReload={() => void controller?.loadThreads()}
         onDelete={async (id) => {
-          if (await controller?.deleteThread(id)) delete drafts[chatKey(id)];
-          else return false;
+          if (!await controller?.deleteThread(id)) return false;
+          delete drafts[chatKey(id)];
           return true;
         }}
         onClose={() => togglePanel(true, false)}
       />
     {/if}
 
-    <div class="chat-pane">
-      {#if !showThreads || view.activeThreadTitle}
-        <div class="chat-controls">
-          {#if !showThreads}
-            <button type="button" class="show-chats" aria-expanded={showThreads} onclick={() => togglePanel(true, true)}>
-              <svg width="19" height="19" aria-hidden="true"><use href="#g-list" /></svg> Chats
-            </button>
-          {/if}
-          <span title={view.activeThreadTitle ?? ""}>{view.activeThreadTitle ?? ""}</span>
-          {#if !showThreads}
-            <button type="button" aria-label="New chat" title="New chat" onclick={() => openChat()}>
-              <svg width="20" height="20" aria-hidden="true"><use href="#g-compose" /></svg>
-            </button>
-          {/if}
-        </div>
-      {/if}
+    <div class="chat-pane" class:entry-chat={!view.messages.length}>
+      <ChatHeader title={view.activeThreadTitle} {showThreads} {showInspector}
+        onHistory={() => togglePanel(true, true)} onNew={() => openChat()}
+        onTools={() => togglePanel(false, !showInspector)}
+      />
       {#if view.error && view.error !== view.messages.at(-1)?.error}
         <div class="feedback error assistant-banner" role="alert">
           <p>{view.error}</p>
@@ -176,33 +149,17 @@
         </div>
       {/if}
       {#if !view.messages.length}
-        <div class="welcome"><h2>What can I help with?</h2><AssistantEmptyState prompts={promptStarters} onPick={pickStarter} /></div>
+        <h2 class="welcome">What would you like to do?</h2>
       {:else}
-        <div bind:this={logEl} class="chat-log" role="log" aria-live="polite" aria-label="Alfa Assistant conversation"
-          onscroll={({ currentTarget: el }) => { follow = el.scrollHeight - el.scrollTop - el.clientHeight < 50; }}>
-          {#each view.messages as msg, idx (msg.id)}
-            <ChatMessageItem
-              {msg}
-              streaming={view.streaming}
-              isLastAssistant={idx === view.messages.length - 1}
-              onRetry={() => void controller?.retryLast()}
-            />
-          {/each}
-        </div>
-        {#if !follow}
-          <button type="button" class="latest" onclick={() => { follow = true; }}>Jump to latest</button>
-        {/if}
+        <ChatTranscript messages={view.messages} streaming={view.streaming}
+          hidden={compact && (historyPage || showInspector)} thread={view.activeThreadId}
+          onRetry={() => void controller?.retryLast()} />
       {/if}
-      <ChatComposer bind:textareaEl
-        onTools={() => togglePanel(false, !showInspector)}
-        toolsOpen={showInspector}
-        profileModel={activeProfile ? activeProfile.model.model : undefined}
+      <ChatComposer bind:textareaEl prompts={promptStarters} onPick={pickStarter}
+        profileModel={activeProfile?.model.model}
         bind:draft={drafts[draftKey]}
-        models={view.models}
-        modelsLoading={view.modelsLoading}
-        selectedModel={view.selectedModel}
-        streaming={view.streaming}
-        {activeModeLabel}
+        models={view.models} modelsLoading={view.modelsLoading} selectedModel={view.selectedModel}
+        streaming={view.streaming} {activeModeLabel}
         onSelectModel={(model) => controller?.selectModel(model)}
         onClearMode={() => { controller?.selectProfile(null); controller?.selectPlaybook(null); }}
         onSubmit={submitDraft}
@@ -212,20 +169,16 @@
 
     {#if showInspector}
       <InspectorDrawer
-        profiles={view.profiles}
-        profilesStatus={view.profilesStatus}
-        profilesNote={view.profilesNote}
-        activeProfileId={view.activeProfileId}
-        activePlaybookId={view.activePlaybookId}
-        tools={view.tools}
-        toolsScope={view.toolsScope}
-        toolsStatus={view.toolsStatus}
-        toolsNote={view.toolsNote}
-        sessions={view.sessions}
-        sessionsStatus={view.sessionsStatus}
-        sessionsNote={view.sessionsNote}
+        profiles={view.profiles} profilesStatus={view.profilesStatus} profilesNote={view.profilesNote}
+        activeProfileId={view.activeProfileId} activePlaybookId={view.activePlaybookId}
+        tools={view.tools} toolsScope={view.toolsScope} toolsStatus={view.toolsStatus} toolsNote={view.toolsNote}
+        sessions={view.sessions} sessionsStatus={view.sessionsStatus} sessionsNote={view.sessionsNote}
         cockpit={view.cockpit}
-        onSelectProfile={(id) => controller?.selectProfile(id)}
+        onSelectProfile={(id) => {
+          controller?.selectProfile(id);
+          if (!id) controller?.selectPlaybook(null);
+          if (compact) void togglePanel(false, false);
+        }}
         onSelectPlaybook={(id) => controller?.selectPlaybook(id)}
         onPickStarter={pickStarter}
         onRefresh={() => void controller?.refreshInspector()}

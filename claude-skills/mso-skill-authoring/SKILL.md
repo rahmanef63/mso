@@ -46,6 +46,6 @@ claude-skills/<name>/
 
 ## Validate
 
-Run `bun run skill:check`, targeted tests, and the project verification command. The checker validates all three bundle members, requires contract risk to match the existing MSO frontmatter policy, and validates the root OpenAI plugin manifest. Search for the new skill with `skills_search` and confirm its description/contract route the intended prompts without displacing a more specific existing skill.
+Run `bun run skill:check`, targeted tests, and the project verification command. The checker validates all three bundle members, requires contract risk to match the existing MSO frontmatter policy, and validates the root OpenAI plugin manifest. Search for the new skill with `mso_skill(action="search")` and confirm its description/contract route the intended prompts without displacing a more specific existing skill.
 
 A new skill becomes `official` because its reviewed `SKILL.md` lives under the committed `claude-skills/` root. The contract and OpenAI descriptor inherit no trust independently. That distinction is a security boundary: review the whole bundle diff before shipping.

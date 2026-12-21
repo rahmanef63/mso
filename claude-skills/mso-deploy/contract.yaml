@@ -11,7 +11,7 @@ context:
   actor: operator
 lifecycle:
   discover:
-    - project_get
+    - mso_project.get
   validate:
     - targeted-tests
     - build

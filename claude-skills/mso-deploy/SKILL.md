@@ -9,7 +9,7 @@ metadata:
 
 # /mso-deploy — production release recipe
 
-Call `workflow_start` with the complete change and deployment intent, then carry its exact `workflow_id` on every operational call. Confirm the resolved project is the production MSO checkout and inspect `CLAUDE.md` plus the top of `docs/PROGRESS.md` before shipping.
+Call `mso_workflow(action="start")` with the complete change and deployment intent, then carry its exact `workflow_id` on every operational call. Confirm the resolved project is the production MSO checkout and inspect `CLAUDE.md` plus the top of `docs/PROGRESS.md` before shipping.
 
 ## Required order
 
@@ -31,10 +31,10 @@ Call `workflow_start` with the complete change and deployment intent, then carry
    running executable to match the release artifact and the checkout SHA from native
    `/healthz`. A standalone Bun result cannot attest to a Rust proxy. If the check fails,
    follow `mso-service-debug` and leave the update pending until the operator resolves it.
-8. Through the intended MCP client, perform one authorized read such as `skills_search`
+8. Through the intended MCP client, perform one authorized read such as `mso_skill(action="search")`
    for `mso-agent-bootstrap`. Verify the intended profile, field names and returned ID.
-   Run the live smoke test and `screen_capture` when UI changed.
-9. Call `workflow_finish(success=true)` only after all requested runtime proof passes.
+   Run the live smoke test and `mso_browser(action="capture")` when UI changed.
+9. Call `mso_workflow(action="finish", success=true)` only after all requested runtime proof passes.
 
 `git push` alone is not deployment. The production checkout's `frontend/svelte/build/` is live:
 build then restart immediately, never restart before build, and never leave an in-place build

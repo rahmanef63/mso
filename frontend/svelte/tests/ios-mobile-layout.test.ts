@@ -7,7 +7,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
 
 test("iOS shell locks mobile viewport and gates bezel-only chrome", () => {
-  const ios = read("src/lib/shell/IosHomeScreen.svelte");
+  const ios = read("src/lib/shell/IosHomeScreen.svelte") + read("src/lib/shell/IosStatusBar.svelte");
   const chrome = read("src/lib/shell/os-chrome.css");
 
   assert.match(chrome, /\.workspace:is\(\[data-chrome="ios"\],\s*\[data-chrome="android"\]\)/);

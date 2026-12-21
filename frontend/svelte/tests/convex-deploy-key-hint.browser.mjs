@@ -67,7 +67,7 @@ try {
       if (url.pathname !== "/api/v1/integrations") return send({});
       if (url.searchParams.get("view") === "catalog") return send(catalog);
       const user = url.searchParams.get("user") ?? "alice";
-      return send({ version: 2, user, resolution: "explicit", users: owners, bindings: {}, variables: {},
+      return send({ version: 2, user, resolution: "explicit", users: owners, bindings: [], variables: {},
         connections: user === "alice" ? [deployKeyRow] : [] });
     });
 

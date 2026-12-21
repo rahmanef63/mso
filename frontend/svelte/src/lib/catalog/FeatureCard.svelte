@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ModularFeatureSummary } from "./catalog-api.ts";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import { featureHeading, formatIntegrity, integrityTone, type Tone } from "./catalog-model.ts";
   import { detectShellBridge, resolveApiUrl } from "../shell-bridge.ts";
 
@@ -58,14 +59,8 @@
     <button type="button" onclick={() => onInspect(feature)}>Inspect</button>
   </div>
   {#if previewOpen && assetUrl}
-    <iframe
-      class="feat-preview"
-      title={`${heading} sandboxed preview`}
-      src={assetUrl}
-      sandbox="allow-scripts"
-      referrerpolicy="no-referrer"
-      loading="lazy"
-    ></iframe>
+    <EmbeddedFrame policy="package-preview" class="feat-preview" title={`${heading} sandboxed preview`}
+      src={assetUrl} height="14rem" framed lazy />
   {/if}
 </li>
 
@@ -74,7 +69,7 @@
     list-style: none;
     display: grid;
     gap: 0.375rem;
-    padding: var(--feature-padding, 0.875rem);
+    padding: var(--feature-gap, 0.75rem);
     border: 1px solid var(--border);
     border-radius: var(--feature-panel-radius, 0.75rem);
     background: var(--feature-panel, var(--panel-solid));
@@ -87,14 +82,7 @@
   .feat-foot { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
   .feat-meta { font-size: 0.75rem; color: var(--muted); }
   .feat-link { display: inline-flex; align-items: center; min-height: var(--ui-control-height); color: var(--text); text-decoration: underline; }
-  .feat-preview {
-    width: 100%;
-    height: 14rem;
-    margin-top: 0.375rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface);
-  }
+  .feat :global(.feat-preview) { margin-top: 0.375rem; }
   .pill {
     display: inline-block;
     padding: 0.125rem 0.5rem;

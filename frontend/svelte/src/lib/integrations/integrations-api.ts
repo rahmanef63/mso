@@ -64,7 +64,7 @@ export async function readIntegrations(
   signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(), user?: string,
 ): Promise<IntegrationsSnapshot> {
   // The snapshot view resolves ONE credential user (the default, or an explicit
-  // `user`), and `integration_query` shares that handler: an agent must resolve the
+  // `user`), and `mso_integration` action `query` shares that handler: an agent must resolve the
   // owner it acts for. The console therefore loads the owner the operator picks, on
   // demand, rather than unioning owners here.
   const query = user ? `?user=${encodeURIComponent(user)}` : "";

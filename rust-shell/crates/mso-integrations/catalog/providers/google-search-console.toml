@@ -1,0 +1,47 @@
+# Integration provider: Google Search Console
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "google-search-console"
+title = "Google Search Console"
+description = """\
+  Native read-only Google OAuth. Select a Google OAuth app, authorize the intended \
+  account, then verify actual API access. An API key alone cannot read private \
+  reports."""
+feature = false
+native_google = true
+
+[[fields]]
+key = "appConnection"
+label = "Google OAuth app connection"
+secret = false
+required = true
+description = """\
+  An existing Google OAuth app under the same credential owner. Select it in the \
+  connection manager."""
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "oauth2"
+label = "Native Google OAuth · read-only"
+scope = "read-only-account"
+
+[sources.methods.guidance]
+url = "https://console.cloud.google.com/auth/clients"
+reference = "https://developers.google.com/identity/protocols/oauth2/web-server"
+steps = [
+  """\
+    Create a Google OAuth app connection under the same credential owner, or reuse an \
+    existing one.""",
+  """\
+    Select that app in this connection’s Native Google setup. Open Google consent in a \
+    top-level browser, not an embedded webview.""",
+  """\
+    Authorize the intended account for this service’s read-only scope, then verify \
+    actual property access.""",
+  """\
+    No API key, measurement ID, browser cookie or Composio project key substitutes for \
+    Google user consent.""",
+]

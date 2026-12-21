@@ -11,9 +11,9 @@ metadata:
 
 For skills, drain `nextOffset` with the current cursor before advancing to
 `scan.continuation.cursor` at offset zero. Keep the input cursor with each exact ID
-for `skills_read`. Stop and report an incomplete inventory on a repeated cursor.
+for `mso_skill(action="read")`. Stop and report an incomplete inventory on a repeated cursor.
 Count readable and metadata-only skills separately. Compare the client's argument
-names, including `project_mcp_tools.query` and `integration_setup_open.environment`,
+names, including `mso_mcp(action="tools")` argument `query` and `mso_integration(action="setup_open")` argument `environment`,
 against a fresh `tools/list` for the same profile, scope and account. If they differ,
 refresh client actions after the operator updates the server and verify with a read.
 

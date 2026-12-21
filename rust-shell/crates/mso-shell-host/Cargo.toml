@@ -6,4 +6,4 @@ license.workspace = true
 description = "Loopback static Svelte host and bounded read-only API proxy binary for MSO Stage R0."
 
 [dependencies]
-mso-shell-core = { path = "../mso-shell-core" }
+mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }

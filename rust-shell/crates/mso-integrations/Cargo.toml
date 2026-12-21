@@ -1,0 +1,16 @@
+[package]
+name = "mso-integrations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Integrations catalog for the MSO Rust port (step 4 in docs/RUST-PORT.md). Provider definitions, setup methods and guidance live in readable TOML files instead of compressed TypeScript."
+
+# Crate policy (docs/RUST-PORT.md): common, widely used crates, pinned by the committed
+# Cargo.lock and checked with cargo deny. toml reads the catalog files; url checks the
+# public origin the same way the WHATWG URL parser in the TypeScript host does.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
+url = "2.5.9"

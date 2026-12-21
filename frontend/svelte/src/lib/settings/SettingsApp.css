@@ -45,7 +45,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--feature-gap);
-  padding: var(--feature-gap) var(--feature-padding);
+  padding: var(--feature-gap);
   background: var(--feature-panel);
   border: 0;
   border-radius: var(--feature-panel-radius);
@@ -568,16 +568,20 @@
 .m3-detail-pane .settings-card { border-radius: 1.25rem; }
 
 /* 4. Dashboard operational cockpit */
-.dash-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); padding: var(--feature-padding); }
+.dash-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); padding: clamp(0.625rem, 2.5cqi, 1rem); }
 .dash-settings-head { margin: 0; }
 .dash-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   min-width: 0;
 }
 .dash-tab {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
   flex: 0 0 auto;
   min-height: var(--ui-control-height);
   padding: 0.25rem 0.625rem;

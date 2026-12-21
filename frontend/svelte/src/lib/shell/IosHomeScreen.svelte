@@ -9,15 +9,15 @@
   // and `.ios-shell` is rendered only by this component.
   import "../files/files-ios.css";
   import type { MobileNavSpec } from "./shell-design.ts";
-  import {
-    CHROME_PROFILES,
-    isChromeChoice,
-    type ChromeChoice,
-    type ChromeProfile,
-  } from "./chrome-profile.ts";
+  import type { ChromeChoice, ChromeProfile } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
-  import { createSwipeTracker, cycleWindowId, gestureIntent, type GestureAction } from "./ios-gestures.ts";
+  import { cycleWindowId, type GestureAction } from "./ios-gestures.ts";
+  import { createIosGestureSurface } from "./ios-gesture-surface.svelte.ts";
+  import IosStatusBar from "./IosStatusBar.svelte";
+  import IosDock from "./IosDock.svelte";
+  import IosHomeIndicator from "./IosHomeIndicator.svelte";
+  import IosAppLibrary from "./IosAppLibrary.svelte";
 
   let {
     authenticated = false,
@@ -124,14 +124,6 @@
     mainScrollTop = (event.currentTarget as HTMLElement).scrollTop;
   }
 
-  let statusTime = $derived.by(() => {
-    const hours = activeNow.getHours() % 12 || 12;
-    const mins = String(activeNow.getMinutes()).padStart(2, "0");
-    return `${hours}:${mins}`;
-  });
-  let padStatusDate = $derived(
-    activeNow.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
-  );
 
   let activeWindows = $derived(openWindows.filter((win) => !win.minimized));
   let minimizedWindows = $derived(openWindows.filter((win) => win.minimized));
@@ -253,8 +245,7 @@
   });
 
   onDestroy(() => {
-    detachWindowFinish();
-    swipe.cancel();
+    gestures.destroy();
   });
 
   function launchApp(item: DockAppDef) {
@@ -288,13 +279,6 @@
     }
   }
 
-  function handleChromeSelect(event: Event) {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    if (isChromeChoice(value)) {
-      onChromeChange(value);
-    }
-  }
-
   function handleWindowKeydown(event: KeyboardEvent) {
     if (event.key === "Escape" && libraryOpen) {
       event.preventDefault();
@@ -302,137 +286,13 @@
     }
   }
 
-  // Gesture model restored from the v1 shell (frontend/slices/appshell/components/home-indicator.tsx):
-  // swipe up = home, swipe up and hold = app switcher, swipe left/right = previous/next window,
-  // swipe down from the top safe area = Control Center. One Pointer Events path serves touch,
-  // pen and mouse. Direction and threshold arithmetic lives in ./ios-gestures.ts.
-  type GestureSurfaceOptions = { vertical: boolean; horizontal: boolean; topEdge?: boolean; pill?: boolean };
-
-  let indicatorDrag = $state(false);
-  let gestureHandledAt = 0;
-  let activeGesture: {
-    pointerId: number;
-    el: HTMLElement;
-    vertical: boolean;
-    horizontal: boolean;
-    pill: boolean;
-    claimed: boolean;
-  } | null = null;
-  const swipe = createSwipeTracker();
-
-  function prefersReducedMotion(): boolean {
-    if (typeof window === "undefined") return true;
-    return (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      || document.documentElement.dataset.reducedMotion === "true"
-    );
-  }
-
-  function surfaceSize(el: HTMLElement): { width: number; height: number } {
-    const rect = el.getBoundingClientRect();
-    return { width: rect.width || measuredWidth, height: rect.height || window.innerHeight };
-  }
-
-  const INTERACTIVE = "button, a, select, input, textarea, [role='button'], [role='menuitem']";
-
-  // A mouse can leave the surface before the gesture is claimed, which would otherwise
-  // leave a stale gesture blocking the next one. Window listeners always finish it.
-  function detachWindowFinish() {
-    window.removeEventListener("pointerup", endGesture);
-    window.removeEventListener("pointercancel", cancelGesture);
-  }
-
-  function attachWindowFinish() {
-    window.addEventListener("pointerup", endGesture);
-    window.addEventListener("pointercancel", cancelGesture);
-  }
-
-  function beginGesture(event: PointerEvent, options: GestureSurfaceOptions) {
-    if (activeGesture) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    const el = event.currentTarget as HTMLElement;
-    if (!(el instanceof HTMLElement)) return;
-    // A control inside the surface keeps its own pointer behaviour; only the surface
-    // itself (or a non-interactive child of it) starts a gesture.
-    const control = (event.target as Element | null)?.closest?.(INTERACTIVE);
-    if (control && control !== el) return;
-    const { width, height } = surfaceSize(el);
-    activeGesture = {
-      pointerId: event.pointerId,
-      el,
-      vertical: options.vertical,
-      horizontal: options.horizontal,
-      pill: Boolean(options.pill),
-      claimed: false,
-    };
-    swipe.start(
-      { x: event.clientX, y: event.clientY },
-      { width, height, fromTopEdge: Boolean(options.topEdge), allowVertical: options.vertical, allowHorizontal: options.horizontal },
-    );
-    attachWindowFinish();
-  }
-
-  function moveGesture(event: PointerEvent) {
-    const gesture = activeGesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    swipe.move({ x: event.clientX, y: event.clientY });
-    if (gesture.claimed) return;
-    const origin = swipe.origin;
-    if (!origin) return;
-    const intent = gestureIntent(event.clientX - origin.x, event.clientY - origin.y);
-    if (!intent) return;
-    const claimedBySurface =
-      (intent === "horizontal" && gesture.horizontal) || (intent === "vertical" && gesture.vertical);
-    if (!claimedBySurface) {
-      // The surface does not own this axis, so release it to the page scroll.
-      releaseGesture();
-      return;
-    }
-    gesture.claimed = true;
-    gesture.el.setPointerCapture?.(event.pointerId);
-    if (gesture.pill && intent === "vertical" && !prefersReducedMotion()) indicatorDrag = true;
-  }
-
-  function endGesture(event: PointerEvent) {
-    const gesture = activeGesture;
-    if (!gesture || gesture.pointerId !== event.pointerId) return;
-    const action = gesture.claimed ? swipe.end({ x: event.clientX, y: event.clientY }) : null;
-    const claimed = gesture.claimed;
-    releaseGesture();
-    if (action) {
-      // The browser still emits a click after pointerup. Remember that the gesture
-      // already produced its action so the click does not run it a second time.
-      gestureHandledAt = Date.now();
-      runGesture(action);
-      return;
-    }
-    if (claimed) gestureHandledAt = Date.now();
-  }
-
-  // Click stays for keyboard and assistive tech; a completed swipe only suppresses
-  // the synthetic click the pointer stream emits right after it.
-  function handleHomeClick() {
-    if (Date.now() - gestureHandledAt < 400) {
-      gestureHandledAt = 0;
-      return;
-    }
-    goHome();
-  }
-
-  function cancelGesture(event: PointerEvent) {
-    if (!activeGesture || activeGesture.pointerId !== event.pointerId) return;
-    releaseGesture();
-  }
-
-  function releaseGesture() {
-    detachWindowFinish();
-    if (activeGesture?.el.hasPointerCapture?.(activeGesture.pointerId)) {
-      activeGesture.el.releasePointerCapture?.(activeGesture.pointerId);
-    }
-    swipe.cancel();
-    activeGesture = null;
-    indicatorDrag = false;
-  }
+  // Swipe gestures (home, app switcher, previous or next window, Control Center) live in
+  // ./ios-gesture-surface.svelte.ts; the shell only decides what each finished action does.
+  const gestures = createIosGestureSurface({
+    onAction: runGesture,
+    onHome: goHome,
+    fallbackWidth: () => measuredWidth,
+  });
 
   function runGesture(action: GestureAction) {
     if (action === "home") {
@@ -475,85 +335,25 @@
     class:is-pad-mode={isPadMode}
     class:is-app-open={showingWindows}
   >
-    <header
-      class="workspace-header ios-status-bar"
-      role="group"
-      aria-label="Status bar. Pull down for Control Center"
-      class:is-pad={isPadMode}
-      class:is-fluid={!isFramed}
-      class:is-native-app-spacer={!isFramed && showingWindows}
-      class:is-app-open={showingWindows}
-      class:is-scrolled={navScrolled}
-      onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: false, topEdge: true })}
-      onpointermove={moveGesture}
-      onpointerup={endGesture}
-      onpointercancel={cancelGesture}
-    >
-      <div class="ios-status-left">
-        {#if isFramed}
-          <time class="header-clock ios-time" datetime={activeNow.toISOString()}>
-            {statusTime}{#if isPadMode}<span class="ios-pad-date"> · {padStatusDate}</span>{/if}
-          </time>
-        {/if}
-        <span class="ios-brand-pill">
-          <img src="/icon.svg" alt="" class="ios-brand-mark" width="14" height="14" />
-          <span class="ios-brand-name">MSO</span>
-        </span>
-      </div>
-
-      {#if isPhoneBezel}
-        <div class="ios-dynamic-island" aria-hidden="true">
-          <span class="ios-island-lens"></span>
-        </div>
-      {/if}
-
-      <div class="session-actions ios-status-actions">
-        <select
-          class="ios-chrome-select"
-          aria-label="Shell chrome"
-          title="Shell chrome"
-          value={chromeChoice}
-          onchange={handleChromeSelect}
-        >
-          <option value="auto">Auto ({resolvedChrome})</option>
-          {#each CHROME_PROFILES as profile (profile.id)}
-            <option value={profile.id}>{profile.label}</option>
-          {/each}
-        </select>
-
-        <button
-          type="button"
-          class="ios-status-btn ios-cc-trigger"
-          aria-label="Open Control Center"
-          title="Control Center"
-          onclick={onOpenControl}
-        >
-          <svg class="ios-wifi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2.8 8.5a14 14 0 0 1 18.4 0" />
-            <path d="M5.7 12a10 10 0 0 1 12.6 0" />
-            <path d="M8.6 15.4a5.6 5.6 0 0 1 6.8 0" />
-            <circle cx="12" cy="18.8" r="1.2" fill="currentColor" stroke="none" />
-          </svg>
-        </button>
-
-        {#if authenticated}
-          <button
-            type="button"
-            class="ios-status-btn ios-signout-btn"
-            aria-label={signingOut ? "Signing out..." : "Sign out"}
-            title={signingOut ? "Signing out..." : "Sign out"}
-            disabled={signingOut}
-            onclick={onSignOut}
-          >
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 3.5H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H8" />
-              <path d="M12.5 6.5 16 10l-3.5 3.5M16 10H7.5" />
-            </svg>
-            <span class="sr-only">{signingOut ? "Signing out..." : "Sign out"}</span>
-          </button>
-        {/if}
-      </div>
-    </header>
+    <IosStatusBar
+      {authenticated}
+      {isFramed}
+      {isPadMode}
+      {isPhoneBezel}
+      {showingWindows}
+      {navScrolled}
+      {activeNow}
+      {chromeChoice}
+      {resolvedChrome}
+      {signingOut}
+      {onChromeChange}
+      {onOpenControl}
+      {onSignOut}
+      onPullStart={(event) => gestures.begin(event, { vertical: true, horizontal: false, topEdge: true })}
+      onPullMove={gestures.move}
+      onPullEnd={gestures.end}
+      onPullCancel={gestures.cancel}
+    />
 
     {#if padSplit}
       <MobileAppBar
@@ -668,10 +468,10 @@
           role="group"
           aria-label="Open app windows"
           data-open-windows={activeWindows.length}
-          onpointerdown={(event) => beginGesture(event, { vertical: false, horizontal: true })}
-          onpointermove={moveGesture}
-          onpointerup={endGesture}
-          onpointercancel={cancelGesture}
+          onpointerdown={(event) => gestures.begin(event, { vertical: false, horizontal: true })}
+          onpointermove={gestures.move}
+          onpointerup={gestures.end}
+          onpointercancel={gestures.cancel}
         >
           <MobileAppBar
             variant="ios"
@@ -694,151 +494,53 @@
     </main>
 
     {#if authenticated && !showingWindows}
-      <div class="ios-dock-wrap" class:is-pad={isPadMode} class:is-fluid={!isFramed}>
-        <nav class="app-dock ios-dock" class:is-pad={isPadMode} aria-label="Workspace apps">
-          {#each pinnedDockApps as item (item.app)}
-            <button
-              type="button"
-              class="dock-item ios-dock-item"
-              aria-label={item.label}
-              title={item.title}
-              onclick={() => launchApp(item)}
-            >
-              <span class="dock-icon-box ios-dock-icon">
-                <AppSquircleIcon app={item.app} chrome="ios" />
-              </span>
-              {#if openAppSet.has(item.app)}
-                <span class="dock-running-dot ios-dock-dot" aria-hidden="true"></span>
-              {/if}
-            </button>
-          {/each}
-
-          <button
-            type="button"
-            class="dock-item ios-dock-item ios-all-apps-btn"
-            aria-label="App Library"
-            title="App Library"
-            aria-expanded={libraryOpen}
-            aria-controls="ios-app-library"
-            onclick={() => { libraryOpen = !libraryOpen; }}
-          >
-            <span class="dock-icon-box ios-dock-icon ios-all-apps-glyph" aria-hidden="true">
-              <span class="ios-dots-grid">
-                <span></span><span></span><span></span><span></span>
-              </span>
-            </span>
-          </button>
-        </nav>
-
-        <button
-          type="button"
-          class="ios-home-indicator"
-          class:is-dragging={indicatorDrag}
-          aria-label="Home. Swipe up for Home, hold for app switcher, swipe left or right to change app"
-          onclick={handleHomeClick}
-          onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: true, pill: true })}
-          onpointermove={moveGesture}
-          onpointerup={endGesture}
-          onpointercancel={cancelGesture}
-        >
-          <span class="ios-home-pill" class:is-pad={isPadMode} aria-hidden="true"></span>
-        </button>
-      </div>
+      <IosDock
+        {pinnedDockApps}
+        {openAppSet}
+        {isPadMode}
+        {isFramed}
+        {libraryOpen}
+        {launchApp}
+        onToggleLibrary={() => { libraryOpen = !libraryOpen; }}
+      >
+        {@render homeIndicator(false)}
+      </IosDock>
     {:else if authenticated && showingWindows}
       <div class="ios-sheet-footer" class:is-fluid={!isFramed}>
-        <button
-          type="button"
-          class="ios-home-indicator is-sheet-indicator"
-          class:is-dragging={indicatorDrag}
-          aria-label="Home. Swipe up for Home, hold for app switcher, swipe left or right to change app"
-          onclick={handleHomeClick}
-          onpointerdown={(event) => beginGesture(event, { vertical: true, horizontal: true, pill: true })}
-          onpointermove={moveGesture}
-          onpointerup={endGesture}
-          onpointercancel={cancelGesture}
-        >
-          <span class="ios-home-pill is-sheet-pill" class:is-pad={isPadMode} aria-hidden="true"></span>
-        </button>
+        {@render homeIndicator(true)}
       </div>
     {/if}
 
     {#if libraryOpen && authenticated}
-      <div
-        class="ios-library-backdrop"
-        class:is-contained={isFramed}
-        role="presentation"
-        onclick={() => { libraryOpen = false; }}
-      >
-        <div
-          id="ios-app-library"
-          class="ios-library-sheet"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ios-library-title"
-          tabindex="-1"
-          onclick={(e) => e.stopPropagation()}
-          onkeydown={handleWindowKeydown}
-        >
-          <header class="ios-library-head">
-            <div class="ios-library-head-copy">
-              <h2 id="ios-library-title">App Library</h2>
-              <p class="ios-library-sub">{libraryApps.length} {libraryApps.length === 1 ? "app" : "apps"} not on your Home Screen</p>
-            </div>
-            <div class="ios-library-head-actions">
-              <button
-                type="button"
-                class="ios-library-action"
-                onclick={() => { libraryOpen = false; onOpenShortcuts(); }}
-              >
-                Shortcuts
-              </button>
-              <button type="button" class="ios-library-close" onclick={() => { libraryOpen = false; }}>
-                Done
-              </button>
-            </div>
-          </header>
-
-          <div class="ios-library-search-wrap">
-            <input
-              type="search"
-              class="ios-library-search"
-              aria-label="Search all apps"
-              placeholder="Search apps"
-              bind:value={libraryQuery}
-            />
-          </div>
-
-          <div class="ios-library-grid" class:is-pad={isPadMode}>
-            {#each filteredLibrary as item (item.app)}
-              <button
-                type="button"
-                class="ios-library-tile"
-                aria-label={item.label}
-                onclick={() => launchApp(item)}
-              >
-                <span class="ios-squircle ios-library-squircle">
-                  <AppSquircleIcon app={item.app} chrome="ios" />
-                </span>
-                <span class="ios-library-label">{item.title}</span>
-              </button>
-            {/each}
-            {#if filteredLibrary.length === 0}
-              <p class="ios-library-empty">
-                {libraryApps.length === 0 ? "Every app is already on your Home Screen." : "No matching apps"}
-              </p>
-            {/if}
-          </div>
-
-          {#if widgetsSlot}
-            <div class="ios-library-widgets">
-              {@render widgetsSlot()}
-            </div>
-          {/if}
-        </div>
-      </div>
+      <IosAppLibrary
+        total={libraryApps.length}
+        {filteredLibrary}
+        {isFramed}
+        {isPadMode}
+        bind:libraryQuery
+        {launchApp}
+        onClose={() => { libraryOpen = false; }}
+        onOpenShortcuts={() => { libraryOpen = false; onOpenShortcuts(); }}
+        onKeydown={handleWindowKeydown}
+        {widgetsSlot}
+      />
     {/if}
   </div>
 </div>
+
+
+{#snippet homeIndicator(sheet: boolean)}
+  <IosHomeIndicator
+    {sheet}
+    isPad={isPadMode}
+    dragging={gestures.dragging}
+    onHome={gestures.homeClick}
+    onPointerStart={(event) => gestures.begin(event, { vertical: true, horizontal: true, pill: true })}
+    onPointerMove={gestures.move}
+    onPointerEnd={gestures.end}
+    onPointerCancel={gestures.cancel}
+  />
+{/snippet}
 
 <style>
   .ios-shell {
@@ -930,304 +632,6 @@
   .ios-device-screen.is-app-open {
     background: var(--grouped, var(--bg, var(--panel-solid)));
     color: var(--label, var(--text));
-  }
-
-  /* Authentic iOS / iPadOS Status Bar */
-  .ios-shell .ios-status-bar.workspace-header,
-  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell .ios-status-bar.workspace-header {
-    /* The shell is viewport-locked, so the bar never needs to stick or pin itself. */
-    position: relative;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 6px;
-    height: 50px;
-    min-height: 48px;
-    padding: 0 14px;
-    background: transparent;
-    border-bottom: 0;
-    box-shadow: none;
-    color: var(--label, #1c1c1e);
-    text-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    flex-shrink: 0;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    /* Top safe area owns the pull-down gesture; horizontal panning stays native. */
-    touch-action: pan-x;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .ios-shell .ios-status-bar.workspace-header {
-      color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    }
-  }
-
-  :global(:root[data-theme="dark"]) .ios-shell .ios-status-bar.workspace-header {
-    color: #ffffff;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  }
-
-  .ios-shell .ios-status-bar.workspace-header.is-pad,
-  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell .ios-status-bar.workspace-header.is-pad {
-    height: 32px;
-    min-height: 30px;
-    padding: 0 22px;
-  }
-
-  .ios-shell .ios-status-bar.workspace-header.is-app-open,
-  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell .ios-status-bar.workspace-header.is-app-open {
-    background: transparent;
-    color: var(--label, var(--text));
-    text-shadow: none;
-  }
-
-  /* Real fluid iPhone Home Screen: one real top safe-area inset, no simulated hardware. */
-  .ios-shell .ios-status-bar.workspace-header.is-fluid:not(.is-app-open),
-  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell
-    .ios-status-bar.workspace-header.is-fluid:not(.is-app-open) {
-    height: auto;
-    min-height: calc(env(safe-area-inset-top, 0px) + 44px);
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-right: max(14px, env(safe-area-inset-right, 0px));
-    padding-bottom: 4px;
-    padding-left: max(14px, env(safe-area-inset-left, 0px));
-  }
-
-  /* Real fluid iPhone open app: pure top safe-area pull-down strip above MobileAppBar. */
-  .ios-shell .ios-status-bar.workspace-header.is-native-app-spacer,
-  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) .ios-shell
-    .ios-status-bar.workspace-header.is-native-app-spacer {
-    height: env(safe-area-inset-top, 0px);
-    min-height: env(safe-area-inset-top, 0px);
-    padding: 0;
-    overflow: hidden;
-  }
-
-  /* Never let the strip's flex children peek into the real iOS status bar. */
-  .ios-shell .ios-status-bar.is-native-app-spacer > * {
-    display: none;
-  }
-
-  /* No fake Dynamic Island on a real phone, so the chrome select can breathe. */
-  .ios-shell .ios-status-bar.is-fluid .ios-chrome-select {
-    max-width: 104px;
-    padding: 0 6px;
-    font-size: 12px;
-  }
-
-  /* Framed desktop bezel keeps the compact simulated bar clear of the 118px island. */
-  .ios-shell .ios-status-bar:not(.is-fluid):not(.is-pad) .ios-chrome-select,
-  .ios-shell .ios-status-bar:not(.is-fluid):not(.is-pad) .ios-status-btn {
-    height: 30px;
-    min-height: 30px;
-    min-width: 30px;
-    max-width: 54px;
-  }
-
-  .ios-status-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    flex: 0 1 auto;
-    flex-wrap: nowrap;
-    overflow: hidden;
-  }
-
-  .ios-shell .ios-status-bar .ios-time {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-    color: inherit;
-    padding: 0;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .ios-status-bar.is-pad .ios-time {
-    font-size: 13.5px;
-  }
-
-  .ios-pad-date {
-    font-weight: 500;
-    opacity: 0.92;
-  }
-
-  .ios-shell .ios-brand-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    border: 0.5px solid rgba(255, 255, 255, 0.24);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: inherit;
-    flex-shrink: 0;
-  }
-
-  .ios-status-bar.is-app-open .ios-brand-pill {
-    background: color-mix(in srgb, var(--label, var(--text)) 8%, transparent);
-    border-color: color-mix(in srgb, var(--label, var(--text)) 14%, transparent);
-  }
-
-  .ios-brand-mark {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-    flex-shrink: 0;
-    display: block;
-  }
-
-  /* Authentic iPhone Dynamic Island */
-  .ios-dynamic-island {
-    position: absolute;
-    left: 50%;
-    top: 9px;
-    transform: translateX(-50%);
-    width: 118px;
-    height: 32px;
-    border-radius: 20px;
-    background: #000000;
-    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding-right: 11px;
-    pointer-events: none;
-    z-index: 2;
-  }
-
-  .ios-island-lens {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 38% 38%, #1e293b 0%, #090d16 55%, #000000 100%);
-    box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.22);
-  }
-
-  /* Hide Dynamic Island on narrow phones (<= 369px) and at 200% font scale */
-  @media (max-width: 23.125rem) {
-    .ios-dynamic-island {
-      display: none;
-    }
-
-    .ios-shell .ios-status-bar.workspace-header {
-      padding: 0 10px;
-    }
-  }
-
-  .ios-shell .ios-status-bar .ios-status-actions.session-actions {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 3px;
-    flex-wrap: nowrap;
-    width: auto;
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-  }
-
-  .ios-shell .ios-status-bar.is-pad .ios-status-actions.session-actions {
-    gap: 6px;
-  }
-
-  .ios-shell .ios-status-bar .ios-chrome-select {
-    height: 44px;
-    min-height: 44px;
-    min-width: 44px;
-    max-width: 46px;
-    padding: 0 1px;
-    font-size: 10.5px;
-    font-weight: 500;
-    line-height: 1;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    border-radius: 6px;
-    flex-shrink: 1;
-    cursor: pointer;
-    text-overflow: ellipsis;
-  }
-
-  .ios-shell .ios-status-bar .ios-chrome-select:focus-visible,
-  .ios-shell .ios-status-bar .ios-status-btn:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-    border-radius: 7px;
-  }
-
-  .ios-status-bar.is-pad .ios-chrome-select {
-    height: 24px;
-    min-height: 24px;
-    max-width: 96px;
-    padding: 0 4px;
-    font-size: 11px;
-  }
-
-  .ios-shell .ios-status-bar .ios-chrome-select option {
-    background: #141724;
-    color: #f8fafc;
-  }
-
-  .ios-shell .ios-status-bar .ios-status-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 44px;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 2px;
-    border-radius: 7px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1;
-    flex-shrink: 0;
-    box-shadow: none;
-  }
-
-  .ios-shell .ios-status-bar .ios-status-btn:hover {
-    background: color-mix(in srgb, currentColor 14%, transparent);
-  }
-
-  .ios-shell .ios-status-bar .ios-signout-btn svg {
-    width: 14px;
-    height: 14px;
-    display: block;
-    flex-shrink: 0;
-  }
-
-  .ios-status-bar.is-pad .ios-status-btn {
-    height: 24px;
-    min-height: 24px;
-    min-width: 24px;
-  }
-
-  .ios-status-bar.is-pad .ios-signout-btn {
-    padding: 0 8px;
-  }
-
-  .ios-wifi-icon {
-    width: 16px;
-    height: 16px;
-    display: block;
-    flex-shrink: 0;
   }
 
   /* Main Springboard & App Sheet Container */
@@ -1732,146 +1136,7 @@
     touch-action: pan-y;
   }
 
-  /* Floating Liquid Glass Springboard Dock */
-  .ios-dock-wrap {
-    /* A flex sibling below .ios-main, so the dock is already pinned by the locked shell. */
-    position: relative;
-    z-index: 35;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding-top: 6px;
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
-    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    pointer-events: none;
-    width: 100%;
-    max-width: 100%;
-    flex-shrink: 0;
-  }
-
-  .ios-dock-wrap.is-fluid {
-    gap: 4px;
-  }
-
-  .ios-shell .ios-dock.app-dock {
-    pointer-events: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    width: auto;
-    max-width: 100%;
-    padding: 11px 15px;
-    border-radius: 31px;
-    background: var(--ios-dock-surface);
-    border: 0.5px solid transparent;
-    box-shadow:
-      inset 0 0.5px 0 var(--ios-dock-hi),
-      0 12px 34px var(--ios-dock-shadow);
-    -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
-    backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
-  }
-
-  .ios-shell .ios-dock.app-dock.is-pad {
-    gap: 20px;
-    padding: 13px 19px;
-    border-radius: 34px;
-  }
-
-  .ios-shell .ios-dock.app-dock::-webkit-scrollbar {
-    display: none;
-  }
-
-  .ios-shell .ios-dock .ios-dock-item {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 23%;
-    background: transparent;
-    color: #ffffff;
-    flex-shrink: 0;
-    transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .ios-shell .ios-dock .ios-dock-item:hover {
-    background: transparent;
-    transform: translateY(-2px);
-  }
-
-  .ios-shell .ios-dock .ios-dock-item:active {
-    transform: scale(0.91);
-  }
-
-  .ios-shell .ios-dock .ios-dock-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 23%;
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    box-shadow: none;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
-  }
-
-  .ios-shell .ios-dock.is-pad .ios-dock-icon {
-    width: 62px;
-    height: 62px;
-  }
-
-  @media (max-width: 390px) {
-    .ios-shell .ios-dock.app-dock {
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 28px;
-    }
-
-    .ios-shell .ios-dock .ios-dock-icon {
-      width: 52px;
-      height: 52px;
-    }
-  }
-
-  @media (max-width: 350px) {
-    .ios-shell .ios-dock.app-dock {
-      gap: 8px;
-      padding: 9px 10px;
-      border-radius: 25px;
-    }
-
-    .ios-shell .ios-dock .ios-dock-icon {
-      width: 44px;
-      height: 44px;
-    }
-  }
-
-  .ios-dock-dot {
-    position: absolute;
-    bottom: -6px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 4px;
-    height: 4px;
-    border-radius: 999px;
-    background: #ffffff;
-    box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
-  }
-
-  .ios-all-apps-glyph {
-    background: rgba(255, 255, 255, 0.24);
-    border: 0.5px solid rgba(255, 255, 255, 0.34);
-  }
-
+  /* Dots glyph of the App Library entry tile (the dock has its own copy in IosDock). */
   .ios-dots-grid {
     display: grid;
     grid-template-columns: repeat(2, 9px);
@@ -1895,229 +1160,14 @@
     flex-shrink: 0;
   }
 
-  .ios-home-indicator {
-    pointer-events: auto;
-    display: grid;
-    place-items: center;
-    min-height: 44px;
-    min-width: 148px;
-    padding: 4px 8px;
-    background: transparent;
-    border: 0;
-    border-radius: 999px;
-    /* The pill owns its own gesture: no page scroll steals the vertical swipe. */
-    touch-action: none;
-  }
-
-  .ios-home-pill {
-    width: 138px;
-    height: 5px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.72);
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-    transition: opacity 140ms ease, transform 140ms ease;
-  }
-
-  .ios-home-indicator.is-dragging .ios-home-pill {
-    transform: scaleY(1.4);
-    opacity: 0.9;
-  }
-
-  .ios-home-pill.is-pad {
-    width: 200px;
-  }
-
-  .ios-home-pill.is-sheet-pill {
-    background: color-mix(in srgb, var(--label, var(--text)) 36%, transparent);
-    box-shadow: none;
-  }
-
-  /* Real phone: iOS draws its own white home bar inside the bottom safe area, so the
-     button collapses to a gesture strip and the fake grey pill disappears. */
-  .ios-dock-wrap.is-fluid .ios-home-indicator,
-  .ios-sheet-footer.is-fluid .ios-home-indicator {
-    min-height: 16px;
-    height: 16px;
-    padding: 0;
-  }
-
-  .ios-dock-wrap.is-fluid .ios-home-pill,
-  .ios-sheet-footer.is-fluid .ios-home-pill {
-    opacity: 0;
-  }
-
   .ios-sheet-footer.is-fluid {
     padding: 0 0 env(safe-area-inset-bottom, 0px);
     min-height: max(16px, env(safe-area-inset-bottom, 0px));
   }
 
-  .ios-home-indicator:active .ios-home-pill {
-    transform: scaleX(0.94);
-  }
-
-  /* App Library Sheet */
-  .ios-library-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    display: grid;
-    place-items: end center;
-    padding-top: max(12px, env(safe-area-inset-top, 0px));
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
-    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    background: rgba(6, 10, 20, 0.5);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-  }
-
-  .ios-library-backdrop.is-contained {
-    position: absolute;
-    border-radius: inherit;
-  }
-
-  .ios-library-sheet {
-    width: min(36rem, 100%);
-    max-height: 82%;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 16px;
-    border-radius: 26px;
-    background: var(--bg, var(--panel-solid));
-    color: var(--label, var(--text));
-    border: 0.5px solid transparent;
-    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.42);
-    overflow: hidden;
-  }
-
-  .ios-library-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .ios-library-head-copy {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .ios-library-sub {
-    margin: 0;
-    font-size: 12.5px;
-    color: var(--muted);
-  }
-
-  .ios-library-head-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .ios-library-action,
-  .ios-library-close {
-    min-height: 32px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .ios-library-close {
-    background: var(--tint, var(--accent));
-    color: #ffffff;
-    border-color: transparent;
-  }
-
-  @media (pointer: coarse), (max-width: 640px) {
-    .ios-library-action,
-    .ios-library-close {
-      min-height: 44px;
-    }
-  }
-
-  .ios-library-search-wrap {
-    min-width: 0;
-  }
-
-  .ios-library-search {
-    width: 100%;
-    min-height: 38px;
-    border-radius: 12px;
-    padding: 6px 12px;
-    background: var(--fill, var(--surface));
-    color: var(--label, var(--text));
-    border: 0.5px solid var(--sep, var(--border));
-    font-size: 15px;
-  }
-
-  .ios-library-grid {
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px 8px;
-    overflow-y: auto;
-    padding: 4px 2px;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .ios-library-grid.is-pad {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .ios-library-tile {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 2px;
-    min-width: 0;
-    min-height: 0;
-    background: transparent;
-    border: 0;
-    border-radius: 14px;
-    color: var(--label, var(--text));
-  }
-
-  .ios-library-tile:hover {
-    background: var(--fill, var(--surface));
-  }
-
-  .ios-library-squircle {
-    width: min(52px, 100%);
-    max-width: 52px;
-  }
-
-  .ios-library-label {
-    width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11.5px;
-    text-align: center;
-    color: var(--label, var(--text));
-  }
-
-  .ios-library-empty {
-    grid-column: 1 / -1;
-    margin: 16px 0;
-    text-align: center;
-    font-size: 14px;
-    color: var(--muted);
-  }
-
-  .ios-library-widgets {
-    border-top: 0.5px solid var(--sep, var(--border));
-    padding-top: 8px;
-    overflow-x: auto;
-  }
-
-  /* Accessibility overrides: reduce-glass, high-contrast, reduced-motion */
+  /* Accessibility overrides: reduce-glass, high-contrast, reduced-motion. The status bar,
+     dock, home indicator and App Library carry their own. */
   :global(:root[data-reduce-glass="true"]) .ios-widget-surface:not(.ios-login-wrap),
-  :global(:root[data-reduce-glass="true"]) .ios-shell .ios-dock.app-dock,
   :global(:root[data-reduce-glass="true"]) .ios-glass-pill {
     background: var(--panel-solid);
     color: var(--text);
@@ -2126,13 +1176,6 @@
     backdrop-filter: none;
   }
 
-  :global(:root[data-high-contrast="true"]) .ios-shell .ios-status-bar.workspace-header {
-    background: #0b0d14;
-    color: #ffffff;
-    border-bottom: 1.5px solid #ffffff;
-  }
-
-  :global(:root[data-high-contrast="true"]) .ios-shell .ios-dock.app-dock,
   :global(:root[data-high-contrast="true"]) .ios-glass-pill {
     background: #0b0d14;
     color: #ffffff;
@@ -2145,14 +1188,8 @@
   :global(:root[data-reduced-motion="true"]) .ios-home-stage,
   :global(:root[data-reduced-motion="true"]) .ios-sheet-stage,
   :global(:root[data-reduced-motion="true"]) .ios-squircle,
-  :global(:root[data-reduced-motion="true"]) .ios-dock-item,
-  :global(:root[data-reduced-motion="true"]) .ios-glass-pill,
-  :global(:root[data-reduced-motion="true"]) .ios-home-pill {
+  :global(:root[data-reduced-motion="true"]) .ios-glass-pill {
     animation: none;
     transition: none;
-  }
-
-  :global(:root[data-reduced-motion="true"]) .ios-home-indicator.is-dragging .ios-home-pill {
-    transform: none;
   }
 </style>

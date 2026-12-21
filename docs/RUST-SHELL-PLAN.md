@@ -139,13 +139,16 @@ GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112
 
 | Codebase area | Tracked size | Role |
 |---|---:|---|
-| `lib/` + `app/api/` (Domain, 127 MCP tools, Agent, Auth, Workflows, AppDeck, `lib/http/`) | ~7.0 MiB | **Intentionally TypeScript/Bun** (business logic, 128 API/MCP/OAuth/A2A routes, zero-Next HTTP router, and tests) |
+| `lib/` + `app/api/` (Domain, 127 MCP tools, Agent, Auth, Workflows, AppDeck, `lib/http/`) | ~7.0 MiB | **TypeScript/Bun today, being ported to Rust** ([`RUST-PORT.md`](./RUST-PORT.md); business logic, 128 API/MCP/OAuth/A2A routes, zero-Next HTTP router, and tests) |
 | `scripts/` + `bin/` (CLI, E2E, CI, Ops, Managed App adapters) | ~3.3 MiB | Shell, Node/Bun tooling, and test harnesses |
 | `frontend/svelte/` (Svelte 5 static UI — 22 modules) | ~882 KiB | ~477 KiB `.ts` stores/clients + ~346 KiB `.svelte` (~3.03% of tracked code) |
 | `rust-shell/` (`mso-shell-core` + `mso-shell-host` + Tauri scaffold) | ~383 KiB | 19 zero-crate `.rs` files (~3.28% of tracked code) compiled into a **607 KiB** static binary **[measured live]** (`stat -c%s` = 621,976 bytes on `main` `340d2821`; the older `~598 KiB` figure predates this build) |
 | Legacy Next.js / React (`frontend/slices/`, `components/`, `next.config.mjs`) | **0 B (removed)** | Archived to private checkpoint repo `rahmanef63/mso-nextjs-checkpoint` |
 
 ## 2. Why hybrid instead of a full Rust rewrite
+
+> Superseded on 2026-12-21: the backend now moves to Rust as well. See
+> [`RUST-PORT.md`](./RUST-PORT.md). This section records why the hybrid shell came first.
 
 Measured MSO baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
 [`BENCH-BEFORE.md`](./archive/BENCH-BEFORE.md) show two separate bottlenecks:

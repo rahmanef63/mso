@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import type { ManagedAppItem } from "../managed-apps/managed-apps-api.ts";
   import { ApiError } from "../host-api.ts";
-  import { managedT3Dashboard, readManagedT3, T3_CONNECT_SANDBOX, T3_CONNECT_URL } from "./t3-workspace.ts";
+  import { managedT3Dashboard, readManagedT3, T3_CONNECT_URL } from "./t3-workspace.ts";
 
   let showing = $state(false);
   let managedApp = $state<ManagedAppItem | null>(null);
@@ -72,7 +73,7 @@
     {/if}
   </div>
   {#if showing}
-    <iframe title="T3 Connect workspace" src={T3_CONNECT_URL} sandbox={T3_CONNECT_SANDBOX} referrerpolicy="no-referrer"></iframe>
+    <EmbeddedFrame policy="t3-connect" title="T3 Connect workspace" src={T3_CONNECT_URL} minHeight="17rem" grow />
   {/if}
 </section>
 
@@ -81,7 +82,7 @@
     display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0;
     block-size: 100%; gap: var(--feature-gap, 0.75rem); color: var(--text);
   }
-  .intro { background: var(--feature-panel); border-radius: var(--feature-panel-radius); display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-padding, 0.75rem); }
+  .intro { background: var(--feature-panel); border-radius: var(--feature-panel-radius); display: grid; gap: var(--feature-gap, 0.75rem); padding: var(--feature-gap, 0.75rem); }
   h3, p { margin: 0; }
   p { max-width: 65ch; color: var(--muted); overflow-wrap: anywhere; }
   .actions, .managed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--feature-gap, 0.75rem); }
@@ -91,7 +92,6 @@
     min-width: 0; overflow-wrap: anywhere;
   }
   a { color: var(--feature-action); text-decoration: underline; }
-  iframe { border: 0; display: block; flex: 1 0 17rem; inline-size: 100%; min-block-size: 17rem; }
   @media (pointer: coarse) { button, a { min-height: max(44px, var(--ui-control-height)); } }
   @container feature (max-width: 640px) {
     .intro { min-width: 0; max-width: 100%; }

@@ -14,7 +14,7 @@ Camoufox is MSO's anti-fingerprinting Firefox on a headless X display. It is use
 ## Two browser modes
 
 1. **Agent automation (default for website checks/audits):** use the verified `camoufox-browse` skill with a disposable profile. The persistent `camoufox-vnc.service` may remain off. Do not reuse the human profile or its cookies.
-2. **Human persistent Browser app:** use `browser_status` / `browser_power` only when the user wants the live MSO Browser window or explicitly needs the saved human browser session.
+2. **Human persistent Browser app:** use `mso_browser(action="status")` / `mso_browser(action="power")` only when the user wants the live MSO Browser window or explicitly needs the saved human browser session.
 
 ## What an agent may do
 

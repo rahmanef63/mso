@@ -5,12 +5,10 @@
   align-items: start;
   overflow-wrap: anywhere;
 }
-.studio-root { padding: var(--feature-padding); }
 .studio-root .empty-project { max-width: 62ch; margin: 0; color: var(--muted); font-size: var(--feature-type); }
 .studio-root .reset { justify-self: start; }
 .studio-root .dur-field { max-width: 10rem; }
 @container feature (width < 35rem) {
-  .studio-root { padding: calc(var(--feature-padding) / 2); }
   .studio-root .studio-form .dur-field { max-width: none; }
   .studio-root .vps-browser .path-crumb { flex-basis: 5rem; }
   .studio-root .feature-header > button { padding-inline: 0.5rem; }

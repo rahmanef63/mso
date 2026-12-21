@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import { createManagedAppsController, type ManagedAppItem, type ManagedAppsState } from "../managed-apps/managed-apps-api.ts";
   import type { ChromeProfile } from "../shell/chrome-profile.ts";
   import { getWinState, setWinState } from "../shell/window-feature-state.ts";
@@ -221,7 +222,7 @@
       {/await}
     {:else if embedded && embedUrl}
       <CatalogDialog title={embedded.title} wide onClose={() => { embeddedKey = null; }}>
-        <iframe src={embedUrl} title={embedded.title} sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
+        <EmbeddedFrame policy="registered-app" src={embedUrl} title={embedded.title} height="min(63dvh, 44rem)" framed />
         <a class="external" href={embedUrl} target="_blank" rel="noopener noreferrer">Open in a new tab</a>
       </CatalogDialog>
     {:else if selected}

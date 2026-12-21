@@ -14,8 +14,12 @@ import {
 } from "../src/lib/shell/ios-gestures.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SHELL = path.join(HERE, "../src/lib/shell/IosHomeScreen.svelte");
-const SHELL_SRC = readFileSync(SHELL, "utf8");
+// The iOS shell is split into IosHomeScreen and its parts; the wiring checks below read them together.
+const SHELL_FILES = ["IosHomeScreen.svelte", "IosStatusBar.svelte", "IosDock.svelte", "IosHomeIndicator.svelte",
+  "IosAppLibrary.svelte", "ios-gesture-surface.svelte.ts"].map((file) => path.join(HERE, "../src/lib/shell", file));
+const SHELL_SRC = SHELL_FILES.map((file) => readFileSync(file, "utf8")).join("\n");
+const HOME_SRC = readFileSync(SHELL_FILES[0], "utf8");
+const INDICATOR_SRC = readFileSync(SHELL_FILES[3], "utf8");
 const PHONE = { width: 390, height: 844 };
 
 function stubClock(start = 0) {
@@ -135,19 +139,18 @@ test("IosHomeScreen wires Pointer Events, keeps the button, and does not steal p
   }
   assert.match(SHELL_SRC, /setPointerCapture\?\.\(event\.pointerId\)/, "the claiming surface captures the pointer");
 
-  const indicators = SHELL_SRC.split("<button").filter((chunk) =>
+  const indicators = INDICATOR_SRC.split("<button").filter((chunk) =>
     /class="ios-home-indicator[^"]*"/.test(chunk),
   );
-  assert.equal(indicators.length, 2, "both dock and sheet home indicators must stay buttons");
-  for (const chunk of indicators) {
-    assert.equal(chunk.includes("type=\"button\""), true, "home indicator stays a real button");
-    assert.equal(
-      chunk.includes("onclick={handleHomeClick}"),
-      true,
-      "onclick keeps keyboard and assistive tech working",
-    );
-    assert.equal(chunk.includes("aria-label="), true, "home indicator keeps an accessible name");
-  }
+  assert.equal(indicators.length, 1, "IosHomeIndicator renders the home indicator as one button");
+  const [chunk] = indicators;
+  assert.equal(chunk.includes("type=\"button\""), true, "home indicator stays a real button");
+  assert.equal(chunk.includes("onclick={onHome}"), true, "onclick keeps keyboard and assistive tech working");
+  assert.equal(chunk.includes("aria-label="), true, "home indicator keeps an accessible name");
+  // Both the dock and the open-app sheet render it, and both route the click through the gesture surface.
+  assert.match(HOME_SRC, /\{@render homeIndicator\(false\)\}/);
+  assert.match(HOME_SRC, /\{@render homeIndicator\(true\)\}/);
+  assert.match(HOME_SRC, /onHome=\{gestures\.homeClick\}/);
 
   assert.equal(
     SHELL_SRC.includes("touch-action: none;"),
