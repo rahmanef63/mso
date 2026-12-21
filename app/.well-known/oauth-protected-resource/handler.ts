@@ -14,6 +14,7 @@ const PUBLIC_CORS = {
 };
 
 export async function handleOptionsProtectedResource(): Promise<Response> {
+  if (!mcpEnabled()) return new Response("Not Found", { status: 404 });
   return new Response(null, { status: 204, headers: PUBLIC_CORS });
 }
 
