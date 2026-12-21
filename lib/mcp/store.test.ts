@@ -88,6 +88,12 @@ describe("tokens", () => {
     expect(await store.revokeAllTokens()).toBe(0);
   });
 
+  it("revokeAll also kills an approved code that was not redeemed yet", async () => {
+    await store.storeCode("pending", { clientId: "c1", redirectUri: "https://chatgpt.com/cb", codeChallenge: "chal", scope: "exec", expiresAt: Date.now() + 60_000 });
+    expect(await store.revokeAllTokens()).toBe(0);
+    expect(await store.consumeCode("pending")).toBeNull();
+  });
+
   it("carries the granted scope through, so a read token cannot become an exec one", async () => {
     await mint("ro", "read");
     await mint("rw", "exec");

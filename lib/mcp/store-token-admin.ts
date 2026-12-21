@@ -70,6 +70,8 @@ export function revokeAllTokens(): Promise<number> {
     const store = await read();
     let count = 0;
     const now = Date.now();
+    // Collected before the write: its sweep keeps only the newest revoked records.
+    const hashes = Object.keys(store.tokens);
     for (const token of Object.values(store.tokens)) {
       if (!token.revokedAt) {
         token.revokedAt = now;
@@ -79,11 +81,14 @@ export function revokeAllTokens(): Promise<number> {
     for (const token of Object.values(store.refreshTokens)) {
       if (!token.revokedAt) token.revokedAt = now;
     }
+    // An approved but unredeemed code would otherwise mint a new grant after "revoke all".
+    const codes = Object.keys(store.codes).length;
+    store.codes = {};
     const grants = Object.entries(store.sessionApprovals ?? {});
     for (const [id] of grants) revokeSessionApproval(store, id);
-    if (count || Object.keys(store.refreshTokens).length || grants.length) await write(store);
+    if (count || codes || Object.keys(store.refreshTokens).length || grants.length) await write(store);
     for (const [, grant] of grants) await recordApproval("revoke", grant.clientId, grant.deviceId, grant.project);
-    for (const [hash,token] of Object.entries(store.tokens)) if (token.revokedAt) abortMcpTokenWaits(hash);
+    for (const hash of hashes) abortMcpTokenWaits(hash);
     return count;
   });
 }

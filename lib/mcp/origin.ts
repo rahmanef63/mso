@@ -9,9 +9,14 @@ function normalizedConfiguredOrigin(): string | null {
   const explicit = process.env.OS_PUBLIC_ORIGIN?.trim() ||
                    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
                    process.env.APP_URL?.trim();
-  if (!explicit) return null;
+  return explicit ? httpOrigin(explicit) : null;
+}
+
+/** `localhost:4005` parses as a URL with the scheme `localhost:` and the origin "null". */
+function httpOrigin(value: string): string | null {
   try {
-    return new URL(explicit).origin;
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : null;
   } catch {
     return null;
   }
@@ -19,7 +24,7 @@ function normalizedConfiguredOrigin(): string | null {
 
 function isLoopbackHostname(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[/, "").replace(/\]$/, "");
-  return host === "localhost" || host === "::1" || host.startsWith("127.");
+  return host === "localhost" || host === "::1" || /^127(?:\.\d{1,3}){3}$/.test(host);
 }
 
 const DEFAULT_MCP_BROWSER_ORIGINS = new Set([
@@ -114,15 +119,8 @@ export function getBaseUrl(req: Request): string {
 }
 
 export function publicOrigin(req: Request): string {
-  const explicit = process.env.OS_PUBLIC_ORIGIN?.trim();
-  if (explicit) {
-    try {
-      return new URL(explicit).origin;
-    } catch {
-      // Misconfigured value — fall through to dynamic resolution
-    }
-  }
-  return getBaseUrl(req);
+  // A misconfigured value falls through to dynamic resolution.
+  return httpOrigin(process.env.OS_PUBLIC_ORIGIN?.trim() ?? "") ?? getBaseUrl(req);
 }
 
 export { clientIp } from "@/lib/host/request-ip";
