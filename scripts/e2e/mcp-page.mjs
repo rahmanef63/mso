@@ -144,13 +144,13 @@ try {
     else if(m.method==="ui/notifications/size-changed"){window.lastSize=m.params;frame.style.height=m.params.height+"px";return}
     else if(m.method==="ui/request-display-mode"){window.hostContext.displayMode=m.params.mode;frame.style.height=m.params.mode==="fullscreen"?"900px":"680px";result={mode:m.params.mode}}
     else if(m.method==="tools/call"){
-      window.lastTool=m.params;const name=m.params.name,args=m.params.arguments;
+      window.lastTool=m.params;const name=m.params.name+"."+m.params.arguments.action,args=m.params.arguments;
       let data=${JSON.stringify(snapshot)};
-      if(name==="render_mso_page")data={route:args.route,kind:args.route.slice(1),title:args.route.slice(1),project:args.project,openPath:"/assistant/mcp"};
-      if(name==="vps_status")data={health:{cpu:{pct:12,cores:4},mem:{used:32,total:100},disk:{used:44,total:100}},apps:[]};
-      if(name==="agent_sessions_list")data=[{id:"session-fixture",title:"Delivery session",source:"mcp"}];
-      if(name==="session_artifacts")data={artifacts:[{id:"asset-fixture",filename:"Preview image",mimeType:"image/png",bytes:12}]};
-      result={structuredContent:{result:data}};
+      if(name==="mso_ui.render_page")data={route:args.route,kind:args.route.slice(1),title:args.route.slice(1),project:args.project,openPath:"/assistant/mcp"};
+      if(name==="mso_system.vps_status")data={health:{cpu:{pct:12,cores:4},mem:{used:32,total:100},disk:{used:44,total:100}},apps:[]};
+      if(name==="mso_session.list")data=[{id:"session-fixture",title:"Delivery session",source:"mcp"}];
+      if(name==="mso_session.artifacts.list")data={artifacts:[{id:"asset-fixture",filename:"Preview image",mimeType:"image/png",bytes:12}]};
+      result={structuredContent:{ok:true,action:args.action,data:{result:data},meta:{duration_ms:0,truncated:false}}};
     }
     else return;
     if(m.id!==undefined)event.source.postMessage({jsonrpc:"2.0",id:m.id,result},"https://mso-ui.example.com");
