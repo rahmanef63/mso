@@ -54,7 +54,9 @@ test("LockScreen sits above dock/menu bar, auto-focuses Unlock, traps Tab, suppo
   const lockSrc = readRel("../src/lib/shell/LockScreen.svelte");
   const dockSrc = readRel("../src/lib/shell/MacosDock.svelte");
   const taskbarSrc = readRel("../src/lib/shell/WindowsTaskbar.css");
-  const menuSrc = readRel("../src/lib/shell/MacosMenuBar.svelte");
+  const menuSrc = readRel("../src/lib/shell/MacosMenuBar.svelte")
+    + readRel("../src/lib/shell/MacosMenubarStatusItems.svelte")
+    + readRel("../src/lib/shell/MacosMenubarAiUsage.svelte");
 
   const lockZ = maxZIndex(lockSrc);
   const highestShellChromeZ = Math.max(maxZIndex(dockSrc), maxZIndex(taskbarSrc), maxZIndex(menuSrc));
