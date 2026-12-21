@@ -26,6 +26,10 @@ export function isValidDeviceId(id: unknown): id is string {
   return typeof id === "string" && DEVICE_ID_RE.test(id);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function finiteTime(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
@@ -89,7 +93,12 @@ export async function readDeviceStore(): Promise<DeviceStore> {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return { approved: {}, pending: {} };
     throw e;
   }
-  const parsed = JSON.parse(raw) as Record<string, unknown>;
+  const parsed: unknown = JSON.parse(raw);
+  if (!isRecord(parsed) || [parsed.approved, parsed.pending].some((map) => map !== undefined && !isRecord(map))) {
+    // Valid JSON of the wrong shape would normalize to an empty allowlist, and the
+    // next pending login would persist that emptiness over every approval.
+    throw new Error("device store is corrupt");
+  }
   const sessionPolicy = normalizeSessionPolicy(parsed.sessionPolicy);
   return {
     approved: normalizeApproved(parsed.approved),

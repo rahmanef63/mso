@@ -27,10 +27,15 @@ const {
 const STORE =
   expandOwnerStorePath(process.env.OS_DEVICE_STORE || path.join(os.homedir(), ".mso", "auth-devices.json"));
 const DEVICE_ID_RE = /^[a-f0-9-]{16,128}$/i;
+const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 
 function read() {
   try {
     const p = JSON.parse(fs.readFileSync(STORE, "utf8"));
+    // Mirrors lib/auth/device-store-io.ts: a wrong shape is damage, not an empty store.
+    if (!isRecord(p) || [p.approved, p.pending].some((map) => map !== undefined && !isRecord(map))) {
+      throw new Error(`device store is corrupt; repair it or move it aside, then approve again: ${STORE}`);
+    }
     const approved = normalizeApproved(p.approved);
     return {
       approved,

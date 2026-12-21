@@ -1,4 +1,5 @@
 import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
+import { readRequestJson } from "@/lib/security/request-body";
 import { requireSession } from "@/lib/auth/require-session";
 import { writeConfig, writeOAuthBundle } from "@/lib/config/store";
 import { errorMessage } from "@/lib/host/error-message";
@@ -16,7 +17,7 @@ export async function handlePostOAuth(req: MsoRequest, ctx: { params: Promise<{ 
   const { provider } = await ctx.params;
   let body: { action?: string; select?: boolean };
   try {
-    body = await req.json();
+    body = await readRequestJson(req, 16 * 1024);
   } catch {
     return MsoResponse.json({ error: "bad_request" }, { status: 400 });
   }
