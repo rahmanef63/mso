@@ -28,6 +28,27 @@ a route) and integration variables (name a connection, remove a name). After a r
 duplicate or delete the console moves to the owner that now holds the work. Checked with
 `tests/integrations-owner-routing.browser.mjs` at 390 and 1440 pixels.
 
+## Demo logins, Google and addresses
+
+A third change adds:
+
+- A "Demo logins" section: pick a routed project folder, list its demo logins, add one, show
+  a password through the audited reveal only (never in the list), and delete after a second
+  press. It sends the `demo.*` manage actions with exactly the fields the server accepts.
+- A Google panel on each Search Console and Analytics connection: choose the owner's Google
+  OAuth app, get a one-time consent link (only an `https://accounts.google.com/o/oauth2/v2/auth`
+  address is shown, and it opens in a new tab), verify API access, and disconnect after a
+  second press.
+- Addresses: `/integrations?user=&provider=&connection=` opens that owner and provider and
+  marks the connection; `?section=` (including the old `variables` and `demo-users` names),
+  `?transfer=1`, `?cwd=` and the Google callback's `?google=authorized|retry` work too. A
+  malformed part is dropped, never defaulted, and one address is applied once per window.
+
+Checked with `tests/integrations-demo-google-links.test.ts` and the browser test
+`tests/integrations-demo-google-links.browser.mjs` at 390 and 1440 pixels. The server still
+answers `/integrations` with the old page, so these addresses reach the Svelte view once that
+route serves the Svelte build.
+
 ## What the old manager still does that the Svelte view does not
 
 | Area | Old manager | Svelte view |
@@ -36,12 +57,12 @@ duplicate or delete the console moves to the owner that now holds the work. Chec
 | Credential owners: rename, duplicate, set default, delete | yes | yes, "Owner and routing" section |
 | Folder to connection routing | yes | yes, "Owner and routing" section |
 | Integration variables | yes | yes, "Owner and routing" section |
-| Demo logins per project | yes | no |
-| Google OAuth bind, consent and disconnect | yes | no |
+| Demo logins per project | yes | yes, "Demo logins" section |
+| Google OAuth bind, consent and disconnect | yes | yes, Google panel on each connection |
 | Composio hosted authorization | yes | session panel only |
 | Project MCP tools | yes | no |
 | AI providers and models, OpenAI sign-in, JEV decisions | yes | no |
-| Deep links (`?user=&provider=&connection=&section=`) | yes | no |
+| Deep links (`?user=&provider=&connection=&section=`) | yes | yes, except `section=ai-providers` |
 | JSON transfer | yes | yes |
 
 When every row reads yes, `/integrations`, `/integrations/manager` and `/integrations/embed`

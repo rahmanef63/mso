@@ -9,6 +9,7 @@
   import type { WallpaperId } from "./wallpaper-store";
   import type { ShellLayoutState, WindowState } from "./window-store";
   import { extractPathPayload } from "./window-store";
+  import { readIntegrationsDeepLink } from "../integrations/integrations-deep-link";
 
   let {
     win, session, layout, chromeChoice, resolvedChrome, viewportWidth,
@@ -159,6 +160,7 @@
       return {
         role: session.role,
         winId: win.id,
+        deepLink: readIntegrationsDeepLink(win.payload),
         onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
       };
     }

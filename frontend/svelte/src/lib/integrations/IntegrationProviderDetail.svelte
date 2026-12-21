@@ -13,6 +13,8 @@
   import IntegrationSetupForm from "./IntegrationSetupForm.svelte";
   import ProviderLogo from "./ProviderLogo.svelte";
   import ConnectionActions from "./ConnectionActions.svelte";
+  import GoogleConnectionPanel from "./GoogleConnectionPanel.svelte";
+  import { isGoogleDataProvider } from "./integrations-google-schema.ts";
 
   let {
     provider,
@@ -25,6 +27,9 @@
     onForward,
     onClose,
     onChanged,
+    googleApps = [],
+    focusConnection = null,
+    onOpenProvider,
   }: {
     provider: IntegrationCatalogProvider;
     connections: IntegrationConnectionSummary[];
@@ -36,7 +41,34 @@
     onForward?: () => void;
     onClose: () => void;
     onChanged: (message: string, owner?: string) => void;
+    /** The owner's Google OAuth app connections, for native Google providers. */
+    googleApps?: IntegrationConnectionSummary[];
+    /** A connection named by an address (`?connection=`): scrolled to and focused once. */
+    focusConnection?: string | null;
+    onOpenProvider?: (id: string) => void;
   } = $props();
+
+  let addressNote = $state("");
+  let listEl = $state<HTMLUListElement | null>(null);
+  let addressed = false;
+
+  // Runs once per address: a later refresh must not keep pulling the pane back.
+  $effect(() => {
+    const target = focusConnection;
+    const rows = connections;
+    if (!target || addressed || !listEl && rows.length > 0) return;
+    addressed = true;
+    const card = listEl?.querySelector<HTMLElement>(`[data-connection-id="${CSS.escape(target)}"]`);
+    if (!card) {
+      addressNote = "That connection address no longer matches a connection for this owner.";
+      return;
+    }
+    card.dataset.addressed = "true";
+    card.scrollIntoView?.({ block: "center" });
+    const heading = card.querySelector<HTMLElement>("strong");
+    heading?.setAttribute("tabindex", "-1");
+    heading?.focus({ preventScroll: true });
+  });
 
   let methodId = $state(untrack(() => provider.sources[0]?.methods[0]?.id ?? "direct"));
   // Default to the owner the console is showing: users[0] is the default owner,
@@ -240,6 +272,7 @@
   <div class="int-detail-section">
     <h4 class="int-detail-section-title">Connection</h4>
     {#if error}<p class="feedback error" role="alert">{error}</p>{/if}
+    {#if addressNote}<p class="feedback pending" role="status">{addressNote}</p>{/if}
 
     {#if grant}
       {#key grant}
@@ -262,11 +295,11 @@
       {#if connections.length === 0}
         <p class="int-hint">No connections yet. Create a named connection, then save its credential.</p>
       {:else}
-        <ul class="int-conn-list">
+        <ul class="int-conn-list" bind:this={listEl}>
           {#each connections as row (`${row.user}:${row.id}`)}
             {@const read = credentialPointer(row)}
             {@const setup = setupPointer(row)}
-            <li class="int-conn-card">
+            <li class="int-conn-card" data-connection-id={row.id}>
               <div class="int-conn-info">
                 <div class="int-conn-heading">
                   <strong>{row.label}</strong>
@@ -307,6 +340,8 @@
               </div>
               {#if row.sharedFrom}
                 <p class="int-hint">Shared by {row.sharedFrom.user}. Its credential is changed there.</p>
+              {:else if isGoogleDataProvider(row.provider)}
+                <GoogleConnectionPanel {row} catalog={provider.google} apps={googleApps} {onChanged} {onOpenProvider} />
               {:else if row.source === "direct"}
                 <button
                   type="button"

@@ -2,6 +2,7 @@ import { ApiError } from "../host-api.ts";
 import {
   validateBindings, validateVariables, type IntegrationFolderBinding, type IntegrationVariable,
 } from "./integrations-routing-schema.ts";
+import { readGoogleInfo, type IntegrationGoogleInfo } from "./integrations-google-schema.ts";
 
 export type IntegrationUserProfile = { id: string; label: string; isDefault: boolean; connectionCount: number };
 export type IntegrationConnectionSource = "direct" | "composio" | "native-mcp";
@@ -14,6 +15,8 @@ export type IntegrationConnectionSummary = {
   verifiedAt: number | null; lastCheckResult: string | null; lastCheckDetail: string | null;
   /** Set when this row is a read-only alias of another owner's connection. */
   sharedFrom?: IntegrationSharedFrom;
+  /** Native Google connections only: the bound app and the consented account. */
+  google?: IntegrationGoogleInfo;
 };
 
 export type IntegrationSharedFrom = { user: string; connection: string | null };
@@ -103,6 +106,7 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
       storedSecretFields.push({ key: field.key, label: field.label });
     }
   }
+  const google = readGoogleInfo(item.google);
   return {
     ...(storedSecretFields.length ? { storedSecretFields } : {}),
     user: item.user, id: item.id, label: item.label, provider: canonicalProviderId(item.provider),
@@ -110,6 +114,7 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     isDefault: item.isDefault, missing: [...item.missing], state: item.state,
     verifiedAt: typeof item.verifiedAt === "number" ? item.verifiedAt : null, lastCheckResult, lastCheckDetail,
     ...(sharedFrom ? { sharedFrom } : {}),
+    ...(google ? { google } : {}),
   };
 }
 

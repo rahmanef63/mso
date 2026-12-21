@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `integrations` demo logins, Google consent and deep links in Svelte
 - `integrations` owner settings, folder routing and variables in Svelte
 - `integrations` manage named connections from the Svelte view
 

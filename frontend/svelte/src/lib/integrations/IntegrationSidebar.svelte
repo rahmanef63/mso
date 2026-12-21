@@ -89,6 +89,21 @@
     <button
       type="button"
       class="int-nav-btn int-nav-tool"
+      aria-current={isSection("demo") ? "page" : undefined}
+      onclick={() => onSelectSection("demo")}
+    >
+      <span class="int-nav-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" focusable="false">
+          <rect x="5" y="10.5" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.6" />
+          <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span>Demo logins</span>
+    </button>
+
+    <button
+      type="button"
+      class="int-nav-btn int-nav-tool"
       aria-current={isSection("transfer") ? "page" : undefined}
       onclick={() => onSelectSection("transfer")}
     >
@@ -139,10 +154,11 @@
       <span class="sr-only">Integration tools</span>
       <select value={tool} onchange={(event) => {
         const value = event.currentTarget.value;
-        if (value === "owner" || value === "transfer" || value === "snapshots" || value === "composio") onSelectSection(value);
+        if (value === "owner" || value === "demo" || value === "transfer" || value === "snapshots" || value === "composio") onSelectSection(value);
       }}>
         <option value="" disabled>Tools</option>
         <option value="owner">Owner and routing</option>
+        <option value="demo">Demo logins</option>
         <option value="transfer">Transfer</option>
         <option value="snapshots">Convex snapshots</option>
         {#if hasComposio}<option value="composio">Composio sessions</option>{/if}

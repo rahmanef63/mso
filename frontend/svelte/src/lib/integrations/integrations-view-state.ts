@@ -5,7 +5,7 @@
 import type { IntegrationCategoryId } from "./integrations-catalog.ts";
 import { deleteWinStateKey, getWinState, setWinState } from "../shell/window-feature-state.ts";
 
-export type IntegrationsSection = "apps" | "connected" | "owner" | "transfer" | "snapshots" | "composio";
+export type IntegrationsSection = "apps" | "connected" | "owner" | "demo" | "transfer" | "snapshots" | "composio";
 
 export type IntegrationsRoute =
   | { kind: "section"; section: IntegrationsSection }
@@ -41,6 +41,7 @@ const VALID_SECTIONS = new Set<IntegrationsSection>([
   "apps",
   "connected",
   "owner",
+  "demo",
   "transfer",
   "snapshots",
   "composio",
