@@ -28,8 +28,10 @@
   // A Rust listener can briefly disappear during a supervised restart. Read
   // once more without submitting an update or fetching the remote. Depending
   // on the boolean edge keeps a persistent failure from causing a poll loop.
+  // A local GET must never replace the owner's explicit remote check.
   let recheckRust = $derived(!demo && isOwner && !busy && view.kind === "ready"
-    && view.status.supported && !view.status.running && view.status.rustPending === true);
+    && view.status.supported && !view.status.running && !view.status.remoteChecked
+    && view.status.rustPending === true);
   $effect(() => {
     if (!recheckRust) return;
     const ctrl = new AbortController();

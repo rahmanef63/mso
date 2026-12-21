@@ -22,7 +22,7 @@ update_rust_inventory() {
       || { printf 'A running Rust shell requires Cargo for this update.\n' >&2; return 1; }
     if [ -e "$policy" ] || [ -L "$policy" ]; then
       mso_private_state_validate_file "$policy" >/dev/null || return 1
-      [ "$(stat -c '%h:%s' -- "$policy")" = 1:3 ] && [ "$(cat -- "$policy")" = on ] || return 1
+      [ "$(stat -c '%h:%s' -- "$policy")" = 1:3 ] && printf 'on\n' | cmp -s - "$policy" || return 1
       [[ "$ports" =~ ^[0-9]+$ ]] || { printf 'Rust restart requires exactly one listener.\n' >&2; return 1; }
       token="$(cd "$ROOT" && rust-shell/target/release/mso-shell-host --prepare-update-restart "$ports")" || return 1
       [[ "$token" =~ ^[0-9]+:[0-9]+:[0-9]+$ ]] && [ "${token%%:*}" = "$ports" ] || return 1

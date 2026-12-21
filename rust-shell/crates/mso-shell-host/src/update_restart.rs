@@ -130,7 +130,6 @@ fn verify_build(root: &Path) -> io::Result<()> {
     let sha =
         mso_shell_core::build_sha().ok_or_else(|| io::Error::other("Missing native revision"))?;
     let uid = fs::metadata("/proc/self")?.uid();
-    require(image(Path::new("/proc/self/exe"), uid)? == image(&root.join(IMAGE), uid)?)?;
     let out = Command::new("git")
         .args(["rev-parse", "--verify", "HEAD"])
         .current_dir(root)
@@ -141,7 +140,8 @@ fn verify_build(root: &Path) -> io::Result<()> {
         out.status.success()
             && out.stdout.strip_suffix(b"\n") == Some(sha.as_bytes())
             && env::current_exe()? == root.join(IMAGE),
-    )
+    )?;
+    require(image(Path::new("/proc/self/exe"), uid)? == image(&root.join(IMAGE), uid)?)
 }
 
 fn start_ticks(stat: &str) -> io::Result<u64> {
@@ -169,9 +169,13 @@ fn finish(
     restart: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
     require(before.0 == expected)?;
-    verify()?;
     if before.1 {
         require(again()? == before)?;
+    }
+    // A new build can land while the supervisor is queried. Confirm the
+    // candidate is still this executable immediately before dispatch.
+    verify()?;
+    if before.1 {
         restart()?;
     }
     Ok(())
@@ -256,6 +260,24 @@ mod tests {
         assert!(finish(id, old(), || require(false), || Ok(old()), deny).is_err());
         assert!(finish(id, old(), || Ok(()), || Ok((id.to_string(), false)), deny).is_err());
         finish(id, (id.to_string(), false), || Ok(()), || panic!(), deny).unwrap();
+    }
+
+    #[test]
+    fn revalidates_the_candidate_after_the_last_process_read() {
+        let id = "4174:42:837";
+        let current = std::cell::Cell::new(true);
+        let snapshot = || (id.to_string(), true);
+        assert!(finish(
+            id,
+            snapshot(),
+            || require(current.get()),
+            || {
+                current.set(false);
+                Ok(snapshot())
+            },
+            || panic!("replacement changed during verification")
+        )
+        .is_err());
     }
 
     #[test]
