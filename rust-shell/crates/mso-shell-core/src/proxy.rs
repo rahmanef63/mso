@@ -1,3 +1,5 @@
+mod alfa;
+
 use crate::http::{is_integration_setup, McpRoutingHeaders};
 use crate::managed::{is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
 use crate::origin::HostOrigin;
@@ -247,7 +249,7 @@ pub(crate) fn forward_api_request_with_mcp(
     if req.body.len() > policy.max_body_bytes {
         return json_error(413, "request_too_large");
     }
-    forward_upstream(
+    let response = forward_upstream(
         upstream,
         req.method,
         req.target,
@@ -256,7 +258,8 @@ pub(crate) fn forward_api_request_with_mcp(
             forward_authorization: policy.forward_authorization,
         },
         if policy.path == "/mcp" { mcp } else { None },
-    )
+    );
+    alfa::normalize_read(policy.path, req.method, response)
 }
 
 pub fn forward_managed_app_request(

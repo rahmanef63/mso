@@ -1,5 +1,6 @@
 <script lang="ts">
   import "./InspectorDrawer.css";
+  import { getContext } from "svelte";
   import { BUILTIN_PLAYBOOKS } from "./assistant-presets";
   import type {
     AgentProfileSummary,
@@ -51,12 +52,13 @@
     onClose?: () => void;
   } = $props();
 
+  const demo = getContext<boolean>("mso-demo");
   let tab = $state<DrawerTab>("profiles");
   let drawer: HTMLElement;
 
   function handleKeys(event: KeyboardEvent) {
     if (!drawer?.contains(event.target as Node)) return;
-    if (event.key === "Escape") onClose?.();
+    if (event.key === "Escape") { event.stopPropagation(); onClose?.(); return; }
     const tabs = Array.from(drawer.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     const index = tabs.indexOf(event.target as HTMLButtonElement);
     if (index < 0) return;
@@ -74,7 +76,7 @@
   <div class="drawer-head">
     <h3>Profiles & Tools</h3>
     <div class="drawer-head-actions">
-      <button type="button" class="mini-btn" onclick={onRefresh}>Refresh</button>
+      <button type="button" class="mini-btn" disabled={profilesStatus === "loading"} onclick={onRefresh}>Refresh</button>
       {#if onClose}
         <button type="button" class="mini-btn" onclick={onClose} aria-label="Close inspector">Close</button>
       {/if}
@@ -91,7 +93,7 @@
 
   <div class="drawer-tabs" role="tablist" aria-label="Inspector sections">
     <button type="button" role="tab" class="tab-btn" aria-selected={tab === "profiles"} tabindex={tab === "profiles" ? 0 : -1} onclick={() => { tab = "profiles"; }}>
-      Profiles ({profiles.length})
+      Profiles{profilesStatus === "ready" ? ` (${profiles.length})` : ""}
     </button>
     <button type="button" role="tab" class="tab-btn" aria-selected={tab === "playbooks"} tabindex={tab === "playbooks" ? 0 : -1} onclick={() => { tab = "playbooks"; }}>
       Playbooks
@@ -109,12 +111,12 @@
       <button
         type="button"
         class="item-card selectable"
-        class:selected={activeProfileId === null}
+        class:selected={!activeProfileId && !activePlaybookId}
         onclick={() => onSelectProfile(null)}
       >
         <div class="item-top">
           <strong>Standard Alfa Chat</strong>
-          <span class="badge">{activeProfileId === null ? "Active" : "Chat"}</span>
+          <span class="badge">{!activeProfileId && !activePlaybookId ? "Active" : "Chat"}</span>
         </div>
         <p class="item-desc">Stream conversation directly with the selected host model.</p>
       </button>
@@ -122,7 +124,17 @@
       {#if profilesStatus === "loading" && profiles.length === 0}
         <p class="empty-msg" role="status">Loading saved agent profiles...</p>
       {:else if profiles.length === 0}
-        <p class="empty-msg">{profilesNote ?? "No saved agent profiles on this host."}</p>
+        <p class="empty-msg" role="status">
+          {#if demo}
+            Saved profiles are unavailable in this demo. Open your MSO instance to use them.
+          {:else if profilesStatus === "restricted"}
+            Sign in as the owner to see saved profiles.
+          {:else if profilesStatus === "offline"}
+            Couldn’t load saved profiles. Check your MSO connection and select Refresh.
+          {:else}
+            {profilesNote ?? "No saved profiles yet."}
+          {/if}
+        </p>
       {:else}
         {#each profiles as prof (prof.id)}
           <button

@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-22
+
+**Fixed**
+
+- `assistant` adapt the Manef chat layout and handle missing Alfa reads
+
 ## 2026-12-21
 
 **Added**
