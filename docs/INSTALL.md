@@ -46,11 +46,30 @@ for a current install when available, fall back to this installer for older buil
 and finish with `mso doctor`. It should ask the user only for non-inferable choices/credentials; secrets
 belong in MSO's hidden/STDIN onboarding prompts, never CLI argv or chat transcripts.
 
-`scripts/install.sh` is the public dispatcher. On Linux it downloads and verifies
-`scripts/install-core.sh`; on macOS and Termux it downloads and verifies the matching compatibility
-bootstrap before handing off. Git Bash/MSYS/Cygwin prints the supported PowerShell/WSL2 entrypoint.
-The verified payload is downloaded completely before execution, so a truncated network stream cannot
-look like a successful install.
+`scripts/install.sh` is the public dispatcher. It installs the **pinned release** named in its
+release-pin block (`RELEASE_TAG` + `RELEASE_COMMIT`), not whatever is on `main` today. On Linux it
+downloads `scripts/install-core.sh` from that exact commit and checks it against the pinned SHA-256;
+on macOS and Termux it does the same for the matching compatibility bootstrap before handing off.
+The core then checks out `RELEASE_COMMIT`. Git Bash/MSYS/Cygwin prints the supported
+PowerShell/WSL2 entrypoint. The verified payload is downloaded completely before execution, so a
+truncated network stream cannot look like a successful install.
+
+The pin block only changes when a maintainer runs `cargo run --manifest-path rust-shell/Cargo.toml
+-p mso-release -- pin vX.Y.Z` after tagging a release; CI runs `mso-release check` so the pins always
+match an annotated `vX.Y.Z` tag on `main`. To run unreleased code on purpose, pass `--ref main`
+(or set `MSO_REF=main`).
+
+### Download, check, run
+
+If you would rather not pipe a script into bash, download the bootstrap first, compare its SHA-256
+with the value published in the GitHub release notes for that version, then run it:
+
+```bash
+curl -fsSLo mso-install.sh https://raw.githubusercontent.com/rahmanef63/mso/main/scripts/install.sh
+sha256sum mso-install.sh   # must match "Installer bootstrap SHA-256" in the release notes
+grep -E '^RELEASE_(TAG|COMMIT)=' mso-install.sh
+bash mso-install.sh
+```
 
 The installer core:
 
@@ -79,7 +98,7 @@ Useful flags:
 
 ```text
 --dir PATH       installation directory
---ref REF        branch/tag/ref (default main)
+--ref REF        branch/tag/ref (default: the pinned release commit)
 --port N         app port (default 4005)
 --bind ADDR      listen address (default 127.0.0.1)
 --no-service     build without installing the system unit

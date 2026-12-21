@@ -54,7 +54,7 @@ mso
 mso web
 ```
 In Windows PowerShell, run `iwr -useb https://raw.githubusercontent.com/rahmanef63/mso/main/scripts/install-windows.ps1 | iex`.
-The raw application binds to **127.0.0.1** by default. [Platform support](./docs/PLATFORMS.md) · [Full installation guide](./docs/INSTALL.md) · [Android / Termux](./docs/TERMUX.md) · [CLI reference](./docs/CLI.md)
+The installer installs the pinned release (not unreleased `main`) and checks every payload's SHA-256; see [download, check, run](./docs/INSTALL.md#download-check-run). The raw application binds to **127.0.0.1** by default. [Platform support](./docs/PLATFORMS.md) · [Full installation guide](./docs/INSTALL.md) · [Android / Termux](./docs/TERMUX.md) · [CLI reference](./docs/CLI.md)
 
 Run `mso update` to update from main. Read [maintenance and recovery](./docs/MAINTENANCE.md) before resetting or uninstalling.
 

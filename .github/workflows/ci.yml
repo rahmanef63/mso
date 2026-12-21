@@ -89,6 +89,12 @@ jobs:
       - name: Validate installer syntax
         run: bash -n scripts/install.sh && bash -n scripts/install-core.sh
 
+      # The public bootstrap must install an annotated vX.Y.Z tag, never moving main.
+      - name: Check installer release pin
+        run: |
+          cargo test --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-release
+          cargo run --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-release -- check
+
       - name: Typecheck
         run: bun run typecheck
 

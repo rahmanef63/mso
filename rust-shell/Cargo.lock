@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "mso-release"
+version = "0.1.0"
+
+[[package]]
 name = "mso-shell-core"
 version = "0.1.0"
 

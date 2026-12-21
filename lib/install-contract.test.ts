@@ -10,6 +10,7 @@ const CORE = path.join(__dirname, "../scripts/install-core.sh");
 const PHASES = ["cli.sh", "runtime-build.sh", "service.sh", "finalize.sh"].map((name) =>
   path.join(__dirname, "../scripts/install", name),
 );
+const CORE_DIGEST = crypto.createHash("sha256").update(fs.readFileSync(CORE)).digest("hex");
 const installerSource = () => [CORE, ...PHASES].map((file) => fs.readFileSync(file, "utf8")).join("\n");
 
 describe("one-line installer contract", () => {
@@ -27,13 +28,20 @@ describe("one-line installer contract", () => {
     const bootstrap = fs.readFileSync(BOOTSTRAP, "utf8");
     const core = fs.readFileSync(CORE);
     expect(Buffer.byteLength(bootstrap)).toBeLessThan(4096);
-    expect(bootstrap).toContain("scripts/install-core.sh");
+    expect(bootstrap).toContain("$RAW_BASE/install-core.sh");
     expect(bootstrap).toContain("installer payload is unexpectedly short");
     expect(bootstrap).toContain("EOF marker missing");
     expect(bootstrap).toContain('bash -n "$TMP_INSTALLER"');
     expect(bootstrap).toContain('exec bash /proc/self/fd/3 "$@"');
+    // The digest pins the core at the release commit, not the working tree on main.
+    const commit = bootstrap.match(/^RELEASE_COMMIT="([0-9a-f]{40})"$/m)?.[1] ?? "";
+    expect(bootstrap).toMatch(/^RELEASE_TAG="v\d+\.\d+\.\d+"$/m);
+    const released = execFileSync("git", ["cat-file", "blob", `${commit}:scripts/install-core.sh`], { maxBuffer: 8 << 20 });
     const declared = bootstrap.match(/CORE_SHA256="([0-9a-f]{64})"/)?.[1];
-    expect(declared).toBe(crypto.createHash("sha256").update(core).digest("hex"));
+    expect(declared).toBe(crypto.createHash("sha256").update(released).digest("hex"));
+    expect(bootstrap).toContain("raw.githubusercontent.com/rahmanef63/mso/$RELEASE_COMMIT/scripts");
+    expect(bootstrap).not.toContain("rahmanef63/mso/main/");
+    expect(bootstrap).toContain('export MSO_REF="${MSO_REF:-$RELEASE_COMMIT}"');
     expect(core.toString("utf8").trimEnd().endsWith("# MSO_INSTALLER_CORE_EOF")).toBe(true);
   });
 
@@ -69,7 +77,7 @@ describe("one-line installer contract", () => {
       fs.writeFileSync(truncated, bootstrap.slice(0, cutoff));
       const result = spawnSync("bash", [truncated, "--help"], {
         encoding: "utf8",
-        env: { ...process.env, MSO_INSTALL_CORE_URL: `file://${CORE}` },
+        env: { ...process.env, MSO_INSTALL_CORE_URL: `file://${CORE}`, MSO_INSTALL_CORE_SHA256: CORE_DIGEST },
       });
       expect(result.status).toBe(97);
       expect(result.stderr).toContain("before verified-core handoff");
@@ -79,7 +87,7 @@ describe("one-line installer contract", () => {
   });
 
   it("runs the verified local core and rejects a syntactically complete truncated payload", () => {
-    const env = { ...process.env, MSO_INSTALL_CORE_URL: `file://${CORE}` };
+    const env = { ...process.env, MSO_INSTALL_CORE_URL: `file://${CORE}`, MSO_INSTALL_CORE_SHA256: CORE_DIGEST };
     const help = execFileSync("bash", [BOOTSTRAP, "--help"], { encoding: "utf8", env });
     expect(help).toContain("mso installer");
 
@@ -90,13 +98,22 @@ describe("one-line installer contract", () => {
       fs.writeFileSync(truncated, source.subarray(0, Math.min(22000, source.length - 1)));
       const result = spawnSync("bash", [BOOTSTRAP, "--help"], {
         encoding: "utf8",
-        env: { ...process.env, MSO_INSTALL_CORE_URL: `file://${truncated}` },
+        env: { ...process.env, MSO_INSTALL_CORE_URL: `file://${truncated}`, MSO_INSTALL_CORE_SHA256: CORE_DIGEST },
       });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toMatch(/incomplete|hash mismatch|unexpectedly short/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("refuses a non-release payload source that does not name its own digest", () => {
+    const result = spawnSync("bash", [BOOTSTRAP, "--help"], {
+      encoding: "utf8",
+      env: { ...process.env, MSO_INSTALL_CORE_URL: `file://${CORE}`, MSO_INSTALL_CORE_SHA256: "" },
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("MSO_INSTALL_CORE_URL needs MSO_INSTALL_CORE_SHA256");
   });
 
   it("writes secure MCP defaults only when creating a fresh private env file", () => {
