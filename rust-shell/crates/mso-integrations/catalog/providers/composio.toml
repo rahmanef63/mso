@@ -1,0 +1,70 @@
+# Integration provider: Composio
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "composio"
+title = "Composio"
+description = "Connect a Composio project key or organization key for native MSO automation."
+feature = false
+
+[[fields]]
+key = "apiKey"
+label = "Project or user API key"
+secret = true
+required = false
+description = """\
+  ak_… project key (or a scoped project key) sent as x-api-key; uak_… user key, \
+  written by `composio login`, sent as x-user-api-key. Header chosen automatically \
+  from the key prefix."""
+
+[[fields]]
+key = "orgApiKey"
+label = "Organization API key"
+secret = true
+required = false
+description = "Organization key sent only as x-org-api-key to /api/v3.1/org/owner/project/list."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "project"
+label = "Project API key"
+scope = "project"
+fields = [
+  "apiKey",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/reference/authenticating-to-composio"
+steps = [
+  "Select the intended Composio project.",
+  "Open Settings → Project Settings → API Keys.",
+  """\
+    Create a project API key with the least privileges needed. A user key (uak_…) from \
+    `composio login` is also accepted and is sent as x-user-api-key automatically.""",
+  """\
+    Copy the project key into this form. Connected-account OAuth tokens remain in \
+    Composio.""",
+]
+
+[[sources.methods]]
+id = "organization"
+label = "Organization API key"
+scope = "organization"
+fields = [
+  "orgApiKey",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://platform.composio.dev"
+reference = "https://docs.composio.dev/reference/authenticating-to-composio"
+steps = [
+  "Open Composio Settings.",
+  "Choose General Settings → Organization Access Tokens.",
+  "Create a token only when cross-project administration is required.",
+  "Copy the organization token into this form. It uses x-org-api-key, not x-api-key.",
+]

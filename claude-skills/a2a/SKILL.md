@@ -23,12 +23,12 @@ This skill records **observable progress, not private reasoning**. Never send ch
 
 ### Native MSO/MCP
 
-1. Call `workflow_start` once with the complete intent/project/constraints.
+1. Call `mso_workflow(action="start")` once with the complete intent/project/constraints.
 2. Keep its exact `workflow_id` on every later MSO call.
 3. If source isolation is returned, do all source-changing work in that exact workspace.
-4. At meaningful milestones, call `agent_session_note` with a concise safe note and the same `workflow_id`.
-5. Use `agent_session_flow` when another agent needs the semantic context.
-6. Finish with `workflow_finish` only after independent verification; otherwise use `workflow_cancel`.
+4. At meaningful milestones, call `mso_session(action="note")` with a concise safe note and the same `workflow_id`.
+5. Use `mso_session(action="flow")` when another agent needs the semantic context.
+6. Finish with `mso_workflow(action="finish")` only after independent verification; otherwise use `mso_workflow(action="cancel")`.
 
 ### CLI fallback
 
@@ -74,12 +74,12 @@ On the same host/device, the next agent can continue with `context --run <run-id
 
 | Need | Preferred capability |
 |---|---|
-| Start durable work | `workflow_start` |
-| Stream safe milestone | `agent_session_note` + exact workflow id |
-| Read cross-agent context | `agent_session_flow` |
-| Check live workflow | `workflow_status` or CLI `status` |
-| Close verified work | `workflow_finish` |
-| Abandon safely | `workflow_cancel` |
+| Start durable work | `mso_workflow(action="start")` |
+| Stream safe milestone | `mso_session(action="note")` + exact workflow id |
+| Read cross-agent context | `mso_session(action="flow")` |
+| Check live workflow | `mso_workflow(action="status")` or CLI `status` |
+| Close verified work | `mso_workflow(action="finish")` |
+| Abandon safely | `mso_workflow(action="cancel")` |
 | Remote A2A peer delegation | standard `a2a_*` tools, not this trace bridge |
 
 ## Verification contract
@@ -100,4 +100,4 @@ Cancel only the exact workflow created or attached by this run. Local trace stat
 
 ## Recipe memory
 
-Store only redacted, replayable workflow receipts. Treat bridge events as context, not truth. Durable learning should come from a verified `workflow_finish`, concrete evidence, and sanitized tool receipts.
+Store only redacted, replayable workflow receipts. Treat bridge events as context, not truth. Durable learning should come from a verified `mso_workflow(action="finish")`, concrete evidence, and sanitized tool receipts.

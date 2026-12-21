@@ -1,0 +1,48 @@
+# Integration provider: Telegram
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "telegram"
+title = "Telegram"
+description = """\
+  Connect a Telegram bot for MSO Channels without storing bot credentials in channel \
+  configuration."""
+feature = false
+
+[[fields]]
+key = "botToken"
+label = "Bot token"
+secret = true
+required = true
+description = "Telegram Bot API token created by BotFather. Kept only in MSO Integrations."
+
+[[fields]]
+key = "webhookSecret"
+label = "Webhook secret"
+secret = true
+required = false
+description = """\
+  Optional 1–256 character secret used to validate X-Telegram-Bot-Api-Secret-Token on \
+  inbound webhooks."""
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://t.me/BotFather"
+reference = "https://core.telegram.org/bots/api"
+steps = [
+  "Create or select the intended bot in BotFather.",
+  """\
+    Copy its Bot API token into this private Integrations form; never paste it into a \
+    Channel record.""",
+  """\
+    Create a webhook secret with letters, digits, underscore or hyphen before enabling \
+    inbound webhooks.""",
+  "MSO verifies the token with Bot API getMe before marking the connection verified.",
+]

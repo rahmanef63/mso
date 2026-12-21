@@ -89,7 +89,7 @@ try {
         return send({ ok: true, result: {} });
       }
       const user = url.searchParams.get("user") ?? "alice";
-      return send({ version: 2, user, resolution: "explicit", users: owners, bindings: {}, variables: {}, connections: state.rows });
+      return send({ version: 2, user, resolution: "explicit", users: owners, bindings: [], variables: {}, connections: state.rows });
     });
 
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });

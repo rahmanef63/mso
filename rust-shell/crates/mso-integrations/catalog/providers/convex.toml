@@ -1,0 +1,185 @@
+# Integration provider: Convex
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "convex"
+title = "Convex"
+description = """\
+  One Convex provider for both deployment kinds: Convex Cloud (team access token or \
+  deployment key; legacy personal tokens supported) and self-hosted (deployment URL + \
+  admin key)."""
+feature = false
+
+[[fields]]
+key = "deploymentKind"
+label = "Deployment kind"
+secret = false
+required = false
+placeholder = "cloud"
+description = """\
+  cloud or self-hosted. Optional and non-secret: it is inferred as self-hosted when a \
+  deployment URL is stored, cloud otherwise."""
+
+[[fields]]
+key = "teamToken"
+label = "Team access token"
+secret = true
+required = false
+description = """\
+  Convex Cloud team-scoped token from Team Settings → Access Tokens. Verified with GET \
+  /v1/token_details; permissions follow the token creator."""
+
+[[fields]]
+key = "personalToken"
+label = "Personal access token (legacy)"
+secret = true
+required = false
+description = """\
+  Existing personal credentials remain supported for compatibility. Prefer a team \
+  access token for new connections."""
+
+[[fields]]
+key = "deployKey"
+label = "Deployment key"
+secret = true
+required = false
+placeholder = "prod:example-cloud-123|eyJ2IjoiMiIs..."
+description = """\
+  In your Convex project, go to Settings → Deploy Keys → Generate Production Deploy \
+  Key. Copy the full key, including its prod: prefix."""
+
+[[fields]]
+key = "deploymentName"
+label = "Deployment name"
+secret = false
+required = false
+placeholder = "example-cloud-123"
+description = """\
+  The hostname prefix, for example example-cloud-123. Leave blank to use the name in \
+  your key when setting up a new connection."""
+
+[[fields]]
+key = "apiUrl"
+label = "Self-hosted deployment URL"
+secret = false
+required = false
+description = "HTTPS deployment URL; HTTP is allowed only for a loopback deployment on this VPS."
+
+[[fields]]
+key = "adminKey"
+label = "Self-hosted admin key"
+secret = true
+required = false
+description = "Convex admin key for this deployment."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "team"
+label = "Convex Cloud · team access token (recommended)"
+scope = "account"
+fields = [
+  "teamToken",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://docs.convex.dev/dashboard/teams/teams"
+reference = "https://docs.convex.dev/management-api/overview"
+steps = [
+  """\
+    Choose the deployment kind first: Convex Cloud (team access token or deployment \
+    key + name) or self-hosted (URL + admin key).""",
+  """\
+    For Convex Cloud management, open Team Settings → Access Tokens and create a team \
+    token with the minimum permissions. Keep legacy personal tokens only on existing \
+    connections.""",
+  """\
+    For a self-hosted deployment, open its administration settings and generate an \
+    admin key using the official self-hosting instructions; never reuse a cloud \
+    project key for a different deployment.""",
+  """\
+    Enter the deployment's HTTPS URL (loopback HTTP is only suitable for a deployment \
+    on this VPS) and copy the credential once, scoped to the minimum needed access.""",
+]
+
+[[sources.methods]]
+id = "deployment"
+label = "Convex Cloud · deployment key"
+scope = "deployment"
+fields = [
+  "deployKey",
+  "deploymentName",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://dashboard.convex.dev/"
+reference = "https://docs.convex.dev/production/hosting/hosting-and-ci"
+steps = [
+  "Select the intended project in the Convex dashboard.",
+  "In Settings → Deploy Keys, choose Generate Production Deploy Key.",
+  """\
+    Copy the full key into Deployment key. MSO can infer the deployment name for a new \
+    connection.""",
+]
+
+[[sources.methods]]
+id = "admin"
+label = "Self-hosted · deployment URL + admin key"
+scope = "self-hosted"
+fields = [
+  "apiUrl",
+  "adminKey",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://docs.convex.dev/dashboard/teams/teams"
+reference = "https://docs.convex.dev/management-api/overview"
+steps = [
+  """\
+    Choose the deployment kind first: Convex Cloud (team access token or deployment \
+    key + name) or self-hosted (URL + admin key).""",
+  """\
+    For Convex Cloud management, open Team Settings → Access Tokens and create a team \
+    token with the minimum permissions. Keep legacy personal tokens only on existing \
+    connections.""",
+  """\
+    For a self-hosted deployment, open its administration settings and generate an \
+    admin key using the official self-hosting instructions; never reuse a cloud \
+    project key for a different deployment.""",
+  """\
+    Enter the deployment's HTTPS URL (loopback HTTP is only suitable for a deployment \
+    on this VPS) and copy the credential once, scoped to the minimum needed access.""",
+]
+
+[[sources.methods]]
+id = "personal"
+label = "Convex Cloud · personal token (legacy)"
+scope = "account"
+fields = [
+  "personalToken",
+]
+require_all = true
+
+[sources.methods.guidance]
+url = "https://docs.convex.dev/dashboard/teams/teams"
+reference = "https://docs.convex.dev/management-api/overview"
+steps = [
+  """\
+    Choose the deployment kind first: Convex Cloud (team access token or deployment \
+    key + name) or self-hosted (URL + admin key).""",
+  """\
+    For Convex Cloud management, open Team Settings → Access Tokens and create a team \
+    token with the minimum permissions. Keep legacy personal tokens only on existing \
+    connections.""",
+  """\
+    For a self-hosted deployment, open its administration settings and generate an \
+    admin key using the official self-hosting instructions; never reuse a cloud \
+    project key for a different deployment.""",
+  """\
+    Enter the deployment's HTTPS URL (loopback HTTP is only suitable for a deployment \
+    on this VPS) and copy the credential once, scoped to the minimum needed access.""",
+]

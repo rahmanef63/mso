@@ -1,4 +1,8 @@
 import { ApiError } from "../host-api.ts";
+import {
+  validateBindings, validateVariables, type IntegrationFolderBinding, type IntegrationVariable,
+} from "./integrations-routing-schema.ts";
+import { readGoogleInfo, type IntegrationGoogleInfo } from "./integrations-google-schema.ts";
 
 export type IntegrationUserProfile = { id: string; label: string; isDefault: boolean; connectionCount: number };
 export type IntegrationConnectionSource = "direct" | "composio" | "native-mcp";
@@ -6,15 +10,28 @@ export type IntegrationConnectionSource = "direct" | "composio" | "native-mcp";
 export type StoredSecretField = { key: string; label: string };
 export type IntegrationConnectionSummary = {
   storedSecretFields?: StoredSecretField[];
+  hasStoredFields?: boolean;
   user: string; id: string; label: string; provider: string; source: IntegrationConnectionSource;
   authMethod: string; scope: string; isDefault: boolean; missing: string[]; state: string;
   verifiedAt: number | null; lastCheckResult: string | null; lastCheckDetail: string | null;
+  /** Set when this row is a read-only alias of another owner's connection. */
+  sharedFrom?: IntegrationSharedFrom;
+  /** Native Google connections only: the bound app and the consented account. */
+  google?: IntegrationGoogleInfo;
 };
+
+export type IntegrationSharedFrom = { user: string; connection: string | null };
 
 export type IntegrationsSnapshot = {
   version: 2; user: string | null; resolution: string;
   users: IntegrationUserProfile[]; connections: IntegrationConnectionSummary[];
+  /** Folders routed to a credential owner, optionally pinned to named connections. */
+  bindings?: IntegrationFolderBinding[];
+  /** Named variables that point at one connection. Metadata only, never a secret. */
+  variables?: Record<string, IntegrationVariable>;
 };
+
+export type { IntegrationFolderBinding, IntegrationVariable };
 
 export type ChannelProviderId = "telegram" | "discord";
 export type ChannelProviderInfo = {
@@ -74,22 +91,35 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     lastCheckResult = typeof item.lastCheck.result === "string" ? item.lastCheck.result : null;
     lastCheckDetail = typeof item.lastCheck.detail === "string" ? item.lastCheck.detail : null;
   }
+  let sharedFrom: IntegrationSharedFrom | undefined;
+  if (item.sharedFrom !== undefined && item.sharedFrom !== null) {
+    const ref = item.sharedFrom;
+    if (!isRecord(ref) || !isNonEmpty(ref.user)) throw new ApiError("The MSO integrations response is invalid.", 502);
+    sharedFrom = { user: ref.user, connection: isNonEmpty(ref.connection) ? ref.connection : null };
+  }
   // The connection snapshot must never carry a credential value into component state.
   const storedSecretFields: StoredSecretField[] = [];
+  let hasStoredFields = false;
   if (item.source === "direct" && item.sharedFrom == null && Array.isArray(item.fields)) {
     for (const field of item.fields) {
-      if (!isRecord(field) || field.secret !== true || field.stored !== true ||
+      if (!isRecord(field) || field.stored !== true) continue;
+      hasStoredFields = true;
+      if (field.secret !== true ||
           !isNonEmpty(field.key) || !/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(field.key) || !isNonEmpty(field.label) ||
           storedSecretFields.some(entry => entry.key === field.key)) continue;
       storedSecretFields.push({ key: field.key, label: field.label });
     }
   }
+  const google = readGoogleInfo(item.google);
   return {
+    ...(hasStoredFields ? { hasStoredFields } : {}),
     ...(storedSecretFields.length ? { storedSecretFields } : {}),
     user: item.user, id: item.id, label: item.label, provider: canonicalProviderId(item.provider),
     source: item.source as IntegrationConnectionSource, authMethod: item.authMethod, scope: item.scope,
     isDefault: item.isDefault, missing: [...item.missing], state: item.state,
     verifiedAt: typeof item.verifiedAt === "number" ? item.verifiedAt : null, lastCheckResult, lastCheckDetail,
+    ...(sharedFrom ? { sharedFrom } : {}),
+    ...(google ? { google } : {}),
   };
 }
 
@@ -101,6 +131,7 @@ export function validateIntegrationsSnapshot(value: unknown): IntegrationsSnapsh
   return {
     version: 2, user: value.user, resolution: value.resolution,
     users: value.users.map(validateUserProfile), connections: value.connections.map(validateConnection),
+    bindings: validateBindings(value.bindings), variables: validateVariables(value.variables, canonicalProviderId),
   };
 }
 

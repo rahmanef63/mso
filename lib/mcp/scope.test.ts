@@ -55,10 +55,13 @@ describe("mcpEnabled", () => {
 });
 
 describe("maxScope / clampScope", () => {
-  it("defaults the ceiling to exec for full-access owner workflows", () => {
+  it("fails closed to read when the deployment never set a ceiling", () => {
     delete process.env.OS_MCP_MAX_SCOPE;
-    expect(maxScope()).toBe("exec");
-    expect(clampScope("exec")).toBe("exec");
+    expect(maxScope()).toBe("read");
+    expect(clampScope("exec")).toBe("read");
+    expect(clampScope("write")).toBe("read");
+    process.env.OS_MCP_MAX_SCOPE = "   ";
+    expect(maxScope()).toBe("read");
   });
 
   it("always preselects least-privilege read on OAuth consent regardless of ceiling", () => {
@@ -79,8 +82,17 @@ describe("maxScope / clampScope", () => {
     expect(clampScope("read")).toBe("read"); // never widens
   });
 
-  it("falls back to write on a junk value rather than to exec", () => {
+  it("falls back to read on a junk value rather than to write or exec", () => {
     process.env.OS_MCP_MAX_SCOPE = "root";
+    expect(maxScope()).toBe("read");
+    process.env.OS_MCP_MAX_SCOPE = "exec,write";
+    expect(maxScope()).toBe("read");
+  });
+
+  it("accepts an explicit ceiling with stray whitespace or capitals", () => {
+    process.env.OS_MCP_MAX_SCOPE = " Exec\n";
+    expect(maxScope()).toBe("exec");
+    process.env.OS_MCP_MAX_SCOPE = "WRITE";
     expect(maxScope()).toBe("write");
   });
 });

@@ -1,0 +1,9 @@
+[package]
+name = "mso-release"
+version.workspace = true
+edition.workspace = true
+publish = false
+license.workspace = true
+description = "Zero-dependency MSO release tooling: pins the public installer bootstrap to a tagged release and verifies that pin in CI."
+
+[dependencies]

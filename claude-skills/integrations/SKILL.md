@@ -27,19 +27,19 @@ Never ask the user to paste a token, API key, password, OAuth code, private setu
 
 ## Fast route
 
-1. Read the current native catalog/users/connections with `integration_query`.
+1. Read the current native catalog/users/connections with `mso_integration(action="query")`.
 2. Resolve the exact credential user/provider/connection before any provider operation.
-3. If a direct connection needs a new or rotated secret, call `integration_setup_open`; the human completes the private form.
-4. Verify or route the exact connection with `integration_execute`.
-5. Use `integration_manage` only for explicit metadata changes and confirmation-gated mutations.
+3. If a direct connection needs a new or rotated secret, call `mso_integration(action="setup_open")`; the human completes the private form.
+4. Verify or route the exact connection with `mso_integration(action="execute")`.
+5. Use `mso_integration(action="manage")` only for explicit metadata changes and confirmation-gated mutations.
 6. Re-read the connection after mutation and report its non-secret state.
 
 ## Tool routing
 
-- `integration_query`: catalog, users, named connections, source/auth instructions, folder/default resolution.
-- `integration_manage`: user/connection/folder metadata CRUD, credential deletion, hosted authorization metadata. Respect its confirmation boundary.
-- `integration_execute`: verify, route, and supported bounded provider operations using the selected identity.
-- `integration_setup_open`: open the private credential-entry flow for an existing direct connection. Never request or reproduce its private capability in conversation text.
+- `mso_integration(action="query")`: catalog, users, named connections, source/auth instructions, folder/default resolution.
+- `mso_integration(action="manage")`: user/connection/folder metadata CRUD, credential deletion, hosted authorization metadata. Respect its confirmation boundary.
+- `mso_integration(action="execute")`: verify, route, and supported bounded provider operations using the selected identity.
+- `mso_integration(action="setup_open")`: open the private credential-entry flow for an existing direct connection. Never request or reproduce its private capability in conversation text.
 - Provider-specific bounded tools may be used after the exact connection is resolved. Do not silently fall back from Composio/provider-MCP to a local direct key.
 
 ## Execution flow

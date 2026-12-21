@@ -1,6 +1,6 @@
 import type { Scope } from "./scope";
 import type { McpTool } from "./tool-kit";
-import { projectV3Annotations, projectV3InputSchema, projectV3Scopes, v3ToolVisibleForScope } from "./v3/descriptor";
+import { projectV3Annotations, projectV3InputSchema, projectV3Scopes, v3ToolVisibleForScope, visibleV3Actions } from "./v3/descriptor";
 
 export type McpToolProfile = "full" | "chatgpt";
 export type McpToolAnnotations = {
@@ -165,6 +165,9 @@ export function toolDescriptor(tool: McpTool, profile: McpToolProfile = "full", 
   if (tool.v3) {
     const securitySchemes: McpSecurityScheme[] = [{ type: "oauth2", scopes: tool.actions ? projectV3Scopes(tool, callerScope) : [tool.scope] }];
     const meta: { securitySchemes: McpSecurityScheme[]; "mso/actionContract"?: Record<string, unknown>; [k: string]: unknown } = { ...(tool.meta ?? {}), securitySchemes };
+    if (meta["openai/fileParams"] && !visibleV3Actions(tool, callerScope).some((spec) => spec.action === "upload")) {
+      delete meta["openai/fileParams"];
+    }
     const outputSchema = outputSchemaForProfile(tool, profile);
     return {
       name: tool.name,

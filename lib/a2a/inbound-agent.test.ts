@@ -23,6 +23,8 @@ const capabilities = {
   invoke: mocks.invoke,
 };
 
+// This suite exercises an exec-enabled deployment; the runtime default is read.
+process.env.OS_MCP_MAX_SCOPE = "exec";
 const { runInboundA2AAgent } = await import("./inbound-agent");
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 

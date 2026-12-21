@@ -40,7 +40,7 @@ export async function checkSetupSessions(browser, resource) {
         if(method==="ui/initialize")e.source.postMessage({id,jsonrpc:"2.0",result:{protocolVersion:"2026-01-26"}},"${ui}");
         if(method==="tools/call"){
           window.reopened=params;
-          e.source.postMessage({id,jsonrpc:"2.0",result:${JSON.stringify(renewed)}},"${ui}");
+          e.source.postMessage({id,jsonrpc:"2.0",result:${JSON.stringify({...renewed,structuredContent:{result:renewed.structuredContent}})}},"${ui}");
         }
       });
       </script>` });
@@ -78,7 +78,7 @@ export async function checkSetupSessions(browser, resource) {
     assert.equal(await input.inputValue(), "");
     await frame.getByRole("button", { name: "Reopen secure setup" }).click();
     await save.waitFor();
-    assert.deepEqual(await page.evaluate(() => window.reopened), { name: "integration_setup_open", arguments: target });
+    assert.deepEqual(await page.evaluate(() => window.reopened), { name: "mso_integration", arguments: { ...target, action: "setup_open" } });
     assert.equal(await input.inputValue(), "");
     assert.deepEqual(received, ["current", "retry"]);
     await input.fill("synthetic-reopened");

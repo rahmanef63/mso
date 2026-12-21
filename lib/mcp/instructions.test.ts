@@ -40,7 +40,8 @@ describe("MSO agent bootstrap instructions", () => {
   it("omits workflow_start from read-scope orientation returned by workflow bootstrap", () => {
     const read = workflowOrientation("read");
     expect(read.skill).toBe(AGENT_BOOTSTRAP_SKILL);
-    expect(read.steps.some((step) => step.call.includes("workflow_start"))).toBe(false);
-    expect(workflowOrientation("exec").steps.some((step) => step.call.includes("workflow_start"))).toBe(true);
+    expect(read.steps.some((step) => step.call.includes("mso_workflow(action=\"start\")"))).toBe(false);
+    expect(read.finish).not.toContain("workflow_finish");
+    expect(workflowOrientation("exec").steps.some((step) => step.call.includes('mso_workflow(action="start")'))).toBe(true);
   });
 });

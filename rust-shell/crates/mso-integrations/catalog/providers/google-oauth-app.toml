@@ -1,0 +1,54 @@
+# Integration provider: Google OAuth app
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "google-oauth-app"
+title = "Google OAuth app"
+description = """\
+  Configure this installation’s Google OAuth client once, then authorize separate \
+  Search Console and Analytics accounts. No Composio required."""
+feature = false
+native_google = true
+
+[[fields]]
+key = "clientId"
+label = "Google OAuth client ID"
+secret = false
+required = true
+description = "Web application client ID from your Google Cloud project."
+
+[[fields]]
+key = "clientSecret"
+label = "Google OAuth client secret"
+secret = true
+required = true
+description = "Enter only in this private form. App configuration is not user consent."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "oauth-app"
+label = "Google OAuth app (configuration only)"
+scope = "client-configuration"
+
+[sources.methods.guidance]
+url = "https://console.cloud.google.com/auth/clients"
+reference = "https://developers.google.com/identity/protocols/oauth2/web-server"
+steps = [
+  """\
+    Create or select your own Google Cloud project. Enable Search Console API and/or \
+    Analytics Admin + Analytics Data APIs as needed.""",
+  """\
+    Configure the consent screen and create a Web application OAuth client. Configure \
+    this MSO installation’s public HTTPS origin first.""",
+  """\
+    Register the exact callback shown in the native Google connection panel. Never use \
+    a Composio callback.""",
+  """\
+    Enter the client ID and secret here. This saves app configuration only; each named \
+    Google account still needs its own consent and API verification.""",
+  """\
+    Testing-mode users, Workspace policies and Google app verification can limit \
+    authorization. MSO does not bypass these requirements.""",
+]

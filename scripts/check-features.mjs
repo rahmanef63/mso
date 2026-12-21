@@ -9,6 +9,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { fixedStyleDeclarations } from "./feature-style-ratchet.mjs";
+
+export { isFixedRadius, isPixelFontSize } from "./feature-style-ratchet.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKIP_DIRS = new Set(["node_modules", ".svelte-kit", "build", ".git", "coverage"]);
@@ -133,6 +136,12 @@ export function auditFeatures(root = ROOT) {
     .map(([slug]) => slug)
     .filter((slug) => !shellRegistered.has(slug));
 
+  // Shell presentation tokens (`shell/feature-surface.css`) only reach a feature that reads them.
+  // A fixed corner radius or a pixel font size in a feature module stays the same in every shell,
+  // so these two counts may only go down. The shell module owns platform chrome and is exempt;
+  // pills (999px), circles (50%) and resets (0, none, inherit) are shapes, not shell geometry.
+  const fixedStyle = fixedStyleDeclarations(slicesDir, slices.filter((slice) => slice !== "shell"));
+
   let minifiedProductionFiles = 0;
   for (const area of ["app", "frontend/svelte/src", "lib"]) {
     for (const file of walk(path.join(root, area))) {
@@ -152,8 +161,10 @@ export function auditFeatures(root = ROOT) {
       rawConfirmCalls,
       rawLocalStorageSlices: rawLocalStorageSlices.length,
       minifiedProductionFiles,
+      fixedRadiusDeclarations: fixedStyle.radius,
+      pixelFontSizeDeclarations: fixedStyle.pixelFont,
     },
-    details: { missingContract, orphanContracts, withoutBarrel, withoutTests, frameWithoutAppFrame, rawLocalStorageSlices },
+    details: { missingContract, orphanContracts, withoutBarrel, withoutTests, frameWithoutAppFrame, rawLocalStorageSlices, fixedStyleBySlice: fixedStyle.bySlice },
   };
 }
 
@@ -175,6 +186,10 @@ if (isMain) {
     if (details.withoutBarrel.length) console.error("  no public surface for cross-module consumers:", details.withoutBarrel.join(", "));
     if (details.withoutTests.length) console.error("  no test coverage:", details.withoutTests.join(", "));
     if (details.frameWithoutAppFrame.length) console.error("  frame module not reachable from the shell:", details.frameWithoutAppFrame.join(", "));
+    if (metrics.fixedRadiusDeclarations > policy.ratchets.fixedRadiusDeclarations || metrics.pixelFontSizeDeclarations > policy.ratchets.pixelFontSizeDeclarations) {
+      console.error("  fixed radius / pixel font size per module (use --ui-control-radius, --feature-panel-radius, --feature-type or em):");
+      for (const [slice, counts] of Object.entries(details.fixedStyleBySlice)) console.error(`    ${slice}: radius ${counts.radius}, px font ${counts.pixelFont}`);
+    }
     console.error("features: contract ratchet regression — comply with docs/FRONTEND-CONTRACT.md and frontend/svelte/src/lib/feature-contracts.ts.");
     process.exit(1);
   }

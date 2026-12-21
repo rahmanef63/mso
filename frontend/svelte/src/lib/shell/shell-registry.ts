@@ -1,5 +1,6 @@
 import type { CommandItem } from "./command-palette.ts";
 import { urlToApp, type AppSlugMap } from "./window-store.ts";
+import { parseIntegrationsDeepLink } from "../integrations/integrations-deep-link.ts";
 
 export type DockAppDef = {
   app: string;
@@ -25,7 +26,10 @@ export const APP_SLUGS: AppSlugMap = {
   "jellykit-video": "jellykit-video", "jellykit-audio": "jellykit-audio", "jellykit-developer": "jellykit-developer",
 };
 
-export function workspaceAppForPath(pathname: string, search = ""): ReturnType<typeof urlToApp> {
+/** An app to open from the address bar; `payload` is what the app reads on open. */
+export type WorkspaceDeepLink = { app: string; path?: string; payload?: unknown };
+
+export function workspaceAppForPath(pathname: string, search = ""): WorkspaceDeepLink | null {
   // The standalone Integrations sign-in link may name an app, never an arbitrary URL or file.
   if (pathname === "/login") {
     const destinations = new URLSearchParams(search).getAll("returnTo");
@@ -34,7 +38,14 @@ export function workspaceAppForPath(pathname: string, search = ""): ReturnType<t
     return app ? { app } : null;
   }
   const path = /^\/browser\/?(?:[?#].*)?$/.test(pathname) ? "/camoufox" : pathname;
-  return urlToApp(path, APP_SLUGS);
+  const target = urlToApp(path, APP_SLUGS);
+  // `/integrations?provider=…&user=…&connection=…` (and the Google callback's `?google=`)
+  // opens the window on that address. `/integrations/manager` and `/embed` are old aliases.
+  if (target?.app === "integrations") {
+    const link = parseIntegrationsDeepLink(search);
+    return link ? { app: "integrations", payload: link } : { app: "integrations" };
+  }
+  return target;
 }
 
 export const SHORTCUTS: ReadonlyArray<{ keys: string; description: string }> = [

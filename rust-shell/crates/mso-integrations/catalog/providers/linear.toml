@@ -1,0 +1,48 @@
+# Integration provider: Linear
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "linear"
+title = "Linear"
+description = "Verify a Linear personal API key and read the authenticated viewer."
+feature = false
+
+[[fields]]
+key = "apiKey"
+label = "Personal API key"
+secret = true
+required = true
+placeholder = "lin_api_…"
+description = """\
+  Linear personal API key sent only as the raw Authorization header to Linear's fixed \
+  GraphQL endpoint. Linear OAuth app secrets and MCP tokens are different credentials \
+  and are not accepted here."""
+
+[[fields.links]]
+label = "Linear API keys"
+url = "https://linear.app/settings/account/security"
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://linear.app/settings/account/security"
+reference = "https://linear.app/developers/graphql"
+steps = [
+  "Open Linear → Settings → Account → Security & login → Personal API keys.",
+  """\
+    Create a key for this MSO connection only; a workspace-scoped OAuth app or the \
+    Linear MCP OAuth session will not work here.""",
+  """\
+    Grant only the workspace access this connection needs, and set an expiry if the \
+    workspace allows it.""",
+  """\
+    Paste the key into this private form only. MSO calls the fixed \
+    https://api.linear.app/graphql viewer query before saving and never returns the \
+    key through tools or model responses.""",
+]

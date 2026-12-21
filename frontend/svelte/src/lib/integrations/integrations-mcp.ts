@@ -31,22 +31,24 @@ export function formatPointerCall(tool: string, args: Record<string, string>): s
 /** Read call for one named connection: presence, state, missing fields, guidance. */
 export function credentialPointer(row: ConnectionKey): McpPointer {
   const args: Record<string, string> = {
+    action: "query",
     view: "connections",
     user: row.user,
     provider: canonicalProviderId(row.provider),
     connection: row.id,
   };
-  return { tool: "integration_query", args, call: formatPointerCall("integration_query", args), note: CREDENTIAL_READ_NOTE };
+  return { tool: "mso_integration", args, call: formatPointerCall("mso_integration", args), note: CREDENTIAL_READ_NOTE };
 }
 
 /** Setup call for one named connection: the owner-only form route. */
 export function setupPointer(row: ConnectionKey): McpPointer {
   const args: Record<string, string> = {
+    action: "setup_open",
     user: row.user,
     provider: canonicalProviderId(row.provider),
     connection: row.id,
   };
-  return { tool: "integration_setup_open", args, call: formatPointerCall("integration_setup_open", args), note: CREDENTIAL_SETUP_NOTE };
+  return { tool: "mso_integration", args, call: formatPointerCall("mso_integration", args), note: CREDENTIAL_SETUP_NOTE };
 }
 
 /** Every connection for a provider, as pointers an agent can act on. */
@@ -69,27 +71,29 @@ export type McpShowcaseRow = {
 
 export function providerQueryPointer(providerId: string, owner?: string | null): McpPointer {
   const args: Record<string, string> = {
+    action: "query",
     view: "connections",
     ...(owner && owner.trim() ? { user: owner.trim() } : {}),
     provider: canonicalProviderId(providerId),
   };
   return {
-    tool: "integration_query",
+    tool: "mso_integration",
     args,
-    call: formatPointerCall("integration_query", args),
+    call: formatPointerCall("mso_integration", args),
     note: CREDENTIAL_READ_NOTE,
   };
 }
 
 export function providerCatalogPointer(providerId: string): McpPointer {
   const args: Record<string, string> = {
+    action: "query",
     view: "catalog",
     provider: canonicalProviderId(providerId),
   };
   return {
-    tool: "integration_query",
+    tool: "mso_integration",
     args,
-    call: formatPointerCall("integration_query", args),
+    call: formatPointerCall("mso_integration", args),
     note: "Returns supported sources, auth methods and non-secret field schema for this provider.",
   };
 }

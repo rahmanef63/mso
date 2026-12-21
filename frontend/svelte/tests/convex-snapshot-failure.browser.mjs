@@ -84,7 +84,7 @@ try {
         state.failSources = false;
         return send({ error: "temporarily_unavailable" }, 503);
       }
-      return send({ version: 2, user, resolution: "explicit", users: owners, bindings: {}, variables: {},
+      return send({ version: 2, user, resolution: "explicit", users: owners, bindings: [], variables: {},
         connections: [conn("alice", "convex", "team-token", "Team token", "team")] });
     });
 

@@ -1,7 +1,8 @@
+import { framePolicy } from "../shell/frame-policy.ts";
 import { readManagedApps, safeDashboardUrl, type ManagedAppItem } from "../managed-apps/managed-apps-api.ts";
 
 export const T3_CONNECT_URL = "https://app.t3.codes/";
-export const T3_CONNECT_SANDBOX = "allow-forms allow-scripts allow-same-origin";
+export const T3_CONNECT_SANDBOX = framePolicy("t3-connect").sandbox ?? "";
 
 export function managedT3Dashboard(app: ManagedAppItem | null, cockpitOrigin: string): string | null {
   if (app?.id !== "t3" || !app.installed || !app.dashboardAvailable

@@ -1,6 +1,7 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 import { canonicalProviderId, type IntegrationConnectionSummary } from "./integrations-schema.ts";
+import { readGoogleCatalog, type IntegrationGoogleCatalog } from "./integrations-google-schema.ts";
 
 export { ApiError, canonicalProviderId };
 export type { ShellBridge };
@@ -16,6 +17,8 @@ export type IntegrationSourceId = "direct" | "composio" | "native-mcp";
 export type IntegrationCatalogSource = { id: IntegrationSourceId; label: string; methods: IntegrationCatalogMethod[] };
 export type IntegrationCatalogProvider = {
   id: string; title: string; description: string; sources: IntegrationCatalogSource[];
+  /** Native Google providers only. */
+  google?: IntegrationGoogleCatalog;
 };
 
 const SOURCE_IDS = new Set<IntegrationSourceId>(["direct", "composio", "native-mcp"]);
@@ -133,7 +136,8 @@ function validateProvider(raw: unknown): IntegrationCatalogProvider {
     return { id: source.id as IntegrationSourceId, label: source.label, methods: source.methods.map(validateMethod) };
   });
   if (sources.length === 0) throw new ApiError("The MSO integrations catalog response is invalid.", 502);
-  return { id: canonicalProviderId(raw.id), title: raw.title, description: raw.description, sources };
+  const google = readGoogleCatalog(raw);
+  return { id: canonicalProviderId(raw.id), title: raw.title, description: raw.description, sources, ...(google ? { google } : {}) };
 }
 
 export type IntegrationCatalogState =

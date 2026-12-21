@@ -1,6 +1,7 @@
 <script lang="ts">
   import "./runtime-diagnostics.css";
   import { untrack } from "svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import { getWindowVisibilityContext } from "../window-visibility.ts";
   const visibility = getWindowVisibilityContext();
   import { ApiError, readCamoufoxPassword, type CamoufoxStatus, type CamoufoxViewerTransport } from "./runtime-apps-api.ts";
@@ -77,11 +78,8 @@
         <p class="feedback error" role="alert">The viewer frame failed to load. Reconnect or open it in a new tab.</p>
       {/if}
       {#key viewer.src}
-        <iframe referrerpolicy="no-referrer" src={viewer.src} title="Camoufox browser"
-          allow="clipboard-read; clipboard-write; fullscreen"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-          onerror={() => { frameError = true; }}
-        ></iframe>
+        <EmbeddedFrame policy="camoufox-viewer" src={viewer.src} title="Camoufox browser"
+          height="clamp(18rem, 60dvh, 46rem)" onerror={() => { frameError = true; }} />
       {/key}
     </div>
   {:else}
@@ -140,5 +138,4 @@
   .cf-password input { width: 100%; }
   button, a { min-height: var(--ui-control-height); }
   a { display: inline-flex; align-items: center; color: var(--feature-action); }
-  iframe { display: block; width: 100%; height: clamp(18rem, 60dvh, 46rem); border: 0; }
 </style>

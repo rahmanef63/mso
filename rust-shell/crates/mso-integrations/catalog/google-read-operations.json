@@ -1,0 +1,243 @@
+[
+  {
+    "name": "google.searchConsole.sites.list",
+    "provider": "google-search-console",
+    "description": "List Google Search Console properties accessible to this exact account and their permissions. Empty data does not imply an indexing result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "readOnly": true
+  },
+  {
+    "name": "google.searchConsole.searchAnalytics.query",
+    "provider": "google-search-console",
+    "description": "Read a bounded date/query/page performance report. Missing rows do not prove non-indexing. Reuse siteUrl exactly from sites.list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "siteUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dimensions": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "date",
+              "query",
+              "page",
+              "country",
+              "device",
+              "searchAppearance"
+            ]
+          }
+        },
+        "type": {
+          "enum": [
+            "web",
+            "image",
+            "video",
+            "news",
+            "discover",
+            "googleNews"
+          ]
+        },
+        "rowLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "startRow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "siteUrl",
+        "startDate",
+        "endDate"
+      ],
+      "additionalProperties": false
+    },
+    "readOnly": true
+  },
+  {
+    "name": "google.searchConsole.sitemaps.list",
+    "provider": "google-search-console",
+    "description": "Read existing sitemap submissions for the exact selected property. Does not submit a sitemap.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "siteUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "siteUrl"
+      ],
+      "additionalProperties": false
+    },
+    "readOnly": true
+  },
+  {
+    "name": "google.searchConsole.url.inspect",
+    "provider": "google-search-console",
+    "description": "Read Google's stored URL index inspection result. This is not a live crawl or indexing request.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "siteUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "inspectionUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "languageCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 35
+        }
+      },
+      "required": [
+        "siteUrl",
+        "inspectionUrl"
+      ],
+      "additionalProperties": false
+    },
+    "readOnly": true
+  },
+  {
+    "name": "google.analytics.accountSummaries.list",
+    "provider": "google-analytics",
+    "description": "Read accessible Google Analytics accounts and property summaries; follow nextPageToken using the same connection.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pageSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "pageToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "readOnly": true
+  },
+  {
+    "name": "google.analytics.report.run",
+    "provider": "google-analytics",
+    "description": "Read a bounded GA4 Data API report for properties/N. This is not Measurement Protocol and cannot send events or change configuration.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "property": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^properties/[1-9][0-9]{0,19}$"
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "dimensions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 9,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "property",
+        "startDate",
+        "endDate",
+        "metrics"
+      ],
+      "additionalProperties": false
+    },
+    "readOnly": true
+  }
+]

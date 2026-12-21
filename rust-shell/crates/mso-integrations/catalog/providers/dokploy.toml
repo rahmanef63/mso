@@ -1,0 +1,51 @@
+# Integration provider: Dokploy
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "dokploy"
+title = "Dokploy"
+description = "Connect Dokploy and expose bounded project operations through its API."
+feature = true
+
+[[fields]]
+key = "apiUrl"
+label = "API URL"
+secret = false
+required = true
+placeholder = "https://panel.example.com/api"
+description = "Dokploy panel URL. /api is appended when omitted."
+
+[[fields]]
+key = "apiKey"
+label = "API key"
+secret = true
+required = true
+description = "Dokploy API key. Stored only in MSO's owner-only infra store."
+
+[[fields]]
+key = "publicIp"
+label = "Public IPv4"
+secret = false
+required = false
+placeholder = "203.0.113.10"
+description = """\
+  Optional public VPS IPv4 used when creating DNS A records. Never derived from a \
+  loopback Dokploy URL."""
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "server"
+
+[sources.methods.guidance]
+url = "https://docs.dokploy.com/docs/core/api"
+reference = "https://docs.dokploy.com/docs/core/api"
+steps = [
+  "Open your own Dokploy panel, not a third-party panel.",
+  "Open the account settings and create an API key.",
+  "Enter the panel API URL. Use HTTPS, or loopback for a panel on this VPS.",
+  "Copy the key into this form. MSO checks the project-list endpoint before saving.",
+]

@@ -1,6 +1,7 @@
 <script lang="ts">
   import "./runtime-diagnostics.css";
   import { onMount } from "svelte";
+  import EmbeddedFrame from "../shell/EmbeddedFrame.svelte";
   import { ApiError, readN8nApp, safeDashboardUrl, n8nEmbedSrc, type ManagedAppItem } from "./runtime-apps-api.ts";
 
   let { onOpenManagedApps }: { onOpenManagedApps?: () => void } = $props();
@@ -120,14 +121,10 @@
     {#if frameError}<p class="feedback error" role="alert">{frameError}</p>{/if}
     <div class="n8n-frame">
       {#key frameTick}
-        <iframe referrerpolicy="no-referrer"
-          src={embedSrc}
-          title="n8n workflow editor"
-          allow="clipboard-read; clipboard-write; fullscreen"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+        <EmbeddedFrame policy="runtime-workspace" src={embedSrc} title="n8n workflow editor"
+          height="clamp(20rem, 62dvh, 48rem)"
           onload={() => { frameError = null; }}
-          onerror={() => { frameError = "The n8n editor could not be framed. Open it externally instead."; }}
-        ></iframe>
+          onerror={() => { frameError = "The n8n editor could not be framed. Open it externally instead."; }} />
       {/key}
     </div>
     <p class="n8n-note">
@@ -168,7 +165,6 @@
     color: var(--accent-text); font-size: 0.75rem; font-weight: 600; text-decoration: none; white-space: nowrap;
   }
   .n8n-frame { border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--surface); }
-  .n8n-frame iframe { display: block; width: 100%; height: clamp(20rem, 62dvh, 48rem); border: 0; }
   .n8n-fallback {
     display: grid; justify-items: start; gap: var(--feature-gap); padding: var(--feature-padding); border: 1px solid var(--border);
     border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface));

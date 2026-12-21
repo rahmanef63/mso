@@ -4,6 +4,59 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-21
+
+**Added**
+
+- `integrations` demo logins, Google consent and deep links in Svelte
+- `integrations` owner settings, folder routing and variables in Svelte
+- `integrations` manage named connections from the Svelte view
+- `rust` move the integrations catalog out of compressed TypeScript
+- `rust` add a Dokploy client that is safe to retry
+- `rust` add credential policy, sandbox and vault crates
+- `rust` start the Rust server port with step 0
+
+**Fixed**
+
+- validate owner routing, MCP, installers, shell and Rust integration
+- `mcp` publish the ChatGPT file upload bridge on mso_terminal
+- `mcp` call V3 tools from the MCP Apps widget
+- `frontend` keep the frame comment filter parseable for Semgrep
+- `mcp` audit V3 actions with the legacy outcome of their raw result
+- `mcp` return V3 tool names from workflow start orientation
+- `install` pin the public installer to a tagged release
+- `mcp` fail closed on an unset scope ceiling and stop trusting forwarded hosts for OAuth issuer
+
+**Changed**
+
+- `shell` move the macOS dock popovers and system glyphs out
+- `shell` move the macOS menu bar status items into components
+- `shell` split the iOS Home Screen into focused components
+- `frontend` one shared EmbeddedFrame for every iframe
+
+**Tests**
+
+- `orca` run every scripts/**/*.test.mjs suite in bun run check
+
+**Docs**
+
+- `mcp` name V3 tools in official skills and integration pointers
+- `security` keep ~/.ssh readable in the agent sandbox profile
+- `security` design host credential boundary for the Rust port
+
+**Chores**
+
+- `features` ratchet fixed radius and px font sizes in feature modules
+
+**CI**
+
+- `dast` compare pass age by epoch so Semgrep can parse the gate
+- `dast` scan only an online target and gate offline runs on a recent pass
+
+**Other**
+
+- `release` rustfmt mso-release and elide a needless lifetime
+
 ## 2026-12-20
 
 **Added**
@@ -1266,37 +1319,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `agent-group` spawn hermes by name to keep build tracing static
-
-## 2026-10-10
-
-**Added**
-
-- `vault` read agent knowledge natively in MSO
-
-**Fixed**
-
-- `security` preserve worker grants and bound file reads
-- `mcp` retain scanner limits and document mailbox parity
-- `security` close credential sinks and revoke pending sessions
-- `mcp` preserve managed configuration behind credential guards
-- `security` bind receipts to authority and pin browser artifacts
-- `security` keep connected app bootstrap code static
-- `security` protect public admission and OAuth registration trust
-
-**Faster**
-
-- `vault` bound unfinished Markdown link matching
-
-**Tests**
-
-- `security` keep raw stream fixture fully parseable
-- `e2e` scope MCP refresh to its tab panel
-- `managed-apps` wait for durable job finalization before cleanup
-- `workflows` complete waited receipt fixture schema
-- `oauth` receive consent callbacks outside the shell
-- `security` exercise webhook admission with explicit proxy trust
-- `auth` isolate default proxy policy from host configuration
-
-**Other**
-
-- `mcp` keep local agent tools within architecture limit

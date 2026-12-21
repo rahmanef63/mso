@@ -26,7 +26,7 @@ internal key is the full canonical path. That makes ids **globally unique**, whi
 one silently winning. The derived `projects/` container gets its own `rootId` for the
 same reason, so `~/widget` and `~/projects/widget` cannot collide either.
 
-`skills_read` / `skills.read` take the **exact id**. A bare name is accepted only when
+`mso_skill(action="read")` / `skills.read` take the **exact id**. A bare name is accepted only when
 it is unambiguous; when several projects ship it the call is **refused** and lists the
 exact ids, because returning one project's instructions under another's name is exactly
 the failure this id scheme exists to prevent.
@@ -105,17 +105,17 @@ install command.
 
 The catalog — global roots and every project's roots together — is indexed with the
 live MCP tool schemas and successful workflow recipes, and each skill hit carries its
-project. `workflow_start` searches the same unified catalog, so a workflow named against
+project. `mso_workflow(action="start")` searches the same unified catalog, so a workflow named against
 one project still finds the relevant skill in another.
-`skills_search` / `skills.search` and `GET /api/skills?q=...` use
+`mso_skill(action="search")` / `skills.search` and `GET /api/skills?q=...` use
 the local `mso-local-hybrid-v1` encoder, so searches work across English, Indonesian
 and minor typos without a cloud embedding API. Untrusted skill instructions remain
 excluded by default.
 
-A multi-step MCP client can bracket work with `workflow_start` and
-`workflow_finish`. The first-call map is official skill `mso-agent-bootstrap`
-([`docs/AGENT-BOOTSTRAP.md`](../docs/AGENT-BOOTSTRAP.md)). `workflow_start` already
-searches this catalog, so do not call `skills_search` immediately before startup
+A multi-step MCP client can bracket work with `mso_workflow(action="start")` and
+`mso_workflow(action="finish")`. The first-call map is official skill `mso-agent-bootstrap`
+([`docs/AGENT-BOOTSTRAP.md`](../docs/AGENT-BOOTSTRAP.md)). `mso_workflow(action="start")` already
+searches this catalog, so do not call `mso_skill(action="search")` immediately before startup
 for the same task. MSO records only redacted terminal tool steps, explicitly allowlisted scalar
 arguments, timings and the verified outcome in `~/.mso/skill-memory.json`, merges semantically equivalent
 intents, and retains the fastest successful sequence as a future recipe. Failed
