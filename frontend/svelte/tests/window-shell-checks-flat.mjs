@@ -66,8 +66,9 @@ export async function runFlatChecks({ check, openSeededPage }) {
         `Devices root must have no top border, got ${styles.borderTopWidth} (bug: feature root box)`,
       );
       assert.ok(
-        zeroPadding(styles),
-        `Devices root must have zero padding, got ${paddingLabel(styles)} (bug: feature root padding)`,
+        [styles.paddingTop, styles.paddingRight, styles.paddingBottom, styles.paddingLeft]
+          .every((value) => parseFloat(value) >= 8 && parseFloat(value) <= 20),
+        `Devices needs one content inset on all sides, got ${paddingLabel(styles)}`,
       );
     } finally {
       await page.close();
