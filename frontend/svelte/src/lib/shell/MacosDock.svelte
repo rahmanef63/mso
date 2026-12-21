@@ -1,4 +1,6 @@
 <script lang="ts">
+  import DockPopover from "./DockPopover.svelte";
+  import DockSystemGlyph from "./DockSystemGlyph.svelte";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import { buildDockEntries, windowsForApp } from "./dock-groups.ts";
   import {
@@ -484,45 +486,15 @@
                 <span class="macos-running-dot" aria-hidden="true"></span>
               {/if}
               {#if groupOpen}
-                <div
-                  class="dock-popover dock-group-popover"
-                  use:keepDockPopoverVisible
-                  role="dialog"
-                  tabindex="-1"
-                  aria-label={`${slot.label} apps`}
-                >
-                  <div class="dock-popover-head">
-                    <span class="dock-popover-title">{slot.label}</span>
-                    <button
-                      type="button"
-                      class="dock-popover-close"
-                      aria-label={`Close ${slot.label} folder`}
-                      onclick={() => closePopovers(slot.id)}
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <div class="dock-group-items">
-                    {#each slot.items as member (member.app)}
-                      {@const memberRunning = openAppSet.has(member.app)}
-                      <button
-                        type="button"
-                        class="dock-group-app-btn"
-                        title={member.title}
-                        onclick={() => handleGroupAppClick(member)}
-                        oncontextmenu={(e) => handleContextMenu(e, member)}
-                      >
-                        <span class="dock-group-app-icon">
-                          <AppSquircleIcon app={member.app} />
-                        </span>
-                        <span class="dock-group-app-label">{member.title}</span>
-                        {#if memberRunning}
-                          <span class="dock-group-running-pill">Open</span>
-                        {/if}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
+                <DockPopover
+                  kind="group"
+                  label={slot.label}
+                  items={slot.items}
+                  {openAppSet}
+                  onClose={() => closePopovers(slot.id)}
+                  onOpenMember={handleGroupAppClick}
+                  onContextMenu={handleContextMenu}
+                />
               {/if}
             </div>
           </div>
@@ -560,25 +532,13 @@
                 </span>
               </button>
               {#if expanded}
-                <div class="dock-popover dock-window-stack" use:keepDockPopoverVisible role="dialog" aria-label="Minimized windows">
-                  <div class="dock-popover-head">
-                    <span class="dock-popover-title">Minimized windows</span>
-                    <button type="button" class="dock-popover-close" onclick={() => closePopovers(slot.id)}>Close</button>
-                  </div>
-                  <div class="dock-win-list">
-                    {#each slot.windows as item (item.id)}
-                      <button
-                        type="button"
-                        class="dock-win-focus"
-                        aria-label={`Restore ${labels.get(item.id) ?? item.title}`}
-                        onclick={() => { openGroupId = null; onRestoreWindow(item.id); }}
-                      >
-                        <span class="dock-group-app-icon"><AppSquircleIcon app={item.app} /></span>
-                        {labels.get(item.id) ?? item.title}
-                      </button>
-                    {/each}
-                  </div>
-                </div>
+                <DockPopover
+                  kind="stack"
+                  windows={slot.windows}
+                  {labels}
+                  onClose={() => closePopovers(slot.id)}
+                  onRestore={(id) => { openGroupId = null; onRestoreWindow(id); }}
+                />
               {/if}
             </div>
           </div>
@@ -627,61 +587,24 @@
                 <span class="macos-running-dot" aria-hidden="true"></span>
               {/if}
               {#if showPreview}
-                <div
-                  class="dock-popover dock-windows-popover"
-                  use:keepDockPopoverVisible
-                  role="dialog"
-                  tabindex="-1"
-                  aria-label={`${slot.item.title} open windows`}
-                  onpointerenter={cancelPreviewClose}
-                  onpointerleave={schedulePreviewClose}
-                >
-                  <div class="dock-popover-head">
-                    <span class="dock-popover-title">{slot.item.title}</span>
-                    {#if slot.item.multi}
-                      <button
-                        type="button"
-                        class="dock-popover-action"
-                        onclick={() => {
-                          previewAppId = null;
-                          onOpenApp(slot.item.app, slot.item.title, slot.item.payload, true);
-                        }}
-                      >
-                        New window
-                      </button>
-                    {/if}
-                  </div>
-                  <div class="dock-win-list">
-                    {#each appWins as win (win.id)}
-                      <div class="dock-win-row">
-                        <button
-                          type="button"
-                          class="dock-win-focus"
-                          onclick={() => {
-                            previewAppId = null;
-                            if (onFocusWindow) onFocusWindow(win.id);
-                            else onRestoreWindow(win.id);
-                          }}
-                        >
-                          <span class="dock-win-title">{labels.get(win.id)}</span>
-                          {#if win.minimized}
-                            <span class="dock-win-badge">Minimized</span>
-                          {/if}
-                        </button>
-                        {#if onCloseWindow}
-                          <button
-                            type="button"
-                            class="dock-win-close"
-                            aria-label={`Close ${labels.get(win.id)}`}
-                            onclick={() => onCloseWindow(win.id)}
-                          >
-                            ×
-                          </button>
-                        {/if}
-                      </div>
-                    {/each}
-                  </div>
-                </div>
+                <DockPopover
+                  kind="app"
+                  item={slot.item}
+                  windows={appWins}
+                  {labels}
+                  onPointerEnter={cancelPreviewClose}
+                  onPointerLeave={schedulePreviewClose}
+                  onNewWindow={() => {
+                    previewAppId = null;
+                    onOpenApp(slot.item.app, slot.item.title, slot.item.payload, true);
+                  }}
+                  onFocus={(id) => {
+                    previewAppId = null;
+                    if (onFocusWindow) onFocusWindow(id);
+                    else onRestoreWindow(id);
+                  }}
+                  {onCloseWindow}
+                />
               {/if}
             </div>
           </div>
@@ -725,28 +648,8 @@
                       draggable="false"
                       onerror={() => markImageBroken(slot.id)}
                     />
-                  {:else if slot.id === "launchpad"}
-                    <svg viewBox="0 0 24 24" class="system-glyph" fill="currentColor">
-                      <rect x="3" y="3" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="9.75" y="3" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="16.5" y="3" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="3" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="3" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                      <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1.2" />
-                    </svg>
-                  {:else if slot.id === "mission-control"}
-                    <svg viewBox="0 0 24 24" class="system-glyph" fill="none" stroke="currentColor" stroke-width="1.8">
-                      <rect x="3" y="4" width="8" height="6" rx="1.5" />
-                      <rect x="13" y="4" width="8" height="8" rx="1.5" />
-                      <rect x="4" y="13" width="11" height="7" rx="1.5" />
-                    </svg>
                   {:else}
-                    <svg viewBox="0 0 60 60" class="trash-glyph" fill="none" stroke="#7c7c85" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M18 22h24M25 22v-2.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V22M21 22l1.6 18a2.4 2.4 0 0 0 2.4 2.2h10a2.4 2.4 0 0 0 2.4-2.2L41 22" />
-                    </svg>
+                    <DockSystemGlyph id={slot.id} />
                   {/if}
                 </span>
               </button>
@@ -1094,17 +997,6 @@
     display: block;
   }
 
-  .system-glyph {
-    width: 58%;
-    height: 58%;
-    color: #ffffff;
-  }
-
-  .trash-glyph {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
 
   .macos-running-dot {
     position: absolute;
@@ -1158,15 +1050,6 @@
     background: var(--accent);
     color: var(--accent-text);
     font: 600 0.75rem/1.5 var(--font-sans);
-  }
-
-  .dock-window-stack {
-    width: min(17rem, calc(100vw - 6rem));
-  }
-
-  .dock-window-stack .dock-win-focus {
-    min-height: 44px;
-    overflow-wrap: anywhere;
   }
 
   .dock-toast {
@@ -1266,194 +1149,6 @@
     place-items: center;
   }
 
-  .dock-popover {
-    max-height: calc(100dvh - 9rem);
-    overflow-y: auto;
-    position: absolute;
-    bottom: calc(100% + 14px);
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 30;
-    min-width: min(16rem, calc(100vw - 6rem));
-    max-width: min(20rem, calc(100vw - 24px));
-    padding: 8px;
-    border-radius: 12px;
-    background: var(--panel-solid, #ffffff);
-    color: var(--text, #1c1c1e);
-    border: 1px solid var(--border, rgba(60, 60, 67, 0.16));
-    box-shadow: var(--shadow-pop);
-    display: grid;
-    gap: 6px;
-    text-align: left;
-  }
-
-  .pos-left .dock-popover {
-    bottom: auto;
-    left: calc(100% + 14px);
-    top: 50%;
-    transform: translateY(-50%);
-  }
-
-  .pos-right .dock-popover {
-    bottom: auto;
-    left: auto;
-    right: calc(100% + 14px);
-    top: 50%;
-    transform: translateY(-50%);
-  }
-
-  .dock-popover-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 0 2px;
-  }
-
-  .dock-popover-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text, #1c1c1e);
-  }
-
-  .dock-popover-close,
-  .dock-popover-action {
-    min-height: 24px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border, rgba(60, 60, 67, 0.16));
-    background: var(--surface, #f2f2f7);
-    color: var(--text, #1c1c1e);
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .dock-popover-action {
-    background: var(--accent, #1f6df0);
-    color: var(--accent-text, #ffffff);
-    border-color: transparent;
-  }
-
-  .dock-group-items {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    max-height: 240px;
-    overflow-y: auto;
-  }
-
-  .dock-group-app-btn {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 4px 6px;
-    border: 0;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--text, #1c1c1e);
-    font-size: 12px;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .dock-group-app-btn:hover,
-  .dock-group-app-btn:focus-visible {
-    background: var(--surface, #f2f2f7);
-  }
-
-  .dock-group-app-icon {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-  }
-
-  .dock-group-app-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .dock-group-running-pill {
-    margin-left: auto;
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--muted);
-  }
-
-  .dock-win-list {
-    display: grid;
-    gap: 3px;
-    max-height: 200px;
-    overflow-y: auto;
-  }
-
-  .dock-win-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .dock-win-focus {
-    flex: 1 1 auto;
-    min-width: 0;
-    min-height: 28px;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text, #1c1c1e);
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .dock-win-focus:hover,
-  .dock-win-focus:focus-visible {
-    background: var(--surface, #f2f2f7);
-  }
-
-  .dock-win-title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .dock-win-badge {
-    margin-left: auto;
-    font-size: 10px;
-    color: var(--muted, #52525b);
-  }
-
-  .dock-win-close {
-    width: 24px;
-    height: 24px;
-    min-height: 24px;
-    padding: 0;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--muted, #52525b);
-    font-size: 14px;
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .dock-win-close:hover,
-  .dock-win-close:focus-visible {
-    background: var(--danger-bg, rgba(215, 0, 21, 0.12));
-    color: var(--danger, #d70015);
-  }
 
   :global(:root[data-reduced-motion="true"]) .macos-dock-shell {
     transition: none;
