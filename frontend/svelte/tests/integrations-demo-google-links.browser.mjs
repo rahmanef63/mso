@@ -203,7 +203,7 @@ try {
     assert.deepEqual(writes.find((w) => w.operation === "google.bind"), { mode: "execute", user: "alice",
       provider: "google-search-console", connection: "site", operation: "google.bind", arguments: { appConnection: "my-app" }, confirm: true });
     assert.deepEqual(writes.find((w) => w.route === "google.start"), { route: "google.start", user: "alice", provider: "google-search-console", connection: "site" });
-    assert.deepEqual(writes.find((w) => w.action === "demo.create"), { mode: "manage", action: "demo.create", confirm: true,
+    assert.deepEqual(writes.find((w) => w.action === "demo.create"), { mode: "manage", action: "demo.create", confirm: true, expectedOwner: "alice",
       cwd: "/srv/site", email: "qa@example.com", password: "s3cret-demo", label: "QA account" });
     assert.deepEqual(writes.find((w) => w.mode === "reveal"), { mode: "reveal", cwd: "/srv/site", demoId: "d1", key: "password" });
 

@@ -91,9 +91,11 @@
 
   function create() {
     const cwd = folder;
+    const expectedOwner = owner;
+    if (!expectedOwner) return;
     const saved = email.trim();
     void run(async () => {
-      await createDemoLogin(cwd, { email, password, label, site, notes });
+      await createDemoLogin(cwd, expectedOwner, { email, password, label, site, notes });
       discard();
     }, `Demo login ${saved} saved.`);
   }

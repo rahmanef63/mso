@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-rc=0; trap 'rc=$?; trap - EXIT; if ((rc==0)); then echo "Stopped before verified-core handoff" >&2; exit 97; fi; exit "$rc"' EXIT
+trap 'if (( $? == 0 )); then echo "Stopped before verified-core handoff" >&2; exit 97; fi' EXIT
 set -Eeuo pipefail
 umask 077
 tmp=
@@ -56,7 +56,14 @@ cleanup() {
     tmp=
   fi
 }
-trap 'rc=$?; trap - EXIT; cleanup; if ((rc==0)); then echo "Stopped before verified-core handoff" >&2; exit 97; fi; exit "$rc"' EXIT
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  cleanup
+  if ((rc==0)); then echo "Stopped before verified-core handoff" >&2; exit 97; fi
+  exit "$rc"
+}
+trap on_exit EXIT
 if [[ $os = Linux && $# = 0 && -z ${MSO_REF:-} && -z ${PREFIX:-} ]]; then
   dir=${MSO_DIR:-$HOME/mso}
   service=$(systemctl show -p WorkingDirectory --value mso.service 2>/dev/null || true)

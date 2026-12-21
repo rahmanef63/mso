@@ -88,7 +88,12 @@ fn oversized_approval_is_unavailable() {
         let (mut conn, _) = listener.accept().unwrap();
         mso_shell_core::http::read_request(&mut conn, 0).unwrap();
         let padding = "a".repeat(8192);
-        write!(conn, "HTTP/1.1 204 No Content\r\nX-MSO-Native-Authorized: /api/v1/sys/stats\r\nExtra: {padding}\r\n\r\n").unwrap();
+        // The reader rejects an incomplete header at 8192 bytes. Send the
+        // terminator in the same buffer so a slow writer cannot race its close.
+        let reply = format!(
+            "HTTP/1.1 204 No Content\r\nX-MSO-Native-Authorized: /api/v1/sys/stats\r\nExtra: {padding}\r\n\r\n"
+        );
+        conn.write_all(reply.as_bytes()).unwrap();
     });
     assert_denied(&request(&srv, ROUTES[0]), 503);
     auth.join().unwrap();

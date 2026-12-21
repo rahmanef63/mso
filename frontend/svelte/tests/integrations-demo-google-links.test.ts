@@ -16,7 +16,7 @@ import { SIGNAL } from "./_integrations-fixtures.ts";
 const EXECUTE_KEYS = ["mode", "user", "provider", "connection", "operation", "arguments", "tool", "confirm"];
 const REVEAL_KEYS = ["mode", "provider", "user", "connection", "cwd", "demoId", "key"];
 const DEMO_FIELDS: Record<string, string[]> = {
-  "demo.create": ["cwd", "email", "password", "label", "site", "notes"],
+  "demo.create": ["cwd", "expectedOwner", "email", "password", "label", "site", "notes"],
   "demo.list": ["cwd"],
   "demo.delete": ["cwd", "id"],
 };
@@ -129,7 +129,7 @@ test("demo logins send only the demo fields and never keep a password from a lis
   ] });
   const rows = await listDemoLogins("/srv/site", "alice", SIGNAL(), fetcher);
   assert.deepEqual(rows, [{ id: "d1", email: "qa@example.com", label: "QA", site: null, notes: null }]);
-  await createDemoLogin("/srv/site", { email: " qa@example.com ", password: "pw", label: " ", site: "https://site.test" }, SIGNAL(), fetcher);
+  await createDemoLogin("/srv/site", "alice", { email: " qa@example.com ", password: "pw", label: " ", site: "https://site.test" }, SIGNAL(), fetcher);
   await deleteDemoLogin("/srv/site", "d1", SIGNAL(), fetcher);
   for (const { body } of calls) {
     assert.equal(body.mode, "manage");
@@ -137,10 +137,19 @@ test("demo logins send only the demo fields and never keep a password from a lis
     for (const key of Object.keys(body)) if (!["mode", "action", "confirm"].includes(key)) assert.ok(allowed.includes(key), key);
   }
   assert.equal(calls[0].body.confirm, undefined);
-  assert.deepEqual(calls[1].body, { mode: "manage", action: "demo.create", confirm: true, cwd: "/srv/site", email: "qa@example.com", password: "pw", site: "https://site.test" });
+  assert.deepEqual(calls[1].body, { mode: "manage", action: "demo.create", confirm: true, expectedOwner: "alice", cwd: "/srv/site", email: "qa@example.com", password: "pw", site: "https://site.test" });
   assert.equal(calls[2].body.confirm, true);
-  await assert.rejects(createDemoLogin("/srv/site", { email: "nope", password: "pw" }, SIGNAL(), fetcher), /valid email/);
+  await assert.rejects(createDemoLogin("/srv/site", "alice", { email: "nope", password: "pw" }, SIGNAL(), fetcher), /valid email/);
   await assert.rejects(listDemoLogins("relative", "alice", SIGNAL(), fetcher), /project folder/);
+});
+
+test("a stale demo form cannot silently retry without the owner precondition", async () => {
+  const { calls, fetcher } = recorder();
+  const draft = { email: "qa@example.com", password: "pw" };
+  await assert.rejects(createDemoLogin("/srv/site", "", draft, SIGNAL(), fetcher), /folder route changed/);
+  assert.equal(calls.length, 0);
+  const stale = async () => Response.json({ error: "demo_route_changed" }, { status: 409 });
+  await assert.rejects(createDemoLogin("/srv/site", "alice", draft, SIGNAL(), stale), /folder route changed/);
 });
 
 test("a demo password is read only through the audited reveal", async () => {

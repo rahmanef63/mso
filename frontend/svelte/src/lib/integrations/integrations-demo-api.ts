@@ -14,6 +14,7 @@ export type DemoLogin = { id: string; email: string; label: string | null; site:
 export type NewDemoLogin = { email: string; password: string; label?: string; site?: string; notes?: string };
 
 const DEMO_ERRORS: Record<string, string> = {
+  demo_route_changed: "The folder route changed. Reload connections and choose the project again.",
   demo_credential_exists: "This folder already has a demo login with that email.",
   demo_credential_not_found: "That demo login no longer exists. Refresh the list.",
   demo_store_capacity: "The demo login store is full. Delete logins you no longer need.",
@@ -73,9 +74,10 @@ export async function listDemoLogins(
 }
 
 export async function createDemoLogin(
-  cwd: string, input: NewDemoLogin, signal = new AbortController().signal,
+  cwd: string, expectedOwner: string, input: NewDemoLogin, signal = new AbortController().signal,
   fetcher: typeof fetch = fetch, bridge: ShellBridge = detectShellBridge(),
 ): Promise<void> {
+  if (!isNonEmpty(expectedOwner)) throw new ApiError(DEMO_ERRORS.demo_route_changed, 409);
   const email = input.email.trim();
   if (!/^[^@\s]+@[^@.\s]+(\.[^@.\s]+)+$/.test(email)) throw new ApiError(DEMO_ERRORS.invalid_demo_email, 400);
   if (!input.password || /[\0\n\r]/.test(input.password)) throw new ApiError(DEMO_ERRORS.invalid_demo_password, 400);
@@ -84,7 +86,7 @@ export async function createDemoLogin(
     const value = input[key]?.trim();
     if (value) extra[key] = value;
   }
-  await manage({ action: "demo.create", confirm: true, cwd: requireFolder(cwd), email, password: input.password, ...extra },
+  await manage({ action: "demo.create", confirm: true, expectedOwner, cwd: requireFolder(cwd), email, password: input.password, ...extra },
     "Demo login", signal, fetcher, bridge);
 }
 
