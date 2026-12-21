@@ -41,7 +41,7 @@ const svelteSources = extended.files.filter((file) => file.endsWith(".svelte"));
 const svelteOver500 = svelteSources.filter((file) => physicalLines(file) > 500).length;
 const svelteOver800 = svelteSources.filter((file) => physicalLines(file) > 800).length;
 const rawIframeElements = svelteSources.filter((file) => !file.endsWith("/shell/EmbeddedFrame.svelte"))
-  .reduce((count, file) => count + (readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "").match(/<iframe\b/gi)?.length ?? 0), 0);
+  .reduce((count, file) => count + (readFileSync(file, "utf8").replace(/<!-{2}[\s\S]*?-{2}>/g, "").match(/<iframe\b/gi)?.length ?? 0), 0);
 const serverFrontendImports = imports.filter((row) => rel(ROOT, row.from).startsWith("lib/") && row.spec.startsWith("@/features/")).length;
 const appshellSelfBarrelImports = imports.filter((row) => rel(ROOT, row.from).startsWith("frontend/slices/appshell/") && row.spec === "@/features/appshell").length;
 const nonMcpMcpImports = imports.filter((row) => {

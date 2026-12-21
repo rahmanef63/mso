@@ -13,7 +13,7 @@ const svelteFiles = (dir: string): string[] => readdirSync(dir).flatMap((name) =
 test("only EmbeddedFrame renders an iframe element", () => {
   const offenders = svelteFiles(LIB)
     .filter((file) => !file.endsWith("/shell/EmbeddedFrame.svelte"))
-    .filter((file) => /<iframe\b/i.test(readFileSync(file, "utf8").replace(/<!--[\s\S]*?-->/g, "")));
+    .filter((file) => /<iframe\b/i.test(readFileSync(file, "utf8").replace(/<!-{2}[\s\S]*?-{2}>/g, "")));
   assert.deepEqual(offenders, []);
 });
 
