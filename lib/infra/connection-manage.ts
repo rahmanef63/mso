@@ -1,3 +1,4 @@
+import { pruneComposioSessions } from "./composio-session-prune";
 import { assertNoConnectionDependents } from "./connection-dependents";
 import { clearGoogleRuntime } from "./google-native-state";
 import { isGoogleProvider, GOOGLE_APP_PROVIDER } from "./google-native-config";
@@ -36,7 +37,7 @@ export async function integrationManage(input:Record<string,unknown>){
     "connection.rename":["user","provider","connection","label"],"connection.default":["user","provider","connection"],"connection.delete":["user","provider","connection"],"connection.share":["user","provider","connection","target","label","makeDefault"],"connection.duplicate":["user","provider","connection","target","targetConnection","label","copyCredentials","makeDefault"],"connection.unshare":["user","provider","connection"],"credential.delete":["user","provider","connection","key"],
   };
   const action=String(input.action);if(!shapes[action]||Object.keys(input).some(k=>!["action","confirm",...shapes[action]].includes(k)))throw new IntegrationError("invalid_management_fields");
-  return mutateIntegrationState(state=>{
+  const result=await mutateIntegrationState(state=>{
     if(action==="variable.set"||action==="variable.delete"){const key=variableKey(input.key);state.variables??={};if(action==="variable.delete")delete state.variables[key];else{const provider=identity(input.provider),user=identity(input.user),connection=identity(input.connection);selectConnection(state,provider,{user,connection});state.variables[key]={provider,user,connection};}return{ok:true,action,variables:state.variables};}
     if(action==="folder.unmap"){const p=canonicalFolder(String(input.path));state.bindings=state.bindings.filter(b=>b.path!==p);return{ok:true,action};}
     const user=identity(input.user,"user");
@@ -105,4 +106,7 @@ export async function integrationManage(input:Record<string,unknown>){
     }
     return{ok:true,action,connection:summaryIn(state,user,c)};
   });
+  // The change is already saved; an unreadable session cache must not report it as failed.
+  if(["user.delete","connection.delete","connection.unshare","credential.delete"].includes(action))await pruneComposioSessions().catch(()=>undefined);
+  return result;
 }

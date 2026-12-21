@@ -1,3 +1,4 @@
+import { pruneComposioSessions } from "./composio-session-prune";
 import { assertNoConnectionDependents } from "./connection-dependents";
 import { clearGoogleRuntime } from "./google-native-state";
 import { assertNoVariableReferences } from "./connection-variables";
@@ -56,6 +57,7 @@ export async function removeInfraProvider(id:InfraProviderRef){
     const remaining=Object.fromEntries(Object.entries(profile.connections[stored]).filter(([key])=>key!==r.connection.id));
     profile.connections=Object.fromEntries(Object.entries(profile.connections).map(([key,rows])=>[key,key===stored?remaining:rows]));
     profile.defaults=Object.fromEntries(Object.entries(profile.defaults).filter(([key,value])=>key!==stored||value!==r.connection.id));});
+  if(provider==="composio")await pruneComposioSessions().catch(()=>undefined);
 }
 export function summarizeInfraProvider(id: InfraProviderRef, values: InfraProviderValues): InfraProviderSummary {
   const canonical = resolveProviderId(id);
