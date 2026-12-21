@@ -24,6 +24,19 @@ describe("matchDestructive", () => {
     expect(matchDestructive(command)).toMatch(/unresolved shell expansion/);
   });
 
+  it.each([
+    'rm -rf "/"', "rm -rf '/'", "rm -rf -- /", "rm -rf -v /", "rm -rf build /", "rm --recursive --force /",
+    "rm -rf //", "rm -rf /.", "rm -rf / ; ls", "rm -rf /;ls", "sudo rm -r -f -- /*",
+  ])("refuses the root directory however it is spelled: %s", (command) => {
+    expect(matchDestructive(command)).toBe("rm -rf on /");
+  });
+
+  it.each([
+    "rm -rf dist && ls /", "rm -rf /.cache/x", "rm -rf ./dist /tmp/x", "rm -rf dist 2>/dev/null", "rm notes.txt",
+  ])("does not mistake another path for the root: %s", (command) => {
+    expect(matchDestructive(command)).toBeNull();
+  });
+
   it("allows ordinary commands and reviewed literal cleanup targets", () => {
     expect(matchDestructive("ls -la ~/projects")).toBeNull();
     expect(matchDestructive("git status")).toBeNull();
