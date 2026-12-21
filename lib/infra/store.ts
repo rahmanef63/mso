@@ -3,11 +3,11 @@ import { clearGoogleRuntime } from "./google-native-state";
 import { assertNoVariableReferences } from "./connection-variables";
 import {randomUUID} from "node:crypto";
 import { getInfraProviderDefinition, canonicalProviderId, convexDeploymentKind, normalizeInfraValues, resolveProviderId } from "./catalog";
-import { CONVEX_LEGACY_PROVIDER_ID, INFRA_PROVIDER_IDS } from "./types";
+import { INFRA_PROVIDER_IDS } from "./types";
 import { mutateIntegrationState } from "./connection-storage";
 import { currentIntegrationSelection, directConnectionValues, createConnectionIn } from "./connection-service";
 import { legacyMethod, connectionMethod } from "./connection-registry";
-import { selectConnection, IntegrationError, assertNotBusy, type IntegrationState } from "./identity";
+import { selectStoredConnection, IntegrationError, assertNotBusy } from "./identity";
 import type { InfraProviderId, InfraProviderRef, InfraProviderSummary, InfraProviderValues } from "./types";
 export { INFRA_STORE_PATH } from "./connection-storage";
 const mask=(value:string)=>value?"configured":"";
@@ -24,21 +24,13 @@ export const readInfraProvider=async(id:InfraProviderId|string):Promise<InfraPro
     return directConnectionValues(id);
   }
 };
-// A row written before the collapse may still live under the retired key. Resolve
-// it there instead of creating a duplicate "default" connection or reporting it missing.
-function selectStored(state:IntegrationState,provider:InfraProviderId,selector:ReturnType<typeof currentIntegrationSelection>){
-  try{return selectConnection(state,provider,selector);}catch(error){
-    if(provider!=="convex"||!(error instanceof IntegrationError)||error.code!=="connection_not_found")throw error;
-    return selectConnection(state,CONVEX_LEGACY_PROVIDER_ID,selector);
-  }
-}
 export async function setInfraProvider(id:InfraProviderRef,raw:Record<string,unknown>):Promise<InfraProviderValues>{
   return mutateIntegrationState(state=>{
     const provider=resolveProviderId(id);if(!provider)throw new IntegrationError("unknown_provider",404);
     const selector=currentIntegrationSelection();
     if(!Object.keys(state.users).length&&!selector.user){state.users.legacy={id:"legacy",uid:randomUUID(),label:"Existing MSO credentials",defaults:{},connections:{}};state.defaultUser="legacy";}
     let selected;
-    try{selected=selectStored(state,provider,selector);}catch(e){
+    try{selected=selectStoredConnection(state,provider,selector);}catch(e){
       if(!(e instanceof IntegrationError)||e.code!=="connection_not_found"||selector.connection)throw e;
       const user=selector.user??state.defaultUser;if(!user)throw new IntegrationError("user_required");
       const c=createConnectionIn(state,{user,provider,connection:"default",authMethod:legacyMethod(provider,raw as Record<string,string>),makeDefault:true});selected={user,connection:c};
@@ -59,7 +51,7 @@ export async function setInfraProvider(id:InfraProviderRef,raw:Record<string,unk
 }
 export async function removeInfraProvider(id:InfraProviderRef){
   const provider=resolveProviderId(id);if(!provider)throw new IntegrationError("unknown_provider",404);
-  await mutateIntegrationState(state=>{const r=selectStored(state,provider,currentIntegrationSelection()),stored=r.connection.provider;assertNotBusy(r.connection);
+  await mutateIntegrationState(state=>{const r=selectStoredConnection(state,provider,currentIntegrationSelection()),stored=r.connection.provider;assertNotBusy(r.connection);
     assertNoVariableReferences(state,r.user,stored,r.connection.id);assertNoConnectionDependents(state,r.user,stored,r.connection.id);const profile=state.users[r.user];
     const remaining=Object.fromEntries(Object.entries(profile.connections[stored]).filter(([key])=>key!==r.connection.id));
     profile.connections=Object.fromEntries(Object.entries(profile.connections).map(([key,rows])=>[key,key===stored?remaining:rows]));

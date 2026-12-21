@@ -2,6 +2,7 @@ import type { GoogleGrant, GooglePending } from "./google-native-types";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { realpathSync } from "node:fs";
+import { CONVEX_LEGACY_PROVIDER_ID } from "./types";
 export const SOURCES = ["direct", "composio", "native-mcp"] as const;
 export type ConnectionSource = typeof SOURCES[number];
 export type ConnectionSelector = { user?: string; connection?: string; cwd?: string; source?: ConnectionSource; authMethod?: string };
@@ -58,6 +59,17 @@ export function selectConnection(state: IntegrationState, provider: string, sele
   if (selection.source && selection.source !== connection.source) throw new IntegrationError("connection_source_mismatch",409);
   if (selection.authMethod && selection.authMethod !== connection.authMethod) throw new IntegrationError("connection_auth_mismatch",409);
   return { user, connection, reason: selection.connection ? "explicit" : mapped ? "folder" : profile.defaults[provider] ? "default" : "only-connection" };
+}
+/**
+ * Select a row for a canonical provider id. A Convex row written before the provider
+ * collapse may still live under the retired key, so look there instead of creating a
+ * duplicate connection or reporting an existing one as missing.
+ */
+export function selectStoredConnection(state: IntegrationState, provider: string, selection: ConnectionSelector = {}) {
+  try { return selectConnection(state, provider, selection); } catch (error) {
+    if (provider !== "convex" || !(error instanceof IntegrationError) || error.code !== "connection_not_found") throw error;
+    return selectConnection(state, CONVEX_LEGACY_PROVIDER_ID, selection);
+  }
 }
 // Safe machine operations accept metadata only. Secret form endpoints use a separate schema.
 export function metadataOnly(value: unknown, depth = 0): void {
