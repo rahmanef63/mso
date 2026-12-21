@@ -16,6 +16,8 @@ vi.mock("@/lib/agent/session-store", async (orig) => ({
   maybeAutoTitleAgentSession: vi.fn(async () => {}),
   appendAgentSessionEvent: vi.fn(async (_p: string, _s: string, event: (typeof events)[number]) => { events.push(event); }),
 }));
+// No stored session exists here; without this every command fails before its shell starts.
+vi.mock("@/lib/agent/artifact-session", async (orig) => ({ ...((await orig()) as object), sessionArtifactEnvironment: vi.fn(async () => ({})) }));
 
 const { executeCapabilityCall } = await import("@/lib/capabilities/execute");
 const { workflowActor } = await import("@/lib/capabilities/actors");
@@ -71,7 +73,8 @@ describe("a V3 action keeps the identity of the capability it delegates to", () 
 
   it("stores only the program shape of a shell command and records its failure", async () => {
     const id = await start(false);
-    await call("mso_terminal", { action: "execute", command: "false --user admin:hunter2", cwd: project, workflow_id: id });
+    const result = await call("mso_terminal", { action: "execute", command: "false --user admin:hunter2", cwd: project, workflow_id: id });
+    expect(result).toMatchObject({ kind: "success", result: { data: { code: 1 } } });
     const recorded = await steps(id);
     expect(JSON.stringify(recorded)).not.toContain("hunter2");
     expect(recorded).toMatchObject([{ tool: "exec_run", target: "false", state: "failed", args: { cwd: expect.any(String) } }]);
