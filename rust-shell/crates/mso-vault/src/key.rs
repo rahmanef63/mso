@@ -54,6 +54,15 @@ impl VaultKey {
             let bytes = Zeroizing::new(bytes);
             return Self::from_bytes(&bytes);
         }
+        // Another process may be creating the key right now. Look again under the lock:
+        // replacing a key makes everything sealed with it unreadable.
+        safe_fs::ensure_private_dir(path.parent().ok_or(VaultError::Unsafe("path"))?)?;
+        let lock = safe_fs::open_lock(path)?;
+        lock.lock()?;
+        if let Some(bytes) = safe_fs::read_private(path)? {
+            let bytes = Zeroizing::new(bytes);
+            return Self::from_bytes(&bytes);
+        }
         let key = Self::generate()?;
         safe_fs::write_private(path, key.bytes())?;
         Ok(key)
