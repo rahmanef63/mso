@@ -36,6 +36,16 @@ export function validateEntryName(raw: string, label = "Folder"): string | null 
   return null;
 }
 
+/** For a name that came from a listing: it exists, so it is only checked for being one path
+ *  segment. It is never trimmed, because "report " and "report" are two different files. */
+export function validateListedName(raw: string, label = "Entry"): string | null {
+  if (!raw) return `${label} name is required.`;
+  if (raw === "." || raw === ".." || raw.includes("/") || raw.includes("\0")) {
+    return `${label} name must be a single segment without slashes or "..".`;
+  }
+  return null;
+}
+
 /** Breadcrumb trail anchored on a real readable root.
  *  `/` and `/home` are never readable roots: `resolveRoots()` returns home plus
  *  the configured roots only, and the backend fails anything else closed with

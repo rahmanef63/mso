@@ -26,3 +26,22 @@ export function syncFilesMobileNav(input: {
   }
   sink(null);
 }
+
+/** Follows a path the shell sets from outside, which is what browser Back and Forward do.
+ *  Files also reports its own folder to the shell and gets it back as the same prop; that echo must
+ *  not navigate, or a fast second click would bounce back to the folder just left. */
+export function createPathFollower(first: string, open: (path: string) => void) {
+  let seen = first, echo: string | null = null;
+  return {
+    /** Call before reporting `path` to the shell. */
+    reported(path: string): void { echo = path === seen ? null : path; },
+    changed(next: string, shown: string): void {
+      if (next === seen) return;
+      seen = next;
+      const own = next === echo;
+      echo = null;
+      // "~" is the address of Files itself. Opening it would push its resolved path and trap Back.
+      if (!own && next !== shown && next !== "~") open(next);
+    },
+  };
+}

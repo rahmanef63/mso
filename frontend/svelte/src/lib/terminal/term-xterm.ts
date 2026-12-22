@@ -15,6 +15,10 @@ export type XtermSession = {
   focus(): void;
   blur(): void;
   clear(): void;
+  /** Pastes through xterm, which brackets the text when the running program asked for that. */
+  paste(text: string): void;
+  /** True while a full-screen program such as vim or less expects application cursor keys. */
+  appCursorKeys(): boolean;
   lines(): string[];
   scrollToLine(line: number): void;
   select(line: number, start: number, length: number): void;
@@ -123,6 +127,8 @@ export async function createXtermSession(host: HTMLElement, opts: XtermSessionOp
     focus: () => focusHelper(host, term, true),
     blur: () => focusHelper(host, term, false),
     clear: () => term.clear(),
+    paste: (text) => term.paste(text),
+    appCursorKeys: () => term.modes.applicationCursorKeysMode,
     lines,
     scrollToLine: (line) => {
       const active = term.buffer.active;

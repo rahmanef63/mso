@@ -1,5 +1,6 @@
 import type { FsHit } from "../../../../../lib/contracts/os-api.ts";
 import { ApiError } from "../host-api.ts";
+import { CHANGE_TIMEOUT_MS } from "./files-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 
 export { ApiError };
@@ -38,9 +39,19 @@ export function validateFsPath(raw: string, label = "Path"): string {
   return clean;
 }
 
+/** For a path built from a listing: kept byte for byte, since trimming could name another file. */
+export function validateExactFsPath(raw: string, label = "Path"): string {
+  if (typeof raw !== "string" || !raw.trim()) throw new ApiError(`${label} is required.`, 400);
+  if (raw.includes("\0")) throw new ApiError(`${label} contains invalid characters.`, 400);
+  if (/(?:^|\/)\.\.(?:$|\/)/.test(raw)) {
+    throw new ApiError(`${label} cannot contain parent traversal segments.`, 400);
+  }
+  return raw;
+}
+
 function validateTransferPaths(from: string, to: string): { from: string; to: string } {
-  const cleanFrom = validateFsPath(from, "Source path");
-  const cleanTo = validateFsPath(to, "Destination path");
+  const cleanFrom = validateExactFsPath(from, "Source path");
+  const cleanTo = validateExactFsPath(to, "Destination path");
   const normFrom = cleanFrom.length > 1 ? cleanFrom.replace(/\/+$/, "") : cleanFrom;
   const normTo = cleanTo.length > 1 ? cleanTo.replace(/\/+$/, "") : cleanTo;
   if (normFrom === normTo) {
@@ -66,7 +77,7 @@ async function fetchFsOpsJson(
     method,
     credentials: bridge.apiBaseOrigin ? "include" : "same-origin",
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(mutation ? CHANGE_TIMEOUT_MS : 15_000)]),
     headers,
   };
   if (options.body !== undefined) {

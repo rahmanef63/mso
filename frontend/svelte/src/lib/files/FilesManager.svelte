@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { syncFilesMobileNav } from "./files-nav.ts";
-  import { createFilesActions } from "./files-actions.ts";
+  import { createPathFollower, syncFilesMobileNav } from "./files-nav.ts";
+  import { createFilesActions, isDraftDirty, type FilesActionsDeps } from "./files-actions.ts";
   import { createAtlasActions, type AtlasUiBag } from "./files-atlas-actions.ts";
   import { type FilesState } from "./files-controller.ts";
   import { normalizeViewMode } from "./files-select-actions.ts";
@@ -44,10 +44,8 @@
   let sidebarOpen = $state(false), openMenuName = $state<string | null>(null), dragActive = $state(false);
   let creatingFolder = $state(false), newFolderName = $state(""), confirmDeleteName = $state<string | null>(null);
   let renamingName = $state<string | null>(null), renameDraft = $state(""), zipTargets = $state<string[] | null>(null);
-  let editing = $state(false), editPath = $state<string | null>(null), draft = $state("");
-  let uploading = $state(false), uploadCount = $state(0), uploadProgress = $state<UploadProgressState | null>(null);
-  let diskUsage = $state<FsUsageInfo | null>(null), usageLoading = $state(false);
-  let atlasUi = $state<AtlasUiBag>(createInitialAtlasUi("~", "list"));
+  let editing = $state(false), editPath = $state<string | null>(null), draft = $state(""), uploading = $state(false), uploadCount = $state(0), uploadProgress = $state<UploadProgressState | null>(null), uploadClash = $state.raw<FilesActionsDeps["uploadClash"]>(null);
+  let diskUsage = $state<FsUsageInfo | null>(null), usageLoading = $state(false), atlasUi = $state<AtlasUiBag>(createInitialAtlasUi("~", "list"));
   let controller: import("./files-mount.ts").FilesController | undefined, hydrated = false;
   let newFolderInput = $state<HTMLInputElement | undefined>(undefined), editorEl = $state<HTMLTextAreaElement | undefined>(undefined);
   let uploadBar = $state<{ openPicker: () => void } | undefined>(undefined), headerApi = $state<{ focusAddressBar: () => void; focusFilterInput: () => void } | undefined>(undefined);
@@ -56,7 +54,7 @@
   let folderTitle = $derived(pathSegments.at(-1)?.label ?? "Files"), parentTitle = $derived(pathSegments.length > 1 ? pathSegments.at(-2)?.label ?? "Files" : "Home");
   let visibleSelection = $derived(visibleFileSelection(filteredEntries, selectedNames));
   let activeTab = $derived(getActiveTab(atlasUi.workspace)), currentBookmarked = $derived(isBookmarked(atlasUi.bookmarks, view.path));
-  let isDirty = $derived(editing && view.kind === "ready" && view.preview.kind === "ready" && view.preview.path === editPath && draft !== view.preview.content);
+  let isDirty = $derived(isDraftDirty(view, editing, editPath, draft));
   $effect(() => {
     void atlasUi.workspace; void atlasUi.shelfItems; void atlasUi.undoStack; void atlasUi.bookmarks;
     onDirtyChange?.(isDirty);
@@ -65,7 +63,7 @@
   });
   $effect(() => {
     const mobile = isMobileVariant, cur = view;
-    untrack(() => syncFilesMobileNav({ mobile, view: cur, folderTitle, parentTitle, closePreview: actions.closePreview, goParent: () => void controller?.goParent(), sink: onMobileNavChange }));
+    untrack(() => syncFilesMobileNav({ mobile, view: cur, folderTitle, parentTitle, closePreview: actions.closePreview, goParent: actions.goParent, sink: onMobileNavChange }));
   });
   const actions = createFilesActions({
     get view() { return view; }, get selectedNames() { return visibleSelection; }, set selectedNames(v) { selectedNames = new Set(v); },
@@ -76,7 +74,7 @@
     get editing() { return editing; }, set editing(v) { editing = v; }, get editPath() { return editPath; }, set editPath(v) { editPath = v; },
     get draft() { return draft; }, set draft(v) { draft = v; }, get uploading() { return uploading; }, set uploading(v) { uploading = v; },
     get uploadCount() { return uploadCount; }, set uploadCount(v) { uploadCount = v; }, get uploadProgress() { return uploadProgress; }, set uploadProgress(v) { uploadProgress = v; },
-    get dragActive() { return dragActive; }, set dragActive(v) { dragActive = v; }, get diskUsage() { return diskUsage; }, set diskUsage(v) { diskUsage = v; },
+    get uploadClash() { return uploadClash; }, set uploadClash(v) { uploadClash = v; }, get dragActive() { return dragActive; }, set dragActive(v) { dragActive = v; }, get diskUsage() { return diskUsage; }, set diskUsage(v) { diskUsage = v; },
     get usageLoading() { return usageLoading; }, set usageLoading(v) { usageLoading = v; }, get openMenuName() { return openMenuName; }, set openMenuName(v) { openMenuName = v; },
     get sidebarOpen() { return sidebarOpen; }, set sidebarOpen(v) { sidebarOpen = v; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = v; },
     get sortField() { return sortField; }, set sortField(v) { sortField = v; }, get sortDir() { return sortDir; }, set sortDir(v) { sortDir = v; },
@@ -90,8 +88,10 @@
     ui: atlasUi, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = v; },
     get controller() { return controller; }, get headerApi() { return headerApi; },
     navigateTo: actions.navigateTo, closePreview: actions.closePreview, toggleQuickLook: actions.toggleQuickLook,
-    toggleHidden: () => { showHidden = !showHidden; }, startRename: actions.startRename, handleActivateEntry: actions.handleActivateEntry, setMode: actions.setMode,
+    draftHeld: actions.draftHeld, goParent: actions.goParent, toggleHidden: () => { showHidden = !showHidden; }, startRename: actions.startRename, handleActivateEntry: actions.handleActivateEntry, setMode: actions.setMode,
   });
+  const follower = createPathFollower(untrack(() => initialPath), actions.navigateTo);
+  $effect(() => { const next = initialPath; untrack(() => follower.changed(next, view.path)); });
   const openStorage = () => { atlasUi.storageOpen = !atlasUi.storageOpen; if (atlasUi.storageOpen && view.kind === "ready") void actions.loadUsage(view.path); };
   const runCommand = (id: FilesCommandId) => dispatchFilesCommand(id, {
     setMode: atlas.setModeAndTab, toggleHidden: () => { showHidden = !showHidden; }, openNewTab: atlas.openNewTab,
@@ -99,10 +99,10 @@
     toggleSplit: (d) => atlas.toggleSplit(d), toggleShelf: () => { atlasUi.shelfOpen = !atlasUi.shelfOpen; },
     toggleBookmark: atlas.toggleBookmarkCurrent, openQuickJump: () => { atlasUi.quickJumpOpen = true; },
     focusAddress: () => headerApi?.focusAddressBar(), focusFilter: () => headerApi?.focusFilterInput(),
-    goParent: () => { void controller?.goParent(); }, goHistory: atlas.goHistory, toggleNewFolder: () => { void actions.toggleNewFolder(); },
+    goParent: actions.goParent, goHistory: atlas.goHistory, toggleNewFolder: () => { void actions.toggleNewFolder(); },
     triggerUpload: () => uploadBar?.openPicker(), toggleQuickLook: actions.toggleQuickLook, toggleOps: () => { atlasUi.opsOpen = !atlasUi.opsOpen; },
     toggleStorage: openStorage, openBatchRename: () => { if (visibleSelection.size >= 2) atlasUi.batchRenameOpen = true; },
-    undo: () => { void atlas.runUndoOrRedo("undo"); }, redo: () => { void atlas.runUndoOrRedo("redo"); }, refresh: () => { void controller?.refresh(); },
+    undo: () => { void atlas.runUndoOrRedo("undo"); }, redo: () => { void atlas.runUndoOrRedo("redo"); }, refresh: actions.refresh,
   });
   onMount(() => {
     hydrateAtlasUi(atlasUi, winId, initialPath, viewMode); hydrated = true;
@@ -110,7 +110,7 @@
       { winId, initialPath: getActiveTab(atlasUi.workspace).path, loadUsage: actions.loadUsage, onState: (next) => {
         view = next;
         if (next.kind === "ready" && !atlas.shouldSuppressHistory()) atlasUi.workspace = recordTabNavigation(atlasUi.workspace, atlasUi.workspace.activeTabId, next.path);
-      }, onPath: (p) => onPathChange?.(p), onFolderChange: () => { fileType = "all"; filterText = ""; selectedName = null; } },
+      }, onPath: (p) => { follower.reported(p); onPathChange?.(p); }, onFolderChange: () => { fileType = "all"; filterText = ""; selectedName = null; } },
       {
         get view() { return view; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = normalizeViewMode(v); },
         get editing() { return editing; }, set editing(v) { editing = v; }, get editPath() { return editPath; }, set editPath(v) { editPath = v; },
@@ -137,15 +137,16 @@
     bind:filterText bind:fileType bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
     onSortField={(field) => { sortField = field; }} onToggleSortDir={() => { sortDir = sortDir === "asc" ? "desc" : "asc"; }}
     onToggleHidden={() => { showHidden = !showHidden; }}
-    onGoParent={() => void controller?.goParent()} onGoBack={() => atlas.goHistory(-1)} onGoForward={() => atlas.goHistory(1)}
+    onGoParent={actions.goParent} onGoBack={() => atlas.goHistory(-1)} onGoForward={() => atlas.goHistory(1)}
     onNavigate={actions.navigateTo} onViewMode={atlas.setModeAndTab} onTogglePreview={actions.toggleQuickLook} onTriggerUpload={() => uploadBar?.openPicker()}
-    onToggleNewFolder={() => void actions.toggleNewFolder()} onRefresh={() => void controller?.refresh()} onToggleBookmark={atlas.toggleBookmarkCurrent} onNewTab={atlas.openNewTab}
+    onToggleNewFolder={() => void actions.toggleNewFolder()} onRefresh={actions.refresh} onToggleBookmark={atlas.toggleBookmarkCurrent} onNewTab={atlas.openNewTab}
     onToggleSplit={() => atlas.toggleSplit()} onToggleOps={() => { atlasUi.opsOpen = !atlasUi.opsOpen; }} onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }}
     onToggleStorage={openStorage} onOpenQuickJump={() => { atlasUi.quickJumpOpen = !atlasUi.quickJumpOpen; }}
     onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = !atlasUi.commandPaletteOpen; }} onUndo={() => void atlas.runUndoOrRedo("undo")} onRedo={() => void atlas.runUndoOrRedo("redo")} />
   <FilesWorkspaceBars {uid} {view} {folderTitle} {filteredEntries} {diskUsage} {usageLoading} {showHidden} bookmarked={currentBookmarked} {atlasUi} selectedNames={[...visibleSelection]} {atlas}
-    onJump={actions.navigateTo} onRunCommand={runCommand} onRefreshUsage={() => { if (view.kind === "ready") void actions.loadUsage(view.path); }} onPreviewEntry={(e) => void controller?.openFile(e)} />
-  <FilesUploadBar bind:this={uploadBar} {uid} currentPath={view.path} {dragActive} {uploading} {uploadCount} progress={uploadProgress} onPickFiles={(items) => void actions.handleUpload(items)} />
+    onJump={actions.navigateTo} onRunCommand={runCommand} onRefreshUsage={() => { if (view.kind === "ready") void actions.loadUsage(view.path); }} onPreviewEntry={(e) => actions.openFile(e)} />
+  <FilesUploadBar bind:this={uploadBar} {uid} currentPath={view.path} {dragActive} {uploading} {uploadCount} progress={uploadProgress} clash={uploadClash?.names ?? null}
+    onPickFiles={(items) => void actions.handleUpload(items)} onResolveClash={(choice) => void actions.resolveUploadClash(choice)} />
   {#if view.kind === "loading"}<p class="files-status" role="status" aria-live="polite">Loading directory contents...</p>
   {:else if view.kind === "error"}<div class="feedback error" role="alert"><p>{view.message}</p><button type="button" onclick={() => void controller?.refresh()}>Retry</button></div>
   {:else}
@@ -158,7 +159,7 @@
       <FilesFeedback notice={ready.notice} error={ready.actionError} onDismiss={() => controller?.clearFeedback()} />
     {/if}
     {#if zipTargets && zipTargets.length > 0}<div class="files-inline-drawer"><FilesZipPanel {uid} basePath={ready.path} names={zipTargets} onClose={() => { zipTargets = null; }} /></div>{/if}
-    {#if atlasUi.opsOpen && !(isMobileVariant && ready.preview.kind !== "idle")}<div class="files-inline-drawer"><FilesOpsPanel currentPath={ready.path} onOpenResult={actions.handleOpenResult} onMutated={() => void controller?.refresh()} /></div>{/if}
+    {#if atlasUi.opsOpen && !(isMobileVariant && ready.preview.kind !== "idle")}<div class="files-inline-drawer"><FilesOpsPanel currentPath={ready.path} onOpenResult={actions.handleOpenResult} onMutated={actions.refresh} /></div>{/if}
     {#if !(isMobileVariant && ready.preview.kind !== "idle")}
       <FilesSortBar {uid} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
         selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
@@ -171,7 +172,7 @@
           bookmarks={atlasUi.bookmarks} {diskUsage} {usageLoading} shelfCount={atlasUi.shelfItems.length} splitOpen={atlasUi.workspace.splitOpen}
           onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }} onToggleSplit={() => atlas.toggleSplit()} onOpenQuickJump={() => { atlasUi.quickJumpOpen = true; }}
           onOpenStorage={openStorage} onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = true; }} onRemoveBookmark={atlas.removeBookmarkPath}
-          onDropToShelf={(payload) => atlas.parkEntries(payload.dirPath, payload.entries)} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={() => void controller?.goParent()} />
+          onDropToShelf={(payload) => atlas.parkEntries(payload.dirPath, payload.entries)} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={actions.goParent} />
       {/if}
       <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}>
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
@@ -182,7 +183,7 @@
               <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}
-                onActivate={actions.handleActivateEntry} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => void controller?.openFile(p)} onPreview={(e) => void controller?.openFile(e)}
+                onActivate={actions.handleActivateEntry} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => actions.openFile(p)} onPreview={(e) => actions.openFile(e)}
                 onToggleMenu={(n) => { openMenuName = openMenuName === n ? null : n; }} onCloseMenu={() => { openMenuName = null; }} onStartRename={actions.startRename}
                 onSubmitRename={(n) => void actions.submitRename(n)} onCancelRename={() => { renamingName = null; }} onCopyPath={actions.copyPathText}
                 onZipEntry={(n) => { zipTargets = [n]; }} onStartDelete={actions.startDelete} onConfirmDelete={(n) => void actions.confirmDelete(n)} onCancelDelete={() => { confirmDeleteName = null; }} />
@@ -194,7 +195,7 @@
             splitDirection={atlasUi.workspace.splitDirection} refreshSignal={atlasUi.splitRefreshSeq} onFocusPane={() => { atlasUi.workspace = setActivePane(atlasUi.workspace, "secondary"); }}
             onPathChange={atlas.updateSplitPath} onToggleDirection={() => atlas.toggleSplit(atlasUi.workspace.splitDirection === "horizontal" ? "vertical" : "horizontal")}
             onTransferFromPrimary={(m, dest) => void atlas.transferAcrossPanes(m, ready.path, [...visibleSelection], dest)} onTransferToPrimary={(m, from, names) => void atlas.transferAcrossPanes(m, from, names, ready.path)}
-            onParkEntries={atlas.parkEntries} onPreviewFile={(p) => void controller?.openFile(p)} onClose={() => atlas.toggleSplit()} />
+            onParkEntries={atlas.parkEntries} onPreviewFile={(p) => actions.openFile(p)} onClose={() => atlas.toggleSplit()} />
         {/if}
         {#if ready.preview.kind !== "idle"}
           <FilesPreviewPane {uid} preview={ready.preview} busy={ready.busy} {editing} {editPath} bind:draft bind:editorEl onCopyPath={(p) => void actions.copyPathText(p)}
@@ -204,6 +205,6 @@
       </div>
     </div>
     <FilesChromeParts mode="footer" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} itemCount={filteredEntries.length}
-      selectedCount={visibleSelection.size} {selectedName} {diskUsage} {usageLoading} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={() => void controller?.goParent()} />
+      selectedCount={visibleSelection.size} {selectedName} {diskUsage} {usageLoading} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={actions.goParent} />
   {/if}
 </section>

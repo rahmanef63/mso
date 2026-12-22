@@ -1,9 +1,11 @@
-import { detectLanguage, type CursorPos } from "./editor-api.ts";
-import { ApiError, readTextFile, writeTextFile } from "../files/files-api.ts";
+import type { CursorPos } from "./editor-api.ts";
+import { readTextFile, writeTextFile } from "../files/files-api.ts";
+import { editorErrorText, saveConflict } from "./editor-save-check.ts";
+import { decodeFileText, encodeFileText } from "../files/files-text-format.ts";
 import type {
   EditorTab, EditorWorkspaceSnapshot, MultiTabOptions, MultiTabState,
 } from "./editor-tab-types.ts";
-import { makeTab } from "./editor-tab-factory.ts";
+import { fromTabSnapshot, makeTab, toTabSnapshot } from "./editor-tab-factory.ts";
 
 export function createMultiTabEditor(
   update: (state: MultiTabState) => void,
@@ -44,8 +46,8 @@ export function createMultiTabEditor(
 
   async function openTab(rawPath: string): Promise<boolean> {
     if (disposed) return false;
-    const path = rawPath.trim();
-    if (!path) { globalError = "Enter a file path to open."; emit(); return false; }
+    const path = rawPath;
+    if (!path.trim()) { globalError = "Enter a file path to open."; emit(); return false; }
     globalError = null;
     const existing = tabs.find((t) => t.path === path);
     if (existing && !existing.error) { activePath = path; emit(); return true; }
@@ -56,7 +58,7 @@ export function createMultiTabEditor(
 
     const { run, ctrl } = nextGen(path);
     try {
-      const content = await readTextFile(path, ctrl.signal, fetcher, options.bridge);
+      const { text: content, eol, readOnly } = decodeFileText(await readTextFile(path, ctrl.signal, fetcher, options.bridge));
       if (disposed || generations.get(path) !== run) return false;
       const cur = tabs.find((t) => t.path === path);
       if (!cur) return false;
@@ -66,15 +68,13 @@ export function createMultiTabEditor(
         savedContent: content,
         content: cur.dirty ? cur.content : content,
         dirty: cur.dirty ? cur.content !== content : false,
-        isNew: false,
+        isNew: false, eol, readOnly,
       });
       emit();
       return true;
     } catch (err) {
       if (disposed || generations.get(path) !== run || ctrl.signal.aborted) return false;
-      const message = err instanceof ApiError
-        ? err.message : "Could not open file. Check the backend and retry.";
-      patchTab(path, { loading: false, error: message });
+      patchTab(path, { loading: false, error: editorErrorText(err, "Could not open file. Check the backend and retry.") });
       emit();
       return false;
     }
@@ -109,7 +109,7 @@ export function createMultiTabEditor(
 
   function updateContent(next: string, path?: string): void {
     const tab = findTab(path);
-    if (disposed || !tab || tab.loading || next === tab.content) return;
+    if (disposed || !tab || tab.loading || tab.readOnly || next === tab.content) return;
     patchTab(tab.path, {
       content: next, dirty: tab.isNew || next !== tab.savedContent, notice: null, actionError: null,
     });
@@ -139,29 +139,38 @@ export function createMultiTabEditor(
     emit();
   }
 
-  async function saveTab(path?: string): Promise<boolean> {
+  /** Drops the local text and loads the file as it is on disk now. */
+  function reloadTab(path?: string): Promise<boolean> {
     const tab = findTab(path);
-    if (disposed || !tab || tab.loading || tab.saving || tab.error) return false;
+    if (disposed || !tab || tab.loading || tab.saving) return Promise.resolve(false);
+    patchTab(tab.path, { error: "Reloading.", dirty: false, isNew: false, conflict: false });
+    return openTab(tab.path);
+  }
+
+  async function saveTab(path?: string, overwrite = false): Promise<boolean> {
+    const tab = findTab(path);
+    if (disposed || !tab || tab.loading || tab.saving || tab.error || tab.readOnly) return false;
     const targetPath = tab.path, contentSnap = tab.content;
     const { run, ctrl } = nextGen(targetPath);
     patchTab(targetPath, { saving: true, notice: null, actionError: null });
     emit();
     try {
-      await writeTextFile(targetPath, contentSnap, ctrl.signal, fetcher, options.bridge);
+      const conflict = overwrite ? null : await saveConflict(tab, ctrl.signal, fetcher, options.bridge);
+      if (disposed || generations.get(targetPath) !== run) return false;
+      if (conflict) { patchTab(targetPath, conflict); emit(); return false; }
+      await writeTextFile(targetPath, encodeFileText(contentSnap, tab.eol), ctrl.signal, fetcher, options.bridge);
       if (disposed || generations.get(targetPath) !== run) return false;
       const latest = tabs.find((t) => t.path === targetPath);
       if (!latest) return false;
       patchTab(targetPath, {
         savedContent: contentSnap, dirty: latest.content !== contentSnap,
-        saving: false, isNew: false, notice: "File saved.", actionError: null,
+        saving: false, isNew: false, conflict: false, notice: "File saved.", actionError: null,
       });
       emit();
       return true;
     } catch (err) {
       if (disposed || generations.get(targetPath) !== run || ctrl.signal.aborted) return false;
-      const message = err instanceof ApiError
-        ? err.message : "Could not save file. Check the backend and retry.";
-      patchTab(targetPath, { saving: false, notice: null, actionError: message });
+      patchTab(targetPath, { saving: false, notice: null, actionError: editorErrorText(err, "Could not save file. Check the backend and retry.") });
       emit();
       return false;
     }
@@ -183,19 +192,13 @@ export function createMultiTabEditor(
   function snapshot(): EditorWorkspaceSnapshot {
     return {
       activePath,
-      tabs: tabs.filter((t) => !t.loading && !t.error).map((t) => ({
-        path: t.path, language: t.language, content: t.content,
-        savedContent: t.savedContent, dirty: t.dirty, isNew: t.isNew,
-      })),
+      tabs: tabs.filter((t) => !t.loading && !t.error).map(toTabSnapshot),
     };
   }
 
   function restoreSnapshot(snap: EditorWorkspaceSnapshot | null | undefined): boolean {
     if (disposed || !snap || !Array.isArray(snap.tabs) || snap.tabs.length === 0) return false;
-    tabs = snap.tabs.map((t) => makeTab(t.path, {
-      language: t.language || detectLanguage(t.path),
-      content: t.content, savedContent: t.savedContent, dirty: Boolean(t.dirty || t.isNew), isNew: Boolean(t.isNew),
-    }));
+    tabs = snap.tabs.map(fromTabSnapshot);
     activePath = snap.activePath && tabs.some((t) => t.path === snap.activePath)
       ? snap.activePath : tabs[0].path;
     globalError = null;
@@ -211,6 +214,6 @@ export function createMultiTabEditor(
 
   return {
     openTab, createTab, selectTab, updateContent, setLanguage,
-    setCursor, revertTab, saveTab, closeTab, snapshot, restoreSnapshot, dispose,
+    setCursor, revertTab, reloadTab, saveTab, closeTab, snapshot, restoreSnapshot, dispose,
   };
 }

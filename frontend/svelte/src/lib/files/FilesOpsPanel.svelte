@@ -2,6 +2,8 @@
   import { onDestroy } from "svelte";
   import { ApiError, copyFsEntry, moveFsEntry, searchFs, type FsHit } from "./files-ops-api.ts";
 
+  import { withoutReplacing } from "./files-no-replace.ts";
+
   let { currentPath, onOpenResult, onMutated }: {
     currentPath: string;
     onOpenResult: (path: string, kind?: "dir" | "file") => void;
@@ -68,15 +70,16 @@
     transferring = true;
     transferError = null;
     transferNotice = null;
+    const guard = withoutReplacing();
     try {
       const src = sourcePath.trim();
       const dst = destPath.trim();
       if (mode === "copy") {
-        await copyFsEntry(sourcePath, destPath, ctrl.signal);
+        await copyFsEntry(src, dst, ctrl.signal, guard.fetcher);
         if (ctrl.signal.aborted) return;
         transferNotice = `Copied "${src}" to "${dst}".`;
       } else {
-        await moveFsEntry(sourcePath, destPath, ctrl.signal);
+        await moveFsEntry(src, dst, ctrl.signal, guard.fetcher);
         if (ctrl.signal.aborted) return;
         transferNotice = `Moved "${src}" to "${dst}".`;
       }
@@ -84,7 +87,7 @@
       onMutated();
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      transferError = err instanceof ApiError ? err.message : `Could not ${mode} entry. Check the backend and retry.`;
+      transferError = guard.reason() ?? (err instanceof ApiError ? err.message : `Could not ${mode} entry. Check the backend and retry.`);
     } finally {
       if (!ctrl.signal.aborted) transferring = false;
     }

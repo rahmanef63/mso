@@ -6,7 +6,7 @@ import {
   type TerminalState,
 } from "../src/lib/terminal/term-controller.ts";
 import { bufferText, matchLabel, searchLines, stepMatch, trimTrailingBlank } from "../src/lib/terminal/term-buffer.ts";
-import { applyMods, interceptMods, isPrintable, pastePayload, pressWithMods, ALL_KEYS, NAV_KEYS, CHORD_KEYS } from "../src/lib/terminal/term-keybar.ts";
+import { applyMods, cursorKeySeq, interceptMods, isPrintable, pastePayload, pressWithMods, ALL_KEYS, NAV_KEYS, CHORD_KEYS } from "../src/lib/terminal/term-keybar.ts";
 import { contrastRatio, resolveThemeMode, ansiSlots, DARK_THEME, LIGHT_THEME, themeFor } from "../src/lib/terminal/term-theme.ts";
 import { DIR, FakeEventSource as BaseEventSource, b64 } from "./terminal-refactor-fixtures.ts";
 
@@ -260,4 +260,11 @@ test("terminal sources keep the emulator dynamic and obey the repo UI gates", ()
   const sveltePackage = readFileSync(new URL("../package.json", import.meta.url), "utf8");
   assert.match(sveltePackage, /"@xterm\/xterm"/);
   assert.match(sveltePackage, /"@xterm\/addon-fit"/);
+});
+
+test("key bar arrows follow the application cursor mode of vim, less and friends", () => {
+  assert.equal(cursorKeySeq("\x1b[A", true), "\x1bOA");
+  assert.equal(cursorKeySeq("\x1b[F", true), "\x1bOF");
+  assert.equal(cursorKeySeq("\x1b[A", false), "\x1b[A");
+  assert.equal(cursorKeySeq("\x1b[5~", true), "\x1b[5~");
 });

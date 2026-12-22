@@ -1,6 +1,8 @@
-import { createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
+import { ApiError, createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
 import { batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry } from "./files-extended-api.ts";
-import { joinFsPath, validateEntryName } from "./files-path-utils.ts";
+import { joinFsPath, validateEntryName, validateListedName } from "./files-path-utils.ts";
+import { checkDisk } from "./files-disk-check.ts";
+import { refusal, withoutReplacing } from "./files-no-replace.ts";
 import { mediaKindFor } from "./files-meta.ts";
 import type { FilePreviewState, FilesReadyState } from "./files-controller-types.ts";
 
@@ -31,8 +33,12 @@ export function createMutationOps(ctx: MutationContext) {
   const fetcher = ctx.fetcher;
   const options = { bridge: ctx.bridge };
 
-async function saveFile(path: string, content: string): Promise<boolean> {
+/** `loaded` is the text the edit started from; when given, a file that changed since is left alone. */
+async function saveFile(path: string, content: string, loaded?: string): Promise<boolean> {
   return runMutation(async (signal) => {
+    if (loaded !== undefined && await checkDisk(path, loaded, signal, fetcher, options.bridge) === "changed") {
+      throw new ApiError("Not saved: this file changed on disk after you opened it. Copy your edit, cancel, and open the file again.", 409);
+    }
     await writeTextFile(path, content, signal, fetcher, options.bridge);
     return {
       notice: "File saved.",
@@ -58,14 +64,13 @@ async function mkdir(name: string): Promise<boolean> {
 
 async function removeEntry(name: string): Promise<boolean> {
   if (ctx.disposed() || !ctx.currentReady || ctx.currentReady.busy) return false;
-  const invalid = validateEntryName(name, "Entry");
+  const invalid = validateListedName(name);
   if (invalid) { ctx.emitReady({ busy: false, notice: null, actionError: invalid }); return false; }
-  const trimmed = name.trim();
   return runMutation(async (signal, dirPath) => {
-    const targetPath = joinFsPath(dirPath, trimmed);
+    const targetPath = joinFsPath(dirPath, name);
     await deleteFsEntry(targetPath, signal, fetcher, options.bridge);
     return {
-      notice: `Deleted "${trimmed}".`,
+      notice: `Deleted "${name}".`,
       updatePreview: (preview) => previewIsWithin(preview, targetPath) ? { kind: "idle" } : undefined,
     };
   }, "Could not delete entry. Check the backend and retry.");
@@ -76,16 +81,22 @@ async function renameEntry(fromName: string, toName: string): Promise<boolean> {
   const invalid = validateEntryName(toName, "New name");
   if (invalid) { ctx.emitReady({ busy: false, notice: null, actionError: invalid }); return false; }
   const cleanTo = toName.trim();
-  if (fromName.trim() === cleanTo) {
+  if (fromName === cleanTo) {
     ctx.emitReady({ busy: false, notice: null, actionError: "New name must differ from the current name." });
     return false;
   }
   return runMutation(async (signal, dirPath) => {
-    await renameFsEntry(dirPath, fromName, cleanTo, signal, fetcher, options.bridge);
-    const oldPath = joinFsPath(dirPath, fromName.trim());
+    const guard = withoutReplacing(fetcher, options.bridge);
+    try {
+      await renameFsEntry(dirPath, fromName, cleanTo, signal, guard.fetcher, options.bridge);
+    } catch (error) {
+      const taken = guard.reason();
+      throw taken ? new ApiError(taken, 409) : error;
+    }
+    const oldPath = joinFsPath(dirPath, fromName);
     const newPath = joinFsPath(dirPath, cleanTo);
     return {
-      notice: `Renamed "${fromName.trim()}" to "${cleanTo}".`,
+      notice: `Renamed "${fromName}" to "${cleanTo}".`,
       updatePreview: (preview) => {
         if (!previewIsWithin(preview, oldPath)) return;
         const mediaKind = mediaKindFor(cleanTo);
@@ -115,15 +126,18 @@ async function batchDelete(names: readonly string[]): Promise<boolean> {
   }, "Could not delete selected items. Check the backend and retry.");
 }
 
-async function batchTransfer(mode: "copy" | "move", names: readonly string[], destDir: string): Promise<boolean> {
+async function batchTransfer(mode: "copy" | "move", names: readonly string[], destDir: string,
+  onTransferred?: (names: readonly string[]) => void): Promise<boolean> {
   if (!names.length) return false;
   return runMutation(async (signal, dirPath) => {
-    const res = await batchTransferFsEntries(mode, dirPath, names, destDir, signal, fetcher, options.bridge);
+    const guard = withoutReplacing(fetcher, options.bridge);
+    const res = await batchTransferFsEntries(mode, dirPath, names, destDir, signal, guard.fetcher, options.bridge);
+    if (res.transferred.length) onTransferred?.(res.transferred);
     const verb = mode === "copy" ? "Copied" : "Moved";
     const notice = res.transferred.length
       ? `${verb} ${res.transferred.length} ${res.transferred.length === 1 ? "item" : "items"} to "${destDir.trim()}".`
       : "";
-    const actionError = res.failed.length ? `Could not ${mode}: ${res.failed.join(", ")}` : null;
+    const actionError = refusal(mode, res.failed, guard);
     return {
       notice,
       actionError,

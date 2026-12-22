@@ -83,7 +83,7 @@ export function parentDir(path: string): string {
 }
 
 export function joinFsPath(dir: string, name: string): string {
-  const cleanName = name.trim().replace(/^\/+/, "");
+  const cleanName = name.replace(/^\/+/, "");
   if (!cleanName) return dir || "~";
   const cleanDir = dir.trim().replace(/\/+$/, "");
   if (!cleanDir) return `/${cleanName}`;

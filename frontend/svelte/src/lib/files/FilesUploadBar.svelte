@@ -9,7 +9,9 @@
     uploading,
     uploadCount,
     progress,
+    clash,
     onPickFiles,
+    onResolveClash,
   }: {
     uid: string;
     currentPath: string;
@@ -17,7 +19,9 @@
     uploading: boolean;
     uploadCount: number;
     progress: UploadProgressState | null;
+    clash: string[] | null;
     onPickFiles: (items: UploadItem[]) => void;
+    onResolveClash: (choice: "replace" | "skip" | "cancel") => void;
   } = $props();
 
   let inputEl = $state<HTMLInputElement | undefined>(undefined);
@@ -54,6 +58,15 @@
   <div class="drop-banner" role="status" aria-live="polite">
     <strong>Drop files or folders to upload</strong>
     <code>{currentPath}</code>
+  </div>
+{/if}
+
+{#if clash}
+  <div class="feedback error" role="alertdialog" aria-label="Files already exist" data-upload-clash>
+    <p>Already in this folder: {clash.slice(0, 5).join(", ")}{clash.length > 5 ? ` and ${clash.length - 5} more` : ""}. Uploading replaces files with the same name.</p>
+    <button type="button" onclick={() => onResolveClash("skip")}>Skip existing</button>
+    <button type="button" onclick={() => onResolveClash("replace")}>Replace</button>
+    <button type="button" onclick={() => onResolveClash("cancel")}>Cancel</button>
   </div>
 {/if}
 

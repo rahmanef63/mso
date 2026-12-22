@@ -11,7 +11,7 @@
   import { bufferText, searchLines, stepMatch, type LineMatch } from "./term-buffer";
   import { documentThemeMode, watchTheme, createXtermSession } from "./term-xterm";
   import type { XtermSession } from "./term-xterm";
-  import { interceptMods, pastePayload } from "./term-keybar";
+  import { cursorKeySeq, interceptMods, pastePayload } from "./term-keybar";
   import { clampKeyboardInset, watchElementKeyboard } from "./term-keyboard";
   import type { ThemeMode } from "./term-theme";
   import { statusLabel, tabStatus, type TabStatus } from "./term-tabs";
@@ -144,7 +144,7 @@
   async function pasteFromClipboard() {
     try {
       const text = await navigator.clipboard.readText();
-      if (text) send(pastePayload(text));
+      if (text) term?.paste(pastePayload(text));
     } catch {
       clipboardNote = "Allow clipboard access to paste.";
       clearTimeout(feedbackTimer);
@@ -360,7 +360,7 @@
     open={keyboardOpen}
     bind:ctrl={ctrlArmed}
     bind:alt={altArmed}
-    onpress={(seq) => { send(seq); refocus(); }}
+    onpress={(seq) => { send(cursorKeySeq(seq, term?.appCursorKeys() ?? false)); refocus(); }}
     onpaste={() => void pasteFromClipboard()}
   />
 </div>

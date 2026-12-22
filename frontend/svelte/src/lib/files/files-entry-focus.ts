@@ -21,3 +21,16 @@ export function focusEntryAction(node: HTMLInputElement | HTMLButtonElement, can
     },
   };
 }
+
+/** Moves focus to the row the arrow keys just selected. Focus used to stay on the row clicked before,
+ *  so Enter opened that one instead of the highlighted one. */
+export async function focusEntryRow(event: KeyboardEvent, name: string): Promise<void> {
+  const shell = event.currentTarget, from = event.target;
+  if (!shell || !from || !(shell instanceof HTMLElement) || !(from instanceof HTMLElement)) return;
+  const pane = shell.querySelector<HTMLElement>(".entry-pane");
+  if (!pane || (from !== shell && !pane.contains(from))) return;
+  await tick();
+  const row = [...pane.querySelectorAll<HTMLElement>("[data-entry-open]")].find((el) => el.dataset.entryOpen === name);
+  // A row outside the rendered window has no element; the shell itself then handles Enter.
+  (row ?? shell).focus();
+}

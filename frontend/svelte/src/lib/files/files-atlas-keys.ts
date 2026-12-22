@@ -5,6 +5,7 @@ import type { FilesState } from "./files-controller-types.ts";
 import { normalizeShelfItems, type ShelfItem } from "./files-shelf.ts";
 import { createUndoStack, normalizeUndoStack, type FilesUndoStack } from "./files-undo.ts";
 import { createWorkspaceState, normalizeWorkspaceState, setActivePane, tabLabel, type FilesWorkspaceState } from "./files-workspace-state.ts";
+import { focusEntryRow } from "./files-entry-focus.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import { normalizeBookmarks, type FolderBookmark } from "./files-bookmarks.ts";
 import {
@@ -165,11 +166,14 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
   } else if (action === "cursorDown" || action === "cursorUp") {
     const list = ctx.filteredEntries;
     if (list.length === 0) return;
-    const curIdx = list.findIndex((e) => e.name === ctx.selectedName);
+    // Start from the focused row, so Tab then an arrow key moves from where the user is.
+    const start = (event.target as HTMLElement | null)?.dataset?.entryOpen ?? ctx.selectedName;
+    const curIdx = list.findIndex((e) => e.name === start);
     const nextIdx = action === "cursorDown"
       ? (curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1))
       : (curIdx <= 0 ? 0 : curIdx - 1);
     ctx.selectedName = list[nextIdx].name;
+    void focusEntryRow(event, list[nextIdx].name);
   } else if (action === "activateSelected") {
     const entry = ctx.filteredEntries.find((e) => e.name === ctx.selectedName);
     if (entry) ctx.handleActivateEntry(entry);
