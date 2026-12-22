@@ -100,8 +100,7 @@
     abortCtrl = ctrl;
     // Only the first load replaces the page: a reload keeps the open forms, sign-in flows and
     // the result of the write that caused it.
-    const first = !loaded;
-    loading = first;
+    loading = !loaded;
     loadError = null;
     void refreshActivity(ctrl.signal);
     try {
@@ -112,9 +111,7 @@
       if (!allowedScopes.includes(patScope)) patScope = "read";
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      const message = formatError(err, "Could not load MCP server status.");
-      if (first) loadError = message;
-      else actionError = message;
+      loadError = formatError(err, "Could not load MCP server status.");
     } finally {
       if (!ctrl.signal.aborted) loading = false;
     }
@@ -189,7 +186,7 @@
   }
 </script>
 
-<div class="mcp-section" data-mcp-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}>
+<div class="mcp-section" data-mcp-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError && !status ? "error" : "ready"}>
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to manage MCP server connections, access tokens, and tool activity.
@@ -199,12 +196,15 @@
       <p class="status-msg" role="status">Loading MCP server status and tokens...</p>
       <button type="button" aria-label="Refresh MCP status" onclick={() => void refreshAll()}>Refresh</button>
     </div>
-  {:else if loadError}
-    <div class="feedback error" role="alert">
-      <p>{loadError}</p>
-      <button type="button" onclick={() => void refreshAll()}>Retry</button>
-    </div>
-  {:else if status}
+  {:else}
+    {#if loadError}
+      <div class="feedback error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" onclick={() => void refreshAll()}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  {#if isOwner && !loading && status}
     {#if actionNotice}<p class="feedback ok" role="status">{actionNotice}</p>{/if}
     {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 

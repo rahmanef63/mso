@@ -102,8 +102,7 @@
     loadAbort = ctrl;
     // Only the first load replaces the page: a reload keeps the open forms, sign-in flows and
     // the result of the write that caused it.
-    const first = !loaded;
-    loading = first;
+    loading = !loaded;
     loadError = null;
     try {
       const [configData, providersData] = await Promise.all([
@@ -119,9 +118,7 @@
       tokenSaver = configData.tokenSaver;
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      const message = formatError(err, "Could not load AI provider settings.");
-      if (first) loadError = message;
-      else actionError = message;
+      loadError = formatError(err, "Could not load AI provider settings.");
     } finally {
       if (!ctrl.signal.aborted) loading = false;
     }
@@ -359,7 +356,7 @@
 
 <div
   class="ai-models-section"
-  data-ai-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}
+  data-ai-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError && !cfg ? "error" : "ready"}
 >
   {#if !isOwner}
     <p class="feedback pending" role="status">
@@ -367,12 +364,15 @@
     </p>
   {:else if loading}
     <p class="status-msg" role="status">Loading AI providers and model configuration...</p>
-  {:else if loadError}
-    <div class="feedback error" role="alert">
-      <p>{loadError}</p>
-      <button type="button" onclick={() => void loadAll()}>Retry</button>
-    </div>
   {:else}
+    {#if loadError}
+      <div class="feedback error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" onclick={() => void loadAll()}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  {#if isOwner && !loading && cfg}
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
     {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 

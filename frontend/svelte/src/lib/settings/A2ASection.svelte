@@ -54,8 +54,7 @@
     abortCtrl = ctrl;
     // Only the first load replaces the page: a reload keeps the open forms, sign-in flows and
     // the result of the write that caused it.
-    const first = !loaded;
-    loading = first;
+    loading = !loaded;
     loadError = null;
     try {
       const next = await readA2AState(ctrl.signal);
@@ -64,9 +63,7 @@
       loaded = true;
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      const message = formatError(err, "Could not load A2A settings.");
-      if (first) loadError = message;
-      else actionError = message;
+      loadError = formatError(err, "Could not load A2A settings.");
     } finally {
       if (!ctrl.signal.aborted) loading = false;
     }
@@ -168,7 +165,7 @@
   }
 </script>
 
-<div class="a2a-section" data-a2a-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}>
+<div class="a2a-section" data-a2a-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError && !snapshot ? "error" : "ready"}>
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to configure A2A peers, inbound credentials, and the agent card.
@@ -178,12 +175,15 @@
       <p class="status-msg" role="status">Loading A2A peers, credentials, and activity...</p>
       <button type="button" aria-label="Refresh A2A settings" onclick={() => void refresh()}>Refresh</button>
     </div>
-  {:else if loadError}
-    <div class="feedback error" role="alert">
-      <p>{loadError}</p>
-      <button type="button" onclick={() => void refresh()}>Retry</button>
-    </div>
-  {:else if snapshot}
+  {:else}
+    {#if loadError}
+      <div class="feedback error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" onclick={() => void refresh()}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  {#if isOwner && !loading && snapshot}
     {#if actionNotice}<p class="feedback ok" role="status">{actionNotice}</p>{/if}
     {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 

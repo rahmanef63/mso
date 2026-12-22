@@ -24,6 +24,7 @@
   let loading = $state(true);
   let loadError = $state<string | null>(null);
   let loaded = false;
+  let hasData = $state(false);
 
   // Alfa cross-session memory facts
   let memories = $state<MemoryFact[]>([]);
@@ -54,8 +55,7 @@
     abortCtrl?.abort();
     const ctrl = new AbortController();
     abortCtrl = ctrl;
-    const first = !loaded;
-    loading = first;
+    loading = !loaded;
     loadError = null;
     backupError = null;
     try {
@@ -74,12 +74,10 @@
       memories = factsRes;
       backupScan = scanRes;
       backupHistory = histRes?.items ?? null;
-      loaded = true;
+      loaded = hasData = true;
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      const message = formatError(err, "Could not load memory settings.");
-      if (first) loadError = message;
-      else actionError = message;
+      loadError = formatError(err, "Could not load memory settings.");
     } finally {
       if (!ctrl.signal.aborted) loading = false;
     }
@@ -189,19 +187,22 @@
   }
 </script>
 
-<div class="memory-section" data-memory-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}>
+<div class="memory-section" data-memory-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError && !hasData ? "error" : "ready"}>
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to inspect saved Alfa memories and manage server memory backups.
     </p>
   {:else if loading}
     <p class="status-msg" role="status">Loading memory facts and backup snapshots...</p>
-  {:else if loadError}
-    <div class="feedback error" role="alert">
-      <p>{loadError}</p>
-      <button type="button" onclick={() => void refreshAll()}>Retry</button>
-    </div>
   {:else}
+    {#if loadError}
+      <div class="feedback error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" onclick={() => void refreshAll()}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  {#if isOwner && !loading && hasData}
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
     {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 
