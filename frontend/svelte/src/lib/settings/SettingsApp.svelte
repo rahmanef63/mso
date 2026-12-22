@@ -296,7 +296,9 @@
   }
 
   function handleWallpaperChange(event: Event) {
-    const val = (event.currentTarget as HTMLSelectElement).value;
+    const select = event.currentTarget as HTMLSelectElement;
+    const val = select.value;
+    select.value = activeWallpaper;
     if (!isWallpaperId(val)) return;
     setWallpaper(val);
   }
@@ -356,7 +358,10 @@
       <AutoLockCard
         {role}
         minutes={parseAutoLockMinutes(tweaks.autoLockMinutes)}
+        ready={view.kind === "ready"}
         saving={view.kind === "ready" && view.saving}
+        error={view.kind === "error" ? view.message : view.kind === "ready" ? view.actionError : null}
+        onRetry={refresh}
         onChange={handleAutoLockChange}
       />
     </div>

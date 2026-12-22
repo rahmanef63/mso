@@ -264,6 +264,7 @@
               <label class="sr-only" for="win-color-mode">Color mode</label>
               <select id="win-color-mode" disabled={!canEdit} tabindex="-1" value={themeMode} onchange={(event) => {
                 const value = event.currentTarget.value;
+                event.currentTarget.value = themeMode;
                 if (value === "light" || value === "dark" || value === "system") onTheme?.(value);
               }}>
                 <option value="system">System</option>
