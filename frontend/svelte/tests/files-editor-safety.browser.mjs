@@ -19,10 +19,15 @@ try {
       localStorage.setItem("mso:onboarding:v1", "done");
       localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" }));
     });
-    await page.route("**/api/v1/fs/list**", (route) => route.fulfill({ json: {
-      path: "/w", parent: null, roots: [{ label: "Home", path: "/w" }],
-      entries: ["a.txt", "b.txt", "line\nbreak.txt"].map((n) => ({ name: n, kind: "file", size: 5 })),
-    } }));
+    await page.route("**/api/v1/fs/list**", (route) => {
+      const asked = new URL(route.request().url()).searchParams.get("path");
+      const path = asked === "~" ? "/w" : asked;
+      const names = path === "/w" ? ["a.txt", "b.txt", "line\nbreak.txt"] : [];
+      return route.fulfill({ json: {
+        path, parent: path === "/w" ? null : "/w", roots: [{ label: "Home", path: "/w" }],
+        entries: [...names.map((n) => ({ name: n, kind: "file", size: 5 })), { name: "sub", kind: "dir", size: 0 }],
+      } });
+    });
     await page.route("**/api/v1/fs/read**", (route) => {
       const path = new URL(route.request().url()).searchParams.get("path");
       reads.push(path);
@@ -38,9 +43,25 @@ try {
     const files = page.locator('[data-files-state="ready"]').first();
     await files.waitFor({ timeout: 20000 });
     const row = (n) => files.locator(`[data-entry-open="${n}"]`);
-    assert.equal(await files.locator("[data-entry-open]").count(), 3, "a name with a newline must still render");
+    assert.equal(await files.locator("[data-entry-open]").count(), 4, "a name with a newline must still render");
+    // Back and Forward move the folder, not only the address, and settle without extra history.
+    const at = (path) => page.waitForURL((url) => url.pathname === `/files${path}`);
+    await at("/w");
+    await row("sub").click();
+    await at("/w/sub");
+    await row("a.txt").waitFor({ state: "detached" });
+    await page.goBack();
+    await row("a.txt").waitFor();
+    await at("/w");
+    await page.goForward();
+    await row("a.txt").waitFor({ state: "detached" });
+    await page.goBack();
+    await row("a.txt").waitFor();
+    await page.waitForTimeout(200);
+    await at("/w");
+
     await row("a.txt").focus();
-    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-entry-open") === "a.txt");
     if (name === "desktop") {
       await page.keyboard.press("ArrowDown");
       await page.waitForFunction(() => document.activeElement?.getAttribute("data-entry-open") === "b.txt");

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { syncFilesMobileNav } from "./files-nav.ts";
+  import { createPathFollower, syncFilesMobileNav } from "./files-nav.ts";
   import { createFilesActions, isDraftDirty, type FilesActionsDeps } from "./files-actions.ts";
   import { createAtlasActions, type AtlasUiBag } from "./files-atlas-actions.ts";
   import { type FilesState } from "./files-controller.ts";
@@ -44,10 +44,8 @@
   let sidebarOpen = $state(false), openMenuName = $state<string | null>(null), dragActive = $state(false);
   let creatingFolder = $state(false), newFolderName = $state(""), confirmDeleteName = $state<string | null>(null);
   let renamingName = $state<string | null>(null), renameDraft = $state(""), zipTargets = $state<string[] | null>(null);
-  let editing = $state(false), editPath = $state<string | null>(null), draft = $state("");
-  let uploading = $state(false), uploadCount = $state(0), uploadProgress = $state<UploadProgressState | null>(null), uploadClash = $state.raw<FilesActionsDeps["uploadClash"]>(null);
-  let diskUsage = $state<FsUsageInfo | null>(null), usageLoading = $state(false);
-  let atlasUi = $state<AtlasUiBag>(createInitialAtlasUi("~", "list"));
+  let editing = $state(false), editPath = $state<string | null>(null), draft = $state(""), uploading = $state(false), uploadCount = $state(0), uploadProgress = $state<UploadProgressState | null>(null), uploadClash = $state.raw<FilesActionsDeps["uploadClash"]>(null);
+  let diskUsage = $state<FsUsageInfo | null>(null), usageLoading = $state(false), atlasUi = $state<AtlasUiBag>(createInitialAtlasUi("~", "list"));
   let controller: import("./files-mount.ts").FilesController | undefined, hydrated = false;
   let newFolderInput = $state<HTMLInputElement | undefined>(undefined), editorEl = $state<HTMLTextAreaElement | undefined>(undefined);
   let uploadBar = $state<{ openPicker: () => void } | undefined>(undefined), headerApi = $state<{ focusAddressBar: () => void; focusFilterInput: () => void } | undefined>(undefined);
@@ -92,6 +90,8 @@
     navigateTo: actions.navigateTo, closePreview: actions.closePreview, toggleQuickLook: actions.toggleQuickLook,
     draftHeld: actions.draftHeld, goParent: actions.goParent, toggleHidden: () => { showHidden = !showHidden; }, startRename: actions.startRename, handleActivateEntry: actions.handleActivateEntry, setMode: actions.setMode,
   });
+  const follower = createPathFollower(untrack(() => initialPath), actions.navigateTo);
+  $effect(() => { const next = initialPath; untrack(() => follower.changed(next, view.path)); });
   const openStorage = () => { atlasUi.storageOpen = !atlasUi.storageOpen; if (atlasUi.storageOpen && view.kind === "ready") void actions.loadUsage(view.path); };
   const runCommand = (id: FilesCommandId) => dispatchFilesCommand(id, {
     setMode: atlas.setModeAndTab, toggleHidden: () => { showHidden = !showHidden; }, openNewTab: atlas.openNewTab,
@@ -110,7 +110,7 @@
       { winId, initialPath: getActiveTab(atlasUi.workspace).path, loadUsage: actions.loadUsage, onState: (next) => {
         view = next;
         if (next.kind === "ready" && !atlas.shouldSuppressHistory()) atlasUi.workspace = recordTabNavigation(atlasUi.workspace, atlasUi.workspace.activeTabId, next.path);
-      }, onPath: (p) => onPathChange?.(p), onFolderChange: () => { fileType = "all"; filterText = ""; selectedName = null; } },
+      }, onPath: (p) => { follower.reported(p); onPathChange?.(p); }, onFolderChange: () => { fileType = "all"; filterText = ""; selectedName = null; } },
       {
         get view() { return view; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = normalizeViewMode(v); },
         get editing() { return editing; }, set editing(v) { editing = v; }, get editPath() { return editPath; }, set editPath(v) { editPath = v; },

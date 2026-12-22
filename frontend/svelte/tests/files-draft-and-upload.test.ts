@@ -4,6 +4,7 @@ import { createFilesActions } from "../src/lib/files/files-actions.ts";
 import { deleteFsEntry } from "../src/lib/files/files-api.ts";
 import { copyFsEntry } from "../src/lib/files/files-ops-api.ts";
 import { createFilesController, type FilesState } from "../src/lib/files/files-controller.ts";
+import { createPathFollower } from "../src/lib/files/files-nav.ts";
 import { mountFilesWorkspace, type MountState } from "../src/lib/files/files-mount.ts";
 import { setWinState } from "../src/lib/shell/window-feature-state.ts";
 
@@ -152,4 +153,20 @@ test("changes get a long timeout, because the host carries on after the browser 
   await deleteFsEntry("/w/big", signal, ok, bridge);
   await copyFsEntry("/w/big", "/x/big", signal, ok, bridge);
   assert.deepEqual(used, [600_000, 600_000]);
+});
+
+test("a path set by browser Back is opened, an echo of our own report is not", () => {
+  const opened: string[] = [];
+  const follower = createPathFollower("~", (path) => opened.push(path));
+  follower.changed("~", "~");
+  follower.reported("/w");
+  follower.changed("/w", "/w");
+  follower.reported("/w/a");
+  follower.changed("/w/a", "/w/a/deeper");
+  assert.deepEqual(opened, []);
+  follower.changed("/w", "/w/a");
+  follower.changed("/w/a", "/w");
+  assert.deepEqual(opened, ["/w", "/w/a"]);
+  follower.changed("~", "/w/a");
+  assert.equal(opened.length, 2);
 });
