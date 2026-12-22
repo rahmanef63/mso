@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `browser` add an opt-in disposable browser for local fixtures
 - `http` answer byte ranges for static media
 
 **Fixed**
@@ -122,6 +123,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `browser` split the local agent session and its test programs
 - `changelog` keep the history check inside the generator
 - `changelog` keep the generator inside the line limit
 - `changelog` move the history check into its own file
