@@ -94,6 +94,12 @@ describe("a realistic transcript stays readable", () => {
     }
   });
 
+  it("redacts a bare key of every provider the installer accepts", () => {
+    for (const key of [`gsk_${"a1B2".repeat(8)}`, `xai-${"a1B2".repeat(8)}`, `AIza${"a1B2".repeat(9)}`]) {
+      expect(redact(`401 rejected ${key} by upstream`)).toBe("401 rejected [redacted] by upstream");
+    }
+  });
+
   it("still caps a line at 8 KB", () => {
     expect(redact("x".repeat(20_000))).toHaveLength(8192);
   });
