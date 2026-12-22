@@ -13,9 +13,8 @@ a certification or a substitute for an independent third-party audit.
 Do not open a public issue containing exploit details or secrets. GitHub private
 vulnerability reporting is enabled for this repository; use [**Report a vulnerability**](https://github.com/rahmanef63/mso/security/advisories/new).
 Include the affected version or commit, reproduction steps, impact and sanitized logs. One maintainer
-reads these reports, so there is no guaranteed response time and no bug bounty. Please agree on a
-disclosure date in the advisory before you publish details. Test only on a machine you own; the
-public demo sites are not a test target.
+reads these reports, and this policy promises no response time and no bounty. Please agree on a
+disclosure date in the advisory before you publish details. Test only on a machine you own.
 
 Never post passwords, session secrets, API keys, bearer tokens, private file contents,
 Camoufox profile data or full environment files.
