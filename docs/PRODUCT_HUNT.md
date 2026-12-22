@@ -13,7 +13,7 @@ Self-hosted control plane for AI agents
 
 ## Description
 
-MSO is an open-source, self-hosted control plane for AI agents working across projects, tools, workflows and infrastructure. It combines project-aware agent sessions, scoped MCP/tools, native integrations, server-native workflows, files/terminal/service operations, memory and execution evidence behind one responsive browser/CLI/MCP runtime.
+MSO is a source-available (noncommercial licence), self-hosted control plane for AI agents working across projects, tools, workflows and infrastructure. It combines project-aware agent sessions, scoped MCP/tools, native integrations, server-native workflows, files/terminal/service operations, memory and execution evidence behind one responsive browser/CLI/MCP runtime.
 
 The OS-style interface is the workspace metaphor, not the product boundary. MSO runs on a server you control and keeps provider credentials and privileged operations behind server-side identity, scope and approval rules.
 
@@ -41,6 +41,7 @@ audit. I am looking for feedback on the core workflow before widening scope.
 
 ## Known limitations to disclose
 
+- PolyForm Noncommercial licence: source-available, not OSI open source; commercial use needs a written licence
 - Public Alpha / Developer Preview
 - Device-scoped roles, but no named-user directory, OIDC/SSO, Linux-account mapping, or tenant isolation
 - No third-party security audit

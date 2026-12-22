@@ -166,7 +166,7 @@ MSO records and verifies process identity before mutation. Existing protections 
 - PID plus kernel process start ticks;
 - executable identity;
 - command-line identity where stable;
-- runtime instance identity for Next;
+- runtime instance identity for the MSO server;
 - owner-private atomic lifecycle state;
 - held-child launch handshake;
 - checkout/update locks and recovery markers.

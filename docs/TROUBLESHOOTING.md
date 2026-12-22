@@ -4,6 +4,11 @@
 > sidecar and manual deploy instructions are intentionally not used here.
 
 
+## `mso update` says the checkout must be on main (current: detached HEAD)
+
+This is normal for a default install, which stays on an exact pinned release. Run the one-line
+installer again to get the next release. To follow `main` instead, run it once with `--ref main`.
+
 ## `mso update` says local `main` diverged from `origin/main`
 
 This is a Git safety stop, not a systemd failure. MSO refuses to overwrite local commits. Use:
@@ -199,7 +204,7 @@ for full Terminal behavior. `mso gateway status` labels a Quick Tunnel as tempor
 
 ### `mso gateway stop` leaves my manually-started MSO runtime running
 
-Expected. The gateway only stops a Next runtime when it launched that exact loopback process and
+Expected. The gateway only stops an MSO runtime when it launched that exact loopback process and
 recorded it as gateway-owned. An existing systemd/manual runtime is outside the gateway lifecycle.
 This prevents `stop` from terminating an unrelated or pre-existing process. If an update/installer is in
 flight, user-facing `mso gateway stop` waits for that checkout transaction to finish restoring its recorded
@@ -362,8 +367,8 @@ app; tabs are restored. Set the variable to `0` in a unit drop-in to keep only t
 ### Browser reports secure embedding is unavailable
 
 The Browser requires a reserved split-origin host. Configure
-`NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE` and `OS_SESSION_COOKIE_DOMAIN`, then provision DNS/TLS
-for the resolved Camoufox host (for example `camoufox.mso.example.com`). Do not restore the old
+`OS_PUBLIC_ORIGIN`, or `CAMOUFOX_VIEWER_ORIGIN` for a host you choose, then provision DNS/TLS
+for the resolved Camoufox host (for example `camoufox.example.com`). Do not restore the old
 same-origin `/camoufox-vnc/*` route; it is a deliberate 404 security boundary.
 
 ### noVNC loads but the viewer reports missing metadata/assets
@@ -402,14 +407,13 @@ management/log/update actions remain under Details.
 
 Verify the loopback dashboard first (`curl http://127.0.0.1:20128/api/version`). The
 `*.mso...` route belongs to optional split-origin embedding and has independent DNS/TLS,
-`OS_SESSION_COOKIE_DOMAIN`, build-time host-template and re-login requirements. A `401` from
+build-time host-template and sign-in requirements. A `401` from
 that host does not mean the 9Router container is down.
 
 ### App is healthy but dashboard is not embedded
 
 Embedded dashboards are opt-in. Confirm
-`NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE` and `OS_SESSION_COOKIE_DOMAIN`, DNS/TLS for the
-explicit app hosts, and sign in again after changing the cookie domain. With those variables
+`NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE` and DNS/TLS for the explicit app hosts. With that variable
 unset, no vendor iframe is served by design. A direct 9Router public-IP UI exists only when
 `NINE_ROUTER_EXPOSE_PUBLIC=1` was deliberately configured.
 
