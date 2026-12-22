@@ -3,13 +3,15 @@
 ## Setup
 
 ```bash
-git clone git@github.com:rahmanef63/mso.git && cd mso
+git clone https://github.com/rahmanef63/mso.git && cd mso
 curl -fsSL https://bun.sh/install | bash   # if bun is missing (see "Package manager" below)
-bun install
-cp .env.example .env.local   # set OS_LOGIN_PASSWORD + OS_SESSION_SECRET (openssl rand -hex 32)
-bun run dev                     # http://localhost:3000
-node scripts/approve-device.js <deviceId> "my laptop" --role owner   # deviceId shows on login
+bun install --frozen-lockfile
+bun run svelte:install
+MSO_DEMO_MODE=1 bun run dev                # http://localhost:3000, synthetic data
 ```
+
+Plain `bun run dev` starts only the interface. To use a real backend, see
+[Run against a real backend](../CONTRIBUTING.md#run-against-a-real-backend).
 
 ## Layout
 
@@ -134,27 +136,6 @@ network timings or an LCP/INP benchmark. Actual selected-shell and feature-drive
 lazy downloads are checked separately in the browser. Font limits apply to
 preloaded files, not to fonts subsequently needed by visible monospace text.
 
-Keep app descriptors cheap. Organization retains its public `OrganizationView`
-through a lazy facade; its graph engine and shared canvas stylesheet must not be
-reachable eagerly from the shell manifest. Settings navigation/access checks stay
-eager, but section bodies load only after selection and their existing role gate.
-`DeferredSurface` uses the window host's effect/state loader rather than relying
-on a Suspense retry from an external-store update. Retain mounted presentation
-when local tab state or exit animations require it. Auto-lock, shortcut listeners,
-notifications and clipboard capture remain eager; only noncritical UI is deferred.
-
-Dock/Launcher keep Next link `prefetch={false}`. Their separate app-module warming
-waits 250 ms for hover/keyboard intent, cancels pending timers on leave/blur/close,
-checks online/visibility/Save-Data/slow-network state, and deduplicates in-flight
-loads. Expensive descriptors opt out with `prefetch: "never"`; explicit app opens
-still use the normal loader. No project-specific app-id blacklist lives in AppShell.
-
-Shared graph fitting waits for node measurements and uses both canvas width and
-height so short landscape windows keep their trigger readable. Only the responsive
-fit controller owns initial fitting; explicit Fit still shows the full graph.
-Geist Mono keeps its original local font, fallback stack and root CSS variable,
-with `preload: false`; no font CDN or external runtime dependency is introduced.
-
 Optional background-removal engines/models, model quality defaults, production
 artifact packaging and build-cache retention are unchanged. Do not delete WASM
 or enable site-wide cross-origin isolation just to make a size number smaller.
@@ -253,8 +234,8 @@ chunk hashes that no longer exist on disk → **the live site breaks until you r
 
 Use `mso build` for the normal out-of-tree compile proof and `mso deploy` for a
 production replacement. To test runtime behaviour without risking prod, use a
-**separate checkout / a demo instance** on a different port — e.g. a build with `NEXT_PUBLIC_OS_DEMO=1` (no login,
-no host access, forced mock data), served on `:4006` via its own systemd unit. For a
+**separate checkout / a demo instance** on a different port — built with `MSO_DEMO_MODE=1` and
+served with `NEXT_PUBLIC_OS_DEMO=1` on `:4006` via its own systemd unit. For a
 non-destructive static check, `bun run typecheck && bun run lint` is the cheap gate.
 
 Recovery if a chunk mismatch is live: wait for any active self-update finalizer to
@@ -289,28 +270,6 @@ them. `sharp` was a third entry until 0.35.0 removed its install script entirely
 NOT add it to `trustedDependencies` to "restore" anything.
 
 For deeper Files/Settings and Preview acceptance, run `bash scripts/verify-build.sh --extended`. It reuses the isolated production build and synthetic credentials; legacy browser scripts no longer read deployment secrets. Media samples skip only when ffmpeg or a system PDF is unavailable.
-
-## Next ESLint glob dependency
-
-Next ESLint keeps fast-glob 3.3.1 and its filesystem traversal unchanged. Its only
-micromatch consumer uses scan/makeRe (forwarders to picomatch) and brace expansion.
-The exact npm alias to picomatch 2.3.2 retains the original matcher. A versioned Bun
-patch replaces only brace expansion with brace-expansion 5.0.12, removing braces.
-Both replacements are MIT-licensed maintained npm packages. All lint rules and
-security scans remain enabled without advisory exceptions. A matching patch for
-brace-expansion's CommonJS and ESM entrypoints turns every count, encoded-length,
-depth and rewrite limit into an error, preventing silent partial lint discovery.
-
-Expansion fails closed above 4096 input characters, 32 nested brace levels or
-1000 expanded results. Escape handling and deduplication remain covered by tests.
-The output-length budget is bounded by input length times the result limit.
-On dependency upgrades, recheck the sole consumer and the matching/expansion API,
-regenerate or remove the patch with `bun patch`, then run
-`scripts/next-eslint-root-dirs.test.ts`, a clean frozen install, raw audit and full
-gates. The regression fixtures preserve literal/relative, trailing-slash, recursive,
-brace, extglob, negative, hidden, symlink and Windows-normalized roots and actual
-Next link-rule enforcement. Broader tinyglobby/glob replacements were rejected
-because differential tests found behavior changes.
 
 ## Locked native build bootstrap
 
