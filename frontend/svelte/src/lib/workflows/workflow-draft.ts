@@ -146,8 +146,13 @@ function sanitizeScheduleConfig(raw: Record<string, unknown>): Record<string, un
 }
 
 export function removeNodeFromDraft(draft: WorkflowGraphDraft, nodeId: string): WorkflowGraphDraft {
+  // The server rejects a custom node group that names a missing member or has none left.
+  const customNodes = draft.metadata.customNodes
+    ?.map((group) => ({ ...group, nodeIds: group.nodeIds.filter((id) => id !== nodeId) }))
+    .filter((group) => group.nodeIds.length > 0);
   return {
     ...draft,
+    metadata: customNodes ? { ...draft.metadata, customNodes } : draft.metadata,
     nodes: draft.nodes.filter((n) => n.id !== nodeId),
     edges: draft.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
   };
