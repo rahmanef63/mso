@@ -86,9 +86,10 @@ function validateModel(raw: unknown): AssistantModel {
 }
 
 export async function readModels(
-  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
+  signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(), provider?: string,
 ): Promise<AssistantModel[]> {
-  const response = await fetcher(resolveApiUrl("/api/models", bridge), {
+  const path = provider ? `/api/models?provider=${encodeURIComponent(provider)}` : "/api/models";
+  const response = await fetcher(resolveApiUrl(path, bridge), {
     method: "GET", credentials: bridge.apiBaseOrigin ? "include" : "same-origin", cache: "no-store",
     signal: AbortSignal.any([signal, AbortSignal.timeout(MODELS_TIMEOUT_MS)]),
     headers: { Accept: "application/json" },

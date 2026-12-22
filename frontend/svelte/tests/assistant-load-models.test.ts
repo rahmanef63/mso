@@ -69,3 +69,34 @@ test("loadModels clears the catalog error once a retry succeeds", async () => {
   assert.equal(ctrl.getState().selectedModel, "openai/gpt-4o");
   ctrl.dispose();
 });
+
+const catalog: Record<string, string[]> = { anthropic: ["claude-sonnet"], aaa: ["first-in-catalog"], "my-box": ["llama"] };
+const rows = (provider: string) => catalog[provider]!.map((id) => ({ ref: `${provider}/${id}`, provider, id, name: id }));
+const hostFetcher = (config: unknown): typeof fetch => async (input) => {
+  const url = new URL(String(input), "http://host.test");
+  if (url.pathname === "/api/config") return Response.json(config);
+  const provider = url.searchParams.get("provider");
+  return Response.json({ models: provider ? rows(provider) : ["aaa", "anthropic", "my-box"].flatMap(rows) });
+};
+
+test("a new chat starts on the model the host is configured with, not the first catalog entry", async () => {
+  const ctrl = createAssistantController(() => {}, { fetcher: hostFetcher({
+    provider: "anthropic", model: "claude-sonnet", hasApiKey: true,
+    providers: [{ id: "anthropic", kind: "builtin", hasKey: true }, { id: "my-box", kind: "custom", hasKey: false }],
+  }) });
+  await ctrl.loadModels();
+  assert.equal(ctrl.getState().selectedModel, "anthropic/claude-sonnet");
+  assert.deepEqual(ctrl.getState().models.map((m) => m.ref), ["anthropic/claude-sonnet", "my-box/llama"]);
+  assert.equal(ctrl.getState().providerReady, true);
+  ctrl.dispose();
+});
+
+test("a host with no connected provider reports it instead of preselecting an unusable model", async () => {
+  const ctrl = createAssistantController(() => {}, { fetcher: hostFetcher({
+    provider: "anthropic", model: "claude-sonnet", hasApiKey: false, providers: [],
+  }) });
+  await ctrl.loadModels();
+  assert.equal(ctrl.getState().providerReady, false);
+  assert.equal(ctrl.getState().selectedModel, "");
+  ctrl.dispose();
+});

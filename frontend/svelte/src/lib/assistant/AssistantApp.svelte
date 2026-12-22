@@ -100,6 +100,12 @@
     root?.querySelector<HTMLElement>(selector)?.focus();
   }
 
+  // The shell maps a popped URL to its app, so this opens or focuses the Settings window in place.
+  function openSettings() {
+    history.pushState({ msoPath: "/settings" }, "", "/settings");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  }
+
   async function openChat(id?: string) {
     if (id && view.activeThreadId !== id) await controller?.selectThread(id);
     if (id && view.activeThreadId !== id) return;
@@ -150,6 +156,13 @@
       {/if}
       {#if !view.messages.length}
         <h2 class="welcome">What would you like to do?</h2>
+        {#if !view.providerReady && !activeProfile}
+          <div class="feedback pending setup-note" role="status">
+            <p>Alfa needs an AI provider before it can answer. Connect one in Settings, under AI Models.</p>
+            <button type="button" onclick={openSettings}>Open Settings</button>
+            <button type="button" disabled={view.modelsLoading} onclick={() => controller?.loadModels()}>Check again</button>
+          </div>
+        {/if}
       {:else}
         <ChatTranscript messages={view.messages} streaming={view.streaming}
           hidden={compact && (historyPage || showInspector)} thread={view.activeThreadId}

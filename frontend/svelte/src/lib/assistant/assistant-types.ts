@@ -102,6 +102,8 @@ export type DrawerTab = "profiles" | "playbooks" | "tools" | "sessions";
 export type AssistantState = {
   models: AssistantModel[];
   modelsLoading: boolean;
+  /** False once the host reports that no AI provider is connected. */
+  providerReady: boolean;
   selectedModel: string;
   messages: AssistantMessage[];
   streaming: boolean;

@@ -4,6 +4,7 @@ import {
   deleteThreadRecord,
   listThreads, loadThreadById, readInspector, renameThreadRecord, saveThreadRecord,
 } from "./assistant-cockpit-api.ts";
+import { deriveTitle, newThreadId } from "./assistant-thread-identity.ts";
 import type { AssistantMessage, AssistantState, ThreadRecord, ThreadSummary } from "./assistant-types.ts";
 
 export type WorkspaceControllerDeps = {
@@ -18,15 +19,6 @@ export type WorkspaceControllerDeps = {
   isChatCurrent: (gen: number) => boolean;
   toWireHistory: (messages: AssistantMessage[]) => AssistantWireMessage[];
 };
-
-export const newThreadId = (): string =>
-  `thread_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
-
-function deriveTitle(messages: AssistantMessage[], existing: string | null): string {
-  if (existing && existing.trim()) return existing.trim().slice(0, 120);
-  const firstUser = messages.find((m) => m.role === "user" && m.text.trim());
-  return (firstUser?.text.replace(/\s+/g, " ").trim() || "New chat").slice(0, 80);
-}
 
 export function createWorkspaceActions(deps: WorkspaceControllerDeps) {
   let workspaceGen = 0;

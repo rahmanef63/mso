@@ -89,7 +89,8 @@
   z-index: 1;
 }
 .assistant-shell .latest svg { transform: rotate(180deg); }
-.assistant-shell .assistant-banner {
+.assistant-shell .assistant-banner,
+.assistant-shell .setup-note {
   display: flex;
   align-items: center;
   gap: var(--feature-gap);
@@ -97,7 +98,7 @@
   width: min(calc(100% - 1.5rem), 40rem);
   margin-bottom: var(--feature-gap);
 }
-.assistant-banner p { margin: 0; color: inherit; min-width: 0; flex: 1 1 12rem; }
+.assistant-banner p, .setup-note p { margin: 0; color: inherit; min-width: 0; flex: 1 1 12rem; }
 @container conversation (max-width: 30rem) {
   .assistant-shell .composer-shell { width: calc(100% - 1.5rem); }
   .assistant-shell .chat-log { scrollbar-gutter: auto; }

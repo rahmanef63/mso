@@ -1,4 +1,4 @@
-import { newThreadId } from "./assistant-workspace.ts";
+import { newThreadId } from "./assistant-thread-identity.ts";
 import { ApiError, streamAssistant, type AssistantWireMessage } from "./assistant-api.ts";
 import { runSavedProfile } from "./assistant-cockpit-api.ts";
 import type { AssistantMessage, AssistantState, AssistantToolCall } from "./assistant-types.ts";
