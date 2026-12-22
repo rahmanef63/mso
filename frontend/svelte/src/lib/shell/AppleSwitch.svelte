@@ -4,7 +4,8 @@
     checked: boolean;
     disabled?: boolean;
     ariaLabel?: string;
-    onChange: (checked: boolean) => void;
+    /** Return the save promise: the switch shows the new state until it settles. */
+    onChange: (checked: boolean) => void | Promise<unknown>;
   };
 </script>
 
@@ -17,25 +18,32 @@
     onChange,
   }: AppleSwitchProps = $props();
 
-  // Show the stored value until the owner of `checked` changes it. After a failed save the
-  // box would otherwise keep the wrong state, and the next click would send the old value.
-  function toggle(event: Event) {
+  let pending = $state<boolean | null>(null);
+  const shown = $derived(pending ?? checked);
+
+  // Move at once, then settle on the stored value. After a failed save the box would
+  // otherwise keep the wrong state, and the next click would send the old value.
+  async function toggle(event: Event) {
     const box = event.currentTarget as HTMLInputElement;
-    const next = box.checked;
-    box.checked = checked;
-    onChange(next);
+    pending = box.checked;
+    try {
+      await onChange(pending);
+    } finally {
+      pending = null;
+      box.checked = checked;
+    }
   }
 </script>
 
-<label class="aos-switch" class:is-on={checked} class:is-disabled={disabled}>
+<label class="aos-switch" class:is-on={shown} class:is-disabled={disabled}>
   <input
     type="checkbox"
     {id}
-    {checked}
+    checked={shown}
     {disabled}
     aria-label={ariaLabel}
     role="switch"
-    aria-checked={checked}
+    aria-checked={shown}
     onchange={toggle}
     class="aos-switch-input"
   />

@@ -9,13 +9,14 @@ const automation = {
 };
 const config = { provider: "anthropic", model: "m", providers: [], tokenSaver: "off" };
 
-async function openAccount(open, routes) {
+async function openSettings(open, routes, section, ready) {
   const page = await open("settings", { "GET /api/auth/account": () => ({ body: { name: "Owner", icon: { type: "preset", id: "user" } } }), ...routes });
   await page.getByRole("button", { name: /open menu|sections/i }).first().click({ timeout: 2_000 }).catch(() => {});
-  await page.locator('[data-settings-section="account"]').first().click();
-  await page.locator("#settings-auto-lock").waitFor();
+  await page.locator(`[data-settings-section="${section}"]`).first().click();
+  await page.locator(ready).waitFor();
   return page;
 }
+const openAccount = (open, routes) => openSettings(open, routes, "account", "#settings-auto-lock");
 
 await runSectionCases({
   "auto-lock: a failed save reverts the select and says so": async (open) => {
@@ -55,5 +56,21 @@ await runSectionCases({
     await page.locator("#ai-token-saver").selectOption("caveman");
     await page.getByText("disk full").waitFor();
     assert.equal(await page.locator("#ai-token-saver").inputValue(), "off");
+  },
+  "switch: moves at once during a slow save, then follows the result": async (open) => {
+    for (const [ok, reply] of [[true, { body: { ok: true } }], [false, fail()]]) {
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      const page = await openSettings(open, {
+        "GET /api/prefs": () => ({ body: { tweaks: {} } }), "POST /api/prefs": async () => { await held; return reply; },
+      }, "appearance", "#settings-high-contrast");
+      const box = page.locator("#settings-high-contrast");
+      await box.check();
+      assert.equal(await box.getAttribute("aria-checked"), "true");
+      release();
+      await page.waitForFunction(() => !document.querySelector("#settings-high-contrast").disabled);
+      await page.waitForTimeout(100);
+      assert.deepEqual([await box.isChecked(), await box.getAttribute("aria-checked")], [ok, String(ok)]);
+    }
   },
 });

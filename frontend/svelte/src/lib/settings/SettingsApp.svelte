@@ -272,7 +272,7 @@
     checked: boolean,
   ) {
     if (key === "menuBarAiUsage" && !isOwner) return;
-    updateShell({ ...shellPrefs, [key]: checked });
+    return updateShell({ ...shellPrefs, [key]: checked });
   }
 
   function handlePresetSelect(presetName: string | null) {
@@ -308,7 +308,7 @@
   }
 
   function handleA11yToggle(key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) {
-    void savePatch({ [key]: checked }, () => applyAppearanceToDom({ [key]: checked }));
+    return savePatch({ [key]: checked }, () => applyAppearanceToDom({ [key]: checked }));
   }
 
   function handleAutoLockChange(minutes: AutoLockMinutes) {

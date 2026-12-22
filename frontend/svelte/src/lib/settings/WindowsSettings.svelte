@@ -47,7 +47,7 @@
     saving?: boolean;
     onTheme?: (theme: "system" | "light" | "dark") => void;
     onWallpaper?: (id: WallpaperId) => void;
-    onA11y?: (key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) => void;
+    onA11y?: (key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) => void | Promise<unknown>;
     onSelectSection?: (id: SettingsSectionId | null) => void;
     detail: Snippet<[SettingsSectionId]>;
     preferenceStatus?: Snippet;
