@@ -172,16 +172,15 @@ export function createFilesActions(deps: FilesActionsDeps) {
   async function handleBatchTransfer(mode: "copy" | "move", dest: string): Promise<void> {
     const view = deps.view;
     const names = [...deps.selectedNames];
-    if (await deps.controller?.batchTransfer(mode, names, dest) && mode === "move") {
-      if (view.kind === "ready" && names.length > 0) {
-        deps.onUndoEntry?.({
-          kind: "move",
-          pairs: names.map((n) => ({ from: joinFsPath(view.path, n), to: joinFsPath(dest.trim(), n) })),
-          label: `Move ${names.length} item(s)`,
-        });
-      }
-      deps.selectedNames = new Set();
-    }
+    await deps.controller?.batchTransfer(mode, names, dest, (done) => {
+      if (mode !== "move" || view.kind !== "ready") return;
+      deps.onUndoEntry?.({
+        kind: "move",
+        pairs: done.map((n) => ({ from: joinFsPath(view.path, n), to: joinFsPath(dest.trim(), n) })),
+        label: `Move ${done.length} item(s)`,
+      });
+      deps.selectedNames = new Set([...deps.selectedNames].filter((n) => !done.includes(n)));
+    });
   }
 
   return {

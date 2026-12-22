@@ -1,6 +1,7 @@
-import { createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
+import { ApiError, createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
 import { batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry } from "./files-extended-api.ts";
 import { joinFsPath, validateEntryName, validateListedName } from "./files-path-utils.ts";
+import { withoutReplacing } from "./files-no-replace.ts";
 import { mediaKindFor } from "./files-meta.ts";
 import type { FilePreviewState, FilesReadyState } from "./files-controller-types.ts";
 
@@ -80,7 +81,13 @@ async function renameEntry(fromName: string, toName: string): Promise<boolean> {
     return false;
   }
   return runMutation(async (signal, dirPath) => {
-    await renameFsEntry(dirPath, fromName, cleanTo, signal, fetcher, options.bridge);
+    const guard = withoutReplacing(fetcher, options.bridge);
+    try {
+      await renameFsEntry(dirPath, fromName, cleanTo, signal, guard.fetcher, options.bridge);
+    } catch (error) {
+      const taken = guard.reason();
+      throw taken ? new ApiError(taken, 409) : error;
+    }
     const oldPath = joinFsPath(dirPath, fromName);
     const newPath = joinFsPath(dirPath, cleanTo);
     return {
@@ -114,15 +121,18 @@ async function batchDelete(names: readonly string[]): Promise<boolean> {
   }, "Could not delete selected items. Check the backend and retry.");
 }
 
-async function batchTransfer(mode: "copy" | "move", names: readonly string[], destDir: string): Promise<boolean> {
+async function batchTransfer(mode: "copy" | "move", names: readonly string[], destDir: string,
+  onTransferred?: (names: readonly string[]) => void): Promise<boolean> {
   if (!names.length) return false;
   return runMutation(async (signal, dirPath) => {
-    const res = await batchTransferFsEntries(mode, dirPath, names, destDir, signal, fetcher, options.bridge);
+    const guard = withoutReplacing(fetcher, options.bridge);
+    const res = await batchTransferFsEntries(mode, dirPath, names, destDir, signal, guard.fetcher, options.bridge);
+    if (res.transferred.length) onTransferred?.(res.transferred);
     const verb = mode === "copy" ? "Copied" : "Moved";
     const notice = res.transferred.length
       ? `${verb} ${res.transferred.length} ${res.transferred.length === 1 ? "item" : "items"} to "${destDir.trim()}".`
       : "";
-    const actionError = res.failed.length ? `Could not ${mode}: ${res.failed.join(", ")}` : null;
+    const actionError = res.failed.length ? [`Could not ${mode}: ${res.failed.join(", ")}.`, guard.reason()].filter(Boolean).join(" ") : null;
     return {
       notice,
       actionError,

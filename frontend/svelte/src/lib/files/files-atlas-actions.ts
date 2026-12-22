@@ -6,6 +6,7 @@ import { batchTransferFsEntries } from "./files-batch-api.ts";
 import { buildSafeRenameSteps, type BatchRenameRow } from "./files-batch-rename.ts";
 import { executeBatchRename, executeShelfTransfer, executeUndoEntry } from "./files-atlas-ops.ts";
 import { buildQuickJumpCandidates, dispatchFilesKeydown, type AtlasUiBag } from "./files-atlas-keys.ts";
+import { withoutReplacing } from "./files-no-replace.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import { addShelfItems, removeShelfItem } from "./files-shelf.ts";
 import {
@@ -49,6 +50,8 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     suppressHistoryRecord = false;
     return true;
   };
+  const refusal = (label: string, failed: readonly string[], guard: { reason: () => string | null }): string | null =>
+    failed.length > 0 ? [`Could not ${label}: ${failed.join(", ")}.`, guard.reason()].filter(Boolean).join(" ") : null;
   const pushUndo = (entry: FilesUndoEntry): void => { ui.undoStack = pushUndoEntry(ui.undoStack, entry); };
   const navWithoutHistory = (path: string, mode?: FilesViewMode): void => {
     if (mode) deps.setMode(mode);
@@ -118,7 +121,8 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     if (deps.view.kind !== "ready" || ui.shelfItems.length === 0) return;
     const items = [...ui.shelfItems];
     await deps.controller?.runMutation(async (signal, dirPath) => {
-      const res = await executeShelfTransfer(mode, items, dirPath, signal);
+      const guard = withoutReplacing();
+      const res = await executeShelfTransfer(mode, items, dirPath, signal, guard.fetcher);
       if (mode === "move" && res.transferred.length > 0) {
         pushUndo({ kind: "move", pairs: res.transferred, label: `Move ${res.transferred.length} shelf item(s)` });
         const moved = new Set(res.transferredPaths);
@@ -129,7 +133,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
       const notice = res.transferred.length > 0
         ? `${verb} ${res.transferred.length} ${res.transferred.length === 1 ? "item" : "items"} from shelf.`
         : res.skipped.length > 0 ? "All parked items are already in this folder." : "";
-      return { notice, actionError: res.failed.length > 0 ? `Could not ${mode}: ${res.failed.join(", ")}` : null };
+      return { notice, actionError: refusal(mode, res.failed, guard) };
     }, `Could not ${mode} shelf items.`);
   }
 
@@ -138,14 +142,15 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     const steps = buildSafeRenameSteps(rows, deps.view.entries.map((e) => e.name));
     if (steps.length === 0) { ui.batchRenameOpen = false; return; }
     const ok = await deps.controller?.runMutation(async (signal, dirPath) => {
-      const res = await executeBatchRename(dirPath, steps, signal);
+      const guard = withoutReplacing();
+      const res = await executeBatchRename(dirPath, steps, signal, guard.fetcher);
       if (res.applied.length > 0) {
         pushUndo({ kind: "rename", dir: dirPath, pairs: res.applied, label: `Batch rename (${res.applied.length})` });
       }
       if (ui.workspace.splitOpen) ui.splitRefreshSeq += 1;
       const notice = res.applied.length > 0
         ? `Renamed ${res.applied.length} ${res.applied.length === 1 ? "item" : "items"}.` : "";
-      return { notice, actionError: res.failed.length > 0 ? `Could not rename: ${res.failed.join(", ")}` : null };
+      return { notice, actionError: refusal("rename", res.failed, guard) };
     }, "Could not complete batch rename.");
     if (ok) { ui.batchRenameOpen = false; deps.selectedNames = new Set(); }
   }
@@ -153,7 +158,8 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
   async function transferAcrossPanes(mode: "copy" | "move", fromDir: string, names: readonly string[], destDir: string): Promise<void> {
     if (names.length === 0) return;
     await deps.controller?.runMutation(async (signal) => {
-      const res = await batchTransferFsEntries(mode, fromDir, names, destDir, signal);
+      const guard = withoutReplacing();
+      const res = await batchTransferFsEntries(mode, fromDir, names, destDir, signal, guard.fetcher);
       if (mode === "move" && res.transferred.length > 0) {
         pushUndo({
           kind: "move",
@@ -165,7 +171,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
       if (mode === "move") deps.selectedNames = new Set();
       const verb = mode === "copy" ? "Copied" : "Moved";
       const notice = res.transferred.length > 0 ? `${verb} ${res.transferred.length} item(s) to "${destDir}".` : "";
-      return { notice, actionError: res.failed.length > 0 ? `Could not ${mode}: ${res.failed.join(", ")}` : null };
+      return { notice, actionError: refusal(mode, res.failed, guard) };
     }, `Could not ${mode} items between panes.`);
   }
 
@@ -174,12 +180,13 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     if (!popped) return;
     const toExecute = direction === "undo" ? invertUndoEntry(popped.entry) : popped.entry;
     await deps.controller?.runMutation(async (signal) => {
-      const res = await executeUndoEntry(toExecute, signal);
+      const guard = withoutReplacing();
+      const res = await executeUndoEntry(toExecute, signal, guard.fetcher);
       if (res.applied > 0) ui.undoStack = popped.nextStack;
       if (ui.workspace.splitOpen) ui.splitRefreshSeq += 1;
       const prefix = direction === "undo" ? "Undid" : "Redid";
       const notice = res.applied > 0 ? `${prefix}: ${popped.entry.label}.` : "";
-      return { notice, actionError: res.failed.length > 0 ? `Could not ${direction}: ${res.failed.join(", ")}` : null };
+      return { notice, actionError: refusal(direction, res.failed, guard) };
     }, `Could not ${direction} last file action.`);
   }
 
