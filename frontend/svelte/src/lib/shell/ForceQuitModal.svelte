@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
   import type { WindowState } from "./window-store.ts";
 
   let {
@@ -54,7 +55,7 @@
     ></button>
 
     <div
-      class="fq-dialog"
+      class="fq-dialog" {@attach trapFocus}
       role="dialog"
       aria-modal="true"
       aria-labelledby="force-quit-title"

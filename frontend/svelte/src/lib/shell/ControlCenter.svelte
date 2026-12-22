@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
   import AppleSegmented from "./AppleSegmented.svelte";
   import {
     CHROME_PROFILES,
@@ -311,6 +312,7 @@
 
     <div
       class="cc-dialog"
+      {@attach trapFocus}
       role="dialog"
       aria-modal="true"
       aria-labelledby="control-center-title"

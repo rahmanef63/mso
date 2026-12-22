@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
   import type { DockAppDef } from "./shell-registry.ts";
 
   let {
@@ -92,7 +93,7 @@
     ></button>
 
     <div
-      class="wrun-dialog"
+      class="wrun-dialog" {@attach trapFocus}
       role="dialog"
       aria-modal="true"
       aria-labelledby="win-run-title"

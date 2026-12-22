@@ -56,5 +56,5 @@ test("manifest icons point at files that exist in public/", () => {
 test("app.html declares the favicon and apple-touch-icon", () => {
   const html = readFileSync(join(ROOT, "src", "app.html"), "utf8");
   assert.match(html, /<link\s+rel="icon"\s+href="\/icon\.svg"\s+type="image\/svg\+xml"\s*\/>/);
-  assert.match(html, /<link\s+rel="apple-touch-icon"\s+href="\/icon\.svg"\s*\/>/);
+  assert.match(html, /<link\s+rel="apple-touch-icon"\s+href="\/apple-touch-icon\.png"\s*\/>/);
 });

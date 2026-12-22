@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
   import { filterCommands, type CommandItem } from "./command-palette.ts";
 
   let {
@@ -86,7 +87,7 @@
     ></button>
 
     <div
-      class="palette-dialog"
+      class="palette-dialog" {@attach trapFocus}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
