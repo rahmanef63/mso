@@ -166,5 +166,5 @@ export async function collectMemoryGraph(input: CollectInput): Promise<MemoryGra
   }
   warnings.push("Bounded projection: up to 4 projects, 12 records/project, 40 device memories, 40 assistant memories, and 160 workspace nodes. Use Workflows > Sources and session Self-improve for paginated history.");
   const graph = assembleMemoryGraph(nodes, links, { includeGhosts: true, includeTags: true });
-  return { ...graph, truncated, warnings, root: vault.root };
+  return { ...graph, truncated: truncated || graph.truncated, warnings, root: vault.root };
 }
