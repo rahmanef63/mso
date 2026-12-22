@@ -644,6 +644,18 @@ fn handle_managed_app(stream: &mut TcpStream, cfg: &ServerConfig, req: &ParsedRe
     );
 }
 
+/// A reload of a client route that names a file, such as `/editor/home/x/notes.txt`.
+/// Chunk loads never qualify: HTML in place of a missing script cannot be recovered from.
+fn is_document_navigation(req: &ParsedRequest) -> bool {
+    if req.target.starts_with("/_app/") {
+        return false;
+    }
+    match req.sec_fetch_dest.as_deref() {
+        Some(dest) => dest.eq_ignore_ascii_case("document"),
+        None => req.accept.as_deref().is_some_and(|accept| accept.to_ascii_lowercase().contains("text/html")),
+    }
+}
+
 fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
@@ -890,7 +902,11 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
         return;
     }
 
-    match cfg.assets.resolve(&req.target) {
+    let resolved = match cfg.assets.resolve(&req.target) {
+        Err(AssetError::NotFound) if is_document_navigation(&req) => cfg.assets.resolve_index(),
+        other => other,
+    };
+    match resolved {
         Ok(asset) if asset.is_html => {
             let Ok(bytes) = fs::read(&asset.path) else {
                 let _ = write_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");

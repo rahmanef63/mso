@@ -40,6 +40,7 @@ pub struct ParsedRequest {
     pub last_event_id: Option<String>,
     pub origin: Option<String>,
     pub sec_fetch_site: Option<String>,
+    pub sec_fetch_dest: Option<String>,
     pub content_type: Option<String>,
     pub upgrade: Option<String>,
     pub connection: Option<String>,
@@ -151,6 +152,7 @@ where
     let mut last_event_id = None;
     let mut origin = None;
     let mut sec_fetch_site = None;
+    let mut sec_fetch_dest = None;
     let mut content_type = None;
     let mut upgrade = None;
     let mut connection = None;
@@ -193,6 +195,7 @@ where
                 }
                 "origin" => origin = Some(val.to_string()),
                 "sec-fetch-site" => sec_fetch_site = Some(val.to_string()),
+                "sec-fetch-dest" => sec_fetch_dest = Some(val.to_string()),
                 "content-type" => content_type = Some(val.to_string()),
                 "upgrade" => upgrade = Some(val.to_string()),
                 "connection" => connection = Some(val.to_string()),
@@ -256,6 +259,7 @@ where
         last_event_id,
         origin,
         sec_fetch_site,
+        sec_fetch_dest,
         content_type,
         upgrade,
         connection,
