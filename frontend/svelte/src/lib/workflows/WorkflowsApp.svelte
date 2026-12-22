@@ -21,8 +21,7 @@
   import { getWindowVisibilityContext } from "../window-visibility.ts";
   import "./WorkflowsApp.css";
   let { onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void } = $props();
-  type LoadKind = "loading" | "ready" | "error";
-  type Feedback = { kind: "ok" | "error"; text: string };
+  type LoadKind = "loading" | "ready" | "error"; type Feedback = { kind: "ok" | "error"; text: string };
   let tab = $state<WorkflowsTab>("graphs"), loadKind = $state<LoadKind>("loading");
   let errorMsg = $state(""), feedback = $state<Feedback | null>(null);
   let graphs = $state<WorkflowGraphDetail[]>([]), runs = $state<WorkflowRunSummary[]>([]), totalRuns = $state(0);
@@ -32,8 +31,7 @@
   let activeRun = $state<WorkflowRunDetail | null>(null), loadingRunDetail = $state(false), busy = $state(false);
   let filterQuery = $state(""), runQuery = $state(""), statusFilter = $state<StatusFilter>("all"), runFilter = $state<RunStateFilter>("all");
   let mobilePane = $state<StudioPane>("canvas");
-  let abortCtrl: AbortController | undefined;
-  let runDetailRequest: AbortController | undefined;
+  let abortCtrl: AbortController | undefined, runDetailRequest: AbortController | undefined;
   const lifecycle = new AbortController();
   let visibleGraphs = $derived(filterGraphDetails(graphs, filterQuery, statusFilter));
   let activeGraph = $derived(graphs.find((g) => g.id === selectedGraphId) ?? visibleGraphs[0] ?? null);
