@@ -4,7 +4,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { consumeTempShare, createTempShare, inspectTempShare, tempShareUrl } from "./temp-share";
 
-const ROOT = path.join(os.tmpdir(), `mso-temp-shares-${process.pid}`);
+const ROOT = path.join(os.homedir(), ".mso", "temp-shares");
 
 beforeEach(async () => {
   await fs.rm(ROOT, { recursive: true, force: true });

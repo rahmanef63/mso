@@ -11,7 +11,7 @@ const config = { provider: "anthropic", model: "m", providers: [], tokenSaver: "
 
 async function openAccount(open, routes) {
   const page = await open("settings", { "GET /api/auth/account": () => ({ body: { name: "Owner", icon: { type: "preset", id: "user" } } }), ...routes });
-  await page.getByRole("button", { name: /^Open menu|sections/i }).first().click({ timeout: 2_000 }).catch(() => {});
+  await page.getByRole("button", { name: /open menu|sections/i }).first().click({ timeout: 2_000 }).catch(() => {});
   await page.locator('[data-settings-section="account"]').first().click();
   await page.locator("#settings-auto-lock").waitFor();
   return page;
