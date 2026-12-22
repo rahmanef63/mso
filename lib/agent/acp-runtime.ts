@@ -72,16 +72,18 @@ export async function runAcpAgentProfile(input: AcpProfileRunInput): Promise<Age
   const signal = AbortSignal.any([input.signal, controller.signal]);
   // Per-runtime ceiling; abort kills the child's whole process group, not just the turn.
   const timer = setTimeout(() => controller.abort(new AgentProfileError("profile_run_timeout", 504)), ACP_PROFILE_RUN_TIMEOUT_MS);
-  const injected = input.resolveInstance?.(ref.driver);
-  const instance = injected ?? createAcpInstance(ref.driver, { cwd: input.cwd ?? process.cwd(), signal });
-  // A run owns its own sink and its own gate, even on a shared instance: without an
-  // explicit allow policy the gate denies, so nothing is ever implicitly approved.
-  // ponytail: a turn swaps the shared client's sink/gate in place; fine because
-  // production gives every run its own instance. Add per-turn sessions if a shared
-  // instance ever needs concurrent turns.
-  instance.client.onUpdate = update => tape(update, state);
-  instance.client.permissionPolicy = recordingPolicy(state, input.permissionPolicy);
+  let instance: AcpInstance | undefined, injected: AcpInstance | undefined;
   try {
+    // Inside the try: a missing CLI must clear the timer and mark the run failed.
+    injected = input.resolveInstance?.(ref.driver);
+    instance = injected ?? createAcpInstance(ref.driver, { cwd: input.cwd ?? process.cwd(), signal });
+    // A run owns its own sink and its own gate, even on a shared instance: without an
+    // explicit allow policy the gate denies, so nothing is ever implicitly approved.
+    // ponytail: a turn swaps the shared client's sink/gate in place; fine because
+    // production gives every run its own instance. Add per-turn sessions if a shared
+    // instance ever needs concurrent turns.
+    instance.client.onUpdate = update => tape(update, state);
+    instance.client.permissionPolicy = recordingPolicy(state, input.permissionPolicy);
     await instance.initialize();
     await input.liveAuthorization();
     const sessionId = await instance.openSession({ cwd: input.cwd ?? process.cwd() });
@@ -103,7 +105,7 @@ export async function runAcpAgentProfile(input: AcpProfileRunInput): Promise<Age
     throw controller.signal.aborted ? controller.signal.reason : error;
   } finally {
     clearTimeout(timer);
-    if (!injected) instance.dispose();
+    if (!injected) instance?.dispose();
   }
 }
 

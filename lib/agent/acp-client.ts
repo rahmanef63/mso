@@ -136,7 +136,11 @@ export class AcpClient {
     if (!message || typeof message !== "object" || Array.isArray(message)) return void this.stop(new AcpError("acp_protocol_invalid_message"));
     const id = message.id, method = message.method;
     if (typeof method === "string") {
-      if (typeof id === "number") void this.onAgentRequest(id, method, message.params);
+      // JSON-RPC lets the agent pick string ids. Ignoring one would leave it waiting for
+      // an answer until the turn times out. A write to a child that died meanwhile rejects.
+      if (typeof id === "number" || typeof id === "string")
+        void this.onAgentRequest(id, method, message.params).catch(error => this.stop(
+          error instanceof AcpError ? error : new AcpError("acp_request_failed")));
       else if (id === undefined) this.onNotification(method, message.params);
       return;
     }
@@ -147,7 +151,7 @@ export class AcpClient {
     const update = parseSessionUpdate((params as { update?: unknown } | undefined)?.update);
     if (update) this.onUpdate(update);
   }
-  private async onAgentRequest(id: number, method: string, params: unknown): Promise<void> {
+  private async onAgentRequest(id: number | string, method: string, params: unknown): Promise<void> {
     if (method !== "session/request_permission") {
       // Never answer an unknown client method with an implicit success.
       this.write({ jsonrpc: "2.0", id, error: { code: -32601, message: `unsupported client method ${method}` } });
