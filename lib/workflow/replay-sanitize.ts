@@ -1,19 +1,11 @@
 import os from "node:os";
 import path from "node:path";
+import { redactText } from "@/lib/orchestration/redaction";
 import type { WorkflowCandidatePool, WorkflowReplayHandle } from "./types";
-
-function secretSafeText(value: string, max: number): string {
-  const out = value
-    .replace(/([?&](?:token|key|secret|password|code)=)[^&\s]+/gi, "$1[redacted]")
-    .replace(/\b(password|token|secret|api[_-]?key)\s*[:=]\s*\S+/gi, "$1=[redacted]")
-    .replace(/\b(?:bearer\s+)?(?:sk|pk|ghp|mso_mcp)_[a-z0-9_-]{8,}\b/gi, "[redacted]")
-    .trim();
-  return out.length > max ? `${out.slice(0, max)}…` : out;
-}
 
 export function safeReplayPathText(value: unknown, max = 240): string | undefined {
   if (typeof value !== "string" || !value.trim()) return undefined;
-  const safe = secretSafeText(value, max);
+  const safe = redactText(value, max);
   return safe && !safe.includes("[redacted]") ? safe : undefined;
 }
 
@@ -26,10 +18,7 @@ function replayPath(value: unknown): string | undefined {
   return out.length > 160 ? `${out.slice(0, 160)}…` : out;
 }
 export function safeMemoryText(value: string, max: number): string {
-  const out = value
-    .replace(/([?&](?:token|key|secret|password|code)=)[^&\s]+/gi, "$1[redacted]")
-    .replace(/\b(password|token|secret|api[_-]?key)\s*[:=]\s*\S+/gi, "$1=[redacted]")
-    .replace(/\b(?:bearer\s+)?(?:sk|pk|ghp|mso_mcp)_[a-z0-9_-]{8,}\b/gi, "[redacted]")
+  const out = redactText(value, Number.POSITIVE_INFINITY)
     .replace(/\b[a-f0-9]{48,}\b/gi, "[opaque-id]")
     .trim();
   return out.length > max ? `${out.slice(0, max)}…` : out;
