@@ -19,7 +19,6 @@ import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { requireFullHistory } from "./lib/require-full-history.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "docs", "CHANGELOG.md");
@@ -37,8 +36,9 @@ const TYPES = [
   ["ci", "CI"],
 ];
 const LABEL = new Map(TYPES);
-requireFullHistory(ROOT);
-
+// A shallow clone hides older commits: writing there deletes their entries, a strict check passes wrongly.
+const partial = execSync(`git -C "${ROOT}" rev-parse --is-shallow-repository`, { encoding: "utf8" }).trim() === "true";
+if (partial && (!process.argv.includes("--check") || process.env.MSO_CHANGELOG_STRICT === "1")) throw new Error("partial git history, run: git fetch --unshallow");
 // `%x00` separators: a commit subject may contain anything, including the
 // characters a naive split would choke on.
 const RAW = execSync(
