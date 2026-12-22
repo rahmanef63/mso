@@ -32,11 +32,14 @@ describe("server.mjs hardening & backpressure", () => {
     expect(ensureDefaultNodeEnv(devEnv)).toBe("development");
   });
 
-  it("configures short requestTimeout and headersTimeout on the HTTP server", () => {
+  it("configures short body and header deadlines, with a separate ceiling for uploads", () => {
     expect(SERVER_TIMEOUTS.requestTimeout).toBeLessThanOrEqual(30_000);
     expect(SERVER_TIMEOUTS.headersTimeout).toBeLessThanOrEqual(SERVER_TIMEOUTS.requestTimeout);
     const server = createMsoHttpServer({ dispatch: async () => new Response("ok") });
-    expect(server.requestTimeout).toBe(SERVER_TIMEOUTS.requestTimeout);
+    // One node:http value covers all routes, so it is the upload ceiling. The short
+    // per-route body deadlines are proven in server-lifecycle.test.ts.
+    expect(server.requestTimeout).toBe(SERVER_TIMEOUTS.uploadTimeout);
+    expect(SERVER_TIMEOUTS.bodyIdleTimeout).toBeLessThanOrEqual(30_000);
     expect(server.headersTimeout).toBe(SERVER_TIMEOUTS.headersTimeout);
   });
 

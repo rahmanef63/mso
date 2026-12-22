@@ -27,6 +27,11 @@ export function requestBodyLimit(url) {
   }
 }
 
+/** True for the routes named in LIMITS; they also get an idle deadline, not a total one. */
+export function isLargeBodyRoute(url) {
+  return requestBodyLimit(url) > PROXY_BODY_LIMIT;
+}
+
 /** Routes that bypass Next's middleware body clone. They read their own bytes and
  *  enforce their own cap, so cloning the body twice is wasted memory. Each one must
  *  re-check the managed-app host and the same-origin rule itself. */
