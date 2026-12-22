@@ -131,7 +131,7 @@ The cross-reference audit that informs this taxonomy lives in [`PLUGIN-REFERENCE
 `frontend/svelte/src/lib/shell/` owns the desktop/mobile shell framework (window manager,
 dock, command palette, lock screen, notifications, clipboard, inspector, widgets, force-quit,
 and shortcut help), driven by `frontend/svelte/src/lib/shell/shell-registry.ts`.
-See `docs/SLICE-CATALOG.md` for the current 22-module Svelte inventory; its counts are checked
+See `docs/SLICE-CATALOG.md` for the current Svelte module inventory; its counts are checked
 by `scripts/check-docs.mjs`.
 
 The shell supports macOS, Windows, iOS, Android and Dashboard presentation layers over the
@@ -342,7 +342,7 @@ extension mechanism.
 | `lib/` | Host, auth, HTTP router, MCP, infra and managed-app authorities |
 | `rust-shell/` | Zero-crate Rust shell host (`mso-shell-core`, `mso-shell-host`, Tauri scaffold) |
 | `scripts/` | Install, release gates, service/updater helpers, terminal agent |
-| `frontend/svelte/` | Svelte 5 static cockpit (22 modules) and feature contracts |
+| `frontend/svelte/` | Svelte 5 static cockpit and feature contracts |
 | `schemas/` | Versioned JSON schemas for portable bundles |
 | `templates/` | Shipped app / skill-flow templates |
 
@@ -387,7 +387,7 @@ MSO has a Workflow Graph v2 layer above the existing automation/lifecycle/RASMIC
 
 `frontend/svelte/src/lib/integrations/` hosts the messaging Channels UI alongside Integrations. The provider-neutral runtime lives in `lib/channels/`; provider-specific behavior is limited to adapters. Channel records store only non-secret routing/configuration and exact references to native Integrations connections.
 
-Telegram and Discord credentials remain under `lib/infra/*`. Telegram inbound requests require the configured Bot API webhook secret; Discord inbound requests require Ed25519-signed Interactions. Discord Gateway message ingestion is not part of the current capability.
+Telegram and Discord credentials remain under `lib/infra/*`. Telegram inbound requests require the configured Bot API webhook secret, and a channel that starts an Agent group also requires a default target and accepts only that chat; Discord inbound requests require Ed25519-signed Interactions. Discord Gateway message ingestion is not part of the current capability.
 
 Inbound channel events may dispatch into the existing Workflow Graph engine through the `channel_trigger` node. Outbound automation uses `channel_send`, which calls the same Channels send service as the UI/API. This keeps Channels, Integrations, and Workflows as separate authorities without copying credentials or building a second automation engine. See [CHANNELS.md](./CHANNELS.md).
 

@@ -1,0 +1,26 @@
+name: Commercial license request
+description: Ask for a written license for commercial use of MSO
+title: "[License]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not post contract terms, prices or private contact details.
+        Read [LICENSE-EXCEPTION.md](https://github.com/rahmanef63/mso/blob/main/LICENSE-EXCEPTION.md) first. Only a written grant from the licensor allows commercial use.
+  - type: textarea
+    id: use
+    attributes:
+      label: Intended use
+      description: What will you use MSO for, and which versions?
+    validations:
+      required: true
+  - type: dropdown
+    id: distribution
+    attributes:
+      label: Will third parties receive or use it?
+      options:
+        - No, internal use only
+        - Yes, as part of a product
+        - Yes, as a hosted service
+    validations:
+      required: true

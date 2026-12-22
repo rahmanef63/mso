@@ -77,7 +77,7 @@ The stable server contract is the remote HTTPS endpoint plus OAuth discovery:
 | token | `/oauth/token` |
 | dynamic registration | `/oauth/register` |
 | authorization metadata | `/.well-known/oauth-authorization-server` |
-| protected-resource metadata | `/.well-known/oauth-protected-resource` |
+| protected-resource metadata | `/.well-known/oauth-protected-resource/mcp` (path-specific, RFC 9728) and `/.well-known/oauth-protected-resource` |
 
 The Streamable HTTP route validates any browser `Origin` header before bearer authentication, as
 required by the MCP transport security guidance to prevent DNS rebinding. Server-to-server clients

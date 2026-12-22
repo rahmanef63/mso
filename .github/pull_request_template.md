@@ -2,14 +2,19 @@
 - Change:
 - Risk/rollback:
 
-## Agent validation evidence (required)
+## Validation
+First contribution? Fill in what you ran and write "not run" for the rest. See
+[CONTRIBUTING.md](https://github.com/rahmanef63/mso/blob/main/CONTRIBUTING.md#your-first-pull-request).
+Maintainers and coding agents must fill in every line.
 - Exact branch / HEAD SHA:
 - Targeted regression tests:
 - `bun run pr:local`: PASS / FAIL / BLOCKED (evidence):
 - `bun run pr:security`: PASS / FAIL / BLOCKED (evidence):
 - Missing tooling or environment constraints:
 
-## Remote readiness checklist
+- [ ] `docs/CHANGELOG.md` regenerated with `node scripts/gen-changelog.mjs` after the last commit.
+
+## Before merge (maintainer)
 - [ ] All required GitHub CI and security jobs pass on the **latest HEAD**.
 - [ ] No new unresolved CodeQL/code-scanning security alerts.
 - [ ] All review threads resolved after actual fixes.

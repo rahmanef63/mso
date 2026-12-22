@@ -10,7 +10,7 @@ Detailed usage and installation context moved from the main README. For the shor
   <a href="#install">Install</a> ·
   <a href="https://manef.dev/mso/demo">Interactive demo</a> ·
   <a href="https://mso.manef.dev/">Full demo</a> ·
-  <a href="../media/demo.gif">Recorded GIF</a> ·
+  <a href="./media/demo.gif">Recorded GIF</a> ·
   <a href="../README.md">Documentation</a> ·
   <a href="../SECURITY.md">Security</a>
 </p>

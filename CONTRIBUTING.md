@@ -1,81 +1,88 @@
 # Contributing
 
-MSO is a focused, single-owner project. Issues and pull requests are welcome, but changes
-should preserve the narrow security and deployment model.
+MSO has one maintainer. Issues and pull requests are welcome, most of all small, focused ones.
+MSO is source-available under a noncommercial licence, not OSI open source. Read
+[License](#license--code-of-conduct) before you spend time on a change.
 
-## Setup
+## Your first pull request
+
+You do not need a VPS, Docker, a password or the release tools for a small fix.
+
+1. Fork the repository and clone your fork with full history. The changelog check reads it, so do
+   not use `--depth`. You need Bun >=1.4.2, Node 22.12+, 24.x or 26+, a C++ toolchain and Python 3.
+2. Install and start the demo. It runs in the browser on synthetic data and calls no server:
+
+   ```bash
+   bun install --frozen-lockfile
+   bun run svelte:install
+   MSO_DEMO_MODE=1 bun run dev      # http://localhost:3000
+   ```
+
+3. Create a branch, make one change, and add a test when behaviour changes.
+4. Run the checks that match the change:
+
+   ```bash
+   umask 077                        # some tests need private file modes
+   bun run typecheck
+   bun run test path/to/file.test.ts   # not "bun test", which skips the project setup
+   bun run svelte:check             # only for changes under frontend/svelte
+   node scripts/check-docs.mjs      # only for documentation changes
+   ```
+
+5. Commit with a conventional subject such as `fix(files): keep the folder after a rename`.
+   Then regenerate the changelog, because CI rejects a pull request with a stale one:
+
+   ```bash
+   node scripts/gen-changelog.mjs
+   git add docs/CHANGELOG.md && git commit -m "docs(changelog): record the change"
+   ```
+
+6. Open a **Draft** pull request. Say what you ran and what you could not run. The maintainer
+   reviews it, runs the full gate and does the release. You never run `bun run ship`.
+
+Good first changes: a wrong or unclear sentence in the docs, a missing test for existing behaviour,
+an accessibility fault, or a bug you can reproduce in the demo. Open an issue first for a new
+feature, a new dependency, or any change to login, file access, command execution or MCP scopes.
+
+## Run against a real backend
+
+`bun run dev` alone starts only the interface and reports that the MSO API is unavailable. For real
+data, start the server too. It can read files and run commands as your user, so use a test machine:
 
 ```bash
-bun install
-bun run svelte:install   # frontend/svelte deps (Svelte 5 + SvelteKit static adapter)
-cp .env.example .env.local
-bun run dev
+cp .env.example .env.local          # set OS_LOGIN_PASSWORD and OS_SESSION_SECRET
+PORT=4005 HOSTNAME=127.0.0.1 bun run start
+MSO_SVELTE_API_ORIGIN=http://127.0.0.1:4005 bun run dev      # in a second terminal
 ```
 
-Set `OS_LOGIN_PASSWORD` and `OS_SESSION_SECRET` for live auth. The mock adapters let most UI
-work proceed without VPS credentials or host access.
+The first login shows a device ID. Approve it once with
+`node scripts/approve-device.js <deviceId> "my laptop" --role owner`. The dev server listens on all
+network interfaces, so do this only on a network you trust.
 
-Stack on `main` is Svelte 5 (static adapter) in `frontend/svelte/` plus a Web Fetch router
-(`scripts/server.mjs` + `lib/http/router.ts`) that serves `app/**/route.ts` and the built
-`frontend/svelte/build/` bundle. React, Next.js and the old `frontend/slices/` tree are gone.
+## Full checks
 
-## V2 verification loop
+| Command | What it covers |
+|---|---|
+| `bun run gate:plan` | Lists which checks apply to your diff |
+| `bun run gate:smart` | Typecheck, lint, static checks and affected tests |
+| `bun run svelte:e2e`, `bun run svelte:shells` | Browser suites, after `node_modules/.bin/playwright install chromium` |
+| `bun run pr:local` | The full release gate on a committed branch. Needs Linux and Docker, see below |
+| `bun run pr:security` | The pinned Semgrep and ShellCheck scans. Needs Docker |
 
-```bash
-bun run svelte:check       # svelte-kit sync + svelte-check + node --test unit suite
-bun run svelte:build       # static build into frontend/svelte/build
-bun run svelte:e2e         # browser suites (also run by verify-build.sh)
-bun run svelte:shells      # OS shell matrix (Chromium; also run by the CI verify job)
-bun run check:features     # feature registry + feature.boundaries.json ratchets
-node scripts/check-docs.mjs
-```
+`pr:local` needs the sandbox image from `bun run forge:sandbox` for the Forge tests. If you cannot
+run it, leave the pull request as Draft and say so. CI runs these checks too.
 
-Run `svelte:install` whenever `frontend/svelte/package.json` or its `bun.lock` changes;
-`scripts/run-svelte-if-changed.mjs` does this automatically in the gates.
+`scripts/gates.sh` is the pre-push gate. Install the hook with `bash scripts/gates.sh --install`.
 
-## Before a PR
+On a machine that serves a live MSO from the same checkout, use `mso build` to test a build.
+`bun run build` refuses there, because it would replace files under the running server.
 
-For fast daily iteration on a feature branch:
-
-```bash
-bun run gate:plan       # inspect what changed and which checks apply
-bun run gate:smart      # change-aware typecheck, lint, static checks + affected tests (~20–45 s)
-```
-
-Before marking a PR ready (full local release-gate parity):
-
-```bash
-bun run pr:local        # sets MSO_GATE_FULL=1 on scripts/gates.sh (coverage + out-of-tree build + E2E)
-bun run pr:security     # pinned Semgrep + ShellCheck (requires Docker)
-```
-
-**Conflict-free PR docs:** write per-PR progress notes as a standalone file under
-`docs/progress/YYYY-MM-DD-<slug>.md` instead of prepending to line 1 of `docs/PROGRESS.md`,
-and do **not** edit `docs/CHANGELOG.md` on feature branches (`scripts/gen-changelog.mjs --check`
-defers automatically on PR branches when `docs/CHANGELOG.md` matches `origin/main`; `bun run ship`
-regenerates it on `main`).
-
-`bash scripts/gates-12.sh full` remains available as an explicit step-by-step mirror of the GitHub
-Actions `verify` job (`fast` mode ~2 min, `full` mode ~15–20 min; run only one `gates-12.sh` at
-a time per worktree because concurrent runs share `coverage/` and `/tmp/gate-out.txt`).
-
-`bun run verify` covers typecheck, lint, coverage, repository/feature checks (`check:features`),
-dependency audit, and path-gated Svelte verification (`scripts/run-svelte-if-changed.mjs` runs
-`svelte:install`/`svelte:check`/`svelte:build`/`svelte:e2e` when Svelte sources or its lockfile
-change). `verify-build.sh` compiles a throwaway copy of `HEAD` (`--reflink=auto`, optional
-`MSO_E2E_JOBS=2`) so it is safe even when the checkout is also the production WorkingDirectory.
-It builds the Svelte bundle out of tree; it never touches the live `frontend/svelte/build/`.
-
-Do **not** run a bare production build inside a live production checkout merely to prove
-that code compiles; replacing `frontend/svelte/build/` underneath a running `scripts/server.mjs`
-can serve a half-promoted bundle with stale hashed asset names until the service is replaced.
-`bun run build` is fail-closed there (`scripts/build-safe.sh`); use `mso build` to verify HEAD
-out of tree and `mso deploy` for a production rebuild.
+For a larger change, add a note as `docs/progress/YYYY-MM-DD-<slug>.md`. Do not edit
+`docs/PROGRESS.md`, and never edit `docs/CHANGELOG.md` by hand.
 
 ## Where the CI work actually runs
 
-The `verify` job is fully reproducible locally; the security workflows are not yet, and
-this is deliberate rather than an oversight:
+The `verify` job is reproducible locally. The security workflows are only partly so:
 
 | Workflow | Local equivalent |
 | --- | --- |
@@ -119,36 +126,11 @@ Run the Gitleaks command **from the main checkout, not from a git worktree**. A 
 the same command in the main checkout scanned **1165 commits** and is the only form of the
 check that means anything.
 
-The OSV result depends on `bun.lock`. It reports `No issues found` on a tree that already
-carries the `minimatch` override to 11.0.3, and two medium findings (`minimatch` 3.1.5 and
-10.2.6) on one that does not. If you see those two, the fix exists and your base predates it,
-so rebase rather than adding a second override block.
-
 Two things these catch that the gates do not. Semgrep fails on a **parse warning** under
 `--strict` even with zero findings, so a generic type argument on `await
 importOriginal<...>()` in a test breaks the required check; apply the type with a cast on
 its own `const` instead. Gitleaks scans all history, so a secret in an old commit fails the
 check regardless of what your diff contains.
-
-The committed source of truth for pre-push policy is `scripts/gates.sh`. The actual
-`.git/hooks/pre-push` file is intentionally a tiny untracked shim. Install/reinstall it with:
-
-```bash
-bash scripts/gates.sh --install
-```
-
-On feature branches, `scripts/gates.sh` runs change-aware `scripts/run-smart-gate.mjs --pr-fast`
-so iterative pushes stay fast (~20–45 s). On `main` (`bun run ship`) or with `MSO_GATE_FULL=1`
-(`bun run pr:local`), it runs the full typecheck/lint/coverage/feature/docs/changelog checks,
-strict dependency audit, and out-of-tree build + browser E2E, ending with both:
-
-```text
-audit: clean at high/critical.
-build: HEAD compiles (out-of-tree).
-```
-
-The GitHub CI workflow is still useful for a clean-checkout dependency/install proof,
-especially after changes to `package.json`, `bun.lock` or installer/release scripts.
 
 ## Conventions
 
@@ -185,10 +167,12 @@ A Git push by itself is not deployment. See [`docs/DEVELOPMENT.md`](./docs/DEVEL
 
 ## License & Code of Conduct
 
-Participation in this repository is governed by [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
-MSO is licensed under [PolyForm Noncommercial 1.0.0](./LICENSE) (free for personal, educational,
-and noncommercial use; commercial use or resale requires a written license per
-[`LICENSE-EXCEPTION.md`](./LICENSE-EXCEPTION.md)).
+[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md) applies to everyone who takes part here.
+
+MSO is licensed under [PolyForm Noncommercial 1.0.0](./LICENSE). It is free for noncommercial
+purposes; commercial use needs a [written license](./LICENSE-EXCEPTION.md). There is no contributor
+agreement. GitHub's terms place a contribution under the licence of the repository, so only submit
+work you may license that way.
 
 ## Security issues
 

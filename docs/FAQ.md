@@ -11,7 +11,14 @@ one responsive browser UI.
 Treat an authenticated Owner session like SSH. MSO has signed sessions, device approval,
 filesystem bounds, rate limits and audits, but no third-party security audit. Prefer
 Tailscale/VPN or a tightly controlled HTTPS reverse proxy. Public showcases should use a
-separate `NEXT_PUBLIC_OS_DEMO=1` mock-only build.
+separate mock-only build (see [Public demo mode](./INSTALL.md#11-public-demo-mode)).
+
+### Is MSO open source?
+
+Not in the OSI sense. The source is public under [PolyForm Noncommercial 1.0.0](../LICENSE): you can
+read, run, change and share it for noncommercial purposes. Commercial use needs a
+[written license](../LICENSE-EXCEPTION.md). Code from before the license change keeps its MIT grant;
+see [license history](./LICENSE-HISTORY.md).
 
 ### Why password plus device approval?
 
@@ -101,7 +108,7 @@ with the daemon's host privileges; MSO's browser origin split does not sandbox d
 
 Vendor SPAs need `allow-same-origin`. On the cockpit origin that would share the owner's
 browser realm/session. The safe default is no embedded dashboard; split-origin embedding is
-an explicit two-variable deployment decision. See `docs/MANAGED-APPS.md`.
+an explicit deployment decision. See `docs/MANAGED-APPS.md`.
 
 ### Can ChatGPT control MSO?
 

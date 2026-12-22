@@ -129,7 +129,7 @@ avoid them unless you are deliberately changing those boundaries.
 
 ### Upgrading an older MSO install
 
-Modern installations update through **Settings → Update MSO** or `mso update`. Releases from before those
+Installations on branch `main` update through **Settings → Update MSO** or `mso update`. Releases from before those
 surfaces existed cannot invoke an updater they do not have. For those installations, re-run the current
 one-line installer exactly as if installing fresh. Before choosing `$HOME/mso`, it reads the active
 `mso.service` WorkingDirectory and upgrades that checkout in place. Existing `.env.local` credentials and
@@ -137,7 +137,10 @@ one-line installer exactly as if installing fresh. Before choosing `$HOME/mso`, 
 
 If the old install has no systemd service, pass its known checkout explicitly with `--dir PATH` (or
 `MSO_DIR`). The installer refuses an uncommitted checkout or unsafe concurrent update rather than
-resetting local work. After the bridge upgrade, normal future maintenance is simply:
+resetting local work. After the bridge upgrade, the next step depends on the checkout.
+A default install stays on the exact pinned release, a detached Git checkout, and `mso update`
+refuses there with "software updates require the checkout to be on main". Re-run the installer to
+get the next release. A checkout that was on `main` stays on `main` and uses:
 
 ```bash
 mso update status
@@ -164,7 +167,7 @@ mso onboard
 
 It first approves the **local CLI device** as Owner in the device allowlist (a process already running
 as the owning Unix account has equivalent host authority). On a loopback install it then verifies the
-MSO `/api/health` contract; when WSL has no active system service it can start the already-built Next
+MSO `/api/health` contract; when WSL has no active system service it can start the already-built
 production runtime itself, still bound to loopback, before proving the authenticated session. A dead
 runtime is reported as a runtime problem — it is not misreported as a device-approval failure. API keys are read with terminal echo
 disabled and posted from stdin; they are not placed in the CLI/curl argv.
@@ -253,9 +256,7 @@ directory, use the exact PATH command it prints for that shell; the profile chan
 persisted for future shells.
 
 If Bun 1.3.x reports `could not open bin metadata file` / `Bun failed to remap this bin`, that
-is a package-bin metadata failure rather than evidence that the installed Next package is absent.
-The supported installer does not use `bun run build` for the production build anymore: it invokes
-Next's Node entrypoint directly. The CLI has already been installed at that point, so even an
+is a package-bin metadata failure in an old Bun version. MSO needs Bun >=1.4.2. The CLI has already been installed at that point, so even an
 unrelated build failure leaves `mso -h` available and the installer still exits non-zero with the
 failed phase. Re-running the same one-liner is the supported recovery path.
 
@@ -380,6 +381,15 @@ Terminate TLS at the reverse proxy and forward to `127.0.0.1:4005`. Preserve the
 and client IP headers consistently. Set `OS_PUBLIC_ORIGIN=https://mso.example.com` when a
 reverse proxy is the stable public origin; MCP discovery and managed-app CSP use it as
 deployment-owned authority.
+
+Also set `OS_TRUSTED_PROXY_HOPS` in `.env.local` and restart MSO. It is the number of proxies in
+front of MSO that you control and that append to `X-Forwarded-For`: `1` for one proxy or tunnel,
+`2` for Cloudflare in front of nginx.
+
+- Unset or `0`: MSO ignores the header, so all public visitors share one login limit. A stranger
+  who guesses passwords can lock you out.
+- Too high: MSO trusts an address that the visitor can forge, and the limit stops working.
+- Any value above `0` is safe only when nobody can reach the app port without passing the proxies.
 
 Do not bind `0.0.0.0` merely because a reverse proxy exists. Bind wider only when the host
 firewall/network design explicitly requires it.
@@ -512,12 +522,10 @@ powers it on only when needed.
 
 The noVNC document is never served on the cockpit origin and does not need the cockpit
 Domain cookie. MSO gives an authenticated Operator/Owner a short-lived viewer ticket; the
-separate viewer host exchanges it for a host-only HttpOnly cookie before noVNC loads. When
-`OS_SESSION_COOKIE_DOMAIN=mso.example.com`, the safe default is `camoufox.example.com`; with a
-host-only cockpit at `mso.example.com`, the same sibling is derived from `OS_PUBLIC_ORIGIN`.
+separate viewer host exchanges it for a host-only HttpOnly cookie before noVNC loads. For a
+cockpit at `mso.example.com`, the viewer host `camoufox.example.com` is derived from `OS_PUBLIC_ORIGIN`.
 Provision DNS/TLS for that host, or set `CAMOUFOX_VIEWER_ORIGIN` to another isolated HTTPS
-origin. A broad two-label Domain cookie has no safely inferable sibling and therefore requires
-an explicit isolated viewer origin. Keep `CAMOUFOX_NOVNC_URL` loopback-only. The historical
+origin. Keep `CAMOUFOX_NOVNC_URL` loopback-only. The historical
 `/camoufox-vnc/*` route intentionally returns 404; the viewer gate never forwards cockpit
 cookies or authorization to noVNC.
 
@@ -616,22 +624,25 @@ split-origin embedding, configure:
 
 ```dotenv
 NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE={id}.mso.example.com
-OS_SESSION_COOKIE_DOMAIN=.mso.example.com
 OS_PUBLIC_ORIGIN=https://mso.example.com
 ```
 
 Provision DNS/TLS only for explicit hostnames you intend to embed (`hermes`, `openclaw`,
-and optionally `9router`) and sign out/in after changing the cookie domain. These records
+and optionally `9router`). `OS_SESSION_COOKIE_DOMAIN` is obsolete: the session cookie is always
+host-only, and each app host gets its own ticket. These records
 are optional and are not created by managed-app install. There is no supported same-origin
 iframe fallback. See `docs/MANAGED-APPS.md` and `docs/9ROUTER-INTEGRATION.md`.
 
 ## 11. Public demo mode
 
-The public mock-only showcase is hosted at [https://manef.dev/mso/demo](https://manef.dev/mso/demo) (responsive Desktop/Tablet/Phone preview frame) and [https://mso.manef.dev/](https://mso.manef.dev/) (full standalone demo workspace). Any self-hosted public showcase must be a separate checkout/service built with:
+The public mock-only showcase is hosted at [https://manef.dev/mso/demo](https://manef.dev/mso/demo) (responsive Desktop/Tablet/Phone preview frame) and [https://mso.manef.dev/](https://mso.manef.dev/) (full standalone demo workspace). Any self-hosted public showcase must be a separate checkout/service. It needs both flags:
 
 ```bash
-NEXT_PUBLIC_OS_DEMO=1 bun run build
+MSO_DEMO_MODE=1 bun run build            # interface with synthetic data and no login
+NEXT_PUBLIC_OS_DEMO=1 bun run start      # server in demo mode
 ```
+
+To look at the interface on your own machine, `MSO_DEMO_MODE=1 bun run dev` is enough.
 
 Demo mode is mock-only: no normal owner auth, no live host API, no real PTY/exec, no MCP and
 no API-key storage. Do not toggle demo mode in the production owner checkout.
@@ -640,7 +651,9 @@ no API-key storage. Do not toggle demo mode in the production owner checkout.
 
 ### Operator update
 
-Use Settings → Update MSO or:
+A default install is a detached release checkout. Update it by running the installer again;
+`mso update` refuses there. To follow `main` instead, run the installer once with `--ref main`.
+Everything below is for a checkout on branch `main`. Use Settings → Update MSO or:
 
 ```bash
 mso update status     # fetch + show incoming commits and labeled CLI/build identity
