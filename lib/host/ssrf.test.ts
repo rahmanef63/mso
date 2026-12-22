@@ -72,4 +72,17 @@ describe("custom-provider network boundary", () => {
     await expect(resolveSafeProviderEndpoint("https://provider.example/v1", publicResolver))
       .resolves.toMatchObject({ address: "203.0.114.9", family: 4 });
   });
+
+  // On a NAT64/6to4 network these reach the embedded IPv4 address, so a public-looking
+  // AAAA answer could otherwise name the metadata service or a LAN host.
+  it.each([
+    "64:ff9b::a9fe:a9fe", "64:ff9b::10.0.0.7", "64:ff9b:1::1.1.1.1", "2002:7f00:1::1",
+    "2002:c0a8:101::1", "::ffff:0:169.254.169.254", "fec0::1",
+  ])("refuses the private address carried by %s", (address) => {
+    expect(isForbiddenProviderAddress(address)).toBe(true);
+  });
+
+  it.each(["64:ff9b::1.1.1.1", "2002:101:101::1", "2606:4700:4700::1111"])("still allows public %s", (address) => {
+    expect(isForbiddenProviderAddress(address)).toBe(false);
+  });
 });

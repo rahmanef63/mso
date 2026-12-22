@@ -12,6 +12,7 @@ case "${1-}" in
     mso_passwd "$ROOT" "$@"
     exit $? ;;
   heartbeat)
+    if [[ "${2-}" =~ ^(-h|--help|help)$ ]]; then echo "usage: mso heartbeat [once|install-cron|remove-cron]"; exit 0; fi
     [ -z "$BASE_OVERRIDE" ] || die "heartbeat is local-only; omit --base"
     shift
     MSO_GATEWAY_ROOT="$ROOT" MSO_GATEWAY_ENV="${ENV_OVERRIDE:-${MSO_ENV:-${OS_ENV:-$ROOT/.env.local}}}" exec "$ROOT/scripts/mso-heartbeat" "$@" ;;

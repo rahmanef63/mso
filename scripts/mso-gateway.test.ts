@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   CLI, GATEWAY, VERSION, fixture, readFileSnapshot, readState, runGateway as run
 } from "./mso-gateway-test-fixture";
+import { processRuns } from "./test-support/process-alive";
 
 describe("mso public gateway", () => {
   it("runs a temporary HTTPS gateway without publishing the MSO app port", () => {
@@ -29,7 +30,7 @@ describe("mso public gateway", () => {
 
     expect(run(["stop"], f.baseEnv)).toContain("MSO remains loopback-only");
     expect(fs.existsSync(state.path)).toBe(false);
-    expect(() => process.kill(state.value.tunnelIdentity.pid, 0)).toThrow();
+    expect(processRuns(state.value.tunnelIdentity.pid)).toBe(false);
   }, 15_000);
 
   it("verifies a Quick Tunnel through Cloudflare DoH when the local resolver still has NXDOMAIN", () => {

@@ -135,7 +135,7 @@
     {isMarkdown}
     {showPreview}
     {terminalOpen}
-    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => { if (editorWidth <= 640) explorerPreference = false; void editor?.openTab(pathInput); }}
+    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => { if (editorWidth <= 640) explorerPreference = false; void editor?.openTab(pathInput.trim()); }}
     onToggleExplorer={() => { explorerPreference = !explorerOpen; }} onToggleWrap={() => { wordWrap = !wordWrap; }}
     onDecreaseFont={() => { fontSize = Math.max(11, fontSize - 1); }} onIncreaseFont={() => { fontSize = Math.min(20, fontSize + 1); }}
     onToggleFind={() => { barMode = barMode === "find" ? null : "find"; }} onTogglePreview={() => { showPreview = !showPreview; }}
@@ -163,7 +163,12 @@
 
       {#if ws.globalError}<p class="inline-feedback error" role="alert">{ws.globalError}</p>{/if}
       {#if activeTab?.notice}<p class="inline-feedback ok" role="status">{activeTab.notice}</p>{/if}
+      {#if activeTab?.readOnly}<p class="inline-feedback" role="note">{activeTab.readOnly}</p>{/if}
       {#if activeTab?.actionError}<p class="inline-feedback error" role="alert">{activeTab.actionError}</p>{/if}
+      {#if activeTab?.conflict}<div class="inline-feedback conflict-actions">
+        <button type="button" disabled={activeTab.saving} onclick={() => void editor?.saveTab(activeTab.path, true)}>Overwrite file</button>
+        <button type="button" disabled={activeTab.saving} onclick={() => void editor?.reloadTab(activeTab.path)}>Discard my edits and reload</button>
+      </div>{/if}
 
       <div class="workspace-split" class:split-active={showPreview && isMarkdown && editorStateKind === "ready"}>
         {#if !activeTab}
@@ -180,7 +185,7 @@
             <button type="button" class="empty-btn" onclick={() => void editor?.openTab(activeTab.path)}>Retry</button>
           </div>
         {:else}
-          <EditorSurface bind:this={surfaceRef} path={activeTab.path} content={activeTab.content} language={activeTab.language} disabled={activeTab.saving} {wordWrap} {fontSize} activeLine={activeTab.cursor.ln} onChange={(next) => editor?.updateContent(next)} onCursorChange={(pos) => editor?.setCursor(pos)}
+          <EditorSurface bind:this={surfaceRef} path={activeTab.path} content={activeTab.content} language={activeTab.language} disabled={activeTab.saving || Boolean(activeTab.readOnly)} {wordWrap} {fontSize} activeLine={activeTab.cursor.ln} onChange={(next) => editor?.updateContent(next)} onCursorChange={(pos) => editor?.setCursor(pos)}
           />
           {#if showPreview && isMarkdown}
             <div class="preview-slot"><MarkdownPreview path={activeTab.path} content={activeTab.content} /></div>

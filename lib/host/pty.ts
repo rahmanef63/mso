@@ -114,12 +114,13 @@ export async function openPty(opts: {
   cwd?: string;
   owner: string;
 }): Promise<{ id: string; cwd: string }> {
+  const cwd = await resolveCwd(opts.cwd); // write-root bounded; explicit invalid paths fail
+  // No await from the count to sessions.set below, or parallel opens all pass the cap.
   let live = 0;
   for (const s of sessions.values()) if (!s.dead) live++;
   if (live >= MAX_SESSIONS && !reclaimDetachedSlot())
     throw new HostError(`Too many terminal sessions (max ${MAX_SESSIONS}) — close one first`);
 
-  const cwd = await resolveCwd(opts.cwd); // write-root bounded; explicit invalid paths fail
   const isWindows = process.platform === "win32";
   const shell = isWindows
     ? process.env.POWERSHELL_EXE || "powershell.exe"

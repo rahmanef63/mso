@@ -51,7 +51,7 @@ case "$cmd" in
             (.containers[] | [
               .id, .name, .state, (.labels.user // "-"), (.labels.bot // "-"), (.ports // "-")
             ] | @tsv)
-          end' | column -t -s "$(printf '\t')" ;;
+          end' | { if command -v column >/dev/null 2>&1; then column -t -s "$(printf '\t')"; else cat; fi; } ;;
       screenshot)
         c="${1-}"; [ -n "$c" ] || die "usage: mso $U_desktop"
         [[ $c =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "invalid container id: $c"

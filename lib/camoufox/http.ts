@@ -7,7 +7,7 @@ import { apiError, readJson } from "@/lib/host/request-api";
 import { probeViewerTransport } from "@/lib/camoufox/viewer-transport";
 import { audit } from "@/lib/host/audit-api";
 import { rateLimited } from "@/lib/host/limits-api";
-import { getSessionContext } from "@/lib/auth/require-session";
+import { getSessionActor, getSessionContext } from "@/lib/auth/require-session";
 import { roleAtLeast } from "@/lib/auth/roles";
 import { camoufoxViewerOrigin } from "@/lib/camoufox/origin";
 import { createCamoufoxViewerTicket } from "@/lib/camoufox/viewer-auth";
@@ -37,7 +37,7 @@ export async function handlePostCamoufoxService(req: Request): Promise<Response>
     return Response.json({ error: "too many operations" }, { status: 429 });
   }
   try {
-    const { action } = (await readJson(req)) as { action?: unknown };
+    const { action } = ((await readJson(req)) ?? {}) as { action?: unknown };
     if (action !== "start" && action !== "stop") {
       return Response.json({ error: "action must be 'start' or 'stop'" }, { status: 400 });
     }
@@ -45,6 +45,7 @@ export async function handlePostCamoufoxService(req: Request): Promise<Response>
     const status = await setCamoufoxEnabled(action === "start");
     audit({
       action: "camoufox.power",
+      actor: await getSessionActor(),
       target: "camoufox-vnc.service",
       ok: status.running === (action === "start"),
       detail: action,

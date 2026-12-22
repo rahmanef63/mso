@@ -117,6 +117,7 @@
     <p>Could not load {label}.</p>
     <div class="lazy-modal-error-actions">
       <button type="button" onclick={() => ensureLoaded(key)}>Retry</button>
+      <button type="button" onclick={() => location.reload()}>Reload MSO</button>
       <button type="button" onclick={onDismiss}>Close</button>
     </div>
   </div>

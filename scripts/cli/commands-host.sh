@@ -38,7 +38,9 @@ case "$cmd" in
   upload)
     src="${1:?local file}"; dst="${2:?destination dir on the host}"
     [ -f "$src" ] || die "no such local file: $src"
-    req -F "dest=$dst" -F "file=@$src" "$B/api/v1/fs/upload" ;;
+    # curl's -F syntax gives ; , " \ and a leading @ or < special meaning.
+    src="${src//\\/\\\\}"; printf -v src 'file=@"%s"' "${src//\"/\\\"}"
+    req -F "$src" --form-string "dest=$dst" "$B/api/v1/fs/upload" ;;
 
   # ── host ─────────────────────────────────────────────────────────────────
   exec)   jpost "/api/v1/exec/run" "$(jq -n --arg c "$*" '{cmd:$c}')" ;;
@@ -112,13 +114,13 @@ case "$cmd" in
     chk "curl"           "command -v curl"  "install curl"
     chk "jq"             "command -v jq"    "install jq"
     chk "node"           "node '$ROOT/scripts/check-node-runtime.mjs'"  "install Node 22.12+, 24.x or 26+"
-    chk "env file"       "[ -f '$ENVF' ]"   "no $ENVF — copy .env.example and fill it"
+    chk "env file"       "[ -f \"\$ENVF\" ]"   "no $ENVF — copy .env.example and fill it"
     # A narrow leftover fetch refspec pins one remote branch name; once that
     # branch is deleted, every fetch/pull dies with "couldn't find remote ref".
     # shellcheck source=scripts/cli/doctor-git.sh
     source "$ROOT/scripts/cli/doctor-git.sh"
     doctor_report_fetch_refspecs "$ROOT" "$fix" || fails=$((fails+1))
-    chk "login password" "[ -n '$PASS' ]"   "OS_LOGIN_PASSWORD unset in $ENVF"
+    chk "login password" "[ -n \"\$PASS\" ]"   "OS_LOGIN_PASSWORD unset in $ENVF"
     chk "session secret" "[ -n \"\${OS_SESSION_SECRET-}\" ]" "OS_SESSION_SECRET unset in $ENVF"
 
     # Browser login is stricter than CLI reachability: the session cookie is

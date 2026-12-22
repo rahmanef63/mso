@@ -58,14 +58,17 @@ export function mediaExtensions(kind: Exclude<MediaKind, "unsupported">): readon
   return KIND_EXT[kind];
 }
 
-export function classifyMediaKind(path: string): MediaKind {
-  const clean = path.trim().split(/[?#]/, 1)[0] ?? "";
-  const base = clean.split(/[\\/]/).pop() ?? "";
-  if (!base) return "unsupported";
-  if (!base.includes(".")) {
-    return BARE_TEXT_NAMES.has(base.toLowerCase()) ? "text" : "unsupported";
-  }
+function classifyName(name: string): MediaKind {
+  const base = name.split(/[\\/]/).pop() ?? "";
+  if (!base.includes(".")) return BARE_TEXT_NAMES.has(base.toLowerCase()) ? "text" : "unsupported";
   const dot = base.lastIndexOf(".");
   if (dot <= 0 || dot === base.length - 1) return "unsupported";
   return EXT_KIND.get(base.slice(dot + 1).toLowerCase()) ?? "unsupported";
+}
+
+/** "#" and "?" are legal in host file names, so they only count as a URL suffix when the full name has no known type. */
+export function classifyMediaKind(path: string): MediaKind {
+  const full = path.trim();
+  const kind = classifyName(full);
+  return kind === "unsupported" ? classifyName(full.split(/[?#]/, 1)[0] ?? "") : kind;
 }

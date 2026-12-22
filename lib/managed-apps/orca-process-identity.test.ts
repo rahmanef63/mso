@@ -122,7 +122,7 @@ describe("receipt containment and process identity", () => {
     expect(verifyOrcaProcessIdentity(validReceipt, null, root)).toBe(false);
     expect(verifyOrcaProcessIdentity(validReceipt, snapshot({ pid: 999 }), root)).toBe(false);
     expect(verifyOrcaProcessIdentity(validReceipt, snapshot({ startTicks: "1" }), root)).toBe(false);
-    expect(verifyOrcaProcessIdentity(validReceipt, snapshot({ uid: 0 }), root)).toBe(false);
+    expect(verifyOrcaProcessIdentity(validReceipt, snapshot({ uid: snapshot().uid + 1 }), root)).toBe(false);
     expect(verifyOrcaProcessIdentity(validReceipt, snapshot({ exe: "/usr/bin/node" }), root)).toBe(false);
     expect(verifyOrcaProcessIdentity(validReceipt, snapshot({ argv: ["/usr/bin/node", "other.js"] }), root)).toBe(false);
   });

@@ -66,12 +66,13 @@ function collectCpu(stat: SysStats): SnapshotCpu {
     load_avg_1m: loads ? round2(loads[0] ?? 0) : null, load_avg_5m: loads ? round2(loads[1] ?? 0) : null, load_avg_15m: loads ? round2(loads[2] ?? 0) : null,
   };
 }
-const VIRTUAL_FS = /^(tmpfs|devtmpfs|udev|none|proc|sysfs|cgroup2?|devpts|mqueue|securityfs|pstore|debugfs|tracefs|configfs|fusectl|hugetlbfs|autofs|binfmt_misc|nsfs)$/;
+const VIRTUAL_FS = /^(tmpfs|devtmpfs|udev|none|proc|sysfs|cgroup2?|devpts|mqueue|securityfs|pstore|debugfs|tracefs|configfs|fusectl|hugetlbfs|autofs|binfmt_misc|nsfs|efivarfs)$/;
 function parseDf(output: string): SnapshotDisk[] {
   const disks: SnapshotDisk[] = [];
   for (const line of output.split("\n").slice(1)) {
     const match = /^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)%\s+(.+)$/.exec(line.trim());
     if (!match || VIRTUAL_FS.test(match[1])) continue;
+    if (match[1].startsWith("/dev/loop") && match[5] === "100") continue; // snap/ISO image: full by construction
     disks.push({ mount: match[6].trim(), total_bytes: Number(match[2]) * 1024, used_bytes: Number(match[3]) * 1024, available_bytes: Number(match[4]) * 1024, used_percent: Number(match[5]) });
   }
   return disks;
@@ -79,7 +80,9 @@ function parseDf(output: string): SnapshotDisk[] {
 async function collectDisks(stat: SysStats): Promise<SnapshotDisk[]> {
   if (process.platform !== "win32") {
     try {
-      const { stdout } = await execFileAsync("df", ["-kP"], { timeout: 3000, maxBuffer: 1_000_000 });
+      // Exit 1 means some mount was unreadable; the rows for the others are still valid.
+      const { stdout } = await execFileAsync("df", ["-kP"], { timeout: 3000, maxBuffer: 1_000_000 })
+        .catch((error: { stdout?: string }) => ({ stdout: error.stdout ?? "" }));
       const disks = parseDf(stdout);
       if (disks.length) return disks;
     } catch { /* fall through to stats disk */ }
@@ -118,7 +121,7 @@ async function collectGpu(): Promise<SnapshotGpu> {
 const SECRET_FLAG = /(^|[-_])(password|passwd|pass|pwd|token|secret|api-?key|apikey|key|auth|authorization|credential|credentials)([-_]|$)/i;
 export function redactProcessArgs(cmd: string): string {
   if (!cmd) return cmd;
-  let out = cmd.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, "$1[REDACTED]@");
+  let out = cmd.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]*):([^/\s@]+)@/gi, "$1[REDACTED]@");
   out = out.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [REDACTED]");
   out = out.replace(/(--[A-Za-z0-9][A-Za-z0-9-]*)(\s*=\s*|\s+)(?:"[^"]*"|'[^']*'|[^\s]+)/g, (match, flag: string, sep: string) =>
     SECRET_FLAG.test(flag) ? `${flag}${sep}[REDACTED]` : match);

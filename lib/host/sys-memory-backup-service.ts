@@ -43,11 +43,11 @@ export async function handlePostSysMemoryBackup(req: Request): Promise<Response>
     return json({ error: "rate_limited" }, { status: 429, headers });
   }
   try {
-    const body = (await readJson(req)) as { action?: unknown; confirm?: unknown; id?: unknown; manifest_sha256?: unknown };
+    const body = ((await readJson(req)) ?? {}) as { action?: unknown; confirm?: unknown; id?: unknown; manifest_sha256?: unknown };
     if (body.confirm !== true) return json({ error: "explicit_confirmation_required" }, { status: 400, headers });
     if (body.action !== "create" && body.action !== "verify") return json({ error: "unknown_action" }, { status: 400, headers });
     const result = body.action === "create" ? await createMemoryBackup() : await verifyMemoryBackup(String(body.id ?? ""), String(body.manifest_sha256 ?? ""));
-    await audit({ action: "sys.memory-backup", target: result.id, ok: true, detail: String(body.action) });
+    await audit({ action: "sys.memory-backup", actor: context.session.device_id, target: result.id, ok: true, detail: String(body.action) });
     return json(result, { headers });
   } catch (error) {
     return failure(error);

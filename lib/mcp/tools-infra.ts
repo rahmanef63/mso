@@ -1,7 +1,7 @@
 import { withIntegrationSelection } from "@/lib/infra/connection-service";
 import { selectionFrom } from "@/lib/infra/connection-dispatch";
 import { INTEGRATION_SELECTOR_SCHEMA } from "./tools-integrations";
-import { doctorInfraProvider, ensureDokployProject, INFRA_PROVIDER_IDS, isInfraProviderId, listCloudflareZones, listDokployApplications, listDokployProjects, readInfraProvider, summarizeInfraProvider, upsertCloudflareDns, upsertDokployPublicBuildEnv, upsertHostingerDns } from "@/lib/infra";
+import { doctorInfraProvider, ensureDokployProject, INFRA_PROVIDER_IDS, isInfraProviderId, listCloudflareZones, listDokployApplications, listDokployProjects, listInfraProviders, upsertCloudflareDns, upsertDokployPublicBuildEnv, upsertHostingerDns } from "@/lib/infra";
 import { type McpTool, S, str } from "./tool-kit";
 
 const dnsSchema = {
@@ -18,7 +18,7 @@ const BASE_INFRA_TOOLS: McpTool[] = [
     scope: "read",
     annotations: { readOnlyHint: true, idempotentHint: true },
     inputSchema: S({}),
-    run: async () => Promise.all(INFRA_PROVIDER_IDS.map(async (id) => summarizeInfraProvider(id, await readInfraProvider(id)))),
+    run: () => listInfraProviders(),
   },
   {
     name: "infra_provider_doctor",

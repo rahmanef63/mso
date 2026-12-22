@@ -55,7 +55,11 @@ export async function approve(form: FormData, expectedIssuer = configuredIssuer(
     return { ok: false, error: "This client must register before requesting authorization." };
   }
   if (!client) {
-    await ensureClient(clientId, [redirectUri]);
+    try { await ensureClient(clientId, [redirectUri]); }
+    catch (error) {
+      if (error instanceof Error && error.message === "MCP client registration capacity reached") return { ok: false, error: "Too many clients are waiting for approval. Try again in an hour." };
+      throw error;
+    }
     return approveRegistered({ clientId, redirectUri, challenge, state, scope, resource, issuer, offlineAccess, profile: "full" });
   }
   if (!client.redirectUris.includes(redirectUri)) {

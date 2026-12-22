@@ -23,6 +23,8 @@
   let isOwner = $derived(role === "owner");
   let loading = $state(true);
   let loadError = $state<string | null>(null);
+  let loaded = false;
+  let hasData = $state(false);
 
   // Alfa cross-session memory facts
   let memories = $state<MemoryFact[]>([]);
@@ -32,7 +34,8 @@
 
   // Server memory backup state
   let backupScan = $state<MemoryBackupScan | null>(null);
-  let backupHistory = $state<MemoryBackupHistoryEntry[]>([]);
+  /** null until the host answered: an unreadable history is not an empty one. */
+  let backupHistory = $state<MemoryBackupHistoryEntry[] | null>(null);
   let backupError = $state<string | null>(null);
   let backupBusy = $state<"scan" | "create" | "verify" | null>(null);
   let confirmCreateBackup = $state(false);
@@ -52,7 +55,7 @@
     abortCtrl?.abort();
     const ctrl = new AbortController();
     abortCtrl = ctrl;
-    loading = true;
+    loading = !loaded;
     loadError = null;
     backupError = null;
     try {
@@ -62,12 +65,16 @@
           backupError = formatError(err, "Could not preview server memory backup.");
           return null;
         }),
-        readMemoryBackupHistory(ctrl.signal).catch(() => ({ items: [] as MemoryBackupHistoryEntry[], nextOffset: null })),
+        readMemoryBackupHistory(ctrl.signal).catch((err) => {
+          backupError ??= formatError(err, "Could not read saved memory backups.");
+          return null;
+        }),
       ]);
       if (ctrl.signal.aborted) return;
       memories = factsRes;
       backupScan = scanRes;
-      backupHistory = histRes.items;
+      backupHistory = histRes?.items ?? null;
+      loaded = hasData = true;
     } catch (err) {
       if (ctrl.signal.aborted) return;
       loadError = formatError(err, "Could not load memory settings.");
@@ -123,17 +130,21 @@
     }
   }
 
+  async function readBackupState() {
+    const [scan, hist] = await Promise.all([
+      readMemoryBackupPreview(new AbortController().signal),
+      readMemoryBackupHistory(new AbortController().signal),
+    ]);
+    backupScan = scan;
+    backupHistory = hist.items;
+  }
+
   async function handleRescanBackup() {
     if (!isOwner || backupBusy) return;
     backupBusy = "scan";
     backupError = null;
     try {
-      const [scan, hist] = await Promise.all([
-        readMemoryBackupPreview(new AbortController().signal),
-        readMemoryBackupHistory(new AbortController().signal),
-      ]);
-      backupScan = scan;
-      backupHistory = hist.items;
+      await readBackupState();
     } catch (err) {
       backupError = formatError(err, "Could not scan memory backup sources.");
     } finally {
@@ -152,7 +163,7 @@
       const snap = await createMemoryBackupSnapshot(new AbortController().signal);
       latestSnapshot = snap;
       notice = `Created memory backup snapshot ${snap.id} (${formatBytes(snap.compressedBytes)}).`;
-      await handleRescanBackup();
+      await readBackupState();
     } catch (err) {
       backupError = formatError(err, "Could not create memory backup snapshot.");
     } finally {
@@ -167,7 +178,7 @@
     verification = null;
     try {
       verification = await verifyMemoryBackupSnapshot(id, manifestSha256, new AbortController().signal);
-      await handleRescanBackup();
+      await readBackupState();
     } catch (err) {
       backupError = formatError(err, "Could not verify memory backup snapshot.");
     } finally {
@@ -176,19 +187,22 @@
   }
 </script>
 
-<div class="memory-section" data-memory-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}>
+<div class="memory-section" data-memory-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError && !hasData ? "error" : "ready"}>
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to inspect saved Alfa memories and manage server memory backups.
     </p>
   {:else if loading}
     <p class="status-msg" role="status">Loading memory facts and backup snapshots...</p>
-  {:else if loadError}
-    <div class="feedback error" role="alert">
-      <p>{loadError}</p>
-      <button type="button" onclick={() => void refreshAll()}>Retry</button>
-    </div>
   {:else}
+    {#if loadError}
+      <div class="feedback error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" onclick={() => void refreshAll()}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  {#if isOwner && !loading && hasData}
     {#if notice}<p class="feedback ok" role="status">{notice}</p>{/if}
     {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 
@@ -340,8 +354,10 @@
       {/if}
 
       <div class="history-block">
-        <h4 class="sub-heading">Saved Snapshots ({backupHistory.length})</h4>
-        {#if backupHistory.length === 0}
+        <h4 class="sub-heading">Saved Snapshots{backupHistory ? ` (${backupHistory.length})` : ""}</h4>
+        {#if !backupHistory}
+          <p class="status-msg">The saved snapshots could not be read. Use Rescan to try again.</p>
+        {:else if backupHistory.length === 0}
           <p class="status-msg">No saved backup snapshots found yet.</p>
         {:else}
           <ul class="item-list">

@@ -29,6 +29,7 @@ export type MultipartPart = {
 const DASH = 0x2d; // "-"
 const CR = 0x0d;
 const LF = 0x0a;
+const MAX_FRAMING = 64 * 1024; // preamble, boundary line or one header block
 
 export function boundaryFromContentType(ct: string | null): string {
   const m = /;\s*boundary=(?:"([^"]+)"|([^;]+))/i.exec(ct ?? "");
@@ -84,6 +85,13 @@ export async function* parseMultipart(
     return true;
   }
 
+  /** Everything between file bodies is small. Buffering it up to the body limit would
+   *  copy the growing buffer on every chunk and stall the whole server. */
+  async function pullFraming(): Promise<boolean> {
+    if (buf.length > MAX_FRAMING) throw new HostError("malformed multipart framing");
+    return pull();
+  }
+
   // Skip the preamble up to the first boundary line.
   const first = new TextEncoder().encode(`--${boundary}`);
   for (;;) {
@@ -92,7 +100,7 @@ export async function* parseMultipart(
       buf = buf.subarray(i + first.length);
       break;
     }
-    if (!(await pull())) return;
+    if (!(await pullFraming())) return;
   }
 
   for (;;) {
@@ -102,7 +110,7 @@ export async function* parseMultipart(
     // consume the CRLF after the boundary token
     let nl = buf.indexOf(CRLF);
     while (nl !== 0) {
-      if (!(await pull())) return;
+      if (!(await pullFraming())) return;
       nl = buf.indexOf(CRLF);
     }
     buf = buf.subarray(2);
@@ -110,7 +118,7 @@ export async function* parseMultipart(
     // Read this part's header block (terminated by CRLFCRLF).
     let he = buf.indexOf(headerEnd);
     while (he < 0) {
-      if (!(await pull())) throw new HostError("malformed multipart header");
+      if (!(await pullFraming())) throw new HostError("malformed multipart header");
       he = buf.indexOf(headerEnd);
     }
     const head = new TextDecoder().decode(buf.subarray(0, he));

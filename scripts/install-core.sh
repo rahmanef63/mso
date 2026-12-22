@@ -9,10 +9,10 @@ REPO_URL="${MSO_REPO:-$CANONICAL_REPO_URL}"
 DIR="${MSO_DIR:-$HOME/mso}"
 DIR_EXPLICIT=0
 REF="${MSO_REF:-main}"
-PORT="${MSO_PORT:-4005}"
+PORT="${MSO_PORT:-}" # empty = keep an existing service port, else 4005
 # Loopback protects the host shell and supports Secure session cookies over HTTP.
 # Remote access uses SSH, tailscale serve or a trusted HTTPS reverse proxy.
-BIND="${MSO_BIND:-127.0.0.1}"
+BIND="${MSO_BIND:-}" # empty = keep an existing service bind, else 127.0.0.1
 SERVICE="mso.service"
 DO_SERVICE=1
 DO_UNINSTALL=0
@@ -30,6 +30,7 @@ SERVICE_READY=0
 SERVICE_ATTEMPTED=0
 # Reproducible bootstrap: this is Bun v1.3.14's installer source, pinned by
 # immutable Git commit and verified before execution. Update both values together.
+BUN_VERSION="1.4.2" # keep equal to packageManager in package.json
 BUN_BOOTSTRAP_COMMIT="0d9b296af33f2b851fcbf4df3e9ec89751734ba4"
 BUN_BOOTSTRAP_SHA256="bab8acfb046aac8c72407bdcce903957665d655d7acaa3e11c7c4616beae68dd"
 # NodeSource's convenience URL is mutable. Pin the reviewed setup script by
@@ -78,6 +79,7 @@ EOF
 }
 
 while [ $# -gt 0 ]; do
+  [[ ! "$1" =~ ^--(dir|ref|port|bind)$ ]] || [ -n "${2:-}" ] || die "$1 needs a value (see --help)"
   case "$1" in
     --dir)        DIR="$2"; DIR_EXPLICIT=1; shift 2 ;;
     --ref)        REF="$2"; shift 2 ;;
@@ -94,14 +96,16 @@ while [ $# -gt 0 ]; do
 done
 
 INSTALL_PHASE=preflight
+[[ "$DIR" == /* ]] || DIR="$PARENT_CWD/$DIR"
+[ -z "$PORT" ] || { [[ "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$PORT" -le 65535 ]; } || die "--port must be a number from 1 to 65535"
+[[ "$BIND" =~ ^[A-Za-z0-9.:_-]*$ ]] || die "--bind must be a host name or IP address"
 # ---- never as root: an authed session gets shell as this user ----
-[ "$(id -u)" -ne 0 ] || die "run as your normal NON-root user, not root (mso runs shell as the process user)."
+[ "$(id -u)" -ne 0 ] || die "run as your normal NON-root user, not root (mso runs shell as the process user). To create one:
+  adduser mso && usermod -aG sudo mso && su - mso     # then run the installer again as that user"
 
 sudo_do() { if command -v sudo >/dev/null 2>&1; then sudo "$@"; else die "need root for: $* (install sudo or run the step by hand)"; fi; }
 
-is_wsl() {
-  grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null || grep -qi microsoft /proc/version 2>/dev/null
-}
+is_wsl() { grep -qi microsoft /proc/sys/kernel/osrelease /proc/version 2>/dev/null; }
 
 systemd_ready() {
   command -v systemctl >/dev/null 2>&1 || return 1
@@ -109,12 +113,7 @@ systemd_ready() {
   [ "$(tr -d '\n' </proc/1/comm 2>/dev/null)" = "systemd" ]
 }
 
-path_has_dir() {
-  case ":$1:" in
-    *":$2:"*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
+path_has_dir() { [[ ":$1:" == *":$2:"* ]]; }
 
 # PATH entries are resolved by the caller relative to the caller's cwd. The
 # installer later cd's into the checkout, so replaying a raw relative PATH there
@@ -171,6 +170,12 @@ if [ "$DIR_EXPLICIT" -eq 0 ] && systemd_ready; then
   [ -n "$existing" ] && [ -d "$existing/.git" ] && DIR="$existing" && info "found existing service → updating $DIR"
 fi
 [ -d "$DIR/.git" ] || FRESH_INSTALL=1
+# The unit is rewritten below, so a plain re-run must carry its custom port/bind over.
+service_env() { systemctl show -p Environment --value "$SERVICE" 2>/dev/null | tr ' ' '\n' | sed -n "s/^$1=//p"; }
+if systemd_ready && [ "$(systemctl show -p WorkingDirectory --value "$SERVICE" 2>/dev/null || true)" = "$DIR" ]; then
+  PORT="${PORT:-$(service_env PORT)}"; BIND="${BIND:-$(service_env HOSTNAME)}"
+fi
+PORT="${PORT:-4005}"; BIND="${BIND:-127.0.0.1}"
 
 # ---- uninstall ----
 if [ "$DO_UNINSTALL" -eq 1 ]; then
@@ -188,22 +193,12 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
   # Take back the symlinks this script created. Both are resolved and compared
   # against $DIR first, so a hand-made `mso` on PATH or a third-party skill of
   # the same name is never touched.
-  UNINST_BIN="${MSO_BIN_DIR:-$HOME/.local/bin}/mso"
-  if [ -L "$UNINST_BIN" ] && case "$(readlink "$UNINST_BIN")" in
-    "$DIR/"*) true ;;
-    *) false ;;
-  esac; then
-    rm -f "$UNINST_BIN"; ok "removed cli symlink $UNINST_BIN"
-  fi
-  UNINST_SYSTEM_CLI="${MSO_SYSTEM_BIN_DIR:-/usr/local/bin}/mso"
-  if [ -L "$UNINST_SYSTEM_CLI" ] && case "$(readlink "$UNINST_SYSTEM_CLI")" in
-    "$DIR/"*) true ;;
-    *) false ;;
-  esac; then
-    if [ -w "$(dirname "$UNINST_SYSTEM_CLI")" ]; then rm -f "$UNINST_SYSTEM_CLI"
-    else sudo_do rm -f "$UNINST_SYSTEM_CLI"; fi
-    ok "removed cli symlink $UNINST_SYSTEM_CLI"
-  fi
+  for l in "${MSO_BIN_DIR:-$HOME/.local/bin}/mso" "${MSO_SYSTEM_BIN_DIR:-/usr/local/bin}/mso"; do
+    [ -L "$l" ] || continue
+    [[ "$(readlink "$l")" == "$DIR/"* ]] || continue
+    if [ -w "$(dirname "$l")" ]; then rm -f "$l"; else sudo_do rm -f "$l"; fi
+    ok "removed cli symlink $l"
+  done
   UNINST_SKILLS="${MSO_SKILL_DIR:-$HOME/.claude/skills}"
   if [ -d "$UNINST_SKILLS" ]; then
     for l in "$UNINST_SKILLS"/*; do
@@ -220,14 +215,22 @@ fi
 
 INSTALL_PHASE=prerequisites
 # ---- prereqs ----
-ensure_git() {
-  command -v git >/dev/null 2>&1 && return
-  info "installing git…"
-  if   command -v apt-get >/dev/null 2>&1; then sudo_do apt-get update -qq && sudo_do apt-get install -y -qq git
-  elif command -v dnf     >/dev/null 2>&1; then sudo_do dnf install -y -q git
-  elif command -v pacman  >/dev/null 2>&1; then sudo_do pacman -Sy --noconfirm git
-  else die "git missing and no known package manager — install git and re-run."; fi
+# Find out now, not after a long build, that the service cannot be installed.
+if [ "$DO_SERVICE" -eq 1 ] && systemd_ready && ! sudo -n -l >/dev/null 2>&1; then
+  { command -v sudo >/dev/null 2>&1 && (: </dev/tty) 2>/dev/null && sudo -v; } \
+    || die "installing $SERVICE needs sudo, which $(id -un) cannot use here. Ask an admin for sudo, or re-run with --no-service."
+fi
+# pkg_install APT DNF PACMAN: waits for first-boot unattended-upgrades and never opens a dialog.
+pkg_install() {
+  # shellcheck disable=SC2086
+  if   command -v apt-get >/dev/null 2>&1; then
+    sudo_do apt-get update -qq || warn "apt-get update failed; trying the existing package lists"
+    sudo_do env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get -o DPkg::Lock::Timeout=300 install -y -qq $1
+  elif command -v dnf     >/dev/null 2>&1; then sudo_do dnf install -y -q $2
+  elif command -v pacman  >/dev/null 2>&1; then sudo_do pacman -Sy --noconfirm $3
+  else die "no known package manager; install these by hand and re-run: $1"; fi
 }
+ensure_git() { command -v git >/dev/null 2>&1 || { info "installing git…"; pkg_install git git git; }; }
 
 node_ok() {
   command -v node >/dev/null 2>&1 || return 1
@@ -253,7 +256,7 @@ ensure_node() {
     }
     sudo_do -E bash "$setup" || { rm -f "$setup"; die "NodeSource bootstrap failed."; }
     rm -f "$setup"
-    sudo_do apt-get install -y -qq nodejs
+    pkg_install nodejs nodejs nodejs
   else
     die "install Node 22.12+, 24.x or 26+ (22 recommended) from https://nodejs.org or your distro, then re-run."
   fi
@@ -279,7 +282,7 @@ ensure_bun() {
     rm -f "$bootstrap"
     die "Bun bootstrap integrity check failed."
   }
-  bash "$bootstrap" >/dev/null 2>&1 || { rm -f "$bootstrap"; die "bun install failed."; }
+  actual="$(bash "$bootstrap" "bun-v$BUN_VERSION" 2>&1)" || { rm -f "$bootstrap"; die "bun install failed: ${actual: -600}"; }
   rm -f "$bootstrap"
   export PATH="$BUN_INSTALL/bin:$PATH"
   command -v bun >/dev/null 2>&1 || die "bun installed but not on PATH — add $BUN_INSTALL/bin."
@@ -290,17 +293,11 @@ ensure_buildtools() {
   # can have `cc` + Python (GitHub Codespaces does) while still missing `c++` or
   # `make`, so validate the complete native toolchain instead of short-circuiting.
   local missing=0 tool
-  for tool in cc c++ make python3; do
-    command -v "$tool" >/dev/null 2>&1 || { missing=1; break; }
-  done
+  for tool in cc c++ make python3; do command -v "$tool" >/dev/null 2>&1 || missing=1; done
   [ "$missing" -eq 0 ] && return
 
   info "installing build toolchain (for node-pty)…"
-  if   command -v apt-get >/dev/null 2>&1; then sudo_do apt-get update -qq && sudo_do apt-get install -y -qq build-essential python3
-  elif command -v dnf     >/dev/null 2>&1; then sudo_do dnf install -y -q gcc-c++ make python3
-  elif command -v pacman  >/dev/null 2>&1; then sudo_do pacman -Sy --noconfirm base-devel python
-  else warn "no known package manager — node-pty needs a C/C++ compiler, make and python3."; fi
-
+  pkg_install "build-essential python3" "gcc-c++ make python3" "base-devel python"
   for tool in cc c++ make python3; do
     command -v "$tool" >/dev/null 2>&1 || die "native build dependency still missing: $tool"
   done
@@ -311,22 +308,19 @@ ensure_cli_tools() {
   # util-linux flock for crash-safe gateway/update transaction locks.
   # A pristine WSL/Ubuntu image may have Node+Bun but no jq. Install these before
   # creating the launcher so `mso -h` is a real installer postcondition.
-  local missing=0 tool
-  for tool in curl jq realpath stat mktemp sha256sum flock; do
-    command -v "$tool" >/dev/null 2>&1 || { missing=1; break; }
-  done
+  local missing=0 tool tools="curl jq realpath stat mktemp sha256sum flock" pkgs="curl jq coreutils util-linux"
+  # Bun's own installer needs unzip, which minimal Debian/Ubuntu server images lack.
+  command -v bun >/dev/null 2>&1 || { tools="$tools unzip"; pkgs="$pkgs unzip"; }
+  for tool in $tools; do command -v "$tool" >/dev/null 2>&1 || missing=1; done
   [ "$missing" -eq 0 ] && return
-  info "installing CLI runtime tools (curl, jq, coreutils, util-linux)…"
-  if   command -v apt-get >/dev/null 2>&1; then sudo_do apt-get update -qq && sudo_do apt-get install -y -qq curl jq coreutils util-linux
-  elif command -v dnf     >/dev/null 2>&1; then sudo_do dnf install -y -q curl jq coreutils util-linux
-  elif command -v pacman  >/dev/null 2>&1; then sudo_do pacman -Sy --noconfirm curl jq coreutils util-linux
-  else die "mso CLI needs curl, jq, realpath, stat, mktemp, sha256sum and flock; install the missing tools, then rerun."; fi
-  for tool in curl jq realpath stat mktemp sha256sum flock; do
+  info "installing CLI runtime tools ($pkgs)…"
+  pkg_install "$pkgs" "$pkgs" "$pkgs"
+  for tool in $tools; do
     command -v "$tool" >/dev/null 2>&1 || die "CLI runtime dependency still missing after package install: $tool"
   done
 }
 
-ensure_git; ensure_node; ensure_bun; ensure_buildtools; ensure_cli_tools
+ensure_git; ensure_cli_tools; ensure_node; ensure_bun; ensure_buildtools
 
 # Existing checkouts already ship the private-state primitive. Hold the SAME
 # checkout-scoped transaction.lock used by `mso update`/`mso deploy` before Git
@@ -383,6 +377,7 @@ install_early_update_lock_release() {
 install_early_update_lock_acquire() {
   local canonical base key state lock timeout
   [ -d "$DIR/.git" ] || return 0
+  [ -e "$DIR/.git/index" ] || die "an earlier install stopped before any file was checked out; remove $DIR and re-run"
   [ -z "$(git -C "$DIR" status --porcelain)" ] || die "checkout has uncommitted changes at $DIR; refusing an unlocked in-place upgrade"
   canonical="$(realpath -e -- "$DIR" 2>/dev/null || true)"; [ -n "$canonical" ] || die "cannot canonicalize existing checkout before update lock"
   base="$(install_private_state_dir "${MSO_UPDATE_STATE_DIR:-$HOME/.mso/private/update-state}")"
@@ -419,6 +414,7 @@ if [ -d "$DIR/.git" ]; then
     die "checkout has uncommitted changes at $DIR. Commit/stash them, or install into another --dir. Current commit: $old_commit"
   fi
   info "current commit: $old_commit"
+  INSTALL_PREVIOUS_BRANCH="$(git -C "$DIR" branch --show-current)"
   install_prepare_origin
   install_git_noninteractive git -C "$DIR" fetch --quiet origin "$REF" || die "could not fetch origin $REF non-interactively; canonical MSO uses public HTTPS, custom/private origins need preconfigured credentials"
   target_commit="$(git -C "$DIR" rev-parse --short FETCH_HEAD)" || die "could not resolve fetched ref $REF"
@@ -428,12 +424,16 @@ if [ -d "$DIR/.git" ]; then
   ok "updated checkout $old_commit → $(git -C "$DIR" rev-parse --short HEAD)"
 else
   if install_repo_is_canonical_url "$REPO_URL"; then REPO_URL="$CANONICAL_REPO_URL"; fi
+  [ ! -e "$DIR" ] || [ -z "$(ls -A "$DIR")" ] || die "$DIR is not empty and is not an MSO checkout; choose another --dir"
   info "cloning $REPO_URL → $DIR"
+  # Until checkout succeeds the directory holds only our clone; a leftover would block every re-run.
+  trap '[ ! -d "$DIR" ] || find "$DIR" -mindepth 1 -delete' EXIT
   install_git_noninteractive git clone --quiet --no-checkout "$REPO_URL" "$DIR" || die "could not clone repository"
   install_git_noninteractive git -C "$DIR" fetch --quiet origin "$REF" || die "could not fetch requested ref $REF"
   target_commit="$(git -C "$DIR" rev-parse --verify 'FETCH_HEAD^{commit}')" || die "could not resolve requested ref $REF"
   git -C "$DIR" checkout --quiet --detach "$target_commit" || die "could not check out requested ref $REF"
   [ "$(git -C "$DIR" rev-parse HEAD)" = "$target_commit" ] || die "checkout does not match requested ref $REF"
+  trap - EXIT
 fi
 cd "$DIR"
 # ---- post-checkout phases ----

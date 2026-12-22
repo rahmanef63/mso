@@ -68,4 +68,13 @@ describe("thread YAML store", () => {
     // Invalid id throws
     await expect(renameThread("../escape", "Title")).rejects.toThrow("invalid thread id");
   });
+
+  it("survives simultaneous saves and renames of one thread", async () => {
+    const messages = Array.from({ length: 60 }, (_, i) => ({ role: "user", text: `${i} ${"x".repeat(500)}` }));
+    const save = (n: number) => saveThread({ id: "thread_race", title: `v${n}`, createdAt: 1, updatedAt: n, messages, history: [] });
+    await save(0);
+    await Promise.all(Array.from({ length: 12 }, (_, n) => n % 3 ? save(n) : renameThread("thread_race", `r${n}`)));
+    expect((await getThread("thread_race"))?.messages).toEqual(messages);
+    expect((await fs.readdir(process.env.OS_THREADS_DIR!)).filter((name) => !name.endsWith(".yml"))).toEqual([]);
+  });
 });

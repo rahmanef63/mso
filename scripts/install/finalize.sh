@@ -69,6 +69,12 @@ else
   LOG_STATUS="no system service installed"
 fi
 
+if [ "$(git -C "$DIR" branch --show-current 2>/dev/null)" = main ]; then
+  UPDATE_HINT="mso update   (or Settings → Update MSO in the web UI)"
+else
+  UPDATE_HINT="re-run the one-line installer for the next pinned release (add --ref main to follow main with mso update)"
+fi
+
 if [ "$FRESH_INSTALL" -eq 1 ]; then
   ok "mso installed at $DIR"
 else
@@ -81,6 +87,9 @@ cat <<EOF
   Env:       $DIR/.env.local
 EOF
 [ -n "$GEN_PW" ] && printf '  Password: %s   (shown once — save it now; edit OS_LOGIN_PASSWORD in .env.local + service refresh to change)\n' "$GEN_PW"
+if [ -z "$GEN_PW" ] && [ "$FRESH_INSTALL" -eq 1 ]; then
+  printf '  Password: kept from the earlier attempt; read it with: grep ^OS_LOGIN_PASSWORD= %s/.env.local\n' "$DIR"
+fi
 if [ "$FRESH_INSTALL" -eq 1 ]; then
 cat <<EOF
 
@@ -101,7 +110,7 @@ cat <<EOF
   Onboard:   mso onboard
   Public:    mso gateway domain set https://mso.example.com   (replace with your stable HTTPS hostname)
              then use a named Cloudflare Tunnel; Quick Tunnel is preview-only and never OS_PUBLIC_ORIGIN
-  Update:    mso update   (or Settings → Update MSO in the web UI)
+  Update:    $UPDATE_HINT
   Legacy:    re-run the official one-line installer to upgrade/recover an older install
   Uninstall: re-run the installer with --uninstall
   Listen:    $BIND:$PORT   (change with --bind / MSO_BIND)
@@ -137,3 +146,9 @@ if [ "$RUN_ONBOARD" -eq 1 ] && [ "$SERVICE_READY" -eq 1 ]; then
 elif [ "$RUN_ONBOARD" -eq 1 ]; then
   warn "no verified running MSO API is available for onboarding — start/enable the service, then run 'mso onboard'"
 fi
+
+# Exit nonzero so scripts and agents do not read a service that never answered as success.
+if [ "$SERVICE_ATTEMPTED" -eq 1 ] && [ "$SERVICE_READY" -ne 1 ]; then
+  die "mso was built, but $SERVICE did not pass its health check. Fix it (journalctl -u mso -e), then re-run the installer."
+fi
+rm -f "$INSTALL_PENDING_MARKER"

@@ -11,6 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const authed = { current: true };
+vi.mock("@/lib/auth/require-session", () => ({ getSessionActor: async () => "test-device" }));
 vi.mock("@/lib/agent/server", () => ({
   verifyAuth: vi.fn(async () => authed.current),
 }));

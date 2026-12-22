@@ -36,7 +36,9 @@ const TYPES = [
   ["ci", "CI"],
 ];
 const LABEL = new Map(TYPES);
-
+// A shallow clone hides older commits: writing there deletes their entries, a strict check passes wrongly.
+const partial = execSync(`git -C "${ROOT}" rev-parse --is-shallow-repository`, { encoding: "utf8" }).trim() === "true";
+if (partial && (!process.argv.includes("--check") || process.env.MSO_CHANGELOG_STRICT === "1")) throw new Error("partial git history, run: git fetch --unshallow");
 // `%x00` separators: a commit subject may contain anything, including the
 // characters a naive split would choke on.
 const RAW = execSync(

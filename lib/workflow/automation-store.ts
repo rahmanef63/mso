@@ -5,6 +5,7 @@ import { agentSessionsDir } from "@/lib/agent/session-paths";
 import { pinSecurityStorePath } from "@/lib/security-store-path";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
 import type { FlowRun } from "@/lib/contracts/automation";
+import { runOwnerGone } from "./run-liveness";
 
 export const flowHash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const flowOwner = (principal: string) => flowHash(principal);
@@ -41,7 +42,7 @@ export function lockFlowRun<T>(owner: string, id: string, fn: () => Promise<T>) 
 export function lockFlowOwner<T>(owner: string, fn: () => Promise<T>) {
   return withSecurityStoreLock(path.join(ROOT(), owner, ".quota"), fn);
 }
-export async function pruneFlowReceipts(owner: string) {
+export async function pruneFlowReceipts(owner: string, instance: string) {
   const directory = path.join(ROOT(), owner), entries = await fs.readdir(directory);
   let retained = 0, running = 0;
   for (const entry of entries) {
@@ -49,10 +50,8 @@ export async function pruneFlowReceipts(owner: string) {
     if (!/^[a-f0-9]{32}$/.test(id)) continue;
     const run = await readFlowRun(owner, id);
     if (!run) continue;
-    if (run.state === "running") {
-      let gone = false;
-      try { process.kill(run.pid, 0); } catch (e) { gone = (e as NodeJS.ErrnoException).code === "ESRCH"; }
-      if (gone) { run.state = "interrupted"; run.finishedAt = run.updatedAt = new Date().toISOString(); await writeFlowRun(run); }
+    if (run.state === "running" && run.instance !== instance) {
+      if (runOwnerGone(run.pid, run.startedAt)) { run.state = "interrupted"; run.finishedAt = run.updatedAt = new Date().toISOString(); await writeFlowRun(run); }
     }
     if (run.state !== "running" && Date.now() - Date.parse(run.updatedAt) > 30 * 86400_000) {
       const pinned = await pinSecurityStorePath(file(owner, id));

@@ -5,7 +5,7 @@ import {
   PROJECT_KNOWLEDGE_MAX_BYTES, PROJECT_KNOWLEDGE_REL,
 } from "@/lib/host/projects-api";
 import { makeDir, writeFileGuarded } from "@/lib/host/fs-api";
-import { INFRA_PROVIDER_IDS, readInfraProvider, summarizeInfraProvider } from "@/lib/infra";
+import { listInfraProviders } from "@/lib/infra";
 import { type McpTool, S, str, opt, READ_ONLY } from "./tool-kit";
 import { selectedProject } from "./tools-project-shared";
 
@@ -133,7 +133,7 @@ export const PROJECT_STATE_TOOLS: McpTool[] = [
       const projectHint = opt(a, "project");
       const project = projectHint ? await selectedProject(projectHint) : undefined;
       const [infra, servers, database] = await Promise.all([
-        Promise.all(INFRA_PROVIDER_IDS.map(async (id) => summarizeInfraProvider(id, await readInfraProvider(id)))),
+        listInfraProviders(),
         project ? readProjectMcpServers(project.path) : Promise.resolve([]),
         project ? detectProjectConvex(project.path) : Promise.resolve(undefined),
       ]);

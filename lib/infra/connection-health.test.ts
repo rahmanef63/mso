@@ -27,6 +27,9 @@ describe("revision-bound connection health", () => {
     expect(connectionSummary("owner", current()).state).toBe("verified");
     expect(current().verifiedAt).toBe(30);
   });
+  it.each(["Composio rejected this project key (401)", "Composio rejected this Connect key (403)", "Linear rejected this API key"])("records %s as rejected access, not an outage", (detail) => {
+    expect(checkCategory({ id: "composio", ok: false, detail })).toBe("invalid");
+  });
   it("distinguishes unavailable providers and stores no raw response", async () => {
     await recordConnectionCheck("github", snapshot(), { id: "github", ok: false, detail: "HTTP 503 secret-response" }, 20);
     expect(connectionSummary("owner", current()).state).toBe("unavailable");

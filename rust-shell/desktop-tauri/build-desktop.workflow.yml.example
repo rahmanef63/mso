@@ -64,11 +64,11 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev
 
-      - name: Verify Rust stable toolchain
+      - name: Install pinned Rust toolchain
         shell: bash
         run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup default 1.99.1
           rustc --version
           cargo --version
 
@@ -79,16 +79,17 @@ jobs:
           bun run svelte:check
           bun run svelte:build
 
-      - name: Run zero-dependency Rust shell workspace tests
+      - name: Test the cross-platform Rust shell crates
         working-directory: rust-shell
         shell: bash
         env:
           RUSTFLAGS: "-D warnings"
-        run: cargo test --workspace
+        # mso-sandbox is Linux-only, so the whole workspace does not build on every runner.
+        run: cargo test --locked -p mso-shell-core -p mso-credential-policy
 
       - name: Install Tauri CLI v2
         shell: bash
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.1" --locked
 
       - name: Test and build Tauri desktop bundle
         working-directory: rust-shell/desktop-tauri
@@ -96,8 +97,8 @@ jobs:
         env:
           RUSTFLAGS: "-D warnings"
         run: |
-          cargo test
-          cargo tauri build
+          cargo test --locked
+          cargo tauri build -- --locked
 
       - name: Upload desktop bundle artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

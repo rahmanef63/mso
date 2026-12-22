@@ -141,7 +141,7 @@ describe("public-assets tooling", () => {
       writeFileSync(path.join(buildDir, "index.html"), "<!doctype html><html><body>MSO</body></html>");
       writeFileSync(path.join(buildDir, "wallpapers", "win.webp"), "win-bytes");
 
-      type Handler = (req: { method: string; url: string }, res: MockRes, next: () => void) => void;
+      type Handler = (req: { method: string; url: string; headers?: Record<string, string> }, res: MockRes, next: () => void) => void;
       let middleware: Handler | null = null;
       const plugin = msoPublicAssetsPlugin({ publicDir, buildDir });
       plugin.configurePreviewServer({
@@ -173,6 +173,17 @@ describe("public-assets tooling", () => {
       });
       assert.equal(deepLinkRes.statusCode, 200);
       assert.equal(deepLinkRes.headers["content-type"], "text/html; charset=utf-8");
+
+      // An app URL can name a file. Only a page load gets the app, never a script or image request.
+      const statusOf = (url: string, headers: Record<string, string>) => {
+        const res = createMockRes();
+        handle({ method: "GET", url, headers }, res, () => { throw new Error("should not call next"); });
+        return res.statusCode;
+      };
+      assert.equal(statusOf("/editor/home/demo/notes.txt", { "sec-fetch-dest": "document" }), 200);
+      assert.equal(statusOf("/editor/home/demo/notes.txt", { accept: "text/html" }), 200);
+      assert.equal(statusOf("/editor/home/demo/notes.txt", { "sec-fetch-dest": "image", accept: "text/html" }), 404);
+      assert.equal(statusOf("/_app/immutable/gone.js", { "sec-fetch-dest": "document" }), 404);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

@@ -11,30 +11,33 @@ body:
     id: version
     attributes:
       label: MSO version
-      placeholder: "0.1.0 or commit SHA"
+      description: See Settings → Account → About, or the version field at /api/health.
+      placeholder: "0.3.0 or commit SHA"
     validations:
       required: true
   - type: input
     id: distro
     attributes:
-      label: Linux distro
-      placeholder: "Ubuntu 24.04"
+      label: Host system
+      description: Include the outer system when MSO runs in WSL2, Lima or Termux.
+      placeholder: "Ubuntu 24.04, or Ubuntu 24.04 in WSL2 on Windows 11"
     validations:
       required: true
   - type: input
     id: node
     attributes:
-      label: Node version
-      placeholder: "node -v"
-    validations:
-      required: true
+      label: Node and Bun versions
+      description: Output of node -v and bun --version. Leave empty for the demo.
+      placeholder: "v24.1.0, 1.4.2"
   - type: dropdown
     id: install
     attributes:
       label: Install method
       options:
-        - scripts/install.sh
+        - Installer script, pinned release
+        - Installer script with --ref main
         - Manual clone
+        - None, public or local demo
         - Other
     validations:
       required: true
@@ -78,5 +81,5 @@ body:
     id: logs
     attributes:
       label: Logs with secrets removed
-      description: Remove passwords, session secrets, API keys, private paths, and private file contents.
+      description: The output of mso doctor helps for install problems. Remove passwords, session secrets, API keys, private paths, and private file contents.
       render: text

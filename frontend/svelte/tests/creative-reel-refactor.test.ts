@@ -81,14 +81,14 @@ test("splitClipAtTime splits at playhead when inside clip and midpoint otherwise
   const splitIn = splitClipAtTime([c1, c2], c1.id, 2.5);
   assert.equal(splitIn.clips.length, 3);
   assert.ok(splitIn.createdId);
-  assert.equal(splitIn.clips[0]!.durationSec, 2.5);
-  assert.equal(splitIn.clips[1]!.durationSec, 3.5);
+  assert.equal(effectiveClipDuration(splitIn.clips[0]!), 2.5);
+  assert.equal(effectiveClipDuration(splitIn.clips[1]!), 3.5);
   assert.equal(splitIn.clips[1]!.title, "Shot A (Part 2)");
 
   const splitMid = splitClipAtTime([c1, c2], c2.id, 0);
   assert.equal(splitMid.clips.length, 3);
-  assert.equal(splitMid.clips[1]!.durationSec, 2);
-  assert.equal(splitMid.clips[2]!.durationSec, 2);
+  assert.equal(effectiveClipDuration(splitMid.clips[1]!), 2);
+  assert.equal(effectiveClipDuration(splitMid.clips[2]!), 2);
 
   const tiny = patchClipTrim(createTimelineClip({ title: "Tiny", durationSec: 1 }), 0.2, 0.2);
   const cannotSplit = splitClipAtTime([tiny], tiny.id, 0.3);

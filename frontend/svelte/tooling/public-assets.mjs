@@ -9,6 +9,9 @@ export const PUBLIC_ASSET_ENTRIES = [
   "demo-media",
   "icon.svg",
   "icon-maskable.svg",
+  "icon-192.png",
+  "icon-512.png",
+  "apple-touch-icon.png",
 ];
 
 const RESERVED_PREFIXES = ["/api", "/_next", "/mcp", "/oauth", "/.well-known", "/a2a"];
@@ -196,17 +199,19 @@ export function msoPublicAssetsPlugin({ publicDir, buildDir }) {
         if (trySendFile(buildFile, res, req.method)) return;
 
         // Missing extensioned assets (e.g. /wallpapers/missing.webp or /_app/immutable/x.js)
-        // must fail with 404, never fall back to index.html with wrong MIME.
+        // must fail with 404, except a page load of an app URL that names a file (/editor/a/notes.txt).
         const lastSegment = pathname.split("/").filter(Boolean).pop() ?? "";
-        if (lastSegment.includes(".")) {
+        const dest = req.headers?.["sec-fetch-dest"];
+        const pageLoad = !pathname.startsWith("/_app/")
+          && (dest ? dest === "document" : String(req.headers?.accept ?? "").includes("text/html"));
+        if (lastSegment.includes(".") && !pageLoad) {
           res.statusCode = 404;
           res.setHeader("Content-Type", "text/plain; charset=utf-8");
           res.end(req.method === "HEAD" ? undefined : "Not Found");
           return;
         }
 
-        const indexHtml = path.join(buildDir, "index.html");
-        if (trySendFile(indexHtml, res, req.method)) return;
+        if (trySendFile(path.join(buildDir, "index.html"), res, req.method)) return;
         next();
       });
     },

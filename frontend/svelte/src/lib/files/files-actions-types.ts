@@ -22,6 +22,8 @@ export type FilesActionsDeps = {
   editPath: string | null;
   draft: string;
   uploading: boolean;
+  /** An upload waiting for a decision because these top-level names already exist here. */
+  uploadClash: { items: UploadItem[]; names: string[] } | null;
   uploadCount: number;
   uploadProgress: UploadProgressState | null;
   dragActive: boolean;

@@ -78,6 +78,15 @@ resolve_arch() {
 
 unit_present() { [ -f "$UNIT_PATH" ]; }
 
+# Never overwrite or delete a unit the operator wrote by hand under the same name.
+require_managed_unit() {
+  unit_present || return 0
+  grep -qE '^# mso-managed-app: t3$' "$UNIT_PATH" && return 0
+  grep -qF "ExecStart=${BIN_PATH} " "$UNIT_PATH" && return 0
+  echo "$UNIT_PATH was not written by MSO; move it away before continuing" >&2
+  return 1
+}
+
 installed_version() {
   if [ -x "$BIN_PATH" ]; then
     "$BIN_PATH" --version 2>/dev/null | head -n 1 | awk '{print $NF}' | sed 's/^v//' || true
@@ -138,6 +147,9 @@ download_and_extract() {
   local cache_dir="$INSTALL_ROOT/cache"
   local tarball_path="$cache_dir/$TARBALL_NAME"
   mkdir -p "$INSTALL_ROOT/releases" "$cache_dir" "$DATA_DIR"
+  # Left by a run that was killed; an hour is longer than any live download.
+  find "$cache_dir" "$INSTALL_ROOT/releases" -mindepth 1 -maxdepth 1 \
+    \( -name '.download.*' -o -name '.staging.*' \) -mmin +60 -exec rm -rf {} +
 
   if [ -f "$tarball_path" ]; then
     if ! printf '%s  %s\n' "$TARBALL_SHA256" "$tarball_path" | sha256sum -c - >/dev/null 2>&1; then
@@ -151,7 +163,7 @@ download_and_extract() {
     tmp_dl="$(mktemp "$cache_dir/.download.XXXXXX")"
     trap 'rm -f "$tmp_dl"' RETURN
     curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --max-time 300 \
-      "$TARBALL_URL" -o "$tmp_dl"
+      "$TARBALL_URL" -o "$tmp_dl" || { echo "T3 Code download failed" >&2; return 1; }
     printf '%s  %s\n' "$TARBALL_SHA256" "$tmp_dl" | sha256sum -c - >/dev/null || {
       echo "T3 Code tarball SHA-256 verification failed" >&2
       return 1
@@ -167,7 +179,7 @@ download_and_extract() {
     local stage
     stage="$(mktemp -d "$INSTALL_ROOT/releases/.staging.XXXXXX")"
     trap 'rm -rf "$stage"' RETURN
-    tar -xzf "$tarball_path" -C "$stage"
+    tar -xzf "$tarball_path" -C "$stage" || return 1
     [ -x "$stage/$TARBALL_DIR/t3" ] || {
       echo "extracted T3 Code archive is missing $TARBALL_DIR/t3" >&2
       return 1
@@ -180,6 +192,26 @@ download_and_extract() {
 
   ln -sfn "$release_dir" "$CURRENT_LINK"
   chmod 700 "$release_dir/t3"
+}
+
+# Keep the running release and the one it replaced; everything else is re-downloadable.
+prune_old_releases() { # previous release dir, may be empty
+  local entry current
+  current="$(readlink -f "$CURRENT_LINK")"
+  for entry in "$INSTALL_ROOT"/releases/t3-*; do
+    [ -d "$entry" ] || continue
+    if [ "$entry" != "$current" ] && [ "$entry" != "$1" ]; then rm -rf "$entry"; fi
+  done
+  find "$INSTALL_ROOT/cache" -maxdepth 1 -name 't3-*.tar.gz' ! -name "$TARBALL_NAME" -delete
+}
+
+restore_previous_release() { # previous release dir, may be empty
+  [ -n "$1" ] && [ -x "$1/t3" ] && [ "$1" != "$(readlink -f "$CURRENT_LINK")" ] || return 0
+  ln -sfn "$1" "$CURRENT_LINK"
+  systemctl --user reset-failed "$SERVICE_NAME" >/dev/null 2>&1 || true
+  if systemctl --user restart "$SERVICE_NAME"; then
+    echo "[appdeck] step=recover Restored the previous T3 Code release ($(basename "$1"))" >&2
+  fi
 }
 
 write_service_unit() {
@@ -219,6 +251,10 @@ cmd_install_or_update() {
     exit 1
   }
 
+  require_managed_unit || exit 1
+
+  local previous
+  previous="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
   download_and_extract
   write_service_unit
 
@@ -236,17 +272,19 @@ cmd_install_or_update() {
 
   echo "==> starting ${SERVICE_NAME} on ${BASE}"
   systemctl --user enable "$SERVICE_NAME" >/dev/null 2>&1 || true
-  systemctl --user restart "$SERVICE_NAME"
+  systemctl --user restart "$SERVICE_NAME" || { restore_previous_release "$previous"; exit 1; }
 
   local i
   for i in $(seq 1 30); do
     if t3_answering; then
+      prune_old_releases "$previous"
       echo "==> T3 Code ${T3_VERSION} is healthy on ${BASE}"
       return 0
     fi
     if ! systemctl --user is-active --quiet "$SERVICE_NAME"; then
       echo "${SERVICE_NAME} exited before becoming healthy" >&2
       journalctl --user -u "$SERVICE_NAME" -n 40 --no-pager >&2 || true
+      restore_previous_release "$previous"
       exit 1
     fi
     sleep 1
@@ -267,6 +305,7 @@ cmd_uninstall() {
     exit 0
   fi
 
+  require_managed_unit || exit 1
   if ensure_user_bus && unit_present; then
     systemctl --user disable --now "$SERVICE_NAME" >/dev/null 2>&1 || true
   fi

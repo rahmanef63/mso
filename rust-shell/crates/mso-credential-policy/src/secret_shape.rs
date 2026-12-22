@@ -78,7 +78,8 @@ fn url_has_password(value: &str) -> bool {
         if let Some(at) = authority.rfind('@') {
             let userinfo = &authority[..at];
             if let Some(colon) = userinfo.find(':') {
-                if colon > 0 && colon + 1 < userinfo.len() {
+                // The user may be empty: `redis://:password@host`.
+                if colon + 1 < userinfo.len() {
                     return true;
                 }
             }
@@ -186,6 +187,7 @@ mod tests {
         assert!(value_looks_secret(
             "postgres://app:hunter2@db.internal:5432/app"
         ));
+        assert!(value_looks_secret("redis://:hunter2@cache.internal:6379/0"));
         assert!(value_looks_secret("see https://u:p@example.com/x"));
         assert!(value_looks_secret("ghp_0123456789abcdefABCDEF"));
         assert!(value_looks_secret("token=github_pat_0123456789abcdef0123"));

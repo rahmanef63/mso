@@ -12,8 +12,10 @@ on:
 permissions:
   contents: read
 
+# Only a pull request may cancel its predecessor. Every other run gets its own group: a shared one
+# let the nightly audit or the next merge cancel the only verification of a commit on main.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -210,8 +212,9 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BASE_SHA...$HEAD_SHA" \
-            | grep -Eq '^(rust-shell/|scripts/install-native\.mjs|scripts/native-host-smoke\.mjs|scripts/audit-native-tool\.mjs|\.github/workflows/ci\.yml)'; then
+          # Assign first: inside a pipeline a failed diff would read as "nothing changed".
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          if grep -Eq '^(rust-shell/|bin/mso-host\.mjs|package\.json$|bun\.lock$|patches/|scripts/server\.mjs|scripts/lib/ts-alias-loader\.mjs|scripts/install-native\.mjs|scripts/native-host-smoke\.mjs|scripts/audit-native-tool\.mjs|\.github/workflows/ci\.yml)' <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

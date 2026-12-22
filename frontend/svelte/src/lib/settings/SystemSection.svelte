@@ -158,6 +158,24 @@
       automationBusy = false;
     }
   }
+
+  // Both controls fall back to the stored value until the save succeeds; Svelte leaves the
+  // DOM alone when a failed save re-reads the same value.
+  function handleAutoToggle(event: Event) {
+    if (!automation) return;
+    const box = event.currentTarget as HTMLInputElement;
+    const auto = box.checked;
+    box.checked = automation.active;
+    void handleUpdateAutomation({ auto });
+  }
+
+  function handleChannelChange(event: Event) {
+    if (!automation) return;
+    const select = event.currentTarget as HTMLSelectElement;
+    const channel = select.value === "main" ? "main" : "stable";
+    select.value = automation.prefs.channel;
+    void handleUpdateAutomation({ channel });
+  }
 </script>
 
 <div class="system-section" data-system-settings-state={!isOwner ? "owner-only" : loading ? "loading" : "ready"}>
@@ -270,7 +288,7 @@
               type="checkbox"
               checked={automation.active}
               disabled={automationBusy || !automation.supported}
-              onchange={(e) => void handleUpdateAutomation({ auto: (e.currentTarget as HTMLInputElement).checked })}
+              onchange={handleAutoToggle}
             />
           </label>
         </div>
@@ -281,9 +299,7 @@
             id="sys-update-channel"
             value={automation.prefs.channel}
             disabled={automationBusy || !automation.supported}
-            onchange={(e) => void handleUpdateAutomation({
-              channel: (e.currentTarget as HTMLSelectElement).value === "main" ? "main" : "stable",
-            })}
+            onchange={handleChannelChange}
           >
             <option value="stable">Stable releases</option>
             <option value="main">Rolling main</option>

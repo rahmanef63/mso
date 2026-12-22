@@ -72,6 +72,7 @@ export async function GET(req: Request): Promise<MsoResponse> {
     : !allowedRedirects ? "This client must register before requesting authorization."
     : !allowedRedirects.includes(redirectUri) ? "That redirect target is not registered for this client."
     : !isAllowedRedirect(redirectUri) ? "The client's redirect target is missing, or is not https (or localhost)."
+    : one("response_type") && one("response_type") !== "code" ? "The client asked for an unsupported response type. mso only issues authorization codes."
     : method !== "S256" || !challenge ? "The client did not use PKCE with S256, which mso requires."
     : !issuer || resource !== expectedResource ? "The OAuth resource does not match this MSO MCP endpoint."
     : null;

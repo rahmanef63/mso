@@ -120,6 +120,8 @@ export type InfraProviderDefinition = {
 export type InfraProviderSummary = {
   id: InfraProviderId; title: string; description: string; feature: boolean;
   configured: boolean; missing: string[]; values: Record<string, string>; fields: InfraField[];
+  /** Why the selected connection holds no readable direct credential (error code), when it does not. */
+  unavailable?: string;
 };
 export type InfraDoctorResult = { id: InfraProviderId; ok: boolean | null; detail: string };
 export type { IntegrationState as InfraStore, ConnectionSelector, IntegrationConnection, IntegrationUser } from "./identity";

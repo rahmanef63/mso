@@ -68,4 +68,23 @@ describe("lib/prefs/store", () => {
     expect(stat.mode & 0o777).toBe(0o600);
     await expect(fs.stat(`${file}.tmp`)).rejects.toThrow();
   });
+
+  it.each([["truncated JSON", '{"updates":{"auto":true},"quick'], ["a non-object document", "[]"], ["an empty file", ""]])(
+    "refuses to overwrite a damaged store (%s) and recovers once repaired",
+    async (_name, damaged) => {
+      await fs.writeFile(file, damaged, "utf8");
+      await expect(writePrefs({ quicklinks: [] })).rejects.toThrow(/preferences file/);
+      expect(await fs.readFile(file, "utf8")).toBe(damaged);
+      await fs.writeFile(file, "{}", "utf8");
+      expect((await writePrefs({ quicklinks: [] })).quicklinks).toEqual([]);
+    },
+  );
+
+  it("ignores a stale staging file and its mode", async () => {
+    await fs.writeFile(`${file}.tmp`, "stale", { mode: 0o644 });
+    await fs.chmod(`${file}.tmp`, 0o644);
+    await writePrefs({ quicklinks: [] });
+    expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
+    expect((await fs.readdir(dir)).sort()).toEqual(["prefs.json", "prefs.json.tmp"]);
+  });
 });

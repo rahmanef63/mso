@@ -6,6 +6,7 @@ import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { openReadableHandle, pinDirectory, readBoundedBytes } from "./fs-descriptors";
 import { copyPinned, removePinned } from "./fs-recursive";
+import { applyReplacedMetadata } from "./fs-replace";
 import { randomUUID } from "node:crypto";
 import type { FsUsage } from "@/lib/contracts/os-api";
 import { HostError } from "./host-error";
@@ -49,7 +50,8 @@ export async function writeFile(requested: string, content: string): Promise<voi
   try {
     tmp = await parent.child(`${path.basename(p)}.tmp-${randomUUID()}`);
     handle = await fs.open(tmp, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW, 0o600);
-    await handle.writeFile(content ?? ""); await handle.close();
+    await handle.writeFile(content ?? "");
+    await applyReplacedMetadata(handle, await parent.child(path.basename(p)), 0o600); await handle.close();
     await fs.rename(tmp, await parent.child(path.basename(p)));
   } finally { await handle?.close().catch(() => undefined); if (tmp) await fs.unlink(tmp).catch(() => undefined); await parent.handle.close(); }
 }

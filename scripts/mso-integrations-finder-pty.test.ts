@@ -1,5 +1,5 @@
 import { afterAll, expect, it } from "vitest";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -23,24 +23,22 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 function run(cols: number, rows: number) {
   return new Promise<string>((resolve, reject) => {
-    const child = pty.spawn(process.execPath, [path.join(__dirname, "mso-integrations-finder.mjs"), config], {
+    // The CLI captures stdout and leaves the frames on the terminal. Do the same: node-pty can
+    // drop the last bytes of a process that has just exited, so the result must not travel there.
+    const result = path.join(dir, `result-${cols}x${rows}.json`);
+    const child = pty.spawn("/bin/sh", ["-c", 'exec "$1" "$2" "$3" >"$4"', "sh", process.execPath, path.join(__dirname, "mso-integrations-finder.mjs"), config, result], {
       cols, rows, cwd: __dirname, env: { ...process.env, NO_COLOR: "1" }, name: "xterm-256color",
     });
-    let output = "", sent = false, exited = false;
-    const complete = () => {
-      if (exited && output.includes('"type":"quit"')) { clearTimeout(timer); resolve(output); }
-    };
+    let output = "", sent = false;
     const timer = setTimeout(() => { try { child.kill(); } catch {} reject(new Error(`PTY ${cols}x${rows} timed out`)); }, 8000);
     child.onData((data) => {
       output += data;
       if (!sent && output.includes("INSPECTOR")) { sent = true; child.write("\x04"); }
-      complete();
     });
-    // PTY exit can arrive before the final data callback; require both proofs.
     child.onExit(({ exitCode }) => {
-      exited = true;
-      if (exitCode !== 0) { clearTimeout(timer); reject(new Error(`PTY exited with ${exitCode}`)); }
-      else complete();
+      clearTimeout(timer);
+      if (exitCode !== 0) reject(new Error(`PTY exited with ${exitCode}`));
+      else resolve(output + readFileSync(result, "utf8"));
     });
   });
 }

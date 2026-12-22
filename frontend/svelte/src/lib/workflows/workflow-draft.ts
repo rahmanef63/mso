@@ -27,6 +27,13 @@ export function draftFromDetail(detail: WorkflowGraphDetail): WorkflowGraphDraft
   });
 }
 
+/** Unsaved edits as a new, inactive workflow, so a save conflict never forces them to be dropped. */
+export function conflictCopy(draft: WorkflowGraphDraft): WorkflowGraphDraft {
+  const { id: _id, ...copy } = cloneDraft(draft);
+  const { fingerprint: _fingerprint, ...metadata } = copy.metadata;
+  return { ...copy, name: `${copy.name.slice(0, 150)} (copy)`, status: "draft", metadata: { ...metadata, provenance: "clone" } };
+}
+
 export function serializeDraft(draft: WorkflowGraphDraft): string {
   return JSON.stringify({
     name: draft.name,
@@ -146,8 +153,13 @@ function sanitizeScheduleConfig(raw: Record<string, unknown>): Record<string, un
 }
 
 export function removeNodeFromDraft(draft: WorkflowGraphDraft, nodeId: string): WorkflowGraphDraft {
+  // The server rejects a custom node group that names a missing member or has none left.
+  const customNodes = draft.metadata.customNodes
+    ?.map((group) => ({ ...group, nodeIds: group.nodeIds.filter((id) => id !== nodeId) }))
+    .filter((group) => group.nodeIds.length > 0);
   return {
     ...draft,
+    metadata: customNodes ? { ...draft.metadata, customNodes } : draft.metadata,
     nodes: draft.nodes.filter((n) => n.id !== nodeId),
     edges: draft.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
   };

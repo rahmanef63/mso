@@ -120,7 +120,7 @@ export async function resolveProjectHint(hint: string, rootHint?: string, requir
 
   // Known aliases and exact directory names are the common path. Resolve them in one
   // bounded lstat per container instead of scanning and parsing every package.
-  const directName = aliasTarget ?? (/^[a-z0-9._-]+$/i.test(raw) ? raw : undefined);
+  const directName = aliasTarget ?? (/[/\\\0]/.test(raw) ? undefined : raw);
   if (requireUnique && !rootHint && (await configuredRootPaths()).length > PROJECT_LIMITS.maxRoots) {
     throw new Error("project search incomplete; provide the exact project ID");
   }
@@ -136,6 +136,10 @@ export async function resolveProjectHint(hint: string, rootHint?: string, requir
     if (exact) return exact;
   }
 
+  // Keys keep only [a-z0-9]. A name in another script has an empty key, which is a
+  // substring of everything: it must match exactly above or not at all.
+  if (!query) return null;
+
   // Package/fuzzy runs over the SAME containers — and therefore the same validator —
   // the exact probe used, including an explicit rootHint absent from the capped list.
   const { dirs, scan } = await listProjectDirsIn(containers, { explicit: Boolean(rootHint) });
@@ -150,7 +154,7 @@ export async function resolveProjectHint(hint: string, rootHint?: string, requir
     if (nameKey === query) { score = 100; matchedBy = "name"; }
     else if (aliasTarget && nameKey === normalizeProjectKey(aliasTarget)) { score = 98; matchedBy = "alias"; }
     else if (packageKey && packageKey === query) { score = 94; matchedBy = "package"; }
-    else if (nameKey.includes(query) || query.includes(nameKey)) score = 65;
+    else if (nameKey && (nameKey.includes(query) || query.includes(nameKey))) score = 65;
     else if (packageKey && (packageKey.includes(query) || query.includes(packageKey))) score = 60;
     return { name, dir, container, meta, score, matchedBy };
   }));

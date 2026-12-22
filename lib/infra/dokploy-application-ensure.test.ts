@@ -47,3 +47,11 @@ it("ensures an HTTPS application domain and verifies it",async()=>{
   const result=await withSelection({user:"alice",connection:"work"},()=>ensureDokployApplicationDomain({applicationId:"application_123",host:"baton.rahmanef.com",port:3000,https:true}));
   expect(result).toMatchObject({domainId:"domain_123",host:"baton.rahmanef.com",port:3000,https:true,created:true});
 });
+
+it("refuses a domain without a usable port or TLS choice before touching the live domain",async()=>{
+  const withSelection=await seeded(),fetchMock=vi.fn(async()=>new Response(JSON.stringify([{domainId:"domain_123",host:"app.example.com",port:3000,https:true}])));vi.stubGlobal("fetch",fetchMock);
+  const {ensureDokployApplicationDomain}=await import("./dokploy"),base={applicationId:"application_123",host:"app.example.com",port:3000,https:true};
+  for(const [patch,message] of [[{port:undefined},"domain port"],[{port:3000.5},"domain port"],[{https:undefined},"https must be"]] as const)
+    await expect(withSelection({user:"alice",connection:"work"},()=>ensureDokployApplicationDomain({...base,...patch} as unknown as typeof base))).rejects.toThrow(message);
+  expect(fetchMock).not.toHaveBeenCalled();
+});

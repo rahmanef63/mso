@@ -5,6 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { buildLimitedSpawn, measureMemoryBudget, MIN_WORKER_FLOOR_MIB, sampleProcessTreeRssMiB, WORKER_HARD_CAP_MIB } from "./memory-budget";
 import { atomicWriteJson, ensureArtCraftDirs, isPathInside } from "./paths";
+import { processGroupRuns } from "./process-group";
 import type { ArtCraftJobRecord } from "./types";
 const execFileAsync = promisify(execFile);
 const DEFAULT_MAX_OUTPUT = 256 * 1024, DEFAULT_TIMEOUT_MS = 60_000, KILL_GRACE_MS = 400, LOCK_STALE_MS = 30 * 60_000, LOCK_WAIT_MAX_MS = 120_000, LOCK_POLL_MS = 40;
@@ -30,7 +31,13 @@ function systemdBusEnv(base: Record<string, string>): Record<string, string> {
 }
 const errCode = (err: unknown): string => (err as NodeJS.ErrnoException).code ?? "";
 const isPidAlive = (pid: number): boolean => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (err) { return errCode(err) === "EPERM"; } };
-const isGroupAlive = (pid: number): boolean => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(-pid, 0); return true; } catch (err) { return errCode(err) === "EPERM"; } };
+/** A pid read back from disk may belong to somebody else by now. Workers are started
+ *  in their own staging directory, so the kernel's cwd link tells them apart. */
+const isOwnWorker = async (pid: number, stagingDir: string): Promise<boolean> => {
+  if (!isPidAlive(pid)) return false;
+  const [cwd, expected] = await Promise.all([fs.readlink(`/proc/${pid}/cwd`).catch(() => null), fs.realpath(stagingDir).catch(() => null)]);
+  return cwd !== null && cwd === expected;
+};
 interface JobsFile { schemaVersion: 1; updatedAt: string; jobs: Record<string, ArtCraftJobRecord>; } interface LockInfo { pid: number; jobId: string; acquiredAt: string; }
 interface QueueOptions { rootDir?: string; maxOutputBytes?: number; } interface HookResult { artifacts?: ArtCraftJobRecord["artifacts"]; outputPath?: string; result?: Record<string, unknown>; }
 interface EnqueueSpec { job: ArtCraftJobRecord; binaryPath: string; argv: string[]; timeoutMs?: number; limitMiB?: number; allowUnguardedMemory?: boolean; forceHardLimitAvailable?: boolean; onBeforePublish?: (stagingDir: string) => Promise<HookResult>; } interface ActiveEntry { pid: number; unitName?: string; cancelRequested: boolean; done: Promise<void>; }
@@ -67,7 +74,7 @@ async function killProcessTree(pid: number, unitName: string | undefined): Promi
 }
 async function reapProcessGroup(pid: number, unitName: string | undefined): Promise<boolean> {
   if (unitName) await execFileAsync("systemctl", ["--user", "kill", unitName]).catch(() => {}); if (pid > 0) { try { process.kill(-pid, "SIGKILL"); } catch { /* gone */ } }
-  for (let i = 0; i < 25; i += 1) { if (!isGroupAlive(pid)) return true; await sleep(20); } return !isGroupAlive(pid);
+  for (let i = 0; i < 25; i += 1) { if (!(await processGroupRuns(pid))) return true; await sleep(20); } return !(await processGroupRuns(pid));
 }
 export function createArtCraftQueue(opts: QueueOptions = {}) {
   const maxOutputBytes = opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT;
@@ -78,7 +85,7 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
       const jobs = await readJobsFile(dirs);
       for (const job of Object.values(jobs)) {
         if (job.status !== "running" && job.status !== "queued") continue;
-        if (job.status === "running" && job.pid && isPidAlive(job.pid)) continue;
+        if (job.status === "running" && job.pid && await isOwnWorker(job.pid, path.join(dirs.staging, job.id))) continue;
         jobs[job.id] = { ...job, status: "failed", errorCode: "CRASH_RECOVERED", errorMessage: "Recovered after worker crash", finishedAt: nowIso(), progressMessage: "Failed: CRASH_RECOVERED" }; count += 1;
       }
       if (count > 0) await atomicWriteJson(dirs.jobsStateFile, { schemaVersion: 1, updatedAt: nowIso(), jobs } satisfies JobsFile);
@@ -99,7 +106,7 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
     if (job.status !== "running") return { cancelled: false, job };
     const entry = active.get(id);
     if (entry) { entry.cancelRequested = true; await killProcessTree(entry.pid, entry.unitName); await Promise.race([entry.done, sleep(3_000)]); return { cancelled: true, job: (await readJobsFile(dirs))[id] ?? null }; }
-    if (job.pid) await killProcessTree(job.pid, undefined);
+    if (job.pid && await isOwnWorker(job.pid, path.join(dirs.staging, job.id))) await killProcessTree(job.pid, undefined);
     const updated: ArtCraftJobRecord = { ...job, status: "cancelled", finishedAt: nowIso(), progressMessage: "Cancelled" }; await persistJob(dirs, updated); return { cancelled: true, job: updated };
   }
   async function enqueueAndRun(spec: EnqueueSpec): Promise<ArtCraftJobRecord> {
@@ -141,6 +148,14 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
           const failed: ArtCraftJobRecord = { ...running, status: "failed", errorCode: "SPAWN_FAILED", errorMessage: err instanceof Error ? err.message : String(err), finishedAt: nowIso(), progressMessage: "Failed: SPAWN_FAILED" };
           await persistJob(dirs, failed); return failed;
         }
+        // Before the first await: a worker can exit, or fail to start, while its state is being stored.
+        if (child.stdout) child.stdout.on("data", (chunk: Buffer) => append(chunk, false)); if (child.stderr) child.stderr.on("data", (chunk: Buffer) => append(chunk, true));
+        let spawnError: Error | null = null;
+        const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+          let settled = false;
+          const finish = (code: number | null, signal: NodeJS.Signals | null): void => { if (!settled) { settled = true; resolve({ code, signal }); } };
+          child.once("error", (err: Error) => { spawnError = err; finish(null, null); }); child.once("close", (code: number | null, signal: NodeJS.Signals | null) => finish(code, signal));
+        });
         const pid = child.pid ?? 0, unitName = spawnSpec.unitName;
         let resolveDone: () => void = () => {}; const done = new Promise<void>((resolve) => { resolveDone = resolve; });
         const entry: ActiveEntry = { pid, unitName, cancelRequested: false, done };
@@ -150,13 +165,7 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
         const sampleTimer = setInterval(() => { void sample(); }, 80);
         let timedOut = false;
         const timeoutTimer = setTimeout(() => { timedOut = true; void killProcessTree(pid, unitName); }, timeoutMs);
-        if (child.stdout) child.stdout.on("data", (chunk: Buffer) => append(chunk, false)); if (child.stderr) child.stderr.on("data", (chunk: Buffer) => append(chunk, true));
-        let spawnError: Error | null = null;
-        const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-          let settled = false;
-          const finish = (code: number | null, signal: NodeJS.Signals | null): void => { if (!settled) { settled = true; resolve({ code, signal }); } };
-          child.once("error", (err: Error) => { spawnError = err; finish(null, null); }); child.once("close", (code: number | null, signal: NodeJS.Signals | null) => finish(code, signal));
-        });
+        const exit = await exited;
         clearInterval(sampleTimer); clearTimeout(timeoutTimer); await sample();
         const reapedCleanly = await reapProcessGroup(pid, unitName);
         const after = await sampleProcessTreeRssMiB(process.pid);

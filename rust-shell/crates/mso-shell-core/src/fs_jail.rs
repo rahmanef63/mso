@@ -1,3 +1,4 @@
+use mso_credential_policy::{HostLayout, PathPolicy};
 use std::fmt;
 use std::fs;
 use std::io::Read;
@@ -100,6 +101,16 @@ pub fn is_sensitive_path(path: &Path) -> bool {
     false
 }
 
+/// The host credential rule for this request. Without `HOME` the home-relative locations
+/// cannot be placed, so they are looked for under the jail root.
+fn host_policy(root: &Path) -> PathPolicy {
+    let home = std::env::var_os("HOME")
+        .filter(|value| !value.is_empty())
+        .map_or_else(|| root.to_path_buf(), PathBuf::from);
+    let home = home.canonicalize().unwrap_or(home);
+    PathPolicy::new(&HostLayout::new(home, root), false)
+}
+
 pub fn resolve_jailed_path(root: &Path, relative: &str) -> Result<PathBuf, FsJailError> {
     if relative.is_empty() || relative.bytes().any(|b| b == 0) {
         return Err(FsJailError::InvalidPath);
@@ -151,7 +162,7 @@ pub fn resolve_jailed_path(root: &Path, relative: &str) -> Result<PathBuf, FsJai
     let canonical_rel = canonical
         .strip_prefix(&canonical_root)
         .map_err(|_| FsJailError::TraversalBlocked)?;
-    if is_sensitive_path(canonical_rel) {
+    if is_sensitive_path(canonical_rel) || host_policy(&canonical_root).denies(&canonical) {
         return Err(FsJailError::SensitivePathDenied);
     }
 
@@ -180,6 +191,7 @@ pub fn search_jailed_files(
     let mut visited = 0usize;
 
     walk_jailed_dir(
+        &host_policy(&canonical_root),
         &canonical_root,
         "",
         0,
@@ -194,6 +206,7 @@ pub fn search_jailed_files(
 }
 
 fn walk_jailed_dir(
+    policy: &PathPolicy,
     dir: &Path,
     rel_prefix: &str,
     depth: usize,
@@ -231,7 +244,7 @@ fn walk_jailed_dir(
         } else {
             format!("{rel_prefix}/{name}")
         };
-        if is_sensitive_path(Path::new(&rel_path)) {
+        if is_sensitive_path(Path::new(&rel_path)) || policy.denies(&entry.path()) {
             continue;
         }
 
@@ -245,6 +258,7 @@ fn walk_jailed_dir(
         if file_type.is_dir() {
             if depth < MAX_SEARCH_DEPTH {
                 walk_jailed_dir(
+                    policy,
                     &entry.path(),
                     &rel_path,
                     depth + 1,
@@ -307,6 +321,7 @@ pub(crate) fn list_jailed_dir_with_meta(
 
     let read_dir = fs::read_dir(&target_dir).map_err(|e| FsJailError::Io(e.to_string()))?;
     let mut entries = Vec::new();
+    let policy = host_policy(&canonical_root);
 
     for raw_entry in read_dir.take(MAX_VISITED_ENTRIES) {
         let Ok(entry) = raw_entry else {
@@ -318,7 +333,7 @@ pub(crate) fn list_jailed_dir_with_meta(
         }
         let child_path = entry.path();
         if let Ok(rel_child) = child_path.strip_prefix(&canonical_root) {
-            if is_sensitive_path(rel_child) {
+            if is_sensitive_path(rel_child) || policy.denies(&child_path) {
                 continue;
             }
         }
@@ -336,7 +351,7 @@ pub(crate) fn list_jailed_dir_with_meta(
             let Ok(canon_rel) = canon.strip_prefix(&canonical_root) else {
                 continue;
             };
-            if is_sensitive_path(canon_rel) {
+            if is_sensitive_path(canon_rel) || policy.denies(&canon) {
                 continue;
             }
             let Ok(m) = fs::metadata(&canon) else {
@@ -438,6 +453,7 @@ struct UsageAccumulator {
 }
 
 fn walk_usage_dir(
+    policy: &PathPolicy,
     dir: &Path,
     rel_prefix: &str,
     depth: usize,
@@ -480,7 +496,7 @@ fn walk_usage_dir(
         } else {
             format!("{rel_prefix}/{name}")
         };
-        if is_sensitive_path(Path::new(&rel_path)) {
+        if is_sensitive_path(Path::new(&rel_path)) || policy.denies(&entry.path()) {
             continue;
         }
 
@@ -494,7 +510,7 @@ fn walk_usage_dir(
         if file_type.is_dir() {
             acc.dirs = acc.dirs.saturating_add(1);
             if depth < max_depth {
-                walk_usage_dir(&entry.path(), &rel_path, depth + 1, max_depth, max_entries, acc);
+                walk_usage_dir(policy, &entry.path(), &rel_path, depth + 1, max_depth, max_entries, acc);
             } else {
                 acc.truncated = true;
             }
@@ -541,7 +557,7 @@ fn compute_jailed_usage_with_limits(
         visited: 0,
         truncated: false,
     };
-    walk_usage_dir(&target_dir, &rel_prefix, 0, max_depth, max_entries, &mut acc);
+    walk_usage_dir(&host_policy(&canonical_root), &target_dir, &rel_prefix, 0, max_depth, max_entries, &mut acc);
 
     Ok(JailedUsage {
         path,

@@ -21,6 +21,8 @@
   let isOwner = $derived(role === "owner");
   let loading = $state(true);
   let loadError = $state<string | null>(null);
+  // Plain on purpose: the load effect must not depend on its own result.
+  let loaded = false;
   let status = $state<McpStatusPayload | null>(null);
   let activity = $state<McpActivityEntry[]>([]);
   let activityLoading = $state(false);
@@ -96,13 +98,16 @@
     abortCtrl?.abort();
     const ctrl = new AbortController();
     abortCtrl = ctrl;
-    loading = true;
+    // Only the first load replaces the page: a reload keeps the open forms, sign-in flows and
+    // the result of the write that caused it.
+    loading = !loaded;
     loadError = null;
     void refreshActivity(ctrl.signal);
     try {
       const mcpData = await readMcpStatus(ctrl.signal);
       if (ctrl.signal.aborted) return;
       status = mcpData;
+      loaded = true;
       if (!allowedScopes.includes(patScope)) patScope = "read";
     } catch (err) {
       if (ctrl.signal.aborted) return;
@@ -181,7 +186,7 @@
   }
 </script>
 
-<div class="mcp-section" data-mcp-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError ? "error" : "ready"}>
+<div class="mcp-section" data-mcp-settings-state={!isOwner ? "owner-only" : loading ? "loading" : loadError && !status ? "error" : "ready"}>
   {#if !isOwner}
     <p class="feedback pending" role="status">
       Owner role is required to manage MCP server connections, access tokens, and tool activity.
@@ -191,12 +196,15 @@
       <p class="status-msg" role="status">Loading MCP server status and tokens...</p>
       <button type="button" aria-label="Refresh MCP status" onclick={() => void refreshAll()}>Refresh</button>
     </div>
-  {:else if loadError}
-    <div class="feedback error" role="alert">
-      <p>{loadError}</p>
-      <button type="button" onclick={() => void refreshAll()}>Retry</button>
-    </div>
-  {:else if status}
+  {:else}
+    {#if loadError}
+      <div class="feedback error" role="alert">
+        <p>{loadError}</p>
+        <button type="button" onclick={() => void refreshAll()}>Retry</button>
+      </div>
+    {/if}
+  {/if}
+  {#if isOwner && !loading && status}
     {#if actionNotice}<p class="feedback ok" role="status">{actionNotice}</p>{/if}
     {#if actionError}<p class="feedback error" role="alert">{actionError}</p>{/if}
 

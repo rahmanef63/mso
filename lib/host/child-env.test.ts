@@ -40,6 +40,18 @@ describe("childEnv (secret scrub for spawned shells)", () => {
     for (const k of leaky) expect(env[k]).toBeUndefined();
   });
 
+  it("strips the other common credential names but keeps look-alikes", () => {
+    const leaky = ["GITHUB_PAT", "SMTP_PASS", "DB_PASSWD", "STRIPE_APIKEY", "APP_SECRETS", "TOKEN", "PASSWORD"];
+    const kept = ["SSH_ASKPASS", "GPG_TTY", "COMPAT", "BYPASS"];
+    for (const k of [...leaky, ...kept]) {
+      saved[k] = process.env[k];
+      process.env[k] = "value";
+    }
+    const env = childEnv();
+    for (const k of leaky) expect(env[k], k).toBeUndefined();
+    for (const k of kept) expect(env[k], k).toBe("value");
+  });
+
   it("never emits undefined values", () => {
     const env = childEnv();
     expect(Object.values(env).every((v) => typeof v === "string")).toBe(true);

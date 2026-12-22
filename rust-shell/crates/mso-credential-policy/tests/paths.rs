@@ -182,3 +182,33 @@ fn non_utf8_env_suffix_is_masked() {
     assert!(is_credential_path(&file, &lay, true));
     std::fs::remove_dir_all(app).unwrap();
 }
+
+/// While the TypeScript host still serves the FS API, both lists must name the same paths.
+#[test]
+fn sensitive_home_matches_the_typescript_list() {
+    let source =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../lib/host/path-credentials.ts");
+    let text = std::fs::read_to_string(source).unwrap();
+    let list = |name: &str| -> Vec<String> {
+        let start = text.find(&format!("const {name} = [")).unwrap();
+        let body = &text[start..];
+        let body = &body[body.find('[').unwrap()..body.find(']').unwrap()];
+        body.lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .flat_map(|line| line.split('"').skip(1).step_by(2).map(str::to_owned))
+            .collect()
+    };
+    let mut typescript = list("SENSITIVE_HOME");
+    let mut rust = mso_credential_policy::paths::SENSITIVE_HOME.to_vec();
+    typescript.sort();
+    rust.sort();
+    assert_eq!(typescript, rust);
+    let lay = HostLayout::new("/home/u", "/srv/mso");
+    for key in list("PRIVATE_KEY_BASENAMES") {
+        assert!(is_credential_path(
+            &Path::new("/srv/x").join(key),
+            &lay,
+            false
+        ));
+    }
+}

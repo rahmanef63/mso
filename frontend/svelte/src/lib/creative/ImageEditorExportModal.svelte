@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { exportFormatExtension } from "./image-editor-export.ts";
   import type { ExportFormat } from "./image-editor-state.ts";
 
@@ -34,11 +35,15 @@
     return () => current.close();
   });
 
+  // Seed once per opening; a format change only swaps the extension so a typed path survives.
   $effect(() => {
-    if (open) {
-      vpsPath = defaultVpsPath || `~/Pictures/edited-image.${exportFormatExtension(format)}.dataurl`;
-    }
+    if (open) untrack(() => { vpsPath = defaultVpsPath || `~/Pictures/edited-image.${exportFormatExtension(format)}`; });
   });
+
+  function chooseFormat(next: ExportFormat) {
+    format = next;
+    vpsPath = vpsPath.replace(/\.(png|jpe?g|webp)$/i, `.${exportFormatExtension(next)}`);
+  }
 
   const FORMATS: readonly { id: ExportFormat; label: string }[] = [
     { id: "png", label: "PNG" },
@@ -73,7 +78,7 @@
               type="button"
               class:primary={format === item.id}
               aria-pressed={format === item.id}
-              onclick={() => { format = item.id; }}
+              onclick={() => chooseFormat(item.id)}
             >
               {item.label}
             </button>
@@ -103,12 +108,12 @@
 
       <form class="vps-form" onsubmit={submitVpsSave}>
         <div class="field">
-          <label for="export-vps-path">Save to VPS path (/api/v1/fs/write)</label>
+          <label for="export-vps-path">Save to host path</label>
           <input
             id="export-vps-path"
             type="text"
             bind:value={vpsPath}
-            placeholder="~/Pictures/edited-image.png.dataurl"
+            placeholder="~/Pictures/edited-image.png"
             autocomplete="off"
           />
         </div>

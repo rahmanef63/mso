@@ -2,7 +2,7 @@ import type { AssistantState } from "./assistant-types.ts";
 
 export function initialAssistantState(initialModel = ""): AssistantState {
   return {
-    models: [], modelsLoading: false, selectedModel: initialModel,
+    models: [], modelsLoading: false, providerReady: true, selectedModel: initialModel,
     messages: [], streaming: false, error: null,
     threads: [], threadsStatus: "idle", threadsNote: null,
     activeThreadId: null, activeThreadTitle: null, activeThreadCreatedAt: 0,

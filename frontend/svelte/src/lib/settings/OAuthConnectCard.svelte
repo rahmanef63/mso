@@ -29,16 +29,20 @@
   let copied = $state(false);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
+  /** Bumped when a sign-in ends, so a poll still in flight cannot act on the next one. */
+  let attempt = 0;
 
   function stopPolling() {
     if (timer) clearTimeout(timer);
     timer = null;
+    attempt++;
     flow = null;
     starting = false;
     selectAfterConnect = false;
   }
 
   function schedule(intervalMs: number, select: boolean) {
+    const run = attempt;
     timer = setTimeout(async () => {
       if (disposed) return;
       try {
@@ -53,7 +57,7 @@
           return;
         }
       } catch (err) {
-        if (disposed) return;
+        if (disposed || run !== attempt) return;
         // A rejected poll (expired flow, revoked session) ends the attempt; a network
         // blip does not, so it keeps polling on the same cadence.
         if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
@@ -62,7 +66,7 @@
           return;
         }
       }
-      if (!disposed && flow) schedule(intervalMs, select);
+      if (!disposed && flow && run === attempt) schedule(intervalMs, select);
     }, intervalMs);
   }
 

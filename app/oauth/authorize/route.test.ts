@@ -59,6 +59,13 @@ describe("/oauth/authorize GET consent hardening", () => {
     expect(html).not.toContain("\u2014");
   });
 
+  it("refuses a response type it cannot honour instead of returning a code", async () => {
+    const res = await GET(new Request(authorizeUrl({ response_type: "token" })));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("unsupported response type");
+    expect((await GET(new Request(authorizeUrl({ response_type: "code" })))).status).toBe(200);
+  });
+
   it("separates a read-only session from regular access, including offline requests", async () => {
     mocks.offer.mockResolvedValueOnce({
       proof: "fixture", account: "<owner>", expiresInSeconds: 900, activeUntil: null, project: null,

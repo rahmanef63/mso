@@ -7,6 +7,7 @@ import { boundedResultText } from "@/lib/capabilities/result-budget";
 import { redactText } from "@/lib/security/redact-text";
 import type { AutomationFlow, FlowRun } from "@/lib/contracts/automation";
 import { flowInputs, flowStepArgs, flowValue, object } from "./automation-schema";
+import { runOwnerGone } from "./run-liveness";
 import { flowHash, flowOwner, lockFlowOwner, lockFlowRun, pruneFlowReceipts, publicFlowRun, readFlowRun, writeFlowRun } from "./automation-store";
 
 const state = globalThis as typeof globalThis & { msoFlowInstance?: string; msoFlowPending?: Map<string, Promise<void>> };
@@ -79,7 +80,7 @@ export async function startFlow(flow: AutomationFlow, project: string, raw: unkn
       Object.values(value).forEach(preflight);
     }
     flow.steps.forEach(step => preflight(step.arguments));
-    await pruneFlowReceipts(owner);
+    await pruneFlowReceipts(owner, INSTANCE);
     const run: FlowRun = { version: 1, id, owner, sessionId: context.sessionId!, project, flow: flow.id, fingerprint, pid: process.pid, instance: INSTANCE,
       state: "running", startedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), steps: [] };
     await writeFlowRun(run);
@@ -101,9 +102,7 @@ export async function flowStatus(id: string, context: CapabilityRunContext, wait
     clearTimeout(timer); run = await readFlowRun(owner, id) ?? run;
   }
   if (run.state === "running" && run.instance !== INSTANCE) {
-    let gone = false;
-    try { process.kill(run.pid, 0); } catch (e) { gone = (e as NodeJS.ErrnoException).code === "ESRCH"; }
-    if (gone) {
+    if (runOwnerGone(run.pid, run.startedAt)) {
       run.state = "interrupted"; run.updatedAt = new Date().toISOString();
     }
   }

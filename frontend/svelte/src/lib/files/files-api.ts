@@ -42,7 +42,7 @@ async function fetchFsJson(
     method,
     credentials: bridge.apiBaseOrigin ? "include" : "same-origin",
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(mutation ? CHANGE_TIMEOUT_MS : 10_000)]),
     headers,
   };
   if (options.body !== undefined) {
@@ -62,6 +62,10 @@ async function fetchFsJson(
     throw new ApiError("The MSO files API returned invalid JSON.", 502);
   }
 }
+
+/** The host keeps working after the browser gives up, so an early timeout reported a failure for a
+ *  delete or copy that then succeeded. Large folders take minutes. */
+export const CHANGE_TIMEOUT_MS = 600_000;
 
 function validateEntry(raw: unknown): FsEntryMeta {
   if (!isRecord(raw) || typeof raw.name !== "string" || !raw.name

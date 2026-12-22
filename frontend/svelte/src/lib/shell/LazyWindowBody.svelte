@@ -123,6 +123,7 @@
         onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty),
       };
     }
+    if (win.app === "workflows") return { onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty) };
     if (win.app === "media" || win.app === "image-editor") return { initialPath: extractPathPayload(win.payload) ?? undefined };
     if (win.app === "settings") {
       return {

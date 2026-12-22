@@ -17,6 +17,7 @@ import { deleteWorkflowDataTableRow, getWorkflowDataTable, listWorkflowDataTable
 import { repeatWorkflow, runWorkflowGraphChild } from "./graph-repeat";
 import { executeAgentNode } from "./graph-agent-node";
 import { saveWorkflowReport } from "./graph-artifact";
+import { assertRunActive } from "./graph-cancel";
 
 type Resolver = (name: string) => CapabilityTool | undefined;
 type NodeExecutionResult = FlowNodeResult;
@@ -46,10 +47,11 @@ async function resolvedProject(hint: unknown): Promise<{ id: string; name: strin
   const project = await resolveProjectHint(hint); if (!project || project.matchedBy === "fuzzy") throw new Error("project node requires an exact resolvable project");
   return { id: project.id, name: project.name, path: project.path, matchedBy: project.matchedBy };
 }
-async function loopTool(config: Record<string, unknown>, runtime: unknown, context: CapabilityRunContext, resolve: Resolver) {
+async function loopTool(runId: string, config: Record<string, unknown>, runtime: unknown, context: CapabilityRunContext, resolve: Resolver) {
   const tool = typeof config.tool === "string" ? config.tool : ""; if (!tool || BLOCKED_TOOL_NODES.has(tool)) throw new Error("loop node requires a bounded tool");
   const all = workflowItems(config, runtime), concurrency = Math.max(1, Math.min(4, Math.trunc(Number(config.concurrency) || 1))), results: unknown[] = [];
   for (let start = 0; start < all.length; start += concurrency) {
+    assertRunActive(runId);
     const batch = all.slice(start, start + concurrency);
     results.push(...await Promise.all(batch.map(async (item, offset) => {
       const args = bindLoopItem(graphObject(config.arguments) ? config.arguments : {}, item, start + offset) as Record<string, unknown>;
@@ -146,13 +148,13 @@ async function executeNode(node: WorkflowGraphNode, run: WorkflowGraphRun, graph
     if (source === "skills") return { output: await callTool("skills_search", { query: String(config.query ?? node.name), top_k: Number(config.limit) || 12 }, context, resolve), log: "Skill directory queried." };
     throw new Error("directory node source must be tools, workflows, sessions, projects, or skills");
   }
-  const flow = await executeFlowNode(node, config, graph, outputs, runtime); if (flow) return flow;
+  const flow = await executeFlowNode(node, config, graph, outputs, runtime, run); if (flow) return flow;
   if (node.type === "output" && config.saveReport === true) {
     const ref = typeof config.reportFrom === "string" ? config.reportFrom.trim() : "";
     return saveWorkflowReport(ref ? { ...config, value: workflowPath(runtime, ref) } : config, graph, context);
   }
   if (node.type === "output") return { output: Object.hasOwn(config, "value") ? config.value : { nodes: outputs }, log: "Workflow output collected." };
-  if (node.type === "loop") return loopTool(config, runtime, context, resolve);
+  if (node.type === "loop") return loopTool(run.id, config, runtime, context, resolve);
   if (node.type === "repeat") return repeatWorkflow(config, run, graph, context, resolve);
   if (node.type === "tool") {
     const tool = typeof config.tool === "string" ? config.tool : ""; if (!tool || BLOCKED_TOOL_NODES.has(tool)) throw new Error("tool node requires a bounded non-workflow tool");

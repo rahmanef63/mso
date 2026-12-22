@@ -37,7 +37,8 @@ async function listDockerRows(): Promise<{ available: boolean; rows: DockerRow[]
     const trimmed = line.trim();
     if (!trimmed) continue;
     const [name = "", image = "", state = "", ports = ""] = trimmed.split("\t");
-    if (name) rows.push({ name, image, running: state.toLowerCase() === "running", ports });
+    // The parked half of an interrupted container replacement is MSO's own.
+    if (name && !name.endsWith(".mso-previous")) rows.push({ name, image, running: state.toLowerCase() === "running", ports });
   }
   return { available: true, rows };
 }

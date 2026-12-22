@@ -163,6 +163,9 @@ export function detectChangedFiles({ base = "origin/main", range = "", cwd = ROO
     for (const f of runGit(["diff", "--name-only", range])) out.add(f);
     return [...out].sort();
   }
+  // Without a comparable base (no fetch, another remote name) the committed work is unknown. Report
+  // nothing, which plans the full gate, instead of a plan that covers only the uncommitted files.
+  try { execFileSync("git", ["merge-base", base, "HEAD"], { cwd, stdio: "ignore" }); } catch { return []; }
   for (const args of [
     ["diff", "--name-only", `${base}...HEAD`],
     ["diff", "--name-only"],

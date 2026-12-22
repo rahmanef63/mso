@@ -39,3 +39,11 @@ it("redacts the actual outbound secret from nested task results, protocol errors
   const stream = sendA2AStreamingMessage(target, "hello", {}, async () => { throw new Error(secret); });
   await expect(stream.next()).rejects.toThrow("[redacted]");
 });
+
+it("never lets a public Agent Card point an exec caller at a loopback service", async () => {
+  const internal = card("http://127.0.0.1:9200/admin");
+  const fetch = vi.fn(async () => Response.json(internal));
+  await expect(discoverA2AAgent("https://peer.example", fetch, "exec")).rejects.toThrow("public Agent Card must not select a loopback interface");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await expect(discoverA2AAgent("http://127.0.0.1:9200/", fetch, "exec")).resolves.toMatchObject({ selectedInterface: { url: "http://127.0.0.1:9200/admin" } });
+});

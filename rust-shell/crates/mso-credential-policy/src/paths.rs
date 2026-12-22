@@ -190,51 +190,69 @@ pub fn sandbox_masks(profile: Profile, layout: &HostLayout) -> io::Result<Vec<Ma
     Ok(entries)
 }
 
-/// The incoming path is canonical, but a store or credential directory may be
-/// a symlink. Keep the lexical match too, as in resolveCanonicalRoots.
-fn protected_by(real: &Path, root: &Path) -> bool {
-    if real.starts_with(root) {
-        return true;
+/// The FS API deny rule for one host, resolved once so a directory walk can test every
+/// entry without touching the disk again.
+#[derive(Clone, Debug)]
+pub struct PathPolicy {
+    roots: Vec<PathBuf>,
+    /// A protected location exists but could not be resolved, so nothing is known to be safe.
+    unresolved: bool,
+    allow_sensitive: bool,
+}
+
+impl PathPolicy {
+    /// `allow_sensitive` mirrors `OS_FS_ALLOW_SENSITIVE=1`; MSO's own stores, `.env*` and
+    /// `*.pem` stay denied.
+    pub fn new(layout: &HostLayout, allow_sensitive: bool) -> Self {
+        let mut lexical = layout.mso_stores();
+        if !allow_sensitive {
+            let names = SENSITIVE_HOME.iter().chain(AGENT_EXTRA_HIDDEN);
+            lexical.extend(names.map(|name| layout.home.join(name)));
+        }
+        let mut policy = Self {
+            roots: Vec::with_capacity(lexical.len()),
+            unresolved: false,
+            allow_sensitive,
+        };
+        for root in lexical {
+            // A store may be a symlink. Keep the lexical path too, as in
+            // resolveCanonicalRoots.
+            match root.canonicalize() {
+                Ok(target) if target != root => policy.roots.push(target),
+                Ok(_) => {}
+                Err(error) => policy.unresolved |= error.kind() != io::ErrorKind::NotFound,
+            }
+            policy.roots.push(root);
+        }
+        policy
     }
-    match root.canonicalize() {
-        Ok(target) => real.starts_with(target),
-        Err(error) => error.kind() != io::ErrorKind::NotFound,
+
+    /// True when the FS API must refuse `real` (an already canonicalised path). Port of
+    /// `isCredentialPath` in lib/host/path-credentials.ts.
+    pub fn denies(&self, real: &Path) -> bool {
+        if self.unresolved || self.roots.iter().any(|root| real.starts_with(root)) {
+            return true;
+        }
+        if real.iter().any(is_env_file) {
+            return true;
+        }
+        if real.iter().any(|name| {
+            let name = name.to_string_lossy();
+            DOTFILE_CREDENTIALS
+                .iter()
+                .any(|cred| name == *cred || name.starts_with(&format!("{cred}.")))
+        }) {
+            return true;
+        }
+        let base = real.file_name().unwrap_or_default().to_string_lossy();
+        if !self.allow_sensitive && PRIVATE_KEY_BASENAMES.contains(&base.as_ref()) {
+            return true;
+        }
+        base.to_ascii_lowercase().ends_with(".pem")
     }
 }
 
-/// True when the FS API must refuse `real` (an already canonicalised path). Port of
-/// `isCredentialPath` in lib/host/path-credentials.ts. `allow_sensitive` mirrors
-/// `OS_FS_ALLOW_SENSITIVE=1`; MSO's own stores, `.env*` and `*.pem` stay denied.
+/// One-off form of [`PathPolicy::denies`].
 pub fn is_credential_path(real: &Path, layout: &HostLayout, allow_sensitive: bool) -> bool {
-    if layout
-        .mso_stores()
-        .iter()
-        .any(|root| protected_by(real, root))
-    {
-        return true;
-    }
-    if !allow_sensitive
-        && SENSITIVE_HOME
-            .iter()
-            .chain(AGENT_EXTRA_HIDDEN)
-            .any(|name| protected_by(real, &layout.home.join(name)))
-    {
-        return true;
-    }
-    if real.iter().any(is_env_file) {
-        return true;
-    }
-    if real.iter().any(|name| {
-        let name = name.to_string_lossy();
-        DOTFILE_CREDENTIALS
-            .iter()
-            .any(|cred| name == *cred || name.starts_with(&format!("{cred}.")))
-    }) {
-        return true;
-    }
-    let base = real.file_name().unwrap_or_default().to_string_lossy();
-    if !allow_sensitive && PRIVATE_KEY_BASENAMES.contains(&base.as_ref()) {
-        return true;
-    }
-    base.to_ascii_lowercase().ends_with(".pem")
+    PathPolicy::new(layout, allow_sensitive).denies(real)
 }

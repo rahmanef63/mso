@@ -8,7 +8,7 @@ use crate::http::{
     ParsedRequest, ReadError,
 };
 use crate::managed::{
-    is_blocked_managed_path, is_machine_protocol_path, HostClass, ManagedHostConfig,
+    has_dot_segment, is_blocked_managed_path, is_machine_protocol_path, HostClass, ManagedHostConfig,
 };
 use crate::origin::HostOrigin;
 use crate::proxy::{
@@ -72,6 +72,15 @@ impl Drop for RunningServer {
     }
 }
 
+/// One of `MAX_CONCURRENT_CONNS`, given back even when the handler panics.
+struct ConnectionSlot(Arc<AtomicUsize>);
+
+impl Drop for ConnectionSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 pub fn start_loopback_server(config: ServerConfig) -> io::Result<RunningServer> {
     let listener = TcpListener::bind(("127.0.0.1", config.port))?;
     let addr = listener.local_addr()?;
@@ -85,17 +94,22 @@ pub fn start_loopback_server(config: ServerConfig) -> io::Result<RunningServer> 
             if stop_flag.load(Ordering::SeqCst) {
                 break;
             }
-            let Ok(mut stream) = incoming else { continue };
+            let Ok(mut stream) = incoming else {
+                // Out of descriptors, most likely: wait instead of spinning on accept.
+                thread::sleep(Duration::from_millis(50));
+                continue;
+            };
             if active.load(Ordering::Acquire) >= MAX_CONCURRENT_CONNS {
                 let _ = write_response(&mut stream, 503, "text/plain; charset=utf-8", &[], b"busy");
                 continue;
             }
             active.fetch_add(1, Ordering::AcqRel);
             let cfg = Arc::clone(&shared_cfg);
-            let counter = Arc::clone(&active);
-            thread::spawn(move || {
+            let slot = ConnectionSlot(Arc::clone(&active));
+            // A failed spawn drops the closure, which closes the socket and frees the slot.
+            let _ = thread::Builder::new().spawn(move || {
+                let _slot = slot;
                 handle_connection(&mut stream, &cfg);
-                counter.fetch_sub(1, Ordering::AcqRel);
             });
         }
     });
@@ -172,7 +186,7 @@ fn to_sse_req(req: &ParsedRequest) -> SseRequest<'_> {
 
 fn is_term_ws_path(target: &str) -> bool {
     let path = target.split_once('?').map_or(target, |(p, _)| p);
-    path.starts_with("/api/v1/term/") && !path.contains("..") && !path.contains('\\')
+    path.starts_with("/api/v1/term/") && !has_dot_segment(target) && !path.contains("..") && !path.contains('\\')
 }
 
 /// Exact browser consent route. The asset root reserves /oauth for the machine
@@ -630,6 +644,18 @@ fn handle_managed_app(stream: &mut TcpStream, cfg: &ServerConfig, req: &ParsedRe
     );
 }
 
+/// A reload of a client route that names a file, such as `/editor/home/x/notes.txt`.
+/// Chunk loads never qualify: HTML in place of a missing script cannot be recovered from.
+fn is_document_navigation(req: &ParsedRequest) -> bool {
+    if req.target.starts_with("/_app/") {
+        return false;
+    }
+    match req.sec_fetch_dest.as_deref() {
+        Some(dest) => dest.eq_ignore_ascii_case("document"),
+        None => req.accept.as_deref().is_some_and(|accept| accept.to_ascii_lowercase().contains("text/html")),
+    }
+}
+
 fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
@@ -876,7 +902,11 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
         return;
     }
 
-    match cfg.assets.resolve(&req.target) {
+    let resolved = match cfg.assets.resolve(&req.target) {
+        Err(AssetError::NotFound) if is_document_navigation(&req) => cfg.assets.resolve_index(),
+        other => other,
+    };
+    match resolved {
         Ok(asset) if asset.is_html => {
             let Ok(bytes) = fs::read(&asset.path) else {
                 let _ = write_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");

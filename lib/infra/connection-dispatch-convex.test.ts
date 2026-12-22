@@ -44,6 +44,12 @@ beforeAll(async () => {
   await seed("cloud", "admin", "personal", { personalToken: CLOUD_PAT });
   await seed("cloud", "prod", "deployment", { deployKey: "prod:happy-otter-123|synthetic_cloud_dispatch_key_123", deploymentName: "happy-otter-123" });
   await seed("self", "self", "admin", { apiUrl: "https://api.internal.example", adminKey: ADMIN_KEY });
+  // A row written before the collapse, still stored under the retired provider key.
+  const { mutateIntegrationState } = await import("./connection-storage");
+  await mutateIntegrationState((state) => {
+    const row = { ...state.users.cloud.connections.convex.admin, id: "old", uid: "legacy-uid", provider: "convex-cloud", values: { personalToken: CLOUD_PAT } };
+    state.users.cloud.connections["convex-cloud"] = { old: row };
+  });
   execute = (await import("./connection-dispatch")).executeIntegrationAction;
 });
 
@@ -101,5 +107,14 @@ describe("self-hosted Convex operations never silently 404", () => {
     expect(outcome).toMatchObject({ ran: false, code: "convex_cloud_http_401" });
     expect(cloudRequest).toHaveBeenCalledTimes(1);
     expect(String(cloudRequest.mock.calls[0][0])).toBe("https://api.convex.dev/v1/deployments/happy-otter-123/custom_domains");
+  });
+
+  it("still runs operations and snapshots for a row stored under the retired key", async () => {
+    const run = (operation: string, input: Record<string, unknown>) => execute({ user: "cloud", provider: "convex-cloud", connection: "old", operation, confirm: true, arguments: input });
+    await expect(run("convex.canonical.get", args["convex.canonical.get"])).rejects.not.toMatchObject({ code: "connection_not_found" });
+    expect(cloudRequest).toHaveBeenCalled();
+    cloudRequest.mockClear();
+    await expect(run("convex.snapshot.export", { deploymentName: "happy-otter-123" })).rejects.not.toMatchObject({ code: "connection_not_found" });
+    expect(cloudRequest).toHaveBeenCalled();
   });
 });

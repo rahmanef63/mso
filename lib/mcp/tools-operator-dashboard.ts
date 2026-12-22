@@ -1,7 +1,7 @@
 import { stats, processes } from "@/lib/host/system-api";
 import { camoufoxStatus } from "@/lib/camoufox/service";
 import { listManagedApps } from "@/lib/managed-apps/manager";
-import { INFRA_PROVIDER_IDS, readInfraProvider, summarizeInfraProvider } from "@/lib/infra";
+import { listInfraProviders } from "@/lib/infra";
 import { type McpTool, S, READ_ONLY } from "./tool-kit";
 
 const OUTPUT = {
@@ -21,7 +21,7 @@ export const OPERATOR_DASHBOARD_TOOLS: McpTool[] = [{
   run: async () => {
     const [{ uptime, ...health }, top, apps, browser, infrastructure] = await Promise.all([
       stats(), processes(), listManagedApps(), camoufoxStatus(),
-      Promise.all(INFRA_PROVIDER_IDS.map(async (id) => summarizeInfraProvider(id, await readInfraProvider(id)))),
+      listInfraProviders(),
     ]);
     return {
       health: { ...health, uptimeMs: Math.round(uptime), uptimeSeconds: Math.round(uptime / 1000) },

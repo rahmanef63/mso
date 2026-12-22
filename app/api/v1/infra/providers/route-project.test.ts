@@ -9,9 +9,8 @@ vi.mock("@/lib/infra/connection-service", () => ({
   projectProviderQuery: mocks.view,
 }));
 vi.mock("@/lib/infra", () => ({
-  INFRA_PROVIDER_IDS: ["dokploy"],
   isInfraProviderId: (id: string) => id === "dokploy",
-  readInfraProvider: async () => ({}),
+  listInfraProviders: async () => [{ id: "dokploy" }],
   removeInfraProvider: async () => undefined,
   setInfraProvider: async () => ({}),
   summarizeInfraProvider: (id: string) => ({ id }),

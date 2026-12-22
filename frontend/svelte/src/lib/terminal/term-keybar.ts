@@ -74,6 +74,11 @@ export function interceptMods(data: string, ctrl: boolean, alt: boolean): { data
   return { data: applyMods(data, ctrl, alt), consumed: true };
 }
 
+/** Arrow, Home and End keys in the form the running program asked for, as a hardware keyboard sends them. */
+export function cursorKeySeq(seq: string, appCursorKeys: boolean): string {
+  return appCursorKeys ? seq.replace(/^\x1b\[([ABCDHF])$/, "\x1bO$1") : seq;
+}
+
 /** Text pasted into the terminal: normalize newlines, keep Tab/CR, drop other C0 bytes. */
 export function pastePayload(text: string): string {
   return text.replace(/\r\n/g, "\n").replace(/\n/g, "\r").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");

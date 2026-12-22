@@ -16,10 +16,6 @@ export * from "./image-editor-types.ts";
 export { clampNumber, cloneDocument, createId } from "./image-editor-doc-utils.ts";
 import { clampNumber, cloneDocument, createId } from "./image-editor-doc-utils.ts";
 
-let uidCounter = 0;
-
-
-
 export function defaultStudioAdjustments(): StudioAdjustments {
   return {
     brightness: 100,
@@ -49,8 +45,12 @@ export function createBlankDocument(width = 1080, height = 1080, background = "#
 }
 
 export function createImageDocument(src: string, width: number, height: number, name = "Base Image"): EditorDocument {
-  const safeW = Math.round(clampNumber(width, 64, 4096));
-  const safeH = Math.round(clampNumber(height, 64, 4096));
+  // One scale for both axes: clamping each side on its own would distort the photo.
+  const w = clampNumber(width, 1, Number.MAX_SAFE_INTEGER);
+  const h = clampNumber(height, 1, Number.MAX_SAFE_INTEGER);
+  const scale = Math.min(1, 4096 / w, 4096 / h);
+  const safeW = Math.max(1, Math.round(w * scale));
+  const safeH = Math.max(1, Math.round(h * scale));
   return {
     width: safeW,
     height: safeH,

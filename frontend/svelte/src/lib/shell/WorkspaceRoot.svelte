@@ -2,7 +2,8 @@
   import type { CornerAction, ShellPanel } from "./desktop-actions.ts";
   import { normalizeLiveWallpaper, type LiveWallpaperId } from "../settings/live-wallpaper-prefs.ts";
   import { subscribeSavedTweaks } from "../settings/prefs-api.ts";
-  import { onMount, setContext } from "svelte";
+  import { onMount, setContext, tick } from "svelte";
+  import { recoverWindowFocus } from "./focus-scope.ts";
   import { clearSessionClipboard } from "./clipboard-store.ts";
   import Monitor from "../Monitor.svelte";
   import { createDockMotion } from "./genie-motion.ts";
@@ -47,6 +48,7 @@
   import { nextWallpaper, resolveWallpaperBackground, resolveWallpaperUrl, type WallpaperId } from "./wallpaper-store";
   import {
     createWindowStore,
+    resolvesHomePath,
     stateToUrl,
     type DesktopBounds,
     type ShellLayoutState,
@@ -63,6 +65,8 @@
   const BUILD_MODE = typeof __MSO_BUILD_MODE__ === "string" ? __MSO_BUILD_MODE__ : "dev";
   const DEMO_ACTIVE = typeof window !== "undefined" && isDemoMode(window.location, BUILD_MODE);
   if (DEMO_ACTIVE) installDemoFetch();
+  /** Kept on every address, so a reload inside the demo stays in the demo. */
+  const DEMO_QUERY = DEMO_ACTIVE && BUILD_MODE !== "demo" ? "?demo=1" : "";
   setContext("mso-demo", DEMO_ACTIVE);
   const APP_BY_ID = new Map(DOCK_APPS.map((item) => [item.app, item]));
 
@@ -491,7 +495,7 @@
         if (!dirtyEditors.has(winId) || forceCloseOnce.delete(winId)) return true;
         forceCloseOnce.add(winId);
         notifStore.push({
-          title: "Unsaved changes in Code Editor",
+          title: "Unsaved changes in this window",
           detail: "Save or click Close again to discard.",
           tone: "warn",
         });
@@ -585,7 +589,7 @@
       { id: "win-right", label: "Snap Right Half", onSelect: () => winStore.snapWindow(win.id, "right", desktopBounds) },
       { id: "win-pin", label: win.pinned ? "Unpin from Top" : "Keep on Top", checked: Boolean(win.pinned), onSelect: () => winStore.togglePin(win.id) },
       { type: "sep" },
-      { id: "win-close", label: "Close Window", danger: true, onSelect: () => winStore.closeWindow(win.id) },
+      { id: "win-close", label: "Close Window", danger: true, onSelect: () => closeWindowSafely(win.id) },
     ];
     ctxStore.open(event.clientX, event.clientY, items, win.title);
   }
@@ -601,7 +605,7 @@
             { id: "dock-focus", label: "Show Window", onSelect: () => winStore.restoreWindow(appWins[appWins.length - 1].id) },
             { id: "dock-min", label: "Minimize", onSelect: () => { for (const w of appWins) winStore.minimizeWindow(w.id); } },
             { type: "sep" as const },
-            { id: "dock-close", label: appWins.length > 1 ? `Close All (${appWins.length})` : "Close", danger: true, onSelect: () => { for (const w of appWins) winStore.closeWindow(w.id); } },
+            { id: "dock-close", label: appWins.length > 1 ? `Close All (${appWins.length})` : "Close", danger: true, onSelect: () => { for (const w of appWins) closeWindowSafely(w.id); } },
           ]
         : []),
     ];
@@ -637,7 +641,8 @@
         winStore.minimizeAll();
         return;
       }
-      const existing = winStore.focusApp(deep.app, deep.path);
+      // The editor reads its path once, so a different file needs its own window.
+      const existing = winStore.focusApp(deep.app, deep.path, deep.app === "editor");
       if (!existing) openAppById(deep.app, deep.path);
     } finally {
       restoringHistory = false;
@@ -683,11 +688,16 @@
     const unsubWin = winStore.subscribe((next) => {
       if (isDesktopFloating && !locked && !restoringHistory) dockMotion.update(layout, next);
       else dockMotion.cancel();
+      const previous = layout;
       layout = next;
+      if (previous.order.some((id) => next.windows[id]?.minimized !== previous.windows[id]?.minimized)) {
+        void tick().then(() => recoverWindowFocus(winStore.getState().focused));
+      }
       if (activeSession?.authenticated && !restoringHistory && (!pendingDeepLink || deepLinkApplied)) {
         const target = stateToUrl(next, APP_SLUGS);
         if (window.location.pathname !== target) {
-          window.history.pushState({ msoPath: target }, "", target);
+          if (resolvesHomePath(previous, next)) window.history.replaceState({ msoPath: target }, "", target + DEMO_QUERY);
+          else window.history.pushState({ msoPath: target }, "", target + DEMO_QUERY);
         }
       }
     });
@@ -741,7 +751,7 @@
           openAppById(target.app, target.payload ?? target.path);
           if (window.location.pathname === "/login") {
             const appPath = stateToUrl(winStore.getState(), APP_SLUGS);
-            window.history.replaceState(window.history.state, "", appPath);
+            window.history.replaceState(window.history.state, "", appPath + DEMO_QUERY);
           }
         } finally {
           restoringHistory = false;
@@ -970,6 +980,7 @@
       <main id="main-content" class="os-desktop-stage" role="alert">
         <p>Could not load iOS shell.</p>
         <button type="button" onclick={() => ensureChromeLoaded("iosShell")}>Retry</button>
+        <button type="button" onclick={() => location.reload()}>Reload MSO</button>
       </main>
     {/if}
   {:else if resolvedChrome === "android"}
@@ -1008,6 +1019,7 @@
       <main id="main-content" class="os-desktop-stage" role="alert">
         <p>Could not load Android shell.</p>
         <button type="button" onclick={() => ensureChromeLoaded("androidShell")}>Retry</button>
+        <button type="button" onclick={() => location.reload()}>Reload MSO</button>
       </main>
     {/if}
   {:else if resolvedChrome === "dashboard"}
@@ -1027,7 +1039,7 @@
         onRestoreWindow={(id) => winStore.restoreWindow(id)}
         onMinimizeWindow={(id) => winStore.minimizeWindow(id)}
         onMinimizeAll={() => winStore.minimizeAll()}
-        onCloseWindow={(id) => winStore.closeWindow(id)}
+        onCloseWindow={closeWindowSafely}
         onOpenPalette={() => { paletteOpen = true; }}
         onOpenControl={() => { controlOpen = true; }}
         onOpenShortcuts={() => { shortcutsOpen = true; }}
@@ -1041,6 +1053,7 @@
       <main id="main-content" class="os-desktop-stage" role="alert">
         <p>Could not load Dashboard shell.</p>
         <button type="button" onclick={() => ensureChromeLoaded("dashboardShell")}>Retry</button>
+        <button type="button" onclick={() => location.reload()}>Reload MSO</button>
       </main>
     {/if}
   {:else}
@@ -1084,7 +1097,7 @@
         onMissionControl={() => { missionOpen = !missionOpen; launchpadOpen = false; }}
         onMinimizeFocused={() => { if (layout.focused) winStore.minimizeWindow(layout.focused); }}
         onMaximizeFocused={() => { if (layout.focused) winStore.toggleMaximize(layout.focused); }}
-        onCloseFocused={() => { if (layout.focused) winStore.closeWindow(layout.focused); }}
+        onCloseFocused={() => { if (layout.focused) closeWindowSafely(layout.focused); }}
         onFocusWindow={(id) => winStore.restoreWindow(id)}
         onCascade={() => winStore.cascadeWindows(desktopBounds)}
         onTile={() => winStore.tileWindows(desktopBounds)}
@@ -1227,7 +1240,7 @@
     chrome={resolvedChrome}
     label={resolvedChrome === "windows" ? "Task View" : "Mission Control"}
     onFocusWindow={(id) => { winStore.restoreWindow(id); missionOpen = false; }}
-    onCloseWindow={(id) => winStore.closeWindow(id)}
+    onCloseWindow={closeWindowSafely}
     onMinimizeAll={() => { winStore.minimizeAll(); missionOpen = false; }}
     onTileWindows={() => { winStore.tileWindows(desktopBounds); missionOpen = false; }}
     onClose={() => { missionOpen = false; }}

@@ -50,7 +50,11 @@ export async function handleWorkflowWebhook(req: MsoRequest, ctx: { params: Prom
     if (rateLimitedUntrusted("workflow-webhook:ip:" + clientIp(req), 30, 60_000) || rateLimitedUntrusted("workflow-webhook:lookup", 300, 60_000)) {
       return reply("rate_limited", 429, { "Retry-After": "60" });
     }
-    const source = await findActiveWebhookSource(hook[0]!, hook[1]!);
+    const raw = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? req.headers.get("x-webhook-token") ?? "";
+    const source = await findActiveWebhookSource(hook[0]!, hook[1]!, async (candidate) => {
+      const key = candidate.node.config.authVariable, secret = typeof key === "string" && key ? await workflowWebhookSecret(candidate.principal, key).catch(() => null) : null;
+      return secret !== null && same(raw, secret);
+    });
     if (!source) return reply("webhook_not_found", 404);
     const methods = Array.isArray(source.node.config.methods) ? source.node.config.methods.map(String) : ["POST"];
     if (!methods.includes(req.method)) return reply("method_not_allowed", 405, { Allow: methods.join(", ") });
@@ -58,7 +62,6 @@ export async function handleWorkflowWebhook(req: MsoRequest, ctx: { params: Prom
     if (!authVar) return reply("webhook_auth_not_configured", 503);
     const expected = await workflowWebhookSecret(source.principal, authVar);
     if (!expected) return reply("webhook_auth_not_configured", 503);
-    const raw = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? req.headers.get("x-webhook-token") ?? "";
     if (!same(raw, expected)) return reply("unauthorized", 401);
     if (rateLimited("workflow-webhook:" + source.graph.id + ":" + source.node.id, 120, 60_000)) {
       return reply("rate_limited", 429, { "Retry-After": "60" });

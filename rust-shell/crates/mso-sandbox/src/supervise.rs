@@ -12,7 +12,7 @@ use nix::sys::signal::{kill, sigprocmask, SigSet, SigmaskHow, Signal};
 use nix::sys::wait::{waitpid, WaitPidFlag, WaitStatus};
 use nix::unistd::{chdir, execvpe, fork, ForkResult, Pid};
 
-use crate::{namespaces, seccomp};
+use crate::{namespaces, privileges, seccomp};
 
 const FORWARDED: &[Signal] = &[
     Signal::SIGTERM,
@@ -68,10 +68,35 @@ fn cstrings(values: impl Iterator<Item = String>) -> Result<Vec<CString>, String
         .collect()
 }
 
-/// Replaces the current process with the command. Returns only on failure.
+/// Tries `step` in a child process, so a failure half way leaves the caller untouched.
+/// (Ubuntu's AppArmor rule allows `unshare` and then refuses the uid map.)
+pub fn probe(step: fn() -> Result<(), String>) -> Result<(), String> {
+    // SAFETY: the launcher has started no threads, so the child may run arbitrary code.
+    match unsafe { fork() } {
+        Ok(ForkResult::Child) => match step() {
+            Ok(()) => std::process::exit(0),
+            Err(msg) => {
+                eprintln!("mso-sandbox: {msg}");
+                std::process::exit(1)
+            }
+        },
+        Ok(ForkResult::Parent { child }) => match waitpid(child, None) {
+            Ok(WaitStatus::Exited(_, 0)) => Ok(()),
+            _ => Err("namespaces are not available".into()),
+        },
+        Err(e) => Err(format!("fork probe: {e}")),
+    }
+}
+
+/// Replaces the current process with the command. Returns only on failure. `filter` is
+/// set for a confined command, which also loses capabilities and stray descriptors.
 pub fn exec_command(cmd: &Command<'_>, filter: Option<&seccompiler::BpfProgram>) -> i32 {
     let _ = sigprocmask(SigmaskHow::SIG_SETMASK, Some(&SigSet::empty()), None);
     let prepared = (|| -> Result<(Vec<CString>, Vec<CString>), String> {
+        if filter.is_some() {
+            privileges::seal_descriptors()?;
+            privileges::drop_capabilities()?;
+        }
         if let Some(dir) = cmd.cwd {
             chdir(dir).map_err(|e| format!("cwd {}: {e}", dir.display()))?;
         }

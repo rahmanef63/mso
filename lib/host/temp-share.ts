@@ -36,9 +36,6 @@ export type TempShareInfo = Omit<TempShareEntry, "file"> & { bytes: number };
 export type ConsumedTempShare = TempShareInfo & { data: Buffer };
 
 function rootDir(): string {
-  // Never let a unit test touch the owner's real ~/.mso state. The process id
-  // keeps parallel vitest workers isolated without adding a production knob.
-  if (process.env.VITEST) return path.join(os.tmpdir(), `mso-temp-shares-${process.pid}`);
   return path.join(os.homedir(), ".mso", "temp-shares");
 }
 
@@ -146,7 +143,7 @@ export async function createTempShare(input: {
     store.entries[id] = entry;
     await writeStore(store);
 
-    const timer = setTimeout(() => void revokeTempShare(id), ttlMs + 1_000);
+    const timer = setTimeout(() => void revokeTempShare(id).catch(() => undefined), ttlMs + 1_000);
     timer.unref?.();
     return { ...entry, bytes: data.byteLength };
   });

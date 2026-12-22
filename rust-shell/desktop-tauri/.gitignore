@@ -2,4 +2,3 @@
 # so `cargo test --workspace` does not need crates.io or WebKit.
 /target/
 /gen/
-/Cargo.lock

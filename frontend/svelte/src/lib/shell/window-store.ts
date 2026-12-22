@@ -21,6 +21,16 @@ function readRect(v: unknown): WindowRect | null {
   return [x, y, w, h].every((n) => typeof n === "number" && Number.isFinite(n)) && (w as number) > 0 && (h as number) > 0
     ? { x: x as number, y: y as number, w: w as number, h: h as number } : null;
 }
+// WindowFrame paints Snap Assist and pinned windows at fixed layers above 10 + z.
+// Focus raises z by one each time, so a long session would climb through them.
+const Z_COMPACT_AT = 100;
+function compactZ(s: ShellLayoutState): ShellLayoutState {
+  if (topZ(s) <= Z_COMPACT_AT) return s;
+  const windows: Record<WinId, WindowState> = {};
+  [...s.order].sort((a, b) => s.windows[a].z - s.windows[b].z)
+    .forEach((id, index) => { windows[id] = { ...s.windows[id], z: index + 1 }; });
+  return { ...s, windows };
+}
 const topZ = (s: ShellLayoutState) => s.order.reduce((m, id) => Math.max(m, s.windows[id]?.z ?? 0), 0);
 function nextVisibleFocus(windows: Record<WinId, WindowState>, order: WinId[]): WinId | null {
   let best: WinId | null = null;
@@ -95,7 +105,7 @@ export function createWindowStore(initial?: ShellLayoutState) {
   let seq = initialSeq(state);
   const listeners = new Set<(next: ShellLayoutState) => void>();
   const guards = new Map<WinId, () => boolean>();
-  const emit = () => { for (const fn of listeners) fn(state); };
+  const emit = () => { state = compactZ(state); for (const fn of listeners) fn(state); };
   const patch = (id: WinId, delta: Partial<WindowState>, focused = state.focused) => {
     const cur = state.windows[id];
     if (!cur) return;
@@ -258,8 +268,13 @@ export function createWindowStore(initial?: ShellLayoutState) {
     getState: () => state, openWindow, closeWindow,
     setCloseGuard: (id: WinId, guard: (() => boolean) | null) => { if (guard) guards.set(id, guard); else guards.delete(id); },
     focusWindow: (id: WinId) => { if (Object.hasOwn(state.windows, id) && state.focused !== id) patch(id, { z: topZ(state) + 1 }, id); },
-    focusApp(app: string, payload?: unknown): boolean {
-      const ids = state.order.filter((id) => state.windows[id]?.app === app);
+    /** Prefers the window already showing this path. `exact` refuses to retarget another one. */
+    focusApp(app: string, payload?: unknown, exact = false): boolean {
+      const all = state.order.filter((id) => state.windows[id]?.app === app);
+      const path = extractPathPayload(payload);
+      const same = path === null ? [] : all.filter((id) => extractPathPayload(state.windows[id].payload) === path);
+      if (exact && path !== null && same.length === 0) return false;
+      const ids = same.length ? same : all;
       if (ids.length === 0) return false;
       const top = ids.reduce((a, b) => (state.windows[a].z >= state.windows[b].z ? a : b));
       patch(top, { minimized: false, z: topZ(state) + 1, payload: payload !== undefined ? payload : state.windows[top].payload }, top);
@@ -304,6 +319,13 @@ export function createWindowStore(initial?: ShellLayoutState) {
 export function extractPathPayload(payload: unknown): string | null {
   if (typeof payload === "string" && payload.trim()) return payload;
   return isRecord(payload) && typeof payload.path === "string" && payload.path.trim() ? payload.path : null;
+}
+
+/** Files opens at `~` and then reports the real folder. That is one visit, not two. */
+export function resolvesHomePath(previous: ShellLayoutState, next: ShellLayoutState): boolean {
+  if (!next.focused || previous.focused !== next.focused || next.windows[next.focused].app !== "files") return false;
+  const before = extractPathPayload(previous.windows[next.focused]?.payload);
+  return before === null || before === "~" || before.startsWith("~/");
 }
 
 export function stateToUrl(state: ShellLayoutState, slugs: AppSlugMap): string {

@@ -20,6 +20,7 @@ const bad = (error: string, description: string, status = 400) =>
   Response.json({ error, error_description: description }, { status, headers: { ...DCR_CORS, "Cache-Control": "no-store" } });
 
 export async function handleOptionsRegister(): Promise<Response> {
+  if (!mcpEnabled()) return new Response("Not Found", { status: 404 });
   return new Response(null, { status: 204, headers: DCR_CORS });
 }
 

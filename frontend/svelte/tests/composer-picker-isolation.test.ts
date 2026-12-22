@@ -42,7 +42,8 @@ test("a picker selection is not committed on close and reopen starts from the co
   assert.equal(reopened.getState().selectedModel, "provider-a/model-a");
   reopened.dispose();
 
-  // No surface wrote config: only catalog reads happened.
-  assert.deepEqual(first.calls, [{ method: "GET", url: "/api/models" }]);
-  assert.deepEqual(second.calls, [{ method: "GET", url: "/api/models" }]);
+  // No surface wrote config: only the config and catalog reads happened.
+  const reads = [{ method: "GET", url: "/api/config" }, { method: "GET", url: "/api/models" }];
+  assert.deepEqual(first.calls, reads);
+  assert.deepEqual(second.calls, reads);
 });

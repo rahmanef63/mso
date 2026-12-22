@@ -9,7 +9,7 @@ export const FIELD_MAP:Record<string,Record<string,string>>={
   hostinger:{HOSTINGER_API_TOKEN:'apiToken',HOSTINGER_MAIL_API_TOKEN:'mailApiToken',HOSTINGER_MAIL_ORDER_ID:'mailOrderId'},
   composio:{COMPOSIO_API_KEY:'apiKey',COMPOSIO_ORG_API_KEY:'orgApiKey'},
   'convex-cloud':{CONVEX_TEAM_ACCESS_TOKEN:'teamToken',CONVEX_PERSONAL_ACCESS_TOKEN:'personalToken',CONVEX_DEPLOY_KEY:'deployKey',CONVEX_DEPLOYMENT_NAME:'deploymentName'},
-  convex:{CONVEX_TEAM_ACCESS_TOKEN:'teamToken',CONVEX_ADMIN_KEY:'adminKey',CONVEX_URL:'apiUrl'},
+  convex:{CONVEX_TEAM_ACCESS_TOKEN:'teamToken',CONVEX_PERSONAL_ACCESS_TOKEN:'personalToken',CONVEX_DEPLOY_KEY:'deployKey',CONVEX_DEPLOYMENT_NAME:'deploymentName',CONVEX_ADMIN_KEY:'adminKey',CONVEX_URL:'apiUrl'},
   vercel:{VERCEL_TOKEN:'apiKey',VERCEL_TEAM_ID:'teamId'},
   stripe:{STRIPE_SECRET_KEY:'apiKey',STRIPE_PUBLISHABLE_KEY:'publishableKey',STRIPE_WEBHOOK_SECRET:'webhookSecret'},
   resend:{RESEND_API_KEY:'apiKey',RESEND_FROM_DOMAIN:'fromDomain'},
@@ -17,7 +17,14 @@ export const FIELD_MAP:Record<string,Record<string,string>>={
   clerk:{CLERK_SECRET_KEY:'apiKey',NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:'publishableKey',NEXT_PUBLIC_CLERK_FRONTEND_API_URL:'frontendUrl'},
   supabase:{SUPABASE_ACCESS_TOKEN:'managementToken',SUPABASE_ORG_ID:'organizationId'},
   doku:{DOKU_CLIENT_ID:'paymentClientId',DOKU_SECRET_KEY:'paymentSecretKey',DOKU_ENV:'paymentEnvironment',DOKU_MCP_CLIENT_ID:'mcpClientId',DOKU_MCP_API_KEY:'mcpApiKey',DOKU_MCP_ENV:'environment'},
+  telegram:{TELEGRAM_BOT_TOKEN:'botToken',TELEGRAM_WEBHOOK_SECRET:'webhookSecret'},
+  discord:{DISCORD_BOT_TOKEN:'botToken',DISCORD_APPLICATION_ID:'applicationId',DISCORD_PUBLIC_KEY:'publicKey'},
+  mcp:{MCP_ENDPOINT:'endpoint',MCP_ACCESS_TOKEN:'accessToken',MCP_PRINCIPAL_LABEL:'principalLabel',MCP_ALLOWED_TOOLS:'allowedTools'},
+  'mso-password':{MSO_HOST:'host',MSO_LOGIN_PASSWORD:'password',MSO_PASSWORD_EXPIRES_AT:'expiresAt'},
+  'openai-app':{OPENAI_APP_ID:'appId'},
 };
+// Stored routing facts that are re-derived from the credential shape on import, never exported.
+export const DERIVED_FIELDS=new Set(['deploymentKind']);
 const DIRECT:Record<string,string>={github:'classic-pat',dokploy:'admin-api-key',cloudflare:'api-token',hostinger:'api-token',convex:'self-hosted-admin',vercel:'account-token',stripe:'secret-key',resend:'api-key',linear:'personal-api-key',clerk:'instance-keys',supabase:'personal-access-token',doku:'mcp-api-key'};
 export function wireMethod(provider:string,source:string,method:string){
   if(source!=='direct')return source==='native-mcp'?'provider-oauth':method;

@@ -152,13 +152,16 @@ export async function changeCockpitPassword(
 
 export function createAccountController(update: (state: AccountState) => void, fetcher = fetch, bridge?: ShellBridge) {
   let gen = 0, active: AbortController | undefined, disposed = false, current: AccountProfile | null = null, rotated = false;
+  // Aborting a write does not undo it on the host, so its result is always awaited and shown.
+  let writing = false;
   const emitReady = (extra: Partial<AccountReadyState> = {}) => {
     if (!current) return;
     update({ kind: "ready", profile: current, savingProfile: false, rotatingPassword: false, passwordRotated: rotated, notice: null, actionError: null, ...extra });
   };
   const nextCtrl = () => { const run = ++gen; active?.abort(); const ctrl = (active = new AbortController()); return { run, ctrl }; };
   async function runMutation(busy: Partial<AccountReadyState>, fallbackErr: string, fn: (signal: AbortSignal) => Promise<string>): Promise<boolean> {
-    if (disposed || !current) return false;
+    if (disposed || !current || writing) return false;
+    writing = true;
     const { run, ctrl } = nextCtrl();
     emitReady(busy);
     try {
@@ -168,11 +171,13 @@ export function createAccountController(update: (state: AccountState) => void, f
     } catch (e) {
       if (disposed || run !== gen || ctrl.signal.aborted) return false;
       emitReady({ actionError: e instanceof ApiError ? e.message : fallbackErr }); return false;
+    } finally {
+      writing = false;
     }
   }
   return {
     async refresh() {
-      if (disposed) return;
+      if (disposed || writing) return;
       const { run, ctrl } = nextCtrl();
       update({ kind: "loading" });
       try {

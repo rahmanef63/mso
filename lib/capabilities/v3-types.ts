@@ -76,6 +76,11 @@ export interface CapabilityActionSpec {
   limit?: CapabilityLimitSpec;
   result?: CapabilityResultSpec;
   legacyAliases?: readonly string[];
+  /** Single-purpose capability this action delegates to. Lifecycle policy, workflow learning,
+   * session events, rate-limit buckets and audit targets key off it, never off the domain tool. */
+  canonicalTool?: string;
+  /** Arguments as the canonical tool names them (aliases resolved). May throw on invalid input. */
+  canonicalArgs?: (args: Record<string, unknown>) => Record<string, unknown>;
   examples?: readonly Record<string, unknown>[];
   deprecated?: boolean;
   hiddenInDefault?: boolean;

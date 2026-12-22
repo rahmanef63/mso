@@ -17,6 +17,9 @@ import { streamCodex } from "@/lib/ai/codex-stream";
 import { streamOpenAI, type OaMsg, type OaTool } from "@/lib/ai/openai-stream";
 import { anthropicDonePayload } from "@/lib/ai/usage";
 import { anthropicClientHeaders } from "@/lib/ai/custom-provider-headers";
+import { toAnthropic } from "./anthropic-messages";
+import { pairToolResults } from "./message-window";
+import { IncompleteToolCallError } from "./tool-arguments";
 import { boundedProviderFetch, PROVIDER_TIMEOUT_MS } from "./provider-response";
 
 export type SelectedModelEvent = "delta" | "reasoning" | "tool_use" | "done";
@@ -95,51 +98,30 @@ export async function prepareSelectedModel(binding?: { provider: string; model: 
   }
 }
 
-function toAnthropic(messages: OaMsg[]): Anthropic.MessageParam[] {
-  const out: Anthropic.MessageParam[] = [];
-  for (const message of messages) {
-    if (message.role === "user") {
-      if (message.text?.trim())
-        out.push({ role: "user", content: message.text });
-      continue;
-    }
-    if (message.role === "assistant") {
-      const content: Anthropic.ContentBlockParam[] = [];
-      if (message.text?.trim())
-        content.push({ type: "text", text: message.text });
-      for (const tool of message.toolUses ?? [])
-        content.push({
-          type: "tool_use",
-          id: tool.id,
-          name: tool.name,
-          input: tool.input,
-        });
-      if (content.length) out.push({ role: "assistant", content });
-      continue;
-    }
-    out.push({
-      role: "user",
-      content: message.results.map((result) => ({
-        type: "tool_result" as const,
-        tool_use_id: result.id,
-        content: result.content,
-        is_error: result.isError,
-      })),
-    });
-  }
-  return out;
-}
-
-export async function streamPreparedSelectedModel(opts: {
+type StreamInput = {
   prepared: PreparedSelectedModel;
   messages: OaMsg[];
   tools?: OaTool[];
   system: string;
   signal: AbortSignal;
   emit: SelectedModelEmit;
-}): Promise<void> {
-  const { prepared, messages, tools, system, emit } = opts;
-  const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
+};
+
+export async function streamPreparedSelectedModel(opts: StreamInput): Promise<void> {
+  const deadline = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
+  await streamProvider({
+    ...opts,
+    messages: pairToolResults(opts.messages),
+    signal: AbortSignal.any([opts.signal, deadline]),
+  });
+  // The adapters return quietly on abort because the caller asked for it. A deadline
+  // was nobody's choice: without this a cut-off answer is reported as complete.
+  if (deadline.aborted && !opts.signal.aborted)
+    throw new Error(`AI provider timed out after ${PROVIDER_TIMEOUT_MS / 1000} seconds`);
+}
+
+async function streamProvider(opts: StreamInput): Promise<void> {
+  const { prepared, messages, tools, system, emit, signal } = opts;
   if (prepared.kind === "codex") {
     await streamCodex({
       bundle: prepared.bundle,
@@ -197,9 +179,15 @@ export async function streamPreparedSelectedModel(opts: {
     return;
   }
   const final = await ai.finalMessage();
-  for (const use of final.content.filter(
+  const uses = final.content.filter(
     (block): block is Anthropic.ToolUseBlock => block.type === "tool_use",
-  )) {
+  );
+  // The SDK repairs half-written JSON, so a file cut at the output limit would arrive
+  // here as a valid write of half the content.
+  const last = final.content.at(-1);
+  if (final.stop_reason === "max_tokens" && last?.type === "tool_use")
+    throw new IncompleteToolCallError(last.name, "output-limit");
+  for (const use of uses) {
     emit("tool_use", { id: use.id, name: use.name, input: use.input });
   }
   emit("done", anthropicDonePayload(final));

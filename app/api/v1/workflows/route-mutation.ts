@@ -192,9 +192,10 @@ export async function handlePostWorkflow(req: MsoRequest): Promise<Response> {
       const graph = await getWorkflowGraph(session.principal, prior.graphId);
       if (!graph) throw new Error("workflow graph not found");
       if (graph.revision !== prior.graphRevision) throw new Error("workflow changed since this execution; run the current workflow instead of retrying stale input");
+      const trigger = prior.trigger?.nodeId ? { type: "manual" as const, nodeId: prior.trigger.nodeId, receivedAt: new Date().toISOString() } : undefined; // repeat the branch that ran
       const agentSession = await createAgentSession(session.principal, "cli", { title: `Workflow retry: ${graph.name}`, titleSource: "auto" });
       const context = { principal: session.principal, actor: session.principal, sessionId: agentSession.id, scope: configuredCapabilityCeiling(), capabilities: msoCapabilityRuntime } as const;
-      return MsoResponse.json(await startWorkflowGraph(graph, prior.runtimeInput, String(body.idempotency_key ?? `retry:${prior.id}:${Date.now()}`), context, (name) => TOOLS_BY_NAME.get(name)), { headers });
+      return MsoResponse.json(await startWorkflowGraph(graph, prior.runtimeInput, String(body.idempotency_key ?? `retry:${prior.id}:${Date.now()}`), context, (name) => TOOLS_BY_NAME.get(name), undefined, trigger), { headers });
     }
     if (action === "run") {
       const graph = await getWorkflowGraph(session.principal, String(body.graph_id ?? ""));

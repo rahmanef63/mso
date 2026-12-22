@@ -17,6 +17,8 @@
   let isOwner = $derived(role === "owner");
   let project = $state(PROJECT_MCP_HOST);
   let inspected = $state<ProjectMcpInspect | null>(null);
+  /** The target `inspected` describes. Writes go here, whatever the field says now. */
+  let target = $state("");
   let loading = $state(false);
   let busy = $state(false);
   let loadError = $state<string | null>(null);
@@ -36,13 +38,15 @@
     return err instanceof ApiError ? err.message : err instanceof Error ? err.message : fallback;
   }
 
-  async function inspect() {
+  async function inspect(requested = project.trim()) {
     if (!isOwner) return;
     loading = true;
+    pendingDelete = null;
     loadError = null;
     error = null;
     try {
-      inspected = await inspectProjectMcp(project, new AbortController().signal);
+      inspected = await inspectProjectMcp(requested, new AbortController().signal);
+      target = requested;
     } catch (err) {
       inspected = null;
       loadError = formatError(err, "Could not inspect project MCP servers.");
@@ -51,23 +55,25 @@
     }
   }
 
-  async function mutate(mutation: ProjectMcpMutation, success: string) {
-    if (!isOwner || !inspected || busy) return;
+  async function mutate(mutation: ProjectMcpMutation, success: string): Promise<boolean> {
+    if (!isOwner || !inspected || busy) return false;
     busy = true;
     error = null;
     notice = null;
     try {
       const next = await applyProjectMcp(
-        { project, revision: inspected.revision, mutation },
+        { project: target, revision: inspected.revision, mutation },
         new AbortController().signal,
       );
       // A mutation that cannot re-read returns an empty revision; re-inspect so the
       // next write can never run against a stale revision.
       inspected = next.revision ? next : null;
       notice = success;
-      if (!next.revision) await inspect();
+      if (!next.revision) await inspect(target);
+      return true;
     } catch (err) {
       error = formatError(err, "Could not update project MCP servers.");
+      return false;
     } finally {
       busy = false;
     }
@@ -81,12 +87,13 @@
       error = "Server alias must be 1 to 64 letters, numbers, dots, dashes, or underscores.";
       return;
     }
+    let saved: boolean;
     if (serverPlugin) {
       if (serverPlugin === "batonly" && (!credentialUser.trim() || !credentialConnection.trim())) {
         error = "Batonly needs an exact credential user and connection.";
         return;
       }
-      await mutate(
+      saved = await mutate(
         {
           action: "upsert",
           server: alias,
@@ -102,7 +109,7 @@
         error = "Enter an https endpoint without credentials, a query string, or a fragment.";
         return;
       }
-      await mutate(
+      saved = await mutate(
         {
           action: "upsert",
           server: alias,
@@ -113,6 +120,7 @@
         `Saved ${alias}.`,
       );
     }
+    if (!saved) return;
     serverAlias = "";
     serverUrl = "";
     serverPlugin = "";
@@ -168,7 +176,7 @@
 
     {#if inspected}
       <p class="status-msg">
-        Scope: <code>{inspected.installationScope}</code>{#if inspected.project} ({inspected.project}){/if}.
+        Target: <code>{target}</code>. Scope: <code>{inspected.installationScope}</code>{#if inspected.project} ({inspected.project}){/if}.
         Revision <code>{inspected.revision.slice(0, 12)}</code>.
       </p>
 

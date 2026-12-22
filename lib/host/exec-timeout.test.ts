@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { runCommand } from "./exec";
@@ -19,9 +19,10 @@ afterEach(async () => {
 function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
-    return true;
+    // A killed orphan stays a zombie until PID 1 reaps it; it still answers signal 0.
+    return !/\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
   } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+    return !["ESRCH", "ENOENT"].includes((err as NodeJS.ErrnoException).code ?? "");
   }
 }
 

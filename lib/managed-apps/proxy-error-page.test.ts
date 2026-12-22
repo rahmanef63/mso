@@ -30,19 +30,19 @@ describe("wantsErrorPage", () => {
 });
 
 describe("errorPage", () => {
-  // The whole reason this module exists. A session issued before OS_SESSION_COOKIE_DOMAIN
-  // was set is host-only and is never sent to the app host; the server cannot tell that
-  // from "never logged in", so the page has to say it.
-  it("tells a 401 to sign in again, because nothing else can", () => {
+  // Dashboards use a short ticket exchanged for a session of their own, so the way back
+  // in is to open the app from MSO again. The page has to say it; a status cannot.
+  it("tells a 401 to open the app again from MSO", () => {
     const html = errorPage("unauthorized", 401);
-    expect(html).toContain("Sign out of the cockpit and sign in again");
-    expect(html).toContain("OS_SESSION_COOKIE_DOMAIN");
+    expect(html).toContain("open the app again from MSO");
+    expect(html).not.toContain("OS_SESSION_COOKIE_DOMAIN");
   });
 
-  it("names the rebuild when the deployment serves no dashboards", () => {
+  it("names the setting and the restart when the deployment serves no dashboards", () => {
     const html = errorPage("managed application dashboards are not served on this origin", 404);
     expect(html).toContain("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE");
-    expect(html).toContain("REBUILD");
+    expect(html).toContain("restart MSO");
+    expect(html).not.toContain("OS_SESSION_COOKIE_DOMAIN");
   });
 
   it("still renders a failure it has no hint for", () => {

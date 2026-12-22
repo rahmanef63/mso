@@ -23,7 +23,12 @@
 
   function toggle() {
     if (!element) return;
-    if (element.paused) void element.play().catch(() => onError("Playback was blocked by the browser."));
+    if (element.paused) {
+      void element.play().catch((error: unknown) => {
+        // Pausing or leaving the file while it loads aborts play(); that is not a failure.
+        if (!(error instanceof DOMException && error.name === "AbortError")) onError("Playback was blocked by the browser.");
+      });
+    }
     else element.pause();
   }
 

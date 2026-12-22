@@ -697,6 +697,9 @@ dependencies = [
 [[package]]
 name = "mso-shell-core"
 version = "0.1.0"
+dependencies = [
+ "mso-credential-policy",
+]
 
 [[package]]
 name = "mso-shell-host"

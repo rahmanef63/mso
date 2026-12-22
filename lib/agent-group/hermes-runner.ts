@@ -4,6 +4,8 @@ import { AgentGroupError } from "./errors";
 
 const TIMEOUT_MS = 90_000;
 const MAX_OUTPUT = 64 * 1024;
+// The owner's topic (4,000) plus the shared transcript (8,000) plus the moderator text.
+export const MAX_TURN_PROMPT = 16_000;
 const PROFILE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const SESSION = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -41,7 +43,8 @@ export async function runHermesTurn(input: HermesTurnInput): Promise<HermesTurnR
   const profile = input.profile.trim();
   if (!PROFILE.test(profile)) throw new AgentGroupError("invalid_group_profile");
   if (!input.prompt.trim()) throw new AgentGroupError("invalid_group_prompt");
-  if (input.prompt.length > 4000) throw new AgentGroupError("invalid_group_prompt");
+  if (input.prompt.length > MAX_TURN_PROMPT) throw new AgentGroupError("invalid_group_prompt");
+  if (input.signal?.aborted) throw new AgentGroupError("agent_group_stopped", 409);
   let resumeSessionId: string | undefined;
   if (input.resumeSessionId !== undefined) {
     if (!SESSION.test(input.resumeSessionId)) throw new AgentGroupError("invalid_group_session");
@@ -56,7 +59,11 @@ export async function runHermesTurn(input: HermesTurnInput): Promise<HermesTurnR
     const child = spawn("hermes", args, {
       env: childEnv() as NodeJS.ProcessEnv,
       stdio: ["ignore", "pipe", "pipe"],
+      detached: true, // Own process group, so a stop also ends the helpers Hermes starts.
     });
+    const kill = () => {
+      try { process.kill(-child.pid!, "SIGKILL"); } catch { child.kill("SIGKILL"); }
+    };
     let out = "";
     let err = "";
     let settled = false;
@@ -68,11 +75,11 @@ export async function runHermesTurn(input: HermesTurnInput): Promise<HermesTurnR
       fn();
     };
     const onAbort = () => {
-      child.kill("SIGKILL");
+      kill();
       finish(() => reject(new AgentGroupError("agent_group_stopped", 409)));
     };
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      kill();
       finish(() => reject(new AgentGroupError("agent_group_timeout", 504)));
     }, input.timeoutMs ?? TIMEOUT_MS);
     input.signal?.addEventListener("abort", onAbort, { once: true });
@@ -81,7 +88,7 @@ export async function runHermesTurn(input: HermesTurnInput): Promise<HermesTurnR
     child.stdout.on("data", (chunk: string) => {
       out += chunk;
       if (out.length > MAX_OUTPUT) {
-        child.kill("SIGKILL");
+        kill();
         finish(() => reject(new AgentGroupError("agent_group_output_too_large", 413)));
       }
     });

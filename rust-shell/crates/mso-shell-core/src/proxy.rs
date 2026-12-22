@@ -1,7 +1,7 @@
 mod alfa;
 
 use crate::http::{is_integration_setup, McpRoutingHeaders};
-use crate::managed::{is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
+use crate::managed::{has_dot_segment, is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
 use crate::origin::HostOrigin;
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -199,7 +199,7 @@ enum UpstreamMode<'a> {
 
 pub fn match_route_policy(target: &str) -> Option<RoutePolicy> {
     let path = target.split_once('?').map_or(target, |(p, _)| p);
-    if path.contains("..") || path.contains('\\') {
+    if has_dot_segment(target) || path.contains("..") || path.contains('\\') {
         return None;
     }
     if let Some(id) = path.strip_prefix("/api/v1/artcraft/jobs/") {
@@ -440,8 +440,16 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: 
                 {
                     extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
-                "content-security-policy" if matches!(mode, UpstreamMode::Api { .. }) && v == "sandbox" => {
-                    extra_headers.push(("Content-Security-Policy".into(), v.to_string()));
+                // Bun decides how its own documents, shared files and feature assets are
+                // sandboxed. Dropping one of these serves them as plain cockpit pages.
+                "content-security-policy" | "x-frame-options" if matches!(mode, UpstreamMode::Api { .. }) => {
+                    extra_headers.push((name.trim().to_string(), v.to_string()));
+                }
+                "content-disposition" | "retry-after" => {
+                    extra_headers.push((name.trim().to_string(), v.to_string()));
+                }
+                "location" if (300..400).contains(&status) => {
+                    extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
                 "location" | "cache-control" | "content-security-policy" | "etag"
                 | "last-modified" | "vary"
@@ -467,11 +475,12 @@ pub(crate) fn decode_chunked(mut input: &[u8]) -> Option<Vec<u8>> {
         if size == 0 {
             return Some(out);
         }
-        if input.len() < size + 2 || &input[size..size + 2] != b"\r\n" {
+        let end = size.checked_add(2)?;
+        if input.get(size..end)? != b"\r\n" {
             return None;
         }
         out.extend_from_slice(&input[..size]);
-        input = &input[size + 2..];
+        input = &input[end..];
     }
 }
 

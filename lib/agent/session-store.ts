@@ -6,7 +6,7 @@ import { appendAgentSessionEvent } from "./session-mutations";
 import { requireOwned, summary } from "./session-record";
 import { readLiveJevSessionCapsule } from "./session-jev-preservation";
 import type { AgentSession, AgentSessionResumePacket, AgentSessionSource, AgentSessionSummary } from "./session-types";
-export { appendAgentSessionEvent, maybeAutoTitleAgentSession, renameAgentSession, renameAgentSessionName, updateAgentSessionHistory } from "./session-mutations";
+export { appendAgentSessionEvent, appendAgentSessionHistory, maybeAutoTitleAgentSession, renameAgentSession, renameAgentSessionName, updateAgentSessionHistory } from "./session-mutations";
 export type { AgentSession,AgentSessionEvent,AgentSessionResumePacket,AgentSessionSource,AgentSessionSummary } from "./session-types";
 
 export async function createAgentSession(

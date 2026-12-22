@@ -47,7 +47,8 @@ export function parseRpmUpdates(stdout: string): PackageUpdate[] {
   const updates: PackageUpdate[] = [];
   for (const raw of stdout.split("\n")) {
     const line = raw.trim();
-    if (!line || line.startsWith("Last metadata") || line.startsWith("Obsoleting")) continue;
+    if (!line || line.startsWith("Last metadata")) continue;
+    if (line.startsWith("Obsoleting")) break; // the rest repeats packages in other versions
     const parts = line.split(/\s+/);
     if (parts.length < 2 || !parts[0]?.includes(".")) continue;
     const split = parts[0].lastIndexOf(".");
@@ -65,10 +66,12 @@ export function parsePacmanUpdates(stdout: string): PackageUpdate[] {
 
 export function parseZypperUpdates(stdout: string): PackageUpdate[] {
   const updates: PackageUpdate[] = [];
+  let name = 1; // `list-updates` inserts a Repository column, `search`-style tables do not
   for (const raw of stdout.split("\n")) {
     const cols = raw.split("|").map((part) => part.trim());
-    if (cols.length < 5 || !cols[1] || cols[1] === "Name" || /^[-+]+$/.test(cols[1])) continue;
-    updates.push({ name: cols[1], current: cols[2] || undefined, candidate: cols[3], architecture: cols[4] || undefined });
+    if (cols.includes("Name")) { name = cols.indexOf("Name"); continue; }
+    if (cols.length < name + 4 || !cols[name] || /^[-+]+$/.test(cols[name])) continue;
+    updates.push({ name: cols[name], current: cols[name + 1] || undefined, candidate: cols[name + 2], architecture: cols[name + 3] || undefined });
   }
   return updates;
 }
@@ -86,7 +89,7 @@ export async function packageUpdates(): Promise<PackageUpdateSummary> {
   if (!command) return { manager: null, available: false, updates: [], truncated: false, checkedAt, source: "local-cache", diagnostic: "No supported package manager found" };
   try {
     const result = await execFileAsync(command.program, command.args, {
-      env: childEnv() as NodeJS.ProcessEnv,
+      env: { ...childEnv(), LC_ALL: "C" } as NodeJS.ProcessEnv, // parsers match English headers
       timeout: 20_000,
       maxBuffer: 1024 * 1024,
       windowsHide: true,

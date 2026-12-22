@@ -55,6 +55,14 @@ function readTool(tool: McpTool | undefined, name: string): McpTool {
   return tool;
 }
 
+/** Children run outside the capability kernel, so a restricted token's limits are re-checked here. */
+function assertChildAllowed(name: string, args: Record<string, unknown>, context: McpRunContext): void {
+  if (context.allowedTools && !context.allowedTools.includes(name)) throw new Error(`${name}: tool is not allowed for this token`);
+  const constraints = context.toolArgumentConstraints?.[name] ?? {};
+  if (Object.entries(constraints).some(([key, allowed]) => typeof args[key] !== "string" || !allowed.includes(args[key] as string)))
+    throw new Error(`${name}: tool input is not allowed for this token`);
+}
+
 async function beforeDeadline<T>(promise: Promise<T>, deadlineAt: number): Promise<T> {
   const remaining = deadlineAt - Date.now();
   if (remaining <= 0) throw new Error(`read_pipeline exceeded its ${READ_PIPELINE_WALL_MS}ms wall-time budget`);
@@ -86,6 +94,7 @@ export async function runReadPipeline(
     const stepStarted = Date.now(), args = { ...(call.arguments ?? {}) };
     try {
       const tool = readTool(resolveTool(call.tool), call.tool);
+      assertChildAllowed(tool.name, args, context);
       validateRequired(tool, args);
       if (toolRateLimited(tool, args, context.actor)) throw new Error(`${tool.name} is rate limited`);
       const raw = await beforeDeadline(tool.run(args, { ...context, scope: "read" }), deadlineAt);

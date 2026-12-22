@@ -173,28 +173,30 @@ test("transform rotation, inverse stage-to-doc mapping, and VPS export helper wo
   assert.equal(exportFormatExtension("jpeg"), "jpg");
 
   let capturedUrl = "";
-  let capturedBody = "";
+  let form = new FormData();
+  let reply: unknown = { written: 1, failed: [] };
   const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     capturedUrl = String(input);
-    capturedBody = String(init?.body ?? "");
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
+    form = init?.body as FormData;
+    return new Response(JSON.stringify(reply), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
-
-  await saveExportToVps(
-    "~/Pictures/out.png.dataurl",
-    "data:image/png;base64,AAAA",
-    new AbortController().signal,
-    mockFetch,
+  const save = (path: string) => saveExportToVps(
+    path, "data:image/png;base64,iVBORw0KGgo=", new AbortController().signal, mockFetch,
     { surface: "web", apiBaseOrigin: null },
   );
-  assert.equal(capturedUrl, "/api/v1/fs/write");
-  assert.deepEqual(JSON.parse(capturedBody), {
-    path: "~/Pictures/out.png.dataurl",
-    content: "data:image/png;base64,AAAA",
-  });
+
+  await save("~/Pictures/out.png");
+  assert.equal(capturedUrl, "/api/v1/fs/upload");
+  assert.equal(form.get("dest"), "~/Pictures");
+  const file = form.get("file") as File;
+  assert.equal(file.name, "out.png");
+  assert.equal(file.type, "image/png");
+  assert.deepEqual([...new Uint8Array(await file.arrayBuffer())], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  await assert.rejects(save("~/Pictures/"), /full file path/);
+  await assert.rejects(save("out.png"), /full file path/);
+  reply = { written: 0, failed: ["out.png"] };
+  await assert.rejects(save("~/Pictures/out.png"), /did not save/);
 });
 
 test("Image Editor Svelte files comply with hard repo gates and modular <250 line budget", () => {

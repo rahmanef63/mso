@@ -59,6 +59,19 @@ describe("MCP public origin boundary", () => {
     expect(mcpRequestOriginAllowed(req("http://attacker.example/mcp", { origin: "http://attacker.example", host: "attacker.example" }))).toBe(false);
   });
 
+  it("does not mistake a rebindable DNS name for a loopback address", () => {
+    vi.stubEnv("OS_PUBLIC_ORIGIN", "");
+    const from = (host: string) => mcpRequestOriginAllowed(req(`http://${host}/mcp`, { origin: `http://${host}`, host }));
+    expect(from("127.evil.example:4005")).toBe(false);
+    expect(from("127.0.0.1.evil.example:4005")).toBe(false);
+    expect(from("127.0.0.2:4005")).toBe(true);
+  });
+
+  it("never publishes the opaque origin of a configured value without a scheme", () => {
+    vi.stubEnv("OS_PUBLIC_ORIGIN", "localhost:4005");
+    expect(publicOrigin(req("https://mso.example.test/mcp", { host: "mso.example.test" }))).toBe("https://mso.example.test");
+  });
+
   it("rejects a foreign origin when a public origin is configured", () => {
     vi.stubEnv("OS_PUBLIC_ORIGIN", "https://mso.example.test");
     expect(mcpRequestOriginAllowed(req("https://mso.example.test/mcp", { origin: "https://evil.example", host: "mso.example.test" }))).toBe(false);

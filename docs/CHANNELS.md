@@ -49,6 +49,11 @@ https://<mso-host>/api/v1/channels/telegram/<channel-id>
 
 Configure Telegram to send the exact configured webhook secret through `X-Telegram-Bot-Api-Secret-Token`. MSO refuses inbound Telegram delivery when no webhook secret is configured.
 
+A Telegram channel that starts an Agent group needs both the webhook secret and a default target.
+The secret proves that Telegram sent the update, not who wrote it, so only the chat named as the
+default target can start agents. Messages from any other chat are dropped. Use the numeric chat id,
+or `@name` for a public group. In that chat, start a discussion with `/discuss <topic>`.
+
 ## Discord
 
 A Discord Integration connection stores:

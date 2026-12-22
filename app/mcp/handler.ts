@@ -194,5 +194,6 @@ export async function handleOptionsMcp(req: Request): Promise<Response> {
 }
 
 export async function handleDeleteMcp(): Promise<Response> {
+  if (!mcpEnabled()) return new Response("Not Found", { status: 404 });
   return new Response(null, { status: 405, headers: { Allow: "POST, GET", "Cache-Control": "no-store" } });
 }

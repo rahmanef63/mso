@@ -176,4 +176,7 @@ test("channel draft helpers keep one health vocabulary and reject partial creden
   assert.equal(draftValid(base), true);
   assert.equal(draftValid({ ...base, name: "  " }), false);
   assert.equal(draftValid({ ...base, credential: "" }), false);
+  const linked = { ...base, provider: "telegram" as const, agentGroupId: "group-1" };
+  assert.equal(draftValid({ ...linked, defaultTarget: " " }), false, "a linked Agent group needs the chat it is bound to");
+  assert.equal(draftValid({ ...linked, defaultTarget: "-1001234567890" }), true);
 });

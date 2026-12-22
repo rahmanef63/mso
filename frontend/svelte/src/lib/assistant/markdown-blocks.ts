@@ -11,19 +11,20 @@ export type InlineSegment =
 export type MarkdownBlock =
   | { kind: "heading"; level: 1 | 2 | 3; segments: InlineSegment[] }
   | { kind: "code"; lang: string; code: string }
-  | { kind: "list"; ordered: boolean; items: InlineSegment[][] }
+  | { kind: "list"; ordered: boolean; items: InlineSegment[][]; start?: number }
   | { kind: "blockquote"; segments: InlineSegment[] }
   | { kind: "paragraph"; segments: InlineSegment[] };
 
 const SAFE_URL_RE = /^https?:\/\/[^\s<>()]+$/i;
 const LANG_RE = /^[a-z0-9._+-]{1,24}$/i;
 const INLINE_TOKEN_RE = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g;
-const HEADING_RE = /^(#{1,3})\s+(.+)$/;
+const HEADING_RE = /^(#{1,6})\s+(.+)$/;
 const UL_RE = /^\s*[-*+]\s+(.+)$/;
-const OL_RE = /^\s*\d+\.\s+(.+)$/;
+const OL_RE = /^\s*\d+\.\s+(.+)$/, OL_START_RE = /^\s*(\d{1,9})\./;
 const QUOTE_RE = /^\s*>\s?(.*)$/;
-const FENCE_OPEN_RE = /^```([a-z0-9._+-]*)\s*$/i;
-const FENCE_CLOSE_RE = /^```\s*$/;
+// An info string may carry more than a language (```bash title="x"), but never a backtick.
+const FENCE_OPEN_RE = /^(`{3,})\s*([^\s`]*)[^`]*$/;
+const isFenceClose = (line: string, ticks: number) => /^`{3,}$/.test(line.trim()) && line.trim().length >= ticks;
 
 export function isSafeHttpUrl(raw: string): boolean {
   return SAFE_URL_RE.test(raw.trim());
@@ -79,15 +80,16 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 
     const fenceOpen = FENCE_OPEN_RE.exec(line.trim());
     if (fenceOpen) {
-      const rawLang = (fenceOpen[1] ?? "").trim();
+      const rawLang = fenceOpen[2] ?? "";
       const lang = LANG_RE.test(rawLang) ? rawLang.toLowerCase() : "";
+      const ticks = fenceOpen[1]!.length;
       const codeLines: string[] = [];
       idx++;
-      while (idx < lines.length && !FENCE_CLOSE_RE.test(lines[idx].trim())) {
+      while (idx < lines.length && !isFenceClose(lines[idx], ticks)) {
         codeLines.push(lines[idx]);
         idx++;
       }
-      if (idx < lines.length && FENCE_CLOSE_RE.test(lines[idx].trim())) idx++;
+      if (idx < lines.length) idx++;
       blocks.push({ kind: "code", lang, code: codeLines.join("\n") });
       continue;
     }
@@ -114,13 +116,14 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
     if (UL_RE.test(line) || OL_RE.test(line)) {
       const ordered = OL_RE.test(line);
       const matcher = ordered ? OL_RE : UL_RE;
+      const start = ordered ? Number(OL_START_RE.exec(line)?.[1] ?? 1) : 1;
       const items: InlineSegment[][] = [];
       while (idx < lines.length && matcher.test(lines[idx])) {
         const match = matcher.exec(lines[idx]);
         if (match) items.push(parseInline(match[1].trim()));
         idx++;
       }
-      blocks.push({ kind: "list", ordered, items });
+      blocks.push({ kind: "list", ordered, items, ...(start !== 1 ? { start } : {}) });
       continue;
     }
 

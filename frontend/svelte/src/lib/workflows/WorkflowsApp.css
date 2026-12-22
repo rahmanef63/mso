@@ -92,3 +92,5 @@
   [data-workflows-state] .feature-header .actions .wf-refresh { padding-inline: 0; min-width: var(--ui-control-height); }
   .wf-refresh span { display: none; }
 }
+[data-workflows-state]:focus { outline: none; }
+.wf-draft-bar .wf-bar-btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }

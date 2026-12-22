@@ -138,3 +138,33 @@ fn revalidates_matching_tags_before_serving_ranges() {
     assert_ne!(header(&headers, "ETag"), tag);
     assert_eq!(body, b"replacement");
 }
+
+#[test]
+fn a_dotted_client_route_reloads_but_a_missing_asset_stays_404() {
+    let f = Fixture::new();
+    fs::write(f.dir.join("index.html"), "<p>shell</p>").unwrap();
+    let route = "/editor/home/x/notes.txt";
+    let html = "Accept: text/html,application/xhtml+xml\r\n";
+    for (path, headers, served) in [
+        (route, "Sec-Fetch-Dest: document\r\n", true),
+        ("/files/a.b?view=1", "Sec-Fetch-Dest: document\r\n", true),
+        (route, html, true),
+        (route, "", false),
+        (route, "Accept: */*\r\n", false),
+        (route, "Sec-Fetch-Dest: script\r\nAccept: text/html\r\n", false),
+        ("/_app/immutable/x.js", "Sec-Fetch-Dest: document\r\n", false),
+        ("/_app/immutable/x.js", html, false),
+    ] {
+        for method in ["GET", "HEAD"] {
+            let (head, body) = f.request_with(method, path, headers);
+            if served {
+                assert!(head.starts_with("HTTP/1.1 200"), "{method} {path} {headers}: {head}");
+                assert!(head.contains("Content-Security-Policy:"));
+                assert_eq!(body.is_empty(), method == "HEAD");
+            } else {
+                assert!(head.starts_with("HTTP/1.1 404"), "{method} {path} {headers}: {head}");
+                assert!(head.contains("Content-Type: text/plain"));
+            }
+        }
+    }
+}

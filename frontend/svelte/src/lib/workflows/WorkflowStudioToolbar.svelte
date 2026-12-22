@@ -3,7 +3,7 @@
   import type { WorkflowsTab } from "./workflows-api.ts";
   import type { StudioPane } from "./workflow-studio-helpers.ts";
 
-  let { tab, busy, dirty, feedback, mobilePane, loadKind, hasGraph, onTab, onPane, onRun, onRefresh, onSave, onDiscard }: {
+  let { tab, busy, dirty, feedback, mobilePane, loadKind, hasGraph, conflict, canUndo, canRedo, onTab, onPane, onRun, onRefresh, onSave, onDiscard, onUndo, onRedo, onSaveCopy, onLoadLatest }: {
     tab: WorkflowsTab;
     busy: boolean;
     dirty: boolean;
@@ -17,6 +17,13 @@
     onRefresh: () => void;
     onSave: () => void;
     onDiscard: () => void;
+    conflict: boolean;
+    canUndo: boolean;
+    canRedo: boolean;
+    onUndo: () => void;
+    onRedo: () => void;
+    onSaveCopy: () => void;
+    onLoadLatest: () => void;
   } = $props();
 </script>
 
@@ -37,12 +44,19 @@
     </button>
   </div>
 </header>
-{#if dirty}
-  <div class="wf-draft-bar" role="region" aria-label="Unsaved workflow draft">
-    <span class="wf-unsaved-pill">Unsaved changes</span>
+{#if tab === "graphs" && loadKind === "ready" && (dirty || canUndo || canRedo)}
+  <div class="wf-draft-bar" role="region" aria-label={dirty ? "Unsaved workflow draft" : "Workflow edit history"}>
+    {#if dirty}<span class="wf-unsaved-pill">Unsaved changes</span>{/if}
     <div class="actions">
-      <button type="button" class="primary wf-bar-btn" disabled={busy} onclick={onSave}>Save changes</button>
-      <button type="button" class="wf-bar-btn" disabled={busy} onclick={onDiscard}>Discard</button>
+      <button type="button" class="wf-bar-btn" aria-disabled={busy || !canUndo} onclick={() => { if (!busy) onUndo(); }}>Undo</button>
+      <button type="button" class="wf-bar-btn" aria-disabled={busy || !canRedo} onclick={() => { if (!busy) onRedo(); }}>Redo</button>
+      {#if conflict && dirty}
+        <button type="button" class="primary wf-bar-btn" disabled={busy} onclick={onSaveCopy}>Save as copy</button>
+        <button type="button" class="wf-bar-btn" disabled={busy} onclick={onLoadLatest}>Load latest</button>
+      {:else if dirty}
+        <button type="button" class="primary wf-bar-btn" disabled={busy} onclick={onSave}>Save changes</button>
+        <button type="button" class="wf-bar-btn" disabled={busy} onclick={onDiscard}>Discard</button>
+      {/if}
     </div>
   </div>
 {/if}

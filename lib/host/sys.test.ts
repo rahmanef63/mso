@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parsePosixProcesses, parseWindowsProcesses, stats } from "./sys";
+import { parseCpuTimes, parseNetTotals, parsePosixProcesses, parseWindowsProcesses, stats } from "./sys";
+
+describe("/proc parsing", () => {
+  it("does not count guest time twice", () => {
+    // user nice system idle iowait irq softirq steal guest guest_nice
+    expect(parseCpuTimes("cpu  100 0 10 80 5 1 2 2 90 0\ncpu0 1 1 1 1")).toEqual({ idle: 85, total: 200 });
+    expect(parseCpuTimes("cpu 1 2 3 4")).toEqual({ idle: 4, total: 10 }); // old kernels stop early
+  });
+
+  it("counts container traffic once, on the uplink", () => {
+    const row = (name: string, rx: number, tx: number) => `${name}: ${rx} 1 0 0 0 0 0 0 ${tx} 1 0 0 0 0 0 0`;
+    const raw = ["Inter-|", " face |", row("lo", 9, 9), row("eth0", 1000, 200), row("docker0", 200, 1000),
+      row("veth12ab", 200, 1000), row("br-0a1b2c", 200, 1000)].join("\n");
+    expect(parseNetTotals(raw)).toEqual({ rx: 1000, tx: 200 });
+  });
+});
 
 // The System Monitor polls /api/v1/sys/stats every 1500ms. Taking both /proc/stat
 // samples inside one call made every one of those requests sleep 120ms; reusing

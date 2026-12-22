@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
@@ -57,7 +58,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if open}
-  <div class="lp-layer" role="dialog" aria-modal="true" aria-label="Launchpad">
+  <div class="lp-layer" {@attach trapFocus} role="dialog" aria-modal="true" aria-label="Launchpad">
     <button
       type="button"
       class="lp-backdrop"

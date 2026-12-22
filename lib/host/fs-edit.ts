@@ -1,5 +1,7 @@
+import { isUtf8 } from "node:buffer";
 import { HostError } from "./host-error";
-import { readFile, statReadableMeta } from "./fs";
+import { statReadableMeta } from "./fs";
+import { readFileBytes } from "./fs-read-bytes";
 import { writeFileGuarded } from "./guarded-write";
 import { sha256Text, utf8Bytes } from "./hash";
 import { editDiff } from "./fs-edit-diff";
@@ -67,7 +69,10 @@ export async function editFileGuarded(input: EditFileInput): Promise<EditFileRes
     throw new HostError(`File too large to edit (max ${MAX_READ_BYTES} bytes, file is ${meta.sizeBytes} bytes)`);
   }
 
-  const currentContent = await readFile(path);
+  const currentBytes = await readFileBytes(path, MAX_READ_BYTES);
+  // Decoding anything else would replace every undecodable byte in the file, not just the edit.
+  if (!isUtf8(currentBytes)) throw new HostError("File is not valid UTF-8 text; editing it would corrupt its other bytes");
+  const currentContent = currentBytes.toString("utf8");
   const occurrences = countOccurrences(currentContent, oldString);
 
   if (occurrences === 0) {

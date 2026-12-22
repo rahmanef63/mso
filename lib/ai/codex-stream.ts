@@ -2,6 +2,8 @@ import type { OAuthBundle } from "@/lib/config/store";
 import { CODEX } from "./oauth/codex";
 import type { OaMsg, OaTool } from "./openai-stream";
 import { responsesProviderUsage } from "./provider-usage.mjs";
+import { boundedProviderFetch, providerErrorText, providerStreamError } from "./provider-response";
+import { IncompleteToolCallError, parseToolArguments } from "./tool-arguments";
 
 // Stream a chat via the ChatGPT "Codex" backend Responses API. Unlike the OpenAI
 // platform (/chat/completions), this is the consumer backend: the OAuth bearer +
@@ -129,7 +131,7 @@ export async function streamCodex(opts: {
   // a genuine underscore name can never be rewritten into someone else's dot name.
   const realName = new Map((tools ?? []).map((t) => [wireName(t.name), t.name]));
 
-  const res = await fetch(`${CODEX.apiBase}/responses`, {
+  const res = await boundedProviderFetch(fetch)(`${CODEX.apiBase}/responses`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${bundle.access}`,
@@ -152,7 +154,7 @@ export async function streamCodex(opts: {
     signal,
   });
   if (!res.ok || !res.body) {
-    const detail = await res.text().catch(() => "");
+    const detail = await providerErrorText(res, signal).catch(() => "");
     throw new Error(`openai-codex HTTP ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""}`);
   }
 
@@ -160,14 +162,13 @@ export async function streamCodex(opts: {
   const dec = new TextDecoder();
   let buf = "";
   let sawToolCall = false;
+  let stopReason = "end_turn";
   let usage: ReturnType<typeof responsesProviderUsage> = null;
   const seen = new Set<string>();
 
+  try {
   while (true) {
-    if (signal.aborted) {
-      await reader.cancel().catch(() => {});
-      return;
-    }
+    if (signal.aborted) return;
     const { done, value } = await reader.read();
     if (done) break;
     buf += dec.decode(value, { stream: true });
@@ -179,8 +180,8 @@ export async function streamCodex(opts: {
       const data = line.slice(5).trim();
       if (!data || data === "[DONE]") continue;
       let ev: {
-        type?: string; delta?: string; item?: ResponsesItem;
-        response?: { output?: ResponsesItem[]; usage?: {
+        type?: string; delta?: string; item?: ResponsesItem; error?: unknown;
+        response?: { error?: unknown; incomplete_details?: { reason?: string }; output?: ResponsesItem[]; usage?: {
           input_tokens?: number; input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
           output_tokens?: number; output_tokens_details?: { reasoning_tokens?: number }; total_tokens?: number;
         } };
@@ -201,22 +202,38 @@ export async function streamCodex(opts: {
         emit("reasoning", ev.delta);
         continue;
       }
+      // A quota, overload or policy failure ends the stream with one of these, after
+      // HTTP 200. Unhandled, the turn would look like a complete empty answer.
+      if (ev.type === "response.failed" || ev.type === "error")
+        throw providerStreamError("openai-codex", ev.response?.error ?? ev.error ?? ev);
+      if (ev.type === "response.incomplete") {
+        if (ev.response?.usage) usage = responsesProviderUsage(ev.response.usage);
+        const cut = ev.response?.output?.find((item) => item?.type === "function_call" && item.status === "incomplete");
+        if (cut) throw new IncompleteToolCallError(cut.name ?? "tool", "output-limit");
+        if (ev.response?.incomplete_details?.reason !== "max_output_tokens")
+          throw providerStreamError("openai-codex", { code: "incomplete", message: ev.response?.incomplete_details?.reason });
+        stopReason = "max_tokens";
+        continue;
+      }
       // A completed function_call arrives as an output_item; `response.completed`
       // repeats the full output, so both are scanned and deduped by call_id — the
       // model would otherwise be answered twice for one call.
       if (ev.type === "response.output_item.done" && ev.item) {
-        if (emitCall(ev.item, seen, realName, emit)) sawToolCall = true;
+        if (emitCall(ev.item, seen, realName, emit, tools)) sawToolCall = true;
       } else if (ev.type === "response.completed") {
         if (ev.response?.usage) usage = responsesProviderUsage(ev.response.usage);
         for (const item of ev.response?.output ?? []) {
-          if (emitCall(item, seen, realName, emit)) sawToolCall = true;
+          if (emitCall(item, seen, realName, emit, tools)) sawToolCall = true;
         }
       }
     }
   }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
   // The agent loop keys entirely off stopReason: reporting end_turn after a call
   // would strand the tool result and end the run mid-task.
-  emit("done", { stopReason: sawToolCall ? "tool_use" : "end_turn", ...(usage ? { usage } : {}) });
+  emit("done", { stopReason: sawToolCall ? "tool_use" : stopReason, ...(usage ? { usage } : {}) });
 }
 
 type ResponsesItem = {
@@ -234,6 +251,7 @@ function emitCall(
   seen: Set<string>,
   realName: Map<string, string>,
   emit: (e: "tool_use", d: unknown) => void,
+  tools?: OaTool[],
 ): boolean {
   if (item?.type !== "function_call") return false;
   // Partial items stream before the arguments are complete; acting on one would
@@ -244,15 +262,9 @@ function emitCall(
   const name = realName.get(wire) ?? wire;
   if (!id || !name || seen.has(id)) return false;
   seen.add(id);
-  let input: Record<string, unknown> = {};
-  try {
-    const raw = typeof item.arguments === "string" ? item.arguments : JSON.stringify(item.arguments ?? {});
-    const parsed: unknown = JSON.parse(raw || "{}");
-    if (parsed && typeof parsed === "object") input = parsed as Record<string, unknown>;
-  } catch {
-    // Malformed arguments: still surface the call so the loop can answer with an
-    // error the model can correct, rather than silently dropping the turn.
-  }
+  // Malformed arguments still surface when the kernel will refuse them, so the model
+  // can correct the call rather than losing the turn.
+  const input = parseToolArguments(item.arguments, name, tools);
   emit("tool_use", { id, name, input });
   return true;
 }

@@ -1,24 +1,23 @@
 <script lang="ts">
   import {
-    clampCropRect,
     CROP_ASPECTS,
     type CropAspect,
     type CropRect,
   } from "./image-editor-state.ts";
+  import { dragCropRect, type CropHandle } from "./image-editor-geometry.ts";
 
-  type CropHandle = "move" | "nw" | "ne" | "sw" | "se";
 
   let {
-    docWidth,
-    docHeight,
+    stageWidth,
+    stageHeight,
     displayScale,
     cropAspect,
     cropRect = $bindable<CropRect>(),
     onApply,
     onCancel,
   }: {
-    docWidth: number;
-    docHeight: number;
+    stageWidth: number;
+    stageHeight: number;
     displayScale: number;
     cropAspect: CropAspect;
     cropRect: CropRect;
@@ -34,25 +33,28 @@
     cropDrag = { handle, startX: event.clientX, startY: event.clientY, startRect: { ...cropRect } };
   }
 
+  let ratio = $derived(CROP_ASPECTS.find((a) => a.id === cropAspect)?.ratio ?? null);
+
   function moveCropDrag(event: PointerEvent) {
     if (!cropDrag) return;
     const dx = (event.clientX - cropDrag.startX) / displayScale;
     const dy = (event.clientY - cropDrag.startY) / displayScale;
-    let { x, y, width, height } = cropDrag.startRect;
-    const ratio = CROP_ASPECTS.find((a) => a.id === cropAspect)?.ratio ?? null;
-
-    if (cropDrag.handle === "move") {
-      x += dx;
-      y += dy;
-    } else {
-      if (cropDrag.handle === "nw" || cropDrag.handle === "sw") { x += dx; width -= dx; }
-      if (cropDrag.handle === "ne" || cropDrag.handle === "se") { width += dx; }
-      if (cropDrag.handle === "nw" || cropDrag.handle === "ne") { y += dy; height -= dy; }
-      if (cropDrag.handle === "sw" || cropDrag.handle === "se") { height += dy; }
-      if (ratio !== null) height = width / ratio;
-    }
-    cropRect = clampCropRect({ x, y, width, height }, docWidth, docHeight);
+    cropRect = dragCropRect(cropDrag.startRect, cropDrag.handle, dx, dy, ratio, stageWidth, stageHeight);
   }
+
+  function nudge(handle: CropHandle, event: KeyboardEvent) {
+    const step = event.shiftKey ? 10 : 1;
+    const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // With a locked ratio only the horizontal delta counts, so a vertical arrow maps onto it.
+    const vertical = (handle === "nw" || handle === "se" ? delta[1]! : -delta[1]!) * (ratio ?? 1);
+    const dx = ratio !== null && handle !== "move" && delta[0] === 0 ? vertical : delta[0]!;
+    cropRect = dragCropRect(cropRect, handle, dx, delta[1]!, ratio, stageWidth, stageHeight);
+  }
+
+  const HANDLES = [["nw", "top left"], ["ne", "top right"], ["sw", "bottom left"], ["se", "bottom right"]] as const;
 </script>
 
 <div
@@ -61,6 +63,7 @@
   aria-label="Crop selection overlay"
   onpointermove={moveCropDrag}
   onpointerup={() => { cropDrag = null; }}
+  onpointercancel={() => { cropDrag = null; }}
 >
   <div
     class="crop-box"
@@ -69,10 +72,11 @@
     style="left: {cropRect.x * displayScale}px; top: {cropRect.y * displayScale}px; width: {cropRect.width * displayScale}px; height: {cropRect.height * displayScale}px;"
     onpointerdown={(e) => startCropDrag("move", e)}
   >
-    <button type="button" class="handle nw" aria-label="Resize top left" onpointerdown={(e) => startCropDrag("nw", e)}></button>
-    <button type="button" class="handle ne" aria-label="Resize top right" onpointerdown={(e) => startCropDrag("ne", e)}></button>
-    <button type="button" class="handle sw" aria-label="Resize bottom left" onpointerdown={(e) => startCropDrag("sw", e)}></button>
-    <button type="button" class="handle se" aria-label="Resize bottom right" onpointerdown={(e) => startCropDrag("se", e)}></button>
+    <button type="button" class="mover" aria-label="Move crop region with the arrow keys" onkeydown={(e) => nudge("move", e)}></button>
+    {#each HANDLES as [handle, label] (handle)}
+      <button type="button" class="handle {handle}" aria-label="Resize {label}, drag or use the arrow keys"
+        onpointerdown={(e) => startCropDrag(handle, e)} onkeydown={(e) => nudge(handle, e)}></button>
+    {/each}
   </div>
   <div class="crop-hud">
     <span>{Math.round(cropRect.width)}x{Math.round(cropRect.height)}</span>
@@ -85,10 +89,11 @@
   .crop-layer { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.32); }
   .crop-box {
     position: absolute; border: 2px dashed var(--accent); background: rgba(59, 130, 246, 0.08);
-    cursor: move; box-sizing: border-box;
+    cursor: move; box-sizing: border-box; touch-action: none;
   }
+  .mover { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; background: transparent; cursor: move; }
   .handle {
-    position: absolute; width: 0.85rem; height: 0.85rem; min-height: 0; padding: 0; border-radius: 0.15rem;
+    position: absolute; width: 0.85rem; height: 0.85rem; min-height: 0; padding: 0; border-radius: 0.15rem; touch-action: none;
     background: var(--accent); border: 1.5px solid var(--accent-text);
   }
   .nw { left: -0.425rem; top: -0.425rem; cursor: nwse-resize; }

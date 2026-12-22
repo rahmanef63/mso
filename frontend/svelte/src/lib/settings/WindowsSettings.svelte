@@ -47,7 +47,7 @@
     saving?: boolean;
     onTheme?: (theme: "system" | "light" | "dark") => void;
     onWallpaper?: (id: WallpaperId) => void;
-    onA11y?: (key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) => void;
+    onA11y?: (key: "reduceGlass" | "highContrast" | "reducedMotion", checked: boolean) => void | Promise<unknown>;
     onSelectSection?: (id: SettingsSectionId | null) => void;
     detail: Snippet<[SettingsSectionId]>;
     preferenceStatus?: Snippet;
@@ -264,6 +264,7 @@
               <label class="sr-only" for="win-color-mode">Color mode</label>
               <select id="win-color-mode" disabled={!canEdit} tabindex="-1" value={themeMode} onchange={(event) => {
                 const value = event.currentTarget.value;
+                event.currentTarget.value = themeMode;
                 if (value === "light" || value === "dark" || value === "system") onTheme?.(value);
               }}>
                 <option value="system">System</option>

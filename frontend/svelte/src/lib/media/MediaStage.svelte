@@ -108,7 +108,6 @@
   .mv-figure { margin: 0; display: grid; gap: 0.625rem; justify-items: center; min-width: 0; }
   .mv-figure img { max-width: 100%; max-height: 26rem; object-fit: contain; border-radius: 0.375rem; transition: transform 160ms ease; }
   .mv-figure figcaption, .mv-caption { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
-  .mv-caption { color: #d6d8e0; }
   .mv-fallback { display: grid; gap: 0.5rem; justify-items: center; text-align: center; padding: 1.5rem 1rem; max-width: 30rem; }
   .mv-fallback p { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .mv-download {

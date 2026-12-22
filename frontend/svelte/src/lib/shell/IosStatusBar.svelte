@@ -11,6 +11,7 @@
     isPhoneBezel,
     showingWindows,
     navScrolled,
+    onPhoto,
     activeNow,
     chromeChoice,
     resolvedChrome,
@@ -29,6 +30,8 @@
     isPhoneBezel: boolean;
     showingWindows: boolean;
     navScrolled: boolean;
+    /** The wallpaper is one of the bundled pictures, which are all dark behind this bar. */
+    onPhoto: boolean;
     activeNow: Date;
     chromeChoice: ChromeChoice;
     resolvedChrome: ChromeProfile;
@@ -68,6 +71,7 @@
   class:is-native-app-spacer={!isFramed && showingWindows}
   class:is-app-open={showingWindows}
   class:is-scrolled={navScrolled}
+  class:is-on-photo={onPhoto}
   onpointerdown={onPullStart}
   onpointermove={onPullMove}
   onpointerup={onPullEnd}
@@ -167,6 +171,12 @@
     overflow: hidden;
     /* Top safe area owns the pull-down gesture; horizontal panning stays native. */
     touch-action: pan-x;
+  }
+
+  :global(.ios-shell) .ios-status-bar.workspace-header.is-on-photo:not(.is-app-open),
+  :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell) .ios-status-bar.workspace-header.is-on-photo:not(.is-app-open) {
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   }
 
   @media (prefers-color-scheme: dark) {

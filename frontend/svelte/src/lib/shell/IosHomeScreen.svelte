@@ -342,6 +342,7 @@
       {isPhoneBezel}
       {showingWindows}
       {navScrolled}
+      onPhoto={Boolean(wallpaperUrl)}
       {activeNow}
       {chromeChoice}
       {resolvedChrome}

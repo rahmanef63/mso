@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { MsoRequest, MsoResponse } from "./mso-fetch";
 import { injectScriptNonces } from "./csp-nonce";
+import { rangeResponse } from "./byte-range";
 
 const brotliCompressAsync = promisify(zlib.brotliCompress);
 const gzipAsync = promisify(zlib.gzip);
@@ -77,6 +78,13 @@ function staticCacheControl(isImmutable: boolean, isHtml: boolean, proxyHasCache
   return "public, max-age=300, must-revalidate";
 }
 
+/** Files and folders the user opens keep their dots in the app URL (`/editor/home/me/notes.txt`),
+ *  so only a page load may receive the app shell. A missing script or image must stay a 404. */
+function isPageLoad(req: MsoRequest): boolean {
+  const dest = req.headers.get("sec-fetch-dest");
+  return dest ? dest === "document" : (req.headers.get("accept") ?? "").includes("text/html");
+}
+
 async function compressPayload(payload: Buffer, encoding: "br" | "gzip"): Promise<Buffer> {
   if (encoding === "br") {
     return brotliCompressAsync(payload, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
@@ -105,7 +113,7 @@ export async function tryServeStatic(
   const isAppAsset = lowerPath === "/_app" || lowerPath.startsWith("/_app/");
   const isImmutable = lowerPath.startsWith("/_app/immutable/");
   const candidates =
-    isExtensionedAsset || isAppAsset
+    isAppAsset || (isExtensionedAsset && !isPageLoad(req))
       ? [path.join(svelteBuild, safeRel), path.join(publicDir, safeRel)]
       : [
           path.join(svelteBuild, safeRel),
@@ -172,6 +180,10 @@ export async function tryServeStatic(
         const etag = formatEtag(opened.stat.size, opened.stat.mtimeMs, dynamicEncoding);
         headers.set("etag", etag);
         if (etagMatches(ifNoneMatch, etag)) return new MsoResponse(null, { status: 304, headers });
+        if (!compressible) {
+          const partial = await rangeResponse(opened.handle, opened.stat.size, headers, req);
+          if (partial) return partial;
+        }
         if (method === "HEAD" && !dynamicEncoding) {
           headers.set("content-length", String(opened.stat.size));
           return new MsoResponse(null, { status: 200, headers });

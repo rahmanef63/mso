@@ -10,17 +10,24 @@ import {
   type CropAspect, type DrawStroke, type EditorDocument, type EditorTool, type ExportFormat,
   type ShapeLayer, type StudioAdjustments,
 } from "./image-editor-state.ts";
+import { effectiveCanvasSize } from "./image-editor-geometry.ts";
 import type { ImageEditorSession } from "./image-editor-session.svelte.ts";
 import { handleEditorKey } from "./image-editor-keys.ts";
 
 export function createImageEditorActions(s: ImageEditorSession) {
   let saveRequest: AbortController | undefined;
 
+  /** Crop lives in stage space, so it follows the rotated canvas size. */
+  function resetCrop() {
+    const stage = effectiveCanvasSize(s.doc);
+    s.cropRect = buildAspectCropRect(stage.width, stage.height, s.cropAspect);
+  }
+
   function syncDocumentSelection() {
     if (!s.doc.layers.some((layer) => layer.id === s.selectedLayerId)) {
       s.selectedLayerId = s.doc.layers.at(-1)?.id ?? null;
     }
-    s.cropRect = buildAspectCropRect(s.doc.width, s.doc.height, s.cropAspect);
+    resetCrop();
   }
 
   function commit(next: EditorDocument) {
@@ -49,7 +56,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
       const next = createBlankDocument(width, height);
       commit(next);
       s.selectedLayerId = next.layers[0]?.id ?? null;
-      s.cropRect = buildAspectCropRect(next.width, next.height, s.cropAspect);
+      resetCrop();
       s.setNotice("ok", `Created blank canvas ${next.width}x${next.height}.`);
     },
 
@@ -69,30 +76,30 @@ export function createImageEditorActions(s: ImageEditorSession) {
       syncDocumentSelection();
     },
 
-    rotateRight() { commit({ ...s.doc, transform: rotateTransformRight(s.doc.transform) }); },
+    rotateRight() { commit({ ...s.doc, transform: rotateTransformRight(s.doc.transform) }); resetCrop(); },
     flipH() { commit({ ...s.doc, transform: { ...s.doc.transform, flipH: !s.doc.transform.flipH } }); },
     flipV() { commit({ ...s.doc, transform: { ...s.doc.transform, flipV: !s.doc.transform.flipV } }); },
 
     selectTool(tool: EditorTool) {
       s.activeTool = tool;
-      if (tool === "crop") s.cropRect = buildAspectCropRect(s.doc.width, s.doc.height, s.cropAspect);
+      if (tool === "crop") resetCrop();
     },
 
     changeCropAspect(aspect: CropAspect) {
       s.cropAspect = aspect;
-      s.cropRect = buildAspectCropRect(s.doc.width, s.doc.height, aspect);
+      resetCrop();
     },
 
     applyCrop() {
       commit(applyCropToDocument(s.doc, s.cropRect));
       s.activeTool = "select";
-      s.cropRect = buildAspectCropRect(s.doc.width, s.doc.height, s.cropAspect);
+      resetCrop();
       s.setNotice("ok", "Crop applied to every layer.");
     },
 
     cancelCrop() {
       s.activeTool = "select";
-      s.cropRect = buildAspectCropRect(s.doc.width, s.doc.height, s.cropAspect);
+      resetCrop();
     },
 
     commitStroke(stroke: DrawStroke) {

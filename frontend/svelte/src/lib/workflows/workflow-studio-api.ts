@@ -67,7 +67,10 @@ export function normalizeGraphDetail(item: unknown): WorkflowGraphDetail {
   const tags = Array.isArray(metaRaw.tags)
     ? metaRaw.tags.filter((t): t is string => typeof t === "string").map((t) => t.trim()).filter(Boolean)
     : [];
+  // A save replaces the stored metadata, so fields the studio does not edit must survive the round trip.
+  const { tags: _tags, folder: _folder, project: _project, timezone: _zone, errorWorkflowId: _errorId, ...untouched } = metaRaw;
   const metadata: WorkflowMetadata = {
+    ...(jsonClone(untouched) as WorkflowMetadata),
     ...(tags.length ? { tags } : {}),
     ...(typeof metaRaw.folder === "string" && metaRaw.folder.trim() ? { folder: metaRaw.folder.trim() } : {}),
     ...(typeof metaRaw.project === "string" && metaRaw.project.trim() ? { project: metaRaw.project.trim() } : {}),

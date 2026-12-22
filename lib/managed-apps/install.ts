@@ -70,7 +70,7 @@ function hostUsesGlibc(): boolean {
 export async function startInstall(id: ManagedAppId, options: InstallOptions = {}): Promise<ManagedAppJob> {
   const definition = getManagedAppDefinition(id);
   const view = await getManagedApp(id);
-  if (view.installed) throw new Error(`${definition.name} is already installed — use Update instead`);
+  if (view.installed) throw new Error(`${definition.name} is already installed. Use Update instead`);
   const support = managedAppInstallSupport(definition, {
     platform: process.platform,
     arch: process.arch,
@@ -87,7 +87,7 @@ export async function startInstall(id: ManagedAppId, options: InstallOptions = {
   // cannot see user services is exactly when that is most destructive, so
   // "I could not check" must not be treated as "it is not there".
   if (view.diagnostic) {
-    throw new Error(`cannot determine whether ${definition.name} is installed — refusing to run the installer. ${view.diagnostic}`);
+    throw new Error(`cannot determine whether ${definition.name} is installed, refusing to run the installer. ${view.diagnostic}`);
   }
 
   const env: Record<string, string> = {};

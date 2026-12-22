@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Install/prove the CLI launcher and invoking-shell PATH Sourced by the verified installer core after checkout.
 INSTALL_PHASE=cli
+# shellcheck source=scripts/install/source.sh
+. "$DIR/scripts/install/source.sh"
 # ---- CLI on PATH (before deps/build/service so a partial WSL install still gets a CLI) ----
 # The web UI is one frontend; bin/mso reaches the same /api surface from a shell.
 BIN_DIR="${MSO_BIN_DIR:-$HOME/.local/bin}"

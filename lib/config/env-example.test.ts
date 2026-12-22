@@ -20,6 +20,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const NOT_A_KNOB: Record<string, string> = {
   // Injected by the runtime.
   NODE_ENV: "standard Node process mode; artifact maintenance starts only in production",
+  HISTFILE: "bash variable; vitest.setup.ts empties it so a closing shell writes no history into the test home",
   NEXT_PUBLIC_BUILD_ID: "injected from frontend/svelte/build/build-meta.json when the Bun server starts",
   MSO_RUNTIME_INSTANCE_ID: "injected by the installer-managed service to prove restart readiness",
   // Set by scripts/verify-build.sh in the out-of-tree archive it just built, so the
@@ -107,6 +108,7 @@ const NOT_A_KNOB: Record<string, string> = {
   MSO_DESKTOP_LOG: "scripts/desktop-session-smoke.mjs log path; local smoke only",
   MSO_DESKTOP_PNG: "scripts/desktop-session-smoke.mjs screenshot path; local smoke only",
   MSO_DESKTOP_WAIT_MS: "scripts/desktop-session-smoke.mjs launch wait; local smoke only",
+  MSO_SHOT_DIR: "frontend/svelte/tests browser scripts write optional screenshots here; test only",
   MSO_SVELTE_BUILD_DIR: "frontend/svelte/tests/rust-host-smoke.mjs smoke harness override; not production config",
   GITHUB_SHA: "GitHub Actions CI commit SHA read during Vite build metadata stamping; not operator config",
   VERCEL_GIT_COMMIT_SHA: "Vercel platform commit SHA read during static demo build metadata stamping; not operator config",

@@ -9,10 +9,19 @@ import { fileURLToPath } from "node:url";
 import { attachSocketProxy } from "./server-sockets.mjs";
 import { requestBodyLimit } from "./server-body-policy.mjs";
 import { applyBaselineSecurityHeaders } from "./server-headers.mjs";
+import { outgoingHeaders, writeResponseBody } from "./server-response.mjs";
+import { guardBodyTime, requestUrl } from "./server-request.mjs";
+import { createRequestTracker, drainServer, logUnhandledRejections } from "./server-shutdown.mjs";
+
+export { writeResponseBody };
 
 export const SERVER_TIMEOUTS = Object.freeze({
   headersTimeout: 10_000,
+  // Total time for an ordinary body (enforced in server-request.mjs).
   requestTimeout: 15_000,
+  // Longest silence allowed on the large upload routes, and their absolute ceiling.
+  bodyIdleTimeout: 30_000,
+  uploadTimeout: 3_600_000,
   keepAliveTimeout: 5_000,
 });
 
@@ -56,39 +65,6 @@ export function createBodySlotTracker({ maxGlobal = 64, maxPerIp = 6 } = {}) {
   };
 }
 
-export async function writeResponseBody(body, outgoing) {
-  const reader = body.getReader();
-  let finished = false;
-  const cancelReader = () => { void reader.cancel().catch(() => {}); };
-  outgoing.once("close", cancelReader);
-  outgoing.once("error", cancelReader);
-  try {
-    while (!outgoing.destroyed && !outgoing.writableEnded) {
-      const { done, value } = await reader.read();
-      if (done) { finished = true; break; }
-      if (outgoing.destroyed || outgoing.writableEnded) break;
-      if (!outgoing.write(value)) {
-        await new Promise((resolve) => {
-          const onReady = () => {
-            outgoing.off("drain", onReady);
-            outgoing.off("close", onReady);
-            outgoing.off("error", onReady);
-            resolve();
-          };
-          outgoing.once("drain", onReady);
-          outgoing.once("close", onReady);
-          outgoing.once("error", onReady);
-        });
-      }
-    }
-    if (!outgoing.destroyed && !outgoing.writableEnded) outgoing.end();
-  } finally {
-    outgoing.off("close", cancelReader);
-    outgoing.off("error", cancelReader);
-    if (!finished) cancelReader();
-  }
-}
-
 export function createMsoHttpServer({
   dispatch,
   canonicalHost = "localhost",
@@ -96,12 +72,17 @@ export function createMsoHttpServer({
   bodySlots = createBodySlotTracker(),
   timeouts = SERVER_TIMEOUTS,
 }) {
-  const server = createServer(timeouts, async (incoming, outgoing) => {
+  const tracker = createRequestTracker();
+  // node:http has one requestTimeout for all routes, so it carries the upload ceiling.
+  const limits = { ...timeouts, requestTimeout: timeouts.uploadTimeout ?? timeouts.requestTimeout };
+  const server = createServer({ ...limits, connectionsCheckingInterval: 5_000 }, async (incoming, outgoing) => {
+    tracker.add(outgoing);
     const limit = requestBodyLimit(incoming.url);
     const hasBody = Number(incoming.headers["content-length"] ?? 0) > 0 || Boolean(incoming.headers["transfer-encoding"]);
     const reject = (status) => {
       outgoing.once("finish", () => incoming.destroy());
-      outgoing.writeHead(status, { connection: "close" });
+      const headers = applyBaselineSecurityHeaders(new Headers({ connection: "close", "cache-control": "no-store" }));
+      outgoing.writeHead(status, Object.fromEntries(headers));
       outgoing.end();
     };
     if (Number(incoming.headers["content-length"] ?? 0) > limit) return reject(413);
@@ -111,6 +92,10 @@ export function createMsoHttpServer({
       incoming.once("end", release);
       incoming.once("close", release);
       outgoing.once("close", release);
+      guardBodyTime(incoming, outgoing, timeouts, () => {
+        if (outgoing.headersSent) outgoing.destroy();
+        else reject(408);
+      });
     }
 
     let size = 0;
@@ -118,12 +103,12 @@ export function createMsoHttpServer({
       size += chunk.length;
       if (size <= limit) return;
       if (!outgoing.headersSent) reject(413);
-      else outgoing.destroy();
+      else incoming.destroy();
     });
 
     try {
-      const proto = String(incoming.headers["x-forwarded-proto"] ?? "http").split(",")[0].trim() || "http";
-      const url = `${proto}://${canonicalHost}:${port}${incoming.url ?? "/"}`;
+      const url = requestUrl(incoming, canonicalHost, port);
+      if (!url || incoming.method === "TRACE") return reject(url ? 405 : 400);
       const headers = new Headers();
       for (const [k, v] of Object.entries(incoming.headers)) {
         if (Array.isArray(v)) for (const item of v) headers.append(k, item);
@@ -137,15 +122,15 @@ export function createMsoHttpServer({
       });
       const req = new Request(url, { method, headers, body, signal: client.signal, duplex: body ? "half" : undefined });
       const res = await dispatch(req);
-      // One exit point, so every response (route, static asset, 404, error) carries the baseline.
-      applyBaselineSecurityHeaders(res.headers);
-      const outHeaders = {};
-      res.headers.forEach((v, k) => { if (k.toLowerCase() !== "set-cookie") outHeaders[k] = v; });
-      const setCookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
-      if (setCookies.length > 0) outHeaders["set-cookie"] = setCookies;
+      if (outgoing.headersSent || outgoing.destroyed) {
+        void res.body?.cancel().catch(() => {});
+        return;
+      }
+      const outHeaders = outgoingHeaders(res);
       outgoing.writeHead(res.status, outHeaders);
-      if (String(outHeaders["content-type"] ?? "").includes("text/event-stream") && typeof outgoing.flushHeaders === "function") {
-        outgoing.flushHeaders();
+      if (String(outHeaders["content-type"] ?? "").includes("text/event-stream")) {
+        tracker.ignore(outgoing);
+        outgoing.flushHeaders?.();
       }
       if (!res.body || method === "HEAD") {
         if (res.body) void res.body.cancel().catch(() => {});
@@ -157,13 +142,16 @@ export function createMsoHttpServer({
       if (!incoming.destroyed && !outgoing.destroyed) {
         console.error("[mso-server] unhandled request error:", error instanceof Error ? error.message : "unknown_error");
       }
-      if (!outgoing.headersSent && !outgoing.destroyed) outgoing.writeHead(502);
-      if (!outgoing.writableEnded && !outgoing.destroyed) outgoing.end();
+      // A normal end() here would mark a half-sent body as complete, so a download that
+      // failed midway looked successful. Resetting the connection tells the client.
+      if (outgoing.headersSent) outgoing.destroy();
+      else if (!outgoing.destroyed) reject(502);
     }
   });
   server.headersTimeout = timeouts.headersTimeout;
-  server.requestTimeout = timeouts.requestTimeout;
+  server.requestTimeout = limits.requestTimeout;
   server.keepAliveTimeout = timeouts.keepAliveTimeout;
+  server.drain = (graceMs) => drainServer(server, tracker, graceMs);
   return server;
 }
 
@@ -207,7 +195,8 @@ if (isDirectRun) {
   });
 
   server.listen(port, hostname);
-  const shutdown = () => { closeSockets(); server.closeAllConnections(); server.close(() => process.exit(0)); };
+  logUnhandledRejections();
+  const shutdown = () => { closeSockets(); void server.drain().finally(() => process.exit(0)); };
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
 }

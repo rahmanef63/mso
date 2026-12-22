@@ -71,20 +71,20 @@
         </div>
         <div class="field">
           <label for="insp-path">Host media path</label>
-          <input id="insp-path" type="text" value={selectedClip.path} placeholder="/path/to/clip.mp4" oninput={(e) => onPatchClip(selectedClip.id, { path: e.currentTarget.value })} />
+          <input id="insp-path" type="text" value={selectedClip.path} placeholder="/path/to/clip.mp4" onchange={(e) => onPatchClip(selectedClip.id, { path: e.currentTarget.value })} />
         </div>
         <div class="grid-3">
           <div class="field">
             <label for="insp-dur">Duration (s)</label>
-            <input id="insp-dur" type="number" min="1" max="60" value={selectedClip.durationSec} oninput={(e) => onPatchClip(selectedClip.id, { durationSec: Math.min(60, Math.max(1, Number(e.currentTarget.value) || 1)) })} />
+            <input id="insp-dur" type="number" min="1" max="60" value={selectedClip.durationSec} onchange={(e) => onPatchClip(selectedClip.id, { durationSec: Math.min(60, Math.max(1, Number(e.currentTarget.value) || 1)) })} />
           </div>
           <div class="field">
             <label for="insp-in">Trim in (s)</label>
-            <input id="insp-in" type="number" min="0" step="0.5" value={selectedClip.trimInSec} oninput={(e) => onPatchTrim(selectedClip.id, Number(e.currentTarget.value) || 0, selectedClip.trimOutSec)} />
+            <input id="insp-in" type="number" min="0" step="0.5" value={selectedClip.trimInSec} onchange={(e) => onPatchTrim(selectedClip.id, Number(e.currentTarget.value) || 0, selectedClip.trimOutSec)} />
           </div>
           <div class="field">
             <label for="insp-out">Trim out (s)</label>
-            <input id="insp-out" type="number" min="0" step="0.5" value={selectedClip.trimOutSec} oninput={(e) => onPatchTrim(selectedClip.id, selectedClip.trimInSec, Number(e.currentTarget.value) || 0)} />
+            <input id="insp-out" type="number" min="0" step="0.5" value={selectedClip.trimOutSec} onchange={(e) => onPatchTrim(selectedClip.id, selectedClip.trimInSec, Number(e.currentTarget.value) || 0)} />
           </div>
         </div>
         <div class="grid-3">
@@ -134,11 +134,11 @@
         <div class="grid-2">
           <div class="field">
             <label for="cap-start">Start (s)</label>
-            <input id="cap-start" type="number" min="0" step="0.2" value={selectedCaption.startSec} oninput={(e) => onPatchCaption(selectedCaption.id, { startSec: Math.max(0, Number(e.currentTarget.value) || 0) })} />
+            <input id="cap-start" type="number" min="0" step="0.2" value={selectedCaption.startSec} onchange={(e) => onPatchCaption(selectedCaption.id, { startSec: Number(e.currentTarget.value) || 0 })} />
           </div>
           <div class="field">
             <label for="cap-end">End (s)</label>
-            <input id="cap-end" type="number" min="0.5" step="0.2" value={selectedCaption.endSec} oninput={(e) => onPatchCaption(selectedCaption.id, { endSec: Math.max(selectedCaption.startSec + 0.5, Number(e.currentTarget.value) || 0.5) })} />
+            <input id="cap-end" type="number" min="0.5" step="0.2" value={selectedCaption.endSec} onchange={(e) => onPatchCaption(selectedCaption.id, { endSec: Number(e.currentTarget.value) || 0 })} />
           </div>
         </div>
         <div class="grid-2">

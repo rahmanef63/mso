@@ -1,7 +1,7 @@
 import { ApiError } from "../host-api.ts";
 import { deleteFsEntry } from "./files-api.ts";
 import { copyFsEntry, moveFsEntry, validateFsPath } from "./files-ops-api.ts";
-import { joinFsPath, validateEntryName } from "./files-path-utils.ts";
+import { joinFsPath, validateEntryName, validateListedName } from "./files-path-utils.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 
 export async function renameFsEntry(
@@ -12,11 +12,11 @@ export async function renameFsEntry(
   fetcher: typeof fetch = fetch,
   bridge: ShellBridge = detectShellBridge(),
 ): Promise<string> {
-  const fromErr = validateEntryName(fromName, "Source entry");
+  const fromErr = validateListedName(fromName, "Source entry");
   if (fromErr) throw new ApiError(fromErr, 400);
   const toErr = validateEntryName(toName, "New name");
   if (toErr) throw new ApiError(toErr, 400);
-  const cleanFrom = fromName.trim();
+  const cleanFrom = fromName;
   const cleanTo = toName.trim();
   if (cleanFrom === cleanTo) throw new ApiError("New name must differ from the current name.", 400);
   await moveFsEntry(joinFsPath(dir, cleanFrom), joinFsPath(dir, cleanTo), signal, fetcher, bridge);

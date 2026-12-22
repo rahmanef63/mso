@@ -36,7 +36,14 @@ export type WorkflowEdge = {
   disabled?: boolean;
 };
 
+export type WorkflowCustomNode = { id: string; name: string; nodeIds: string[]; collapsed: boolean };
+
 export type WorkflowMetadata = {
+  customNodes?: WorkflowCustomNode[];
+  intent?: string;
+  normalizedIntent?: string;
+  fingerprint?: string;
+  sourceDigests?: string[];
   tags?: string[];
   folder?: string;
   project?: string;

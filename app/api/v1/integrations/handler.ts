@@ -19,7 +19,7 @@ const headers = { "Cache-Control": "no-store, private", "Referrer-Policy": "no-r
 const revealHeaders = { "Cache-Control": "private, no-store", "Pragma": "no-cache", "Referrer-Policy": "no-referrer" };
 
 function failure(e: unknown) {
-  const error = e instanceof IntegrationError ? e : new IntegrationError("integration_operation_failed", 400);
+  const error = e instanceof IntegrationError || e instanceof DemoCredentialError ? e : new IntegrationError("integration_operation_failed", 400);
   const guidance = error.code === "convex_deployment_not_accessible_with_this_token" ? { message: error.message } : {};
   return MsoResponse.json({ error: error.code, ...guidance }, { status: error.status, headers });
 }
@@ -77,7 +77,7 @@ export async function handlePostIntegrations(req: MsoRequest): Promise<Response>
   } catch (e) {
     if (operation) {
       // Neither a rejected user selector nor provider text belongs in a failure record.
-      const code = e instanceof IntegrationError && /^[a-z0-9_]{1,90}$/.test(e.code) ? e.code : "operation_failed";
+      const code = (e instanceof IntegrationError || e instanceof DemoCredentialError) && /^[a-z0-9_]{1,90}$/.test(e.code) ? e.code : "operation_failed";
       void audit({ action: "infra.write", actor: ctx.session.device_id, target: "integrations",
         ok: false, detail: `${operation}.${code}` });
     }

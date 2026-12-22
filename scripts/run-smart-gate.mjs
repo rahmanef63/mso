@@ -73,6 +73,10 @@ function runRustWorkspaceTests() {
 const modeLabel = docsMain ? `${plan.mode}/docs-main` : prFast ? `${plan.mode}/pr-fast` : plan.mode;
 console.log(`MSO Smart Gate | mode=${modeLabel} | reason=${plan.reason}`);
 
+// The fast gate checks changed files; with none known it would report success after testing nothing.
+const nothingKnown = prFast && changedFiles.length === 0;
+if (nothingKnown) console.log(`No changes found against ${base} (run: git fetch origin main). Checking everything instead.`);
+
 if (forceFull || (docsMain && plan.mode !== "docs-only")) {
   execStep("full repository gates", "bash", ["scripts/gates.sh"], { MSO_GATE_FULL: "1" });
   process.exit(0);
@@ -93,7 +97,7 @@ if (plan.steps.typecheck) {
   execStep("typecheck", "bun", ["run", "typecheck"]);
 }
 
-const lintTargets = prFast
+const lintTargets = prFast && !nothingKnown
   ? changedFiles.filter((f) => /\.(ts|tsx|js|mjs|cjs)$/.test(f) && !f.startsWith("frontend/svelte/") && existsSync(path.join(ROOT, f)))
   : plan.steps.lintTargets;
 if (lintTargets.length > 0) {
@@ -109,7 +113,7 @@ for (const check of plan.steps.staticChecks) {
   if (entry) execStep(`check:${check}`, entry[0], entry[1]);
 }
 
-if (prFast || docsMain) {
+if ((prFast && !nothingKnown) || docsMain) {
   const fastTests = affectedVitestDirs(changedFiles, plan.classification.docsOnly);
   if (fastTests.length > 0) {
     execStep(

@@ -89,3 +89,21 @@ test("detail controller reports a refused restore without leaking the route body
   assert.ok(!String(state!.error).includes("/home/a"));
   ctrl.dispose();
 });
+
+test("an uninstall is followed until it ends, then the deck is re-read", async () => {
+  let state: Record<string, unknown> = {};
+  let status = "running";
+  const fetcher: typeof fetch = async (_input, init) => init?.method === "POST"
+    ? Response.json({ job: { ...job, kind: "uninstall", status: "running" } }, { status: 202 })
+    : Response.json({ job: { ...job, kind: "uninstall", status }, jobs: [] });
+  const ctrl = createAppDeckDetail("hermes", (next) => { state = next as unknown as Record<string, unknown>; }, { fetcher });
+  await ctrl.uninstall();
+  const tracked = () => state.trackedJob as { kind: string; status: string } | null;
+  assert.deepEqual([tracked()?.kind, tracked()?.status], ["uninstall", "running"]);
+  const revision = Number(state.revision);
+  status = "succeeded";
+  await ctrl.refreshJob();
+  assert.equal(tracked()?.status, "succeeded");
+  assert.equal(state.revision, revision + 1);
+  ctrl.dispose();
+});

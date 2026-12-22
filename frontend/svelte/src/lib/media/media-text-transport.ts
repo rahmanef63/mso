@@ -1,4 +1,4 @@
-import { ApiError, resolveRawMediaUrl } from "./media-api.ts";
+import { ApiError, rawMediaApiUrl } from "./media-api.ts";
 
 /**
  * Bounded preview transport, mirroring v1's text view: ask for one Range window,
@@ -27,7 +27,7 @@ export async function readPreviewText(
   fetcher: typeof fetch = fetch,
   limit = MAX_PREVIEW_BYTES,
 ): Promise<PreviewText> {
-  const response = await fetcher(resolveRawMediaUrl(path), {
+  const response = await fetcher(rawMediaApiUrl(path), {
     method: "GET",
     headers: { Range: `bytes=0-${limit - 1}`, Accept: "text/plain, */*" },
     signal,

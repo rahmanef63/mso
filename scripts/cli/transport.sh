@@ -40,6 +40,7 @@ JAR=$(mso_private_state_ensure_file "$JAR_REQUESTED") || die "refusing unsafe co
 # Sent on every call so `login` works before any session cookie exists.
 ORIGIN=(-H "origin: $B")
 
+die_unreachable() { die "MSO runtime is not reachable at $B. Run: mso web   (local UI) or mso gateway start   (temporary public HTTPS)"; }
 login() {
   local d out code body; d=$(cli_device)
   [ -n "$PASS" ] || die "no OS_LOGIN_PASSWORD in $ENVF (or export MSO_PASSWORD)"
@@ -50,7 +51,7 @@ login() {
   code="${out##*$'\n'}"; body="${out%$'\n'*}"
   [ "$code" = "200" ] && return 0
   case "$code" in
-    000|"") die "MSO runtime is not reachable at $B. Run: mso web   (local UI) or mso gateway start   (temporary public HTTPS)" ;;
+    000|"") die_unreachable ;;
     403) die "device is not approved by the running MSO instance. Check: mso device pending ; then approve the exact id with: mso device approve $d \"mso cli\"" ;;
     401) die "login password was rejected by the running MSO instance" ;;
     429) die "login is rate-limited; retry after the server window resets" ;;
@@ -77,6 +78,7 @@ req() {
   fi
   case "$code" in
     2*) printf '%s' "$body" ;;
+    000|"") die_unreachable ;;
     *) die "request failed ($code): $body" ;;
   esac
 }
@@ -98,7 +100,7 @@ kv_args() { local j='{}' kv k v; for kv in "$@"; do k="${kv%%=*}"; v="${kv#*=}"
   if [[ "$v" =~ ^-?[0-9]+([.][0-9]+)?$ || "$v" == "true" || "$v" == "false" ]]; then
     j=$(jq -c --arg k "$k" --argjson v "$v" '.+{($k):$v}' <<<"$j")
   else j=$(jq -c --arg k "$k" --arg v "$v" '.+{($k):$v}' <<<"$j"); fi; done; printf '%s' "$j"; }
-json_arg() { jq -e . >/dev/null 2>&1 <<<"${1-}" || die "not valid JSON: ${1-}"; printf '%s' "$1"; }
+json_arg() { jq -e . <<<"${1-}" >/dev/null 2>&1 || die "not valid JSON: ${1-}"; printf '%s' "$1"; }
 
 # POST a JSON value that may contain a credential without putting the JSON in
 # curl's argv. We force a fresh login first so there is no retry that would need to
@@ -112,6 +114,7 @@ secret_post() {
   code="${out##*$'\n'}"; payload="${out%$'\n'*}"
   case "$code" in
     2*) printf '%s' "$payload" ;;
+    000|"") die_unreachable ;;
     *) die "request failed ($code): $payload" ;;
   esac
 }
