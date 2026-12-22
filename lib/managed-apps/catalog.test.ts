@@ -37,8 +37,8 @@ describe("managed app catalog", () => {
     expect(source).toContain('PROXY_NETWORK="${NINE_ROUTER_PROXY_NETWORK:-dokploy-network}"');
     expect(source).toContain('network_args=(--network "$PROXY_NETWORK")');
     expect(source).toContain('0) BIND=127.0.0.1');
-    expect(source).toContain('-p "$BIND:$PORT:$PORT"');
-    expect(source).not.toContain('-p "$PORT:$PORT"');
+    expect(source).toContain('-p "$BIND:$PORT:20128"');
+    expect(source).not.toContain('-p "$PORT:');
     expect(getManagedAppDefinition("9router").publicPort).toBeUndefined();
   });
 
