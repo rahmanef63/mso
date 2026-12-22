@@ -4,8 +4,7 @@ import type { CapabilityRuntime } from "@/lib/capabilities/runtime";
 import { resolveAgentSessionRef } from "./session-query";
 import {
   appendAgentSessionEvent,
-  getAgentSession,
-  updateAgentSessionHistory,
+  appendAgentSessionHistory,
 } from "./session-store";
 import { handoffOwnerLocalSession } from "@/lib/a2a/local-session";
 
@@ -76,6 +75,11 @@ function extractTaskText(task: unknown): string {
   return "";
 }
 
+function taskState(task: unknown): string | undefined {
+  const state = (task as { status?: { state?: unknown } } | undefined)?.status?.state;
+  return typeof state === "string" ? state : undefined;
+}
+
 function extractRounds(turn: unknown): number {
   if (!turn || typeof turn !== "object") return 1;
   const t = turn as Record<string, unknown>;
@@ -138,23 +142,25 @@ export async function runDurableSessionTurn(
     const rounds = extractRounds(turn);
     const toolCalls = extractToolCalls(turn);
 
+    // The A2A executor returns a failed task instead of throwing. A workflow step that
+    // got one must not count as done.
+    const state = taskState(turn.task);
+    const failed = state !== undefined && state !== "TASK_STATE_COMPLETED";
+
     if (persist !== false) {
-      const fresh = await getAgentSession(principal, session.id);
-      const existingHistory = Array.isArray(fresh?.history) ? fresh.history : [];
-      const updatedHistory = [
-        ...existingHistory,
+      if (!failed) await appendAgentSessionHistory(principal, session.id, [
         { role: "user", text: objective.trim() },
         { role: "assistant", text },
-      ];
-      await updateAgentSessionHistory(principal, session.id, updatedHistory);
+      ]);
       await appendAgentSessionEvent(principal, session.id, {
         kind: "workflow",
         tool: "agent_turn",
-        state: "completed",
+        state: failed ? "failed" : "completed",
         ...(authority?.workflowId ? { workflowId: authority.workflowId } : {}),
         detail: objective.trim().slice(0, 500),
       });
     }
+    if (failed) throw new Error(`agent turn did not complete (${state}): ${text.slice(0, 500) || "no detail was reported"}`);
 
     return {
       sessionRef,
