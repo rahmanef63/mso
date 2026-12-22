@@ -26,6 +26,7 @@
     refreshing?: boolean;
   } = $props();
 
+  const JOB_LABEL = { install: "Install", update: "Update", uninstall: "Uninstall", restore: "Restore" } as const;
   let controller = $state<ReturnType<typeof createAppDeckDetail> | undefined>(undefined);
   let detail = $state<DetailState>(initialDetailState());
   let lastRevision = 0;
@@ -158,7 +159,7 @@
   {/if}
   {#if detail.trackedJob}
     <p class="feedback" class:error={detail.trackedJob.status === "failed" || detail.trackedJob.status === "interrupted"}
-      role="status">{detail.trackedJob.kind === "install" ? "Install" : "Update"} job {detail.trackedJob.status}.</p>
+      role="status">{JOB_LABEL[detail.trackedJob.kind]} job {detail.trackedJob.status}.</p>
   {/if}
   {#if detail.trackingError}
     <div class="links">

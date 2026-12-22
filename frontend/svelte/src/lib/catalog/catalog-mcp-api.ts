@@ -122,8 +122,8 @@ export function createMcpController(
     async refresh(target = project) { await run(target, null); },
     /** Switching target drops the snapshot so a stale revision is never reused. */
     async setTarget(target: string) {
-      if (target === project) { await run(target, null); return; }
-      current = null;
+      // The panel already names the new target, so a failed read must not leave writes aimed at the old one.
+      if (target !== project) { project = target; current = null; }
       await run(target, null);
     },
     async install(input: McpMutationInput) {

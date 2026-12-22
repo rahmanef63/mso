@@ -16,12 +16,15 @@ const SAFE_ATTRS = new Set([
 const URL_ATTRS = new Set(["href", "xlink:href"]);
 const SAFE_FRAGMENT = /^#[a-zA-Z0-9._-]+$/;
 
+/** Source text is already XML: keep the predefined and numeric entities, or "R&amp;D" shows as "R&amp;amp;D". */
+const BARE_AMP = /&(?!(?:amp|lt|gt|quot|apos|#\d{1,7}|#x[\da-fA-F]{1,6});)/g;
+
 function escapeAttr(val: string): string {
-  return val.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return val.replace(BARE_AMP, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function escapeText(val: string): string {
-  return val.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return val.replace(BARE_AMP, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function isSpace(ch: string): boolean {

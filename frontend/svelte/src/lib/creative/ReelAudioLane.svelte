@@ -11,9 +11,16 @@
   let { audio, playing, onAudioPatch }: Props = $props();
   let audioEl = $state<HTMLAudioElement | null>(null);
 
+  let failed = $state(false);
+
   let audioSrc = $derived.by<string | null>(() => {
     if (!audio.path.trim()) return null;
     try { return resolveRawMediaUrl(audio.path); } catch { return null; }
+  });
+
+  $effect(() => {
+    void audioSrc;
+    failed = false;
   });
 
   $effect(() => {
@@ -21,7 +28,9 @@
     audioEl.volume = Math.min(1, Math.max(0, audio.volume / 100));
     audioEl.muted = audio.muted;
     if (playing && audioSrc) {
-      void audioEl.play().catch(() => { /* autoplay guard */ });
+      void audioEl.play().catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) failed = true;
+      });
     } else {
       audioEl.pause();
     }
@@ -37,7 +46,7 @@
       value={audio.path}
       placeholder="/path/to/music.mp3 (optional background track)"
       aria-label="Background audio path"
-      oninput={(e) => onAudioPatch({ path: e.currentTarget.value })}
+      onchange={(e) => onAudioPatch({ path: e.currentTarget.value })}
     />
     <label class="vol-wrap">
       <span>Vol {audio.muted ? "Muted" : `${audio.volume}%`}</span>
@@ -59,8 +68,10 @@
       {audio.muted ? "Unmute" : "Mute"}
     </button>
     {#if audioSrc}
-      <audio bind:this={audioEl} src={audioSrc} loop class="sr-only"></audio>
+      <audio bind:this={audioEl} src={audioSrc} loop class="sr-only" onplaying={() => { failed = false; }}
+        onerror={() => { failed = true; }}></audio>
     {/if}
+    {#if failed}<p class="audio-error" role="alert">This audio file could not be played.</p>{/if}
   </div>
 </div>
 
@@ -75,5 +86,6 @@
   .audio-path { flex: 1 1 12rem; min-height: 2rem; font-size: 0.8rem; font-family: var(--font-mono); }
   .vol-wrap { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--muted); }
   .vol-wrap input { width: 5.5rem; min-height: 1.5rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+  .audio-error { margin: 0; flex: 1 0 100%; font-size: 0.75rem; color: var(--danger); }
   .active-mute { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
 </style>

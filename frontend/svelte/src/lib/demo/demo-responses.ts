@@ -1,11 +1,6 @@
 import { buildStaticGetMap, HOME, TS, EPOCH } from "./demo-fixtures.ts";
 import { demoDevices } from "./demo-devices.ts";
-
-type FsEntry = { name: string; kind: "dir" | "file"; size: number; ext?: string; mtime?: number };
-
-const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), {
-  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-});
+import { createVirtualFs, json } from "./demo-fs.ts";
 
 function demoResources(params: URLSearchParams): Response {
   const text = JSON.stringify({
@@ -32,88 +27,11 @@ function demoResources(params: URLSearchParams): Response {
   return json({ resources: include ? [report] : [], unavailableSources: 0, nextBefore: null });
 }
 
-function normPath(raw: string | null | undefined): string {
-  const input = (raw ?? "~").trim();
-  const exp = !input || input === "~" ? HOME : input.startsWith("~/") ? `${HOME}/${input.slice(2)}` : input;
-  const parts: string[] = [];
-  for (const seg of exp.split("/")) if (seg && seg !== ".") seg === ".." ? parts.pop() : parts.push(seg);
-  const res = `/${parts.join("/")}`;
-  return res === "/" || res === HOME || res.startsWith(`${HOME}/`) ? res : `${HOME}${res}`;
-}
+const CHANNEL_CHECK = "Simulated check. The demo sent nothing.";
 
 async function parseBody(input: RequestInfo | URL, init?: RequestInit): Promise<Record<string, unknown>> {
   const raw = typeof init?.body === "string" ? init.body : input instanceof Request ? await input.clone().text() : "";
   try { const p = raw ? JSON.parse(raw) : null; return p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : {}; } catch { return {}; }
-}
-function createVirtualFs() {
-  const dirs = new Set<string>([HOME, `${HOME}/projects`, `${HOME}/notes`, `${HOME}/docs`]);
-  const files = new Map<string, string>([
-    [`${HOME}/README.md`, "# MSO Demo Workspace\n\nOffline interactive preview using in-memory synthetic data.\n"],
-    [`${HOME}/notes.txt`, "Session changes stay in memory and reset on reload.\n"],
-    [`${HOME}/projects/mso-status.md`, "# MSO Status\n\n- Svelte 5 static UI\n- 5 OS shells\n- 37 app routes\n"],
-    [`${HOME}/notes/welcome.md`, "# Welcome\n\nEdit files, create folders, or switch OS shells offline.\n"],
-    [`${HOME}/docs/shortcuts.md`, "# Shortcuts\n\n- Ctrl/Cmd + K: Command palette\n- Shift + ?: Shortcuts\n"],
-  ]);
-  const ensureParents = (p: string) => { const s = p.split("/").filter(Boolean); for (let i = 1; i < s.length; i++) dirs.add(`/${s.slice(0, i).join("/")}`); };
-  const byteSize = (s: string) => new TextEncoder().encode(s).byteLength;
-  const remove = (rawPath: string): Response => {
-    const p = normPath(rawPath);
-    if (files.delete(p)) return json({ ok: true });
-    if (!dirs.has(p) || p === HOME) return json({ error: "not_found" }, 404);
-    const pre = `${p}/`; dirs.delete(p);
-    for (const d of [...dirs]) if (d.startsWith(pre)) dirs.delete(d);
-    for (const f of [...files.keys()]) if (f.startsWith(pre)) files.delete(f);
-    return json({ ok: true });
-  };
-  return {
-    list(rawPath: string | null): Response {
-      const dir = normPath(rawPath);
-      if (!dirs.has(dir)) return json({ error: "not_found" }, 404);
-      const pre = `${dir}/`, entries: FsEntry[] = [];
-      for (const d of dirs) if (d.startsWith(pre) && !d.slice(pre.length).includes("/")) entries.push({ name: d.slice(pre.length), kind: "dir", size: 0 });
-      for (const [f, text] of files) if (f.startsWith(pre) && !f.slice(pre.length).includes("/")) {
-        const name = f.slice(pre.length), dot = name.lastIndexOf(".");
-        entries.push({ name, kind: "file", size: byteSize(text), ...(dot > 0 ? { ext: name.slice(dot + 1) } : {}) });
-      }
-      const now = Date.now();
-      const ages = [2 * 3_600_000, 26 * 3_600_000, 3 * 86_400_000, 10 * 86_400_000];
-      entries.forEach((entry, index) => { entry.mtime = now - ages[index % ages.length]; });
-      entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "dir" ? -1 : 1));
-      const parent = dir === HOME || dir === "/" ? null : dir.slice(0, dir.lastIndexOf("/")) || HOME;
-      return json({ path: dir, parent, roots: [{ label: "Home", path: HOME }, { label: "Projects", path: `${HOME}/projects` }], entries });
-    },
-    read: (rawPath: string | null) => { const p = normPath(rawPath); return files.has(p) ? json(files.get(p)) : json({ error: "not_found" }, 404); },
-    write: (rawPath: string, content: string) => { const p = normPath(rawPath); ensureParents(p); files.set(p, content); return json({ ok: true, path: p }); },
-    mkdir: (rawPath: string) => { const p = normPath(rawPath); ensureParents(p); dirs.add(p); return json({ kind: "dir", path: p }); },
-    remove,
-    transfer(fromRaw: string, toRaw: string, move: boolean): Response {
-      const from = normPath(fromRaw), to = normPath(toRaw);
-      if (files.has(from)) { ensureParents(to); files.set(to, files.get(from) ?? ""); if (move) files.delete(from); return json({ ok: true }); }
-      if (!dirs.has(from)) return json({ error: "not_found" }, 404);
-      ensureParents(to); dirs.add(to);
-      const pre = `${from}/`;
-      for (const d of [...dirs]) if (d.startsWith(pre)) dirs.add(`${to}/${d.slice(pre.length)}`);
-      for (const [f, text] of [...files]) if (f.startsWith(pre)) files.set(`${to}/${f.slice(pre.length)}`, text);
-      if (move) remove(from);
-      return json({ ok: true });
-    },
-    search(q: string, rootRaw: string | null): Response {
-      const root = normPath(rootRaw ?? HOME), needle = q.trim().toLowerCase();
-      if (!needle) return json([]);
-      const hits: Array<{ name: string; path: string; kind: "dir" | "file" }> = [];
-      for (const d of dirs) if (d.startsWith(`${root}/`) && d.slice(d.lastIndexOf("/") + 1).toLowerCase().includes(needle)) hits.push({ name: d.slice(d.lastIndexOf("/") + 1), path: d, kind: "dir" });
-      for (const [f, text] of files) if (f.startsWith(`${root}/`)) {
-        const name = f.slice(f.lastIndexOf("/") + 1);
-        if (name.toLowerCase().includes(needle) || text.toLowerCase().includes(needle)) hits.push({ name, path: f, kind: "file" });
-      }
-      return json(hits);
-    },
-    usage(rawPath: string | null): Response {
-      const root = normPath(rawPath ?? HOME); let bytes = 0, count = 0;
-      for (const [f, text] of files) if (f === root || f.startsWith(`${root}/`)) { bytes += byteSize(text); count++; }
-      return json({ path: root, bytes, files: count, dirs: dirs.size });
-    },
-  };
 }
 export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
   const fs = createVirtualFs(), staticGet = buildStaticGetMap();
@@ -146,6 +64,8 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
     if (p === "/api/auth/login") return json({ success: true });
     if (p === "/api/v1/fs/list") return fs.list(url.searchParams.get("path"));
     if (p === "/api/v1/fs/read") return fs.read(url.searchParams.get("path"));
+    if (p === "/api/v1/fs/raw") return fs.raw(url.searchParams.get("path"));
+    if (p === "/api/v1/fs/upload") return init?.body instanceof FormData ? fs.upload(init.body) : json({ error: "bad_request" }, 400);
     if (p === "/api/v1/fs/search") return fs.search(url.searchParams.get("q") ?? "", url.searchParams.get("root"));
     if (p === "/api/v1/fs/usage") return fs.usage(url.searchParams.get("path"));
     if (p === "/api/v1/fs/write" || p === "/api/v1/fs/mkdir" || p === "/api/v1/fs/delete" || p === "/api/v1/fs/copy" || p === "/api/v1/fs/move") {
@@ -161,7 +81,7 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
       target.active = b.action === "stop" ? "inactive" : "active"; target.sub = b.action === "stop" ? "dead" : "running"; return json(target);
     }
     if (p === "/api/v1/workflows" && url.searchParams.get("runs") === "1") return json({ runs: [{ id: "run-demo-1", graphId: "wf-health", graphRevision: "1", graphName: "Host Health Check", state: "completed", startedAt: TS, updatedAt: TS, finishedAt: TS, failedNodeId: null, failedNodeName: null, trigger: { type: "manual" } }], total: 1 });
-    if (p === "/api/v1/channels" && method === "POST") return json({ ok: true, detail: "Demo connectivity verified.", channel: { lastCheck: { at: TS, ok: true, detail: "Demo connectivity verified." } } });
+    if (p === "/api/v1/channels" && method === "POST") return json({ ok: true, detail: CHANNEL_CHECK, channel: { lastCheck: { at: TS, ok: true, detail: CHANNEL_CHECK } } });
     if (p === "/api/v1/agent-vault" && method === "POST") return json({ ...(staticGet["/api/v1/agent-vault"] as Record<string, unknown>), changed: false });
     if (p === "/api/v1/agent-groups" && method === "POST") return json({ id: "run-demo", groupId: "grp-ops", prompt: "Demo run", turns: [], state: "completed", startedAt: TS, updatedAt: TS });
     if (p === "/api/assistant") return new Response('data: {"type":"delta","text":"Offline demo mode is active."}\n\ndata: {"type":"done","stopReason":"end_turn"}\n\n', { status: 200, headers: { "content-type": "text/event-stream" } });
@@ -171,6 +91,9 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
       const row = (id: string, title: string, description: string) => ({ id, title, description, sources: [source] });
       return json({ catalog: [row("github", "GitHub", "Repositories, issues, and pull requests as you."), row("convex", "Convex", "One Convex provider, cloud or self-hosted."), row("stripe", "Stripe", "Payments this host can read as you.")] });
     }
-    return Object.prototype.hasOwnProperty.call(staticGet, p) ? json(staticGet[p]) : json({ ok: true, demo: true });
+    if (Object.prototype.hasOwnProperty.call(staticGet, p) && method === "GET") return json(staticGet[p]);
+    // Reads get the offline stub their callers recognise. A write must not look like it worked.
+    if (method === "GET" || p === "/api/auth/logout") return json({ ok: true, demo: true });
+    return json({ error: "This action is not available in the offline demo.", demo: true }, 501);
   };
 }

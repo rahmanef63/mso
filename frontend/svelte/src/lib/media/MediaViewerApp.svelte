@@ -244,7 +244,7 @@
     border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface)); overflow: auto;
   }
   .mv-stage[data-kind="image"] { background: repeating-conic-gradient(var(--border) 0 25%, transparent 0 50%) 0 0 / 24px 24px; }
-  .mv-stage[data-kind="video"], .mv-stage[data-kind="audio"] { background: #0c0d10; place-items: stretch; }
+  .mv-stage[data-kind="video"], .mv-stage[data-kind="audio"] { place-items: stretch; }
   .mv-filmstrip { position: relative; display: flex; gap: 0.375rem; overflow-x: auto; padding: 0.25rem; }
   .mv-frame {
     display: grid; gap: 0.25rem; flex: 0 0 6.5rem; grid-template-rows: 3.25rem auto;

@@ -209,8 +209,8 @@
 
     {#if activeTool === "crop"}
       <ImageEditorCropOverlay
-        docWidth={doc.width}
-        docHeight={doc.height}
+        stageWidth={effSize.width}
+        stageHeight={effSize.height}
         {displayScale}
         {cropAspect}
         bind:cropRect

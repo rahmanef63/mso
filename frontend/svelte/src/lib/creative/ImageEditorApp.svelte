@@ -7,11 +7,13 @@
   import ImageEditorToolbar from "./ImageEditorToolbar.svelte";
   import ImageEditorTopBar from "./ImageEditorTopBar.svelte";
   import { createImageEditorActions } from "./image-editor-controller.svelte.ts";
+  import { effectiveCanvasSize } from "./image-editor-geometry.ts";
   import { ImageEditorSession } from "./image-editor-session.svelte.ts";
 
   let { initialPath = "" }: { initialPath?: string } = $props();
   const s = new ImageEditorSession();
   const ed = createImageEditorActions(s);
+  let outputSize = $derived(effectiveCanvasSize(s.doc));
   onDestroy(ed.dispose);
   let root: HTMLElement;
   let width = $state(0);
@@ -132,8 +134,8 @@
 
   <ImageEditorExportModal
     open={s.exportOpen}
-    outputWidth={s.doc.width}
-    outputHeight={s.doc.height}
+    outputWidth={outputSize.width}
+    outputHeight={outputSize.height}
     defaultVpsPath=""
     savingVps={s.savingVps}
     onClose={() => s.closeExport()}
