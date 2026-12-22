@@ -6,49 +6,95 @@
 
 use crate::secret_shape::{is_secret_name, value_looks_secret};
 
-fn split_assignment(line: &str) -> Option<(&str, &str)> {
-    let mut rest = line.trim_start();
-    for prefix in ["export ", "declare -x ", "declare -gx ", "typeset -x "] {
-        if let Some(stripped) = rest.strip_prefix(prefix) {
-            rest = stripped.trim_start();
-            break;
-        }
-    }
-    // fish: set -gx NAME value / set -x NAME value
-    for prefix in ["set -gx ", "set -Ux ", "set -x ", "set -g ", "set -U "] {
-        if let Some(stripped) = rest.strip_prefix(prefix) {
-            let stripped = stripped.trim_start();
-            let end = stripped.find(char::is_whitespace).unwrap_or(stripped.len());
-            return Some((&stripped[..end], stripped[end..].trim_start()));
-        }
-    }
-    let eq = rest.find('=')?;
-    let name = &rest[..eq];
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return None;
-    }
-    Some((name, &rest[eq + 1..]))
+fn is_name_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// Returns the sanitized file and how many lines were removed. Removed lines keep only
-/// the variable name in a comment; values are dropped.
+/// The names assigned anywhere on the line: `NAME=`, `NAME+=` and fish `set [-x] NAME`.
+/// A start-up file often hides an export behind a test, a second word or a comment.
+fn assigned_names(line: &str) -> impl Iterator<Item = &str> {
+    let posix = line.match_indices('=').filter_map(move |(eq, _)| {
+        let head = &line[..eq];
+        let head = head.strip_suffix('+').unwrap_or(head);
+        let len = head.bytes().rev().take_while(|b| is_name_byte(*b)).count();
+        (len > 0).then(|| &head[head.len() - len..])
+    });
+    let mut words = line
+        .split(|c: char| c.is_whitespace() || c == ';')
+        .filter(|word| !word.is_empty());
+    let fish = std::iter::from_fn(move || {
+        words.by_ref().find(|word| *word == "set")?;
+        words.by_ref().find(|word| !word.starts_with('-'))
+    });
+    posix.chain(fish)
+}
+
+/// What the shell still expects after a line: a closing quote or a continuation line.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct Open {
+    quote: Option<char>,
+    continued: bool,
+}
+
+fn scan_quotes(line: &str, before: Open) -> Open {
+    let mut quote = before.quote;
+    let mut word_start = !before.continued;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (None | Some('"'), '\\') if chars.next().is_none() => {
+                return Open {
+                    quote,
+                    continued: true,
+                }
+            }
+            (None, '#') if word_start => break,
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(open), _) if c == open => quote = None,
+            _ => {}
+        }
+        word_start = quote.is_none() && (c.is_whitespace() || c == ';');
+    }
+    Open {
+        quote,
+        continued: false,
+    }
+}
+
+/// Returns the sanitized file and how many lines were removed. A removed line keeps only
+/// the variable name in a comment; lines that continue its value are dropped.
 pub fn sanitize_rc(content: &str) -> (String, usize) {
     let mut removed = 0;
+    let mut open = Open::default();
+    let mut in_key = false;
     let mut out = String::with_capacity(content.len());
     for line in content.split_inclusive('\n') {
         let body = line.trim_end_matches(['\n', '\r']);
-        let secret = match split_assignment(body) {
-            Some((name, value)) => is_secret_name(name) || value_looks_secret(value),
-            None => value_looks_secret(body),
-        };
-        if secret {
+        if in_key || open != Open::default() {
             removed += 1;
-            let name = split_assignment(body).map(|(n, _)| n).unwrap_or("value");
-            out.push_str(&format!("# [mso-sandbox] removed {name}"));
-            out.push_str(&line[body.len()..]);
-        } else {
-            out.push_str(line);
+            open = scan_quotes(body, open);
+            in_key = in_key && !body.contains("-----END");
+            continue;
         }
+        let name = assigned_names(body).find(|name| is_secret_name(name));
+        if name.is_none() && !value_looks_secret(body) {
+            out.push_str(line);
+            continue;
+        }
+        removed += 1;
+        open = scan_quotes(body, open);
+        in_key = body.contains("PRIVATE KEY-----") && !body.contains("-----END");
+        let name = name
+            .or_else(|| assigned_names(body).next())
+            .unwrap_or("value");
+        let indent = &body[..body.len() - body.trim_start().len()];
+        out.push_str(indent);
+        // `:` keeps an indented block valid when the removed line was its only command.
+        if !indent.is_empty() {
+            out.push_str(": ");
+        }
+        out.push_str(&format!("# [mso-sandbox] removed {name}"));
+        out.push_str(&line[body.len()..]);
     }
     (out, removed)
 }
@@ -89,5 +135,44 @@ mod tests {
         let input =
             "if [ -f ~/.bash_aliases ]; then . ~/.bash_aliases; fi\nPS1='\\u@\\h:\\w\\$ '\n";
         assert_eq!(sanitize_rc(input), (input.to_string(), 0));
+    }
+
+    #[test]
+    fn a_secret_anywhere_on_the_line_is_removed() {
+        for line in [
+            "export EDITOR=vim FAKE_TOKEN=hidden-value",
+            "[ -t 0 ] && export FAKE_TOKEN=hidden-value",
+            "if true; then FAKE_API_KEY='hidden-value'; fi",
+            "declare -rx FAKE_SECRET=hidden-value",
+            "FAKE_TOKEN+=hidden-value",
+            "# export FAKE_TOKEN=hidden-value",
+            "alias x='FAKE_TOKEN=hidden-value cmd'",
+            "set --export --global FAKE_TOKEN hidden-value",
+            "set -xg FAKE_TOKEN hidden-value",
+        ] {
+            let (out, removed) = sanitize_rc(&format!("{line}\nalias ok=1\n"));
+            assert!(!out.contains("hidden-value"), "{line}: {out}");
+            assert!(out.ends_with("\nalias ok=1\n"), "{line}: {out}");
+            assert_eq!(removed, 1, "{line}");
+        }
+    }
+
+    #[test]
+    fn values_that_continue_on_the_next_lines_are_removed() {
+        let (out, removed) = sanitize_rc(
+            "export K=\"-----BEGIN PRIVATE KEY-----\nhidden-body\n-----END\"\nexport FAKE_TOKEN=\\\n  hidden-tail\nalias ok=1\n",
+        );
+        assert!(!out.contains("hidden"), "{out}");
+        assert!(out.ends_with("\nalias ok=1\n"), "{out}");
+        assert_eq!(removed, 5);
+    }
+
+    #[test]
+    fn a_block_keeps_a_command_so_the_shell_can_still_parse_it() {
+        let (out, _) = sanitize_rc("if true; then\n  export FAKE_TOKEN=x\nfi\n");
+        assert_eq!(
+            out,
+            "if true; then\n  : # [mso-sandbox] removed FAKE_TOKEN\nfi\n"
+        );
     }
 }
