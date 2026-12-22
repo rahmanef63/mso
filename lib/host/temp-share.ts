@@ -146,7 +146,7 @@ export async function createTempShare(input: {
     store.entries[id] = entry;
     await writeStore(store);
 
-    const timer = setTimeout(() => void revokeTempShare(id), ttlMs + 1_000);
+    const timer = setTimeout(() => void revokeTempShare(id).catch(() => undefined), ttlMs + 1_000);
     timer.unref?.();
     return { ...entry, bytes: data.byteLength };
   });

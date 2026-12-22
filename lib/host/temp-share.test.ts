@@ -49,4 +49,18 @@ describe("authenticated temporary downloads", () => {
     vi.stubEnv("OS_PUBLIC_ORIGIN", "http://mso.example.test");
     expect(() => tempShareUrl(created.id)).toThrow("must use HTTPS");
   });
+
+  it("does not take the server down when the store is unreadable at expiry", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const rejections: unknown[] = [], record = (error: unknown) => { rejections.push(error); };
+    process.prependListener("unhandledRejection", record);
+    try {
+      const share = await createTempShare({ data: Buffer.from("x"), filename: "x.png", mimeType: "image/png", ttlMs: 60_000 });
+      await fs.writeFile(path.join(ROOT, "index.json"), "{");
+      await vi.advanceTimersByTimeAsync(61_001);
+      await expect(inspectTempShare(share.id)).rejects.toThrow();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(rejections).toEqual([]);
+    } finally { process.off("unhandledRejection", record); vi.useRealTimers(); }
+  });
 });
