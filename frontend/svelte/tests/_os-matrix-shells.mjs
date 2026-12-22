@@ -211,7 +211,7 @@ export async function runShellsAndStateSuite({ chromiumBrowser, vite, fixtureSta
         await drawer.waitFor({ state: "detached", timeout: 5_000 });
 
         await editorAfter.locator('button[aria-label="Close Code Editor"]').click();
-        await pMulti.getByText("Unsaved changes in Code Editor").waitFor({ state: "visible", timeout: 5_000 });
+        await pMulti.getByText("Unsaved changes in this window").waitFor({ state: "visible", timeout: 5_000 });
         assert.equal(await pMulti.locator('article[data-win-app="editor"]').count(), 1, "Close guard did not keep dirty Code Editor open");
 
         await editorAfter.locator('button[aria-label="Close Code Editor"]').click();

@@ -493,7 +493,7 @@
         if (!dirtyEditors.has(winId) || forceCloseOnce.delete(winId)) return true;
         forceCloseOnce.add(winId);
         notifStore.push({
-          title: "Unsaved changes in Code Editor",
+          title: "Unsaved changes in this window",
           detail: "Save or click Close again to discard.",
           tone: "warn",
         });

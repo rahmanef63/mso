@@ -20,6 +20,7 @@
   import WorkflowRunsPanel from "./WorkflowRunsPanel.svelte";
   import { getWindowVisibilityContext } from "../window-visibility.ts";
   import "./WorkflowsApp.css";
+  let { onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void } = $props();
   type LoadKind = "loading" | "ready" | "error";
   type Feedback = { kind: "ok" | "error"; text: string };
   let tab = $state<WorkflowsTab>("graphs"), loadKind = $state<LoadKind>("loading");
@@ -38,6 +39,7 @@
   let activeGraph = $derived(graphs.find((g) => g.id === selectedGraphId) ?? visibleGraphs[0] ?? null);
   let visibleRuns = $derived(filterRunSummaries(runs, runQuery, runFilter));
   let dirty = $derived(isDraftDirty(activeGraph, editor.draft));
+  $effect(() => onDirtyChange?.(dirty));
   let runningId = $derived(activeRun?.state === "running" ? activeRun.id : null);
   let canvasSummary = $derived(activeGraph && editor.draft ? {
     ...summaryFromDetail(activeGraph), name: editor.draft.name, status: editor.draft.status, nodeCount: editor.draft.nodes.length, edgeCount: editor.draft.edges.length,
