@@ -99,6 +99,7 @@
   margin-bottom: var(--feature-gap);
 }
 .assistant-banner p, .setup-note p { margin: 0; color: inherit; min-width: 0; flex: 1 1 12rem; }
+.assistant-shell .setup-note p { flex-basis: 16rem; }
 @container conversation (max-width: 30rem) {
   .assistant-shell .composer-shell { width: calc(100% - 1.5rem); }
   .assistant-shell .chat-log { scrollbar-gutter: auto; }

@@ -1,3 +1,4 @@
+import { createVisibilityPoller } from "../window-visibility.ts";
 import type { WorkflowGraphSummary, WorkflowRunState, WorkflowRunSummary } from "./workflows-api.ts";
 import type { WorkflowGraphDetail, WorkflowRunDetail, WorkflowRunNodeState } from "./workflow-types.ts";
 
@@ -80,4 +81,11 @@ export function formatJsonPreview(value: unknown): string {
 export function workflowInventoryState(total: number, visible: number) {
   if (total === 0) return "empty";
   return visible === 0 ? "no-filter-matches" : "ready";
+}
+
+/** Keeps a run that is still executing up to date while its window is visible. */
+export function pollLiveRun(isWindowVisible: () => boolean, onTick: () => void): () => void {
+  const poller = createVisibilityPoller({ intervalMs: 3000, tickOnResume: true, isWindowVisible, onTick });
+  poller.start();
+  return () => poller.stop();
 }

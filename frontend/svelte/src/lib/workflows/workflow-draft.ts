@@ -27,6 +27,13 @@ export function draftFromDetail(detail: WorkflowGraphDetail): WorkflowGraphDraft
   });
 }
 
+/** Unsaved edits as a new, inactive workflow, so a save conflict never forces them to be dropped. */
+export function conflictCopy(draft: WorkflowGraphDraft): WorkflowGraphDraft {
+  const { id: _id, ...copy } = cloneDraft(draft);
+  const { fingerprint: _fingerprint, ...metadata } = copy.metadata;
+  return { ...copy, name: `${copy.name.slice(0, 150)} (copy)`, status: "draft", metadata: { ...metadata, provenance: "clone" } };
+}
+
 export function serializeDraft(draft: WorkflowGraphDraft): string {
   return JSON.stringify({
     name: draft.name,
