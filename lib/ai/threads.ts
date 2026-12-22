@@ -1,8 +1,10 @@
 // Host-owned runtime data is not a build asset; tracing exclusions preserve runtime guards.
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parse, stringify } from "yaml";
+import { withSecurityStoreLock } from "@/lib/security-store-lock";
 
 // Persistent Alfa chat threads — one YAML file per thread under ~/.mso/threads/.
 // YAML (not JSON) so the session files stay human-readable (owner's call). `messages`
@@ -65,28 +67,45 @@ export async function getThread(id: string): Promise<ChatThread | null> {
   }
 }
 
-export async function saveThread(t: ChatThread): Promise<void> {
-  await fs.mkdir(DIR, { recursive: true, mode: 0o700 });
+async function writeThread(t: ChatThread): Promise<void> {
   const dest = fileFor(t.id);
-  const tmp = `${dest}.tmp`;
-  await fs.writeFile(tmp, stringify(t), { encoding: "utf8", mode: 0o600 });
-  await fs.rename(tmp, dest);
+  // Two tabs can save the same thread at once; a shared temp name would let one
+  // rename the other's half-written file into place.
+  const tmp = `${dest}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tmp, stringify(t), { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await fs.rename(tmp, dest);
+  } finally {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+  }
+}
+
+async function locked<T>(id: string, run: () => Promise<T>): Promise<T> {
+  const file = fileFor(id);
+  await fs.mkdir(DIR, { recursive: true, mode: 0o700 });
+  return withSecurityStoreLock(file, run);
+}
+
+export async function saveThread(t: ChatThread): Promise<void> {
+  await locked(t.id, () => writeThread(t));
 }
 
 export async function renameThread(id: string, title: string): Promise<ThreadSummary | null> {
-  const t = await getThread(id);
-  if (!t) return null;
-  t.title = title.trim().slice(0, 120) || "Untitled";
-  t.updatedAt = Date.now();
-  await saveThread(t);
-  return { id: t.id, title: t.title, createdAt: t.createdAt || 0, updatedAt: t.updatedAt };
+  return locked(id, async () => {
+    const t = await getThread(id);
+    if (!t) return null;
+    t.title = title.trim().slice(0, 120) || "Untitled";
+    t.updatedAt = Date.now();
+    await writeThread(t);
+    return { id: t.id, title: t.title, createdAt: t.createdAt || 0, updatedAt: t.updatedAt };
+  });
 }
 
 export async function deleteThread(id: string): Promise<void> {
   const file = fileFor(id); // invalid ids are authorization/input errors, not "already gone"
   try {
     await fs.unlink(file);
-  } catch {
-    /* already gone */
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 }

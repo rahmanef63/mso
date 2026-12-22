@@ -1,4 +1,5 @@
 import type { Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 // ACP stdio framing: newline-delimited JSON-RPC, one object per line, plus the write
 // path. This layer knows nothing about ids or methods.
 //
@@ -11,11 +12,13 @@ export const ACP_MAX_LINE_BYTES = 1_048_576;
 /** Incremental newline splitter. Returns the lines found, or signals overflow. */
 export class AcpLineReader {
   private buffer = "";
+  /** A pipe chunk can end inside a multi-byte character. */
+  private readonly decoder = new StringDecoder("utf8");
   private readonly maxLineBytes: number;
   constructor(maxLineBytes: number) { this.maxLineBytes = maxLineBytes; }
   /** Feeds one chunk. Calls `onLine` per complete line; returns false when over cap. */
   push(chunk: Buffer, onLine: (line: string) => void): boolean {
-    this.buffer += chunk.toString("utf8");
+    this.buffer += this.decoder.write(chunk);
     for (;;) {
       const index = this.buffer.indexOf("\n");
       // An unterminated line past the cap kills the child; it is never truncated.

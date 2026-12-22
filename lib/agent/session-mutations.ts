@@ -15,6 +15,19 @@ export {
   type CompactAgentSessionReport,
 } from "./session-compact-now";
 
+/** Add turns to whatever history is stored now, so a concurrent writer is never undone. */
+export async function appendAgentSessionHistory(principal: string, id: string, rows: unknown[]): Promise<AgentSession> {
+  return withSecurityStoreLock(sessionLockTarget(id), async () => {
+    let record = await requireOwned(principal, id);
+    record.history = [...record.history, ...rows].slice(-MAX_HISTORY);
+    record.lifetimeEstimatedTokens += estimateTokens(rows);
+    record.updatedAt = new Date().toISOString();
+    record = await compactIfNeeded(record, "context-threshold");
+    await writeSessionFile(record);
+    return record;
+  });
+}
+
 export async function updateAgentSessionHistory(
   principal: string,
   id: string,

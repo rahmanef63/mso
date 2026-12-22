@@ -1,5 +1,8 @@
 import { chatCompletionsProviderUsage } from "./provider-usage.mjs";
-import { providerErrorText, PROVIDER_MAX_BYTES, PROVIDER_TIMEOUT_MS } from "./provider-response";
+import { randomUUID } from "node:crypto";
+import type { OaMsg, OaTool } from "./wire-types";
+import { IncompleteToolCallError, parseToolArguments } from "./tool-arguments";
+import { providerErrorText, providerStreamError, PROVIDER_MAX_BYTES, PROVIDER_TIMEOUT_MS } from "./provider-response";
 // OpenAI-protocol streaming adapter for /api/assistant. Every provider in the
 // @rahmanef/models registry except Anthropic speaks the OpenAI Chat Completions
 // wire (POST {baseUrl}/chat/completions, `data: {choices:[{delta}]}` SSE lines
@@ -10,12 +13,7 @@ import { providerErrorText, PROVIDER_MAX_BYTES, PROVIDER_TIMEOUT_MS } from "./pr
 //
 // Server-only (uses fetch against the provider with the host-gated BYOK key).
 
-export type OaToolUse = { id: string; name: string; input: Record<string, unknown> };
-export type OaMsg =
-  | { role: "user"; text: string }
-  | { role: "assistant"; text?: string; toolUses?: OaToolUse[] }
-  | { role: "tool"; results: { id: string; content: string; isError?: boolean }[] };
-export type OaTool = { name: string; description: string; input_schema: Record<string, unknown> };
+export type { OaMsg, OaTool, OaToolUse } from "./wire-types";
 
 type OaOutMsg = {
   role: "system" | "user" | "assistant" | "tool";
@@ -25,6 +23,7 @@ type OaOutMsg = {
 };
 
 type OaChunk = {
+  error?: unknown;
   usage?: {
     prompt_tokens?: number; prompt_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
     completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number }; total_tokens?: number;
@@ -144,6 +143,8 @@ export async function streamOpenAI(opts: {
       if (data === "[DONE]") break reading;
       let chunk: OaChunk;
       try { chunk = JSON.parse(data) as OaChunk; } catch { continue; }
+      // Gateways report a mid-stream failure inside an HTTP 200 body.
+      if (chunk.error) throw providerStreamError(resolved.provider, chunk.error);
       if (chunk.usage) usage = chatCompletionsProviderUsage(chunk.usage);
       const choice = chunk.choices?.[0];
       if (!choice) continue;
@@ -179,11 +180,11 @@ export async function streamOpenAI(opts: {
   }
 
   for (const [, c] of [...calls.entries()].sort((a, b) => a[0] - b[0])) {
-    let input: Record<string, unknown> = {};
-    if (c.args) { try { input = JSON.parse(c.args); } catch { input = {}; } }
-    emit("tool_use", { id: c.id || `call_${c.name}`, name: c.name, input });
+    if (finish === "length") throw new IncompleteToolCallError(c.name, "output-limit");
+    // Some gateways omit ids; two calls must still never share one.
+    emit("tool_use", { id: c.id || `call_${randomUUID()}`, name: c.name, input: parseToolArguments(c.args, c.name, tools) });
   }
-  emit("done", { stopReason: toStopReason(finish), ...(usage ? { usage } : {}) });
+  emit("done", { stopReason: calls.size ? "tool_use" : toStopReason(finish), ...(usage ? { usage } : {}) });
   } finally {
     signal.removeEventListener("abort", abort);
     await reader.cancel().catch(() => undefined); reader.releaseLock();

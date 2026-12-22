@@ -29,12 +29,14 @@ vi.mock("@/lib/demo", () => ({ IS_DEMO: false }));
 
 // The provider round-trip is not under test; the normalized messages handed to it are.
 const streamed: unknown[][] = [];
+const systems: string[] = [];
 vi.mock("@/lib/ai/selected-model-stream", () => ({
   SelectedModelConfigError: class SelectedModelConfigError extends Error {},
   prepareSelectedModel: vi.fn(async () => ({ ref: "test/model" })),
   streamPreparedSelectedModel: vi.fn(
-    async ({ messages, emit }: { messages: unknown[]; emit: (event: string, data: unknown) => void }) => {
+    async ({ messages, system, emit }: { messages: unknown[]; system: string; emit: (event: string, data: unknown) => void }) => {
       streamed.push(messages);
+      systems.push(system);
       emit("delta", "OK");
       emit("done", { stopReason: "end_turn" });
     },
@@ -45,10 +47,10 @@ vi.mock("@/lib/agent/legacy-owner-memory", () => ({
   recall: vi.fn(async () => []),
 }));
 
-function makeReq(messages: unknown[]): Request {
+function makeReq(messages: unknown, system?: string): Request {
   return new Request("http://localhost/api/assistant", {
     method: "POST",
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, ...(system ? { system } : {}) }),
     headers: { "content-type": "application/json" },
   });
 }
@@ -84,5 +86,20 @@ describe("/api/assistant OpenAI-shaped message normalization", () => {
 
     expect(res.status).toBe(200);
     await expect(res.text()).resolves.toContain("event: delta");
+  });
+
+  it("keeps the memory and compacted context the CLI appends after its base prompt", async () => {
+    const { POST } = await import("./route");
+    const system = `${"base ".repeat(1200)}<COMPACTED_SESSION_CONTEXT>never touch prod</COMPACTED_SESSION_CONTEXT>`;
+
+    const res = await POST(makeReq([{ role: "user", text: "go" }], system));
+
+    expect(res.status).toBe(200);
+    expect(systems.at(-1)).toContain("never touch prod");
+  });
+
+  it("answers 400 for a body whose messages are not a list", async () => {
+    const { POST } = await import("./route");
+    expect((await POST(makeReq("hi"))).status).toBe(400);
   });
 });
