@@ -11,7 +11,7 @@ pub mod rc;
 mod secret_shape;
 
 pub use env::{augment_path, filter_env};
-pub use paths::{is_credential_path, sandbox_masks, HostLayout, Mask, MaskEntry};
+pub use paths::{is_credential_path, sandbox_masks, HostLayout, Mask, MaskEntry, PathPolicy};
 pub use rc::sanitize_rc;
 pub use secret_shape::{is_secret_name, value_looks_secret};
 
