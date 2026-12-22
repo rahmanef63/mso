@@ -7,12 +7,16 @@ import {
 } from "@/lib/ai/selected-model-stream";
 import { InvalidModelBindingError, parseModelBinding } from "@/lib/ai/model-binding";
 import type { OaMsg as InMsg, OaTool as Tool } from "@/lib/ai/openai-stream";
+import { boundedMessageWindow } from "@/lib/ai/message-window";
 import { recall } from "@/lib/agent/legacy-owner-memory";
 import { rateLimited } from "@/lib/host/rate-limit";
 import { IS_DEMO } from "@/lib/demo";
 
 const ASSISTANT_MAX = 30;
 const ASSISTANT_WINDOW_MS = 60_000;
+// The MSO Agent CLI sends its memory, compacted session context and the selected skill
+// in `system`, each up to 24k characters. A smaller cap silently drops them.
+const SYSTEM_MAX_CHARS = 128 * 1024;
 const SYSTEM = [
   "You are Alfa, the assistant inside MSO — a browser-based graphical shell and control plane for a Linux server the user owns.",
   "Be concise and direct. When tools are available, USE them to perform the user's request rather than describing the steps.",
@@ -88,8 +92,9 @@ export async function handlePostAssistant(req: Request): Promise<Response> {
   }
   // The HTTP contract is OaMsg ({text}); OpenAI-shaped callers send {content}. Normalize
   // at the trust boundary so a missing `text` can never reach recall()/the streamer.
-  const rawMessages = (body.messages ?? []).slice(-40).map((message) => {
-    if (!message || typeof message !== "object") return message;
+  if (!body || typeof body !== "object" || (body.messages !== undefined && !Array.isArray(body.messages)))
+    return Response.json({ error: "bad_request" }, { status: 400 });
+  const rawMessages = boundedMessageWindow(body.messages ?? []).map((message) => {
     const content = (message as { content?: unknown }).content;
     return message.role === "user" && typeof message.text !== "string" && typeof content === "string"
       ? { ...message, text: content }
@@ -99,7 +104,7 @@ export async function handlePostAssistant(req: Request): Promise<Response> {
     return Response.json({ error: "empty" }, { status: 400 });
   let sys =
     typeof body.system === "string" && body.system.trim()
-      ? body.system.slice(0, 4000)
+      ? body.system.slice(0, SYSTEM_MAX_CHARS)
       : SYSTEM;
 
   let binding: ReturnType<typeof parseModelBinding>;
