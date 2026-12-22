@@ -18,6 +18,7 @@
   let deviceText = $derived(deviceLabel?.trim() || "Current browser");
   let roleLabel = $derived(role ?? "signed-out");
   let profileRenamed = $derived(view.kind === "ready" && view.profile.name !== "Owner");
+  let writing = $derived(view.kind === "ready" && (view.savingProfile || view.rotatingPassword));
   let passwordDone = $derived(view.kind === "ready" && view.passwordRotated);
 
   export function refresh() {
@@ -64,7 +65,7 @@
       <h2 id="account-onboarding-title" class="app-title">Account &amp; Security</h2>
       <span class="role-badge" data-role={roleLabel}>{roleLabel}</span>
     </div>
-    <button type="button" disabled={view.kind === "loading"} onclick={refresh}>
+    <button type="button" disabled={view.kind === "loading" || writing} onclick={refresh}>
       {view.kind === "loading" ? "Loading..." : "Refresh"}
     </button>
   </header>
@@ -116,7 +117,7 @@
             </div>
             {#if profileError}<p class="feedback error" role="alert">{profileError}</p>{/if}
             <div class="actions">
-              <button type="submit" class="primary" disabled={view.savingProfile || displayName.trim() === view.profile.name}>
+              <button type="submit" class="primary" disabled={writing || displayName.trim() === view.profile.name}>
                 {view.savingProfile ? "Saving..." : "Update display name"}
               </button>
             </div>
@@ -145,7 +146,7 @@
             </div>
             {#if passwordError}<p class="feedback error" role="alert">{passwordError}</p>{/if}
             <div class="actions">
-              <button type="submit" class="primary" disabled={view.rotatingPassword}>
+              <button type="submit" class="primary" disabled={writing}>
                 {view.rotatingPassword ? "Updating password..." : "Rotate password"}
               </button>
             </div>
