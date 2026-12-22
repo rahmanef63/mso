@@ -74,8 +74,7 @@ export function createMultiTabEditor(
       return true;
     } catch (err) {
       if (disposed || generations.get(path) !== run || ctrl.signal.aborted) return false;
-      const message = editorErrorText(err, "Could not open file. Check the backend and retry.");
-      patchTab(path, { loading: false, error: message });
+      patchTab(path, { loading: false, error: editorErrorText(err, "Could not open file. Check the backend and retry.") });
       emit();
       return false;
     }
@@ -171,8 +170,7 @@ export function createMultiTabEditor(
       return true;
     } catch (err) {
       if (disposed || generations.get(targetPath) !== run || ctrl.signal.aborted) return false;
-      const message = editorErrorText(err, "Could not save file. Check the backend and retry.");
-      patchTab(targetPath, { saving: false, notice: null, actionError: message });
+      patchTab(targetPath, { saving: false, notice: null, actionError: editorErrorText(err, "Could not save file. Check the backend and retry.") });
       emit();
       return false;
     }

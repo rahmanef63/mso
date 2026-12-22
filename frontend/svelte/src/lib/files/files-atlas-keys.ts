@@ -5,6 +5,7 @@ import type { FilesState } from "./files-controller-types.ts";
 import { normalizeShelfItems, type ShelfItem } from "./files-shelf.ts";
 import { createUndoStack, normalizeUndoStack, type FilesUndoStack } from "./files-undo.ts";
 import { createWorkspaceState, normalizeWorkspaceState, setActivePane, tabLabel, type FilesWorkspaceState } from "./files-workspace-state.ts";
+import { focusEntryRow } from "./files-entry-focus.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import { normalizeBookmarks, type FolderBookmark } from "./files-bookmarks.ts";
 import {
@@ -170,6 +171,7 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
       ? (curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1))
       : (curIdx <= 0 ? 0 : curIdx - 1);
     ctx.selectedName = list[nextIdx].name;
+    void focusEntryRow(event, list[nextIdx].name);
   } else if (action === "activateSelected") {
     const entry = ctx.filteredEntries.find((e) => e.name === ctx.selectedName);
     if (entry) ctx.handleActivateEntry(entry);
