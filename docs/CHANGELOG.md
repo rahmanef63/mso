@@ -137,6 +137,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- stop closing shells from writing into the test home
 - name module types so the security scanner can parse three suites
 - resolve two scanner findings in test files
 - `managed-apps` keep the Hermes fixture off the host's user bus
