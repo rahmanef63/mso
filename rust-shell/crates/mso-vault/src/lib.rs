@@ -1,8 +1,9 @@
 //! Encrypted credential store for MSO (docs/HOST-CREDENTIAL-BOUNDARY.md section 4.4).
 //!
 //! One owner-only JSON file holds one record per secret. Each value is sealed with
-//! XChaCha20-Poly1305; the record id and revision are associated data, so a record that
-//! is edited, swapped with another or rolled back to an older revision fails to open.
+//! XChaCha20-Poly1305; the record id and revision are associated data, so a record whose
+//! value, id or revision was edited, or that was swapped with another, fails to open.
+//! Restoring a complete older record, or an older copy of the file, is not detected.
 //! Metadata (provider, label, scope) stays readable for the UI.
 //!
 //! Encryption at rest protects copies of the file (backups, zip exports, sync, git). The
@@ -166,7 +167,11 @@ impl Vault {
             return Err(VaultError::InvalidId);
         }
         self.mutate(|file| {
-            let rev = file.records.get(id).map_or(1, |r| r.rev + 1);
+            let rev = file
+                .records
+                .get(id)
+                .map_or(Some(1), |r| r.rev.checked_add(1));
+            let rev = rev.ok_or(VaultError::Corrupt)?;
             let mut nonce = [0u8; NONCE_LEN];
             getrandom::fill(&mut nonce).map_err(|_| VaultError::InvalidKey)?;
             let aad = aad(id, rev);

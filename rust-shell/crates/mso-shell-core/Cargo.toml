@@ -6,3 +6,6 @@ license.workspace = true
 description = "Zero-dependency Rust hybrid shell core: origin guards, static asset jail, CSP nonce, and bounded loopback HTTP host."
 
 [dependencies]
+# First-party and itself dependency-free: one credential path rule for the native FS
+# handlers, the TypeScript host and the sandbox.
+mso-credential-policy = { path = "../mso-credential-policy" }

@@ -260,3 +260,116 @@ fn agent_profile_fails_closed_without_namespaces() {
         "{stdout}"
     );
 }
+
+const STORE: &str = ".mso/private/infra-providers.json";
+
+/// With a root caller the command keeps uid 0 in the namespace. It must still have no
+/// capability, or it can simply unmount the masks.
+#[test]
+fn command_has_no_capabilities_and_cannot_lift_the_masks() {
+    if !namespaces_available() {
+        return;
+    }
+    let home = FakeHome::new("caps");
+    for profile in ["agent", "owner"] {
+        let out = sandbox(
+            profile,
+            &home.0,
+            &format!(
+                "grep -E '^Cap(Prm|Eff|Bnd|Amb)' /proc/self/status; \
+                 umount \"$HOME/.mso\" 2>/dev/null; cat \"$HOME/{STORE}\" 2>/dev/null; \
+                 unshare -Urm sh -c 'umount \"$HOME/.mso\"; cat \"$HOME/{STORE}\"' 2>/dev/null"
+            ),
+        );
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!text.contains("placeholder"), "{profile}: {text}");
+        let caps: Vec<&str> = text.lines().filter(|l| l.starts_with("Cap")).collect();
+        assert_eq!(caps.len(), 4, "{text}");
+        assert!(
+            caps.iter().all(|l| l.ends_with("0000000000000000")),
+            "{profile}: {text}"
+        );
+    }
+}
+
+/// A working directory opened before the masks were mounted still points below them.
+#[test]
+fn starting_inside_a_hidden_directory_does_not_reveal_it() {
+    if !namespaces_available() {
+        return;
+    }
+    let home = FakeHome::new("cwd");
+    for profile in ["agent", "owner"] {
+        let out = Command::new(BIN)
+            .args(["--profile", profile, "--home"])
+            .arg(&home.0)
+            .arg("--app-dir")
+            .arg(home.0.join("app"))
+            .args(["--", "/bin/cat", "infra-providers.json"])
+            .current_dir(home.0.join(".mso/private"))
+            .output()
+            .unwrap();
+        assert!(out.stdout.is_empty(), "{profile} read a hidden store");
+        assert_eq!(out.status.code(), Some(125), "{profile}");
+    }
+}
+
+/// A descriptor the caller forgot to close must not reach the command.
+#[test]
+fn inherited_descriptors_are_closed() {
+    if !namespaces_available() {
+        return;
+    }
+    let home = FakeHome::new("fds");
+    let script = format!(
+        "exec 7< {home}/{STORE}; exec {BIN} --profile agent --home {home} --app-dir {home}/app \
+         -- /bin/sh -c 'cat <&7'",
+        home = home.0.display()
+    );
+    let out = Command::new("/bin/sh")
+        .args(["-c", &script])
+        .output()
+        .unwrap();
+    assert!(
+        !String::from_utf8_lossy(&out.stdout).contains("placeholder"),
+        "descriptor 7 leaked"
+    );
+}
+
+#[test]
+fn a_non_utf8_variable_is_dropped_instead_of_aborting() {
+    use std::os::unix::ffi::OsStrExt;
+    if !namespaces_available() {
+        return;
+    }
+    let out = Command::new(BIN)
+        .args(["--profile", "owner", "--", "/bin/echo", "ran"])
+        .env("ODD", std::ffi::OsStr::from_bytes(b"\xff"))
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "ran");
+}
+
+/// Ubuntu's AppArmor rule lets `unshare` succeed and then refuses the uid map. The owner
+/// opt-out must then run the command unchanged, not as the overflow user.
+#[test]
+fn owner_opt_out_is_not_left_half_inside_a_namespace() {
+    if !namespaces_available() {
+        return;
+    }
+    let script = format!(
+        "mount --bind /proc /proc && mount -o remount,bind,ro /proc || exit 99; \
+         {BIN} --profile owner --allow-unconfined -- /usr/bin/id -u"
+    );
+    let out = Command::new("unshare")
+        .args(["-Urm", "/bin/sh", "-c", &script])
+        .output();
+    let Ok(out) = out else { return };
+    if out.status.code() == Some(99) {
+        eprintln!("skipping: cannot make /proc read-only here");
+        return;
+    }
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("running unconfined"), "{stderr}");
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "0", "{stderr}");
+}

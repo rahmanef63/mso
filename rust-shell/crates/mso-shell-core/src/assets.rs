@@ -80,8 +80,9 @@ impl AssetRoot {
             }
         }
 
-        // Only extensionless client navigation paths fall back to index.html;
-        // missing static chunks/assets must return 404 (never wrong-MIME HTML).
+        // Only extensionless client navigation paths fall back to index.html here;
+        // missing static chunks/assets must return 404 (never wrong-MIME HTML). The
+        // server retries a dotted path when the request is a document navigation.
         let last_segment = rel.rsplit('/').next().unwrap_or("");
         if last_segment.contains('.') {
             return Err(AssetError::NotFound);
@@ -89,7 +90,7 @@ impl AssetRoot {
         self.resolve_index()
     }
 
-    fn resolve_index(&self) -> Result<ResolvedAsset, AssetError> {
+    pub(crate) fn resolve_index(&self) -> Result<ResolvedAsset, AssetError> {
         let index = self.canonical_root.join("index.html");
         let canon = fs::canonicalize(&index).map_err(|_| AssetError::NotFound)?;
         if !canon.starts_with(&self.canonical_root) || !canon.is_file() {

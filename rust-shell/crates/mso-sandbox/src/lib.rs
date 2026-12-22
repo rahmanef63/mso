@@ -8,18 +8,19 @@
 //! 2. enters new user, mount, PID and IPC namespaces;
 //! 3. hides MSO's stores and, for agents, owner tool credentials (`~/.ssh` stays
 //!    readable by the owner's decision), and rewrites shell start-up files;
-//! 4. runs the command under a small init with a private `/proc`, `no_new_privs` and a
-//!    seccomp filter on kernel keyrings.
+//! 4. runs the command under a small init with a private `/proc`, no capabilities, no
+//!    inherited descriptors, `no_new_privs` and a seccomp filter on kernel keyrings.
 //!
 //! If the namespaces cannot be created the agent profile refuses to run (fail closed).
 
 mod namespaces;
 mod options;
+mod privileges;
 mod seccomp;
 mod ssh_compat;
 mod supervise;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use mso_credential_policy::{augment_path, filter_env, sandbox_masks, HostLayout, Profile};
 
@@ -36,7 +37,10 @@ pub fn harden_current_process() -> Result<(), String> {
 /// The environment the command receives.
 pub fn child_env(opts: &Options) -> Vec<(String, String)> {
     let allow: Vec<&str> = opts.allow_env.iter().map(String::as_str).collect();
-    let mut env = filter_env(opts.profile, std::env::vars(), &allow);
+    // `std::env::vars` panics on a value that is not UTF-8; such a variable is dropped.
+    let vars = std::env::vars_os()
+        .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)));
+    let mut env = filter_env(opts.profile, vars, &allow);
     let path = env
         .iter()
         .find(|(k, _)| k == "PATH")
@@ -60,16 +64,28 @@ fn layout(opts: &Options) -> HostLayout {
 /// Runs the command and returns its exit code.
 pub fn run(opts: &Options) -> i32 {
     let env = child_env(opts);
-    let cmd = supervise::Command {
+    let mut cmd = supervise::Command {
         argv: &opts.command,
         env: &env,
         cwd: opts.cwd.as_deref(),
     };
-    if let Err(msg) = namespaces::enter() {
-        if opts.profile == Profile::Owner && opts.allow_unconfined {
+    if opts.profile == Profile::Owner && opts.allow_unconfined {
+        if let Err(msg) = supervise::probe(namespaces::enter) {
             eprintln!("mso-sandbox: running unconfined (owner opt-out): {msg}");
             return supervise::exec_command(&cmd, None);
         }
+    }
+    // The inherited working directory was opened below the masks. Entering it again by
+    // path lands on the mask instead.
+    let cwd = match std::env::current_dir() {
+        Ok(dir) => dir.join(opts.cwd.as_deref().unwrap_or(Path::new("."))),
+        Err(error) => {
+            eprintln!("mso-sandbox: working directory: {error}");
+            return SANDBOX_FAILURE;
+        }
+    };
+    cmd.cwd = Some(&cwd);
+    if let Err(msg) = namespaces::enter() {
         eprintln!("mso-sandbox: sandbox_unavailable: {msg}");
         return SANDBOX_FAILURE;
     }
@@ -82,6 +98,10 @@ pub fn run(opts: &Options) -> i32 {
     };
     if let Err(msg) = namespaces::apply(&masks) {
         eprintln!("mso-sandbox: {msg}");
+        return SANDBOX_FAILURE;
+    }
+    if let Err(error) = std::env::set_current_dir(&cwd) {
+        eprintln!("mso-sandbox: cwd {}: {error}", cwd.display());
         return SANDBOX_FAILURE;
     }
     supervise::run_in_namespace(&cmd)

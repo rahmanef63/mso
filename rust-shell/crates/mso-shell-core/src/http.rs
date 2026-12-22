@@ -1,8 +1,16 @@
 use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
+use std::time::{Duration, Instant};
 
 pub const MAX_HEADER_BYTES: usize = 8192;
+/// Longest silence between two reads, and the longest a whole request may take. Without a
+/// total, one byte every few seconds holds a connection slot for hours.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(5);
+const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
+const BODY_TIMEOUT: Duration = Duration::from_secs(30);
+/// Slowest body upload that is still served, in bytes per second.
+const MIN_BODY_RATE: u64 = 16 * 1024;
 
 pub(crate) fn is_integration_setup(method: &str, target: &str) -> bool {
     method == "POST" && crate::setup_cors::is_setup(target)
@@ -32,6 +40,7 @@ pub struct ParsedRequest {
     pub last_event_id: Option<String>,
     pub origin: Option<String>,
     pub sec_fetch_site: Option<String>,
+    pub sec_fetch_dest: Option<String>,
     pub content_type: Option<String>,
     pub upgrade: Option<String>,
     pub connection: Option<String>,
@@ -71,17 +80,42 @@ fn set_mcp_header(slot: &mut Option<String>, value: &str) -> Result<(), ReadErro
     Ok(())
 }
 
+fn read_before(stream: &mut TcpStream, buf: &mut [u8], deadline: Instant) -> Result<usize, ReadError> {
+    let left = deadline.saturating_duration_since(Instant::now()).min(IDLE_TIMEOUT);
+    if left.is_zero() || stream.set_read_timeout(Some(left)).is_err() {
+        return Err(ReadError::BadRequest);
+    }
+    match stream.read(buf) {
+        Ok(0) | Err(_) => Err(ReadError::BadRequest),
+        Ok(n) => Ok(n),
+    }
+}
+
+fn is_token(name: &str) -> bool {
+    !name.is_empty()
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+}
+
 pub fn read_request_with_limit<F>(stream: &mut TcpStream, max_body_for: F) -> Result<ParsedRequest, ReadError>
 where
     F: FnOnce(&str, &str, Option<&str>) -> usize,
 {
+    read_request_within(stream, HEADER_TIMEOUT, max_body_for)
+}
+
+fn read_request_within<F>(
+    stream: &mut TcpStream,
+    header_timeout: Duration,
+    max_body_for: F,
+) -> Result<ParsedRequest, ReadError>
+where
+    F: FnOnce(&str, &str, Option<&str>) -> usize,
+{
+    let deadline = Instant::now() + header_timeout;
     let mut raw = Vec::new();
     let mut buf = [0u8; 2048];
     let header_end = loop {
-        let n = stream.read(&mut buf).map_err(|_| ReadError::BadRequest)?;
-        if n == 0 {
-            return Err(ReadError::BadRequest);
-        }
+        let n = read_before(stream, &mut buf, deadline)?;
         raw.extend_from_slice(&buf[..n]);
         if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
             break pos;
@@ -118,6 +152,7 @@ where
     let mut last_event_id = None;
     let mut origin = None;
     let mut sec_fetch_site = None;
+    let mut sec_fetch_dest = None;
     let mut content_type = None;
     let mut upgrade = None;
     let mut connection = None;
@@ -125,13 +160,20 @@ where
     let mut sec_websocket_version = None;
     let mut sec_websocket_protocol = None;
     let mut sec_websocket_extensions = None;
-    let mut content_length: usize = 0;
+    let mut content_length: Option<usize> = None;
     let mut has_transfer_encoding = false;
 
     for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
+        // Anything another HTTP parser could read differently is refused, not repaired:
+        // folded lines, spaces around the name, bare CR or LF inside a value.
+        let (k, v) = line.split_once(':').ok_or(ReadError::BadRequest)?;
+        if !is_token(k) || v.chars().any(|c| c.is_control() && c != '\t') {
+            return Err(ReadError::BadRequest);
+        }
+        {
             let val = v.trim();
-            match k.trim().to_ascii_lowercase().as_str() {
+            match k.to_ascii_lowercase().as_str() {
+                "host" if host.is_some() => return Err(ReadError::BadRequest),
                 "host" => host = Some(val.to_string()),
                 "x-forwarded-host" => x_forwarded_host = Some(val.to_string()),
                 "cookie" => cookie = Some(val.to_string()),
@@ -153,6 +195,7 @@ where
                 }
                 "origin" => origin = Some(val.to_string()),
                 "sec-fetch-site" => sec_fetch_site = Some(val.to_string()),
+                "sec-fetch-dest" => sec_fetch_dest = Some(val.to_string()),
                 "content-type" => content_type = Some(val.to_string()),
                 "upgrade" => upgrade = Some(val.to_string()),
                 "connection" => connection = Some(val.to_string()),
@@ -161,7 +204,10 @@ where
                 "sec-websocket-protocol" => sec_websocket_protocol = Some(val.to_string()),
                 "sec-websocket-extensions" => sec_websocket_extensions = Some(val.to_string()),
                 "content-length" => {
-                    content_length = val.parse().map_err(|_| ReadError::BadRequest)?;
+                    if content_length.is_some() || !val.bytes().all(|b| b.is_ascii_digit()) {
+                        return Err(ReadError::BadRequest);
+                    }
+                    content_length = Some(val.parse().map_err(|_| ReadError::BadRequest)?);
                 }
                 "transfer-encoding" => has_transfer_encoding = true,
                 // Deliberately ignore client-supplied `x-os-managed-app-host` and other headers.
@@ -173,6 +219,7 @@ where
     if has_transfer_encoding {
         return Err(ReadError::BadRequest);
     }
+    let content_length = content_length.unwrap_or(0);
     let max_body_bytes = max_body_for(&method, &target, host.as_deref());
     if content_length > max_body_bytes {
         return Err(ReadError::PayloadTooLarge);
@@ -188,13 +235,11 @@ where
     if body.len() > content_length {
         body.truncate(content_length);
     }
+    let deadline = Instant::now() + BODY_TIMEOUT + Duration::from_secs(content_length as u64 / MIN_BODY_RATE);
     while body.len() < content_length {
         let remaining = content_length - body.len();
         let to_read = remaining.min(buf.len());
-        let n = stream.read(&mut buf[..to_read]).map_err(|_| ReadError::BadRequest)?;
-        if n == 0 {
-            return Err(ReadError::BadRequest);
-        }
+        let n = read_before(stream, &mut buf[..to_read], deadline)?;
         body.extend_from_slice(&buf[..n]);
     }
 
@@ -214,6 +259,7 @@ where
         last_event_id,
         origin,
         sec_fetch_site,
+        sec_fetch_dest,
         content_type,
         upgrade,
         connection,
@@ -276,6 +322,7 @@ fn write_response_inner(
         206 => "Partial Content",
         301 => "Moved Permanently",
         302 => "Found",
+        303 => "See Other",
         304 => "Not Modified",
         307 => "Temporary Redirect",
         308 => "Permanent Redirect",
@@ -306,7 +353,10 @@ fn write_response_inner(
          Connection: close\r\n",
     );
     if cockpit_headers {
-        head.push_str("X-Frame-Options: DENY\r\nCross-Origin-Opener-Policy: same-origin\r\n");
+        if !extra.iter().any(|(k, _)| k.eq_ignore_ascii_case("x-frame-options")) {
+            head.push_str("X-Frame-Options: DENY\r\n");
+        }
+        head.push_str("Cross-Origin-Opener-Policy: same-origin\r\n");
     }
     for (k, v) in extra {
         if !k.contains('\r') && !k.contains('\n') && !v.contains('\r') && !v.contains('\n') {
@@ -322,4 +372,29 @@ fn write_response_inner(
         stream.write_all(body)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn a_dripping_client_is_cut_off() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let drip = std::thread::spawn(move || {
+            let _ = client.write_all(b"GET / HTTP/1.1\r\nX-Slow: ");
+            while client.write_all(b"a").is_ok() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let start = Instant::now();
+        let got = read_request_within(&mut server, Duration::from_millis(300), |_, _, _| 0);
+        assert_eq!(got.err(), Some(ReadError::BadRequest));
+        assert!(start.elapsed() < Duration::from_secs(3), "{:?}", start.elapsed());
+        drop(server);
+        drip.join().unwrap();
+    }
 }

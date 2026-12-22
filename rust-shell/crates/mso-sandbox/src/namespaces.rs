@@ -1,8 +1,8 @@
 //! New user, mount, PID and IPC namespaces, and the masks over credential paths.
 //!
 //! Runs while the launcher is still single-threaded. The calling user keeps its uid
-//! inside the namespace (no root mapping), so the command loses every capability at
-//! `execve` and cannot undo the mounts. Mounts copied into any namespace the command
+//! inside the namespace (no root mapping) and `privileges` drops every capability before
+//! `execve`, so the command cannot undo the mounts. Mounts copied into any namespace the command
 //! creates later are locked by the kernel, so they cannot be lifted there either.
 
 use std::ffi::OsString;

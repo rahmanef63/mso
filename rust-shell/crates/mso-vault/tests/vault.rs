@@ -190,3 +190,38 @@ fn invalid_ids_are_rejected() {
     ));
     assert!(matches!(vault.get(""), Err(VaultError::InvalidId)));
 }
+
+/// Two processes starting at once must agree on one key. The loser used to keep a key
+/// that was no longer on disk, and everything it sealed was lost.
+#[test]
+fn concurrent_first_starts_share_one_key() {
+    for round in 0..20 {
+        let tmp = TempDir::new(&format!("keyrace-{round}"));
+        let key_path = tmp.0.join("keys").join("vault.key");
+        let start = std::sync::Arc::new(std::sync::Barrier::new(6));
+        let handles: Vec<_> = (0..6)
+            .map(|i| {
+                let (key_path, vault_path) = (key_path.clone(), tmp.vault_path());
+                let start = start.clone();
+                std::thread::spawn(move || {
+                    start.wait();
+                    let key = VaultKey::load_or_create(&key_path).unwrap();
+                    Vault::new(vault_path, &key)
+                        .put(&format!("r{i}"), "placeholder", BTreeMap::new())
+                        .unwrap();
+                })
+            })
+            .collect();
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let vault = Vault::new(
+            tmp.vault_path(),
+            &VaultKey::load_or_create(&key_path).unwrap(),
+        );
+        for i in 0..6 {
+            assert!(vault.get(&format!("r{i}")).unwrap().is_some(), "r{i}");
+        }
+        assert_eq!(std::fs::read_dir(tmp.0.join("keys")).unwrap().count(), 2);
+    }
+}
