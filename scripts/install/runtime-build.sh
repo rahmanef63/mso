@@ -72,12 +72,11 @@ fi
 INSTALL_PHASE=build
 # ---- build (Svelte 5 static UI + optional Rust shell host) ----
 SVELTE_DIR="$DIR/frontend/svelte"
-if [ ! -d "$SVELTE_DIR/node_modules" ]; then
-  info "installing Svelte 5 UI dependencies…"
-  (cd "$SVELTE_DIR" && bun install --frozen-lockfile) || die "Svelte 5 frozen dependency install failed (frontend/svelte/bun.lock out of sync or install error)."
-fi
+# Always run it: an existing node_modules may be half-installed or from an older lockfile.
+info "installing Svelte 5 UI dependencies…"
+(cd "$SVELTE_DIR" && bun install --frozen-lockfile) || die "Svelte 5 frozen dependency install failed (frontend/svelte/bun.lock out of sync or install error)."
 info "building Svelte 5 production UI…"
-(cd "$DIR" && bun run svelte:build) || die "Svelte 5 production build failed."
+(cd "$DIR" && bun run svelte:build) || die "Svelte 5 production build failed. If it was killed, the host ran out of memory: add swap and re-run the installer."
 if command -v cargo >/dev/null 2>&1 && [ -f "$DIR/rust-shell/Cargo.toml" ]; then
   info "building Rust shell host (mso-shell-host)…"
   (cd "$DIR/rust-shell" && cargo build --release --bin mso-shell-host) || warn "Rust shell build skipped; standalone scripts/server.mjs remains available."
