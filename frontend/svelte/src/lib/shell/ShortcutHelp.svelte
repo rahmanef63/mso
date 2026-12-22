@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
 
   let {
     open,
@@ -42,7 +43,7 @@
     ></button>
 
     <div
-      class="shortcut-dialog"
+      class="shortcut-dialog" {@attach trapFocus}
       role="dialog"
       aria-modal="true"
       aria-labelledby="shortcut-help-title"

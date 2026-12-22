@@ -434,6 +434,7 @@
   data-maximized={win.maximized}
   data-pinned={Boolean(win.pinned)}
   aria-label={win.title}
+  tabindex="-1"
   style={framelessMobile ? "" : frameStyle}
   onpointerdown={() => onFocus(win.id)}
 >

@@ -321,6 +321,13 @@ export function extractPathPayload(payload: unknown): string | null {
   return isRecord(payload) && typeof payload.path === "string" && payload.path.trim() ? payload.path : null;
 }
 
+/** Files opens at `~` and then reports the real folder. That is one visit, not two. */
+export function resolvesHomePath(previous: ShellLayoutState, next: ShellLayoutState): boolean {
+  if (!next.focused || previous.focused !== next.focused || next.windows[next.focused].app !== "files") return false;
+  const before = extractPathPayload(previous.windows[next.focused]?.payload);
+  return before === null || before === "~" || before.startsWith("~/");
+}
+
 export function stateToUrl(state: ShellLayoutState, slugs: AppSlugMap): string {
   const win = state.focused ? state.windows[state.focused] : undefined;
   if (!win || win.minimized) return "/";
