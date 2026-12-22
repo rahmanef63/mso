@@ -70,7 +70,7 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
   if(isSnapshotOperation(operation)){
     if(canonical!=="convex")throw new IntegrationError("provider_operation_mismatch");
     if(route.source!=="direct")throw new IntegrationError("external_source_requires_own_executor",409);
-    if(convexDeploymentKind(await directConnectionValues(canonical,selection))==="self-hosted")throw new IntegrationError("convex_operation_unsupported_for_kind",409);
+    if(convexDeploymentKind(await directConnectionValues(provider,selection))==="self-hosted")throw new IntegrationError("convex_operation_unsupported_for_kind",409);
     return withIntegrationSelection(selection,async()=>({identity:route,result:await runSnapshotOperation(operation,args as Record<string,unknown>,user,connection)}));
   }
   if(isGoogleProvider(provider)){
@@ -123,7 +123,7 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
   if(canonical==="convex"){
     const support=CONVEX_OPERATION_SUPPORT.find(row=>row.operation===operation);
     if(support){
-      const kind=convexDeploymentKind(await directConnectionValues(canonical,selection));
+      const kind=convexDeploymentKind(await directConnectionValues(provider,selection));
       const availability=kind==="self-hosted"?support.selfHosted:support.cloud;
       if(availability!=="supported"){
         const error=new IntegrationError("convex_operation_unsupported_for_kind",409);

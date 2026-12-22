@@ -1,3 +1,5 @@
+import { pruneComposioSessions } from "./composio-session-prune";
+import { assertNoConnectionDependents } from "./connection-dependents";
 import { clearGoogleRuntime } from "./google-native-state";
 import { isGoogleProvider, GOOGLE_APP_PROVIDER } from "./google-native-config";
 import { variableKey, assertNoVariableReferences } from "./connection-variables";
@@ -35,7 +37,7 @@ export async function integrationManage(input:Record<string,unknown>){
     "connection.rename":["user","provider","connection","label"],"connection.default":["user","provider","connection"],"connection.delete":["user","provider","connection"],"connection.share":["user","provider","connection","target","label","makeDefault"],"connection.duplicate":["user","provider","connection","target","targetConnection","label","copyCredentials","makeDefault"],"connection.unshare":["user","provider","connection"],"credential.delete":["user","provider","connection","key"],
   };
   const action=String(input.action);if(!shapes[action]||Object.keys(input).some(k=>!["action","confirm",...shapes[action]].includes(k)))throw new IntegrationError("invalid_management_fields");
-  return mutateIntegrationState(state=>{
+  const result=await mutateIntegrationState(state=>{
     if(action==="variable.set"||action==="variable.delete"){const key=variableKey(input.key);state.variables??={};if(action==="variable.delete")delete state.variables[key];else{const provider=identity(input.provider),user=identity(input.user),connection=identity(input.connection);selectConnection(state,provider,{user,connection});state.variables[key]={provider,user,connection};}return{ok:true,action,variables:state.variables};}
     if(action==="folder.unmap"){const p=canonicalFolder(String(input.path));state.bindings=state.bindings.filter(b=>b.path!==p);return{ok:true,action};}
     const user=identity(input.user,"user");
@@ -95,10 +97,7 @@ export async function integrationManage(input:Record<string,unknown>){
     if(action==="connection.default")profile.defaults[provider]=connection;
     if(action==="connection.rename"){c.label=connectionLabel(input.label);c.updatedAt=Date.now();}
     if(action==="connection.delete"){
-      if(provider===GOOGLE_APP_PROVIDER&&Object.values(profile.connections).some(rows=>Object.values(rows).some(x=>isGoogleProvider(x.provider)&&x.values.appConnection===connection)))throw new IntegrationError("google_app_has_connections",409);
-      if(Object.values(state.users).some(u=>Object.values(u.connections).some(rows=>Object.values(rows).some(x=>x.sharedFrom?.user===user&&x.sharedFrom.connection===connection&&x.provider===provider))))throw new IntegrationError("connection_has_shared_dependents",409);
-      if(state.bindings.some(b=>b.user===user&&b.connections[provider]===connection))throw new IntegrationError("connection_has_folder_binding",409);
-      if(Object.values(profile.connections).some(rows=>Object.values(rows).some(x=>x.source==="composio"&&x.external?.brokerConnection===connection&&provider==="composio")))throw new IntegrationError("broker_has_linked_connections",409);
+      assertNoConnectionDependents(state,user,provider,connection);
       delete profile.connections[provider][connection];if(profile.defaults[provider]===connection)delete profile.defaults[provider];return{ok:true,action,user,provider,connection};
     }
     if(action==="credential.delete"){
@@ -107,4 +106,7 @@ export async function integrationManage(input:Record<string,unknown>){
     }
     return{ok:true,action,connection:summaryIn(state,user,c)};
   });
+  // The change is already saved; an unreadable session cache must not report it as failed.
+  if(["user.delete","connection.delete","connection.unshare","credential.delete"].includes(action))await pruneComposioSessions().catch(()=>undefined);
+  return result;
 }

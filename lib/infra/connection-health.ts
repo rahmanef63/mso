@@ -7,7 +7,7 @@ export function checkCategory(result: InfraDoctorResult) {
   if (result.ok === true) return "verified" as const;
   if (result.ok === null) return "unconfigured" as const;
   // 403 can mean insufficient scope; label invalid access, not necessarily a bad key.
-  return /\bHTTP (401|403)\b|invalid.*(?:token|credential)|token.*(?:expired|revoked)/i.test(result.detail)
+  return /\bHTTP (401|403)\b|invalid.*(?:token|credential)|token.*(?:expired|revoked)|rejected this .*\bkey\b/i.test(result.detail)
     ? "invalid" as const : "unavailable" as const;
 }
 

@@ -5,11 +5,19 @@ import { rateLimited } from "@/lib/host/limits-api";
 import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
-import { INFRA_PROVIDER_IDS, isInfraProviderId, readInfraProvider, removeInfraProvider, setInfraProvider, summarizeInfraProvider } from "@/lib/infra";
+import { IntegrationError } from "@/lib/infra/identity";
+import { pruneComposioSessions } from "@/lib/infra/composio-session-prune";
+import { isInfraProviderId, listInfraProviders, removeInfraProvider, setInfraProvider, summarizeInfraProvider } from "@/lib/infra";
 
 // Per-project view: cloud and self-hosted rows together, credentials never included.
 
 const headers = { "Cache-Control": "no-store, private", "Pragma": "no-cache", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
+
+/** A refused selection or removal is the caller's to fix; anything else stays a 500. */
+function refusal(error: unknown): Response {
+  if (!(error instanceof IntegrationError)) throw error;
+  return MsoResponse.json({ error: error.code }, { status: error.status, headers });
+}
 
 async function ownerContext() {
   const context = await getSessionContext();
@@ -29,8 +37,10 @@ export async function handleGetInfraProviders(req: MsoRequest): Promise<Response
     const view = await withIntegrationSelection(selectionFrom(params), () => projectProviderQuery({ project, selector: selectionFrom(params) }));
     return MsoResponse.json(view, { headers });
   }
-  const providers = await withIntegrationSelection(selectionFrom(params), () => Promise.all(INFRA_PROVIDER_IDS.map(async (id) => summarizeInfraProvider(id, await readInfraProvider(id)))));
-  return MsoResponse.json({ providers }, { headers });
+  try {
+    const providers = await withIntegrationSelection(selectionFrom(params), () => listInfraProviders());
+    return MsoResponse.json({ providers }, { headers });
+  } catch (error) { return refusal(error); }
 }
 
 export async function handlePostInfraProviders(req: MsoRequest): Promise<Response> {
@@ -55,7 +65,14 @@ export async function handleDeleteInfraProviders(req: MsoRequest): Promise<Respo
   if (!context) return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   const id = new URL(req.url).searchParams.get("id") ?? "";
   if (!isInfraProviderId(id)) return MsoResponse.json({ error: "unknown infrastructure provider" }, { status: 404 });
-  await withIntegrationSelection(selectionFrom(Object.fromEntries(req.msoUrl.searchParams)), () => removeInfraProvider(id));
+  try {
+    await withIntegrationSelection(selectionFrom(Object.fromEntries(req.msoUrl.searchParams)), () => removeInfraProvider(id));
+    // The removal is already saved; an unreadable session cache must not report it as failed.
+    if (id === "composio") await pruneComposioSessions().catch(() => undefined);
+  } catch (error) {
+    void audit({ action: "infra.write", actor: context.session.device_id, target: id, ok: false, detail: `provider.remove: ${(error as Error).message}` });
+    return refusal(error);
+  }
   void audit({ action: "infra.write", actor: context.session.device_id, target: id, detail: "provider.remove" });
   return MsoResponse.json({ ok: true });
 }

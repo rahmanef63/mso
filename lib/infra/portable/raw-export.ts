@@ -1,4 +1,4 @@
-import { FIELD_MAP } from "./mapping";
+import { DERIVED_FIELDS, FIELD_MAP } from "./mapping";
 import { readIntegrationState } from "../connection-storage";
 import { connectionCatalog } from "../connection-registry";
 import { IntegrationError, resolveSharedConnection } from "../identity";
@@ -16,7 +16,8 @@ async function rawRows(selectionInput: unknown):Promise<RawRow[]> {
   for(const [user,profile] of Object.entries(state.users))for(const [provider,connections] of Object.entries(profile.connections))for(const [connection,c] of Object.entries(connections)){
     if(!transferSelectionMatches(selection,user,provider,connection)||c.source!=="direct")continue;
     const backing=resolveSharedConnection(state,user,c).connection,map=FIELD_MAP[provider]??{},reverse=Object.fromEntries(Object.entries(map).map(([wire,native])=>[native,wire]));
-    if(Object.keys(backing.values).some(key=>!reverse[key]))throw new IntegrationError("unmapped_export_field");const values=Object.fromEntries(Object.entries(backing.values).map(([key,value])=>[reverse[key],value]));
+    const stored=Object.entries(backing.values).filter(([key])=>!DERIVED_FIELDS.has(key));
+    if(stored.some(([key])=>!reverse[key]))throw new IntegrationError("unmapped_export_field");const values=Object.fromEntries(stored.map(([key,value])=>[reverse[key],value]));
     if(Object.keys(values).length)rows.push({user,provider,connection,label:c.label,values});
   }
   return rows;
