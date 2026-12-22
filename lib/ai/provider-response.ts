@@ -21,6 +21,15 @@ export async function providerErrorText(response: Response, signal: AbortSignal,
   }
 }
 
+/** An error the provider reports inside the stream, after a 200 status. */
+export function providerStreamError(provider: string, raw: unknown): Error {
+  const row = raw && typeof raw === "object" ? raw as { code?: unknown; type?: unknown; message?: unknown } : {};
+  const code = [row.code, row.type].find((value) => typeof value === "string" || typeof value === "number");
+  const message = typeof raw === "string" ? raw : typeof row.message === "string" ? row.message : "";
+  const detail = [code === undefined ? "" : String(code), message].filter(Boolean).join(": ");
+  return new Error(`${provider} stream failed${detail ? `: ${detail.slice(0, 300)}` : ""}`);
+}
+
 /** SDKs may buffer tool arguments before emitting them; cap the wire too. */
 export function boundedProviderFetch(fetchImpl: typeof fetch): typeof fetch {
   return async (input, init) => {

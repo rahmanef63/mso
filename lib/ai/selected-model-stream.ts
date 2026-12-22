@@ -17,6 +17,8 @@ import { streamCodex } from "@/lib/ai/codex-stream";
 import { streamOpenAI, type OaMsg, type OaTool } from "@/lib/ai/openai-stream";
 import { anthropicDonePayload } from "@/lib/ai/usage";
 import { anthropicClientHeaders } from "@/lib/ai/custom-provider-headers";
+import { pairToolResults } from "./message-window";
+import { IncompleteToolCallError } from "./tool-arguments";
 import { boundedProviderFetch, PROVIDER_TIMEOUT_MS } from "./provider-response";
 
 export type SelectedModelEvent = "delta" | "reasoning" | "tool_use" | "done";
@@ -97,6 +99,10 @@ export async function prepareSelectedModel(binding?: { provider: string; model: 
 
 function toAnthropic(messages: OaMsg[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
+  // The Messages API refuses a conversation that opens with an assistant turn,
+  // which is where a trimmed history can start.
+  if (messages[0]?.role === "assistant")
+    out.push({ role: "user", content: "[Earlier messages were omitted.]" });
   for (const message of messages) {
     if (message.role === "user") {
       if (message.text?.trim())
@@ -130,16 +136,30 @@ function toAnthropic(messages: OaMsg[]): Anthropic.MessageParam[] {
   return out;
 }
 
-export async function streamPreparedSelectedModel(opts: {
+type StreamInput = {
   prepared: PreparedSelectedModel;
   messages: OaMsg[];
   tools?: OaTool[];
   system: string;
   signal: AbortSignal;
   emit: SelectedModelEmit;
-}): Promise<void> {
-  const { prepared, messages, tools, system, emit } = opts;
-  const signal = AbortSignal.any([opts.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
+};
+
+export async function streamPreparedSelectedModel(opts: StreamInput): Promise<void> {
+  const deadline = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
+  await streamProvider({
+    ...opts,
+    messages: pairToolResults(opts.messages),
+    signal: AbortSignal.any([opts.signal, deadline]),
+  });
+  // The adapters return quietly on abort because the caller asked for it. A deadline
+  // was nobody's choice: without this a cut-off answer is reported as complete.
+  if (deadline.aborted && !opts.signal.aborted)
+    throw new Error(`AI provider timed out after ${PROVIDER_TIMEOUT_MS / 1000} seconds`);
+}
+
+async function streamProvider(opts: StreamInput): Promise<void> {
+  const { prepared, messages, tools, system, emit, signal } = opts;
   if (prepared.kind === "codex") {
     await streamCodex({
       bundle: prepared.bundle,
@@ -197,9 +217,15 @@ export async function streamPreparedSelectedModel(opts: {
     return;
   }
   const final = await ai.finalMessage();
-  for (const use of final.content.filter(
+  const uses = final.content.filter(
     (block): block is Anthropic.ToolUseBlock => block.type === "tool_use",
-  )) {
+  );
+  // The SDK repairs half-written JSON, so a file cut at the output limit would arrive
+  // here as a valid write of half the content.
+  const last = final.content.at(-1);
+  if (final.stop_reason === "max_tokens" && last?.type === "tool_use")
+    throw new IncompleteToolCallError(last.name, "output-limit");
+  for (const use of uses) {
     emit("tool_use", { id: use.id, name: use.name, input: use.input });
   }
   emit("done", anthropicDonePayload(final));
