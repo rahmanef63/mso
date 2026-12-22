@@ -41,11 +41,11 @@ const HINTS: Record<string, string> = {
     "Sign out of the cockpit and sign in again. The session cookie is only given " +
     "<code>Domain=</code> at the moment it is ISSUED, so a session created before " +
     "<code>OS_SESSION_COOKIE_DOMAIN</code> was configured is host-only and is never sent " +
-    "to this host — the cockpit keeps working, and only the dashboard fails.",
+    "to this host. The cockpit keeps working, and only the dashboard fails.",
   "managed application dashboards are not served on this origin":
     "This deployment serves no managed-app dashboards. Set " +
     "<code>NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE</code> and " +
-    "<code>OS_SESSION_COOKIE_DOMAIN</code> (both, or neither), then REBUILD — the " +
+    "<code>OS_SESSION_COOKIE_DOMAIN</code> (both, or neither), then REBUILD: the " +
     "template is baked into the client bundle at build time, so a restart alone leaves " +
     "the browser pointed at the old URL.",
   "managed application upstream unavailable":
@@ -68,10 +68,10 @@ export function errorPage(error: string, status: number): string {
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="color-scheme" content="dark light">',
-    `<title>${status} — ${escapeHtml(error)}</title>`,
+    `<title>${status}: ${escapeHtml(error)}</title>`,
     "</head><body>",
     `<h1>${escapeHtml(error)}</h1>`,
-    `<p>HTTP ${status} from MSO's managed-app proxy — not from the application.</p>`,
+    `<p>HTTP ${status} from MSO's managed-app proxy, not from the application.</p>`,
     hint ? `<p>${hint}</p>` : "",
     "</body></html>",
   ].join("");

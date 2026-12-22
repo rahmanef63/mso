@@ -432,7 +432,7 @@ install_hermes() {
   # Tested by running the launcher, not by stat-ing the venv: a half-built venv
   # has an executable python and imports nothing.
   if [ "$ACTION" != "update" ] && hermes_cmd 2>/dev/null && "${HERMES_CMD[@]}" --version >/dev/null 2>&1; then
-    log "hermes is already installed and runnable — skipping the upstream installer"
+    log "hermes is already installed and runnable, skipping the upstream installer"
     printf 'found: %s\n' "$("${HERMES_CMD[@]}" --version 2>/dev/null | head -1)"
   else
     echo "[appdeck] step=apply Applying pinned Hermes release ($HERMES_INSTALLER_TAG)"
@@ -506,7 +506,7 @@ UNIT
   # because `$USER` (which this used to read) is not guaranteed to be set in a
   # systemd child, while `id -un` always is.
   ensure_user_bus || {
-    echo "cannot reach the user systemd bus — see the preflight message above" >&2
+    echo "cannot reach the user systemd bus, see the preflight message above" >&2
     return 1
   }
   systemctl --user daemon-reload
@@ -534,7 +534,7 @@ UNIT
   # a first start compiles the web UI with vite and can genuinely outrun 180 s on a
   # small VPS, and failing that install would be just as wrong as passing a dead one.
   if systemctl --user is-active --quiet hermes-dashboard.service; then
-    echo "dashboard has not answered within 180s but its service is running — it is still building." >&2
+    echo "dashboard has not answered within 180s but its service is running, it is still building." >&2
     echo "watch it with: journalctl --user -u hermes-dashboard -f" >&2
     return 0
   fi
@@ -629,7 +629,7 @@ install_openclaw() {
     xai) auth=(--auth-choice xai-api-key --secret-input-mode ref) ;;
     deepseek) auth=(--auth-choice deepseek-api-key --secret-input-mode ref) ;;
     *)
-      echo "unknown provider '$PROVIDER' — refusing credentialed install" >&2
+      echo "unknown provider '$PROVIDER', refusing credentialed install" >&2
       return 1
       ;;
     esac
