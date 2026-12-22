@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChannelCredentialOption, ChannelDraft, ChannelGroupOption, ChannelWorkflowOption } from "./channels-api.ts";
   import {
-    channelHealth, draftDirty, draftValid, healthLabel, healthTone, inboundPath, splitCredential,
+    channelHealth, draftDirty, draftValid, healthLabel, healthTone, inboundPath, missingGroupTarget, splitCredential,
     targetHint, type ChannelDraftState,
   } from "./channels-draft.ts";
   import type { ChannelRecordView } from "./channels-api.ts";
@@ -57,6 +57,7 @@
   let credentialAvailable = $derived(options.some(option => `${option.user}::${option.connection}` === draft.credential));
   let hint = $derived(targetHint(draft.provider));
   let valid = $derived(draftValid(draft));
+  let targetMissing = $derived(missingGroupTarget(draft));
   let dirty = $derived(draftDirty(draft, initial));
 
   $effect(() => {
@@ -156,7 +157,10 @@
 
   <div class="field">
     <label for="channel-target">{hint.label}</label>
-    <input id="channel-target" bind:value={draft.defaultTarget} placeholder={hint.placeholder} autocomplete="off" />
+    <input id="channel-target" bind:value={draft.defaultTarget} placeholder={hint.placeholder} autocomplete="off"
+      aria-required={draft.provider === "telegram" && Boolean(draft.agentGroupId)}
+      aria-invalid={attempted && targetMissing} aria-describedby={attempted && targetMissing ? "channel-target-error" : undefined} />
+    {#if attempted && targetMissing}<span id="channel-target-error" class="invalid" role="alert">Enter the chat that may start this Agent group.</span>{/if}
   </div>
 
   <div class="field">
@@ -175,6 +179,9 @@
       <option value="">Not linked</option>
       {#each groups as group (group.id)}<option value={group.id}>{group.name}</option>{/each}
     </select>
+    {#if draft.agentGroupId}
+      <p class="editor-help">Only the default chat above can start this group. The Telegram connection also needs a webhook secret, saved in Integrations.</p>
+    {/if}
   </div>
   {/if}
 

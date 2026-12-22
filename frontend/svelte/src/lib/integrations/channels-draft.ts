@@ -60,7 +60,13 @@ export function draftDirty(draft: ChannelDraftState, initial: ChannelDraftState)
 }
 
 export function draftValid(draft: ChannelDraftState): boolean {
-  return draft.name.trim().length > 0 && splitCredential(draft.credential) !== null;
+  return draft.name.trim().length > 0 && splitCredential(draft.credential) !== null && !missingGroupTarget(draft);
+}
+
+/** The host only lets the channel's own chat start an Agent group, so without a
+ *  default target every message to a linked channel is dropped. */
+export function missingGroupTarget(draft: ChannelDraftState): boolean {
+  return draft.provider === "telegram" && Boolean(draft.agentGroupId) && !draft.defaultTarget.trim();
 }
 
 export function inboundPath(provider: ChannelProviderId, id: string): string {
