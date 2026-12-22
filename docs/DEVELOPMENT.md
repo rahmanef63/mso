@@ -234,7 +234,7 @@ chunk hashes that no longer exist on disk → **the live site breaks until you r
 
 Use `mso build` for the normal out-of-tree compile proof and `mso deploy` for a
 production replacement. To test runtime behaviour without risking prod, use a
-**separate checkout / a demo instance** on a different port — built with `MSO_DEMO_MODE=1` and
+**separate checkout / a demo instance** on a different port, built with `MSO_DEMO_MODE=1` and
 served with `NEXT_PUBLIC_OS_DEMO=1` on `:4006` via its own systemd unit. For a
 non-destructive static check, `bun run typecheck && bun run lint` is the cheap gate.
 
