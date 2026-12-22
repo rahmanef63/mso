@@ -111,3 +111,25 @@ describe("installer first run and re-run", () => {
     expect(CORE).toContain(`BUN_VERSION="${JSON.parse(fs.readFileSync("package.json", "utf8")).packageManager.split("@")[1]}"`);
   });
 });
+
+describe("public bootstrap preflight on Linux", () => {
+  function bootstrap(uid: string, coreBody: string, args: string[] = []) {
+    const only = path.join(root, "path"); fs.mkdirSync(only, { recursive: true });
+    for (const t of ["curl", "sha256sum", "mktemp", "rm", "rmdir", "wc", "tail", "grep", "git", "cat", "bash"]) {
+      const real = execFileSync("/bin/sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).trim();
+      if (!fs.existsSync(path.join(only, t))) fs.symlinkSync(real, path.join(only, t));
+    }
+    fs.writeFileSync(path.join(only, "uname"), "#!/bin/bash\necho Linux\n", { mode: 0o755 });
+    fs.writeFileSync(path.join(only, "id"), `#!/bin/bash\necho ${uid}\n`, { mode: 0o755 });
+    const payload = path.join(root, "payload.sh");
+    fs.writeFileSync(payload, `echo CORE_RAN\n${"# pad\n".repeat(4000)}${coreBody}\n# MSO_INSTALLER_CORE_EOF\n`);
+    const sum = execFileSync("sha256sum", [payload], { encoding: "utf8" }).split(" ")[0];
+    return spawnSync("/bin/bash", ["scripts/install.sh", ...args], { encoding: "utf8", input: "", env: { NODE_ENV: "test", HOME: home, TMPDIR: root, PATH: only, MSO_INSTALL_CORE_URL: `file://${payload}`, MSO_INSTALL_CORE_SHA256: sum } });
+  }
+  it("tells root how to create a user, names a missing unzip, and otherwise hands off", () => {
+    expect(bootstrap("0", "# x").stderr).toContain("adduser mso");
+    expect(bootstrap("0", "# x", ["--help"]).stdout).toContain("CORE_RAN");
+    expect(bootstrap("1000", "# x").stderr).toContain("sudo apt-get install -y unzip");
+    expect(bootstrap("1000", "# unzip").stdout).toContain("CORE_RAN");
+  });
+});
