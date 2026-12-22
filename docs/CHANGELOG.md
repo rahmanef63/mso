@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `scripts` write single-line case checks the security scanner can parse
 - `rust-shell` give the credential policy dependency a version
 - `scripts` keep shell syntax the security scanner can parse
 - `changelog` refuse to rebuild the changelog from partial history
@@ -119,6 +120,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `changelog` keep the history check inside the generator
 - `changelog` keep the generator inside the line limit
 - `changelog` move the history check into its own file
 - `svelte` keep the preview asset middleware within its size budget
