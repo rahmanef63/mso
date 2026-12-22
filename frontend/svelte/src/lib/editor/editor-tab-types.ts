@@ -15,6 +15,8 @@ export type EditorTab = {
   actionError: string | null;
   cursor: CursorPos;
   isNew: boolean;
+  /** The disk holds content this tab never loaded, so a save needs an explicit overwrite. */
+  conflict: boolean;
   eol: LineEnding;
   /** Why the tab cannot be edited, or null when it can. */
   readOnly: string | null;

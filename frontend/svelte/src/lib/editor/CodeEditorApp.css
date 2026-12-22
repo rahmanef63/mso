@@ -26,6 +26,8 @@
   .inline-feedback { margin: 0; padding: 0.35rem 0.65rem; font-size: 0.78rem; border-bottom: 1px solid var(--border); }
   .inline-feedback.ok { background: var(--ok-bg); color: var(--ok); }
   .inline-feedback.error { background: var(--danger-bg); color: var(--danger); }
+  .conflict-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .conflict-actions button { min-height: var(--ui-control-height); }
   @container feature (max-width: 52rem) {
     .workspace-split.split-active { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(7rem, 1fr)); overflow: auto; }
     .preview-slot { border-left: 0; border-top: var(--feature-rule); }

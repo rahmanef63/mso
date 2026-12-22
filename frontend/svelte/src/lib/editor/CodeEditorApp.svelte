@@ -165,6 +165,10 @@
       {#if activeTab?.notice}<p class="inline-feedback ok" role="status">{activeTab.notice}</p>{/if}
       {#if activeTab?.readOnly}<p class="inline-feedback" role="note">{activeTab.readOnly}</p>{/if}
       {#if activeTab?.actionError}<p class="inline-feedback error" role="alert">{activeTab.actionError}</p>{/if}
+      {#if activeTab?.conflict}<div class="inline-feedback conflict-actions">
+        <button type="button" disabled={activeTab.saving} onclick={() => void editor?.saveTab(activeTab.path, true)}>Overwrite file</button>
+        <button type="button" disabled={activeTab.saving} onclick={() => void editor?.reloadTab(activeTab.path)}>Discard my edits and reload</button>
+      </div>{/if}
 
       <div class="workspace-split" class:split-active={showPreview && isMarkdown && editorStateKind === "ready"}>
         {#if !activeTab}

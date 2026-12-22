@@ -1,5 +1,6 @@
 import { detectLanguage, type CursorPos } from "./editor-api.ts";
 import { ApiError, readTextFile, writeTextFile } from "../files/files-api.ts";
+import { checkDisk } from "../files/files-disk-check.ts";
 import { decodeFileText, encodeFileText } from "../files/files-text-format.ts";
 import type {
   EditorTab, EditorWorkspaceSnapshot, MultiTabOptions, MultiTabState,
@@ -140,7 +141,15 @@ export function createMultiTabEditor(
     emit();
   }
 
-  async function saveTab(path?: string): Promise<boolean> {
+  /** Drops the local text and loads the file as it is on disk now. */
+  function reloadTab(path?: string): Promise<boolean> {
+    const tab = findTab(path);
+    if (disposed || !tab || tab.loading || tab.saving) return Promise.resolve(false);
+    patchTab(tab.path, { error: "Reloading.", dirty: false, isNew: false, conflict: false });
+    return openTab(tab.path);
+  }
+
+  async function saveTab(path?: string, overwrite = false): Promise<boolean> {
     const tab = findTab(path);
     if (disposed || !tab || tab.loading || tab.saving || tab.error || tab.readOnly) return false;
     const targetPath = tab.path, contentSnap = tab.content;
@@ -148,13 +157,27 @@ export function createMultiTabEditor(
     patchTab(targetPath, { saving: true, notice: null, actionError: null });
     emit();
     try {
+      if (!overwrite) {
+        const expected = tab.isNew ? null : tab.savedContent;
+        const verdict = await checkDisk(targetPath, expected, ctrl.signal, fetcher, options.bridge);
+        if (disposed || generations.get(targetPath) !== run) return false;
+        if (verdict === "changed") {
+          patchTab(targetPath, {
+            saving: false, conflict: true, actionError: tab.isNew
+              ? "Not saved: a file with this name already exists."
+              : "Not saved: this file changed on disk after you opened it.",
+          });
+          emit();
+          return false;
+        }
+      }
       await writeTextFile(targetPath, encodeFileText(contentSnap, tab.eol), ctrl.signal, fetcher, options.bridge);
       if (disposed || generations.get(targetPath) !== run) return false;
       const latest = tabs.find((t) => t.path === targetPath);
       if (!latest) return false;
       patchTab(targetPath, {
         savedContent: contentSnap, dirty: latest.content !== contentSnap,
-        saving: false, isNew: false, notice: "File saved.", actionError: null,
+        saving: false, isNew: false, conflict: false, notice: "File saved.", actionError: null,
       });
       emit();
       return true;
@@ -213,6 +236,6 @@ export function createMultiTabEditor(
 
   return {
     openTab, createTab, selectTab, updateContent, setLanguage,
-    setCursor, revertTab, saveTab, closeTab, snapshot, restoreSnapshot, dispose,
+    setCursor, revertTab, reloadTab, saveTab, closeTab, snapshot, restoreSnapshot, dispose,
   };
 }

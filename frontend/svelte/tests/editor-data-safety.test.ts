@@ -48,3 +48,33 @@ test("a file that did not decode as UTF-8 cannot be edited or saved", async () =
     assert.equal(disk.get("/w/bin"), raw);
   }
 });
+
+test("saving never replaces disk content the tab did not load", async () => {
+  const { disk, editor, tab, failReads } = fixture({ "/w/a.txt": "v1\n", "/w/taken.txt": "keep me" });
+  await editor.openTab("/w/a.txt");
+  editor.updateContent("mine\n");
+  disk.set("/w/a.txt", "theirs\n");
+  assert.equal(await editor.saveTab(), false);
+  assert.equal(disk.get("/w/a.txt"), "theirs\n");
+  assert.equal(tab().conflict, true);
+  assert.equal(tab().content, "mine\n");
+  assert.equal(await editor.saveTab("/w/a.txt", true), true);
+  assert.equal(disk.get("/w/a.txt"), "mine\n");
+  assert.equal(tab().conflict, false);
+
+  editor.createTab("/w/taken.txt");
+  assert.equal(await editor.saveTab(), false);
+  assert.equal(disk.get("/w/taken.txt"), "keep me");
+  assert.equal(await editor.reloadTab(), true);
+  assert.equal(tab().content, "keep me");
+  assert.equal(tab().dirty, false);
+
+  editor.updateContent("edited");
+  failReads(500);
+  assert.equal(await editor.saveTab(), false);
+  assert.equal(disk.get("/w/taken.txt"), "keep me");
+  failReads(0);
+  disk.delete("/w/taken.txt");
+  assert.equal(await editor.saveTab(), true);
+  assert.equal(disk.get("/w/taken.txt"), "edited");
+});

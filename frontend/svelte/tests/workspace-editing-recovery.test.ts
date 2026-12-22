@@ -26,7 +26,9 @@ test("closing an unwritten buffer still requires confirmation after a revert or 
 test("a pending editor save blocks discard and a newer edit stays dirty after the write", async () => {
   const states: MultiTabState[] = [];
   const request = Promise.withResolvers<Response>();
-  const editor = createMultiTabEditor((state) => states.push(state), { fetcher: () => request.promise });
+  const editor = createMultiTabEditor((state) => states.push(state), {
+    fetcher: async (input) => String(input).includes("/fs/read") ? Response.json({}, { status: 404 }) : request.promise,
+  });
   const path = "/workspace/new.txt";
   editor.createTab(path, "first draft");
   const saving = editor.saveTab();
