@@ -37,8 +37,7 @@ const TYPES = [
   ["ci", "CI"],
 ];
 const LABEL = new Map(TYPES);
-
-if (!process.argv.includes("--check") || process.env.MSO_CHANGELOG_STRICT === "1") requireFullHistory(ROOT);
+requireFullHistory(ROOT);
 
 // `%x00` separators: a commit subject may contain anything, including the
 // characters a naive split would choke on.
