@@ -15,6 +15,7 @@ const PUBLIC = [
   // Consent page, discovery and bearer/PKCE endpoints: each verifies its own credential.
   "GET /oauth/authorize", "POST /oauth/authorize", "POST /oauth/register", "POST /oauth/token",
   "GET /.well-known/oauth-authorization-server", "GET /.well-known/oauth-protected-resource",
+  "GET /.well-known/oauth-protected-resource/mcp",
   "GET /.well-known/agent-card.json", "GET /mcp", "DELETE /mcp", "GET /a2a/v1", "POST /a2a/v1",
   // Closed to a caller that cannot name an existing resource or present its secret (404).
   "POST /api/internal/socket-policy", "GET /api/v1/shell-apps/[id]/session",
