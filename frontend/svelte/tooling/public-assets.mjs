@@ -211,8 +211,7 @@ export function msoPublicAssetsPlugin({ publicDir, buildDir }) {
           return;
         }
 
-        const indexHtml = path.join(buildDir, "index.html");
-        if (trySendFile(indexHtml, res, req.method)) return;
+        if (trySendFile(path.join(buildDir, "index.html"), res, req.method)) return;
         next();
       });
     },
