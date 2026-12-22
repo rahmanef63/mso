@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getManagedAppDefinition, isManagedAppId, listManagedAppDefinitions } from "./catalog";
 import { MANAGED_APP_ACTIONS } from "./types";
 
@@ -77,4 +77,16 @@ describe("managed app catalog", () => {
     expect(n8n.publicPort).toBeUndefined();
   });
 
+});
+
+it("backs 9Router up from the directory its adapter actually mounts", async () => {
+  vi.stubEnv("NINE_ROUTER_DATA", "/srv/9router");
+  vi.resetModules();
+  try {
+    const catalog = await import("./catalog");
+    const { stateDirFor } = await import("./backups");
+    expect(stateDirFor(catalog.getManagedAppDefinition("9router"))).toBe("/srv/9router");
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
