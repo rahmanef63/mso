@@ -99,8 +99,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
   if (presence)
     await touchLocalAgentPresence(presence.principal, presence.sessionId, "ready", presence.instanceId).catch(() => undefined);
 
-  const canonical = canonicalCall(tool, args, resolved.spec), step = canonical.name;
-  const workflowProbe = step === "workflow_status";
+  const canonical = canonicalCall(tool, args, resolved.spec), step = canonical.name, workflowProbe = step === "workflow_status";
   const requestedWorkflowId = typeof args.workflow_id === "string" && args.workflow_id ? args.workflow_id : undefined;
   const flowActor = workflowActor(actor, context), learnedActor = recipeActor(actor, context);
   const lifecycle = step === "workflow_finish" || step === "workflow_cancel";
