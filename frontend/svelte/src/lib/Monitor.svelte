@@ -84,7 +84,7 @@
 </script>
 
 {#if view === "signed-out"}
-  <div class="lock-host" role="status" aria-live="polite" data-monitor-state="signed-out">
+  <div class="lock-host" data-monitor-state="signed-out">
     <LoginForm onSignedIn={() => void monitor.refresh()} />
   </div>
 {:else}

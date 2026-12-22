@@ -16,6 +16,15 @@
     ariaLabel,
     onChange,
   }: AppleSwitchProps = $props();
+
+  // Show the stored value until the owner of `checked` changes it. After a failed save the
+  // box would otherwise keep the wrong state, and the next click would send the old value.
+  function toggle(event: Event) {
+    const box = event.currentTarget as HTMLInputElement;
+    const next = box.checked;
+    box.checked = checked;
+    onChange(next);
+  }
 </script>
 
 <label class="aos-switch" class:is-on={checked} class:is-disabled={disabled}>
@@ -27,7 +36,7 @@
     aria-label={ariaLabel}
     role="switch"
     aria-checked={checked}
-    onchange={(e) => onChange((e.currentTarget as HTMLInputElement).checked)}
+    onchange={toggle}
     class="aos-switch-input"
   />
   <span class="aos-switch-knob" aria-hidden="true"></span>
