@@ -79,3 +79,7 @@ export function formatRelativeTime(raw?: number | string, now = Date.now()): str
   if (diffDay < 30) return `${diffDay}d ago`;
   return new Date(ms).toLocaleDateString();
 }
+
+export function composeSystemPrompt(base: string | undefined, playbookId: string | null): string | undefined {
+  return [base?.trim(), findPlaybook(playbookId)?.instructions].filter(Boolean).join("\n\n") || undefined;
+}
