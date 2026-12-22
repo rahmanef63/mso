@@ -119,6 +119,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `changelog` move the history check into its own file
 - `svelte` keep the preview asset middleware within its size budget
 - `editor` keep the tab controller within the file size ratchet
 - `workflow` keep the mutation route within its size ratchet
