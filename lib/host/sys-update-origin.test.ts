@@ -5,6 +5,7 @@ import { handlePostSysUpdate } from "./sys-update-service";
 // browser on the host itself (http://127.0.0.1:4005) always got 403 and Settings
 // showed "Sign in as an Owner". Same-origin means the request's own host or the
 // configured public origin.
+vi.mock("@/lib/auth/require-session", () => ({ getSessionActor: async () => "test-device" }));
 vi.mock("@/lib/agent/server", () => ({ verifyAuth: async () => true }));
 vi.mock("./self-update", () => ({ getUpdateStatus: async () => ({ current: "abc" }), startUpdate: async () => ({}) }));
 

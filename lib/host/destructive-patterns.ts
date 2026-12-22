@@ -10,6 +10,8 @@
 // Quoted prose or escaped/literal dollar signs may also be refused intentionally.
 export const DESTRUCTIVE: { re: RegExp; why: string }[] = [
   { re: /\brm\b(?:\s+-\S*)*\s+-\S*[rf]\S*\s+(?:--no-preserve-root\s+)?\/(?:\s|$|\*)/, why: "rm -rf on /" },
+  // Root as any operand of a recursive rm: quoted, after `--`, or behind another path.
+  { re: /\brm\b(?=[^;&|\n]*\s(?:--recursive\b|-[A-Za-z]*[rR][A-Za-z]*(?:\s|$)))[^;&|\n]*\s["']?\/[/.]*["']?(?:[\s*;&|)]|$)/, why: "rm -rf on /" },
   { re: /\brm\b(?=[^;&|\n]*\s(?:--recursive\b|-[A-Za-z]*[rR][A-Za-z]*(?:\s|$)))[^;&|\n]*(?:\$[A-Za-z_0-9@*#?$!{(]|`)/, why: "recursive rm with unresolved shell expansion — use an explicit reviewed path" },
   { re: /--no-preserve-root/, why: "rm --no-preserve-root" },
   { re: /\bmkfs(?:\.\w+)?\b/, why: "mkfs (format a filesystem)" },

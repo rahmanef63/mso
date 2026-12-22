@@ -9,6 +9,13 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
+/** The aggregate `cpu` line. Fields 9 and 10 (guest, guest_nice) are already counted
+ *  inside user and nice, so summing them reads a KVM host as busier than it is. */
+export function parseCpuTimes(stat: string): { idle: number; total: number } {
+  const n = stat.split("\n")[0].trim().split(/\s+/).slice(1, 9).map(Number);
+  return { idle: (n[3] || 0) + (n[4] || 0), total: n.reduce((a, b) => a + (b || 0), 0) };
+}
+
 async function cpuSample(): Promise<{ idle: number; total: number }> {
   if (process.platform !== "linux") {
     const times = os.cpus().map((core) => core.times);
@@ -18,14 +25,32 @@ async function cpuSample(): Promise<{ idle: number; total: number }> {
     };
   }
   try {
-    const line = (await fs.readFile("/proc/stat", "utf8")).split("\n")[0];
-    const n = line.trim().split(/\s+/).slice(1).map(Number);
-    const idle = (n[3] || 0) + (n[4] || 0);
-    const total = n.reduce((a, b) => a + (b || 0), 0);
-    return { idle, total };
+    return parseCpuTimes(await fs.readFile("/proc/stat", "utf8"));
   } catch {
     return { idle: 0, total: 0 };
   }
+}
+
+// Container plumbing. A packet for a container crosses its veth, the bridge and the
+// uplink, so adding these to the uplink reported Docker traffic three times over.
+const RELAY_IFACE = /^(?:veth|docker\d|br-|virbr|vnet|cni|flannel|cali|lxc|ifb|dummy)/;
+
+export function parseNetTotals(raw: string): { rx: number; tx: number } {
+  let rx = 0;
+  let tx = 0;
+  for (const line of raw.split("\n").slice(2)) {
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const iface = line.slice(0, colon).trim();
+    if (!iface || iface === "lo" || RELAY_IFACE.test(iface)) continue;
+    const cols = line.slice(colon + 1).trim().split(/\s+/);
+    if (cols.length < 9) continue;
+    const r = Number(cols[0]);
+    const t = Number(cols[8]);
+    if (Number.isFinite(r) && r >= 0) rx += r;
+    if (Number.isFinite(t) && t >= 0) tx += t;
+  }
+  return { rx, tx };
 }
 
 // CPU% needs two /proc/stat samples. Taking both inside one request means every
@@ -42,22 +67,7 @@ async function cpuSample(): Promise<{ idle: number; total: number }> {
 async function netSample(): Promise<{ rx: number; tx: number } | null> {
   if (process.platform !== "linux") return null;
   try {
-    const raw = await fs.readFile("/proc/net/dev", "utf8");
-    let rx = 0;
-    let tx = 0;
-    for (const line of raw.split("\n").slice(2)) {
-      const colon = line.indexOf(":");
-      if (colon < 0) continue;
-      const iface = line.slice(0, colon).trim();
-      if (!iface || iface === "lo") continue;
-      const cols = line.slice(colon + 1).trim().split(/\s+/);
-      if (cols.length < 9) continue;
-      const r = Number(cols[0]);
-      const t = Number(cols[8]);
-      if (Number.isFinite(r) && r >= 0) rx += r;
-      if (Number.isFinite(t) && t >= 0) tx += t;
-    }
-    return { rx, tx };
+    return parseNetTotals(await fs.readFile("/proc/net/dev", "utf8"));
   } catch {
     return null;
   }
