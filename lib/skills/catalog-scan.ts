@@ -39,11 +39,27 @@ export async function readSkillFile(file: string): Promise<string | null> {
   return readBoundedRegularFile(file, SKILL_SCAN_LIMITS.maxSkillBytes, path.dirname(file));
 }
 
+/** The `description` value with its indented continuation lines folded, as YAML would. */
+function frontMatterDescription(yaml: string): string {
+  const lines = yaml.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("description:"));
+  if (start < 0) return "";
+  const first = lines[start].slice("description:".length).trim();
+  const parts = /^[>|][-+\d]*(?:\s+#.*)?$/.test(first) ? [] : [first];
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() && !/^\s/.test(line)) break;
+    parts.push(line.trim());
+  }
+  return parts.filter(Boolean).join(" ").replace(/^["']|["']$/g, "").trim();
+}
+
 export function skillDescription(md: string): string {
-  const yaml = /^---\n([\s\S]*?)\n---/.exec(md)?.[1];
-  const fromYaml = yaml?.match(/^description:\s*(.+)$/m)?.[1]?.replace(/^["']|["']$/g, "").trim();
-  if (fromYaml) return fromYaml;
-  return md.split("\n").find((line) => line.trim() && !line.startsWith("#") && !line.startsWith("---"))?.trim() ?? "";
+  const text = md.replace(/\r\n?/g, "\n");
+  const front = /^---\n([\s\S]*?)\n---/.exec(text);
+  const described = front ? frontMatterDescription(front[1]) : "";
+  if (described) return described;
+  const body = front ? text.slice(front[0].length) : text;
+  return body.split("\n").find((line) => line.trim() && !line.startsWith("#") && !line.startsWith("---"))?.trim() ?? "";
 }
 
 type ClawHubOrigin = {
