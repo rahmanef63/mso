@@ -60,18 +60,28 @@ function lineFromHistory(row: unknown): string | null {
   const role = typeof item.role === "string" ? item.role : "context";
   const text = typeof item.text === "string" ? item.text : typeof item.content === "string" ? item.content : "";
   if (!text.trim()) return null;
-  return `${role}: ${redactText(text.replace(/\s+/g, " ").trim(), 700)}`;
+  // Redaction cost grows with the square of an unbroken run, and only 700 characters are
+  // kept. The margin lets it still see a secret that starts inside the kept part.
+  return `${role}: ${redactText(text.slice(0, 4_000).replace(/\s+/g, " ").trim(), 700)}`;
 }
 
-function summaryFrom(record: AgentSession, at: string): string {
+const MAX_SUMMARY_REQUESTS = 10;
+const MAX_SUMMARY_TURNS = 16;
+
+/** `dropped` are the turns leaving the history: nothing else will remember them. */
+function summaryFrom(record: AgentSession, at: string, dropped: readonly unknown[]): string {
   const prior = record.contextSummary ? redactText(record.contextSummary, 12_000) : "";
-  const turns = record.history.map(lineFromHistory).filter((v): v is string => Boolean(v)).slice(-28);
+  const lines = (dropped.length ? dropped : record.history).map(lineFromHistory).filter((v): v is string => Boolean(v));
+  const turns = lines.slice(-MAX_SUMMARY_TURNS);
+  // The first requests carry the goal and its limits, so they outlive later chatter.
+  const requests = lines.slice(0, -MAX_SUMMARY_TURNS).filter((line) => line.startsWith("user: ")).slice(0, MAX_SUMMARY_REQUESTS);
   const events = record.events.slice(-24).map((e: AgentSessionEvent) =>
     `${e.at} ${e.tool || e.kind}${e.state ? `:${e.state}` : ""}${e.detail ? ` — ${redactText(e.detail, 360)}` : ""}`,
   );
   return [
     `MSO session context compacted at ${at}.`,
     prior ? `Previous compact summary:\n${prior}` : "",
+    requests.length ? `Earlier user requests:\n${requests.map((v) => `- ${v}`).join("\n")}` : "",
     turns.length ? `Key recent conversation turns:\n${turns.map((v) => `- ${v}`).join("\n")}` : "",
     events.length ? `Recent operational timeline:\n${events.map((v) => `- ${v}`).join("\n")}` : "",
   ].filter(Boolean).join("\n\n").slice(0, 32_000);
@@ -103,7 +113,7 @@ export function compactSessionContext(record: AgentSession, at: string): AgentSe
   const retained = retainSessionEvents(appendSemanticSessionEvent(record.events, event), record.eventSeqBase, MAX_EVENTS);
   const next: AgentSession = {
     ...record,
-    contextSummary: summaryFrom(record, at),
+    contextSummary: summaryFrom(record, at, record.history.slice(0, record.history.length - kept.length)),
     history: kept.slice(-MAX_HISTORY),
     events: retained.events,
     eventSeqBase: retained.eventSeqBase,
