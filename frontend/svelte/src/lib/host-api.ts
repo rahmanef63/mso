@@ -149,6 +149,9 @@ export async function loginWithPassword(
       message: "This browser does not hold the bound credential for this device. Sign in from the enrolled browser or approve a new device.",
     };
   }
+  if (status === 500 && err === "not_configured") {
+    return { kind: "error", message: "This host has no usable sign-in settings. Set OS_LOGIN_PASSWORD and OS_SESSION_SECRET in .env.local, then restart MSO." };
+  }
   return { kind: "error", message: status === 403 ? "Request blocked by origin policy." : `Sign-in failed (${status}).` };
 }
 
