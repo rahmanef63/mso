@@ -250,3 +250,37 @@ describe("managed-app proxy guards", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("managed-app proxy deadlines", () => {
+  // Resolves only through its abort signal, like a server that never answers.
+  const hang = (_url: unknown, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
+
+  it("lets a streamed body outlive the header deadline, but still times out silent upstreams", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { proxyManagedApp: GET } = await import("@/lib/managed-apps/proxy-handler");
+      fetchMock.mockResolvedValueOnce(new Response("stream", { status: 200 }));
+      expect((await GET(req("events"), ctx(["events"]))).status).toBe(200);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+
+      fetchMock.mockImplementationOnce(hang);
+      const silent = GET(req("events"), ctx(["events"]));
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect((await silent).status).toBe(502);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops the upstream request when the browser goes away", async () => {
+    const { proxyManagedApp: GET } = await import("@/lib/managed-apps/proxy-handler");
+    fetchMock.mockImplementationOnce(hang);
+    const client = new AbortController();
+    const pending = GET(req("events", { signal: client.signal }), ctx(["events"]));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    client.abort();
+    expect((await pending).status).toBe(502);
+  });
+});

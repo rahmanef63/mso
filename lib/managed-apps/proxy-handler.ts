@@ -29,6 +29,7 @@ import {
 } from "@/lib/managed-apps/proxy-headers";
 
 const BODY_LIMIT = 1_000_000;
+const HEADER_TIMEOUT_MS = 20_000;
 
 function failAncestors(): string {
   const cockpit = splitOriginEnabled() ? cockpitOrigin() : null;
@@ -122,6 +123,11 @@ export async function proxyManagedApp(
     if (read === null) return fail(req, "upstream request body too large", 413);
     body = read;
   }
+  // The deadline covers the response HEADERS only. Applied to the whole exchange it
+  // cut every event stream, model reply and long download off after 20 seconds.
+  const abort = new AbortController();
+  const deadline = setTimeout(() => abort.abort(), HEADER_TIMEOUT_MS);
+  const signal = req.signal ? AbortSignal.any([abort.signal, req.signal]) : abort.signal;
   try {
     const upstream = await fetch(target, {
       method: req.method,
@@ -129,7 +135,7 @@ export async function proxyManagedApp(
       body,
       redirect: "manual",
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal,
     });
     const secure = isSecureRequest(req);
     const cookies = readSetCookies(upstream.headers)
@@ -160,5 +166,7 @@ export async function proxyManagedApp(
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return fail(req, "managed application upstream unavailable", 502);
+  } finally {
+    clearTimeout(deadline);
   }
 }
