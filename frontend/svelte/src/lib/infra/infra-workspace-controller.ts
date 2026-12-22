@@ -29,8 +29,9 @@ export function createInfraWorkspaceController(
   let zones: CloudflareZone[] = [];
   let doctor: DoctorResult[] = [];
   let doctorBusy = false;
+  let inventoryError: string | null = null;
 
-  const emit = (inventoryError: string | null) => {
+  const emit = () => {
     if (disposed) return;
     update({ kind: "ready", tab, providers, doctor, projects, zones, inventoryError, doctorBusy });
   };
@@ -60,9 +61,10 @@ export function createInfraWorkspaceController(
     try {
       providers = await readInfraProviderRows(controller.signal, fetcher, bridge);
       if (disposed || run !== generation) return;
-      const inventoryError = await loadInventory(controller.signal);
+      const failure = await loadInventory(controller.signal);
       if (disposed || run !== generation) return;
-      emit(inventoryError);
+      inventoryError = failure;
+      emit();
     } catch (error) {
       if (disposed || run !== generation || controller.signal.aborted) return;
       const forbidden = error instanceof ApiError && error.status === 403;
@@ -83,7 +85,7 @@ export function createInfraWorkspaceController(
     async runDoctor(id: string | null): Promise<DoctorResult[]> {
       if (disposed) return [];
       doctorBusy = true;
-      emit(null);
+      emit();
       try {
         const results = await runInfraDoctor(id, new AbortController().signal, fetcher, bridge);
         if (!disposed) doctor = results;
@@ -94,7 +96,7 @@ export function createInfraWorkspaceController(
         }
         return [];
       } finally {
-        if (!disposed) { doctorBusy = false; emit(null); }
+        if (!disposed) { doctorBusy = false; emit(); }
       }
     },
     dispose() { disposed = true; generation++; active?.abort(); },
