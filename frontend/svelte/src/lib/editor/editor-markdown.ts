@@ -66,7 +66,7 @@ export function parseMarkdownBlocks(source: string): MdBlock[] {
       continue;
     }
 
-    const fence = line.match(/^\s*```([A-Za-z0-9_+-]*)\s*$/);
+    const fence = line.match(/^\s*```\s*([^\s`]*)/);
     if (fence) {
       const lang = fence[1] ?? "";
       const codeLines: string[] = [];
@@ -124,7 +124,10 @@ export function parseMarkdownBlocks(source: string): MdBlock[] {
       continue;
     }
 
-    const paraLines: string[] = [];
+    // The first line always belongs to the paragraph: nothing above claimed it, and a scan that
+    // consumed no line would repeat forever.
+    const paraLines: string[] = [line.trim()];
+    i++;
     while (
       i < lines.length
       && lines[i].trim()

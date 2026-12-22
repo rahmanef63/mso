@@ -158,29 +158,22 @@ export function tokenizeLines(content: string, language: string): CodeToken[][] 
 
 export function findMatches(content: string, query: string, caseSensitive: boolean): FindMatch[] {
   if (!query) return [];
-  const haystack = caseSensitive ? content : content.toLowerCase();
-  const needle = caseSensitive ? query : query.toLowerCase();
+  // Match on the original text: a lowercased copy can differ in length, which shifts the offsets.
+  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), caseSensitive ? "g" : "gi");
   const matches: FindMatch[] = [];
   let idx = 0;
   let line = 1;
   let lineStart = 0;
-  while (idx <= haystack.length - needle.length) {
-    const hit = haystack.indexOf(needle, idx);
-    if (hit < 0) break;
-    for (let i = idx; i < hit; i++) {
-      if (content.charCodeAt(i) === 10) {
+  for (const found of content.matchAll(pattern)) {
+    for (; idx < found.index; idx++) {
+      if (content.charCodeAt(idx) === 10) {
         line++;
-        lineStart = i + 1;
+        lineStart = idx + 1;
       }
     }
-    matches.push({ start: hit, end: hit + query.length, line, col: hit - lineStart + 1 });
-    idx = hit + Math.max(1, needle.length);
-    for (let i = hit; i < idx; i++) {
-      if (content.charCodeAt(i) === 10) {
-        line++;
-        lineStart = i + 1;
-      }
-    }
+    matches.push({
+      start: found.index, end: found.index + found[0].length, line, col: found.index - lineStart + 1,
+    });
   }
   return matches;
 }
