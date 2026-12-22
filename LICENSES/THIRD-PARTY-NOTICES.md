@@ -78,15 +78,21 @@ Root `devDependencies`:
 
 ## Rust workspace
 
-`rust-shell/Cargo.toml` declares a workspace with two members, both first-party:
-`crates/mso-shell-core` and `crates/mso-shell-host`. Both inherit
-`license = "LicenseRef-PolyForm-Noncommercial-1.0.0"` from the workspace package block.
+Every member of the `rust-shell/Cargo.toml` workspace is first-party and inherits
+`license = "LicenseRef-PolyForm-Noncommercial-1.0.0"` from the workspace package block. So does
+the desktop crate, `rust-shell/desktop-tauri`, which has its own lockfile.
 
-`rust-shell/Cargo.lock` currently resolves **only** these two packages: no third-party crate
-is pinned. The core crate's dependency table is empty by design ("Zero-dependency Rust hybrid
-shell core"), and the host crate depends only on `mso-shell-core`. There is therefore no Rust
-third-party license obligation to record today. A future Tauri v2 desktop member (Stage R1)
-would introduce crates.io dependencies and must update this file in the same change.
+Third-party crates are pinned by `rust-shell/Cargo.lock` and `rust-shell/desktop-tauri/Cargo.lock`.
+Their declared licenses are permissive (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 and similar,
+alone or as a choice), with one exception: the desktop lockfile resolves five MPL-2.0 crates,
+used unmodified: `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` and `selectors`.
+
+List the exact set for either manifest:
+
+```bash
+cargo metadata --locked --format-version 1 --manifest-path rust-shell/Cargo.toml \
+  | jq -r '.packages[] | select(.source != null) | "\(.name) \(.version) \(.license)"'
+```
 
 ## Pinned artifacts downloaded at install time, not committed
 

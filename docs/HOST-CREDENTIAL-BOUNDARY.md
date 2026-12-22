@@ -145,7 +145,8 @@ gateway artifacts).
 
 - File: one owner-only JSON file (proposed `~/.mso/private/vault/vault.json`), one encrypted record per
   entry. XChaCha20-Poly1305 uses `mso-vault/v1`, the record id and its revision as associated
-  data, so an edited, swapped or rolled-back record fails to open. Writes are atomic (new 0600
+  data, so a record whose value, id or revision was edited, or that was swapped with another,
+  fails to open. Restoring a complete older record or file is not detected. Writes are atomic (new 0600
   temp file, fsync, rename, directory fsync) under an exclusive lock file. Reads refuse
   symlinks, files owned by another user and files with group or other bits.
 - Key: 32 random bytes. `VaultKey::from_systemd` reads `$CREDENTIALS_DIRECTORY/mso-vault-key`
