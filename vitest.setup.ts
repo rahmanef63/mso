@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { afterAll } from "vitest";
 
 // Operator machines often sign commits and enable fsmonitor globally. Those
 // settings are inherited by every fixture `git` and stall past the 15s suite
@@ -59,3 +60,20 @@ if (protectedRoots.some((root) => under(real(os.tmpdir()), root))) {
 // fixture before importing store-state. The store creates this directory
 // lazily, so suites that never use MCP leave no files behind.
 process.env.OS_MCP_STORE = path.join(os.tmpdir(), `mso-vitest-mcp-${randomUUID()}`, "mcp.json");
+
+// The same rule for everything else below `~`. More than forty stores default to `~/.mso/...`, and
+// suites that forgot to redirect one wrote to the operator's real auth-devices.json (a new session
+// policy), agent settings.json and private stores. Each test file gets an empty private home, and
+// OS_* settings of the surrounding shell (an MSO terminal exports them) do not reach the tests.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("OS_") && name !== "OS_MCP_STORE" && name !== "OS_TOOL_FORGE_NODE_IMAGE") delete process.env[name];
+}
+const operatorHome = os.homedir();
+// Toolchains found through the home directory keep working; none of these hold MSO state.
+for (const [name, directory] of [["BUN_INSTALL", ".bun"], ["CARGO_HOME", ".cargo"], ["RUSTUP_HOME", ".rustup"], ["PLAYWRIGHT_BROWSERS_PATH", ".cache/ms-playwright"]] as const) {
+  const candidate = path.join(operatorHome, directory);
+  if (!process.env[name] && existsSync(candidate)) process.env[name] = candidate;
+}
+const testHome = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mso-vitest-home-")));
+process.env.HOME = testHome;
+afterAll(() => rmSync(testHome, { recursive: true, force: true }));
