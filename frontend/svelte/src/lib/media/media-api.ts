@@ -1,4 +1,5 @@
 import { ApiError } from "../host-api.ts";
+import { demoElementUrl, demoMediaActive } from "../demo/demo-media.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 export {
   classifyMediaKind,
@@ -65,7 +66,14 @@ export function filterIcons(query: string): IconDefinition[] {
   );
 }
 
+/** For `src` and `href`: in the demo this is a local URL, because elements bypass the fetch interceptor. */
 export function resolveRawMediaUrl(path: string, bridge: ShellBridge = detectShellBridge()): string {
+  if (path.trim() && demoMediaActive()) return demoElementUrl(path);
+  return rawMediaApiUrl(path, bridge);
+}
+
+/** For `fetch`. */
+export function rawMediaApiUrl(path: string, bridge: ShellBridge = detectShellBridge()): string {
   const trimmed = path.trim();
   if (!trimmed) throw new Error("Media path is required.");
   return resolveApiUrl(`/api/v1/fs/raw?path=${encodeURIComponent(trimmed)}`, bridge);
