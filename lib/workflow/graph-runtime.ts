@@ -146,7 +146,7 @@ async function executeNode(node: WorkflowGraphNode, run: WorkflowGraphRun, graph
     if (source === "skills") return { output: await callTool("skills_search", { query: String(config.query ?? node.name), top_k: Number(config.limit) || 12 }, context, resolve), log: "Skill directory queried." };
     throw new Error("directory node source must be tools, workflows, sessions, projects, or skills");
   }
-  const flow = await executeFlowNode(node, config, graph, outputs, runtime); if (flow) return flow;
+  const flow = await executeFlowNode(node, config, graph, outputs, runtime, run); if (flow) return flow;
   if (node.type === "output" && config.saveReport === true) {
     const ref = typeof config.reportFrom === "string" ? config.reportFrom.trim() : "";
     return saveWorkflowReport(ref ? { ...config, value: workflowPath(runtime, ref) } : config, graph, context);
