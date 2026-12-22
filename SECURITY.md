@@ -1,8 +1,8 @@
 # Security Policy
 
 Manef Shell OS is Public Alpha / Developer Preview software. It has not had a
-third-party security audit. Only the latest commit on `main` is supported; there are no
-release branches yet.
+third-party security audit. Fixes land on `main` and reach default installs with the next tagged
+release. Older releases get no backports, so report against the latest release or `main`.
 
 The project's repeatable automated and manual verification lanes are documented in
 [`docs/SECURITY-ASSURANCE.md`](./docs/SECURITY-ASSURANCE.md). They are security evidence, not
@@ -12,7 +12,10 @@ a certification or a substitute for an independent third-party audit.
 
 Do not open a public issue containing exploit details or secrets. GitHub private
 vulnerability reporting is enabled for this repository; use [**Report a vulnerability**](https://github.com/rahmanef63/mso/security/advisories/new).
-Include the affected commit, reproduction steps, impact and sanitized logs.
+Include the affected version or commit, reproduction steps, impact and sanitized logs. One maintainer
+reads these reports, so there is no guaranteed response time and no bug bounty. Please agree on a
+disclosure date in the advisory before you publish details. Test only on a machine you own; the
+public demo sites are not a test target.
 
 Never post passwords, session secrets, API keys, bearer tokens, private file contents,
 Camoufox profile data or full environment files.
@@ -26,6 +29,8 @@ application roles, but they still share the same deployment and underlying Unix 
 - Run MSO as a dedicated non-root user.
 - Prefer Tailscale/VPN for a real deployment.
 - Otherwise use HTTPS plus firewall/allowlist controls in front of the app.
+- Behind a proxy or tunnel, set `OS_TRUSTED_PROXY_HOPS` to the exact number of proxies you control.
+  Unset, all visitors share one login limit; too high, a visitor can forge an address.
 - Do not expose the raw app port directly to the public internet. On laptop/WSL installs,
   `mso gateway start` keeps MSO on loopback and creates an outbound HTTPS tunnel instead. The
   temporary no-domain mode is preview-only; use a named tunnel/TLS reverse proxy plus an upstream
@@ -108,6 +113,11 @@ Fresh installation fetches and verifies the requested Git ref and fails instead 
 short accident tripwire, not a sandbox. Interactive Terminal PTYs are even more direct: raw
 keystrokes cannot be reliably parsed into commands, so authentication and PTY session
 lifecycle—not the one-shot command matcher—are the boundary.
+
+Authenticated raw-file responses allow four concurrent streams per device and sixteen
+per process. Each response is capped at 32 MiB; larger files require bounded byte ranges.
+Streams close after ten idle seconds or sixty total seconds, and cancellation closes
+the pinned descriptor. Saturation returns HTTP 429 before opening the file.
 
 ## Static-analysis and file-safety boundaries
 
@@ -252,11 +262,6 @@ app identity, state path and symlink collisions before writing, then creates an 
 `pre-restore` safety snapshot. See [`docs/MANAGED-APPS.md`](./docs/MANAGED-APPS.md).
 
 ## In scope
-
-Authenticated raw-file responses allow four concurrent streams per device and sixteen
-per process. Each response is capped at 32 MiB; larger files require bounded byte ranges.
-Streams close after ten idle seconds or sixty total seconds, and cancellation closes
-the pinned descriptor. Saturation returns HTTP 429 before opening the file.
 
 - auth/session/device-approval or role-escalation bypass;
 - practical login rate-limit defeat;
