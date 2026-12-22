@@ -25,7 +25,7 @@ const manageActionEnum = Array.isArray(manageActionField?.enum) ? manageActionFi
 const manageProps: Record<string, unknown> = {
   ...manageBase,
   manage_action: { type: "string", enum: manageActionEnum, description: "Management action to run." },
-  operation: { type: "string", description: "Alias for manage_action." },
+  operation: { type: "string", enum: manageActionEnum, description: "Alias for manage_action." },
 };
 
 const integrationActions: CapabilityActionSpec[] = [

@@ -6,6 +6,10 @@ import { importOpenAiProvidedFile } from "./openai-file-upload";
 import { type McpTool, opt, PATH_P, S, str } from "./tool-kit";
 import { requireWorkflowExecCwd, requireWorkflowMutationPath, requireWorkflowProjectTarget } from "./workflow-workspace-guard";
 async function requireDelegatedPath(context: Parameters<McpTool["run"]>[1], target: string) { if (context.scope !== "exec") await assertDelegatedWritePath(target); }
+/** A caller may shorten the 30s request budget, never extend it. */
+function shorterTimeout(value: unknown): { timeoutMs?: number } {
+  return typeof value === "number" && value >= 1 && value < 30_000 ? { timeoutMs: Math.trunc(value) } : {};
+}
 export const MUTATE_TOOLS: McpTool[] = [
   {
     name: "fs_write",
@@ -187,7 +191,7 @@ export const MUTATE_TOOLS: McpTool[] = [
     run: async (a, context) => {
       const cwd = opt(a, "cwd");
       await requireWorkflowExecCwd(context, cwd);
-      return runCommand(str(a, "command"), cwd, await sessionArtifactEnvironment(context));
+      return runCommand(str(a, "command"), cwd, await sessionArtifactEnvironment(context), shorterTimeout(a.timeoutMs));
     },
   },
 ];

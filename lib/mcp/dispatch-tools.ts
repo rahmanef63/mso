@@ -10,6 +10,7 @@ import { structuredResult } from "./dispatch-tool-support";
 export async function dispatchToolCall(req: RpcRequest, scope: Scope, actor?: string, context?: McpAgentContext) {
   const id = req.id ?? null;
   const name = String(req.params?.name ?? ""), args = req.params?.arguments ?? {};
+  if (typeof args !== "object" || Array.isArray(args)) return rpcFail(id, -32602, "tool arguments must be an object");
   const tool = V3_TOOLS_BY_NAME.get(name) ?? (legacyCallsAllowed() ? TOOLS_BY_NAME.get(name) : undefined);
   const profile = context?.toolProfile ?? "full";
   const allowedTools = context?.allowedTools;

@@ -35,6 +35,25 @@ export function resolveCapabilityAction(
   };
 }
 
+export function canonicalToolName(tool: CapabilityTool, args: Record<string, unknown>): string {
+  const resolved = resolveCapabilityAction(tool, args);
+  return resolved.ok && resolved.spec?.canonicalTool ? resolved.spec.canonicalTool : tool.name;
+}
+
+/** The single-purpose identity of a call: a V3 action resolves to the tool it delegates to. */
+export function canonicalCall(tool: CapabilityTool, args: Record<string, unknown>, spec?: CapabilityActionSpec) {
+  if (!spec?.canonicalTool) return { name: tool.name, args };
+  // Runs before validation, so a mapper may still reject the input; validation reports that itself.
+  try { return { name: spec.canonicalTool, args: spec.canonicalArgs?.(args) ?? args }; }
+  catch { return { name: spec.canonicalTool, args }; }
+}
+
+/** What the underlying handler returned, without the V3 success envelope. */
+export function actionResultData(spec: CapabilityActionSpec | undefined, result: unknown): unknown {
+  const envelope = spec && result && typeof result === "object" ? result as { ok?: unknown; action?: unknown; data?: unknown } : null;
+  return envelope?.ok === true && envelope.action === spec?.action && "data" in envelope ? envelope.data : result;
+}
+
 export function invalidActionArgs(input: {
   tool: CapabilityTool;
   args: Record<string, unknown>;

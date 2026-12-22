@@ -15,6 +15,17 @@ function minimalProp(raw: unknown, stripDescription: boolean): Record<string, un
   return Object.keys(out).length ? out : { type: "string" };
 }
 
+/** One tool-wide property must accept every value that any action declaring it accepts: a strict
+ * client rejects a call against the advertised schema before the server can read it. */
+function acceptedEnum(key: string, actions: readonly CapabilityActionSpec[]): unknown[] | undefined {
+  const declared = actions.flatMap((act) => {
+    const props = act.properties ?? {};
+    return Object.hasOwn(props, key) ? [props[key] as { enum?: unknown }] : [];
+  });
+  if (!declared.length || declared.some((prop) => !Array.isArray(prop.enum))) return undefined;
+  return [...new Set(declared.flatMap((prop) => prop.enum as unknown[]))];
+}
+
 export function visibleV3Actions(tool: CapabilityTool, callerScope?: Scope): CapabilityActionSpec[] {
   if (!tool.actions) return [];
   return Object.values(tool.actions).filter(
@@ -46,6 +57,11 @@ export function projectV3InputSchema(
       if (compact && !reqSet.has(key)) continue;
       properties[key] = minimalProp(value, true);
     }
+  }
+  for (const [key, value] of Object.entries(properties) as Array<[string, Record<string, unknown>]>) {
+    if (!Array.isArray(value.enum) || !actions.some((act) => Object.hasOwn(act.properties ?? {}, key))) continue;
+    const accepted = acceptedEnum(key, actions);
+    if (accepted) value.enum = accepted; else delete value.enum;
   }
   const actionEnum = actions.map((a) => a.action);
   const ordered: Record<string, unknown> = {

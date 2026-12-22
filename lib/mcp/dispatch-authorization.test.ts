@@ -38,6 +38,11 @@ describe("tools/call enforces scope even when the tool was never listed", () => 
     expect((await dispatch(call("rm_rf_slash"), "exec")).error).toMatchObject({ code: -32602 });
   });
 
+  it.each([[["a"]], ["text"], [7], [true]])("rejects arguments that are not an object: %j", async (args) => {
+    const r = await dispatch({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "mso_help", arguments: args as never } }, "read");
+    expect(r.error).toMatchObject({ code: -32602, message: "tool arguments must be an object" });
+  });
+
   it("rejects a call missing a required argument before running anything", async () => {
     expect((await dispatch(call("fs_read", {}), "read")).error).toMatchObject({ code: -32602 });
   });

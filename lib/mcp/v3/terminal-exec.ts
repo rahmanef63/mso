@@ -113,7 +113,7 @@ export const TERMINAL_EXEC_ACTIONS: CapabilityActionSpec[] = [
     legacyName: "exec_run",
     description: "Run one bounded shell command as the owner on the validated local target.",
     required: ["command"],
-    properties: { command: str("Shell command line."), cwd: str("Working directory."), path: str("Working directory alias."), timeout_ms: num("Timeout in milliseconds."), ...TARGET_PROPS },
+    properties: { command: str("Shell command line."), cwd: str("Working directory."), path: str("Working directory alias."), timeout_ms: num("Shorter timeout in milliseconds. The limit is 30000."), ...TARGET_PROPS },
     mapArgs: (args) => commandArgs("terminal.execute", args),
   }),
   fromLegacyTool({
@@ -122,7 +122,7 @@ export const TERMINAL_EXEC_ACTIONS: CapabilityActionSpec[] = [
     legacyName: "exec_job_start",
     description: "Start one bounded asynchronous shell job on the validated local target.",
     required: ["command"],
-    properties: { command: str("Shell command line."), cwd: str("Working directory."), path: str("Working directory alias."), timeout_ms: num("Timeout in milliseconds."), ...TARGET_PROPS },
+    properties: { command: str("Shell command line."), cwd: str("Working directory."), path: str("Working directory alias."), timeout_ms: num("Accepted but unused. Jobs stop after 20 minutes."), ...TARGET_PROPS },
     mapArgs: (args) => commandArgs("terminal.job.start", args),
   }),
   fromLegacyTool({
