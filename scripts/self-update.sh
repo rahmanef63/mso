@@ -59,7 +59,7 @@ HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
 CURRENT_BRANCH="$(git branch --show-current 2>/dev/null || true)"
 # Both channels still require the branch checkout: a tag checkout is not requested,
 # and a detached HEAD cannot be fast-forwarded by the next release.
-[ "$CURRENT_BRANCH" = main ] || die "updates require checkout to be on main (current: ${CURRENT_BRANCH:-detached HEAD})"
+[ "$CURRENT_BRANCH" = main ] || die "updates require checkout to be on main (current: ${CURRENT_BRANCH:-detached HEAD, a pinned release}). For a pinned release, re-run the one-line installer"
 printf 'at %s\n' "${HEAD_SHA:0:7}"
 
 if [ "$SHIP_FINALIZE" -eq 1 ]; then
@@ -132,6 +132,8 @@ if [ "$REBUILD_ONLY" -eq 0 ]; then
   # Cheap when nothing changed (~250ms), and a pulled commit may have moved a
   # dependency. node-pty is in trustedDependencies, so its native build runs here.
   bun install --frozen-lockfile || die "bun install --frozen-lockfile failed"
+  # The UI has its own lockfile; a stale tree would fail verification or ship old code.
+  [ ! -f "$ROOT/frontend/svelte/bun.lock" ] || (cd "$ROOT/frontend/svelte" && bun install --frozen-lockfile) || die "Svelte UI bun install --frozen-lockfile failed"
   node -e "require('node-pty')" || die "node-pty did not load after install — terminal/PTY routes require it"
 fi
 

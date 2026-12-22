@@ -24,4 +24,13 @@ describe("gateway public-origin canonicalization", () => {
     expect(snapshot.text).toContain("KEEP_ME=1");
     expect(snapshot.mode).toBe(0o600);
   });
+
+  it("warns about the shared login limit until a proxy hop count is chosen, without choosing one", () => {
+    const f = fixture();
+    fs.writeFileSync(f.envFile, "KEEP_ME=1\n");
+    expect(runGateway(["domain", "set", "https://new.example.test"], f.baseEnv)).toContain("OS_TRUSTED_PROXY_HOPS=1");
+    expect(readFileSnapshot(f.envFile).text).not.toContain("OS_TRUSTED_PROXY_HOPS");
+    fs.appendFileSync(f.envFile, "OS_TRUSTED_PROXY_HOPS=2\n");
+    expect(runGateway(["domain", "set", "https://new.example.test"], f.baseEnv)).not.toContain("OS_TRUSTED_PROXY_HOPS");
+  });
 });

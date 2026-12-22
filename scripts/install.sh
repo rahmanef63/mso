@@ -90,6 +90,16 @@ fetch "$CORE_URL" "$TMP_INSTALLER" "$CORE_SHA256"
 [ "$(tail -n 1 "$TMP_INSTALLER")" = "$CORE_EOF" ] || fail 'EOF marker missing'
 bash -n "$TMP_INSTALLER"
 
+if [[ $os = Linux && " $* " != *" --help "* && " $* " != *" -h "* ]]; then
+  [ "$(id -u)" -ne 0 ] || fail 'run this as a normal user, not root. To create one:
+  adduser mso && usermod -aG sudo mso && su - mso
+then run the same command again.'
+  # A core that does not install unzip itself fails without naming it.
+  if ! grep -q unzip "$TMP_INSTALLER" && ! command -v unzip >/dev/null && ! command -v bun >/dev/null; then
+    fail 'unzip is needed to install Bun. Run: sudo apt-get install -y unzip   (or your package manager), then retry.'
+  fi
+fi
+
 if [ "$os" = Darwin ]; then
   # Lima mounts the host home. Pass only a local launcher to the verified shim.
   [[ $tmp =~ ^/[a-zA-Z0-9_./-]+$ ]] || fail 'Unsupported Lima home path'

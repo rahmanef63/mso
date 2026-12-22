@@ -35,7 +35,10 @@ remote_version() {
 }
 require_checkout() {
   git_root || fail "$ROOT is not a Git checkout; reinstall from the official repository"
-  [ "$(git -C "$ROOT" branch --show-current)" = main ] || fail "updates require the installed checkout to be on main"
+  local branch
+  branch="$(git -C "$ROOT" branch --show-current)"
+  [ -n "$branch" ] || fail "updates require the installed checkout to be on main; this one is pinned to release commit $(git -C "$ROOT" rev-parse --short HEAD). Re-run the one-line installer to move to the next release, or pass it --ref main to follow main with mso update"
+  [ "$branch" = main ] || fail "updates require the installed checkout to be on main (current: $branch)"
   [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail "checkout has local changes; refusing to overwrite them"
 }
 fetch_main() { update_git_fetch_origin "$ROOT" main --tags || fail "could not reach origin/main"; }
@@ -306,6 +309,7 @@ offline_build_locked() {
   rust_before="$(update_rust_inventory)" || fail "cannot establish Rust shell update prerequisites"
   update_gateway_quiesce_all
   (cd "$ROOT" && bun install --frozen-lockfile) || fail "dependency install failed"
+  [ ! -f "$ROOT/frontend/svelte/bun.lock" ] || (cd "$ROOT/frontend/svelte" && bun install --frozen-lockfile) || fail "Svelte UI dependency install failed"
   (cd "$ROOT" && bash scripts/verify-build.sh) || fail "candidate build verification failed"
   (cd "$ROOT" && bun run svelte:build) || fail "production build failed"
   local cargo_bin
