@@ -183,6 +183,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Build**
 
+- `deps` upgrade the vault cipher and keep wiping its key
 - `desktop` commit the tauri dependency lockfile
 
 **Other**
