@@ -38,16 +38,12 @@ export function wantsErrorPage(req: Request): boolean {
 // the failure string — which is also authored here, but sits next to path input — is not.
 const HINTS: Record<string, string> = {
   unauthorized:
-    "Sign out of the cockpit and sign in again. The session cookie is only given " +
-    "<code>Domain=</code> at the moment it is ISSUED, so a session created before " +
-    "<code>OS_SESSION_COOKIE_DOMAIN</code> was configured is host-only and is never sent " +
-    "to this host. The cockpit keeps working, and only the dashboard fails.",
+    "This dashboard session is missing or has expired. Close this window and open the " +
+    "app again from MSO. If that does not help, sign in again to MSO first.",
   "managed application dashboards are not served on this origin":
     "This deployment serves no managed-app dashboards. Set " +
-    "<code>NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE</code> and " +
-    "<code>OS_SESSION_COOKIE_DOMAIN</code> (both, or neither), then REBUILD: the " +
-    "template is baked into the client bundle at build time, so a restart alone leaves " +
-    "the browser pointed at the old URL.",
+    "<code>NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE</code> in <code>.env.local</code>, for " +
+    "example <code>{id}.mso.example.com</code>, then restart MSO.",
   "managed application upstream unavailable":
     "The application is not answering on its loopback port. Start it from its MSO " +
     "window (Details → Start), or check its logs there.",

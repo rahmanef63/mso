@@ -217,8 +217,8 @@ describe("managed-app proxy guards", () => {
   });
 
   // Displaying the error was half the job; the frame is a surface a person reads. A
-  // 401 here is most often a session issued before OS_SESSION_COOKIE_DOMAIN was set —
-  // host-only, so never sent to this host — which no status code can convey.
+  // 401 here is most often an expired dashboard ticket, and reopening the app from MSO
+  // fixes it, which no status code can convey.
   it("renders a failure as a page for the frame and as JSON for the upstream's fetch", async () => {
     const { managedAppSession } = await import("@/lib/managed-apps/session");
     const { GET } = await import("./[id]/proxy/[[...path]]/route");
@@ -226,7 +226,9 @@ describe("managed-app proxy guards", () => {
     vi.mocked(managedAppSession).mockResolvedValueOnce(null);
     const framed = await GET(req("chat", { headers: { "sec-fetch-dest": "iframe" } }), ctx(["chat"]));
     expect(framed.headers.get("content-type")).toContain("text/html");
-    expect(await framed.text()).toContain("sign in again");
+    const page = await framed.text();
+    expect(page).toContain("open the app again from MSO");
+    expect(page).not.toContain("OS_SESSION_COOKIE_DOMAIN");
 
     vi.mocked(managedAppSession).mockResolvedValueOnce(null);
     const xhr = await GET(req("api/status", { headers: { "sec-fetch-dest": "empty" } }), ctx(["api", "status"]));
