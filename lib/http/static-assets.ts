@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { MsoRequest, MsoResponse } from "./mso-fetch";
 import { injectScriptNonces } from "./csp-nonce";
+import { rangeResponse } from "./byte-range";
 
 const brotliCompressAsync = promisify(zlib.brotliCompress);
 const gzipAsync = promisify(zlib.gzip);
@@ -172,6 +173,10 @@ export async function tryServeStatic(
         const etag = formatEtag(opened.stat.size, opened.stat.mtimeMs, dynamicEncoding);
         headers.set("etag", etag);
         if (etagMatches(ifNoneMatch, etag)) return new MsoResponse(null, { status: 304, headers });
+        if (!compressible) {
+          const partial = await rangeResponse(opened.handle, opened.stat.size, headers, req);
+          if (partial) return partial;
+        }
         if (method === "HEAD" && !dynamicEncoding) {
           headers.set("content-length", String(opened.stat.size));
           return new MsoResponse(null, { status: 200, headers });
