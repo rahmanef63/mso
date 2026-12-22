@@ -20,7 +20,9 @@ export function exportDocumentDataUrl(
   qualityPercent: number,
 ): string {
   const canvas = document.createElement("canvas");
-  const ok = renderDocumentToCanvas(canvas, doc, { imageMap, showSelection: false });
+  // JPEG has no alpha: without a backdrop, transparent areas come out black.
+  const flat = format === "jpeg" && doc.background === "transparent" ? { ...doc, background: "#ffffff" } : doc;
+  const ok = renderDocumentToCanvas(canvas, flat, { imageMap, showSelection: false });
   if (!ok) throw new Error("Canvas 2D context is unavailable.");
   const mime = exportFormatMime(format);
   const quality = clampNumber(qualityPercent, 10, 100) / 100;

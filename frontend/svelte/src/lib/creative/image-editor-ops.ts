@@ -3,6 +3,7 @@ import {
   type EditorLayer, type Point, type ShapeLayer,
 } from "./image-editor-types.ts";
 import { clampNumber, cloneDocument, createId } from "./image-editor-doc-utils.ts";
+import { stageRectToDocRect } from "./image-editor-geometry.ts";
 import { jsonClone } from "./json-clone.ts";
 
 export function reorderLayer(layers: readonly EditorLayer[], id: string, delta: -1 | 1): EditorLayer[] {
@@ -132,21 +133,22 @@ export function buildAspectCropRect(docWidth: number, docHeight: number, aspect:
     h = docHeight;
     w = h * entry.ratio;
   }
-  const width = Math.max(16, Math.round(w));
-  const height = Math.max(16, Math.round(h));
+  const width = Math.max(Math.min(16, docWidth), Math.round(w));
+  const height = Math.max(Math.min(16, docHeight), Math.round(h));
   return { x: Math.round((docWidth - width) / 2), y: Math.round((docHeight - height) / 2), width, height };
 }
 
 export function clampCropRect(rect: CropRect, docWidth: number, docHeight: number): CropRect {
-  const width = Math.round(clampNumber(rect.width, 16, docWidth));
-  const height = Math.round(clampNumber(rect.height, 16, docHeight));
+  const width = Math.round(clampNumber(rect.width, Math.min(16, docWidth), docWidth));
+  const height = Math.round(clampNumber(rect.height, Math.min(16, docHeight), docHeight));
   const x = Math.round(clampNumber(rect.x, 0, Math.max(0, docWidth - width)));
   const y = Math.round(clampNumber(rect.y, 0, Math.max(0, docHeight - height)));
   return { x, y, width, height };
 }
 
-export function applyCropToDocument(doc: EditorDocument, rawCrop: CropRect): EditorDocument {
-  const crop = clampCropRect(rawCrop, doc.width, doc.height);
+/** `stageCrop` is what the person sees: coordinates of the rotated and flipped stage. */
+export function applyCropToDocument(doc: EditorDocument, stageCrop: CropRect): EditorDocument {
+  const crop = clampCropRect(stageRectToDocRect(stageCrop, doc), doc.width, doc.height);
   const layers: EditorLayer[] = doc.layers.map((layer) => {
     if (layer.kind === "image" || layer.kind === "text" || layer.kind === "shape") {
       return { ...layer, x: layer.x - crop.x, y: layer.y - crop.y };
