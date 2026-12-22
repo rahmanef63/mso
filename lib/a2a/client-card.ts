@@ -24,15 +24,9 @@ function cardText(value: unknown, field: string, max = 500): string {
 }
 
 function cardStrings(value: unknown, max = 100): string[] {
-  return Array.isArray(value)
-    ? value
-        .filter(
-          (row): row is string =>
-            typeof row === "string" && Boolean(row.trim()),
-        )
-        .map((row) => row.trim().slice(0, 200))
-        .slice(0, max)
-    : [];
+  if (!Array.isArray(value)) return [];
+  const rows = value.filter((row): row is string => typeof row === "string" && Boolean(row.trim()));
+  return rows.map((row) => row.trim().slice(0, 200)).slice(0, max);
 }
 
 function supportsV1(value: string): boolean {
