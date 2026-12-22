@@ -61,3 +61,11 @@ describe("terminal stream replay", () => {
     expect(sessions.get(id)!.listeners.size).toBe(0);
   });
 });
+
+it("holds the eight-shell cap when opens arrive together", async () => {
+  const results = await Promise.allSettled(
+    Array.from({ length: 12 }, () => openPty({ cols: 80, rows: 24, owner: "owner" })),
+  );
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(8);
+  expect(pty.emit).toHaveLength(8);
+});

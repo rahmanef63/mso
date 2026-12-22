@@ -99,15 +99,6 @@ describe("PTY session limits and ownership", () => {
     await expect(openPty({ cols: 80, rows: 24, owner: OWNER })).rejects.toThrow(/Too many terminal sessions/);
   });
 
-  it("holds the cap when opens arrive together", async () => {
-    const { openPty } = await importPty();
-    const results = await Promise.allSettled(
-      Array.from({ length: 12 }, () => openPty({ cols: 80, rows: 24, owner: OWNER })),
-    );
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(8);
-    expect(fakePtys).toHaveLength(8);
-  });
-
   it("releases the slot when a session is closed → next open succeeds", async () => {
     const { openPty, closePty, attachPty } = await importPty();
     const ids: string[] = [];
