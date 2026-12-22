@@ -31,6 +31,14 @@ async function bounded<T>(signal: AbortSignal | undefined, run: (charge: (bytes?
   } finally { clearTimeout(timer); }
 }
 
+/** A link opens as its target. One that is broken or leaves the read roots keeps the
+ * generic folder kind, so the listing says nothing about what lies outside. */
+async function linkKind(link: string): Promise<"dir" | "file"> {
+  const target = await resolveReadable(link).catch(() => null);
+  const stat = target ? await fs.stat(target).catch(() => null) : null;
+  return stat && !stat.isDirectory() ? "file" : "dir";
+}
+
 export async function listDir(requested: string, includeHidden = true, signal?: AbortSignal): Promise<FsList> {
   return bounded(signal, async (charge) => {
     charge();
@@ -52,7 +60,7 @@ export async function listDir(requested: string, includeHidden = true, signal?: 
       for (const item of pending) {
         const stat = await fs.lstat(path.join(real, item.name)).catch(() => null);
         const entry = {
-          name: item.name, kind: item.kind, size: stat?.size ?? 0, ext: item.ext,
+          name: item.name, kind: stat?.isSymbolicLink() ? await linkKind(path.join(real, item.name)) : item.kind, size: stat?.size ?? 0, ext: item.ext,
           ...(stat && Number.isFinite(stat.mtimeMs) ? { mtime: stat.mtimeMs } : {}),
         };
         charge(Buffer.byteLength(JSON.stringify(entry)));
