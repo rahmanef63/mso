@@ -100,7 +100,7 @@ kv_args() { local j='{}' kv k v; for kv in "$@"; do k="${kv%%=*}"; v="${kv#*=}"
   if [[ "$v" =~ ^-?[0-9]+([.][0-9]+)?$ || "$v" == "true" || "$v" == "false" ]]; then
     j=$(jq -c --arg k "$k" --argjson v "$v" '.+{($k):$v}' <<<"$j")
   else j=$(jq -c --arg k "$k" --arg v "$v" '.+{($k):$v}' <<<"$j"); fi; done; printf '%s' "$j"; }
-json_arg() { jq -e . >/dev/null 2>&1 <<<"${1-}" || die "not valid JSON: ${1-}"; printf '%s' "$1"; }
+json_arg() { jq -e . <<<"${1-}" >/dev/null 2>&1 || die "not valid JSON: ${1-}"; printf '%s' "$1"; }
 
 # POST a JSON value that may contain a credential without putting the JSON in
 # curl's argv. We force a fresh login first so there is no retry that would need to

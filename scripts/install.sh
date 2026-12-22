@@ -90,7 +90,7 @@ fetch "$CORE_URL" "$TMP_INSTALLER" "$CORE_SHA256"
 [ "$(tail -n 1 "$TMP_INSTALLER")" = "$CORE_EOF" ] || fail 'EOF marker missing'
 bash -n "$TMP_INSTALLER"
 
-if [[ $os = Linux && " $*" != *" -"?(-)h* ]]; then
+if [[ $os = Linux && ! " $*" =~ \ --?h ]]; then
   [ "$(id -u)" -ne 0 ] || fail 'not as root. Run: adduser mso && usermod -aG sudo mso && su - mso'
   grep -q unzip "$tmp/core" || command -v unzip bun >/dev/null || fail 'Bun needs unzip: sudo apt-get install -y unzip'
 fi
