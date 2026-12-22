@@ -1,11 +1,11 @@
-import { detectLanguage, type CursorPos } from "./editor-api.ts";
-import { ApiError, readTextFile, writeTextFile } from "../files/files-api.ts";
-import { checkDisk } from "../files/files-disk-check.ts";
+import type { CursorPos } from "./editor-api.ts";
+import { readTextFile, writeTextFile } from "../files/files-api.ts";
+import { editorErrorText, saveConflict } from "./editor-save-check.ts";
 import { decodeFileText, encodeFileText } from "../files/files-text-format.ts";
 import type {
   EditorTab, EditorWorkspaceSnapshot, MultiTabOptions, MultiTabState,
 } from "./editor-tab-types.ts";
-import { makeTab } from "./editor-tab-factory.ts";
+import { fromTabSnapshot, makeTab, toTabSnapshot } from "./editor-tab-factory.ts";
 
 export function createMultiTabEditor(
   update: (state: MultiTabState) => void,
@@ -74,8 +74,7 @@ export function createMultiTabEditor(
       return true;
     } catch (err) {
       if (disposed || generations.get(path) !== run || ctrl.signal.aborted) return false;
-      const message = err instanceof ApiError
-        ? err.message : "Could not open file. Check the backend and retry.";
+      const message = editorErrorText(err, "Could not open file. Check the backend and retry.");
       patchTab(path, { loading: false, error: message });
       emit();
       return false;
@@ -157,20 +156,9 @@ export function createMultiTabEditor(
     patchTab(targetPath, { saving: true, notice: null, actionError: null });
     emit();
     try {
-      if (!overwrite) {
-        const expected = tab.isNew ? null : tab.savedContent;
-        const verdict = await checkDisk(targetPath, expected, ctrl.signal, fetcher, options.bridge);
-        if (disposed || generations.get(targetPath) !== run) return false;
-        if (verdict === "changed") {
-          patchTab(targetPath, {
-            saving: false, conflict: true, actionError: tab.isNew
-              ? "Not saved: a file with this name already exists."
-              : "Not saved: this file changed on disk after you opened it.",
-          });
-          emit();
-          return false;
-        }
-      }
+      const conflict = overwrite ? null : await saveConflict(tab, ctrl.signal, fetcher, options.bridge);
+      if (disposed || generations.get(targetPath) !== run) return false;
+      if (conflict) { patchTab(targetPath, conflict); emit(); return false; }
       await writeTextFile(targetPath, encodeFileText(contentSnap, tab.eol), ctrl.signal, fetcher, options.bridge);
       if (disposed || generations.get(targetPath) !== run) return false;
       const latest = tabs.find((t) => t.path === targetPath);
@@ -183,8 +171,7 @@ export function createMultiTabEditor(
       return true;
     } catch (err) {
       if (disposed || generations.get(targetPath) !== run || ctrl.signal.aborted) return false;
-      const message = err instanceof ApiError
-        ? err.message : "Could not save file. Check the backend and retry.";
+      const message = editorErrorText(err, "Could not save file. Check the backend and retry.");
       patchTab(targetPath, { saving: false, notice: null, actionError: message });
       emit();
       return false;
@@ -207,20 +194,13 @@ export function createMultiTabEditor(
   function snapshot(): EditorWorkspaceSnapshot {
     return {
       activePath,
-      tabs: tabs.filter((t) => !t.loading && !t.error).map((t) => ({
-        path: t.path, language: t.language, content: t.content,
-        savedContent: t.savedContent, dirty: t.dirty, isNew: t.isNew, eol: t.eol, readOnly: t.readOnly,
-      })),
+      tabs: tabs.filter((t) => !t.loading && !t.error).map(toTabSnapshot),
     };
   }
 
   function restoreSnapshot(snap: EditorWorkspaceSnapshot | null | undefined): boolean {
     if (disposed || !snap || !Array.isArray(snap.tabs) || snap.tabs.length === 0) return false;
-    tabs = snap.tabs.map((t) => makeTab(t.path, {
-      language: t.language || detectLanguage(t.path),
-      content: t.content, savedContent: t.savedContent, dirty: Boolean(t.dirty || t.isNew), isNew: Boolean(t.isNew),
-      eol: t.eol ?? "\n", readOnly: t.readOnly ?? null,
-    }));
+    tabs = snap.tabs.map(fromTabSnapshot);
     activePath = snap.activePath && tabs.some((t) => t.path === snap.activePath)
       ? snap.activePath : tabs[0].path;
     globalError = null;
