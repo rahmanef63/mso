@@ -97,7 +97,7 @@
       style:background={active?.clip.backdropColor ?? "#11131a"}
       role="region"
       aria-label="Stage preview ({preset.label})"
-      aria-live="polite"
+      aria-live={playing ? "off" : "polite"}
     >
       {#if active}
         <div class="stage-hud">

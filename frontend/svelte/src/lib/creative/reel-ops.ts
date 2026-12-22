@@ -74,21 +74,15 @@ export function splitClipAtTime(
   const rel = playheadSec - start;
   const splitOffset = rel >= 0.5 && rel <= eff - 0.5 ? Math.round(rel * 10) / 10 : Math.round((eff / 2) * 10) / 10;
   const firstDur = Math.max(0.5, splitOffset);
-  const secondDur = Math.max(0.5, Math.round((eff - firstDur) * 10) / 10);
-  const partA: ReelTimelineClip = {
-    ...target,
-    durationSec: firstDur,
-    trimInSec: 0,
-    trimOutSec: 0,
-  };
+  // Trims are offsets into the source, so part 2 has to start where part 1 stops.
+  const cutSec = Math.round((target.trimInSec + firstDur) * 10) / 10;
+  const partA: ReelTimelineClip = { ...target, durationSec: cutSec, trimOutSec: 0 };
   const createdId = `${target.id}-split-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
   const partB: ReelTimelineClip = {
     ...target,
     id: createdId,
     title: `${target.title} (Part 2)`,
-    durationSec: secondDur,
-    trimInSec: 0,
-    trimOutSec: 0,
+    trimInSec: cutSec,
     transition: "cut",
   };
   const next = [...clips];
@@ -167,6 +161,7 @@ export function buildStoryboardExport(project: ReelProjectState) {
       id: clip.id,
       title: clip.title,
       path: clip.path,
+      ...(clip.externalUrl ? { externalUrl: clip.externalUrl } : {}),
       startSec,
       durationSec,
       rawDurationSec: clip.durationSec,

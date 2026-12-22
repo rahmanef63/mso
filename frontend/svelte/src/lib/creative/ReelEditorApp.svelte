@@ -21,13 +21,13 @@
     createHistory,
     duplicateClip,
     patchClipTrim,
-    pushHistory,
     redoHistory,
     resolveActiveCaptions,
     resolveTimelineClipAtTime,
     splitClipAtTime,
     undoHistory,
   } from "./reel-ops.ts";
+  import { commitEdit, liveEditKey, patchCaption, type LiveEdit } from "./reel-edits.ts";
   import { captureStageSnapshot, downloadJsonFile, slugifyFilename } from "./reel-snapshot.ts";
   import ReelInspectorBin from "./ReelInspectorBin.svelte";
   import ReelProjectBar from "./ReelProjectBar.svelte";
@@ -60,8 +60,12 @@
     project.captions.find((c) => c.id === selectedCaptionId) ?? activeCaption ?? project.captions[0] ?? null,
   );
 
-  function commit(updater: (curr: ReelProjectState) => ReelProjectState) {
-    history = pushHistory(history, updater(project));
+  let lastEdit: LiveEdit | null = null;
+
+  function commit(updater: (curr: ReelProjectState) => ReelProjectState, key: string | null = null) {
+    const res = commitEdit(history, updater(project), lastEdit, key, Date.now());
+    history = res.stack;
+    lastEdit = res.last;
   }
 
   $effect(() => {
@@ -91,6 +95,7 @@
   function handleUndo() {
     if (!canUndo) return;
     playing = false;
+    lastEdit = null;
     history = undoHistory(history);
     notice = { tone: "ok", text: "Undid last edit." };
   }
@@ -98,6 +103,7 @@
   function handleRedo() {
     if (!canRedo) return;
     playing = false;
+    lastEdit = null;
     history = redoHistory(history);
     notice = { tone: "ok", text: "Redid edit." };
   }
@@ -150,7 +156,7 @@
   }
 
   function handlePatchClip(id: string, patch: Partial<ReelTimelineClip>) {
-    commit((curr) => ({ ...curr, clips: curr.clips.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+    commit((curr) => ({ ...curr, clips: curr.clips.map((c) => (c.id === id ? { ...c, ...patch } : c)) }), liveEditKey(`clip:${id}`, patch));
   }
 
   function handlePatchTrim(id: string, trimIn: number, trimOut: number) {
@@ -158,13 +164,13 @@
   }
 
   function handleAddCaption(text = "New caption") {
-    const created = createCaption({ text, startSec: safePlayhead, endSec: Math.max(totalSec, safePlayhead + 3) });
+    const created = createCaption({ text, startSec: safePlayhead, endSec: Math.min(totalSec, safePlayhead + 3) });
     commit((curr) => ({ ...curr, captions: [...curr.captions, created] }));
     selectedCaptionId = created.id;
   }
 
   function handlePatchCaption(id: string, patch: Partial<ReelCaption>) {
-    commit((curr) => ({ ...curr, captions: curr.captions.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+    commit((curr) => ({ ...curr, captions: curr.captions.map((c) => (c.id === id ? patchCaption(c, patch) : c)) }), liveEditKey(`caption:${id}`, patch));
   }
 
   function handleDeleteCaption(id: string) {
@@ -196,7 +202,7 @@
 <section class="reel-root" aria-labelledby="reel-editor-title">
   <ReelProjectBar title={project.title} aspect={project.aspect} fps={project.fps}
     {canUndo}
-    {canRedo} onTitleChange={(title) => commit((curr) => ({ ...curr, title }))} onAspectChange={(aspect: AspectRatioId) => commit((curr) => ({ ...curr, aspect }))} onFpsChange={(fps: ReelFps) => commit((curr) => ({ ...curr, fps }))} onUndo={handleUndo} onRedo={handleRedo} onExportSnapshot={exportSnapshot} onExportJson={exportJson}
+    {canRedo} onTitleChange={(title) => commit((curr) => ({ ...curr, title }), "project:title")} onAspectChange={(aspect: AspectRatioId) => commit((curr) => ({ ...curr, aspect }))} onFpsChange={(fps: ReelFps) => commit((curr) => ({ ...curr, fps }))} onUndo={handleUndo} onRedo={handleRedo} onExportSnapshot={exportSnapshot} onExportJson={exportJson}
   />
 
   {#if notice}
@@ -224,6 +230,6 @@
     onSeek={(sec) => { playing = false; playheadSec = sec; selectedClipId = active?.clip.id ?? null; }}
     onSelectClip={selectClip} onSelectCaption={(id) => { selectedCaptionId = id; }} onSplitClip={handleSplit} onDuplicateClip={handleDuplicate}
     onReorderClip={(idx, delta) => commit((curr) => ({ ...curr, clips: moveItem(curr.clips, idx, delta) }))} onDeleteClip={handleDeleteClip} onTrimCommit={handlePatchTrim} onTransitionChange={(id, transition: ClipTransition) => handlePatchClip(id, { transition })} onAddCaptionAtPlayhead={() => handleAddCaption("New caption")} onDeleteCaption={handleDeleteCaption}
-    onAudioPatch={(patch: Partial<ReelAudioTrack>) => commit((curr) => ({ ...curr, audio: { ...curr.audio, ...patch } }))}
+    onAudioPatch={(patch: Partial<ReelAudioTrack>) => commit((curr) => ({ ...curr, audio: { ...curr.audio, ...patch } }), liveEditKey("audio", patch))}
   />
 </section>
