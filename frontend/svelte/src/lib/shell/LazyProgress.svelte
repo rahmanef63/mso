@@ -8,8 +8,9 @@
 
 <div class="lazy-progress" data-placement={placement}>
   {#if retry}
-    <span role="alert">Could not load {name}.</span>
+    <span role="alert">Could not load {name}. If MSO was just updated, reload the page.</span>
     <button type="button" onclick={retry}>Retry</button>
+    <button type="button" onclick={() => location.reload()}>Reload MSO</button>
   {:else}
     <span role="status">Loading {name}…</span>
     <div class="track" role="progressbar" aria-label={`Loading ${name}`}></div>
@@ -30,6 +31,8 @@
     overflow-wrap: anywhere;
     color: var(--text);
   }
+
+  .lazy-progress[data-placement] button { white-space: nowrap; }
 
   .lazy-progress[data-placement] {
     position: fixed;
