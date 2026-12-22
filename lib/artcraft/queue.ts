@@ -148,6 +148,14 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
           const failed: ArtCraftJobRecord = { ...running, status: "failed", errorCode: "SPAWN_FAILED", errorMessage: err instanceof Error ? err.message : String(err), finishedAt: nowIso(), progressMessage: "Failed: SPAWN_FAILED" };
           await persistJob(dirs, failed); return failed;
         }
+        // Before the first await: a worker can exit, or fail to start, while its state is being stored.
+        if (child.stdout) child.stdout.on("data", (chunk: Buffer) => append(chunk, false)); if (child.stderr) child.stderr.on("data", (chunk: Buffer) => append(chunk, true));
+        let spawnError: Error | null = null;
+        const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+          let settled = false;
+          const finish = (code: number | null, signal: NodeJS.Signals | null): void => { if (!settled) { settled = true; resolve({ code, signal }); } };
+          child.once("error", (err: Error) => { spawnError = err; finish(null, null); }); child.once("close", (code: number | null, signal: NodeJS.Signals | null) => finish(code, signal));
+        });
         const pid = child.pid ?? 0, unitName = spawnSpec.unitName;
         let resolveDone: () => void = () => {}; const done = new Promise<void>((resolve) => { resolveDone = resolve; });
         const entry: ActiveEntry = { pid, unitName, cancelRequested: false, done };
@@ -157,13 +165,7 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
         const sampleTimer = setInterval(() => { void sample(); }, 80);
         let timedOut = false;
         const timeoutTimer = setTimeout(() => { timedOut = true; void killProcessTree(pid, unitName); }, timeoutMs);
-        if (child.stdout) child.stdout.on("data", (chunk: Buffer) => append(chunk, false)); if (child.stderr) child.stderr.on("data", (chunk: Buffer) => append(chunk, true));
-        let spawnError: Error | null = null;
-        const exit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
-          let settled = false;
-          const finish = (code: number | null, signal: NodeJS.Signals | null): void => { if (!settled) { settled = true; resolve({ code, signal }); } };
-          child.once("error", (err: Error) => { spawnError = err; finish(null, null); }); child.once("close", (code: number | null, signal: NodeJS.Signals | null) => finish(code, signal));
-        });
+        const exit = await exited;
         clearInterval(sampleTimer); clearTimeout(timeoutTimer); await sample();
         const reapedCleanly = await reapProcessGroup(pid, unitName);
         const after = await sampleProcessTreeRssMiB(process.pid);
