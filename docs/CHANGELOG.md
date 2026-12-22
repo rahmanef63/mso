@@ -128,6 +128,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `browser` use one variable for optional screenshots
 - `assistant` expect the read of the host's provider settings
 - `cli` read the finder result the way the CLI does so no byte is lost at exit
 - `managed-apps` expect the ticket session advice and run the files safety browser test
