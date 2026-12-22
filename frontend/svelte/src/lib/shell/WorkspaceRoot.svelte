@@ -65,6 +65,8 @@
   const BUILD_MODE = typeof __MSO_BUILD_MODE__ === "string" ? __MSO_BUILD_MODE__ : "dev";
   const DEMO_ACTIVE = typeof window !== "undefined" && isDemoMode(window.location, BUILD_MODE);
   if (DEMO_ACTIVE) installDemoFetch();
+  /** Kept on every address, so a reload inside the demo stays in the demo. */
+  const DEMO_QUERY = DEMO_ACTIVE && BUILD_MODE !== "demo" ? "?demo=1" : "";
   setContext("mso-demo", DEMO_ACTIVE);
   const APP_BY_ID = new Map(DOCK_APPS.map((item) => [item.app, item]));
 
@@ -694,8 +696,8 @@
       if (activeSession?.authenticated && !restoringHistory && (!pendingDeepLink || deepLinkApplied)) {
         const target = stateToUrl(next, APP_SLUGS);
         if (window.location.pathname !== target) {
-          if (resolvesHomePath(previous, next)) window.history.replaceState({ msoPath: target }, "", target);
-          else window.history.pushState({ msoPath: target }, "", target);
+          if (resolvesHomePath(previous, next)) window.history.replaceState({ msoPath: target }, "", target + DEMO_QUERY);
+          else window.history.pushState({ msoPath: target }, "", target + DEMO_QUERY);
         }
       }
     });
@@ -749,7 +751,7 @@
           openAppById(target.app, target.payload ?? target.path);
           if (window.location.pathname === "/login") {
             const appPath = stateToUrl(winStore.getState(), APP_SLUGS);
-            window.history.replaceState(window.history.state, "", appPath);
+            window.history.replaceState(window.history.state, "", appPath + DEMO_QUERY);
           }
         } finally {
           restoringHistory = false;

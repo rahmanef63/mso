@@ -31,14 +31,14 @@
     excluded = next;
   }
 
-  let zipHref = $derived.by(() => {
+  let zip = $derived.by(() => {
     try {
-      return buildZipDownloadUrl(basePath, names, {
+      return { error: "", href: buildZipDownloadUrl(basePath, names, {
         name: archiveName || defaultArchiveName,
         exclude: [...excluded],
-      });
-    } catch {
-      return "";
+      }) };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "The archive could not be prepared.", href: "" };
     }
   });
 </script>
@@ -73,9 +73,10 @@
       {/each}
     </div>
   </fieldset>
+  {#if zip.error}<p class="feedback error" role="alert">{zip.error}</p>{/if}
   <div class="actions">
-    {#if zipHref}
-      <a class="zip-download-link" href={zipHref} download={archiveName || defaultArchiveName} onclick={onClose}>
+    {#if zip.href}
+      <a class="zip-download-link" href={zip.href} download={archiveName || defaultArchiveName} onclick={onClose}>
         Download archive
       </a>
     {/if}

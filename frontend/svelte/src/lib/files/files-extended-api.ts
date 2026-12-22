@@ -1,3 +1,4 @@
+import { demoElementUrl, demoMediaActive } from "../demo/demo-media.ts";
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 import { deleteFsEntry } from "./files-api.ts";
@@ -30,6 +31,7 @@ export const DEFAULT_THUMB_WIDTH = 256;
 
 export function buildRawFileUrl(path: string, bridge: ShellBridge = detectShellBridge()): string {
   const clean = validateExactFsPath(path, "File path");
+  if (demoMediaActive()) return demoElementUrl(clean);
   const query = new URLSearchParams({ path: clean }).toString();
   return resolveApiUrl(`/api/v1/fs/raw?${query}`, bridge);
 }
@@ -40,6 +42,7 @@ export function buildThumbnailUrl(
   bridge: ShellBridge = detectShellBridge(),
 ): string {
   const clean = validateExactFsPath(path, "File path");
+  if (demoMediaActive()) return demoElementUrl(clean);
   const w = Number.isFinite(width) ? Math.max(32, Math.min(1024, Math.round(width))) : DEFAULT_THUMB_WIDTH;
   const query = new URLSearchParams({ path: clean, thumb: "1", w: String(w) }).toString();
   return resolveApiUrl(`/api/v1/fs/raw?${query}`, bridge);
@@ -51,6 +54,7 @@ export function buildZipDownloadUrl(
   options: { name?: string; exclude?: readonly string[] } = {},
   bridge: ShellBridge = detectShellBridge(),
 ): string {
+  if (demoMediaActive()) throw new ApiError("ZIP downloads are not available in the demo.", 501);
   const cleanBase = validateFsPath(base, "Archive base path");
   const cleanNames = names.filter((n) => n.trim());
   if (cleanNames.length === 0) throw new ApiError("Select at least one item to archive.", 400);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { installDemoFetch, isDemoMode, uninstallDemoFetch } from "../src/lib/demo/demo-adapter.ts";
-import { uploadFsFiles } from "../src/lib/files/files-extended-api.ts";
+import { buildRawFileUrl, buildThumbnailUrl, buildZipDownloadUrl, uploadFsFiles } from "../src/lib/files/files-extended-api.ts";
 import { resolveRawMediaUrl } from "../src/lib/media/media-api.ts";
 import { readPreviewText } from "../src/lib/media/media-text-transport.ts";
 
@@ -44,4 +44,11 @@ test("the demo is still a demo after an app rewrites the address", () => {
   uninstallDemoFetch();
   assert.equal(isDemoMode(), false);
   assert.equal(resolveRawMediaUrl("~/a.png"), "/api/v1/fs/raw?path=~%2Fa.png");
+});
+
+test("Files previews stay in the page and a ZIP download says it is unavailable", async () => {
+  await list("~");
+  assert.match(buildRawFileUrl("~/notes.txt"), /^data:text\/plain/);
+  assert.equal(buildThumbnailUrl("~/missing.png"), "data:,");
+  assert.throws(() => buildZipDownloadUrl("~", ["notes.txt"]), /not available in the demo/);
 });
