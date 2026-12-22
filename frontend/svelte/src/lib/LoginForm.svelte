@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { detectDeviceLabel, getOrCreateDeviceId } from "./device";
   import { loginWithPassword } from "./host-api";
 
@@ -13,6 +13,7 @@
   let pendingInfo = $state<{ deviceId: string; label: string } | null>(null);
   let now = $state(new Date());
   let activeAbort: AbortController | undefined;
+  let passwordInput: HTMLInputElement | undefined;
 
   let lockTime = $derived(now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
   let lockDate = $derived(now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }));
@@ -66,6 +67,11 @@
       }
     } finally {
       submitting = false;
+      // The disabled field dropped focus; give it back so the next attempt needs no click.
+      if (errorMessage && !controller.signal.aborted) {
+        await tick();
+        passwordInput?.focus();
+      }
     }
   }
 </script>
@@ -95,6 +101,8 @@
           autocomplete="current-password"
           placeholder="Enter password"
           bind:value={password}
+          bind:this={passwordInput}
+          aria-describedby={errorMessage ? "mso-login-error" : undefined}
           disabled={submitting}
           required
         />
@@ -112,7 +120,7 @@
     </form>
 
     {#if errorMessage}
-      <p class="feedback error" role="alert">{errorMessage}</p>
+      <p id="mso-login-error" class="feedback error" role="alert">{errorMessage}</p>
     {/if}
 
     {#if pendingInfo}

@@ -30,6 +30,7 @@
     message = "";
     kind = null;
     probeError = "";
+    busy = false;
     if (!row) { probe = "idle"; return; }
     probe = "loading";
     const controller = new AbortController();
@@ -40,22 +41,28 @@
         probe = "error";
         probeError = error instanceof ApiError ? error.message : "Could not read the Composio key kind.";
       });
-    return () => controller.abort();
+    return () => { controller.abort(); sessionRequest?.abort(); };
   });
+
+  let sessionRequest: AbortController | undefined;
 
   async function startSession(refresh: boolean) {
     const row = active;
     if (!row || busy) return;
+    const request = sessionRequest = new AbortController();
     busy = true;
     message = "";
     try {
-      session = await createComposioSession(row.user, row.id, refresh, new AbortController().signal);
+      const next = await createComposioSession(row.user, row.id, refresh, request.signal);
+      if (request.signal.aborted) return;
+      session = next;
       message = refresh ? "New session created." : "Session ready.";
     } catch (cause) {
+      if (request.signal.aborted) return;
       message = cause instanceof ApiError ? cause.message : "Could not create a Composio session.";
       session = null;
     } finally {
-      busy = false;
+      if (!request.signal.aborted) busy = false;
     }
   }
 

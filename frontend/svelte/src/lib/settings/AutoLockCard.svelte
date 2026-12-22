@@ -9,12 +9,19 @@
   let {
     role = null,
     minutes = 0,
+    ready = true,
     saving = false,
+    error = null,
+    onRetry,
     onChange,
   }: {
     role?: "viewer" | "operator" | "owner" | null;
     minutes?: number;
+    /** False until the stored value is known; the control never edits a guess. */
+    ready?: boolean;
     saving?: boolean;
+    error?: string | null;
+    onRetry?: () => void;
     onChange?: (minutes: AutoLockMinutes) => void;
   } = $props();
 
@@ -22,7 +29,10 @@
   let current = $derived<AutoLockMinutes>(isAutoLockMinutes(minutes) ? minutes : 0);
 
   function handleChange(event: Event) {
-    const value = Number((event.currentTarget as HTMLSelectElement).value);
+    const select = event.currentTarget as HTMLSelectElement;
+    const value = Number(select.value);
+    // Show the stored value until the save succeeds, so a failure is never displayed as saved.
+    select.value = String(current);
     if (!isAutoLockMinutes(value)) return;
     onChange?.(value);
   }
@@ -40,7 +50,7 @@
     <select
       id="settings-auto-lock"
       value={String(current)}
-      disabled={!isOwner || saving}
+      disabled={!isOwner || !ready || saving}
       onchange={handleChange}
     >
       {#each AUTO_LOCK_CHOICES as choice (choice)}
@@ -48,6 +58,14 @@
       {/each}
     </select>
   </div>
+  {#if error}
+    <p class="feedback error" role="alert">{error}</p>
+    {#if !ready}<button type="button" onclick={() => onRetry?.()}>Retry</button>{/if}
+  {:else if !ready}
+    <p class="status-msg" role="status">Loading the saved idle timeout...</p>
+  {:else if saving}
+    <p class="status-msg" role="status">Saving...</p>
+  {/if}
   {#if !isOwner}
     <p class="feedback pending">Owner role is required to change the idle timeout.</p>
   {/if}

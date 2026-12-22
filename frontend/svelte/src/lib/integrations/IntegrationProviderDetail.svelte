@@ -180,7 +180,13 @@
       );
       // The pane closing mid-flight must not mint a setup form nobody can see, but
       // the create itself still reports so the console can name where it landed.
-      if (!destroyed) await beginSetup(connection, method, submittedOwner, providerId);
+      try {
+        if (!destroyed) await beginSetup(connection, method, submittedOwner, providerId);
+      } catch (cause) {
+        // The connection exists now, so it is still reported; only its setup has to be retried.
+        const reason = cause instanceof ApiError ? cause.message : "Could not open the secure setup session.";
+        error = `Connection ${connection} was created, but its setup did not open. ${reason}`;
+      }
       onChanged(`Connection ${connection} created for ${providerTitle}.`, submittedOwner);
     } catch (cause) {
       error = cause instanceof ApiError ? cause.message : "Could not create the connection.";
