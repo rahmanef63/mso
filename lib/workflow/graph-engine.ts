@@ -11,6 +11,7 @@ import { workflowGraphOwner } from "./graph-store";
 import { compact, executeNode } from "./graph-runtime";
 import { lockWorkflowGraphRun, pruneWorkflowGraphRuns, publicWorkflowGraphRun, readWorkflowGraphRun, readWorkflowGraphScheduleClaim, writeWorkflowGraphRun } from "./graph-run-store";
 import { workflowSecretValues } from "./variables";
+import { runOwnerGone } from "./run-liveness";
 import { clearRun, runSleep, runStopped, stopRun } from "./graph-cancel";
 
 const state = globalThis as typeof globalThis & { msoGraphInstance?: string; msoGraphPending?: Map<string, Promise<void>> };
@@ -94,7 +95,10 @@ export async function workflowGraphRunStatus(principal:string,id:string,waitMs=0
     // Completion can remove pending work while the initial authority check yields.
     run=await readWorkflowGraphRun(owner,id)??run;
   }
-  if(run.state==="running"&&run.instance!==INSTANCE){let gone=false;try{process.kill(run.pid,0);}catch(error){gone=(error as NodeJS.ErrnoException).code==="ESRCH";}if(gone){run.state="interrupted";run.updatedAt=run.finishedAt=new Date().toISOString();await writeWorkflowGraphRun(run);}}
+  if(run.state==="running"&&run.instance!==INSTANCE){if(runOwnerGone(run.pid,run.startedAt)){run.state="interrupted";run.updatedAt=run.finishedAt=new Date().toISOString();await writeWorkflowGraphRun(run);}}
+  // This runtime owns the run but no longer executes it: its final receipt write failed (for example a full disk).
+  // The start path registers pending work under the same lock, so a run that is only starting is never mistaken for this.
+  else if(run.state==="running"&&!pending.has(id))run=await lockWorkflowGraphRun(owner,id,async()=>{const row=await readWorkflowGraphRun(owner,id)??run!;if(row.state!=="running"||pending.has(id))return row;row.state="interrupted";row.error="The final execution receipt could not be saved. Inspect the outcome before running again.";row.updatedAt=row.finishedAt=new Date().toISOString();await writeWorkflowGraphRun(row);return row;});
   await requireWorkflowReceiptAuthority(principal,run,scope);
   return publicWorkflowGraphRun(run);
 }
