@@ -78,6 +78,13 @@ function staticCacheControl(isImmutable: boolean, isHtml: boolean, proxyHasCache
   return "public, max-age=300, must-revalidate";
 }
 
+/** Files and folders the user opens keep their dots in the app URL (`/editor/home/me/notes.txt`),
+ *  so only a page load may receive the app shell. A missing script or image must stay a 404. */
+function isPageLoad(req: MsoRequest): boolean {
+  const dest = req.headers.get("sec-fetch-dest");
+  return dest ? dest === "document" : (req.headers.get("accept") ?? "").includes("text/html");
+}
+
 async function compressPayload(payload: Buffer, encoding: "br" | "gzip"): Promise<Buffer> {
   if (encoding === "br") {
     return brotliCompressAsync(payload, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
@@ -106,7 +113,7 @@ export async function tryServeStatic(
   const isAppAsset = lowerPath === "/_app" || lowerPath.startsWith("/_app/");
   const isImmutable = lowerPath.startsWith("/_app/immutable/");
   const candidates =
-    isExtensionedAsset || isAppAsset
+    isAppAsset || (isExtensionedAsset && !isPageLoad(req))
       ? [path.join(svelteBuild, safeRel), path.join(publicDir, safeRel)]
       : [
           path.join(svelteBuild, safeRel),

@@ -108,6 +108,24 @@ describe("router async static serving, caching, ETag, and compression", () => {
     expect(spaSibling.headers.get("x-frame-options")).toBe("DENY");
   });
 
+  it("serves the app for a page load of an app URL that names a file, and 404s the same path as an asset", async () => {
+    const root = createBuildRoot();
+    fs.writeFileSync(path.join(root, "frontend/svelte/build/index.html"), "<!doctype html><p>app</p>");
+    const get = (pathname: string, headers: Record<string, string>) => dispatchMsoRequest(
+      new Request(`https://mso.example.com${pathname}`, { headers: { host: "mso.example.com", ...headers } }), root);
+    for (const pathname of ["/editor/home/me/notes.txt", "/files/home/me/.config"]) {
+      for (const headers of [{ "sec-fetch-dest": "document", accept: "*/*" }, { accept: "text/html,*/*" }] as Record<string, string>[]) {
+        const page = await get(pathname, headers);
+        expect(page.status).toBe(200);
+        expect(page.headers.get("content-type")).toContain("text/html");
+        expect(page.headers.get("content-security-policy")).toContain("nonce-");
+      }
+      expect((await get(pathname, { "sec-fetch-dest": "image", accept: "text/html" })).status).toBe(404);
+      expect((await get(pathname, { accept: "*/*" })).status).toBe(404);
+    }
+    expect((await get("/_app/immutable/chunks/gone.js", { "sec-fetch-dest": "document", accept: "text/html" })).status).toBe(404);
+  });
+
   it("sets no-cache on HTML and preserves private page cache headers + merged Vary for Accept: text/html", async () => {
     const root = createBuildRoot();
     fs.writeFileSync(
