@@ -99,9 +99,10 @@ mso_cli_main() {
         # Hyphenated verbs (`memory-graph`) map to U_memory_graph. A raw
         # ${U_memory-graph} expansion is the unrelated `memory` usage string.
         local help_key="${1//-/_}"
-        eval "u=\${U_${help_key}-}"
+        local usage_var="U_$help_key" u=""
+        [[ "$help_key" =~ ^[A-Za-z_]+$ ]] && u="${!usage_var-}"
         [ -n "${u-}" ] && { echo "usage: mso $u"; exit 0; }
-        usage | grep -E "^ +$1( |$)" || usage
+        usage | awk -v c="$1" '$1==c' || usage
         exit 0 ;;
     esac
   fi
