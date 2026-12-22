@@ -42,7 +42,7 @@ export async function runFocusChecks({ check, openSeededPage }) {
   await check("closing or minimizing a window moves focus to the next window", async () => {
     const page = await openSeededPage({ path: "/files" });
     await page.locator('[data-win-app="files"]').waitFor();
-    await page.locator(".app-dock").getByLabel("Open Settings").first().click();
+    await page.locator(".app-dock").getByLabel("Settings").first().click();
     const frame = (app) => page.locator(`[data-win-app="${app}"]`);
     await frame("settings").getByRole("button", { name: "Minimize Settings" }).focus();
     await page.keyboard.press("Enter");
