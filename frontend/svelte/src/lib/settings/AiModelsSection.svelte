@@ -25,6 +25,8 @@
   let isOwner = $derived(role === "owner");
   let loading = $state(true);
   let loadError = $state<string | null>(null);
+  // Plain on purpose: the load effect must not depend on its own result.
+  let loaded = false;
   let cfg = $state<AiConfig | null>(null);
   let providerCatalog = $state<ModelProviderSummary[]>([...FALLBACK_PROVIDERS]);
   let catalogModels = $state<CatalogModel[]>([]);
@@ -98,7 +100,10 @@
     loadAbort?.abort();
     const ctrl = new AbortController();
     loadAbort = ctrl;
-    loading = true;
+    // Only the first load replaces the page: a reload keeps the open forms, sign-in flows and
+    // the result of the write that caused it.
+    const first = !loaded;
+    loading = first;
     loadError = null;
     try {
       const [configData, providersData] = await Promise.all([
@@ -107,13 +112,16 @@
       ]);
       if (ctrl.signal.aborted) return;
       cfg = configData;
+      loaded = true;
       providerCatalog = providersData.length > 0 ? providersData : [...FALLBACK_PROVIDERS];
       selectedProvider = configData.provider || "anthropic";
       selectedModel = configData.model || "";
       tokenSaver = configData.tokenSaver;
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      loadError = formatError(err, "Could not load AI provider settings.");
+      const message = formatError(err, "Could not load AI provider settings.");
+      if (first) loadError = message;
+      else actionError = message;
     } finally {
       if (!ctrl.signal.aborted) loading = false;
     }

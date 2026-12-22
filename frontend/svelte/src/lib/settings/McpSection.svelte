@@ -21,6 +21,8 @@
   let isOwner = $derived(role === "owner");
   let loading = $state(true);
   let loadError = $state<string | null>(null);
+  // Plain on purpose: the load effect must not depend on its own result.
+  let loaded = false;
   let status = $state<McpStatusPayload | null>(null);
   let activity = $state<McpActivityEntry[]>([]);
   let activityLoading = $state(false);
@@ -96,17 +98,23 @@
     abortCtrl?.abort();
     const ctrl = new AbortController();
     abortCtrl = ctrl;
-    loading = true;
+    // Only the first load replaces the page: a reload keeps the open forms, sign-in flows and
+    // the result of the write that caused it.
+    const first = !loaded;
+    loading = first;
     loadError = null;
     void refreshActivity(ctrl.signal);
     try {
       const mcpData = await readMcpStatus(ctrl.signal);
       if (ctrl.signal.aborted) return;
       status = mcpData;
+      loaded = true;
       if (!allowedScopes.includes(patScope)) patScope = "read";
     } catch (err) {
       if (ctrl.signal.aborted) return;
-      loadError = formatError(err, "Could not load MCP server status.");
+      const message = formatError(err, "Could not load MCP server status.");
+      if (first) loadError = message;
+      else actionError = message;
     } finally {
       if (!ctrl.signal.aborted) loading = false;
     }
