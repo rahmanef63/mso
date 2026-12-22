@@ -8,4 +8,4 @@ description = "Zero-dependency Rust hybrid shell core: origin guards, static ass
 [dependencies]
 # First-party and itself dependency-free: one credential path rule for the native FS
 # handlers, the TypeScript host and the sandbox.
-mso-credential-policy = { path = "../mso-credential-policy" }
+mso-credential-policy = { version = "0.1.0", path = "../mso-credential-policy" }
