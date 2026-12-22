@@ -19,8 +19,23 @@ before the change. Files listed in `docs/COMPRESSED-CODE.md` keep their layout.
   without them refuse messages until the owner sets both.
 - **Large uploads need an idle limit, not a total one.** The 30 second total cut
   off honest slow uploads. Ordinary bodies keep 15 seconds in total.
-- **Backtracking patterns are a denial of service.** Glob and note-link matching
-  now run in linear time on the server's only thread.
+- **Backtracking patterns are a denial of service.** Glob, note-link and credential
+  redaction patterns now run in linear time on the server's only thread.
+- **A cache must prove which file it read.** A workflow graph write during a read
+  cached the old store as current, and the next edit erased graphs.
+- **A process id is not an identity.** Ids are reused after a restart, so managed
+  app jobs and workflow runs also compare start time or working directory.
+- **Listen before the first await.** A worker that ended while its state was being
+  stored left the ArtCraft queue waiting forever.
+- **A half-written tool call must not run.** A model cut off at its output limit
+  could write half a file. Such a turn now stops with a clear message.
+- **The interface must not show a value the host refused.** Settings controls fall
+  back to the stored value until a save succeeds. The editor and Files ask before
+  they replace content that changed or already exists.
+- **An app URL can name a file.** A page load of `/editor/a/notes.txt` gets the app;
+  a missing script or image stays a plain 404. Bun, Rust and preview share the rule.
+- **Uid 0 in a user namespace keeps capabilities.** The Rust sandbox drops them all,
+  or a root caller could unmount the credential masks.
 
 ## Tests
 
