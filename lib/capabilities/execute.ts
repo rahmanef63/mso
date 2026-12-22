@@ -47,8 +47,7 @@ export async function executeCapabilityCall(input: {
   context?: CapabilityExecutionContext;
 }): Promise<CapabilityExecutionResult> {
   const slice = sliceForTool(canonicalToolName(input.tool, input.args));
-  const release = beginSliceCall(slice);
-  const concurrent = sliceConcurrency(slice);
+  const release = beginSliceCall(slice), concurrent = sliceConcurrency(slice);
   const cpuStart = process.cpuUsage();
   const startedAt = Date.now();
   let outcome: CapabilityExecutionResult | undefined;
