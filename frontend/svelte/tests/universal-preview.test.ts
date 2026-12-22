@@ -178,3 +178,8 @@ test("buildAgentRevisionPrompt includes source path and revision without em-dash
   assert.match(pure, /ArtCraft app: Pure code \(no ArtCraft app\)/);
   assert.doesNotMatch(pure, /Current revision:/);
 });
+
+test("sanitizePreviewSvg keeps XML entities once and still escapes a bare ampersand", () => {
+  const clean = sanitizePreviewSvg('<svg><text fill="a&quot;b">R&amp;D &lt;b&gt; &#169; A & B &evil;</text></svg>');
+  assert.equal(clean, '<svg><text fill="a&quot;b">R&amp;D &lt;b&gt; &#169; A &amp; B &amp;evil;</text></svg>');
+});

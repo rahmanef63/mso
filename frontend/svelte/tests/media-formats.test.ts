@@ -101,3 +101,9 @@ test("empty and dot-only names never throw", () => {
   assert.equal(classifyMediaKind("."), "unsupported");
   assert.equal(classifyMediaKind("trailing."), "unsupported");
 });
+
+test("host file names that contain # or ? keep their real type", () => {
+  assert.equal(classifyMediaKind("/home/me/photo #1.jpg"), "image");
+  assert.equal(classifyMediaKind("~/what?.mp4"), "video");
+  assert.equal(classifyMediaKind("/home/me/#drafts/notes.md"), "markdown");
+});
