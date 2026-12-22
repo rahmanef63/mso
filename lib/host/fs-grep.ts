@@ -2,11 +2,11 @@ import type { FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { openReadableHandle, readBoundedBytes } from "./fs-descriptors";
-import { globFs, globToRegExp, type GlobInput, type GlobResult, walkFiles } from "./fs-glob";
+import { globFs, globMatcher, globToRegExp, type GlobInput, type GlobResult, walkFiles } from "./fs-glob";
 import { HostError } from "./host-error";
 import { resolveReadable } from "./paths";
 
-export { globFs, globToRegExp, type GlobInput, type GlobResult };
+export { globFs, globMatcher, globToRegExp, type GlobInput, type GlobResult };
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1 MiB
 const MAX_TOTAL_BYTES = 64 * 1024 * 1024; // 64 MiB
@@ -132,10 +132,10 @@ export async function grepFs(input: GrepInput): Promise<GrepResult> {
     return errResult(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  let globRegex: RegExp | undefined;
+  let globMatches: ((candidate: string) => boolean) | undefined;
   if (globFilter && typeof globFilter === "string") {
-    try { globRegex = globToRegExp(globFilter); } catch (err) {
-      if (err instanceof HostError) return errResult(err.message);
+    try { globMatches = globMatcher(globFilter); } catch (err) {
+      return errResult(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -148,14 +148,13 @@ export async function grepFs(input: GrepInput): Promise<GrepResult> {
   let truncated = false, reason: string | undefined, error: string | undefined;
   let totalBytesScanned = 0, filesScanned = 0, nextReqId = 1;
   const deadline = Date.now() + timeoutMs;
+  const expire = () => { truncated = true; reason = "regex execution timed out"; error = "Regex execution timed out"; };
 
   try {
-    await walkFiles(resolvedRoot, async (filePath, openTarget) => {
-      if (Date.now() > deadline) {
-        truncated = true; reason = "regex execution timed out"; error = "Regex execution timed out"; return false;
-      }
+    const expired = await walkFiles(resolvedRoot, async (filePath, openTarget) => {
+      if (Date.now() > deadline) { expire(); return false; }
       const relPath = path.relative(resolvedRoot, filePath).replace(/\\/g, "/");
-      if (globRegex && !globRegex.test(relPath)) return true;
+      if (globMatches && !globMatches(relPath)) return true;
 
       let buf: Buffer | null = null;
       let handle: FileHandle | undefined;
@@ -197,7 +196,8 @@ export async function grepFs(input: GrepInput): Promise<GrepResult> {
         if (matches.length >= maxMatches) { truncated = true; reason = "max_matches limit reached"; return false; }
       }
       return true;
-    });
+    }, deadline);
+    if (expired) expire();
   } finally {
     await matcher.worker?.terminate().catch(() => undefined);
     releaseGrepSlot();

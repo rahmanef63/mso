@@ -5,6 +5,7 @@ import { withHttp } from "./project-mcp-http";
 import { projectMcpAuthorization } from "./project-mcp-auth";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { childEnv } from "./child-env";
+import { ignoreClosedStdin, killProjectChild, PROJECT_CHILD_GROUP } from "./project-process";
 import { resolveManagedSc } from "./sc-managed";
 import { managedScCall, managedScTools } from "./sc-consumer";
 import type { ProjectMcpServer } from "./project-mcp-config";
@@ -36,18 +37,17 @@ function rpcError(message: Rpc): Error | null {
 
 async function withStdio<T>(server: Extract<ProjectMcpServer, { transport: "stdio" }>, work: (rpc: (method: string, params?: unknown) => Promise<Rpc>, notify: (method: string, params?: unknown) => void) => Promise<T>): Promise<T> {
   return await new Promise<T>((resolve, reject) => {
-    const child = spawn(resolveProjectMcpExecutable(server.command), server.args, { cwd: server.cwd, env: resolveConfigEnv(server) as unknown as NodeJS.ProcessEnv, shell: false, stdio: ["pipe", "pipe", "pipe"] }) as ChildProcessWithoutNullStreams;
+    const child = spawn(resolveProjectMcpExecutable(server.command), server.args, { cwd: server.cwd, env: resolveConfigEnv(server) as unknown as NodeJS.ProcessEnv, ...PROJECT_CHILD_GROUP }) as ChildProcessWithoutNullStreams;
+    ignoreClosedStdin(child);
     const decoder = new StringDecoder("utf8");
     let nextId = 1, buffer = "", bytes = 0, stderr = "", done = false;
     const pending = new Map<number, { resolve: (v: Rpc) => void; reject: (e: Error) => void }>();
     const finish = (error?: Error, value?: T) => {
       if (done) return; done = true; clearTimeout(timer);
       child.stdin.end();
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGTERM");
-        const force = setTimeout(() => { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); }, 1000);
-        force.unref();
-      }
+      // Everything the server started belongs to this one session.
+      killProjectChild(child, "SIGTERM");
+      setTimeout(() => killProjectChild(child, "SIGKILL"), 1000).unref();
       for (const p of pending.values()) p.reject(error ?? new Error("project MCP session closed")); pending.clear();
       error ? reject(error) : resolve(value as T);
     };
