@@ -37,6 +37,14 @@ const TYPES = [
 ];
 const LABEL = new Map(TYPES);
 
+// A shallow clone hides older commits: writing from one deletes their entries, and a strict check
+// there passes on a file that full history rejects.
+const strict = !process.argv.includes("--check") || process.env.MSO_CHANGELOG_STRICT === "1";
+if (strict && execSync(`git -C "${ROOT}" rev-parse --is-shallow-repository`, { encoding: "utf8" }).trim() === "true") {
+  console.error("This clone has partial history, so the changelog would lose entries. Run: git fetch --unshallow");
+  process.exit(1);
+}
+
 // `%x00` separators: a commit subject may contain anything, including the
 // characters a naive split would choke on.
 const RAW = execSync(
