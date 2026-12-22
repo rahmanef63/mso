@@ -176,7 +176,10 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
       set({ busy: "restore", error: null, notice: null });
       try {
         const job = await rollbackBackup(id, backupId, actionSignal(), fetcher, bridge, pin);
-        set({ notice: `Restore job ${job.id.slice(0, 8)} started. The current state is snapshotted first.` });
+        set({
+          trackedJob: job, trackingError: null,
+          notice: `Restore job ${job.id.slice(0, 8)} started. The current state is snapshotted first.`,
+        });
       } catch (error) {
         set({ error: describeError(error) });
       } finally {
@@ -188,8 +191,8 @@ export function createAppDeckDetail(id: string, apply: (state: DetailState) => v
       if (state.busy) return;
       set({ busy: "uninstall", error: null, notice: null });
       try {
-        await startUpdate(id, "uninstall", actionSignal(), fetcher, bridge);
-        set({ notice: "Uninstall job started." });
+        const job = await startUpdate(id, "uninstall", actionSignal(), fetcher, bridge);
+        set({ trackedJob: job, trackingError: null });
       } catch (error) {
         set({ error: describeError(error) });
       } finally {
