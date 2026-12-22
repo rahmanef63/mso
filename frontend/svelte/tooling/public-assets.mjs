@@ -9,6 +9,9 @@ export const PUBLIC_ASSET_ENTRIES = [
   "demo-media",
   "icon.svg",
   "icon-maskable.svg",
+  "icon-192.png",
+  "icon-512.png",
+  "apple-touch-icon.png",
 ];
 
 const RESERVED_PREFIXES = ["/api", "/_next", "/mcp", "/oauth", "/.well-known", "/a2a"];
