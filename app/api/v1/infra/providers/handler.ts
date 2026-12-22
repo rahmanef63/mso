@@ -6,6 +6,7 @@ import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { audit } from "@/lib/host/audit-api";
 import { IntegrationError } from "@/lib/infra/identity";
+import { pruneComposioSessions } from "@/lib/infra/composio-session-prune";
 import { isInfraProviderId, listInfraProviders, removeInfraProvider, setInfraProvider, summarizeInfraProvider } from "@/lib/infra";
 
 // Per-project view: cloud and self-hosted rows together, credentials never included.
@@ -66,6 +67,8 @@ export async function handleDeleteInfraProviders(req: MsoRequest): Promise<Respo
   if (!isInfraProviderId(id)) return MsoResponse.json({ error: "unknown infrastructure provider" }, { status: 404 });
   try {
     await withIntegrationSelection(selectionFrom(Object.fromEntries(req.msoUrl.searchParams)), () => removeInfraProvider(id));
+    // The removal is already saved; an unreadable session cache must not report it as failed.
+    if (id === "composio") await pruneComposioSessions().catch(() => undefined);
   } catch (error) {
     void audit({ action: "infra.write", actor: context.session.device_id, target: id, ok: false, detail: `provider.remove: ${(error as Error).message}` });
     return refusal(error);

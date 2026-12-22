@@ -4,7 +4,8 @@ import path from "node:path";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
 import { pinSecurityStorePath } from "@/lib/security-store-path";
 import { INFRA_STORE_PATH, readIntegrationState } from "./connection-storage";
-import { IntegrationError, identity, selectStoredConnection } from "./identity";
+import { selectStoredConnection } from "./stored-connection";
+import { IntegrationError, identity } from "./identity";
 import { inspectSnapshot, SNAPSHOT_MAX_BYTES, type SnapshotInventory } from "./convex-snapshot-archive";
 
 export type SnapshotRecord = {

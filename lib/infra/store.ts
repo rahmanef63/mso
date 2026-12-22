@@ -1,4 +1,3 @@
-import { pruneComposioSessions } from "./composio-session-prune";
 import { assertNoConnectionDependents } from "./connection-dependents";
 import { clearGoogleRuntime } from "./google-native-state";
 import { assertNoVariableReferences } from "./connection-variables";
@@ -8,7 +7,8 @@ import { INFRA_PROVIDER_IDS } from "./types";
 import { mutateIntegrationState } from "./connection-storage";
 import { currentIntegrationSelection, directConnectionValues, createConnectionIn } from "./connection-service";
 import { legacyMethod, connectionMethod } from "./connection-registry";
-import { selectStoredConnection, IntegrationError, assertNotBusy } from "./identity";
+import { selectStoredConnection } from "./stored-connection";
+import { IntegrationError, assertNotBusy } from "./identity";
 import type { InfraProviderId, InfraProviderRef, InfraProviderSummary, InfraProviderValues } from "./types";
 export { INFRA_STORE_PATH } from "./connection-storage";
 const mask=(value:string)=>value?"configured":"";
@@ -57,7 +57,6 @@ export async function removeInfraProvider(id:InfraProviderRef){
     const remaining=Object.fromEntries(Object.entries(profile.connections[stored]).filter(([key])=>key!==r.connection.id));
     profile.connections=Object.fromEntries(Object.entries(profile.connections).map(([key,rows])=>[key,key===stored?remaining:rows]));
     profile.defaults=Object.fromEntries(Object.entries(profile.defaults).filter(([key,value])=>key!==stored||value!==r.connection.id));});
-  if(provider==="composio")await pruneComposioSessions().catch(()=>undefined);
 }
 export function summarizeInfraProvider(id: InfraProviderRef, values: InfraProviderValues): InfraProviderSummary {
   const canonical = resolveProviderId(id);
