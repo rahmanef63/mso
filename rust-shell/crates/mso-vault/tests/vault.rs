@@ -225,3 +225,19 @@ fn concurrent_first_starts_share_one_key() {
         assert_eq!(std::fs::read_dir(tmp.0.join("keys")).unwrap().count(), 2);
     }
 }
+
+/// Written by chacha20poly1305 0.10. Vaults on disk must survive a cipher upgrade.
+#[test]
+fn reads_a_vault_written_by_the_previous_cipher_release() {
+    let tmp = TempDir::new("previous-cipher");
+    let path = tmp.vault_path();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::set_permissions(path.parent().unwrap(), PermissionsExt::from_mode(0o700)).unwrap();
+    std::fs::write(&path, include_str!("fixtures/chacha20poly1305-0.10.json")).unwrap();
+    std::fs::set_permissions(&path, PermissionsExt::from_mode(0o600)).unwrap();
+    let vault = Vault::new(&path, &VaultKey::from_bytes(&[7; 32]).unwrap());
+    assert_eq!(
+        vault.get("p/u/c/1").unwrap().unwrap().as_str(),
+        "rahasia é "
+    );
+}
