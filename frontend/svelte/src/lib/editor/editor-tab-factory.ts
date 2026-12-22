@@ -15,6 +15,8 @@ export function makeTab(path: string, overrides: Partial<EditorTab> = {}): Edito
     actionError: null,
     cursor: { ln: 1, col: 1 },
     isNew: false,
+    eol: "\n",
+    readOnly: null,
     ...overrides,
   };
 }

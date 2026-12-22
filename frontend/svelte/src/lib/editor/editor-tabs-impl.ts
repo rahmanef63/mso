@@ -1,5 +1,6 @@
 import { detectLanguage, type CursorPos } from "./editor-api.ts";
 import { ApiError, readTextFile, writeTextFile } from "../files/files-api.ts";
+import { decodeFileText, encodeFileText } from "../files/files-text-format.ts";
 import type {
   EditorTab, EditorWorkspaceSnapshot, MultiTabOptions, MultiTabState,
 } from "./editor-tab-types.ts";
@@ -56,7 +57,7 @@ export function createMultiTabEditor(
 
     const { run, ctrl } = nextGen(path);
     try {
-      const content = await readTextFile(path, ctrl.signal, fetcher, options.bridge);
+      const { text: content, eol, readOnly } = decodeFileText(await readTextFile(path, ctrl.signal, fetcher, options.bridge));
       if (disposed || generations.get(path) !== run) return false;
       const cur = tabs.find((t) => t.path === path);
       if (!cur) return false;
@@ -66,7 +67,7 @@ export function createMultiTabEditor(
         savedContent: content,
         content: cur.dirty ? cur.content : content,
         dirty: cur.dirty ? cur.content !== content : false,
-        isNew: false,
+        isNew: false, eol, readOnly,
       });
       emit();
       return true;
@@ -109,7 +110,7 @@ export function createMultiTabEditor(
 
   function updateContent(next: string, path?: string): void {
     const tab = findTab(path);
-    if (disposed || !tab || tab.loading || next === tab.content) return;
+    if (disposed || !tab || tab.loading || tab.readOnly || next === tab.content) return;
     patchTab(tab.path, {
       content: next, dirty: tab.isNew || next !== tab.savedContent, notice: null, actionError: null,
     });
@@ -141,13 +142,13 @@ export function createMultiTabEditor(
 
   async function saveTab(path?: string): Promise<boolean> {
     const tab = findTab(path);
-    if (disposed || !tab || tab.loading || tab.saving || tab.error) return false;
+    if (disposed || !tab || tab.loading || tab.saving || tab.error || tab.readOnly) return false;
     const targetPath = tab.path, contentSnap = tab.content;
     const { run, ctrl } = nextGen(targetPath);
     patchTab(targetPath, { saving: true, notice: null, actionError: null });
     emit();
     try {
-      await writeTextFile(targetPath, contentSnap, ctrl.signal, fetcher, options.bridge);
+      await writeTextFile(targetPath, encodeFileText(contentSnap, tab.eol), ctrl.signal, fetcher, options.bridge);
       if (disposed || generations.get(targetPath) !== run) return false;
       const latest = tabs.find((t) => t.path === targetPath);
       if (!latest) return false;
@@ -185,7 +186,7 @@ export function createMultiTabEditor(
       activePath,
       tabs: tabs.filter((t) => !t.loading && !t.error).map((t) => ({
         path: t.path, language: t.language, content: t.content,
-        savedContent: t.savedContent, dirty: t.dirty, isNew: t.isNew,
+        savedContent: t.savedContent, dirty: t.dirty, isNew: t.isNew, eol: t.eol, readOnly: t.readOnly,
       })),
     };
   }
@@ -195,6 +196,7 @@ export function createMultiTabEditor(
     tabs = snap.tabs.map((t) => makeTab(t.path, {
       language: t.language || detectLanguage(t.path),
       content: t.content, savedContent: t.savedContent, dirty: Boolean(t.dirty || t.isNew), isNew: Boolean(t.isNew),
+      eol: t.eol ?? "\n", readOnly: t.readOnly ?? null,
     }));
     activePath = snap.activePath && tabs.some((t) => t.path === snap.activePath)
       ? snap.activePath : tabs[0].path;
