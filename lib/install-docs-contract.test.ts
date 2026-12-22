@@ -74,7 +74,10 @@ describe("installer documentation contract", () => {
   });
 
   it("prints modern update surfaces plus a legacy fallback after installation", () => {
-    expect(core).toContain("Update:    mso update");
+    expect(core).toContain("Update:    $UPDATE_HINT");
+    expect(core).toContain('UPDATE_HINT="mso update ');
+    expect(core).toContain('UPDATE_HINT="re-run the one-line installer');
+    expect(INSTALL).toContain("software updates require the checkout to be on main");
     expect(core).toContain("Settings → Update MSO");
     expect(core).toContain("Legacy:    re-run the official one-line installer");
     expect(core).toContain('ok "mso updated at $DIR"');
