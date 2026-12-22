@@ -1,13 +1,22 @@
 <h1 align="center">MSO · Manef Shell OS</h1>
-<p align="center"><strong>A self-hosted control plane for AI agents.</strong><br>Manage a Linux host from a Svelte 5 desktop, the <code>mso</code> CLI or an MCP client. Serve the workspace with Rust and keep API permissions in Bun.</p>
+<p align="center"><strong>A self-hosted control plane for AI agents.</strong><br>Manage your own Linux host from a browser, a phone, the <code>mso</code> CLI or an MCP client.</p>
 <p align="center"><a href="https://manef.dev/mso/demo">Interactive Demo</a> · <a href="https://mso.manef.dev/">Full Demo</a> · <a href="./docs/QUICKSTART.md">First 10 minutes</a> · <a href="./docs/LAUNCH-READINESS.md">Launch readiness</a> · <a href="./docs/README.md">Docs</a></p>
 <p align="center"><a href="https://github.com/rahmanef63/mso/actions/workflows/ci.yml"><img alt="Tests and build" src="https://github.com/rahmanef63/mso/actions/workflows/ci.yml/badge.svg" /></a> <a href="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml"><img alt="Actual open security findings" src="https://github.com/rahmanef63/mso/actions/workflows/security-alerts.yml/badge.svg" /></a> <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue" /></a> <a href="./docs/MIGRATION-STATUS.md"><img alt="Svelte 5, Rust host and Bun API" src="https://img.shields.io/badge/runtime-Svelte_5_%2B_Rust_%2B_Bun-orange" /></a></p>
 <table align="center"><tr><th><a href="#desktop">Desktop</a></th><th><a href="#mobile-and-cli">Mobile &amp; CLI</a></th><th><a href="#rust-host">Rust</a></th><th><a href="#mcp-tool-calling">MCP</a></th><th><a href="#install-or-update-mso-from-this-repo">Install</a></th><th><a href="#product-comparison">Compare</a></th></tr></table>
 
-[**Workspace audit** · 37 apps, 5 shells](./docs/progress/2026-12-15-workspace-audit.md) · [**v0.3.0** · 6,192 tests passed](./docs/progress/2026-12-15-adoption-and-assurance.md) · [Local test results](./docs/progress/2026-12-15-adoption-and-assurance.md#check-results-for-the-local-work) · No independent certification claimed · [Download total unavailable](./docs/progress/2026-12-15-adoption-and-assurance.md#downloads)
+> **Source-available, not OSI open source.** The [PolyForm Noncommercial 1.0.0](./LICENSE) license lets you read, run, change and share MSO for noncommercial purposes. Commercial use needs a [written license](./LICENSE-EXCEPTION.md).
+>
+> **Status: Public Alpha / Developer Preview.** No third-party security audit. Read [the security summary](#is-mso-safe-to-expose-publicly) before you install it.
+
+## What it is and who it is for
+MSO is a web workspace for one Linux machine you own: files, terminal, code editor, system monitor, workflows, a real remote browser and AI agents. "OS" describes the look. It installs on your Linux system and does not replace it.
+
+It fits one technical owner, or a small trusted team that shares one server. It does not fit you if you need named user accounts, SSO, tenant isolation, a hosting service or free commercial use.
+
 ## Desktop
-**MSO v0.3.0** brings a new Svelte 5 interface to Files, Settings, Integrations and the rest of the workspace. Switch between macOS, Windows and Dashboard. Right-click the desktop to edit widgets or press **Ctrl+K** for **Switch apps**, **Notification Center** and **Theme presets**. [Desktop shortcuts and wallpaper options](./docs/progress/2026-12-16-svelte-shell-and-rust-assets.md)
 [![MSO desktop tour with Alfa, project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
+
+The Svelte 5 interface has macOS, Windows, Dashboard, iOS and Android layouts. Right-click the desktop to edit widgets or press **Ctrl+K** for commands. The recordings use synthetic data.
 
 ## Mobile and CLI
 | iOS and Android | Interactive `mso` Agent terminal |
@@ -15,75 +24,61 @@
 | [![Browse Files, Settings, Integrations and Alfa on iOS and Android](./docs/media/mobile.gif)](./docs/media/mobile.gif) | [![Start the CLI, browse skills and prepare a prompt](./docs/media/mso-cli.gif)](./docs/media/mso-cli.gif) |
 | Open a folder, then use Back to return to the list. | Run `mso` and type `/skills` to inspect available skills. |
 
-The demos use synthetic data. Static previews for [desktop and mobile](./docs/media/mso-hero.webp) and [CLI](./docs/media/mso-cli.webp) are available.
+Still images: [desktop and mobile](./docs/media/mso-hero.webp) · [CLI](./docs/media/mso-cli.webp)
 
-## Rust host
-**How much memory does the Rust host use?** Streaming two concurrent 8 MiB downloads reduced median peak memory from **17.3 to 1.5 MiB** for the Rust process in five Linux test runs. [Reproduce the benchmark](./docs/RUST-SHELL-PLAN.md#static-asset-memory-measurement). Browser and Bun memory are separate.
-
-Bun runs the default server and the full API. To serve Svelte through Rust, [build the host](./docs/RUST-SHELL-PLAN.md#run-the-rust-host) with `bun run build:rust` and run `bun run start:rust` alongside Bun on port 4005. Rust streams the Svelte build, negotiates Brotli or gzip for precompressed assets and answers matching ETags with an empty `304`. Uncompressed files support single byte ranges. On Linux, `--native-metrics` reads CPU, memory and process data after Bun authorizes the request. See [runtime boundaries and migration status](./docs/MIGRATION-STATUS.md).
-
-## MCP tool calling
-**How does MSO run a tool call?** A Model Context Protocol (MCP) client discovers tools with `tools/list`, then requests one with `tools/call`. [MSO MCP V3](./docs/mcp/README.md) groups actions into 20 tools. The server checks permissions at execution. For a read-only CPU, RAM and disk snapshot, use these `tools/call` parameters.
-```json
-{"name":"mso_system","arguments":{"action":"snapshot"}}
-```
-
-```mermaid
-flowchart TD
-    UI["Svelte workspace or MSO CLI"] --> API["Bun host · /api/v1"]
-    Client["MCP client"] --> MCP["/mcp · OAuth and token scope"]
-    API --> Guard{"Host operation allowed?"}
-    MCP --> Guard
-    Guard -->|No| Deny["Return a permission error"]
-    Guard -->|Yes| Run["Read metrics, inspect files or run a permitted task"]
-    Run --> Result["Return the result to the caller"]
+## Try the demo locally
+This needs Git, Node and Bun, plus a C++ toolchain and Python 3 for one native module. The demo uses synthetic data in the browser: no password, no server, no access to your files.
+```bash
+git clone https://github.com/rahmanef63/mso.git && cd mso
+bun install --frozen-lockfile && bun run svelte:install
+MSO_DEMO_MODE=1 bun run dev      # open http://localhost:3000
 ```
 
 ## Minimum machine specs
 | Profile | CPU | RAM | Disk | OS & Runtime |
 |---|---|---|---|---|
 | **Minimum (MSO Core)** | 1 vCPU (`x86_64` / `arm64`) | 512 MiB (+ 1 GiB swap for build) | 1 GiB free | Linux (Ubuntu 22.04+ / Debian 12+), Node `22.12+`/`24.x`/`26+`, Bun `>=1.4.2` |
-| **Recommended (Core + AppDeck)** | 2+ vCPU | 2 to 4 GiB | 10+ GiB free | Linux + Docker (for n8n, OpenClaw, 9Router, Camoufox) + Rust (`rustc`) for native shell builds |
+| **Recommended (Core + AppDeck)** | 2+ vCPU | 2 to 4 GiB | 10+ GiB free | Linux; Docker for the n8n and 9Router apps; Rust only if you build the native host |
 
 ## Install or update MSO from this repo
-Run on Linux, macOS via Lima, Windows via WSL2 or Android via Termux and Ubuntu PRoot. Connect from iOS or iPadOS as a PWA.
+Run this as a normal user, not root. It works on Linux, on macOS through Lima, in WSL2, and on Android through Termux with Ubuntu PRoot. iOS and iPadOS connect as a PWA.
 ```bash
 curl -fsSL https://raw.githubusercontent.com/rahmanef63/mso/main/scripts/install.sh | bash
-mso doctor
-mso
-mso web
+mso doctor      # check the install
+mso web         # open the workspace
+mso             # start the terminal agent
 ```
 In Windows PowerShell, run `iwr -useb https://raw.githubusercontent.com/rahmanef63/mso/main/scripts/install-windows.ps1 | iex`.
-The installer installs the pinned release (not unreleased `main`) and checks every payload's SHA-256; see [download, check, run](./docs/INSTALL.md#download-check-run). The raw application binds to **127.0.0.1** by default. [Platform support](./docs/PLATFORMS.md) · [Full installation guide](./docs/INSTALL.md) · [Android / Termux](./docs/TERMUX.md) · [CLI reference](./docs/CLI.md)
 
-On a detached release checkout, rerun the installer to pick up the next pinned release. On a tracked main checkout, use `mso update`. Read [maintenance and recovery](./docs/MAINTENANCE.md) before resetting or uninstalling.
+The installer uses a pinned release, not unreleased `main`, and checks the SHA-256 of what it downloads. To read it first, see [download, check, run](./docs/INSTALL.md#download-check-run). The app listens on **127.0.0.1** by default.
 
-## How do I connect ChatGPT, Codex or Claude Code over MCP?
-The standard installer leaves MCP off. [Enable MCP](./docs/MCP.md#enable-mcp-and-choose-a-scope) on a protected HTTPS origin and start with `OS_MCP_MAX_SCOPE=read`. SI-Coder is optional.
+- **Update a default install:** run the installer again. It stays on the pinned release (a detached Git checkout), so `mso update` refuses there.
+- **Update an install that follows `main`:** run `mso update`. Choose this channel at install time with `--ref main`.
+- **Uninstall:** stop MSO, then run `mso uninstall`. It previews first and keeps your data unless you add `--purge`. See [maintenance and recovery](./docs/MAINTENANCE.md).
 
-1. Open **Settings → MCP Servers → Client Setup Guide** and choose your client.
-2. Choose **Copy snippet** and follow the client instructions. For ChatGPT, use the HTTPS endpoint, select OAuth and authorize on an approved owner device.
-3. Grant the minimum useful scope, refresh/scan the client's tools, and enable MSO in the conversation. Try `@MSO check server status without changing anything`.
-
-| Direction | What it does |
-|---|---|
-| **Incoming** | Your AI client asks MSO to perform an authorized host or project operation. |
-| **Outgoing** | MSO calls external services and project MCP servers with separate credentials. |
-
-**What can an MCP client do?** `read` permits inspection, `write` adds bounded changes and `exec` allows execution as the service user. The token and server policy both limit access. Never paste credentials into a prompt.
-
-[How to use MCP (Bahasa Indonesia)](./docs/MCP-HOW-TO.md) · [ChatGPT setup/reference](./docs/CHATGPT-PLUGIN.md) · [Protocol and security](./docs/MCP.md) · [Legacy tool catalog](./docs/generated/MCP-CATALOG.md)
-
-## Develop MSO
-```bash
-bun install --frozen-lockfile && bun run svelte:install
-bun run gate:smart && bun run check:features && bun run verify
-bun run test:features && bun run audit:strict
-```
-Use Bun >=1.4.2 and Node 22.12+ / 24.x / 26+. [Product requirements](./PRD.md) · [Contributing](./CONTRIBUTING.md) · [Development](./docs/DEVELOPMENT.md) · [Modular features](./docs/MODULAR-FEATURES.md) · [Changelog](./docs/CHANGELOG.md)
+[Platform support](./docs/PLATFORMS.md) · [Installation guide](./docs/INSTALL.md) · [Android / Termux](./docs/TERMUX.md) · [CLI reference](./docs/CLI.md) · [Troubleshooting](./docs/TROUBLESHOOTING.md)
 
 ## Is MSO safe to expose publicly?
-**Public Alpha / Developer Preview.** Keep the host private or use authenticated HTTPS. Approve only trusted devices. Owner and `exec` access can run commands as the service user. Model providers may receive selected context. [Security policy](./SECURITY.md) · [Verification and known limits](./docs/SECURITY-ASSURANCE.md)
+Not directly. Reach it through a VPN, an SSH tunnel or authenticated HTTPS.
+
+- **An Owner session is a shell.** It can run commands and change files as the Linux user that runs MSO. Use a dedicated non-root user.
+- **Login needs a password and an approved device.** Each device is Viewer, Operator or Owner. These are app roles over one Linux account, not separate users.
+- **Filters are not a sandbox.** Folder limits and the command filter reduce accidents. They do not contain an Owner, or an agent with `exec` scope.
+- **AI providers see what you send them.** Prompts, and files or logs that an agent reads, go to the provider you choose.
+
+Report a vulnerability [privately on GitHub](https://github.com/rahmanef63/mso/security/advisories/new). [Security policy](./SECURITY.md) · [What is tested and what is not](./docs/SECURITY-ASSURANCE.md)
+
+## MCP tool calling
+ChatGPT, Claude Code, Codex and other Model Context Protocol clients can use MSO. MCP is off after a standard install. [Enable it](./docs/MCP.md#enable-mcp-and-choose-a-scope) on a protected HTTPS origin, start with `OS_MCP_MAX_SCOPE=read`, then follow **Settings → MCP Servers → Client Setup Guide**.
+
+`read` allows inspection, `write` adds bounded changes and `exec` runs commands as the service user. The server checks the scope on every call. For example, a client reads CPU, memory and disk with these `tools/call` parameters:
+```json
+{"name":"mso_system","arguments":{"action":"snapshot"}}
+```
+[MCP V3 tools](./docs/mcp/README.md) · [ChatGPT setup](./docs/CHATGPT-PLUGIN.md) · [Protocol and security](./docs/MCP.md) · [Panduan Bahasa Indonesia](./docs/MCP-HOW-TO.md)
+
+## Rust host
+Bun runs the default server and the full API. An optional Rust host can serve the interface in front of it: `bun run build:rust`, then `bun run start:rust` with Bun on port 4005. [How to run it](./docs/RUST-SHELL-PLAN.md#run-the-rust-host) · [Migration status](./docs/MIGRATION-STATUS.md)
 
 <!-- comparison:start -->
 
@@ -116,4 +111,5 @@ MSO combines an agent workspace with MCP access. For Linux administration, compa
 
 <!-- comparison:end -->
 
-**License ([PolyForm Noncommercial 1.0.0](./LICENSE)):** Free to use, modify, and self-host for personal, educational, and noncommercial use. **Commercial use, resale, or paid hosting is prohibited** without a written [commercial license](./LICENSE-EXCEPTION.md). · [Third-party notices](./LICENSES/THIRD-PARTY-NOTICES.md) · [Code of Conduct](./CODE_OF_CONDUCT.md) · [Workspace guide](./docs/WORKSPACE-GUIDE.md)
+## Contribute
+Small fixes are welcome. [CONTRIBUTING.md](./CONTRIBUTING.md) has a short path for a first pull request. [Architecture](./docs/ARCHITECTURE.md) · [Development](./docs/DEVELOPMENT.md) · [Product requirements](./PRD.md) · [Changelog](./docs/CHANGELOG.md) · [Code of Conduct](./CODE_OF_CONDUCT.md) · [Third-party notices](./LICENSES/THIRD-PARTY-NOTICES.md)
