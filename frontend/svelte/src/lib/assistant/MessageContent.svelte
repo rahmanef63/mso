@@ -63,7 +63,7 @@
       </div>
     {:else if block.kind === "list"}
       {#if block.ordered}
-        <ol class="md-list">
+        <ol class="md-list" start={block.start}>
           {#each block.items as item, itemIdx (itemIdx)}
             <li>{@render inlineNodes(item)}</li>
           {/each}
