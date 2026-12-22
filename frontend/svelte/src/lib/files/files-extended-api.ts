@@ -1,8 +1,8 @@
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 import { deleteFsEntry } from "./files-api.ts";
-import { copyFsEntry, moveFsEntry, validateFsPath } from "./files-ops-api.ts";
-import { joinFsPath, validateEntryName } from "./files-path-utils.ts";
+import { copyFsEntry, moveFsEntry, validateExactFsPath, validateFsPath } from "./files-ops-api.ts";
+import { joinFsPath, validateListedName } from "./files-path-utils.ts";
 import type { UploadItem } from "./files-meta.ts";
 
 export type FsUsageInfo =
@@ -29,7 +29,7 @@ function uploadStatusMessage(status: number): string {
 export const DEFAULT_THUMB_WIDTH = 256;
 
 export function buildRawFileUrl(path: string, bridge: ShellBridge = detectShellBridge()): string {
-  const clean = validateFsPath(path, "File path");
+  const clean = validateExactFsPath(path, "File path");
   const query = new URLSearchParams({ path: clean }).toString();
   return resolveApiUrl(`/api/v1/fs/raw?${query}`, bridge);
 }
@@ -39,7 +39,7 @@ export function buildThumbnailUrl(
   width = DEFAULT_THUMB_WIDTH,
   bridge: ShellBridge = detectShellBridge(),
 ): string {
-  const clean = validateFsPath(path, "File path");
+  const clean = validateExactFsPath(path, "File path");
   const w = Number.isFinite(width) ? Math.max(32, Math.min(1024, Math.round(width))) : DEFAULT_THUMB_WIDTH;
   const query = new URLSearchParams({ path: clean, thumb: "1", w: String(w) }).toString();
   return resolveApiUrl(`/api/v1/fs/raw?${query}`, bridge);
@@ -52,10 +52,10 @@ export function buildZipDownloadUrl(
   bridge: ShellBridge = detectShellBridge(),
 ): string {
   const cleanBase = validateFsPath(base, "Archive base path");
-  const cleanNames = names.map((n) => n.trim()).filter(Boolean);
+  const cleanNames = names.filter((n) => n.trim());
   if (cleanNames.length === 0) throw new ApiError("Select at least one item to archive.", 400);
   for (const item of cleanNames) {
-    const err = validateEntryName(item, "Archive entry");
+    const err = validateListedName(item, "Archive entry");
     if (err) throw new ApiError(err, 400);
   }
   const params = new URLSearchParams({ base: cleanBase });
@@ -76,7 +76,7 @@ export async function fetchFsUsage(
   fetcher: typeof fetch = fetch,
   bridge: ShellBridge = detectShellBridge(),
 ): Promise<FsUsageInfo> {
-  const query = path ? `?${new URLSearchParams({ path: validateFsPath(path, "Usage path") }).toString()}` : "";
+  const query = path ? `?${new URLSearchParams({ path: validateExactFsPath(path, "Usage path") }).toString()}` : "";
   const response = await fetcher(resolveApiUrl(`/api/v1/fs/usage${query}`, bridge), {
     method: "GET",
     credentials: bridge.apiBaseOrigin ? "include" : "same-origin",

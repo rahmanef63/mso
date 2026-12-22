@@ -72,11 +72,11 @@
       const src = sourcePath.trim();
       const dst = destPath.trim();
       if (mode === "copy") {
-        await copyFsEntry(sourcePath, destPath, ctrl.signal);
+        await copyFsEntry(src, dst, ctrl.signal);
         if (ctrl.signal.aborted) return;
         transferNotice = `Copied "${src}" to "${dst}".`;
       } else {
-        await moveFsEntry(sourcePath, destPath, ctrl.signal);
+        await moveFsEntry(src, dst, ctrl.signal);
         if (ctrl.signal.aborted) return;
         transferNotice = `Moved "${src}" to "${dst}".`;
       }

@@ -123,12 +123,12 @@ export function createFilesActions(deps: FilesActionsDeps) {
     const toName = deps.renameDraft.trim();
     if (await deps.controller?.renameEntry(fromName, deps.renameDraft)) {
       deps.renamingName = null;
-      if (view.kind === "ready" && toName && fromName.trim() !== toName) {
+      if (view.kind === "ready" && toName && fromName !== toName) {
         deps.onUndoEntry?.({
           kind: "rename",
           dir: view.path,
-          pairs: [{ from: fromName.trim(), to: toName }],
-          label: `Rename "${fromName.trim()}"`,
+          pairs: [{ from: fromName, to: toName }],
+          label: `Rename "${fromName}"`,
         });
       }
     }

@@ -135,7 +135,7 @@
     {isMarkdown}
     {showPreview}
     {terminalOpen}
-    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => { if (editorWidth <= 640) explorerPreference = false; void editor?.openTab(pathInput); }}
+    onPathInput={(v) => { pathInput = v; }} onOpenSubmit={() => { if (editorWidth <= 640) explorerPreference = false; void editor?.openTab(pathInput.trim()); }}
     onToggleExplorer={() => { explorerPreference = !explorerOpen; }} onToggleWrap={() => { wordWrap = !wordWrap; }}
     onDecreaseFont={() => { fontSize = Math.max(11, fontSize - 1); }} onIncreaseFont={() => { fontSize = Math.min(20, fontSize + 1); }}
     onToggleFind={() => { barMode = barMode === "find" ? null : "find"; }} onTogglePreview={() => { showPreview = !showPreview; }}

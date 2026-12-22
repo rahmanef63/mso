@@ -1,6 +1,6 @@
 import { createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
 import { batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry } from "./files-extended-api.ts";
-import { joinFsPath, validateEntryName } from "./files-path-utils.ts";
+import { joinFsPath, validateEntryName, validateListedName } from "./files-path-utils.ts";
 import { mediaKindFor } from "./files-meta.ts";
 import type { FilePreviewState, FilesReadyState } from "./files-controller-types.ts";
 
@@ -58,14 +58,13 @@ async function mkdir(name: string): Promise<boolean> {
 
 async function removeEntry(name: string): Promise<boolean> {
   if (ctx.disposed() || !ctx.currentReady || ctx.currentReady.busy) return false;
-  const invalid = validateEntryName(name, "Entry");
+  const invalid = validateListedName(name);
   if (invalid) { ctx.emitReady({ busy: false, notice: null, actionError: invalid }); return false; }
-  const trimmed = name.trim();
   return runMutation(async (signal, dirPath) => {
-    const targetPath = joinFsPath(dirPath, trimmed);
+    const targetPath = joinFsPath(dirPath, name);
     await deleteFsEntry(targetPath, signal, fetcher, options.bridge);
     return {
-      notice: `Deleted "${trimmed}".`,
+      notice: `Deleted "${name}".`,
       updatePreview: (preview) => previewIsWithin(preview, targetPath) ? { kind: "idle" } : undefined,
     };
   }, "Could not delete entry. Check the backend and retry.");
@@ -76,16 +75,16 @@ async function renameEntry(fromName: string, toName: string): Promise<boolean> {
   const invalid = validateEntryName(toName, "New name");
   if (invalid) { ctx.emitReady({ busy: false, notice: null, actionError: invalid }); return false; }
   const cleanTo = toName.trim();
-  if (fromName.trim() === cleanTo) {
+  if (fromName === cleanTo) {
     ctx.emitReady({ busy: false, notice: null, actionError: "New name must differ from the current name." });
     return false;
   }
   return runMutation(async (signal, dirPath) => {
     await renameFsEntry(dirPath, fromName, cleanTo, signal, fetcher, options.bridge);
-    const oldPath = joinFsPath(dirPath, fromName.trim());
+    const oldPath = joinFsPath(dirPath, fromName);
     const newPath = joinFsPath(dirPath, cleanTo);
     return {
-      notice: `Renamed "${fromName.trim()}" to "${cleanTo}".`,
+      notice: `Renamed "${fromName}" to "${cleanTo}".`,
       updatePreview: (preview) => {
         if (!previewIsWithin(preview, oldPath)) return;
         const mediaKind = mediaKindFor(cleanTo);

@@ -46,8 +46,8 @@ export function createMultiTabEditor(
 
   async function openTab(rawPath: string): Promise<boolean> {
     if (disposed) return false;
-    const path = rawPath.trim();
-    if (!path) { globalError = "Enter a file path to open."; emit(); return false; }
+    const path = rawPath;
+    if (!path.trim()) { globalError = "Enter a file path to open."; emit(); return false; }
     globalError = null;
     const existing = tabs.find((t) => t.path === path);
     if (existing && !existing.error) { activePath = path; emit(); return true; }
