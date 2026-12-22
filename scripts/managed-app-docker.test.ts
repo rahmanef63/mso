@@ -66,6 +66,8 @@ beforeEach(() => {
   fs.writeFileSync(path.join(dir, "bin/curl"), '#!/bin/sh\n[ "$FAKE_RUN" = ok ]\n', { mode: 0o755 });
   fs.writeFileSync(path.join(dir, "bin/sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   fs.writeFileSync(path.join(dir, "bin/systemctl"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  // A uid without a /run/user bus: on a systemd machine the real one selects the native Hermes path.
+  fs.writeFileSync(path.join(dir, "bin/id"), '#!/bin/sh\n[ "$1" = -u ] && echo 4000000000 || PATH=/usr/bin:/bin exec id "$@"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(dir, "bin/loginctl"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
