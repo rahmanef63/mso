@@ -12,7 +12,7 @@ vi.mock("@/lib/workflow", () => ({
   replayHandlesFromResult: vi.fn(() => []),
 }));
 vi.mock("@/lib/capabilities/activity", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/capabilities/activity")>()),
+  ...(await importOriginal<ActualModule>()),
   recordCapabilityActivity: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/lib/tenancy/capability", () => ({ tenantCapabilityPlan: vi.fn(async () => null) }));
@@ -20,6 +20,8 @@ vi.mock("@/lib/tenancy/capability", () => ({ tenantCapabilityPlan: vi.fn(async (
 import { executeCapabilityCall } from "@/lib/capabilities/execute";
 import { aggregateSliceUsage, resetSliceLedger, sliceUsageSamples } from "@/lib/resources/ledger";
 import type { CapabilityTool } from "@/lib/capabilities/tool";
+
+type ActualModule = typeof import("@/lib/capabilities/activity");
 
 const tool = (name: string, run: CapabilityTool["run"] = async () => ({ ok: true })): CapabilityTool => ({
   name,

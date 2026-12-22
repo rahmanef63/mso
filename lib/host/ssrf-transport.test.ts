@@ -4,16 +4,18 @@ import type { RequestOptions, Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+type ActualModule = typeof import("node:http");
+
 const target = vi.hoisted(() => ({ port: 0 }));
 vi.mock("node:http", async (original) => {
-  const actual = await original<typeof import("node:http")>();
+  const actual = await original<ActualModule>();
   return {
     ...actual,
     request: (options: RequestOptions, done: never) =>
       actual.request({ ...options, hostname: "127.0.0.1", port: target.port, lookup: undefined }, done),
   };
 });
-const { createServer } = await vi.importActual<typeof import("node:http")>("node:http");
+const { createServer } = await vi.importActual<ActualModule>("node:http");
 const { safeProviderFetch } = await import("./ssrf");
 
 let server: Server;
