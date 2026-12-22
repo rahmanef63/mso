@@ -3,6 +3,7 @@ import { boundedResultText } from "@/lib/capabilities/result-budget";
 import type { WorkflowGraph, WorkflowGraphRun } from "@/lib/contracts/workflow-graph";
 import { graphObject } from "./graph-schema";
 import { workflowPath } from "./graph-bindings";
+import { assertRunActive, runSleep, withChildRun } from "./graph-cancel";
 
 type Resolver = (name: string) => CapabilityTool | undefined;
 
@@ -49,6 +50,7 @@ export async function runWorkflowGraphChild(
   if (!child) throw new Error("workflow child graph not found");
   const entry = manualEntry ? child.nodes.find(node => node.type === "manual" && !node.disabled) : undefined;
   if (manualEntry && !entry) throw new Error("scheduled workflow needs an enabled manual trigger");
+  assertRunActive(run.id);
   const started = await startWorkflowGraph(
     child,
     input,
@@ -60,11 +62,13 @@ export async function runWorkflowGraphChild(
     run.ancestry ?? [graph.id],
   );
   let latest = started;
-  for (let polls = 0; polls < 24 && latest.state === "running"; polls += 1) {
-    const remaining = deadlineAt === undefined ? 25_000 : deadlineAt - Date.now();
-    if (remaining <= 0) throw new Error("repeat node exceeded maxDurationMs");
-    latest = await workflowGraphRunStatus(principal, latest.id, Math.min(25_000, remaining));
-  }
+  await withChildRun(run.id, started.id, async () => {
+    for (let polls = 0; polls < 24 && latest.state === "running"; polls += 1) {
+      const remaining = deadlineAt === undefined ? 25_000 : deadlineAt - Date.now();
+      if (remaining <= 0) throw new Error("repeat node exceeded maxDurationMs");
+      latest = await workflowGraphRunStatus(principal, latest.id, Math.min(25_000, remaining));
+    }
+  });
   if (latest.state === "failed" || latest.state === "interrupted" || latest.state === "running")
     throw new Error(`workflow child ${child.name} did not complete successfully`);
   return { child, latest };
@@ -134,7 +138,7 @@ export async function repeatWorkflow(
     if (iteration < maxIterations && delayMs > 0) {
       const remaining = deadlineAt - Date.now();
       if (remaining <= 0 || delayMs > remaining) throw new Error("repeat node exceeded maxDurationMs");
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, delayMs));
+      await runSleep(run.id, delayMs);
     }
   }
   return {
