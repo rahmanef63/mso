@@ -142,14 +142,12 @@ impl Vault {
         };
         let nonce = B64.decode(&rec.nonce).map_err(|_| VaultError::Corrupt)?;
         let ct = B64.decode(&rec.ct).map_err(|_| VaultError::Corrupt)?;
-        if nonce.len() != NONCE_LEN {
-            return Err(VaultError::Corrupt);
-        }
+        let nonce: [u8; NONCE_LEN] = nonce.try_into().map_err(|_| VaultError::Corrupt)?;
         let aad = aad(id, rec.rev);
         let plain = self
             .cipher
             .decrypt(
-                XNonce::from_slice(&nonce),
+                &XNonce::from(nonce),
                 Payload {
                     msg: &ct,
                     aad: &aad,
@@ -178,7 +176,7 @@ impl Vault {
             let ct = self
                 .cipher
                 .encrypt(
-                    XNonce::from_slice(&nonce),
+                    &XNonce::from(nonce),
                     Payload {
                         msg: value.as_bytes(),
                         aad: &aad,
@@ -209,7 +207,14 @@ impl Vault {
 
 #[cfg(test)]
 mod tests {
-    use super::valid_id;
+    use super::{valid_id, XChaCha20Poly1305};
+
+    /// Fails to compile when the cipher's optional `zeroize` feature is off.
+    #[test]
+    fn cipher_wipes_its_key_on_drop() {
+        fn wiped<T: zeroize::ZeroizeOnDrop>() {}
+        wiped::<XChaCha20Poly1305>();
+    }
 
     #[test]
     fn ids() {
