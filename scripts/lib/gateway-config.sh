@@ -80,6 +80,11 @@ gateway_cmd_domain() {
       gateway_info "saved OS_PUBLIC_ORIGIN=$origin in $ENVF"
       gateway_info "MSO still binds only to $LOCAL_URL"
       gateway_provider_domain_hint "$(gateway_provider_default)" "$origin"
+      # Only a hint: the right count depends on the proxy chain, and a wrong one trusts forged addresses.
+      grep -q '^OS_TRUSTED_PROXY_HOPS=' "$ENVF" || {
+        gateway_info "OS_TRUSTED_PROXY_HOPS is not set, so all public visitors share one login limit and a stranger can lock you out"
+        gateway_info "add OS_TRUSTED_PROXY_HOPS=1 to $ENVF for one proxy in front of MSO (Cloudflare Tunnel, tailscale serve, or one nginx/Caddy that sets X-Forwarded-For), 2 for two"
+      }
       gateway_info "rebuild/restart MSO after stable origin or split-host env changes" ;;
     clear) gateway_rewrite_env_origin clear; gateway_info "removed OS_PUBLIC_ORIGIN" ;;
     *) gateway_fail "usage: mso gateway domain show|set <https://host>|clear" ;;
