@@ -115,10 +115,11 @@ describe("installer first run and re-run", () => {
 describe("public bootstrap preflight on Linux", () => {
   function bootstrap(uid: string, coreBody: string, args: string[] = []) {
     const only = path.join(root, "path"); fs.mkdirSync(only, { recursive: true });
-    for (const t of ["curl", "sha256sum", "mktemp", "rm", "rmdir", "wc", "tail", "grep", "git", "cat", "bash"]) {
-      const real = execFileSync("/bin/sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).trim();
-      if (!fs.existsSync(path.join(only, t))) fs.symlinkSync(real, path.join(only, t));
+    // Forward through the caller's PATH, so wrappers that search PATH themselves keep working.
+    for (const t of ["curl", "sha256sum", "mktemp", "rm", "rmdir", "wc", "tail", "grep", "git", "cat"]) {
+      fs.writeFileSync(path.join(only, t), `#!/bin/bash\nPATH='${process.env.PATH}' exec ${t} "$@"\n`, { mode: 0o755 });
     }
+    fs.writeFileSync(path.join(only, "bash"), '#!/bin/bash\nexec /bin/bash "$@"\n', { mode: 0o755 });
     fs.writeFileSync(path.join(only, "uname"), "#!/bin/bash\necho Linux\n", { mode: 0o755 });
     fs.writeFileSync(path.join(only, "id"), `#!/bin/bash\necho ${uid}\n`, { mode: 0o755 });
     const payload = path.join(root, "payload.sh");
@@ -128,7 +129,8 @@ describe("public bootstrap preflight on Linux", () => {
   }
   it("tells root how to create a user, names a missing unzip, and otherwise hands off", () => {
     expect(bootstrap("0", "# x").stderr).toContain("adduser mso");
-    expect(bootstrap("0", "# x", ["--help"]).stdout).toContain("CORE_RAN");
+    const help = bootstrap("0", "# x", ["--help"]);
+    expect(help.stdout, help.stderr).toContain("CORE_RAN");
     expect(bootstrap("1000", "# x").stderr).toContain("sudo apt-get install -y unzip");
     expect(bootstrap("1000", "# unzip").stdout).toContain("CORE_RAN");
   });

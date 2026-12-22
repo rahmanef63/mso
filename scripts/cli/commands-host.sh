@@ -39,8 +39,7 @@ case "$cmd" in
     src="${1:?local file}"; dst="${2:?destination dir on the host}"
     [ -f "$src" ] || die "no such local file: $src"
     # curl's -F syntax gives ; , " \ and a leading @ or < special meaning.
-    src="${src//\\/\\\\}"; src="${src//\"/\\\"}"
-    printf -v src 'file=@"%s"' "$src"
+    src="${src//\\/\\\\}"; printf -v src 'file=@"%s"' "${src//\"/\\\"}"
     req -F "$src" --form-string "dest=$dst" "$B/api/v1/fs/upload" ;;
 
   # ── host ─────────────────────────────────────────────────────────────────
