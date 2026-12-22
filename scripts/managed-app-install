@@ -25,6 +25,8 @@ ARTIFACT_LOCK="$ROOT/security/managed-app-artifacts.env"
 [ -r "$ARTIFACT_LOCK" ] || { echo "missing managed-app artifact lock: $ARTIFACT_LOCK" >&2; exit 2; }
 # shellcheck source=security/managed-app-artifacts.env
 . "$ARTIFACT_LOCK"
+# shellcheck source=scripts/lib/managed-app-docker.sh
+. "$SCRIPT_DIR/lib/managed-app-docker.sh"
 
 validate_artifact_lock() {
   [[ "$HERMES_INSTALLER_URL" == "https://raw.githubusercontent.com/NousResearch/hermes-agent/$HERMES_INSTALLER_TAG/scripts/install.sh" ]] || return 1
@@ -308,8 +310,25 @@ WRAPPER
   chmod 755 "$wrapper"
 }
 
+# Any digest of the reviewed repository counts: after a pin bump the running container
+# still carries the PREVIOUS digest, and that is exactly the one an update replaces.
+hermes_container_is_managed() {
+  local reference
+  for reference in \
+    "$("${DOCKER[@]}" inspect --format '{{.Config.Image}}' hermes 2>/dev/null || true)" \
+    "$("${DOCKER[@]}" inspect --format '{{index .Config.Labels "io.mso.source-image"}}' hermes 2>/dev/null || true)"; do
+    case "$reference" in "${HERMES_IMAGE_REF%@*}@sha256:"*) return 0 ;; esac
+  done
+  return 1
+}
+
 install_hermes_docker() {
   docker_cli || { echo "Docker is unavailable to $(id -un)" >&2; return 1; }
+  recover_parked_container hermes
+  if container_exists hermes && ! hermes_container_is_managed; then
+    echo "a container named 'hermes' already exists with an unrelated image; refusing to replace it" >&2
+    return 1
+  fi
   mkdir -p "$HOME/.hermes"
   persist_hermes_provider_key
   prepare_hermes_runtime_image
@@ -326,16 +345,9 @@ install_hermes_docker() {
     "$HERMES_RUNTIME_IMAGE" config set terminal.cwd "$HOME" >/dev/null
   install_hermes_cli_wrapper
 
-  if "${DOCKER[@]}" container inspect hermes >/dev/null 2>&1; then
-    local source_label configured_image
-    configured_image="$("${DOCKER[@]}" inspect --format '{{.Config.Image}}' hermes 2>/dev/null || true)"
-    source_label="$("${DOCKER[@]}" inspect --format '{{index .Config.Labels "io.mso.source-image"}}' hermes 2>/dev/null || true)"
-    if [ "$configured_image" != "$HERMES_IMAGE_REF" ] && [ "$configured_image" != "$HERMES_RUNTIME_IMAGE" ] && [ "$source_label" != "$HERMES_IMAGE_REF" ]; then
-      echo "a container named 'hermes' already exists with an unrelated image; refusing to replace it" >&2
-      return 1
-    fi
+  if container_exists hermes; then
     log "reconciling existing Hermes container"
-    "${DOCKER[@]}" rm -f hermes >/dev/null
+    begin_container_replace hermes
   fi
 
   log "starting Hermes gateway + dashboard on loopback"
@@ -362,6 +374,7 @@ install_hermes_docker() {
   local i running
   for i in $(seq 1 90); do
     if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${HERMES_DASHBOARD_PORT:-9119}/api/health"; then
+      accept_container_replace
       log "Hermes Docker dashboard is answering on ${HERMES_DASHBOARD_PORT:-9119}"
       return 0
     fi
@@ -373,6 +386,7 @@ install_hermes_docker() {
     fi
     sleep 2
   done
+  keep_container_replace
   echo "Hermes container is running but /api/health did not answer within 180s" >&2
   "${DOCKER[@]}" logs --tail 80 hermes >&2 || true
   return 1
@@ -700,8 +714,12 @@ uninstall_fallback() {
       done
       systemctl --user daemon-reload >/dev/null 2>&1 || true
     fi
-    if docker_cli; then
-      "${DOCKER[@]}" rm -f hermes >/dev/null 2>&1 || true
+    if docker_cli && container_exists hermes; then
+      if hermes_container_is_managed; then
+        "${DOCKER[@]}" rm -f hermes hermes.mso-previous >/dev/null 2>&1 || true
+      else
+        echo "left the container named 'hermes' alone: its image is not the one MSO installs" >&2
+      fi
     fi
     rm -f "$HOME/.local/bin/hermes"
     echo "[appdeck] step=ready Hermes runtime removed (kept ~/.hermes)"

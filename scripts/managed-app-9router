@@ -10,6 +10,8 @@ ARTIFACT_LOCK="$ROOT/security/managed-app-artifacts.env"
 [ -r "$ARTIFACT_LOCK" ] || { echo "missing managed-app artifact lock: $ARTIFACT_LOCK" >&2; exit 2; }
 # shellcheck source=security/managed-app-artifacts.env
 . "$ARTIFACT_LOCK"
+# shellcheck source=scripts/lib/managed-app-docker.sh
+. "$SCRIPT_DIR/lib/managed-app-docker.sh"
 
 NAME="${NINE_ROUTER_CONTAINER:-9router}"
 PORT="${NINE_ROUTER_PORT:-20128}"
@@ -85,6 +87,8 @@ cmd_check() {
 # Pull latest, recreate the container, keep the data mount.
 cmd_update() {
   resolve_docker
+  recover_parked_container "$NAME"
+  require_container_data "$NAME" /app/data "$DATA"
   echo "[appdeck] step=download Pulling verified 9Router image"
   echo "==> pull $IMAGE"
   "${DOCKER[@]}" pull "$IMAGE"
@@ -105,12 +109,12 @@ cmd_update() {
   fi
   echo "[appdeck] step=apply Starting 9Router container on $BIND:$PORT"
   echo "==> recreate $NAME (bind $BIND:$PORT${network_args:+, network $PROXY_NETWORK})"
-  "${DOCKER[@]}" rm -f "$NAME" 2>/dev/null || true
+  begin_container_replace "$NAME"
   "${DOCKER[@]}" run -d \
     --name "$NAME" \
     --restart unless-stopped \
     "${network_args[@]}" \
-    -p "$BIND:$PORT:$PORT" \
+    -p "$BIND:$PORT:20128" \
     -v "$DATA:/app/data" \
     -e DATA_DIR=/app/data \
     "$IMAGE"
@@ -122,6 +126,7 @@ cmd_update() {
     sleep 1
     if curl -fsS -o /dev/null -m 3 "$BASE/api/health"; then
       running_image_matches_lock || { echo "running 9Router image does not match the locked digest" >&2; return 1; }
+      accept_container_replace
       echo "[appdeck] step=ready 9Router is healthy ($(label_version))"
       echo "==> healthy after ${i}s ($(label_version))"
       return 0
@@ -133,6 +138,7 @@ cmd_update() {
       exit 1
     fi
   done
+  keep_container_replace
   echo "container is running but $BASE/api/health has not answered within 60s" >&2
   "${DOCKER[@]}" ps --filter "name=$NAME" --format '{{.Status}} {{.Ports}}' >&2
   "${DOCKER[@]}" logs --tail 25 "$NAME" >&2 || true
@@ -153,6 +159,7 @@ cmd_uninstall() {
   installed || { echo "9router container not found - nothing to remove" >&2; exit 0; }
   echo "[appdeck] step=apply Removing 9Router container (keeping data in $DATA)"
   "${DOCKER[@]}" rm -f "$NAME"
+  "${DOCKER[@]}" rm -f "$NAME.mso-previous" >/dev/null 2>&1 || true
   echo "[appdeck] step=ready Removed container $NAME"
   echo "removed container $NAME (kept image $IMAGE and data $DATA)"
 }
