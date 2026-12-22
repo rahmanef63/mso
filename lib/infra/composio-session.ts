@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { dropStaleComposioSessions } from "./composio-session-prune";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
 import { request, obj } from "./http";
 import { composioAuthHeader } from "./composio";
@@ -80,6 +80,8 @@ export async function createComposioSession(input: {
   return { sessionId, mcpUrl, mcpHeaders };
 }
 
+export { composioConnectionScope } from "./composio-session-prune";
+
 /**
  * Create-or-reuse for the credential owner selected server-side. Composio bills and
  * rate-limits per session and the session MCP endpoint is per-session, so a stored
@@ -116,14 +118,10 @@ export async function composioSessionForUser(input: {
   if (input.cacheable !== false) {
     await withSecurityStoreLock(composioSessionStorePath(), async () => {
       const store = await readComposioSessions();
+      dropStaleComposioSessions(store, await readIntegrationState());
       store.sessions[key] = { ...created, instanceId, userUid, createdAt: Date.now() };
       await writeComposioSessions(store);
     });
   }
   return { ...created, reused: false, user };
-}
-
-/** Bind a cached session to the exact connection and credential revision. */
-export function composioConnectionScope(uid: string, backingUid: string, revision: number): string {
-  return createHash("sha256").update(JSON.stringify([uid, backingUid, revision])).digest("hex");
 }

@@ -162,3 +162,16 @@ it("deletes the ephemeral key even when the deployment API fails", async () => {
   ).rejects.toMatchObject({ code: "convex_deployment_http_500" });
   expect(deleted).toBe(true);
 });
+it("revokes the key by name when the create response carries no usable key", async () => {
+  const withSelection = await seeded(), names: Record<string, string> = {};
+  const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    if (String(input).endsWith("/create_deploy_key")) { names.created = body.name; return json({ deployKey: "short" }); }
+    names.deleted = body.id;
+    return json(null);
+  });
+  const { getConvexCanonicalUrls } = await import("./convex-canonical");
+  await expect(withSelection({ user: "alice", connection: "admin" }, () => getConvexCanonicalUrls("happy-otter-123", fetchImpl))).rejects.toMatchObject({ code: "invalid_convex_deploy_key_response" });
+  expect(names.created).toBeTruthy();
+  expect(names.deleted).toBe(names.created);
+});

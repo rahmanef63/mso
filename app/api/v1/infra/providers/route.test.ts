@@ -5,6 +5,7 @@ const contextRef: { current: null | { role: string; session: { device_id: string
 };
 const setMock = vi.fn();
 const removeMock = vi.fn();
+const listMock = vi.fn();
 const auditMock = vi.fn();
 
 vi.mock("@/lib/auth/require-session", () => ({
@@ -12,9 +13,8 @@ vi.mock("@/lib/auth/require-session", () => ({
 }));
 vi.mock("@/lib/host/audit-api", () => ({ audit: (...args: unknown[]) => auditMock(...args) }));
 vi.mock("@/lib/infra", () => ({
-  INFRA_PROVIDER_IDS: ["dokploy", "cloudflare", "hostinger"],
   isInfraProviderId: (id: string) => ["dokploy", "cloudflare", "hostinger"].includes(id),
-  readInfraProvider: vi.fn(async () => ({})),
+  listInfraProviders: (...args: unknown[]) => listMock(...args),
   removeInfraProvider: (...args: unknown[]) => removeMock(...args),
   setInfraProvider: (...args: unknown[]) => setMock(...args),
   summarizeInfraProvider: (id: string, values: Record<string, string>) => ({ id, configured: Boolean(Object.keys(values).length), values }),
@@ -64,5 +64,18 @@ describe("/api/v1/infra/providers", () => {
     expect(res.status).toBe(400);
     expect(JSON.stringify(await res.json())).not.toContain("not-shown");
     expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({ action: "infra.write", target: "cloudflare", ok: false }));
+  });
+
+  it("reports a refused removal or selection with its code instead of a server error", async () => {
+    const { IntegrationError } = await import("@/lib/infra/identity");
+    const { MsoRequest } = await import("@/lib/http/mso-fetch");
+    const { DELETE, GET } = await import("./route");
+    removeMock.mockRejectedValueOnce(new IntegrationError("connection_has_shared_dependents", 409));
+    const removed = await DELETE(new MsoRequest("http://localhost/api/v1/infra/providers?id=dokploy", { method: "DELETE" }) as never);
+    expect([removed.status, await removed.json()]).toEqual([409, { error: "connection_has_shared_dependents" }]);
+    expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({ action: "infra.write", target: "dokploy", ok: false }));
+    listMock.mockRejectedValueOnce(new IntegrationError("user_not_found", 404));
+    const listed = await GET(new MsoRequest("http://localhost/api/v1/infra/providers?user=nobody") as never);
+    expect([listed.status, await listed.json()]).toEqual([404, { error: "user_not_found" }]);
   });
 });

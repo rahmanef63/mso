@@ -7,7 +7,7 @@ import { connectionCatalog, connectionMethod, connectionSummary, nativeDefinitio
 import { readIntegrationState, mutateIntegrationState } from "./connection-storage";
 import { IntegrationError, identity, connectionLabel, selectConnection, resolveUser, folderBinding, metadataOnly, assertNotBusy, resolveSharedConnection, type ConnectionSelector, type IntegrationState, type IntegrationConnection, type ConnectionSource } from "./identity";
 import { projectKey } from "./convex-project-link";
-import { normalizeInfraValues, isInfraProviderId } from "./catalog";
+import { canonicalProviderId, normalizeInfraValues, isInfraProviderId } from "./catalog";
 const CONTEXT=new AsyncLocalStorage<{selector:ConnectionSelector; pinned:Map<string,Record<string,string>>}>();
 export function withIntegrationSelection<T>(selector:ConnectionSelector,fn:()=>T){return CONTEXT.run({selector,pinned:new Map()},fn);}
 export function currentIntegrationSelection():ConnectionSelector{return CONTEXT.getStore()?.selector??{};}
@@ -75,7 +75,8 @@ export type ProjectProviderRow = {
   kind: "cloud" | "self-hosted" | null; scope: string; state: ProjectProviderState;
   projects: string[]; projectCount: number; verifiedAt: number | null;
 };
-const deploymentKind=(provider:string):ProjectProviderRow["kind"]=>provider==="convex-cloud"?"cloud":provider==="convex"?"self-hosted":null;
+// One provider id holds both kinds; only the self-hosted methods ("direct" is its pre-collapse id) are self-hosted.
+const deploymentKind=(c:IntegrationConnection):ProjectProviderRow["kind"]=>canonicalProviderId(c.provider)!=="convex"?null:["admin","direct"].includes(c.authMethod)?"self-hosted":"cloud";
 const healthOf=(state:string):ProjectProviderState=>state==="verified"?"linked-healthy":state==="unavailable"?"deployment-unreachable":state==="invalid"?"credential-rejected":"unverified";
 const isProjectKey=(value:unknown):value is string=>{try{projectKey(value);return true;}catch{return false;}};
 export async function projectProviderQuery(input:{project?:string;selector?:ConnectionSelector}={}){
@@ -87,7 +88,7 @@ export async function projectProviderQuery(input:{project?:string;selector?:Conn
         // The store validator does not own this additive field, so re-validate here:
         // a hand-edited or foreign state file cannot smuggle an arbitrary string out.
         const summary=summaryIn(state,user,c),projects=[...new Set((c.projects??[]).filter(isProjectKey))].sort();
-        return{user,provider:c.provider,connection:c.id,label:summary.label,kind:deploymentKind(c.provider),scope:c.scope,state:healthOf(String(summary.state)),projects,projectCount:projects.length,verifiedAt:c.verifiedAt??null};
+        return{user,provider:c.provider,connection:c.id,label:summary.label,kind:deploymentKind(c),scope:c.scope,state:healthOf(String(summary.state)),projects,projectCount:projects.length,verifiedAt:c.verifiedAt??null};
       })
     )
   ).filter(row=>!project||row.projects.includes(project));

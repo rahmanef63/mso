@@ -4,7 +4,8 @@ import path from "node:path";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
 import { pinSecurityStorePath } from "@/lib/security-store-path";
 import { INFRA_STORE_PATH, readIntegrationState } from "./connection-storage";
-import { IntegrationError, identity, selectConnection } from "./identity";
+import { selectStoredConnection } from "./stored-connection";
+import { IntegrationError, identity } from "./identity";
 import { inspectSnapshot, SNAPSHOT_MAX_BYTES, type SnapshotInventory } from "./convex-snapshot-archive";
 
 export type SnapshotRecord = {
@@ -25,7 +26,7 @@ const uuid = (id: string) => {
 };
 
 export async function snapshotConnectionBinding(owner: string, connection: string) {
-  const state = await readIntegrationState(), selected = selectConnection(state, "convex", { user: owner, connection });
+  const state = await readIntegrationState(), selected = selectStoredConnection(state, "convex", { user: owner, connection });
   return { ownerUid: state.users[selected.user].uid, connectionUid: selected.connection.uid, connectionRevision: selected.connection.revision };
 }
 
