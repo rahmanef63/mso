@@ -317,7 +317,7 @@ hermes_container_is_managed() {
   for reference in \
     "$("${DOCKER[@]}" inspect --format '{{.Config.Image}}' hermes 2>/dev/null || true)" \
     "$("${DOCKER[@]}" inspect --format '{{index .Config.Labels "io.mso.source-image"}}' hermes 2>/dev/null || true)"; do
-    case "$reference" in "${HERMES_IMAGE_REF%@*}@sha256:"*) return 0 ;; esac
+    [[ "$reference" != "${HERMES_IMAGE_REF%@*}@sha256:"* ]] || return 0
   done
   return 1
 }

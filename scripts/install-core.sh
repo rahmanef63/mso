@@ -79,7 +79,7 @@ EOF
 }
 
 while [ $# -gt 0 ]; do
-  case "$1" in --dir|--ref|--port|--bind) [ -n "${2:-}" ] || die "$1 needs a value (see --help)" ;; esac
+  [[ ! "$1" =~ ^--(dir|ref|port|bind)$ ]] || [ -n "${2:-}" ] || die "$1 needs a value (see --help)"
   case "$1" in
     --dir)        DIR="$2"; DIR_EXPLICIT=1; shift 2 ;;
     --ref)        REF="$2"; shift 2 ;;
@@ -96,7 +96,7 @@ while [ $# -gt 0 ]; do
 done
 
 INSTALL_PHASE=preflight
-case "$DIR" in /*) ;; *) DIR="$PARENT_CWD/$DIR" ;; esac
+[[ "$DIR" == /* ]] || DIR="$PARENT_CWD/$DIR"
 [ -z "$PORT" ] || { [[ "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$PORT" -le 65535 ]; } || die "--port must be a number from 1 to 65535"
 [[ "$BIND" =~ ^[A-Za-z0-9.:_-]*$ ]] || die "--bind must be a host name or IP address"
 # ---- never as root: an authed session gets shell as this user ----
@@ -113,7 +113,7 @@ systemd_ready() {
   [ "$(tr -d '\n' </proc/1/comm 2>/dev/null)" = "systemd" ]
 }
 
-path_has_dir() { case ":$1:" in *":$2:"*) return 0 ;; *) return 1 ;; esac; }
+path_has_dir() { [[ ":$1:" == *":$2:"* ]]; }
 
 # PATH entries are resolved by the caller relative to the caller's cwd. The
 # installer later cd's into the checkout, so replaying a raw relative PATH there
@@ -195,7 +195,7 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
   # the same name is never touched.
   for l in "${MSO_BIN_DIR:-$HOME/.local/bin}/mso" "${MSO_SYSTEM_BIN_DIR:-/usr/local/bin}/mso"; do
     [ -L "$l" ] || continue
-    case "$(readlink "$l")" in "$DIR/"*) ;; *) continue ;; esac
+    [[ "$(readlink "$l")" == "$DIR/"* ]] || continue
     if [ -w "$(dirname "$l")" ]; then rm -f "$l"; else sudo_do rm -f "$l"; fi
     ok "removed cli symlink $l"
   done
