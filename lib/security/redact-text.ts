@@ -5,7 +5,7 @@ const SECRET_VALUE = new RegExp([
   "AKIA[0-9A-Z]{16}", "eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}",
   "AIza[0-9A-Za-z_-]{35}", "glpat-[A-Za-z0-9_-]{20,}",
 ].map((shape) => `\\b${shape}`).join("|"), "g");
-const URL_CREDENTIALS = /\b([a-z][a-z0-9+.-]*:\/\/)([^\s/:@]+):([^\s/@]+)@/gi;
+const URL_CREDENTIALS = /\b([a-z][a-z0-9+.-]*:\/\/)([^\s/:@]*):([^\s/@]+)@/gi;
 
 export function redactText(value: string, max = Number.POSITIVE_INFINITY): string {
   return value
