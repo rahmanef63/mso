@@ -158,7 +158,7 @@ export async function restoreManagedAppBackup(id: ManagedAppId, backupId: string
 
   // The undo. Taken AFTER the gates so a refused restore does not litter, and
   // before the first write so the current state is always recoverable.
-  const safety = await createBackup(definition, "pre-restore", () => assertStopped(id));
+  const safety = await createBackup(definition, "pre-restore", () => assertStopped(id), backupId);
   append(`[mso] current state saved as ${safety.id} (${safety.files ?? "?"} files) before overwriting\n`);
   await assertStopped(id);
 
