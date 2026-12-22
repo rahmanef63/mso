@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `install` pin the updated installer core for Termux
 - `scripts` write single-line case checks the security scanner can parse
 - `rust-shell` give the credential policy dependency a version
 - `scripts` keep shell syntax the security scanner can parse
