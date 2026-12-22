@@ -1,4 +1,5 @@
 import { expandOwnerStorePath } from "@/lib/owner-store-path.js";
+import { randomUUID } from "crypto";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
@@ -30,12 +31,25 @@ function prefsPath(): string {
   return expandOwnerStorePath(process.env.OS_PREFS_PATH ?? path.join(os.homedir(), ".mso", "prefs.json"));
 }
 
-export async function readPrefs(): Promise<OsPrefs> {
+/** "No file yet" is the only failure a writer may treat as empty preferences. */
+async function readPrefsStrict(file: string): Promise<OsPrefs> {
+  let raw: string;
   try {
-    return JSON.parse(await fs.readFile(prefsPath(), "utf8")) as OsPrefs;
-  } catch {
-    return {};
+    raw = await fs.readFile(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw new Error("The preferences file is unreadable. It was left unchanged.");
   }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as OsPrefs;
+  } catch { /* reported below */ }
+  throw new Error("The preferences file is corrupt. It was left unchanged; repair or remove it, then save again.");
+}
+
+/** Display reads fall back to defaults so a damaged file cannot block the shell. */
+export async function readPrefs(): Promise<OsPrefs> {
+  return readPrefsStrict(prefsPath()).catch(() => ({}));
 }
 
 // Serializes the read-modify-write below so two concurrent section POSTs
@@ -45,12 +59,18 @@ let writeChain: Promise<unknown> = Promise.resolve();
 
 async function writePrefsUnlocked(patch: Partial<OsPrefs>): Promise<OsPrefs> {
   const file = prefsPath();
-  const current = await readPrefs();
+  const current = await readPrefsStrict(file);
   const next: OsPrefs = { ...current, ...patch, updatedAt: Date.now() };
   await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(next, null, 2), { encoding: "utf8", mode: 0o600 });
-  await fs.rename(tmp, file);
+  // The update CLI writes this file from another process, so staging names are unique.
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(tmp, JSON.stringify(next, null, 2), { encoding: "utf8", mode: 0o600, flag: "wx" });
+    await fs.rename(tmp, file);
+  } catch (error) {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    throw error;
+  }
   return next;
 }
 

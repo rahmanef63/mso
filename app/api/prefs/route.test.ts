@@ -72,4 +72,14 @@ describe("shared preferences role boundary", () => {
     }
     expect(mocks.applyAutomation).not.toHaveBeenCalled();
   });
+
+  it("reports a refused save instead of claiming success", async () => {
+    mocks.writePrefs.mockRejectedValueOnce(new Error("The preferences file is corrupt."));
+    const { POST } = await import("./route");
+    const response = await POST(new MsoRequest("https://mso.example.test/api/prefs", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quicklinks: [] }),
+    }));
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toEqual({ error: "The preferences file is corrupt." });
+  });
 });

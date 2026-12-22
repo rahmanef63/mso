@@ -4,9 +4,12 @@
 
 import type { GraphInputLink, GraphInputNode, MemoryGraphDocument, MemoryGraphEdge, MemoryGraphNode } from "./types";
 
-const WIKILINK_RE = /\[\[([^\]|#^]+?)(?:\|[^\]]+)?\]\]/g;
+// Notes are untrusted text. Excluding "[" from titles and bounding the alias and href keeps
+// these linear: without it one 48 KiB run of brackets blocked the event loop for seconds.
+const WIKILINK_RE = /\[\[([^\][|#^]+)(?:\|[^\]]{1,400})?\]\]/g;
 const TAG_RE = /(?:^|\s)#([A-Za-z0-9_][A-Za-z0-9_/-]{0,40})/g;
-const HREF_RE = /\[[^\]]*]\(([^)\s]+)\)/g;
+const HREF_RE = /\[[^\][]*]\(([^)\s]{1,1000})\)/g;
+export const GHOST_CAP = 400;
 
 export function slug(title: string): string {
   return title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "untitled";
@@ -108,7 +111,7 @@ export function assembleMemoryGraph(
   inputs: GraphInputNode[],
   links: GraphInputLink[],
   options: { includeGhosts?: boolean; includeTags?: boolean } = {},
-): Pick<MemoryGraphDocument, "nodes" | "edges" | "counts"> {
+): Pick<MemoryGraphDocument, "nodes" | "edges" | "counts" | "truncated"> {
   const includeGhosts = options.includeGhosts ?? true;
   const includeTags = options.includeTags ?? true;
   const index = indexes(inputs);
@@ -120,6 +123,8 @@ export function assembleMemoryGraph(
   const edges: MemoryGraphEdge[] = [];
   const seen = new Set<string>();
   const tagCount = { n: 0 };
+  let ghostCount = 0;
+  let truncated = false;
 
   const addTag = (source: string, tag: string) => {
     if (!includeTags || tagCount.n > 40) return;
@@ -139,7 +144,11 @@ export function assembleMemoryGraph(
       if (target) pushEdge(edges, seen, { source: input.id, target, kind: "wikilink", resolved: true });
       else if (includeGhosts) {
         const id = `ghost:${slug(title)}`;
-        if (!nodes.has(id)) nodes.set(id, { id, title, kind: "ghost", group: "Unresolved", degree: 0 });
+        if (!nodes.has(id)) {
+          if (ghostCount >= GHOST_CAP) { truncated = true; continue; }
+          ghostCount += 1;
+          nodes.set(id, { id, title, kind: "ghost", group: "Unresolved", degree: 0 });
+        }
         pushEdge(edges, seen, { source: input.id, target: id, kind: "wikilink", resolved: false });
       }
     }
@@ -166,6 +175,7 @@ export function assembleMemoryGraph(
   return {
     nodes: nodeList,
     edges,
+    truncated,
     counts: {
       notes: nodeList.filter((node) => node.kind === "note" || node.kind === "knowledge").length,
       memories: nodeList.filter((node) => node.kind === "memory" || node.kind === "agent").length,

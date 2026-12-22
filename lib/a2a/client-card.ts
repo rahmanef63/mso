@@ -6,6 +6,7 @@ import type {
 } from "./types";
 import type { Scope } from "@/lib/capabilities/scope";
 import { assertA2ADestinationAuthority } from "./destination-authority";
+import { isA2ALoopbackUrl } from "./network";
 import {
   a2aObject,
   a2aTransport,
@@ -23,15 +24,9 @@ function cardText(value: unknown, field: string, max = 500): string {
 }
 
 function cardStrings(value: unknown, max = 100): string[] {
-  return Array.isArray(value)
-    ? value
-        .filter(
-          (row): row is string =>
-            typeof row === "string" && Boolean(row.trim()),
-        )
-        .map((row) => row.trim().slice(0, 200))
-        .slice(0, max)
-    : [];
+  if (!Array.isArray(value)) return [];
+  const rows = value.filter((row): row is string => typeof row === "string" && Boolean(row.trim()));
+  return rows.map((row) => row.trim().slice(0, 200)).slice(0, max);
 }
 
 function supportsV1(value: string): boolean {
@@ -228,5 +223,8 @@ export async function discoverA2AAgent(
   const card = normalizeA2AAgentCard(raw);
   const selectedInterface = selectA2AInterface(card);
   assertA2ADestinationAuthority(selectedInterface.url, scope);
+  // Exec authority covers loopback the owner named, not loopback a remote peer chose.
+  if (isA2ALoopbackUrl(selectedInterface.url) && !isA2ALoopbackUrl(cardUrl))
+    throw new Error("A2A public Agent Card must not select a loopback interface");
   return { cardUrl, card, selectedInterface, authorityScope: scope };
 }

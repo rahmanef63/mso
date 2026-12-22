@@ -58,6 +58,13 @@ export async function handlePostPrefs(req: MsoRequest): Promise<Response> {
       return MsoResponse.json({ error: message }, { status: 400 });
     }
   }
-  if (patch.tweaks || patch.quicklinks) await writePrefs(patch);
+  if (patch.tweaks || patch.quicklinks) {
+    try {
+      await writePrefs(patch);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "could not save preferences";
+      return MsoResponse.json({ error: message }, { status: 409 });
+    }
+  }
   return MsoResponse.json({ ok: true });
 }
