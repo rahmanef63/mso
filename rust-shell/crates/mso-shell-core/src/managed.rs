@@ -1,5 +1,5 @@
 pub const MANAGED_APP_HOST_HEADER: &str = "x-os-managed-app-host";
-pub const MANAGED_APP_IDS: &[&str] = &["hermes", "openclaw", "9router", "orca", "t3"];
+pub const MANAGED_APP_IDS: &[&str] = &["hermes", "openclaw", "9router", "orca", "t3", "n8n"];
 const TOKEN: &str = "{id}";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,6 +139,16 @@ fn is_valid_namespace_label(label: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_ids_match_the_typescript_list() {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../lib/managed-apps/types.ts");
+        let text = std::fs::read_to_string(source).unwrap();
+        let line = text.lines().find(|l| l.contains("const MANAGED_APP_IDS = [")).unwrap();
+        let ids: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
+        assert_eq!(MANAGED_APP_IDS, ids);
+    }
 
     #[test]
     fn classifies_managed_unclaimed_and_cockpit_hosts() {
