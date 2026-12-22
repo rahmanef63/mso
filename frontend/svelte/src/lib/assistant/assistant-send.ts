@@ -1,3 +1,4 @@
+import { newThreadId } from "./assistant-workspace.ts";
 import { ApiError, streamAssistant, type AssistantWireMessage } from "./assistant-api.ts";
 import { runSavedProfile } from "./assistant-cockpit-api.ts";
 import type { AssistantMessage, AssistantState, AssistantToolCall } from "./assistant-types.ts";
@@ -41,6 +42,7 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
   const wireMessages = [...ctx.toWireHistory(ctx.state.messages), { role: "user" as const, text: prompt }];
 
   ctx.emit({
+    activeThreadId: ctx.state.activeThreadId ?? newThreadId(),
     messages: [...ctx.state.messages, userMsg, assistantMsg],
     streaming: true,
     error: null,

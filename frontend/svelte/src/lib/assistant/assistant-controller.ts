@@ -19,6 +19,8 @@ export function createAssistantController(
   const fetcher = options.fetcher ?? fetch;
   const getBridge = () => options.bridge ?? detectShellBridge();
   let state: AssistantState = { ...initialAssistantState(options.initialModel ?? ""), ...options.restored };
+  // True from the moment a turn starts until its conversation is written to history.
+  let unsavedTurn = Boolean(state.messages.at(-1)?.error);
   let disposed = false, seq = 0, chatGen = 0, streamGen = 0, modelsGen = 0;
   let streamAbort: AbortController | undefined, modelsAbort: AbortController | undefined;
 
@@ -72,7 +74,9 @@ export function createAssistantController(
     getState: () => state,
     isDisposed: () => disposed,
     emit,
-    abortActiveStream: () => { stopStreaming(); return abortActiveStream(); },
+    abortActiveStream: () => { haltStream(); unsavedTurn = false; return abortActiveStream(); },
+    leaveChat: () => { keepInterruptedTurn(); return abortActiveStream(); },
+    onPersisted: () => { unsavedTurn = false; },
     isChatCurrent: (gen) => gen === chatGen,
     toWireHistory,
   });
@@ -93,6 +97,7 @@ export function createAssistantController(
     beginStream: () => {
       const chat = abortActiveStream();
       const run = ++streamGen;
+      unsavedTurn = true;
       return { run, chatGen, chat };
     },
     setStreamAbort: (ctrl) => { streamAbort = ctrl; },
@@ -157,6 +162,19 @@ export function createAssistantController(
 
   function stopStreaming(): void {
     if (disposed || !state.streaming) return;
+    haltStream();
+    workspace.persistCurrentThread(state.messages);
+  }
+
+  /** Leaving a chat mid-reply, or after a failed one, must not discard the prompt and partial answer. */
+  function keepInterruptedTurn(): void {
+    if (!unsavedTurn) return;
+    haltStream("The response was interrupted. Retry your message.");
+    workspace.persistCurrentThread(state.messages);
+  }
+
+  function haltStream(interrupted?: string): void {
+    if (!state.streaming) return;
     const pending = batcher.take();
     const baseMessages = pending
       ? replaceMessageById(state.messages, pending.id, (msg) => applyDeltaToMessage(msg, pending))
@@ -167,7 +185,11 @@ export function createAssistantController(
     const cleaned = baseMessages.filter((m, idx) =>
       !(idx === baseMessages.length - 1 && m.role === "assistant" && !m.text && !m.reasoning && !m.error),
     );
-    emit({ messages: cleaned, streaming: false, liveActivity: null });
+    const last = cleaned.at(-1);
+    const messages = interrupted && last?.role === "assistant" && !last.error
+      ? replaceMessageById(cleaned, last.id, (msg) => ({ ...msg, error: interrupted }))
+      : cleaned;
+    emit({ messages, streaming: false, liveActivity: null });
   }
 
   async function retryLast(): Promise<void> {
@@ -184,6 +206,7 @@ export function createAssistantController(
 
   function newChat(): void {
     if (disposed) return;
+    keepInterruptedTurn();
     abortActiveStream();
     emit({
       activeThreadId: null, activeThreadTitle: null, activeThreadCreatedAt: 0,
@@ -194,6 +217,7 @@ export function createAssistantController(
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    keepInterruptedTurn();
     batcher.cancel();
     chatGen++;
     streamGen++;

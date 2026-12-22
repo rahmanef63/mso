@@ -13,9 +13,14 @@ export type WorkspaceControllerDeps = {
   isDisposed: () => boolean;
   emit: (patch: Partial<AssistantState>) => void;
   abortActiveStream: () => number;
+  leaveChat: () => number;
+  onPersisted: () => void;
   isChatCurrent: (gen: number) => boolean;
   toWireHistory: (messages: AssistantMessage[]) => AssistantWireMessage[];
 };
+
+export const newThreadId = (): string =>
+  `thread_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
 
 function deriveTitle(messages: AssistantMessage[], existing: string | null): string {
   if (existing && existing.trim()) return existing.trim().slice(0, 120);
@@ -48,10 +53,10 @@ export function createWorkspaceActions(deps: WorkspaceControllerDeps) {
 
   function persistCurrentThread(messages: AssistantMessage[]): void {
     const st = deps.getState();
-    if (deps.isDisposed() || messages.length === 0) return;
+    if (messages.length === 0) return;
     if (st.threadsStatus === "idle" || st.threadsStatus === "restricted") return;
     const now = Date.now();
-    const id = st.activeThreadId ?? `thread_${now.toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    const id = st.activeThreadId ?? newThreadId();
     if (deleting.has(id)) return;
     const createdAt = st.activeThreadCreatedAt || now;
     const title = deriveTitle(messages, st.activeThreadTitle);
@@ -59,6 +64,7 @@ export function createWorkspaceActions(deps: WorkspaceControllerDeps) {
     const record = { id, title, createdAt, updatedAt: now, messages, history };
     localThreads.set(id, record);
     localOnly.add(id);
+    deps.onPersisted();
     deps.emit({
       activeThreadId: id,
       activeThreadTitle: title,
@@ -130,7 +136,7 @@ export function createWorkspaceActions(deps: WorkspaceControllerDeps) {
   async function selectThread(id: string): Promise<void> {
     if (deps.isDisposed() || !id) return;
     if (deleting.has(id)) return;
-    const activeChat = deps.abortActiveStream();
+    const activeChat = deps.leaveChat();
     selectionAbort?.abort();
     const local = localThreads.get(id);
     if (local && (localOnly.has(id) || deps.getState().threadsStatus === "offline")) {
