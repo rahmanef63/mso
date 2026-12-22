@@ -40,13 +40,13 @@ const backend = createServer((req, res) => {
     res.end(photo);
     return;
   }
-  if (url.pathname === "/api/v1/fs/write" && req.method === "POST") {
+  if (url.pathname === "/api/v1/fs/upload" && req.method === "POST") {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
       writes += 1;
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ ok: body.includes("data:image/") }));
+      res.end(JSON.stringify({ written: body.includes("PNG") && !body.includes("data:image/") ? 1 : 0, failed: [] }));
     });
     return;
   }
@@ -189,11 +189,11 @@ try {
   assert.ok(await exportButton.evaluate((button) => document.activeElement === button), "closing export restores focus");
   await exportButton.click();
   await dialog.waitFor();
-  await page.getByLabel("Save to VPS path (/api/v1/fs/write)").fill("~/Pictures/out.png.dataurl");
+  await page.getByLabel("Save to host path").fill("~/Pictures/out.png");
   await dialog.getByRole("button", { name: "Save to VPS" }).click();
   await dialog.waitFor({ state: "detached" });
-  assert.equal(writes, 1, "export wrote exactly one data URL through /api/v1/fs/write");
-  await page.getByText("Saved export to ~/Pictures/out.png.dataurl.").waitFor();
+  assert.equal(writes, 1, "export wrote exactly one image through /api/v1/fs/upload");
+  await page.getByText("Saved export to ~/Pictures/out.png.").waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await delay(250);
