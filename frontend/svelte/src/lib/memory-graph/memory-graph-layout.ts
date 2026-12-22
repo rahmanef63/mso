@@ -74,6 +74,16 @@ function placeLayered(nodes: MemoryGraphNode[], edges: MemoryGraphEdge[]): Map<s
   return points;
 }
 
+/** `Math.hypot` guards against overflow these coordinates never reach, and costs most of the layout time. */
+const span = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
+const FULL_PASSES = 60, MIN_PASSES = 15, PAIR_BUDGET = 4_000_000;
+
+/** Large graphs get fewer passes, so typing in the filter never blocks on the layout. */
+export function layoutPasses(count: number): number {
+  const pairs = Math.max(1, (count * (count - 1)) / 2);
+  return Math.max(MIN_PASSES, Math.min(FULL_PASSES, Math.floor(PAIR_BUDGET / pairs)));
+}
+
 /** Deterministic relaxation: same input always yields the same coordinates. */
 function placeWeb(nodes: MemoryGraphNode[], edges: MemoryGraphEdge[]): Map<string, Point> {
   const ordered = [...nodes].sort((a, b) => a.id.localeCompare(b.id));
@@ -83,13 +93,14 @@ function placeWeb(nodes: MemoryGraphNode[], edges: MemoryGraphEdge[]): Map<strin
     return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
   });
   const indexOf = new Map(ordered.map((node, index) => [node.id, index]));
-  for (let iter = 0; iter < 60; iter++) {
+  const passes = layoutPasses(positions.length);
+  for (let iter = 0; iter < passes; iter++) {
     for (let i = 0; i < positions.length; i++) {
       for (let j = i + 1; j < positions.length; j++) {
         const a = positions[i]!, b = positions[j]!;
         let dx = a.x - b.x, dy = a.y - b.y;
-        let dist = Math.hypot(dx, dy) || 0.01;
-        if (dist < 16) { dx = (i - j) || 1; dy = 1; dist = Math.hypot(dx, dy); }
+        let dist = span(dx, dy) || 0.01;
+        if (dist < 16) { dx = (i - j) || 1; dy = 1; dist = span(dx, dy); }
         const force = dist < 92 ? (92 - dist) * 0.35 : 900 / (dist * dist);
         a.x += (dx / dist) * force; a.y += (dy / dist) * force;
         b.x -= (dx / dist) * force; b.y -= (dy / dist) * force;
@@ -100,7 +111,7 @@ function placeWeb(nodes: MemoryGraphNode[], edges: MemoryGraphEdge[]): Map<strin
       const b = positions[indexOf.get(edge.target) ?? -1];
       if (!a || !b) continue;
       const dx = b.x - a.x, dy = b.y - a.y;
-      const dist = Math.hypot(dx, dy) || 0.01;
+      const dist = span(dx, dy) || 0.01;
       const pull = (dist - 160) * 0.04;
       a.x += (dx / dist) * pull; a.y += (dy / dist) * pull;
       b.x -= (dx / dist) * pull; b.y -= (dy / dist) * pull;
