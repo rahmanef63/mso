@@ -60,7 +60,9 @@ export function jobVerdict(
 }
 
 function signalTree(child: ChildProcess, signal: NodeJS.Signals): void {
-  if (!child.pid || child.exitCode !== null) return;
+  // Not conditional on the leader being alive: npm and git trap SIGTERM and exit
+  // while a worker of theirs ignores it, and the group outlives its leader.
+  if (!child.pid) return;
   try {
     process.kill(-child.pid, signal); // the whole group: git/pip/npm do the work
   } catch {
@@ -97,10 +99,14 @@ export function spawnJobChild(argv: readonly string[], options: StartManagedAppJ
     let terminated: string | null = null;
     let timer: NodeJS.Timeout | undefined;
     let reaper: NodeJS.Timeout | undefined;
+    let killer: NodeJS.Timeout | undefined;
 
     const done = (code: number | null, signal: NodeJS.Signals | null): void => {
       clearTimeout(timer);
       clearTimeout(reaper);
+      clearTimeout(killer);
+      // finish() frees the app's lock, so nothing WE stopped may still be writing.
+      if (terminated) signalTree(child, "SIGKILL");
       const { status, error } = jobVerdict(terminated, code, signal);
       hooks.finish(status, code, error);
       resolve();
@@ -112,12 +118,14 @@ export function spawnJobChild(argv: readonly string[], options: StartManagedAppJ
       terminated = why;
       hooks.append(`[mso] ${why} - terminating\n`);
       signalTree(child, "SIGTERM");
-      setTimeout(() => signalTree(child, "SIGKILL"), KILL_GRACE_MS).unref?.();
+      killer = setTimeout(() => signalTree(child, "SIGKILL"), KILL_GRACE_MS);
+      killer.unref?.();
     };
     hooks.register(terminate);
 
-    child.stdout?.on("data", (chunk: Buffer) => hooks.append(chunk.toString("utf8")));
-    child.stderr?.on("data", (chunk: Buffer) => hooks.append(chunk.toString("utf8")));
+    // setEncoding: a multi-byte character split across two chunks stays whole.
+    child.stdout?.setEncoding("utf8").on("data", hooks.append);
+    child.stderr?.setEncoding("utf8").on("data", hooks.append);
     timer = setTimeout(() => terminate(`timed out after ${Math.round(timeoutMs / 1000)}s`), timeoutMs);
     timer.unref?.();
 

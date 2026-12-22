@@ -84,6 +84,7 @@ const definitions = {
     publicPort: process.env.NINE_ROUTER_EXPOSE_PUBLIC === "1" ? 20128 : undefined,
     publicUrl: process.env.NINE_ROUTER_PUBLIC_URL,
     stateDirName: ".9router",
+    homeDir: expandHome(process.env.NINE_ROUTER_DATA),
     gradient: "linear-gradient(160deg,#0ea5e9,#2563eb)",
     minRole: "operator",
   },

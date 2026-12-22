@@ -48,10 +48,13 @@ async function estimateBackupSource(source: string): Promise<{ files: number; by
   return { files, bytes };
 }
 
-async function pruneOldBackups(id: ManagedAppId): Promise<void> {
+/** `keep` is the snapshot a restore is about to read: its own pre-restore undo
+ *  must not push it over the retention edge and delete it first. */
+async function pruneOldBackups(id: ManagedAppId, keep?: string): Promise<void> {
   const names = (await fs.readdir(backupsRoot(id)).catch(() => [] as string[]))
     .filter(isManagedAppBackupId).sort().reverse();
   for (const name of names.slice(BACKUP_RETAIN)) {
+    if (name === keep) continue;
     await fs.rm(path.join(backupsRoot(id), name), { recursive: true, force: true });
   }
 }
@@ -76,7 +79,7 @@ export function backupsRoot(id: ManagedAppId): string {
   return path.join(os.homedir(), ".mso", "backups", id);
 }
 
-export async function createBackup(definition: ManagedAppDefinition, reason: ManagedAppBackup["reason"], assertQuiescent: () => Promise<void>): Promise<ManagedAppBackup> {
+export async function createBackup(definition: ManagedAppDefinition, reason: ManagedAppBackup["reason"], assertQuiescent: () => Promise<void>, keep?: string): Promise<ManagedAppBackup> {
   await assertQuiescent();
   const source = stateDirFor(definition);
   const existing = await listBackups(definition.id);
@@ -137,7 +140,7 @@ export async function createBackup(definition: ManagedAppDefinition, reason: Man
   // What was left out is part of what the backup IS — a restore that silently
   // lacks node_modules is only safe if you knew it never had them.
   await fs.writeFile(path.join(target, "manifest.json"), JSON.stringify(manifest), { mode: 0o600 });
-  await pruneOldBackups(definition.id);
+  await pruneOldBackups(definition.id, keep);
   return manifest;
 }
 

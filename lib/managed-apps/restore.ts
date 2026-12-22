@@ -52,7 +52,7 @@ async function assertStopped(id: ManagedAppId): Promise<void> {
   // reach the user bus it cannot see user services at all, and an app that is
   // running right now reads exactly like one that was never installed. Restoring
   // then would copy a snapshot over the live state of a running application.
-  if (view.diagnostic) throw new Error(`cannot confirm ${view.name} is stopped — refusing to restore. ${view.diagnostic}`);
+  if (view.diagnostic) throw new Error(`cannot confirm ${view.name} is stopped, refusing to restore. ${view.diagnostic}`);
   if (RESTORE_BLOCKING_STATES.has(view.state)) throw new Error(`${view.name} is ${view.state}; stop it before restoring a backup`);
   await assertManagedAppStopped(id);
 }
@@ -158,7 +158,7 @@ export async function restoreManagedAppBackup(id: ManagedAppId, backupId: string
 
   // The undo. Taken AFTER the gates so a refused restore does not litter, and
   // before the first write so the current state is always recoverable.
-  const safety = await createBackup(definition, "pre-restore", () => assertStopped(id));
+  const safety = await createBackup(definition, "pre-restore", () => assertStopped(id), backupId);
   append(`[mso] current state saved as ${safety.id} (${safety.files ?? "?"} files) before overwriting\n`);
   await assertStopped(id);
 

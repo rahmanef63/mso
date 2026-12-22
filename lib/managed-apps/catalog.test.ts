@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getManagedAppDefinition, isManagedAppId, listManagedAppDefinitions } from "./catalog";
 import { MANAGED_APP_ACTIONS } from "./types";
 
@@ -37,8 +37,8 @@ describe("managed app catalog", () => {
     expect(source).toContain('PROXY_NETWORK="${NINE_ROUTER_PROXY_NETWORK:-dokploy-network}"');
     expect(source).toContain('network_args=(--network "$PROXY_NETWORK")');
     expect(source).toContain('0) BIND=127.0.0.1');
-    expect(source).toContain('-p "$BIND:$PORT:$PORT"');
-    expect(source).not.toContain('-p "$PORT:$PORT"');
+    expect(source).toContain('-p "$BIND:$PORT:20128"');
+    expect(source).not.toContain('-p "$PORT:');
     expect(getManagedAppDefinition("9router").publicPort).toBeUndefined();
   });
 
@@ -77,4 +77,16 @@ describe("managed app catalog", () => {
     expect(n8n.publicPort).toBeUndefined();
   });
 
+});
+
+it("backs 9Router up from the directory its adapter actually mounts", async () => {
+  vi.stubEnv("NINE_ROUTER_DATA", "/srv/9router");
+  vi.resetModules();
+  try {
+    const catalog = await import("./catalog");
+    const { stateDirFor } = await import("./backups");
+    expect(stateDirFor(catalog.getManagedAppDefinition("9router"))).toBe("/srv/9router");
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

@@ -44,6 +44,9 @@ const SECRET_VALUE = new RegExp(
     "gh[pousr]_[A-Za-z0-9]{16,}", // GitHub PAT / OAuth / user / server / refresh
     "github_pat_[A-Za-z0-9_]{20,}",
     "sk-[A-Za-z0-9_-]{16,}", // OpenAI + Anthropic (sk-ant-, sk-proj-, sk-live-)
+    "gsk_[A-Za-z0-9]{20,}", // Groq
+    "xai-[A-Za-z0-9]{20,}",
+    "AIza[A-Za-z0-9_-]{30,}", // Google
     "npm_[A-Za-z0-9]{20,}",
     "xox[abprs]-[A-Za-z0-9-]{10,}", // Slack
     "AKIA[0-9A-Z]{16}", // AWS access key id

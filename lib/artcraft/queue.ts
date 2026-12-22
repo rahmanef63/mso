@@ -31,6 +31,13 @@ function systemdBusEnv(base: Record<string, string>): Record<string, string> {
 }
 const errCode = (err: unknown): string => (err as NodeJS.ErrnoException).code ?? "";
 const isPidAlive = (pid: number): boolean => { if (!Number.isInteger(pid) || pid <= 0) return false; try { process.kill(pid, 0); return true; } catch (err) { return errCode(err) === "EPERM"; } };
+/** A pid read back from disk may belong to somebody else by now. Workers are started
+ *  in their own staging directory, so the kernel's cwd link tells them apart. */
+const isOwnWorker = async (pid: number, stagingDir: string): Promise<boolean> => {
+  if (!isPidAlive(pid)) return false;
+  const [cwd, expected] = await Promise.all([fs.readlink(`/proc/${pid}/cwd`).catch(() => null), fs.realpath(stagingDir).catch(() => null)]);
+  return cwd !== null && cwd === expected;
+};
 interface JobsFile { schemaVersion: 1; updatedAt: string; jobs: Record<string, ArtCraftJobRecord>; } interface LockInfo { pid: number; jobId: string; acquiredAt: string; }
 interface QueueOptions { rootDir?: string; maxOutputBytes?: number; } interface HookResult { artifacts?: ArtCraftJobRecord["artifacts"]; outputPath?: string; result?: Record<string, unknown>; }
 interface EnqueueSpec { job: ArtCraftJobRecord; binaryPath: string; argv: string[]; timeoutMs?: number; limitMiB?: number; allowUnguardedMemory?: boolean; forceHardLimitAvailable?: boolean; onBeforePublish?: (stagingDir: string) => Promise<HookResult>; } interface ActiveEntry { pid: number; unitName?: string; cancelRequested: boolean; done: Promise<void>; }
@@ -78,7 +85,7 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
       const jobs = await readJobsFile(dirs);
       for (const job of Object.values(jobs)) {
         if (job.status !== "running" && job.status !== "queued") continue;
-        if (job.status === "running" && job.pid && isPidAlive(job.pid)) continue;
+        if (job.status === "running" && job.pid && await isOwnWorker(job.pid, path.join(dirs.staging, job.id))) continue;
         jobs[job.id] = { ...job, status: "failed", errorCode: "CRASH_RECOVERED", errorMessage: "Recovered after worker crash", finishedAt: nowIso(), progressMessage: "Failed: CRASH_RECOVERED" }; count += 1;
       }
       if (count > 0) await atomicWriteJson(dirs.jobsStateFile, { schemaVersion: 1, updatedAt: nowIso(), jobs } satisfies JobsFile);
@@ -99,7 +106,7 @@ export function createArtCraftQueue(opts: QueueOptions = {}) {
     if (job.status !== "running") return { cancelled: false, job };
     const entry = active.get(id);
     if (entry) { entry.cancelRequested = true; await killProcessTree(entry.pid, entry.unitName); await Promise.race([entry.done, sleep(3_000)]); return { cancelled: true, job: (await readJobsFile(dirs))[id] ?? null }; }
-    if (job.pid) await killProcessTree(job.pid, undefined);
+    if (job.pid && await isOwnWorker(job.pid, path.join(dirs.staging, job.id))) await killProcessTree(job.pid, undefined);
     const updated: ArtCraftJobRecord = { ...job, status: "cancelled", finishedAt: nowIso(), progressMessage: "Cancelled" }; await persistJob(dirs, updated); return { cancelled: true, job: updated };
   }
   async function enqueueAndRun(spec: EnqueueSpec): Promise<ArtCraftJobRecord> {

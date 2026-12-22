@@ -2,7 +2,7 @@
 // child leaves something behind, and what the verdict is when we were the ones
 // who killed it. Every child here is a Node stub in a temp $HOME — nothing in
 // this file may touch the real Hermes/OpenClaw installs.
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -107,6 +107,30 @@ describe("a child WE killed never reports success", () => {
     expect(jobVerdict(null, 0, null).status).toBe("succeeded");
     expect(jobVerdict(null, 3, null).status).toBe("failed");
     expect(jobVerdict(null, null, "SIGKILL").status).toBe("failed");
+  });
+});
+
+describe("cancelling the whole process tree", () => {
+  it("kills a worker that ignored SIGTERM after its parent exited cleanly", async () => {
+    const script = await stub(
+      "npm-like",
+      `const { spawn } = require("child_process");
+       process.on("SIGTERM", () => process.exit(0));
+       const worker = spawn(process.execPath, ["-e", "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000)"], { stdio: ["ignore", "pipe", "ignore"] });
+       worker.stdout.once("data", () => console.log("worker=" + worker.pid + ";"));`,
+    );
+    const started = await startManagedAppJob({ applicationId: "hermes", kind: "update", argv: [process.execPath, script] });
+    await waitForLog(started.id, "worker=");
+    const pid = Number(/worker=(\d+);/.exec((await readManagedAppJob(started.id))!.log)![1]);
+    // A zombie still answers kill(pid, 0) in a container whose PID 1 never reaps.
+    const alive = () => { try { return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
+    try {
+      expect(cancelManagedAppJob(started.id, "hermes")).toBe(true);
+      expect((await settle(started.id)).status).toBe("failed");
+      await vi.waitFor(() => expect(alive()).toBe(false));
+    } finally {
+      if (alive()) process.kill(pid, "SIGKILL");
+    }
   });
 });
 
