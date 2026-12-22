@@ -29,6 +29,8 @@ const ZIP_MAX_OUTPUT_BYTES = 600 * 1024 * 1024;
 const ZIP_MAX_FILES = 50_000;
 const ZIP_SCAN_TIMEOUT_MS = 5_000;
 const ZIP_PROCESS_TIMEOUT_MS = 60_000;
+const ZIP_STREAM_IDLE_MS = 60_000;
+const ZIP_STREAM_MAX_MS = 60 * 60_000;
 const zipGate = (globalThis as typeof globalThis & { __msoZipActive?: boolean });
 
 async function assertArchiveBudget(realBase: string, names: string[], exclude: string[]): Promise<void> {
@@ -180,8 +182,17 @@ export async function zipStream(
     // directory entry is already gone, so abandoned responses cannot strand /tmp.
     await fsp.rm(tmpDir, { recursive: true, force: true });
     const stream = handle.createReadStream({ autoClose: true });
-    const timer = setTimeout(() => stream.destroy(), ZIP_PROCESS_TIMEOUT_MS).unref();
-    stream.once("close", () => { clearTimeout(timer); zipGate.__msoZipActive = false; });
+    // A phone on a slow link may need many minutes for a large archive, so the slot is
+    // reclaimed on lack of progress. Polling avoids a `data` listener, which would start
+    // the stream before its consumer is attached.
+    const expiresAt = performance.now() + ZIP_STREAM_MAX_MS;
+    let seen = -1;
+    const watch = setInterval(() => {
+      if (stream.bytesRead !== seen && performance.now() < expiresAt) { seen = stream.bytesRead; return; }
+      stream.destroy(new HostError("Archive download stalled"));
+    }, ZIP_STREAM_IDLE_MS);
+    watch.unref();
+    stream.once("close", () => { clearInterval(watch); zipGate.__msoZipActive = false; });
     handle = undefined; // stream now owns the descriptor
     return stream;
   } catch (error) {
