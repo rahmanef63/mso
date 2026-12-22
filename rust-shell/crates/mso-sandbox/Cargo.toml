@@ -16,5 +16,5 @@ path = "src/main.rs"
 [dependencies]
 libc = "0.2"
 mso-credential-policy = { version = "0.1.0", path = "../mso-credential-policy" }
-nix = { version = "0.30", features = ["fs", "mount", "process", "sched", "signal", "user"] }
+nix = { version = "0.32", features = ["fs", "mount", "process", "sched", "signal", "user"] }
 seccompiler = "0.5"
