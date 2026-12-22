@@ -1,5 +1,9 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { DOCS_CONTRACT_TESTS, buildGatePlan, classifyChanges } from "./affected.mjs";
+import { DOCS_CONTRACT_TESTS, buildGatePlan, classifyChanges, detectChangedFiles } from "./affected.mjs";
 import { RELEASE_E2E_JOURNEYS, selectJourneys } from "../e2e/manifest.mjs";
 
 describe("change-aware modular gate planner", () => {
@@ -79,5 +83,20 @@ describe("change-aware modular gate planner", () => {
     const c = classifyChanges([]);
     expect(c.docsOnly).toBe(false);
     expect(buildGatePlan([]).mode).toBe("full");
+  });
+
+  it("plans the full gate when the base cannot be compared, even with a dirty docs file", () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "mso-affected-"));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", ...args], { cwd: repo });
+    try {
+      git("init", "-q", "-b", "feature");
+      fs.writeFileSync(path.join(repo, "proxy.ts"), "1");
+      git("add", "."); git("commit", "-qm", "work");
+      fs.writeFileSync(path.join(repo, "README.md"), "dirty");
+      const plan = () => buildGatePlan(detectChangedFiles({ cwd: repo })).mode;
+      expect(plan()).toBe("full");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      expect(plan()).toBe("docs-only");
+    } finally { fs.rmSync(repo, { recursive: true, force: true }); }
   });
 });

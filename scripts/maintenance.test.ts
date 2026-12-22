@@ -2,15 +2,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseMaintenanceArgs } from "./lib/maintenance-plan.mjs";
 import { prepareMaintenance, applyMaintenance } from "./lib/maintenance-apply.mjs";
 import { inside } from "./lib/maintenance-paths.mjs";
+import { becomeUnprivileged } from "./test-support/unprivileged";
 
 const fixtures: string[] = [];
-afterEach(() => { for (const dir of fixtures.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+let restoreIdentity = () => {};
+// Applying maintenance as root is refused on purpose, so a root-started suite acts as another account.
+const asOwner = () => beforeEach(() => { restoreIdentity = becomeUnprivileged(); });
+afterEach(() => {
+  restoreIdentity(); restoreIdentity = () => {};
+  vi.unstubAllEnvs();
+  for (const dir of fixtures.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 function fixture() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "mso-maintenance-test-")); fixtures.push(home);
+  vi.stubEnv("HOME", home); // Git must not read, or fail to read, the operator's own configuration.
   const repo = path.join(home, "mso");
   const put = (name: string, text = "fixture") => {
     const target = path.join(home, name); fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
@@ -29,6 +38,7 @@ function fixture() {
 }
 
 describe("maintenance preview and argument boundary", () => {
+  asOwner();
   it("does not create state, locks or backups during preview", () => {
     const f = fixture(), { options, value } = f.plan("reset");
     expect(applyMaintenance(f.context, options, value).applied).toBe(false);
@@ -53,15 +63,18 @@ describe("maintenance preview and argument boundary", () => {
     expect(() => applyMaintenance(f.context, { ...options, apply: true, confirm: value.confirmation }, value, { assertOffline: () => { throw new Error("runtime active"); } })).toThrow(/runtime active/);
     expect(fs.readFileSync(file, "utf8")).toBe("fixture");
   });
-  it("rejects remote targeting and avoids sourcing an env file", () => {
-    const f = fixture(); const marker = path.join(f.home, "sourced"); f.put("danger.env", `touch '${marker}'\n`);
-    const run = spawnSync("bash", [path.join(process.cwd(), "bin/mso"), "--env", path.join(f.home, "danger.env"), "reset", "--help"], { encoding: "utf8", env: { ...process.env, HOME: f.home } });
-    expect(run.status).not.toBe(0); expect(run.stderr).toContain("local-only"); expect(fs.existsSync(marker)).toBe(false);
-    expect(fs.existsSync(path.join(f.home, ".mso"))).toBe(false);
-  });
 });
 
 describe("maintenance ownership and preservation", () => {
+  asOwner();
+  it("refuses to apply as root before touching any state", () => {
+    const f = fixture(), file = f.put(".mso/prefs.json"); const { options, value } = f.plan("reset");
+    const uid = vi.spyOn(process as Required<Pick<NodeJS.Process, "getuid">>, "getuid").mockReturnValue(0);
+    try {
+      expect(() => applyMaintenance(f.context, { ...options, apply: true, confirm: value.confirmation }, value, { assertOffline: () => undefined })).toThrow(/not root/);
+    } finally { uid.mockRestore(); }
+    expect(fs.readFileSync(file, "utf8")).toBe("fixture");
+  });
   it("rejects a symlinked state directory", () => {
     const f = fixture(); fs.symlinkSync(f.repo, path.join(f.home, ".mso"));
     expect(f.plan("reset").value.blockers.join(" ")).toMatch(/Unsafe parent/);
@@ -150,4 +163,15 @@ describe("maintenance ownership and preservation", () => {
     expect(fs.existsSync(state)).toBe(true);
   });
 
+});
+
+// Runs bin/mso from this checkout as the account that started the suite: the checkout need not be
+// readable by another account.
+describe("maintenance launcher boundary", () => {
+  it("rejects remote targeting and avoids sourcing an env file", () => {
+    const f = fixture(); const marker = path.join(f.home, "sourced"); f.put("danger.env", `touch '${marker}'\n`);
+    const run = spawnSync("bash", [path.join(process.cwd(), "bin/mso"), "--env", path.join(f.home, "danger.env"), "reset", "--help"], { encoding: "utf8", env: { ...process.env, HOME: f.home } });
+    expect(run.status).not.toBe(0); expect(run.stderr).toContain("local-only"); expect(fs.existsSync(marker)).toBe(false);
+    expect(fs.existsSync(path.join(f.home, ".mso"))).toBe(false);
+  });
 });

@@ -22,8 +22,10 @@ on:
 permissions:
   contents: read
 
+# Only a pull request may cancel its predecessor. Every other run gets its own group: a shared one
+# let the nightly audit or the next merge cancel the only verification of a commit on main.
 concurrency:
-  group: rust-${{ github.workflow }}-${{ github.ref }}
+  group: rust-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -55,7 +57,16 @@ jobs:
       - name: Test workspace
         run: cargo test --workspace --locked
 
+      # The key names the exact version, so a hit is the same tool that would be compiled here.
+      - name: Cache cargo-deny
+        id: cargo-deny
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: cargo-deny-0.22.3-${{ runner.os }}-${{ runner.arch }}
+
       - name: Install cargo-deny
+        if: steps.cargo-deny.outputs.cache-hit != 'true'
         run: cargo install cargo-deny --version 0.22.3 --locked
 
       - name: Crate policy

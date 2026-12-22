@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { buildLimitedSpawn, measureMemoryBudget } from "./memory-budget";
 import { ensureArtCraftDirs } from "./paths";
+import { processRuns } from "@/scripts/test-support/process-alive";
 import { createArtCraftQueue, minimalArtCraftEnv } from "./queue";
 import type { ArtCraftJobRecord } from "./types";
 
@@ -22,9 +23,6 @@ function makeJob(id: string, extra: Partial<ArtCraftJobRecord> = {}): ArtCraftJo
   };
 }
 const sleep = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
-function pidAlive(pid: number): boolean {
-  try { process.kill(pid, 0); return true; } catch (err) { return (err as NodeJS.ErrnoException).code === "EPERM"; }
-}
 async function waitFor<T>(probe: () => Promise<T | null> | T | null, timeoutMs = 5000): Promise<T> {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
@@ -35,7 +33,7 @@ async function waitFor<T>(probe: () => Promise<T | null> | T | null, timeoutMs =
   throw new Error("waitFor timed out");
 }
 async function waitDead(pid: number, timeoutMs = 2000): Promise<void> {
-  await waitFor(() => (pidAlive(pid) ? null : true), timeoutMs);
+  await waitFor(() => (processRuns(pid) ? null : true), timeoutMs);
 }
 afterAll(async () => {
   await Promise.all(roots.map((dir) => fs.rm(dir, { recursive: true, force: true })));
@@ -138,8 +136,8 @@ describe("queue", () => {
     expect(finished.memory?.reapedCleanly).toBe(true);
     await waitDead(pids.parent);
     await waitDead(pids.child);
-    expect(pidAlive(pids.parent)).toBe(false);
-    expect(pidAlive(pids.child)).toBe(false);
+    expect(processRuns(pids.parent)).toBe(false);
+    expect(processRuns(pids.child)).toBe(false);
   });
 
   it("times out a hung job and reports TIMEOUT", async () => {
