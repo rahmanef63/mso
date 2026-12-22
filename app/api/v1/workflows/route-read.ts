@@ -103,6 +103,7 @@ export async function handleGetWorkflow(req: MsoRequest): Promise<Response> {
       }, { headers });
     }
     if (q.get("scripts") === "1") {
+      if (!roleAtLeast(session.context.role, "operator")) return failCode("operator_required", 403);
       const hint = q.get("project")?.trim();
       if (!hint) throw new Error("project is required");
       const project = await resolveProjectHint(hint);

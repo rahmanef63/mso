@@ -72,7 +72,9 @@ export class WorkflowGraphStoreCache {
     }
     this.stats.parseCount += 1;
     const afterStat = await fs.lstat(target).catch(() => null);
-    if (afterStat && isSafeFileStat(afterStat, maxBytes)) {
+    // A writer can replace the file after the parse. Cache only when the identity seen before and
+    // after is the same, otherwise the old content would be served as the new file.
+    if (st && afterStat && isSafeFileStat(afterStat, maxBytes) && sameMeta(metaOf(st), metaOf(afterStat))) {
       this.owners.set(cacheKey, { store: structuredClone(parsed), meta: metaOf(afterStat), triggers: extractTriggers(parsed) });
     } else {
       this.owners.delete(cacheKey);

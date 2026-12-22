@@ -57,9 +57,29 @@ async function recordScheduleClaim(run: WorkflowGraphRun): Promise<void> {
   await writeWorkflowFile(`${file(run.owner, run.id)}.schedule-claim`, JSON.stringify(claim), { durable: true });
 }
 
-export async function writeWorkflowGraphRun(run: WorkflowGraphRun): Promise<void> {
-  const body = JSON.stringify(run);
+/**
+ * Each node output is bounded, but a wide graph can still add up to more than one receipt may hold.
+ * Drop the largest stored outputs (explicit output nodes last) instead of failing the run: a write
+ * that keeps failing would leave the receipt "running" after its side effects already happened.
+ */
+function receiptBody(run: WorkflowGraphRun): string {
+  let body = JSON.stringify(run), excess = Buffer.byteLength(body) - MAX_RUN_BYTES;
+  if (excess <= 0) return body;
+  const omitted = { truncated: true, text: "Output omitted to keep this execution receipt within 1 MiB." };
+  const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? "") - Buffer.byteLength(JSON.stringify(omitted));
+  const rows = run.nodes.map((row) => ({ row, bytes: size(row.output) })).filter(({ bytes }) => bytes > 0)
+    .sort((a, b) => Number(a.row.type === "output") - Number(b.row.type === "output") || b.bytes - a.bytes);
+  for (const { row, bytes } of rows) {
+    if (excess <= 0) break;
+    row.output = omitted; excess -= bytes;
+  }
+  body = JSON.stringify(run);
   if (Buffer.byteLength(body) > MAX_RUN_BYTES) throw new Error("workflow graph run receipt exceeds 1 MiB");
+  return body;
+}
+
+export async function writeWorkflowGraphRun(run: WorkflowGraphRun): Promise<void> {
+  const body = receiptBody(run);
   // Retain the committed intent before dispatch, even when receipt retention removes the detailed run.
   await recordScheduleClaim(run);
   await writeWorkflowFile(file(run.owner, run.id), body);
@@ -74,8 +94,9 @@ export async function pruneWorkflowGraphRuns(owner: string): Promise<void> {
   const receipts: Array<{ id: string; mtime: number }> = [];
   for (const name of entries) {
     if (!/^[a-f0-9]{32}\.json$/.test(name)) continue;
-    const id = name.slice(0, 32), mtime = await workflowFileMtime(file(owner, id));
-    receipts.push({ id, mtime });
+    // Another run can prune the same receipt first, and one unsafe file must not block every new run.
+    const id = name.slice(0, 32), mtime = await workflowFileMtime(file(owner, id)).catch(() => null);
+    if (mtime !== null) receipts.push({ id, mtime });
   }
   receipts.sort((a, b) => b.mtime - a.mtime);
   for (const old of receipts.slice(MAX_RECEIPTS - 1)) await removeWorkflowFile(file(owner, old.id)).catch(() => undefined);

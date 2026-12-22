@@ -44,7 +44,13 @@ export async function loadWorkflowStore(): Promise<WorkflowStoreState> {
     try {
       const overlay = JSON.parse(await fs.readFile(file + ".active.json", "utf8"));
       if (overlay.version === 1 && overlay.baseSnapshot === baseSnapshot) cache.active = normalizeActive(overlay.active);
-    } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        // The sidecar only holds short-lived leases. Losing them must not lock every caller out of learned recipes.
+        const sidecar = file + ".active.json";
+        await fs.rename(sidecar, `${sidecar}.corrupt-${Date.now()}`).catch(() => undefined);
+      } else if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
     cachePath = file; return cache;
   })();
   loadInFlight.set(file, pending);
@@ -67,7 +73,9 @@ export async function persistWorkflowStore(store: WorkflowStoreState, activeOnly
     await atomic(partial ? file + ".active.json" : file, snapshot);
     if (!partial) await fs.unlink(file + ".active.json").catch((e: NodeJS.ErrnoException) => { if (e.code !== "ENOENT") throw e; });
   });
-  writeChain = run.catch(() => undefined); await run;
+  writeChain = run.catch(() => undefined);
+  // The new snapshot id never reached disk, so an active-only checkpoint would be ignored at restart.
+  try { await run; } catch (error) { if (!partial) needsMigration = true; throw error; }
 }
 /** Test-only cache reset. */
 export function resetWorkflowStoreCache(): void {
