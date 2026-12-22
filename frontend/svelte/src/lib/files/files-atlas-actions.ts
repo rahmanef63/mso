@@ -6,13 +6,10 @@ import { batchTransferFsEntries } from "./files-batch-api.ts";
 import { buildSafeRenameSteps, type BatchRenameRow } from "./files-batch-rename.ts";
 import { executeBatchRename, executeShelfTransfer, executeUndoEntry } from "./files-atlas-ops.ts";
 import { buildQuickJumpCandidates, dispatchFilesKeydown, type AtlasUiBag } from "./files-atlas-keys.ts";
-import { withoutReplacing } from "./files-no-replace.ts";
+import { refusal, withoutReplacing } from "./files-no-replace.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import { addShelfItems, removeShelfItem } from "./files-shelf.ts";
-import {
-  invertUndoEntry, popRedo, popUndo, pushUndoEntry,
-  type FilesUndoEntry,
-} from "./files-undo.ts";
+import { invertUndoEntry, popRedo, popUndo, pushUndoEntry, type FilesUndoEntry } from "./files-undo.ts";
 import { removeBookmark, toggleBookmark } from "./files-bookmarks.ts";
 import {
   closeTab, getActiveTab, openTab, reopenClosedTab, selectTab,
@@ -35,6 +32,8 @@ export type AtlasActionsDeps = {
   navigateTo: (path: string) => void;
   closePreview: () => void;
   toggleQuickLook: () => void;
+  draftHeld?: () => boolean;
+  goParent?: () => void;
   toggleHidden?: () => void;
   startRename: (name: string) => void;
   handleActivateEntry: (entry: FsEntryMeta) => void;
@@ -50,8 +49,6 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     suppressHistoryRecord = false;
     return true;
   };
-  const refusal = (label: string, failed: readonly string[], guard: { reason: () => string | null }): string | null =>
-    failed.length > 0 ? [`Could not ${label}: ${failed.join(", ")}.`, guard.reason()].filter(Boolean).join(" ") : null;
   const pushUndo = (entry: FilesUndoEntry): void => { ui.undoStack = pushUndoEntry(ui.undoStack, entry); };
   const navWithoutHistory = (path: string, mode?: FilesViewMode): void => {
     if (mode) deps.setMode(mode);
@@ -64,13 +61,13 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     ui.workspace = openTab(ui.workspace, curPath, deps.viewMode);
   }
   function switchTab(tabId: string): void {
-    if (tabId === ui.workspace.activeTabId) return;
+    if (tabId === ui.workspace.activeTabId || deps.draftHeld?.()) return;
     ui.workspace = selectTab(ui.workspace, tabId);
     const active = getActiveTab(ui.workspace);
     navWithoutHistory(active.path, active.viewMode);
   }
   function closeTabById(tabId: string): void {
-    if (ui.workspace.tabs.length <= 1) return;
+    if (ui.workspace.tabs.length <= 1 || (tabId === ui.workspace.activeTabId && deps.draftHeld?.())) return;
     const prevActive = ui.workspace.activeTabId;
     ui.workspace = closeTab(ui.workspace, tabId);
     if (prevActive !== ui.workspace.activeTabId) {
@@ -79,6 +76,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     }
   }
   function reopenTab(): void {
+    if (deps.draftHeld?.()) return;
     const before = ui.workspace.tabs.length;
     ui.workspace = reopenClosedTab(ui.workspace);
     if (ui.workspace.tabs.length > before) {
@@ -87,6 +85,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     }
   }
   function goHistory(delta: -1 | 1): void {
+    if (deps.draftHeld?.()) return;
     const stepped = stepTabHistory(ui.workspace, ui.workspace.activeTabId, delta);
     if (!stepped.targetPath) return;
     ui.workspace = stepped.workspace;
@@ -200,7 +199,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
     set selectedNames(v) { deps.selectedNames = v; },
     ui,
     get headerApi() { return deps.headerApi; },
-    goParent: () => { void deps.controller?.goParent(); },
+    goParent: () => { if (deps.goParent) deps.goParent(); else void deps.controller?.goParent(); },
     goHistory, openNewTab, closeActiveTab: () => closeTabById(ui.workspace.activeTabId),
     reopenTab, toggleSplit, toggleHidden: deps.toggleHidden, runUndoOrRedo: (d) => { void runUndoOrRedo(d); },
     closePreview: deps.closePreview, toggleQuickLook: deps.toggleQuickLook,

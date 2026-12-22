@@ -1,7 +1,8 @@
 import { ApiError, createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
 import { batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry } from "./files-extended-api.ts";
 import { joinFsPath, validateEntryName, validateListedName } from "./files-path-utils.ts";
-import { withoutReplacing } from "./files-no-replace.ts";
+import { checkDisk } from "./files-disk-check.ts";
+import { refusal, withoutReplacing } from "./files-no-replace.ts";
 import { mediaKindFor } from "./files-meta.ts";
 import type { FilePreviewState, FilesReadyState } from "./files-controller-types.ts";
 
@@ -32,8 +33,12 @@ export function createMutationOps(ctx: MutationContext) {
   const fetcher = ctx.fetcher;
   const options = { bridge: ctx.bridge };
 
-async function saveFile(path: string, content: string): Promise<boolean> {
+/** `loaded` is the text the edit started from; when given, a file that changed since is left alone. */
+async function saveFile(path: string, content: string, loaded?: string): Promise<boolean> {
   return runMutation(async (signal) => {
+    if (loaded !== undefined && await checkDisk(path, loaded, signal, fetcher, options.bridge) === "changed") {
+      throw new ApiError("Not saved: this file changed on disk after you opened it. Copy your edit, cancel, and open the file again.", 409);
+    }
     await writeTextFile(path, content, signal, fetcher, options.bridge);
     return {
       notice: "File saved.",
@@ -132,7 +137,7 @@ async function batchTransfer(mode: "copy" | "move", names: readonly string[], de
     const notice = res.transferred.length
       ? `${verb} ${res.transferred.length} ${res.transferred.length === 1 ? "item" : "items"} to "${destDir.trim()}".`
       : "";
-    const actionError = res.failed.length ? [`Could not ${mode}: ${res.failed.join(", ")}.`, guard.reason()].filter(Boolean).join(" ") : null;
+    const actionError = refusal(mode, res.failed, guard);
     return {
       notice,
       actionError,

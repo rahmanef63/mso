@@ -1,5 +1,6 @@
 import type { FsHit } from "../../../../../lib/contracts/os-api.ts";
 import { ApiError } from "../host-api.ts";
+import { CHANGE_TIMEOUT_MS } from "./files-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 
 export { ApiError };
@@ -76,7 +77,7 @@ async function fetchFsOpsJson(
     method,
     credentials: bridge.apiBaseOrigin ? "include" : "same-origin",
     cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(mutation ? CHANGE_TIMEOUT_MS : 15_000)]),
     headers,
   };
   if (options.body !== undefined) {

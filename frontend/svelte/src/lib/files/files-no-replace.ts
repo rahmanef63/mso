@@ -24,3 +24,8 @@ export function withoutReplacing(fetcher: typeof fetch = fetch, bridge: ShellBri
     : null;
   return { fetcher: guarded, reason };
 }
+
+/** The message for the items of a batch that failed, or null when none did. */
+export function refusal(verb: string, failed: readonly string[], guard: { reason: () => string | null }): string | null {
+  return failed.length ? [`Could not ${verb}: ${failed.join(", ")}.`, guard.reason()].filter(Boolean).join(" ") : null;
+}

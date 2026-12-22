@@ -1,5 +1,7 @@
 import type { FsEntryMeta } from "./files-api.ts";
+import type { FilesState } from "./files-controller-types.ts";
 import type { SortDir, SortField } from "./files-meta.ts";
+import { decodeFileText } from "./files-text-format.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import type { FilesActionsDeps } from "./files-actions-types.ts";
 import type { FilesViewMode } from "./FilesChromeHeader.svelte";
@@ -22,6 +24,11 @@ export function viewModeLabel(mode: FilesViewMode): "Icons" | "List" | "Details"
   return "List";
 }
 
+export function isDraftDirty(view: FilesState, editing: boolean, editPath: string | null, draft: string): boolean {
+  return editing && view.kind === "ready" && view.preview.kind === "ready"
+    && view.preview.path === editPath && draft !== decodeFileText(view.preview.content).text;
+}
+
 export function createSelectActions(deps: FilesActionsDeps) {function setMode(next: FilesViewMode): void {
   // Persist for the next mount and update the live state: the reactive view mode is
   // read only once at mount, so persisting alone leaves the toolbar aria-pressed
@@ -31,13 +38,33 @@ export function createSelectActions(deps: FilesActionsDeps) {function setMode(ne
   deps.viewMode = mode;
 }
 
+/** True while an unsaved quick edit is open. Anything that would drop the draft asks this first. */
+function draftHeld(): boolean {
+  const view = deps.view;
+  if (!isDraftDirty(view, deps.editing, deps.editPath, deps.draft)) return false;
+  deps.controller?.setNotice("Save or cancel your unsaved edit first.");
+  return true;
+}
+
+function openFile(target: FsEntryMeta | string): void {
+  if (!draftHeld()) void deps.controller?.openFile(target);
+}
+function goParent(): void {
+  if (!draftHeld()) void deps.controller?.goParent();
+}
+function refresh(): void {
+  if (!draftHeld()) void deps.controller?.refresh();
+}
+
 function closePreview(): void {
+  if (draftHeld()) return;
   deps.editing = false;
   deps.editPath = null;
   deps.controller?.closePreview();
 }
 
 function navigateTo(nextPath: string): void {
+  if (draftHeld()) return;
   deps.sidebarOpen = false;
   deps.openMenuName = null;
   // A different folder has a different set of rows, so the old selection cannot
@@ -50,7 +77,7 @@ function navigateTo(nextPath: string): void {
 
 function handleOpenResult(path: string, kind?: "dir" | "file"): void {
   if (kind === "dir") navigateTo(path);
-  else void deps.controller?.openFile(path);
+  else openFile(path);
 }
 
 function toggleSelect(name: string): void {
@@ -79,16 +106,17 @@ function handleActivateEntry(entry: FsEntryMeta, event?: MouseEvent): void {
     toggleSelect(entry.name);
     return;
   }
+  if (draftHeld()) return;
   deps.selectedName = entry.name;
   deps.openMenuName = null;
   const view = deps.view;
   if (view.kind !== "ready") return;
   if (entry.kind === "dir") navigateTo(joinFsPath(view.path, entry.name));
-  else void deps.controller?.openFile(entry);
+  else openFile(entry);
 }
 
   return {
     setMode, closePreview, navigateTo, handleOpenResult, toggleSelect,
-    toggleSelectAll, handleSortColumn, handleActivateEntry,
+    toggleSelectAll, handleSortColumn, handleActivateEntry, draftHeld, openFile, goParent, refresh,
   };
 }

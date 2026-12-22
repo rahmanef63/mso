@@ -73,8 +73,8 @@ export function mountFilesWorkspace(deps: MountDeps, state: MountState) {
 
   const ready = controller.openDir(restoredPath).then(() => {
     if (!savedDraft?.editing || !savedDraft.editPath) return;
-    const name = savedDraft.editPath.split("/").pop() ?? savedDraft.editPath;
-    return controller.openFile({ name }).then(() => {
+    // The full path: the draft may belong to another folder that holds a file with the same name.
+    return controller.openFile(savedDraft.editPath).then(() => {
       state.editing = true;
       state.editPath = savedDraft.editPath;
       state.draft = savedDraft.draft;

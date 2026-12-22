@@ -4,17 +4,21 @@ import type { FilesState } from "./files-controller.ts";
 import type { createFilesController } from "./files-controller.ts";
 
 type FilesController = ReturnType<typeof createFilesController>;
-import { fetchFsUsage, type FsUsageInfo, type UploadProgressState } from "./files-extended-api.ts";
-import { readDropEntries, type SortDir, type SortField, type UploadItem } from "./files-meta.ts";
+import { fetchFsUsage } from "./files-extended-api.ts";
 import { joinFsPath } from "./files-path-utils.ts";
+import { decodeFileText, encodeFileText } from "./files-text-format.ts";
+import { createUploadActions } from "./files-upload-actions.ts";
 import { createSelectActions } from "./files-select-actions.ts";
 
+export { isDraftDirty } from "./files-select-actions.ts";
 export type { FilesActionsDeps } from "./files-actions-types.ts";
 import type { FilesActionsDeps } from "./files-actions-types.ts";
 
 export function createFilesActions(deps: FilesActionsDeps) {
-  const { setMode, closePreview, navigateTo, handleOpenResult, toggleSelect, toggleSelectAll, handleSortColumn, handleActivateEntry } = createSelectActions(deps);
+  const select = createSelectActions(deps);
+  const { closePreview, draftHeld } = select;
 
+  const upload = createUploadActions(deps, loadUsage);
   let usageAbort: AbortController | undefined;
 
   function toggleQuickLook(): void {
@@ -24,7 +28,7 @@ export function createFilesActions(deps: FilesActionsDeps) {
     const pick = deps.filteredEntries.find(
       (e) => e.kind === "file" && (e.name === deps.selectedName || deps.selectedNames.has(e.name)),
     ) ?? deps.filteredEntries.find((e) => e.kind === "file");
-    if (pick) void deps.controller?.openFile(pick);
+    if (pick) select.openFile(pick);
     else deps.controller?.setNotice("No files to preview in this folder.");
   }
 
@@ -39,42 +43,6 @@ export function createFilesActions(deps: FilesActionsDeps) {
       // keep the previous or idle usage value
     } finally {
       if (!ctrl.signal.aborted) deps.usageLoading = false;
-    }
-  }
-
-  async function handleUpload(items: UploadItem[]): Promise<void> {
-    if (!items.length || deps.uploading) return;
-    deps.uploading = true;
-    deps.uploadCount = items.length;
-    deps.uploadProgress = { loaded: 0, total: 0, pct: 0 };
-    try {
-      const res = await deps.controller?.uploadFiles(items, (p: UploadProgressState) => { deps.uploadProgress = p; });
-      const view = deps.view;
-      if (res && view.kind === "ready" && view.roots.length > 0) void loadUsage(view.path);
-    } finally {
-      deps.uploading = false;
-      deps.uploadProgress = null;
-    }
-  }
-
-  function handleDragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes("Files")) {
-      event.preventDefault();
-      deps.dragActive = true;
-    }
-  }
-
-  function handleDragLeave(event: DragEvent): void {
-    if (event.currentTarget === event.target) deps.dragActive = false;
-  }
-
-  function handleDrop(event: DragEvent): void {
-    event.preventDefault();
-    deps.dragActive = false;
-    if (event.dataTransfer) {
-      void readDropEntries(event.dataTransfer).then((items) => {
-        if (items.length) void handleUpload(items);
-      });
     }
   }
 
@@ -112,6 +80,7 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   function startRename(name: string): void {
+    if (draftHeld()) return;
     deps.controller?.clearFeedback();
     deps.renamingName = name;
     deps.renameDraft = name;
@@ -135,16 +104,22 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   async function startEdit(path: string, content: string): Promise<void> {
+    const { text, readOnly } = decodeFileText(content);
+    if (readOnly) { deps.controller?.setNotice(readOnly); return; }
     deps.controller?.clearFeedback();
     deps.editing = true;
     deps.editPath = path;
-    deps.draft = content;
+    deps.draft = text;
     await tick();
     deps.editorEl?.focus();
   }
 
   async function saveEdit(path: string): Promise<void> {
-    if (await deps.controller?.saveFile(path, deps.draft)) {
+    const view = deps.view;
+    if (view.kind !== "ready" || view.preview.kind !== "ready" || view.preview.path !== path) return;
+    const loaded = view.preview.content;
+    const content = encodeFileText(deps.draft, decodeFileText(loaded).eol);
+    if (await deps.controller?.saveFile(path, content, loaded)) {
       deps.editing = false;
       deps.editPath = null;
     }
@@ -184,9 +159,8 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   return {
-    setMode, closePreview, navigateTo, handleOpenResult, toggleSelect, toggleSelectAll,
-    handleSortColumn, handleActivateEntry, toggleQuickLook, loadUsage, handleUpload,
-    handleDragOver, handleDragLeave, handleDrop, copyPathText, toggleNewFolder,
+    ...select, toggleQuickLook, loadUsage, ...upload,
+    copyPathText, toggleNewFolder,
     submitNewFolder, startRename, submitRename, startEdit, saveEdit, startDelete,
     confirmDelete, handleBatchDelete, handleBatchTransfer,
   };

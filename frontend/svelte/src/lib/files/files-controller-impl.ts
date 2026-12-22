@@ -21,6 +21,10 @@ export function createFilesController(
   let mutAbort: AbortController | undefined;
   let currentPath = options.initialPath ?? "~";
   let currentReady: FilesReadyState | null = null;
+  // A running change belongs to the host, not to the folder on screen: leaving the folder neither
+  // cancels it nor hides its result.
+  let mutating = false;
+  let lateFeedback: Pick<FilesReadyState, "notice" | "actionError"> | null = null;
 
   function emitReady(patch: Partial<FilesReadyState>) {
     if (!currentReady) return;
@@ -34,10 +38,8 @@ export function createFilesController(
     currentPath = target;
     const run = ++dirGen;
     previewGen++;
-    mutGen++;
     dirAbort?.abort();
     previewAbort?.abort();
-    mutAbort?.abort();
     const controller = (dirAbort = new AbortController());
     currentReady = null;
     update({ kind: "loading", path: target });
@@ -48,8 +50,9 @@ export function createFilesController(
       currentReady = {
         kind: "ready", path: listing.path, parent: listing.parent ?? null,
         entries: sortFsEntries(listing.entries), roots: listing.roots ?? [],
-        preview: { kind: "idle" }, busy: false, notice: null, actionError: null,
+        preview: { kind: "idle" }, busy: mutating, notice: null, actionError: null, ...lateFeedback,
       };
+      lateFeedback = null;
       update(currentReady);
     } catch (error) {
       if (disposed || run !== dirGen || controller.signal.aborted) return;
@@ -105,14 +108,21 @@ export function createFilesController(
     work: (signal: AbortSignal, dirPath: string) => Promise<MutationOutcome>,
     fallbackError: string,
   ): Promise<boolean> {
-    if (disposed || !currentReady || currentReady.busy) return false;
+    if (disposed || !currentReady || currentReady.busy || mutating) return false;
     const dirPath = currentReady.path, boundDir = dirGen, run = ++mutGen;
-    mutAbort?.abort();
+    const leftFolder = (feedback: Pick<FilesReadyState, "notice" | "actionError">): boolean => {
+      if (boundDir === dirGen) return false;
+      if (currentReady) emitReady({ busy: false, ...feedback }); else lateFeedback = feedback;
+      return true;
+    };
+    mutating = true;
     const controller = (mutAbort = new AbortController());
     emitReady({ busy: true, notice: null, actionError: null });
     try {
       const outcome = await work(controller.signal, dirPath);
-      if (disposed || run !== mutGen || boundDir !== dirGen || !currentReady) return false;
+      mutating = false;
+      if (disposed || run !== mutGen) return false;
+      if (leftFolder({ notice: outcome.notice, actionError: outcome.actionError ?? null }) || !currentReady) return true;
       const patch: Partial<FilesReadyState> = {
         busy: false,
         notice: outcome.notice,
@@ -138,8 +148,10 @@ export function createFilesController(
       emitReady(patch);
       return true;
     } catch (error) {
-      if (disposed || run !== mutGen || boundDir !== dirGen || controller.signal.aborted) return false;
-      emitReady({ busy: false, notice: null, actionError: error instanceof ApiError ? error.message : fallbackError });
+      mutating = false;
+      if (disposed || run !== mutGen || controller.signal.aborted) return false;
+      const actionError = error instanceof ApiError ? error.message : fallbackError;
+      if (!leftFolder({ notice: null, actionError })) emitReady({ busy: false, notice: null, actionError });
       return false;
     }
   }
