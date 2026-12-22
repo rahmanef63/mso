@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "functions": [{
+    "name": "browse_demo",
+    "description": "Operate an anonymous loopback browser demo in a new isolated process. Returns observed text plus byte and checksum receipts. No external site, credentials, paths, or persistent session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "steps": {"type":"array","minItems":1,"maxItems":8,"items":{"type":"string","enum":["snapshot","type_query","show_details","open_summary","download_sample"]}},
+        "query": {"type":"string","enum":["demo","motion","vector"]}
+      },
+      "required": ["steps"], "additionalProperties": false
+    },
+    "command": ["node","run.mjs"],
+    "timeoutMs": 30000
+  }]
+}

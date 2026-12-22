@@ -2,6 +2,7 @@
 // wait until the page has actually settled, stop at bot challenges instead of clicking
 // through them, reject cookie banners, and re-read pages as diffs to keep output small.
 // Read-only page access only: nothing here patches the page or masks the browser.
+import { performance } from "node:perf_hooks";
 import {
   classifyChallenge,
   COOKIE_REJECT_SELECTORS,
@@ -14,6 +15,33 @@ export { classifyChallenge, diffSnapshots } from "./page-signals.mjs";
 
 const BUSY_SELECTOR = "[aria-busy='true'], [class*='skeleton' i], [class*='shimmer' i]";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const deadlineAfter = (ms) => {
+  if (!Number.isFinite(ms) || ms < 0 || ms > 2_147_483_647) throw new RangeError("Invalid page observation timeout");
+  return performance.now() + ms;
+};
+
+// Some read-only Playwright calls don't accept a timeout and can also finish late.
+// Ignore their late result (including rejection); never retry a mutation here.
+async function readBefore(deadline, read) {
+  const remaining = Math.ceil(deadline - performance.now());
+  if (remaining <= 0) return { state: "timeout" };
+  let timer;
+  try {
+    const result = await Promise.race([
+      Promise.resolve().then(() => read(remaining)).then(
+        (value) => ({ state: "observed", value }),
+        () => ({ state: "unavailable" }),
+      ),
+      new Promise((resolve) => { timer = setTimeout(() => resolve({ state: "timeout" }), remaining); }),
+    ]);
+    // A slow synchronous/renderer response can run before an overdue timer.
+    return performance.now() >= deadline ? { state: "timeout" } : result;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 
 /**
  * Tracks in-flight XHR/fetch on `page`. Create it before navigating so the first requests
@@ -35,28 +63,37 @@ export function createSettler(page) {
     return page.evaluate((selector) => [...document.querySelectorAll(selector)].filter((node) => {
       const box = node.getBoundingClientRect();
       return box.width > 0 && box.height > 0;
-    }).length, BUSY_SELECTOR).catch(() => 0);
+    }).length, BUSY_SELECTOR);
   }
 
   return {
     async settle({ timeoutMs = 10_000, quietMs = 500, pollMs = 100 } = {}) {
-      const started = Date.now();
-      await page.waitForLoadState("domcontentloaded", { timeout: timeoutMs }).catch(() => {});
-      let quietSince = 0;
-      let busy = 0;
-      while (Date.now() - started < timeoutMs) {
-        busy = await busyCount();
+      const deadline = deadlineAfter(timeoutMs);
+      const elapsed = () => Math.round(performance.now() - (deadline - timeoutMs));
+      const unavailable = (reason, busy = null) => ({
+        settled: false, waitedMs: elapsed(), pending: inflight.size, busy, reason,
+      });
+      const load = await readBefore(deadline, (timeout) => page.waitForLoadState("domcontentloaded", { timeout }));
+      if (load.state !== "observed") return unavailable(load.state === "timeout" ? "timeout" : "load_unavailable");
+      let quietSince = null, busy = null;
+      while (performance.now() < deadline) {
+        const probe = await readBefore(deadline, busyCount);
+        if (probe.state !== "observed") return unavailable(probe.state === "timeout" ? "timeout" : "probe_unavailable");
+        if (!Number.isSafeInteger(probe.value) || probe.value < 0) return unavailable("probe_unavailable");
+        busy = probe.value;
+        const now = performance.now();
+        if (now >= deadline) return unavailable("timeout", busy);
         if (inflight.size === 0 && busy === 0) {
-          quietSince ||= Date.now();
-          if (Date.now() - quietSince >= quietMs) {
-            return { settled: true, waitedMs: Date.now() - started, pending: 0, busy: 0 };
+          quietSince ??= now;
+          if (now - quietSince >= quietMs) {
+            return { settled: true, waitedMs: elapsed(), pending: 0, busy: 0 };
           }
         } else {
-          quietSince = 0;
+          quietSince = null;
         }
-        await sleep(pollMs);
+        await sleep(Math.min(Math.max(1, pollMs), Math.ceil(deadline - now)));
       }
-      return { settled: false, waitedMs: Date.now() - started, pending: inflight.size, busy };
+      return unavailable("timeout", busy);
     },
     dispose() {
       page.off("request", track);
@@ -118,23 +155,36 @@ export async function rejectCookieBanner(page) {
   return { clicked: null };
 }
 
-/** Accessibility snapshot of the page body, falling back to visible text. */
-export async function snapshot(page) {
+/** Observation under one time budget. An observed blank page is "", an unreadable page is not. */
+export async function snapshot(page, { timeoutMs = 5_000 } = {}) {
   const body = page.locator("body");
-  const aria = await body.ariaSnapshot({ timeout: 5_000 }).catch(() => "");
-  return aria || body.innerText({ timeout: 5_000 }).catch(() => "");
+  const deadline = deadlineAfter(timeoutMs);
+  // Reserve half the total budget for the visible-text fallback if ARIA hangs.
+  const aria = await readBefore(deadline - timeoutMs / 2, (timeout) => body.ariaSnapshot({ timeout }));
+  if (aria.state === "observed" && typeof aria.value === "string" && aria.value) return aria.value;
+  const text = await readBefore(deadline, (timeout) => body.innerText({ timeout }));
+  if (text.state === "observed" && typeof text.value === "string") return text.value;
+  const code = text.state === "timeout" ? "snapshot_timeout" : "snapshot_unavailable";
+  throw Object.assign(new Error(code), { code });
 }
 
 /**
- * First read of a URL returns the full snapshot; later reads of the same URL return only
- * the lines that changed. Navigating elsewhere starts over with a full read.
+ * First read of a URL returns a full snapshot; later successful reads yield line diffs.
+ * On failure, { url, unavailable: true, reason } doesn't change the last successful snapshot.
  */
 export function createReader(page) {
   let last = null;
   let lastUrl = "";
-  return async function read({ full = false } = {}) {
+  return async function read({ full = false, timeoutMs } = {}) {
     const url = page.url();
-    const current = await snapshot(page);
+    let current;
+    try {
+      current = await snapshot(page, { timeoutMs });
+    } catch (error) {
+      if (!["snapshot_timeout", "snapshot_unavailable"].includes(error?.code)) throw error;
+      return { url, unavailable: true, reason: error.code };
+    }
+    if (url !== page.url()) return { url, unavailable: true, reason: "document_changed" };
     const first = full || last === null || url !== lastUrl;
     const previous = last;
     last = current;
