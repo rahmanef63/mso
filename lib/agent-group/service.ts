@@ -7,6 +7,16 @@ import type { AgentGroupMember, AgentGroupRecord, AgentGroupRun, AgentGroupView 
 
 const active = new Map<string, AbortController>();
 
+const INTERRUPTED_AFTER_MS = 5 * 60_000;
+
+/** A run that no process drives any more, for example after a restart, is not running. */
+export function settledRun(run: AgentGroupRun, now = Date.now()): AgentGroupRun {
+  if (run.state !== "running" || active.has(run.id) || now - Date.parse(run.updatedAt) < INTERRUPTED_AFTER_MS) return run;
+  return { ...run, state: "failed", error: "agent_group_interrupted" };
+}
+
+const settledRuns = async (groupId: string) => (await listRuns(groupId)).map((run) => settledRun(run));
+
 const MODERATOR =
   "You are one specialist in a live multi-agent discussion with other specialists. Keep each reply short (2-4 sentences), speak in your own role, build on or challenge what others said, and move the discussion forward. Do not use tools unless essential.";
 
@@ -61,7 +71,7 @@ async function execute(group: AgentGroupRecord, runId: string, prompt: string, s
 export async function agentGroupsSnapshot(): Promise<{ groups: AgentGroupView[]; revision: number }> {
   const state = await readAgentGroupState();
   const groups: AgentGroupView[] = [];
-  for (const group of state.groups) groups.push({ ...group, runs: await listRuns(group.id) });
+  for (const group of state.groups) groups.push({ ...group, runs: await settledRuns(group.id) });
   return { groups, revision: state.revision };
 }
 
@@ -69,7 +79,7 @@ export async function getAgentGroup(groupId: string): Promise<AgentGroupView> {
   const state = await readAgentGroupState();
   const group = state.groups.find((item) => item.id === groupId);
   if (!group) throw new AgentGroupError("agent_group_not_found", 404);
-  return { ...group, runs: await listRuns(groupId) };
+  return { ...group, runs: await settledRuns(groupId) };
 }
 
 export async function startAgentGroupRun(groupId: string, prompt: string, members?: string[]) {
