@@ -4,20 +4,15 @@
   let { text }: { text: string } = $props();
 
   let blocks = $derived(parseMarkdown(text));
-  let copiedBlock = $state<number | null>(null);
+  let copied = $state<{ index: number; ok: boolean } | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // The clipboard API is missing on plain HTTP origins, so a failure must be visible.
   async function copyCode(code: string, index: number) {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code);
-        copiedBlock = index;
-        if (copyTimer) clearTimeout(copyTimer);
-        copyTimer = setTimeout(() => { copiedBlock = null; }, 1600);
-      }
-    } catch {
-      copiedBlock = null;
-    }
+    const ok = await Promise.resolve().then(() => navigator.clipboard.writeText(code)).then(() => true, () => false);
+    copied = { index, ok };
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copied = null; }, 1600);
   }
 </script>
 
@@ -56,7 +51,7 @@
             class="md-copy-btn"
             onclick={() => void copyCode(block.code, idx)}
           >
-            {copiedBlock === idx ? "Copied" : "Copy"}
+            {copied?.index !== idx ? "Copy" : copied.ok ? "Copied" : "Copy failed"}
           </button>
         </div>
         <pre class="md-pre"><code>{block.code}</code></pre>

@@ -30,6 +30,10 @@ async function fixture(context, calls) {
     if (url.pathname === "/api/auth/me") return respond({ authenticated: true, deviceId: "agent-surfaces-01", deviceLabel: "Fixture", role: "owner" });
     if (url.pathname === "/api/config") return respond({ provider: "anthropic", model: "claude-sonnet", hasApiKey: false, providers: [] });
     if (url.pathname === "/api/models") return respond({ models: [] });
+    if (url.pathname === "/api/assistant") {
+      const text = `${"A long answer line.\n\n".repeat(60)}\`\`\`bash\nuptime\n\`\`\``;
+      return route.fulfill({ body: `event: delta\ndata: ${JSON.stringify(text)}\n\nevent: done\ndata: {}\n\n`, contentType: "text/event-stream" });
+    }
     if (url.pathname === "/api/threads") return respond({ threads: [] });
     if (url.pathname !== "/api/v1/workflows") return respond({}, 404);
     const run = (state) => ({ id: "run-1", graphId: "check", graphName: "Daily checks", graphRevision: "r1", state, startedAt: date, updatedAt: date,
@@ -107,6 +111,18 @@ try {
     await shot("alfa");
     const overflow = await alfa.evaluate((el) => el.scrollWidth - el.clientWidth);
     assert.ok(overflow <= 1, `assistant overflows by ${overflow}px at ${width}`);
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
+    await alfa.getByRole("textbox", { name: /Message/ }).fill("How long has it been up?");
+    await alfa.getByRole("button", { name: "Send message" }).click();
+    await alfa.locator(".md-copy-btn").click();
+    await expect(alfa.getByRole("button", { name: "Copy failed" })).toBeVisible();
+    const log = alfa.getByRole("log");
+    const gap = () => log.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
+    await expect.poll(gap).toBeLessThan(2);
+    await page.setViewportSize({ width, height: height - 300 });
+    await expect.poll(gap).toBeLessThan(2);
+    await page.setViewportSize({ width, height });
+    await alfa.getByRole("button", { name: "New chat" }).filter({ visible: true }).first().click();
     await alfa.getByRole("button", { name: "Open Settings" }).click();
     await expect(page).toHaveURL(/\/settings/);
     await shot("settings");

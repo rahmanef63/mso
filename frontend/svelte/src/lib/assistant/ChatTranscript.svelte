@@ -12,6 +12,7 @@
 
   let follow = $state(true);
   let log: HTMLDivElement;
+  let height = $state(0);
   let lastPrompt = $derived(messages.findLast((message) => message.role === "user")?.id);
 
   $effect(() => {
@@ -22,11 +23,13 @@
 
   $effect(() => {
     void messages;
+    // The phone keyboard and a growing composer shrink the log without a new message.
+    void height;
     if (follow && !hidden) log.scrollTop = log.scrollHeight;
   });
 </script>
 
-<div bind:this={log} class="chat-log" role="log" aria-live="polite" aria-label="Alfa Assistant conversation"
+<div bind:this={log} bind:clientHeight={height} class="chat-log" role="log" aria-live="polite" aria-label="Alfa Assistant conversation"
   onscroll={() => { if (!hidden) follow = log.scrollHeight - log.scrollTop - log.clientHeight < 50; }}>
   {#each messages as msg, idx (msg.id)}
     <ChatMessageItem {msg} {streaming} isLastAssistant={idx === messages.length - 1} {onRetry} />
