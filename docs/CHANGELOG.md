@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `settings` move switches at once while the save is running
 - `install` pin the updated installer core for Termux
 - `scripts` write single-line case checks the security scanner can parse
 - `rust-shell` give the credential policy dependency a version
