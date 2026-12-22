@@ -1,4 +1,4 @@
-import type { OaTool } from "./openai-stream";
+import type { OaTool } from "./wire-types";
 
 /** Raised when running the call would execute something the model did not ask for. */
 export class IncompleteToolCallError extends Error {

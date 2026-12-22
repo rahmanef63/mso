@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boundedMessageWindow, pairToolResults } from "./message-window";
-import type { OaMsg } from "./openai-stream";
+import type { OaMsg } from "./wire-types";
 
 const round = (id: string): OaMsg[] => [
   { role: "assistant", toolUses: [{ id, name: "fs_list", input: {} }] },

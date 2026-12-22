@@ -1,4 +1,4 @@
-import type { OaMsg, OaToolUse } from "./openai-stream";
+import type { OaMsg, OaToolUse } from "./wire-types";
 
 export const MAX_ASSISTANT_MESSAGES = 40;
 
