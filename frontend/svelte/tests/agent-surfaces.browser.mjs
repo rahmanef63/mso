@@ -15,7 +15,7 @@ await new Promise((resolve) => reservation.close(resolve));
 const base = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], { stdio: "ignore" });
 const date = "2026-12-07T01:00:00.000Z";
-const shots = process.env.AGENT_SURFACES_SHOTS;
+const shots = process.env.MSO_SHOT_DIR;
 const node = (id, name, type, x) => ({ id, name, type, position: { x, y: 60 }, config: {} });
 const graph = { id: "check", name: "Daily checks", description: "", status: "active", inputs: {},
   nodes: [node("start", "Start", "manual", 40), node("review", "Review", "agent", 280), node("done", "Done", "output", 520)],
