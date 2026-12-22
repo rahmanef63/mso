@@ -20,6 +20,8 @@ function installFixture(platform: string, test: (home: string, run: (...args: st
     const stub = (name: string, body: string) => writeFileSync(join(home, name), "#!/bin/bash\n" + body + "\n", { mode: 0o700 });
     stub("uname", "echo " + platform);
     stub("systemctl", "exit 1");
+    // The bootstrap refuses root, and CI containers often run as root.
+    stub("id", "echo 1000");
     if (platform === "Darwin") stub("mso", "exit 0");
     writeFileSync(join(home, "install-core.sh"), core);
     writeFileSync(join(home, "install-macos.sh"), execFileSync("git", ["cat-file", "blob", pin + ":scripts/install-macos.sh"]));

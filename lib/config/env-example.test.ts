@@ -107,6 +107,7 @@ const NOT_A_KNOB: Record<string, string> = {
   MSO_DESKTOP_LOG: "scripts/desktop-session-smoke.mjs log path; local smoke only",
   MSO_DESKTOP_PNG: "scripts/desktop-session-smoke.mjs screenshot path; local smoke only",
   MSO_DESKTOP_WAIT_MS: "scripts/desktop-session-smoke.mjs launch wait; local smoke only",
+  MSO_SHOT_DIR: "frontend/svelte/tests browser scripts write optional screenshots here; test only",
   MSO_SVELTE_BUILD_DIR: "frontend/svelte/tests/rust-host-smoke.mjs smoke harness override; not production config",
   GITHUB_SHA: "GitHub Actions CI commit SHA read during Vite build metadata stamping; not operator config",
   VERCEL_GIT_COMMIT_SHA: "Vercel platform commit SHA read during static demo build metadata stamping; not operator config",
