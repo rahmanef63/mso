@@ -76,4 +76,6 @@ for (const [name, directory] of [["BUN_INSTALL", ".bun"], ["CARGO_HOME", ".cargo
 }
 const testHome = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mso-vitest-home-")));
 process.env.HOME = testHome;
+// An interactive shell saves its history to that home as it exits, which can be while the home is removed.
+process.env.HISTFILE = "";
 afterAll(() => rmSync(testHome, { recursive: true, force: true }));

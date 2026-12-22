@@ -20,6 +20,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const NOT_A_KNOB: Record<string, string> = {
   // Injected by the runtime.
   NODE_ENV: "standard Node process mode; artifact maintenance starts only in production",
+  HISTFILE: "bash variable; vitest.setup.ts empties it so a closing shell writes no history into the test home",
   NEXT_PUBLIC_BUILD_ID: "injected from frontend/svelte/build/build-meta.json when the Bun server starts",
   MSO_RUNTIME_INSTANCE_ID: "injected by the installer-managed service to prove restart readiness",
   // Set by scripts/verify-build.sh in the out-of-tree archive it just built, so the
