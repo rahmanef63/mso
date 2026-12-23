@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `agent` let the owner grant a saved profile its own browser
 - `workflow` send one owner-approved HTTPS request with a workflow secret
 
 **Fixed**
