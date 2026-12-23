@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `integrations` verify GitHub access and publish a reviewed branch and draft PR
 
+**Fixed**
+
+- `mcp` keep compact integration metadata within budget and isolate installer tests
+
 ## 2026-12-23
 
 **Added**
