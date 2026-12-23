@@ -9,10 +9,16 @@ use std::io;
 use std::path::Path;
 
 /// Relative path and contents of each fixture file, under the `.mso` directory.
-pub const FILES: &[(&str, &str)] = &[(
-    "private/infra-providers.json",
-    include_str!("../../../fixtures/mso-home/private/infra-providers.json"),
-)];
+pub const FILES: &[(&str, &str)] = &[
+    (
+        "auth-devices.json",
+        include_str!("../../../fixtures/mso-home/auth-devices.json"),
+    ),
+    (
+        "private/infra-providers.json",
+        include_str!("../../../fixtures/mso-home/private/infra-providers.json"),
+    ),
+];
 
 /// Create `<home>/.mso` with the fixture files, using the owner-only modes the Bun
 /// stores require (0700 directories, 0600 files on Unix).

@@ -1,0 +1,182 @@
+{
+  "note": "Synthetic /proc text and the ps output for the same processes. lib/host/sys-parity-fixture.test.ts checks the expected values against Bun, crates/mso-server/tests/sys_parity.rs checks them against Rust.",
+  "cpu": [
+    {
+      "stat": "cpu  100 10 90 700 100 3 4 5 60 7\ncpu0 50 5 45 350 50 0 0 0 30 0\nintr 12345\n",
+      "expected": {
+        "idle": 800,
+        "total": 1012
+      }
+    },
+    {
+      "stat": "cpu 10 0 15 75\n",
+      "expected": {
+        "idle": 75,
+        "total": 100
+      }
+    },
+    {
+      "stat": "",
+      "expected": {
+        "idle": 0,
+        "total": 0
+      }
+    }
+  ],
+  "net": [
+    {
+      "dev": "Inter-|   Receive                                                |  Transmit\n face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n    lo: 999999   100    0    0    0     0          0         0   888888   100    0    0    0     0       0          0\n  eth0: 120000    50    0    0    0     0          0         0    45000    25    0    0    0     0       0          0\n wlan0:   5000    10    0    0    0     0          0         0     2500     5    0    0    0     0       0          0\ndocker0: 700000    50    0    0    0     0          0         0   700000    25    0    0    0     0       0          0\ndockery: 11    50    0    0    0     0          0         0   13    25    0    0    0     0       0          0\nbr-1a2b: 700000    50    0    0    0     0          0         0   700000    25    0    0    0     0       0          0\nveth9f3: 700000    50    0    0    0     0          0         0   700000    25    0    0    0     0       0          0\n short: 1 2 3\n",
+      "expected": {
+        "rx": 125011,
+        "tx": 47513
+      }
+    },
+    {
+      "dev": "",
+      "expected": {
+        "rx": 0,
+        "tx": 0
+      }
+    }
+  ],
+  "processes": {
+    "nowTicks": 71672,
+    "entries": [
+      {
+        "stat": "1 (systemd) S 0 1 1 0 -1 4194304 1124 0 2 0 10 20 0 0 20 0 1 0 3 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t   15552 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "46 (systemd-journal) S 1 46 46 0 -1 4194304 1124 0 2 0 20 15 0 0 20 -1 1 0 60 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t   17804 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "415 (node-MainThread) S 1 415 415 0 -1 4194304 1124 0 2 0 700 303 0 0 20 0 11 0 80 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t  422156 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "880 (n8n task-runner) S 820 820 820 0 -1 4194304 1124 0 2 0 1100 100 0 0 20 0 20 0 200 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t  125344 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "962 (sleep) S 959 962 962 0 962 4194304 1124 0 2 0 0 0 0 0 20 0 1 0 900 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t    5504 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "5790 (a  b (x) ) R 5788 5771 5771 0 -1 4194304 1124 0 2 0 301 0 0 0 20 5 1 0 71369 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t   11000 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "5791 (h\u00e9llo) S 5788 5771 5771 0 -1 4194304 1124 0 2 0 0 0 0 0 20 0 1 0 71369 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t   10916 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "5792 (ctl\tx\u0001y) S 5788 5771 5771 0 -1 4194304 1124 0 2 0 0 0 0 0 20 0 1 0 71369 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t   10976 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "5793 (abcdefghijklmno) Z 5789 5771 5771 0 -1 4194304 1124 0 2 0 0 0 0 0 20 0 1 0 71369 18051072 2741\n",
+        "status": "Name:\tx\nThreads:\t1\n"
+      },
+      {
+        "stat": "5794 (kworker/u32:4-events_unbound) I 2 0 0 0 -1 4194304 1124 0 2 0 0 40 0 0 20 0 1 0 30000 18051072 2741\n",
+        "status": "Name:\tx\nThreads:\t1\n"
+      },
+      {
+        "stat": "5860 (python3) S 5859 5859 5771 0 5859 4194304 1124 0 2 0 3500 54 0 0 20 0 13 0 71352 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t       0 kB\nVmRSS:\t  603888 kB\nThreads:\t1\n"
+      },
+      {
+        "stat": "5861 (gpg-agent) S 1 5861 5861 0 -1 4194304 1124 0 2 0 3 0 0 0 20 0 1 0 1000 18051072 2741\n",
+        "status": "Name:\tx\nVmLck:\t      64 kB\nVmRSS:\t    4000 kB\nThreads:\t1\n"
+      }
+    ],
+    "ps": "   5860 python3         1111 603888 Sl+\n   5790 a  b (x)        99.3 11000 RN\n    880 n8n task-runner  1.7 125344 Sl\n    415 node-MainThread  1.4 422156 Ssl\n   5794 kworker/u32:4-e  0.1     0 I\n     46 systemd-journal  0.0 17804 S<s\n      1 systemd          0.0 15552 Ss\n   5861 gpg-agent        0.0  4000 SLs\n    962 sleep            0.0  5504 Ss+\n   5791 h\u00e9llo            0.0 10916 S\n   5792 ctl?x?y          0.0 10976 S\n   5793 abcdefghijklmno  0.0     0 Z\n",
+    "expected": [
+      {
+        "pid": 5860,
+        "name": "python3",
+        "cpu": 1111,
+        "mem": 590,
+        "status": "Sl+"
+      },
+      {
+        "pid": 5790,
+        "name": "a b (x)",
+        "cpu": 99.3,
+        "mem": 11,
+        "status": "RN"
+      },
+      {
+        "pid": 880,
+        "name": "n8n task-runner",
+        "cpu": 1.7,
+        "mem": 122,
+        "status": "Sl"
+      },
+      {
+        "pid": 415,
+        "name": "node-MainThread",
+        "cpu": 1.4,
+        "mem": 412,
+        "status": "Ssl"
+      },
+      {
+        "pid": 5794,
+        "name": "kworker/u32:4-e",
+        "cpu": 0.1,
+        "mem": 0,
+        "status": "I"
+      },
+      {
+        "pid": 46,
+        "name": "systemd-journal",
+        "cpu": 0,
+        "mem": 17,
+        "status": "S<s"
+      },
+      {
+        "pid": 1,
+        "name": "systemd",
+        "cpu": 0,
+        "mem": 15,
+        "status": "Ss"
+      },
+      {
+        "pid": 5861,
+        "name": "gpg-agent",
+        "cpu": 0,
+        "mem": 4,
+        "status": "SLs"
+      },
+      {
+        "pid": 962,
+        "name": "sleep",
+        "cpu": 0,
+        "mem": 5,
+        "status": "Ss+"
+      },
+      {
+        "pid": 5791,
+        "name": "h\u00e9llo",
+        "cpu": 0,
+        "mem": 11,
+        "status": "S"
+      },
+      {
+        "pid": 5792,
+        "name": "ctl?x?y",
+        "cpu": 0,
+        "mem": 11,
+        "status": "S"
+      },
+      {
+        "pid": 5793,
+        "name": "abcdefghijklmno",
+        "cpu": 0,
+        "mem": 0,
+        "status": "Z"
+      }
+    ]
+  }
+}

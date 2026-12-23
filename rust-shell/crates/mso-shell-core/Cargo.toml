@@ -3,9 +3,13 @@ name = "mso-shell-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Zero-dependency Rust hybrid shell core: origin guards, static asset jail, CSP nonce, and bounded loopback HTTP host."
+description = "Rust hybrid shell core: origin guards, static asset jail, CSP nonce, and bounded loopback HTTP host."
 
 [dependencies]
 # First-party and itself dependency-free: one credential path rule for the native FS
 # handlers, the TypeScript host and the sandbox.
 mso-credential-policy = { version = "0.1.0", path = "../mso-credential-policy" }
+
+# statfs for the root disk size. Already in the workspace through mso-sandbox.
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.32", features = ["fs"] }

@@ -1,12 +1,14 @@
 //! `mso-server`: loopback-only development binary for the Rust port.
 //!
 //! Not wired into any install yet. Port 4006 by default (`MSO_SERVER_PORT`), next to Bun
-//! on 4005, so recordings and shadow runs can compare the two side by side.
+//! on 4005, so recordings and shadow runs can compare the two side by side. Bun still
+//! checks sessions, at `MSO_BUN_ORIGIN` (a loopback origin, port 4005 by default).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 
 use mso_server::config::{mso_home, RuntimeInfo};
+use mso_shell_core::origin::parse_loopback_origin;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -17,9 +19,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let address = SocketAddr::from(([127, 0, 0, 1], port));
     let home = mso_home()?;
     let runtime = Arc::new(RuntimeInfo::from_env());
+    let bun = std::env::var("MSO_BUN_ORIGIN")
+        .ok()
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "http://127.0.0.1:4005".to_owned());
+    let bun = parse_loopback_origin(&bun)
+        .map_err(|error| format!("MSO_BUN_ORIGIN must be a loopback origin: {error}"))?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     eprintln!("mso-server on http://{address} (state {})", home.display());
-    axum::serve(listener, mso_server::app(runtime))
+    axum::serve(listener, mso_server::app(runtime, Some(bun)))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

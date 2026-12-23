@@ -5,6 +5,7 @@ mod update_restart;
 use mso_shell_core::assets::AssetRoot;
 use mso_shell_core::managed::ManagedHostConfig;
 use mso_shell_core::origin::parse_loopback_origin;
+use mso_shell_core::ownership::native_metrics_by_default;
 use mso_shell_core::server::{start_loopback_server_with_peers, ServerConfig};
 use std::env;
 use std::fs;
@@ -15,7 +16,8 @@ use std::time::Duration;
 
 fn usage() -> ! {
     eprintln!(
-        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--native-metrics] [--native-fs-root <dir>]\n\
+        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--native-fs-root <dir>]\n\
+         On Linux the host answers /api/v1/sys/stats and /api/v1/sys/processes itself; --no-native-metrics forwards them to Bun.\n\
          Defaults: --assets frontend/svelte/build --port 4174 (env: MSO_SVELTE_API_ORIGIN, NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE)"
     );
     process::exit(2);
@@ -55,7 +57,7 @@ fn main() {
     let mut managed_host_template = env::var("NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE")
         .ok()
         .filter(|v| !v.is_empty());
-    let mut native_metrics = false;
+    let mut native_metrics: Option<bool> = None;
     let mut native_fs_root_raw: Option<String> = None;
 
     let mut args = env::args().skip(1);
@@ -73,7 +75,8 @@ fn main() {
             "--managed-host-template" => {
                 managed_host_template = Some(args.next().unwrap_or_else(|| usage()));
             }
-            "--native-metrics" => native_metrics = true,
+            "--native-metrics" => native_metrics = Some(true),
+            "--no-native-metrics" => native_metrics = Some(false),
             "--native-fs-root" => {
                 native_fs_root_raw = Some(args.next().unwrap_or_else(|| usage()));
             }
@@ -95,6 +98,8 @@ fn main() {
             process::exit(2);
         })
     });
+    // Bun checks the session, so a host without a Bun origin has nothing to answer.
+    let native_metrics = native_metrics.unwrap_or(api_origin.is_some() && native_metrics_by_default());
     let native_fs_root = native_fs_root_raw.map(|raw| {
         let canonical = fs::canonicalize(&raw).unwrap_or_else(|err| {
             eprintln!("mso-shell-host: cannot open --native-fs-root '{raw}': {err}");
