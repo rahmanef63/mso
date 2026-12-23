@@ -18,6 +18,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `assistant` announce delivery status and identify the recipient of each reply
 - `test` make the zombie process check independent of machine load
 - `shell` keep context submenus clear of the menu and on screen
 - `test` drop an undocumented variable from the agent browser check
