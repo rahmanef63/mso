@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `assistant` bring chat, assignments and peer replies to AI Alfa
 - `integrations` sign in to MCP servers from the connection page
 - `integrations` add custom MCP sign-in, custom API and two MCP servers
 - `integrations` choose the workspace from a menu and even out the panels
@@ -17,6 +18,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `assistant` announce delivery status and identify the recipient of each reply
 - `test` make the zombie process check independent of machine load
 - `shell` keep context submenus clear of the menu and on screen
 - `test` drop an undocumented variable from the agent browser check

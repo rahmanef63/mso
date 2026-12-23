@@ -2,50 +2,20 @@
   import "./InspectorDrawer.css";
   import { getContext } from "svelte";
   import { BUILTIN_PLAYBOOKS } from "./assistant-presets";
-  import type {
-    AgentProfileSummary,
-    AgentSessionSummary,
-    AgentToolInfo,
-    CockpitSnapshot,
-    DrawerTab,
-    EndpointStatus,
-  } from "./assistant-types";
+  import type { AssistantState, DrawerTab } from "./assistant-types";
+  import InspectorResize from "./InspectorResize.svelte";
+  import WorkInspector from "./WorkInspector.svelte";
   import BrowserAccess from "./BrowserAccess.svelte";
   import InspectorLists from "./InspectorLists.svelte";
 
   let {
-    profiles,
-    profilesStatus,
-    profilesNote,
-    activeProfileId,
-    activePlaybookId,
-    tools,
-    toolsScope,
-    toolsStatus,
-    toolsNote,
-    sessions,
-    sessionsStatus,
-    sessionsNote,
-    cockpit,
-    onSelectProfile,
-    onSelectPlaybook,
-    onPickStarter,
-    onRefresh,
-    onClose,
+    view, messageId, compact, tab = $bindable("summary"),
+    onSelectProfile, onSelectPlaybook, onPickStarter, onRefresh, onClose,
   }: {
-    profiles: AgentProfileSummary[];
-    profilesStatus: EndpointStatus;
-    profilesNote: string | null;
-    activeProfileId: string | null;
-    activePlaybookId: string | null;
-    tools: AgentToolInfo[];
-    toolsScope: string;
-    toolsStatus: EndpointStatus;
-    toolsNote: string | null;
-    sessions: AgentSessionSummary[];
-    sessionsStatus: EndpointStatus;
-    sessionsNote: string | null;
-    cockpit: CockpitSnapshot | null;
+    view: AssistantState;
+    compact: boolean;
+    messageId?: string | null;
+    tab: DrawerTab;
     onSelectProfile: (id: string | null) => void;
     onSelectPlaybook: (id: string | null) => void;
     onPickStarter: (prompt: string) => void;
@@ -54,8 +24,10 @@
   } = $props();
 
   const demo = getContext<boolean>("mso-demo");
-  let tab = $state<DrawerTab>("profiles");
+  let { profiles, profilesStatus, profilesNote, activeProfileId, activePlaybookId, tools, toolsScope,
+    toolsStatus, toolsNote, sessions, sessionsStatus, sessionsNote, cockpit } = $derived(view);
   let drawer: HTMLElement;
+  let width = $state(338);
 
   function handleKeys(event: KeyboardEvent) {
     if (!drawer?.contains(event.target as Node)) return;
@@ -73,9 +45,10 @@
 </script>
 
 <svelte:window onkeydown={handleKeys} />
-<aside bind:this={drawer} class="drawer-pane" aria-label="Agent profiles, playbooks, tools, and sessions">
+{#if !compact}<InspectorResize bind:width />{/if}
+<aside bind:this={drawer} class="drawer-pane" aria-label="Inspector" style:flex-basis={compact ? undefined : width + "px"}>
   <div class="drawer-head">
-    <h3>Profiles & Tools</h3>
+    <h3>Inspector</h3>
     <div class="drawer-head-actions">
       <button type="button" class="mini-btn" disabled={profilesStatus === "loading"} onclick={onRefresh}>Refresh</button>
       {#if onClose}
@@ -84,7 +57,7 @@
     </div>
   </div>
 
-  {#if cockpit}
+  {#if cockpit && tab !== "summary"}
     <div class="cockpit-stats" aria-label="Host cockpit summary">
       <span class="stat-chip">Projects: {cockpit.projectCount}</span>
       <span class="stat-chip">Agents: {cockpit.localAgentCount}</span>
@@ -93,22 +66,18 @@
   {/if}
 
   <div class="drawer-tabs" role="tablist" aria-label="Inspector sections">
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "profiles"} tabindex={tab === "profiles" ? 0 : -1} onclick={() => { tab = "profiles"; }}>
-      Profiles{profilesStatus === "ready" ? ` (${profiles.length})` : ""}
-    </button>
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "playbooks"} tabindex={tab === "playbooks" ? 0 : -1} onclick={() => { tab = "playbooks"; }}>
-      Playbooks
-    </button>
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "tools"} tabindex={tab === "tools" ? 0 : -1} onclick={() => { tab = "tools"; }}>
-      Tools ({tools.length})
-    </button>
-    <button type="button" role="tab" class="tab-btn" aria-selected={tab === "sessions"} tabindex={tab === "sessions" ? 0 : -1} onclick={() => { tab = "sessions"; }}>
-      Sessions ({sessions.length})
-    </button>
+    {#each ["summary", "profiles", "playbooks", "tools", "sessions"] as id}
+      <button type="button" role="tab" class="tab-btn" aria-selected={tab === id}
+        tabindex={tab === id ? 0 : -1} onclick={() => { tab = id as DrawerTab; }}>
+        {id[0].toUpperCase() + id.slice(1)}
+      </button>
+    {/each}
   </div>
 
   <div class="drawer-body" role="tabpanel">
-    {#if tab === "profiles"}
+    {#if tab === "summary"}
+      <WorkInspector {view} {messageId} />
+    {:else if tab === "profiles"}
       <button
         type="button"
         class="item-card selectable"

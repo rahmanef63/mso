@@ -1,8 +1,9 @@
+import { createRoomDelivery } from "./room-delivery.ts";
 import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
 import { ApiError } from "./assistant-api.ts";
 import { pickModel, readHostModels } from "./assistant-models.ts";
 import { composeSystemPrompt } from "./assistant-presets.ts";
-import { toWireHistory } from "./assistant-thread-identity.ts";
+import { toWireHistory, markInterruption } from "./assistant-thread-identity.ts";
 import type { AssistantMessage, AssistantState } from "./assistant-types.ts";
 import { createWorkspaceActions } from "./assistant-workspace.ts";
 import { sendAssistantMessage, type SendContext } from "./assistant-send.ts";
@@ -13,7 +14,6 @@ import { initialAssistantState } from "./assistant-initial-state.ts";
 export type AssistantControllerOptions = FrameScheduler & {
   fetcher?: typeof fetch; bridge?: ShellBridge; initialModel?: string; system?: string; restored?: Partial<AssistantState>;
 };
-
 export function createAssistantController(
   update: (state: AssistantState) => void,
   options: AssistantControllerOptions = {},
@@ -25,7 +25,6 @@ export function createAssistantController(
   let unsavedTurn = Boolean(state.messages.at(-1)?.error);
   let disposed = false, seq = 0, chatGen = 0, streamGen = 0, modelsGen = 0;
   let streamAbort: AbortController | undefined, modelsAbort: AbortController | undefined;
-
   const messagePrefix = `asst-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const nextId = () => `${messagePrefix}-${++seq}`;
   const emit = (patch: Partial<AssistantState>) => {
@@ -36,7 +35,6 @@ export function createAssistantController(
     if (disposed) return;
     emit({ messages: replaceMessageById(state.messages, delta.id, (msg) => applyDeltaToMessage(msg, delta)) });
   }, options);
-
   const flushStream = (extra?: Partial<AssistantState>) => {
     const delta = batcher.take();
     if (delta) {
@@ -46,7 +44,6 @@ export function createAssistantController(
       emit(extra);
     }
   };
-
   const patchMessage = (id: string, fn: (msg: AssistantMessage) => AssistantMessage, extra?: Partial<AssistantState>) => {
     const delta = batcher.take();
     let messages = state.messages;
@@ -58,7 +55,6 @@ export function createAssistantController(
     );
     emit({ ...extra, messages });
   };
-
   const abortActiveStream = () => {
     batcher.cancel();
     chatGen++;
@@ -67,7 +63,6 @@ export function createAssistantController(
     streamAbort = undefined;
     return chatGen;
   };
-
   const workspace = createWorkspaceActions({
     fetcher,
     getBridge,
@@ -80,7 +75,6 @@ export function createAssistantController(
     isChatCurrent: (gen) => gen === chatGen,
     toWireHistory,
   });
-
   const sendCtx: SendContext = {
     get state() { return state; },
     fetcher,
@@ -103,7 +97,6 @@ export function createAssistantController(
     setStreamAbort: (ctrl) => { streamAbort = ctrl; },
     isStale: (run, chat, ctrl) => disposed || run !== streamGen || chat !== chatGen || ctrl.signal.aborted,
   };
-
   async function loadModels(): Promise<void> {
     if (disposed) return;
     const run = ++modelsGen;
@@ -127,11 +120,11 @@ export function createAssistantController(
       if (modelsAbort === ctrl) modelsAbort = undefined;
     }
   }
-
+  const { submit, peer } = createRoomDelivery(sendCtx);
+  const refreshInspector = () => Promise.all([workspace.refreshInspector(), peer.refresh()]);
   async function loadWorkspace(): Promise<void> {
-    if (!disposed) await Promise.all([workspace.loadThreads(), workspace.refreshInspector()]);
+    if (!disposed) await Promise.all([workspace.loadThreads(), refreshInspector()]);
   }
-
   const selectModel = (model: string): void => { if (!disposed) emit({ selectedModel: model }); };
   const selectProfile = (id: string | null): void => {
     if (!disposed) emit({ activeProfileId: id, ...(id ? { activePlaybookId: null } : {}) });
@@ -139,22 +132,18 @@ export function createAssistantController(
   const selectPlaybook = (id: string | null): void => {
     if (!disposed) emit({ activePlaybookId: id, ...(id ? { activeProfileId: null } : {}) });
   };
-
   const sendMessage = (rawPrompt: string): Promise<void> => sendAssistantMessage(sendCtx, rawPrompt);
-
   function stopStreaming(): void {
     if (disposed || !state.streaming) return;
     haltStream();
     workspace.persistCurrentThread(state.messages);
   }
-
   /** Leaving a chat mid-reply, or after a failed one, must not discard the prompt and partial answer. */
   function keepInterruptedTurn(): void {
     if (!unsavedTurn) return;
     haltStream("The response was interrupted. Retry your message.");
     workspace.persistCurrentThread(state.messages);
   }
-
   function haltStream(interrupted?: string): void {
     if (!state.streaming) return;
     const pending = batcher.take();
@@ -164,28 +153,19 @@ export function createAssistantController(
     streamGen++;
     streamAbort?.abort();
     streamAbort = undefined;
-    const cleaned = baseMessages.filter((m, idx) =>
-      !(idx === baseMessages.length - 1 && m.role === "assistant" && !m.text && !m.reasoning && !m.error),
-    );
-    const last = cleaned.at(-1);
-    const messages = interrupted && last?.role === "assistant" && !last.error
-      ? replaceMessageById(cleaned, last.id, (msg) => ({ ...msg, error: interrupted }))
-      : cleaned;
+    const messages = markInterruption(baseMessages, interrupted);
     emit({ messages, streaming: false, liveActivity: null });
   }
-
   async function retryLast(): Promise<void> {
     if (disposed || state.streaming) return;
-    let lastUserIdx = -1;
-    for (let i = state.messages.length - 1; i >= 0; i--) {
-      if (state.messages[i].role === "user") { lastUserIdx = i; break; }
-    }
+    const lastUserIdx = state.messages.findLastIndex(m => m.role === "user");
     if (lastUserIdx < 0) return;
-    const prompt = state.messages[lastUserIdx].text;
+    const message = state.messages[lastUserIdx];
+    if ((message.recipient && message.recipient.kind !== "alfa") || state.messages.at(-1)?.profileName || state.activeProfileId) return;
+    const prompt = message.text;
     emit({ messages: state.messages.slice(0, lastUserIdx), error: null });
     await sendMessage(prompt);
   }
-
   function newChat(): void {
     if (disposed) return;
     keepInterruptedTurn();
@@ -195,7 +175,6 @@ export function createAssistantController(
       messages: [], streaming: false, error: null, liveActivity: null,
     });
   }
-
   function dispose(): void {
     if (disposed) return;
     disposed = true;
@@ -207,11 +186,11 @@ export function createAssistantController(
     streamAbort?.abort();
     modelsAbort?.abort();
     streamAbort = modelsAbort = undefined;
+    peer.dispose();
     workspace.dispose();
   }
-
   return {
-    loadModels, loadWorkspace, loadThreads: workspace.loadThreads, refreshInspector: workspace.refreshInspector,
+    loadModels, loadWorkspace, loadThreads: workspace.loadThreads, refreshInspector, submit, canCheck: peer.canCheck, checkTask: peer.check,
     selectThread: workspace.selectThread, renameThread: workspace.renameThread, deleteThread: workspace.deleteThread,
     selectModel, selectProfile, selectPlaybook, sendMessage, stopStreaming, retryLast, newChat, dispose,
     getState: () => state,

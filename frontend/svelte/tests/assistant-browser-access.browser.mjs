@@ -43,7 +43,11 @@ try {
     await page.goto(`${base}/assistant`);
     const alfa = page.getByRole("region", { name: "Alfa Assistant" });
     const card = alfa.locator("button.item-card", { hasText: "Site tester" });
-    const showProfiles = async () => { if (!(await card.isVisible())) await alfa.getByRole("button", { name: /profiles|inspector|tools/i }).filter({ visible: true }).first().click(); };
+    const showProfiles = async () => {
+      const profiles = alfa.getByRole("tab", { name: "Profiles" });
+      if (!await profiles.isVisible()) await alfa.getByRole("button", { name: /Inspector, profiles/i }).click();
+      await profiles.click();
+    };
     await expect(alfa.getByRole("textbox", { name: /Message/ })).toBeVisible();
     await showProfiles(); await card.click();
     // On a phone, choosing a profile closes the panel.

@@ -23,20 +23,22 @@ export type SendContext = {
   readonly isStale: (run: number, chat: number, ctrl: AbortController) => boolean;
 };
 
-export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string): Promise<void> {
+export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string, target?: AssistantMessage["recipient"]): Promise<void> {
   if (ctx.disposed() || ctx.state.streaming) return;
   const prompt = rawPrompt.trim();
   if (!prompt) return;
 
   const { run, chat: activeChat } = ctx.beginStream();
   const now = Date.now();
-  const activeProfile = ctx.state.activeProfileId
-    ? ctx.state.profiles.find((p) => p.id === ctx.state.activeProfileId && p.enabled) ?? null
-    : null;
-  const userMsg: AssistantMessage = { id: ctx.nextId(), role: "user", text: prompt, createdAt: now };
+  const profileId = target ? (target.kind === "agent" ? target.id : null) : ctx.state.activeProfileId;
+  const activeProfile = profileId ? ctx.state.profiles.find(p => p.id === profileId && p.enabled) : null;
+  if (profileId && !activeProfile) { ctx.emit({ error: "This saved agent is unavailable. Refresh the inspector." }); return; }
+  const recipient = target ?? (activeProfile ? { kind: "agent", id: activeProfile.id, label: activeProfile.name } as const : undefined);
+  const model = activeProfile ? [activeProfile.model.provider, activeProfile.model.model].join("/") : ctx.state.selectedModel;
+  const userMsg: AssistantMessage = { id: ctx.nextId(), role: "user", text: prompt, createdAt: now, recipient };
   const assistantId = ctx.nextId();
   const assistantMsg: AssistantMessage = {
-    id: assistantId, role: "assistant", text: "", createdAt: now,
+    id: assistantId, role: "assistant", text: "", createdAt: now, recipient, model, status: "running",
     ...(activeProfile ? { profileName: activeProfile.name } : {}),
   };
   const wireMessages = [...ctx.toWireHistory(ctx.state.messages), { role: "user" as const, text: prompt }];
@@ -65,12 +67,12 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
       }));
       ctx.patchMessage(
         assistantId,
-        (m) => ({ ...m, text: result.text, ...(toolCalls.length ? { toolCalls } : {}) }),
+        (m) => ({ ...m, text: result.text, taskId: result.runId, status: result.status, updatedAt: Date.now(), ...(toolCalls.length ? { toolCalls } : {}) }),
         {
           streaming: false,
           liveActivity: {
-            label: toolCalls.length ? `${activeProfile.name} completed (${toolCalls.length} tool calls)` : `${activeProfile.name} completed`,
-            state: "done", toolCount: toolCalls.length,
+            label: result.status === "partial" ? `${activeProfile.name} returned a partial result` : toolCalls.length ? `${activeProfile.name} completed (${toolCalls.length} tool calls)` : `${activeProfile.name} completed`,
+            state: result.status === "partial" ? "error" : "done", toolCount: toolCalls.length,
           },
         },
       );
@@ -94,19 +96,19 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
           toolCount++;
           ctx.patchMessage(
             assistantId,
-            (m) => ({ ...m, toolCalls: [...(m.toolCalls ?? []), { id: tool.id, name: tool.name, input: tool.input, status: "done" }] }),
-            { liveActivity: { label: `Called ${tool.name}`, state: "running", toolName: tool.name, toolCount } },
+            (m) => ({ ...m, toolCalls: [...(m.toolCalls ?? []), { id: tool.id, name: tool.name, status: "requested" }] }),
+            { liveActivity: { label: `Requested ${tool.name}`, state: "running", toolName: tool.name, toolCount } },
           );
         },
         onError(message) {
           if (stale()) return;
-          ctx.patchMessage(assistantId, (m) => ({ ...m, error: message }), {
+          ctx.patchMessage(assistantId, (m) => ({ ...m, error: message, status: "failed", updatedAt: Date.now() }), {
             streaming: false, error: message, liveActivity: { label: "Turn failed", state: "error", toolCount },
           });
         },
         onDone() {
           if (stale()) return;
-          ctx.flushStream({
+          ctx.patchMessage(assistantId, m => ({ ...m, status: "completed", updatedAt: Date.now() }), {
             streaming: false,
             liveActivity: { label: toolCount > 0 ? `Completed (${toolCount} tool calls)` : "Response complete", state: "done", toolCount },
           });
@@ -118,7 +120,7 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string):
   } catch (error) {
     if (stale()) return;
     const message = error instanceof ApiError ? error.message : "Could not reach Alfa Assistant. Check the backend and retry.";
-    ctx.patchMessage(assistantId, (m) => ({ ...m, error: message }), {
+    ctx.patchMessage(assistantId, (m) => ({ ...m, error: message, status: "failed", updatedAt: Date.now() }), {
       streaming: false, error: message, liveActivity: { label: "Turn failed", state: "error", toolCount: 0 },
     });
   } finally {

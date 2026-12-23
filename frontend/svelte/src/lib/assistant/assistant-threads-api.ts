@@ -65,14 +65,24 @@ function normalizeMessage(raw: unknown, idx: number): AssistantMessage | null {
   if (Array.isArray(raw.toolCalls)) {
     for (const call of raw.toolCalls) {
       if (isRecord(call) && typeof call.id === "string" && typeof call.name === "string"
-          && (call.status === "running" || call.status === "done" || call.status === "error")) {
+          && (call.status === "requested" || call.status === "running" || call.status === "done" || call.status === "error")) {
         toolCalls.push({ id: call.id, name: call.name, status: call.status });
       }
     }
   }
+  const target = raw.recipient;
+  const recipient = isRecord(target) && (target.kind === "alfa" || target.kind === "agent" || target.kind === "owner" || target.kind === "peer")
+    && typeof target.id === "string" && typeof target.label === "string"
+    ? { kind: target.kind, id: target.id, label: target.label.slice(0, 120) } as const
+    : undefined;
   return {
     id,
     role,
+    ...(recipient ? { recipient } : target == null ? {} : { recipient: { kind: "owner", id: "owner", label: "Unresolved recipient" } as const }),
+    ...(typeof raw.updatedAt === "number" ? { updatedAt: raw.updatedAt } : {}),
+    ...(typeof raw.taskId === "string" ? { taskId: raw.taskId.slice(0, 256) } : {}),
+    ...(typeof raw.model === "string" ? { model: raw.model.slice(0, 160) } : {}),
+    ...(typeof raw.status === "string" ? { status: raw.status.slice(0, 32) } : {}),
     text,
     ...(typeof raw.reasoning === "string" && raw.reasoning ? { reasoning: raw.reasoning } : {}),
     ...(typeof raw.error === "string" && raw.error ? { error: raw.error } : {}),

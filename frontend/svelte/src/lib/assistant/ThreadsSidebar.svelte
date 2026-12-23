@@ -2,19 +2,15 @@
   import "./ThreadsSidebar.css";
   import { tick } from "svelte";
   import { formatRelativeTime } from "./assistant-presets";
-  import type { EndpointStatus, ThreadSummary } from "./assistant-types";
+  import RoomNavigation from "./RoomNavigation.svelte";
+  import type { EndpointStatus, ThreadSummary, RoomPage } from "./assistant-types";
 
   let {
-    threads,
-    activeThreadId,
-    status,
-    note,
-    onSelect, onNew,
-    onRename, onDelete,
-    onReload,
-    onClose,
+    page, onPage, onSettings, threads, activeThreadId,
+    status, note,
+    onSelect, onNew, onRename, onDelete, onReload, onClose,
   }: {
-    threads: ThreadSummary[];
+    page: RoomPage; onPage: (p: RoomPage) => void; onSettings: () => void; threads: ThreadSummary[];
     activeThreadId: string | null;
     status: EndpointStatus;
     note: string | null;
@@ -90,7 +86,7 @@
 <svelte:window onkeydown={(event) => { if (sidebar?.contains(event.target as Node)) handleKey(event); }} />
 <aside bind:this={sidebar} class="threads-pane" aria-label="Conversation threads">
   <div class="pane-head">
-    <strong>Alfa</strong>
+    <strong>AI Alfa</strong>
     <button type="button" class="find-chat" aria-label="Search chats" title="Search chats" aria-expanded={searchOpen}
       onclick={async () => {
         searchOpen = !searchOpen;
@@ -110,10 +106,11 @@
     <svg width="17" height="17" aria-hidden="true"><use href="#g-compose" /></svg>
     New chat
   </button>
+  <RoomNavigation {page} {onPage} />
   {#if searchOpen}
     <input type="search" aria-label="Search chats" bind:value={query} placeholder="Search chats" autocomplete="off" />
   {/if}
-  <h3>Recent chats</h3>
+  <h3>Recent chats <span>{visibleThreads.length}</span></h3>
 
   <div class="thread-list" role={visibleThreads.length ? "list" : undefined}>
     {#if status === "loading" && threads.length === 0}
@@ -195,4 +192,8 @@
   {#if note || status === "offline"}
     <button type="button" disabled={status === "loading"} onclick={onReload}>Reload chats</button>
   {/if}
+  <button type="button" class="room-owner" onclick={onSettings} title="Open Settings">
+    <span>Owner</span><small>Workspace settings</small>
+    <svg width="18" height="18" aria-hidden="true"><use href="#g-gear" /></svg>
+  </button>
 </aside>

@@ -10,6 +10,7 @@
     max-width: 100%;
     max-height: 36rem;
   }
+  .drawer-head h3 { margin: 0; font-size: 1rem; }
   .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap; }
   .drawer-head-actions { display: inline-flex; gap: 0.3rem; }
   .cockpit-stats { display: flex; flex-wrap: wrap; gap: 0.3rem; }
@@ -23,11 +24,10 @@
     color: var(--muted);
   }
   .drawer-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-  .tab-btn { min-height: 2rem; padding: 0.2rem 0.5rem; font-size: 0.75rem; flex: 1 1 auto; }
+  .tab-btn { background: transparent; color: var(--muted); min-height: 2rem; padding: 0.2rem 0.28rem; font-size: 0.75rem; flex: 1 1 auto; }
   .tab-btn[aria-selected="true"] {
-    background: var(--accent);
-    color: var(--accent-text);
-    border-color: var(--accent);
+    background: var(--fill);
+    color: var(--text);
     font-weight: 600;
   }
   .drawer-body { display: grid; align-content: start; gap: 0.45rem; overflow-y: auto; min-width: 0; }

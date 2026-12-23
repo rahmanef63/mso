@@ -17,6 +17,7 @@ import type {
   AgentToolInfo,
   CockpitSnapshot,
   EndpointStatus,
+  LocalAgentSummary,
 } from "./assistant-types.ts";
 
 export { deleteThreadRecord, listThreads, loadThreadById, renameThreadRecord, saveThreadRecord };
@@ -31,6 +32,7 @@ export async function readInspector(signal: AbortSignal, fetcher: typeof fetch, 
     tools: tools.tools, toolsScope: tools.scope, toolsStatus: tools.status, toolsNote: tools.note,
     sessions: sessions.sessions, sessionsStatus: sessions.status, sessionsNote: sessions.note,
     cockpit: cockpit.snapshot,
+    localAgentsStatus: cockpit.status === "ready" && !cockpit.snapshot?.localAgents ? "offline" : cockpit.status,
   };
 }
 
@@ -76,22 +78,19 @@ export async function runSavedProfile(
 ): Promise<AgentProfileRunOutput> {
   const res = await fetchJsonSafe("POST", "/api/v1/agent-profiles/run", signal, fetcher, bridge, input, PROFILE_RUN_TIMEOUT_MS);
   if (!res.ok) throw new ApiError(res.note, res.httpStatus || 502);
-  if (!isRecord(res.data) || typeof res.data.text !== "string") {
-    throw new ApiError("Agent profile run returned an invalid response.", 502);
-  }
-  const calls = Array.isArray(res.data.toolCalls)
-    ? res.data.toolCalls
-        .filter((c): c is Record<string, unknown> => isRecord(c) && typeof c.name === "string")
-        .map((c) => ({ name: String(c.name), ok: c.ok !== false }))
-    : [];
+  const invalid = () => new ApiError("MSO could not confirm the run. Check agent sessions before retrying.", 502);
+  const run = res.data;
+  if (!isRecord(run) || typeof run.text !== "string" || typeof run.runId !== "string" || !run.runId.trim()
+    || run.profileId !== input.profileId || run.profileRevision !== input.profileRevision
+    || (run.status !== "completed" && run.status !== "partial") || !Array.isArray(run.toolCalls)
+    || typeof run.rounds !== "number" || !Number.isSafeInteger(run.rounds) || run.rounds < 0) throw invalid();
+  const calls = run.toolCalls.map((call) => {
+    if (!isRecord(call) || typeof call.name !== "string" || !call.name.trim() || typeof call.ok !== "boolean") throw invalid();
+    return { name: call.name, ok: call.ok };
+  });
   return {
-    runId: typeof res.data.runId === "string" ? res.data.runId : `run-${Date.now()}`,
-    profileId: typeof res.data.profileId === "string" ? res.data.profileId : input.profileId,
-    profileRevision: typeof res.data.profileRevision === "number" ? res.data.profileRevision : input.profileRevision,
-    status: res.data.status === "partial" ? "partial" : "completed",
-    text: res.data.text,
-    rounds: typeof res.data.rounds === "number" ? res.data.rounds : 1,
-    toolCalls: calls,
+    runId: run.runId, profileId: input.profileId, profileRevision: input.profileRevision,
+    status: run.status, text: run.text, rounds: run.rounds, toolCalls: calls,
   };
 }
 
@@ -139,6 +138,24 @@ export async function listAgentSessions(
   return { sessions, status: "ready", note: null };
 }
 
+function normalizeLocalAgents(rows: unknown[]): LocalAgentSummary[] {
+  const agents = new Map<string, LocalAgentSummary>();
+  for (const row of rows) {
+    if (!isRecord(row) || typeof row.id !== "string" || !row.id.trim()) continue;
+    if (typeof row.name !== "string" || !row.name.trim()) continue;
+    const status = row.status;
+    const seen = typeof row.lastSeenAt === "string" ? Date.parse(row.lastSeenAt) : NaN;
+    agents.set(row.id, {
+      id: row.id, name: row.name.trim(),
+      status: status === "ready" || status === "busy" || status === "idle"
+        || status === "offline" || status === "ended" ? status : "unknown",
+      consumerConnected: row.consumerConnected === true, actionable: row.actionable === true,
+      ...(Number.isFinite(seen) ? { lastSeenAt: seen } : {}),
+    });
+  }
+  return [...agents.values()];
+}
+
 export async function readCockpitSnapshot(
   signal: AbortSignal, fetcher = fetch, bridge: ShellBridge = detectShellBridge(),
 ): Promise<{ snapshot: CockpitSnapshot | null; status: EndpointStatus }> {
@@ -147,7 +164,7 @@ export async function readCockpitSnapshot(
   const modelRec = isRecord(res.data.model) ? res.data.model : null;
   const projectsRec = isRecord(res.data.projects) ? res.data.projects : null;
   const sessions = Array.isArray(res.data.sessions) ? res.data.sessions : [];
-  const agents = Array.isArray(res.data.localAgents) ? res.data.localAgents : [];
+  const agents = Array.isArray(res.data.localAgents) ? normalizeLocalAgents(res.data.localAgents) : undefined;
   return {
     status: "ready",
     snapshot: {
@@ -161,7 +178,7 @@ export async function readCockpitSnapshot(
           }
         : {}),
       projectCount: typeof projectsRec?.total === "number" ? projectsRec.total : 0,
-      localAgentCount: agents.length,
+      localAgentCount: agents?.length ?? 0, localAgents: agents,
       legacyMemoryCount: typeof res.data.legacyMemoryCount === "number" ? res.data.legacyMemoryCount : 0,
       activeSessions: sessions.length,
     },

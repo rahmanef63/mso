@@ -6,7 +6,7 @@ export type AssistantToolCall = {
   id: string;
   name: string;
   input?: unknown;
-  status: "running" | "done" | "error";
+  status: "running" | "done" | "error" | "requested";
   detail?: string;
 };
 
@@ -19,6 +19,11 @@ export type AssistantMessage = {
   createdAt?: number;
   profileName?: string;
   toolCalls?: AssistantToolCall[];
+  recipient?: { kind: "owner" | "alfa" | "agent" | "peer"; id: string; label: string };
+  status?: string;
+  model?: string;
+  taskId?: string;
+  updatedAt?: number;
 };
 
 export type ThreadSummary = {
@@ -74,10 +79,20 @@ export type AgentSessionSummary = {
   eventCount?: number;
 };
 
+export type LocalAgentSummary = {
+  id: string;
+  name: string;
+  status: "ready" | "busy" | "idle" | "ended" | "offline" | "unknown";
+  consumerConnected: boolean;
+  actionable: boolean;
+  lastSeenAt?: number;
+};
+
 export type CockpitSnapshot = {
   model?: { provider: string; model: string; tokenSaver?: string };
   projectCount: number;
   localAgentCount: number;
+  localAgents?: LocalAgentSummary[];
   legacyMemoryCount: number;
   activeSessions: number;
 };
@@ -97,9 +112,14 @@ export type LiveActivityRow = {
   toolCount: number;
 };
 
-export type DrawerTab = "profiles" | "playbooks" | "tools" | "sessions";
+export type DrawerTab = "summary" | "profiles" | "playbooks" | "tools" | "sessions";
+
+export type RoomPage = "chat" | "agents" | "activity";
+export type PeerSummary = { id: string; alias: string; available: boolean };
 
 export type AssistantState = {
+  peers?: PeerSummary[];
+  peersStatus?: EndpointStatus;
   models: AssistantModel[];
   modelsLoading: boolean;
   /** False once the host reports that no AI provider is connected. */
@@ -127,5 +147,6 @@ export type AssistantState = {
   sessionsStatus: EndpointStatus;
   sessionsNote: string | null;
   cockpit: CockpitSnapshot | null;
+  localAgentsStatus?: EndpointStatus;
   liveActivity: LiveActivityRow | null;
 };
