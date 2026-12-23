@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-24
+
+**Added**
+
+- `rust` answer host metrics in Rust from the shell host
+
 ## 2026-12-23
 
 **Added**
@@ -1561,14 +1567,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Faster**
 
 - `appshell` memoise chat rows and show human tool identity
-
-## 2026-10-14
-
-**Added**
-
-- `tenancy` owner-only enrollment CLI for tenant bindings
-
-**Fixed**
-
-- `cli` repair provider picker and make models add scriptable
-- `config` keep tenant config path traceable by Turbopack
