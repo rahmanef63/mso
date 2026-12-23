@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-23
 
+**Added**
+
+- `workflow` send one owner-approved HTTPS request with a workflow secret
+
 **Fixed**
 
 - `security` say what a busy security store did to the request
