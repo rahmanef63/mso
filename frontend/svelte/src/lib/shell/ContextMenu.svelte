@@ -54,13 +54,21 @@
     list[((index % list.length) + list.length) % list.length]?.focus();
   }
 
+  // Layout sizes, because both menus open with a scale animation that shrinks their client rects.
+  function measure() {
+    if (menuEl?.offsetWidth) measuredW = menuEl.offsetWidth;
+    if (menuEl?.offsetHeight) measuredH = menuEl.offsetHeight;
+  }
+
   async function openSubmenu(item: ContextMenuAction, owner: HTMLElement, focusFirst: boolean) {
     clearTimeout(hoverTimer);
     submenu = item;
     await tick();
+    // In place, the menu grows. Measuring again moves it up so the new items stay on screen.
+    if (narrow) measure();
     if (submenu !== item || narrow || !subEl || !menuEl) return;
-    const { width, height } = subEl.getBoundingClientRect(), menuBox = menuEl.getBoundingClientRect();
-    subPosition = submenuPosition({ left: menuBox.left, right: menuBox.right, top: owner.getBoundingClientRect().top }, width, height, window.innerWidth, window.innerHeight - 24);
+    const { offsetLeft: left, offsetTop, offsetWidth, scrollTop } = menuEl;
+    subPosition = submenuPosition({ left, right: left + offsetWidth, top: offsetTop + owner.offsetTop - scrollTop }, subEl.offsetWidth, subEl.offsetHeight, window.innerWidth, window.innerHeight - 24);
     if (focusFirst) getFocusableItems(subEl)[0]?.focus({ preventScroll: true });
   }
 
@@ -100,9 +108,7 @@
     narrow = window.matchMedia("(max-width: 640px)").matches;
     void tick().then(() => {
       if (cancelled || !menuEl) return;
-      const rect = menuEl.getBoundingClientRect();
-      if (rect.width > 0) measuredW = Math.ceil(rect.width);
-      if (rect.height > 0) measuredH = Math.ceil(rect.height);
+      measure();
       const first = getFocusableItems(menuEl)[0];
       first?.focus({ preventScroll: true });
     });

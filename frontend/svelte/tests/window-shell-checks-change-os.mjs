@@ -1,3 +1,7 @@
+/** Playwright's dispatchEvent sends "contextmenu" as a plain event without coordinates. */
+const openMenu = (page, x, y) => page.locator("main[data-shell]").evaluate((node, at) =>
+  node.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: at.x, clientY: at.y })), { x, y });
+
 export async function runChangeOsChecks({ check, browser, base }) {
   await check("right-click Change OS switches shells and keeps the desktop choice", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -6,15 +10,19 @@ export async function runChangeOsChecks({ check, browser, base }) {
       await page.goto(base + "/processes");
       await page.locator('[data-win-app="processes"] input[type="search"]').waitFor();
       for (const choice of ["windows", "macos"]) {
-        await page.locator("main[data-shell]").dispatchEvent("contextmenu", { clientX: 1230, clientY: 740, button: 2 });
+        await openMenu(page, 1230, 740);
         const parent = page.getByRole("menu", { name: "Context menu" });
         const owner = page.locator('[data-menu-item-id="change-os"]');
         await owner.hover();
         const submenu = page.getByRole("menu", { name: "Change OS" });
         await submenu.waitFor();
         if (!await parent.isVisible()) throw new Error("the desktop menu must stay open beside its submenu");
+        // Compare the settled boxes. Mid-animation both are scaled down and hide an overlap.
+        await page.waitForFunction(() => document.getAnimations().every((a) => !a.effect?.target?.matches?.(".ctx-menu")));
         const [main, side] = [await parent.boundingBox(), await submenu.boundingBox()];
         if (side.x + side.width > 1280 || side.x + side.width > main.x + 8) throw new Error("no room on the right, so the submenu must open on the left");
+        const item = await owner.boundingBox();
+        if (side.y > item.y || side.y + side.height > 800) throw new Error("the submenu must start at its item and stay on screen");
         // Keyboard: Right enters the submenu, Left returns to its item, and the parent stays open.
         await owner.focus();
         await page.keyboard.press("ArrowRight");
@@ -37,7 +45,7 @@ export async function runChangeOsChecks({ check, browser, base }) {
       await page.addInitScript(() => localStorage.setItem("mso:onboarding:v1", "done"));
       await page.goto(base + "/");
       await page.locator("main[data-shell]").waitFor();
-      await page.locator("main[data-shell]").dispatchEvent("contextmenu", { clientX: 200, clientY: 700, button: 2 });
+      await openMenu(page, 200, 700);
       const owner = page.locator('[data-menu-item-id="change-os"]'), submenu = page.getByRole("menu", { name: "Change OS" });
       await owner.tap();
       await submenu.waitFor();
