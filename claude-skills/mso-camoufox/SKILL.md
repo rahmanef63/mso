@@ -50,6 +50,12 @@ console.log((await result.read()).diff);  // later reads of the same URL: change
 - `rejectCookieBanner(page)` clicks only a visible reject/decline control. It never accepts.
 - `createReader(page)` returns the full snapshot first, then line diffs until the URL changes.
 
+## Local agent actions for operator-owned fixture pages
+
+For a non-sensitive fixture you control, use the [typed disposable runner](../../docs/progress/2026-12-22-local-agent-browser.md).
+It returns a fresh observation after each click or fill, scopes tabs to one caller, and reports confirmed download bytes separately from delivery.
+The operator controls the policy and any pause/resume channel. This local prototype does not add remote MCP control, preserve login on resume, or attach to the human Browser app.
+
 ## Persistent session profiles and idle stop
 
 The persistent unit reads `CAMOUFOX_PROFILE_NAME` (default `linkedin`, the original profile) to pick a sibling profile under `~/.local/share/camoufox/profiles/`, each with its own snapshot generations. The name is `a-z 0-9 _ -`, up to 32 characters. The session also stops itself once no Browser app viewer has been connected for `CAMOUFOX_IDLE_STOP_SEC` (default 1800; `0` disables). Both are host settings in a unit drop-in (`systemctl --user edit camoufox-vnc.service`), set by the operator, never by an agent. Switching profile requires a stop and start.
