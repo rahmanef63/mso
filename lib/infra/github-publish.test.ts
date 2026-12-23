@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, linkSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, linkSync, renameSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as descriptors from "@/lib/host/fs-descriptors";
 import { runGithubOperation } from "./github-operations";
 import { PROVIDER_FIELDS } from "./provider-operation-contract";
 
@@ -50,7 +51,7 @@ function mockApi(opt: Options = {}) {
   return writes;
 }
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("exposes only metadata fields in the common operation allowlist", async () => {
   expect(PROVIDER_FIELDS["github.branch.push"]).toEqual(["owner", "repo", "expectedLogin", "repoId", "baseSha", "sha", "branch", "bundlePath", "bundleSha256"]);
   mockApi();
@@ -157,6 +158,25 @@ describe("create-only Git transport", () => {
   it("distinguishes a verified ref from a confirmed creation", async () => {
     partial = true;
     await expect(call("branch.push", args())).resolves.toMatchObject({ created: null, verified: true });
+  });
+  it("rejects a replaced name even if both files contain the reviewed bytes", async () => {
+    const read = descriptors.readBoundedBytes;
+    vi.spyOn(descriptors, "readBoundedBytes").mockImplementationOnce(async (handle, limit) => {
+      const bytes = await read(handle, limit);
+      renameSync(bundlePath, bundlePath + ".old");
+      writeFileSync(bundlePath, bytes);
+      return bytes;
+    });
+    await expect(call("branch.push", args())).rejects.toMatchObject({ code: "github_bundle_changed" });
+    expect(posts).toBe(0);
+  });
+  it("rejects symlinks and paths outside the readable root", async () => {
+    const alias = join(root, "alias.bundle");
+    symlinkSync(bundlePath, alias);
+    await expect(call("branch.push", { ...args(), bundlePath: alias })).rejects.toMatchObject({ code: "github_bundle_unavailable" });
+    vi.stubEnv("OS_FS_READ_ROOTS", join(root, "remote.git"));
+    await expect(call("branch.push", args())).rejects.toMatchObject({ code: "github_bundle_unavailable" });
+    expect(posts).toBe(0);
   });
   it("rejects mismatched bytes, ref, tip and hard links before upload", async () => {
     await expect(call("branch.push", { ...args(), bundleSha256: "f".repeat(64) })).rejects.toMatchObject({ code: "github_bundle_digest_mismatch" });

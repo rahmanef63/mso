@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { constants, promises as fs } from "node:fs";
+import { descriptorPath, openReadableHandle, readBoundedBytes } from "@/lib/host/fs-descriptors";
 import path from "node:path";
 import { resolveReadable } from "@/lib/host/paths";
 import { IntegrationError } from "./identity";
@@ -17,17 +17,17 @@ async function reviewedBytes(file: unknown, digest: unknown) {
     refuse("invalid_github_bundle", 400);
   try {
     if (await resolveReadable(file) !== file) refuse("github_bundle_unavailable");
-    const before = await fs.lstat(file);
-    if (!before.isFile() || before.nlink !== 1 || before.size > LIMIT) refuse("github_bundle_unavailable");
-    const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    // Authorize the opened object. Hold that descriptor through the bounded
+    // read and reject path replacements even when the two files are identical.
+    const handle = await openReadableHandle(file);
     try {
       const stat = await handle.stat();
-      if (stat.dev !== before.dev || stat.ino !== before.ino || stat.size !== before.size ||
-          stat.nlink !== 1 || !stat.isFile() || await resolveReadable(file) !== file) refuse("github_bundle_unavailable");
-      const bytes = Buffer.alloc(stat.size + 1);
-      const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-      if (bytesRead !== stat.size) refuse("github_bundle_changed");
-      const result = bytes.subarray(0, bytesRead);
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size < 1 || stat.size > LIMIT ||
+          await descriptorPath(handle, false) !== file) refuse("github_bundle_unavailable");
+      const result = await readBoundedBytes(handle, LIMIT);
+      const after = await handle.stat();
+      if (result.length !== stat.size || after.size !== stat.size || after.nlink !== 1 ||
+          after.ctimeMs !== stat.ctimeMs || await descriptorPath(handle, false) !== file) refuse("github_bundle_changed");
       if (createHash("sha256").update(result).digest("hex") !== digest) refuse("github_bundle_digest_mismatch");
       return result;
     } finally { await handle.close(); }

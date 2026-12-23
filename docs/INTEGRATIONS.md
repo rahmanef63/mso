@@ -322,7 +322,8 @@ sha256sum /absolute/staging/review.bundle
 3. The **GitHub pins** are `owner`, `repo`, `expectedLogin`, `repoId`, `baseSha`
    and the full reviewed head `sha`. Send them to `github.branch.push` with
    `branch: "feat/example"`, the absolute host `bundlePath` and lowercase
-   `bundleSha256`. Use a regular, single-link file in a readable MSO root.
+   `bundleSha256`. Use a regular, single-link file in a readable MSO root on a Linux or WSL
+   host with descriptor support. MSO checks the held file before and after reading.
    A SHA-256 digest identifies bytes. Review every object before sharing the
    file. MSO does not inspect compressed content for private data.
 4. Only Git v2 bundles up to 8 MiB with one prerequisite (the default tip)
