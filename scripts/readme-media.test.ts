@@ -15,7 +15,8 @@ describe("README demonstration contract", () => {
     expect(readme).not.toContain("svelte-rust-perf.gif");
     expect(readme).not.toContain("hybrid-svelte-rust-bench.webp");
     expect(readme).toContain("Svelte 5");
-    expect(readme).toContain("Bun runs the default server and the full API");
+    expect(readme).toContain("Bun serves the default application API");
+    expect(readme).toMatch(/`GET\/POST \/api\/v1\/alfa\/peers`[^.]*standalone Bun does not provide it/i);
     expect(readme).toContain("bun run start:rust");
     expect(readme).toContain("tools/call");
     expect(readme).not.toContain("select `MSO_RUNTIME=hybrid`");

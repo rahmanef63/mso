@@ -4,11 +4,12 @@
 > `docs/PROGRESS.md` records why the architecture changed; dated plans and audits are
 > historical inputs, not runtime contracts.
 
-MSO is a self-hosted Rust Shell + Svelte 5 + Bun/Node Web Fetch application running under a non-root Linux runtime (Next.js and React have been removed from `main`).
-The target since 2026-12-21 is two runtimes only: Svelte 5 for the UI and Rust for the server.
-The Bun/Node API described below is the current state and retires route group by route group as
-the Rust port lands; it is not the end state.
-On Linux that runtime is native; macOS, Windows and Android can supply it through the platform
+MSO ships a Svelte 5 cockpit and a Bun Web Fetch application server. A deployment can put
+the Rust cockpit host in front of Bun; that changes which process accepts the request, not
+necessarily which process executes it. The target is Svelte for the UI and Rust for the
+application server. Next.js and React have already been removed; Bun has not.
+See [migration status](./MIGRATION-STATUS.md) for the measured route and method inventory.
+The application server runs as a non-root Linux user. macOS, Windows and Android can supply Linux through the platform
 adapters documented in [PLATFORMS.md](./PLATFORMS.md). iOS/iPadOS is a client/PWA surface.
 The browser UI, CLI, Alfa assistant, and optional MCP connector all converge on the same bounded
 host layer rather than each implementing filesystem or process access.
@@ -17,7 +18,8 @@ host layer rather than each implementing filesystem or process access.
 flowchart LR
   B[Browser / phone] -->|HTTPS + live device role| N[Bun HTTP :4005]
   B -->|optional hybrid entry| R[Rust shell :4174]
-  R -->|allowlisted API| N
+  R -->|allowlisted API and peer identity / delivery| N
+  R -->|handled in Rust| RH[Shell health / Alfa peer grants and receipts]
   C[CLI `mso`] -->|local HTTP + approved device role| N
   T[Terminal MSO Agent] -->|SSE chat| N
   T -->|owner-only agent-tools bridge| M[/mcp dispatcher]
@@ -41,6 +43,17 @@ flowchart LR
 
 ## 1. Runtime boundaries
 
+| Entry point | What handles the request |
+|---|---|
+| Installed application service | [The installer](../scripts/install/service.sh) starts Bun with [`scripts/server.mjs`](../scripts/server.mjs). The [Web Fetch router](../lib/http/router.ts) discovers `app/**/route.ts` and dispatches its exported methods. Auth, files, terminal, workflows, MCP and A2A still use these TypeScript handlers. |
+| Optional Rust cockpit (`mso-shell-host`) | Serves static Svelte assets and its own `GET/HEAD /healthz`. [The dispatcher](../rust-shell/crates/mso-shell-core/src/server.rs) handles selected operations locally and otherwise forwards allowlisted traffic to Bun. A proxy entry is not a port. |
+| Alfa in the cockpit | [Rust](../rust-shell/crates/mso-shell-host/src/peers/mod.rs) handles `GET/POST /api/v1/alfa/peers`: it lists peers and checks consent, grants and receipts. [Owner identity and peer registration](../rust-shell/crates/mso-shell-host/src/peers/registry.rs) and the actual A2A send/task read still use Bun. The separate [`GET /api/v1/alfa/cockpit`](../app/api/v1/alfa/cockpit/route.ts) is TypeScript. |
+| Optional native reads | When enabled, Rust reads Linux metrics after an upstream session check. Native filesystem reads are for isolated fixtures only. Neither flag is on by default; see the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags). |
+| Rust replacement (`mso-server`) | This is a different binary from the cockpit. Its [Axum router](../rust-shell/crates/mso-server/src/lib.rs) handles `GET /api/health` and returns `404 not_ported` for unimplemented paths. The installer does not launch it in place of Bun. |
+
+A passing shell health check proves that the Rust entry point answered. It does not prove that
+a Web Fetch route, a provider operation or the production service has moved to Rust.
+
 | Boundary | Authority | Notes |
 |---|---|---|
 | Browser device session | `lib/auth/*`, `/api/auth/*` | Password + approved device + HMAC-signed cookie; live Viewer/Operator/Owner role. |
@@ -55,7 +68,8 @@ flowchart LR
 | Alfa | `lib/mcp/tools.ts`, `lib/agent/bounded-runner.ts` | Model-facing tool catalog with turn bounds; mutating tools still require the human approval card. |
 | MCP | `lib/mcp/*`, `/mcp`, `/oauth/*` | OAuth 2.1 + PKCE; `read < write < exec` token scope. |
 | Managed apps | `lib/managed-apps/*` | Hermes/OpenClaw remain separate runtimes and state trees. |
-| Remote browser | `camoufox-vnc.service` + `scripts/camoufox-vnc-service` | Real Camoufox Firefox over noVNC; no legacy Playwright browser service. |
+| Operator browser | `camoufox-vnc.service` + `scripts/camoufox-vnc-service` | Camoufox Firefox over noVNC, independent of the agent browser. |
+| Private agent browser | [Host launcher](../lib/host/agent-browser-process.ts) → [Node worker](../scripts/agent-browser-worker.mjs) | An explicitly configured, per-grant Playwright process; it does not reuse the operator browser. |
 
 There is no application database. Server-side persistence is small owner-local state
 under `~/.mso/` plus the independent state directories owned by managed applications.
@@ -74,7 +88,7 @@ frontend/svelte/             Svelte 5 static cockpit
   src/lib/shell/             Window manager, dock, command palette, lock screen, 5 OS chromes
   src/lib/infra/             Dokploy and Cloudflare infrastructure views
   src/lib/integrations/      Integrations and Channels workspace
-rust-shell/                  Zero-crate Rust shell host (mso-shell-core + mso-shell-host + Tauri scaffold)
+rust-shell/                  Rust cockpit host and core, replacement API and supporting crates; separate Tauri client
 lib/http/                    Zero-Next Web Fetch router, shims, and server bootstrap
 lib/auth/                    login/session/device approval + live roles
 lib/host/                    bounded host capability implementation
@@ -340,7 +354,7 @@ extension mechanism.
 |---|---|
 | `app/` | Web Fetch API, MCP, A2A, and OAuth route handlers |
 | `lib/` | Host, auth, HTTP router, MCP, infra and managed-app authorities |
-| `rust-shell/` | Zero-crate Rust shell host (`mso-shell-core`, `mso-shell-host`, Tauri scaffold) |
+| `rust-shell/` | [Rust workspace](../rust-shell/Cargo.toml) for the cockpit, replacement API and supporting crates; separate Tauri desktop client |
 | `scripts/` | Install, release gates, service/updater helpers, terminal agent |
 | `frontend/svelte/` | Svelte 5 static cockpit and feature contracts |
 | `schemas/` | Versioned JSON schemas for portable bundles |

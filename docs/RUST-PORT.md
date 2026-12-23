@@ -1,36 +1,47 @@
 # Rust port
 
-MSO is moving to two runtimes only: Svelte 5 for the UI and Rust for everything the
-server does. Bun, `scripts/server.mjs` and the TypeScript backend in `lib/` and `app/`
-retire once the last route group has moved. This replaces the "intentionally
-TypeScript/Bun" backend described in [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md#2-why-hybrid-instead-of-a-full-rust-rewrite).
-Counts of what has moved stay in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md).
+The target is a Svelte 5 UI and a Rust application server. Retire Bun only after the
+last application route group has moved. The [hybrid shell plan](./RUST-SHELL-PLAN.md#2-why-hybrid-instead-of-a-full-rust-rewrite)
+explains why the cockpit moved first. [Migration status](./MIGRATION-STATUS.md) keeps
+the route-module, method and proxy counts separate from that historical milestone.
 
-Status on 2026-12-21: step 0 (workspace, crate policy, test home, CI). One route,
-`GET /api/health`, is ported to the development binary. Nothing in an install uses it yet.
+**What has actually moved?** At `f16b5dc` (2026-12-23), the replacement
+[`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) implements `GET /api/health`.
+Its [ownership table](../rust-shell/crates/mso-server/src/routes.rs) lists that path alone.
+Other paths return `404 not_ported` in this binary; it is not a proxy. The default
+[service](../scripts/install/service.sh) still starts Bun for the Web Fetch routes,
+including the installed application's `/api/health`. No route group has been retired from that service.
+
+The separate [Rust cockpit host](../rust-shell/crates/mso-shell-core/src/server.rs)
+does real work: static assets, its own `/healthz`, optional native reads and the
+[Alfa peer adapter](../rust-shell/crates/mso-shell-host/src/peers/mod.rs). The adapter
+validates consent and receipts in Rust but asks Bun for identity, registration and A2A
+delivery. Neither a cockpit feature nor a forwarding rule gives `mso-server` ownership of a route.
 
 ## Where the code lives
 
 | Path | Role |
 |---|---|
-| `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Existing zero-dependency static host that forwards the API to Bun |
+| `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Static cockpit host, bounded proxy and narrow native handlers; not the replacement API |
 | `rust-shell/crates/mso-server` | The port: axum server, route ownership table, state directory resolver, test home |
 | `rust-shell/crates/mso-infra` | Provider clients for step 4. Starts with a Dokploy client that is safe to retry ([`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md)); no route uses it yet |
 | `rust-shell/crates/mso-integrations` | Integrations catalog for step 4: one readable TOML file per provider in `catalog/providers/`, checked against the TypeScript output; no route uses it yet |
-| `rust-shell/crates/mso-credential-policy` | Which paths and environment variables hold credentials, shared by the FS API and the sandbox ([`HOST-CREDENTIAL-BOUNDARY.md`](./HOST-CREDENTIAL-BOUNDARY.md)) |
-| `rust-shell/crates/mso-sandbox` | Launcher for every child process: namespaces, hidden credential paths, private `/proc`, clean environment |
-| `rust-shell/crates/mso-vault` | Encrypted credential store (XChaCha20-Poly1305) |
+| `rust-shell/crates/mso-credential-policy` | First-party policy used by the native filesystem code and sandbox; see [host credential boundary](./HOST-CREDENTIAL-BOUNDARY.md) |
+| `rust-shell/crates/mso-sandbox` | Child-process launcher with isolation and environment controls. Existing exec, jobs and PTY have not been switched to it. |
+| `rust-shell/crates/mso-vault` | Encrypted store implementation; existing stores have not been migrated to it. |
+| `rust-shell/crates/mso-release` | Installer release-pin checks and tooling, not a runtime API route |
 | `rust-shell/fixtures/mso-home/` | Synthetic `~/.mso` files with placeholder values only |
 | `rust-shell/deny.toml` | Crate policy checked by `cargo deny` |
 | `.github/workflows/rust.yml` | Linux format, clippy, workspace tests and crate policy |
 
-Later steps add crates under `rust-shell/crates/` (for example `mso-auth` or `mso-infra`)
-and list them in the workspace `Cargo.toml`.
+The [workspace manifest](../rust-shell/Cargo.toml) lists the shipped crates. Adding a crate
+or passing its tests is not a change to the installed service. A group changes ownership
+only when the runtime dispatch changes and the previous implementation can be retired.
 
-## Data that moved out of TypeScript
+## Catalog parity before cutover
 
-Catalog data now lives in data files that Rust reads, not in TypeScript modules. While the
-TypeScript host still serves the route, both exist, and two tests keep them equal:
+Rust reads its own integration catalog from TOML. The installed TypeScript handlers
+still use the existing catalog. Two tests keep the copies in step:
 
 - `lib/infra/integrations-catalog-fixture.test.ts` (Vitest) fails when the TypeScript catalog
   changes without a new fixture. Regenerate it with
@@ -38,8 +49,8 @@ TypeScript host still serves the route, both exist, and two tests keep them equa
 - `rust-shell/crates/mso-integrations/tests/parity.rs` fails until the TOML files in
   `rust-shell/crates/mso-integrations/catalog/` match that fixture.
 
-When step 4 moves the integrations routes, the TypeScript modules, the dump script and the
-Vitest test are deleted and the TOML files are the only copy.
+After step 4 actually switches the integrations routes, the TypeScript catalog and its
+fixture generator can be retired. They are still needed today.
 
 ## Crate policy
 
@@ -50,7 +61,10 @@ hyper, serde, rustls and portable-pty.
 - Licences are limited to the allow list in `deny.toml`. Crates come from crates.io only,
   with no git dependencies and no wildcard versions.
 - A pull request that adds a crate says why in its description.
-- `mso-shell-core` stays zero-dependency until its routes move into `mso-server`.
+- [`mso-shell-core`](../rust-shell/crates/mso-shell-core/Cargo.toml) directly depends on
+  the first-party `mso-credential-policy`. The [host](../rust-shell/crates/mso-shell-host/Cargo.toml)
+  also uses `getrandom`, `serde` and `serde_json`; the [replacement server](../rust-shell/crates/mso-server/Cargo.toml)
+  uses Axum and Tokio. The workspace and host binary are not dependency-free.
 
 ## Porting one route group
 
@@ -67,20 +81,22 @@ hyper, serde, rustls and portable-pty.
    credential deny list, timeouts), because rust-anything does not describe how it checks them.
 5. Run a shadow comparison on loopback, Bun on port 4005 and `mso-server` on 4006.
 6. Move the group: add it to `ROUTES` in `rust-shell/crates/mso-server/src/routes.rs` and
-   change the forwarding rule in `mso-shell-host` in the same pull request. Reverting that
-   pull request moves the group back to Bun.
+   change runtime dispatch for that group in the same pull request. Verify the installed entry
+   routes to Rust and that reverting the change restores Bun. A new entry in the cockpit's
+   Bun proxy allowlist alone does not switch ownership.
 
-rust-anything is not installed on the MSO host yet; installing it waits for the owner's approval.
+The porting recipe uses isolated fixtures. It does not require installing tools or changing
+services on a live host.
 
 ## Steps
 
 | Step | Scope | Source today | Audit items folded in | Status |
 |---|---|---|---|---|
 | 0. Setup | Workspace, crate policy, test home, Rust CI, first route | `rust-shell/` | Tests in CI | In progress |
-| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/v1/sys`, `fs`, `lib/host` | Dead modules are not ported | Not started |
-| 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE, `/mcp` with the 20 v3 tools only | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Safe defaults, encrypted credentials, no legacy catalog | Not started |
-| 3. Host operations | Exec, jobs, PTY, file writes, terminal SSE | `lib/host` | Environment scrub, credential limits | Not started |
+| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Health in development Axum only; no installed cutover |
+| 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE and the planned v3 MCP surface | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Keep the [current MCP catalog](./generated/MCP-CATALOG.md) distinct from the port target | Policy and vault crates exist; no auth/MCP route cutover |
+| 3. Host operations | Exec, jobs, PTY, file writes, terminal SSE | `lib/host` | Environment scrub, credential limits | Sandbox crate exists; exec/jobs/PTY cutover pending |
 | 4. Infra and integrations | Dokploy, Cloudflare, GitHub, Vercel, Convex and the rest; setup pages in Svelte | `lib/infra`, `app/integrations` | Idempotent Dokploy calls (client in `mso-infra`, not wired yet), no compressed code ([`COMPRESSED-CODE.md`](./COMPRESSED-CODE.md)) | Started: catalog data in `mso-integrations` |
 | 5. Managed apps | Hermes, OpenClaw, 9Router, Orca, n8n, Camoufox, ArtCraft, Docker, systemd | `lib/managed-apps`, `lib/camoufox`, `lib/artcraft`, `scripts/managed-app-*` | Orca tests | Not started |
-| 6. Agents and workflows | Agent sessions, subagents, workflows, schedules, A2A, channels, model streams, memory | `lib/agent`, `lib/workflow`, `lib/a2a`, `lib/channels`, `lib/ai`, `lib/models` | | Not started |
+| 6. Agents and workflows | Agent sessions, subagents, workflows, schedules, A2A, channels, model streams, memory | `lib/agent`, `lib/workflow`, `lib/a2a`, `lib/channels`, `lib/ai`, `lib/models` | Preserve per-call authorization | Alfa has a native cockpit adapter, not an Axum migration of these domains |
 | 7. Retire Bun | `mso` CLI in Rust, installer downloads a signed release binary, Bun and backend `package.json` removed | `bin/`, `scripts/cli`, `scripts/install*` | Installer pinned to releases, docs cleanup | Not started |

@@ -1,14 +1,16 @@
 # Hybrid Svelte + Rust Shell Plan
 
-> The Svelte 5 static build runs on the Bun Web Fetch server by default.
-> The optional Rust host serves the same UI and forwards selected routes to Bun.
-> See [migration status](./MIGRATION-STATUS.md) for current source coverage,
-> proxy exclusions and the outstanding physical iPhone checks.
-> The milestone tables record earlier drills and releases.
+> The default installer starts the Bun Web Fetch server and serves the Svelte 5 build.
+> With the optional `mso-shell-host`, Rust serves the same UI, handles a few cockpit
+> operations itself and forwards allowlisted requests to Bun. The separate Axum
+> [backend port](./RUST-PORT.md) is not the installed application server.
+> [Migration status](./MIGRATION-STATUS.md) has the current route counts and proxy exclusions.
+> The milestone scores and benchmarks below describe earlier shell drills, **not** the
+> percentage of backend routes in Rust or the state of a particular deployment today.
 
 ## 1. Progress percentage tracker (formula-based, 2026-11-22)
 
-Progress is computed strictly from weighted milestone gates (never guessed from line counts):
+This historical score uses weighted milestone gates, not lines of code, handler counts or a probe of a running host:
 
 ### A. Svelte Static Frontend Track (weight in hybrid program: 60%)
 
@@ -41,7 +43,8 @@ Progress is computed strictly from weighted milestone gates (never guessed from 
 
 ### What runs in the default deployment
 
-A default install runs the Bun server. Launch the optional Rust host separately.
+A fresh install [starts Bun](../scripts/install/service.sh). A supervisor may also run the
+Rust cockpit in front of Bun. Neither case selects the experimental Axum server for app routes.
 
 | Layer | Default deployment | How it is selected |
 |---|---|---|
@@ -83,10 +86,12 @@ bun run start --hostname 127.0.0.1 --port 4005
 
 In a second terminal, run `bun run start:rust`. Visit `http://127.0.0.1:4174/healthz`
 and then `http://127.0.0.1:4174/`. Keep Bun running. The Rust host forwards an
-allowlist of routes to Bun. Use the Bun endpoint for the full API and MCP.
-`MSO_RUNTIME=hybrid` selects a plan in `scripts/hybrid-runtime.mjs`. A supervisor
-or the command above must launch the binary. Keep native filesystem and metrics
-handlers disabled on authenticated deployments. See the [cutover checks](./CUTOVER-RUNBOOK.md).
+allowlist of requests, including MCP, to Bun. Use the Bun origin for its Web Fetch API,
+not for cockpit-only endpoints: `GET/POST /api/v1/alfa/peers` requires the Rust host.
+`MSO_RUNTIME=hybrid` selects a plan in `scripts/hybrid-runtime.mjs`; a supervisor or
+the command above must launch the binary. Ordinary hybrid startup requires neither native
+flag. Do not enable native filesystem reads outside an isolated fixture.
+See the [cutover checks](./CUTOVER-RUNBOOK.md).
 
 ### Static asset memory measurement
 
@@ -110,10 +115,10 @@ under a specific load and cannot predict total deployment RAM.
 
 | Fact | Evidence |
 |---|---|
-| `ROUTE_POLICIES` in `rust-shell/crates/mso-shell-core/src/proxy.rs` forwards matching paths over `std::net::TcpStream` to `api_origin` | The current policy count is only in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). Re-check with `node scripts/check-proxy-parity.mjs`. |
-| Route-file counts and which paths Rust answers itself | [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). That file is the only place those counts are written. |
-| Native Linux metrics require a live Bun session. Native file reads are fixture-only. | `rust-shell/crates/mso-shell-core/src/server.rs` `try_handle_native_api`; the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags) distinguishes the session probe from data requests |
-| Other allowlisted requests reach Bun, including `/api/health` | Run the [local host pair](#run-the-rust-host) and compare the API responses on both ports. |
+| A [Rust proxy policy](../rust-shell/crates/mso-shell-core/src/proxy.rs) permits forwarding to Bun; it does not implement the upstream method. | [Migration status](./MIGRATION-STATUS.md) distinguishes route templates, explicit HTTP methods and allowlist entries. Re-check with `node scripts/check-proxy-parity.mjs --verbose`. |
+| `mso-shell-host` serves `GET/HEAD /healthz`. It forwards application `/api/health` to Bun. | [Cockpit dispatcher](../rust-shell/crates/mso-shell-core/src/server.rs). The separate development [Axum router](../rust-shell/crates/mso-server/src/lib.rs) implements its own `GET /api/health`; it is not used as the cockpit upstream by default. |
+| `GET/POST /api/v1/alfa/peers` is a native cockpit adapter, not a normal proxy entry or an Axum route. | [Peer handler](../rust-shell/crates/mso-shell-host/src/peers/mod.rs) and [registry](../rust-shell/crates/mso-shell-host/src/peers/registry.rs): Rust checks consent and receipts; Bun supplies live identity, registration and A2A delivery. |
+| Native Linux metrics require an upstream authorization check; native filesystem reads are fixture-only. Both flags default off. | [Host configuration](../rust-shell/crates/mso-shell-host/src/main.rs) and [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags). |
 
 **Memory accounting.** Measure Bun and the Rust process together for hybrid deployments.
 The earlier shell-only RSS reduction excludes the API backend.
@@ -135,14 +140,17 @@ These historical values do not measure the current Bun deployment.
 
 ### D. Codebase language & scope breakdown (after Next.js/React removal, 2026-11-24)
 
-GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112 legacy Next.js/React files (~3.56 MiB) removed, TypeScript remains the largest share purely because the backend API, MCP server, and 902 test suites are intentionally TypeScript:
+The following is the **historical inventory**, not today's route count, tool count, dependency list
+or build size. After the removal of 1,112 Next.js/React files (~3.56 MiB), GitHub Linguist
+still counted TypeScript from the backend, tooling and 902 test suites. These are tracked
+bytes, not the fraction of requests executed by any runtime.
 
 | Codebase area | Tracked size | Role |
 |---|---:|---|
-| `lib/` + `app/api/` (Domain, 127 MCP tools, Agent, Auth, Workflows, AppDeck, `lib/http/`) | ~7.0 MiB | **TypeScript/Bun today, being ported to Rust** ([`RUST-PORT.md`](./RUST-PORT.md); business logic, 128 API/MCP/OAuth/A2A routes, zero-Next HTTP router, and tests) |
+| `lib/` + `app/api/` (Domain, 127 MCP tools, Agent, Auth, Workflows, AppDeck, `lib/http/`) | ~7.0 MiB | **TypeScript/Bun at that revision:** business logic, then 128 API/MCP/OAuth/A2A routes, zero-Next HTTP router and tests. For current scope see [migration status](./MIGRATION-STATUS.md). |
 | `scripts/` + `bin/` (CLI, E2E, CI, Ops, Managed App adapters) | ~3.3 MiB | Shell, Node/Bun tooling, and test harnesses |
 | `frontend/svelte/` (Svelte 5 static UI — 22 modules) | ~882 KiB | ~477 KiB `.ts` stores/clients + ~346 KiB `.svelte` (~3.03% of tracked code) |
-| `rust-shell/` (`mso-shell-core` + `mso-shell-host` + Tauri scaffold) | ~383 KiB | 19 zero-crate `.rs` files (~3.28% of tracked code) compiled into a **607 KiB** static binary **[measured live]** (`stat -c%s` = 621,976 bytes on `main` `340d2821`; the older `~598 KiB` figure predates this build) |
+| `rust-shell/` (`mso-shell-core` + `mso-shell-host` + Tauri scaffold) | ~383 KiB | 19 `.rs` files in the then dependency-free shell prototype (~3.28% of tracked code) compiled into a **607 KiB** static binary **[measured live]** (`stat -c%s` = 621,976 bytes on `main` `340d2821`; the older `~598 KiB` figure predates this build) |
 | Legacy Next.js / React (`frontend/slices/`, `components/`, `next.config.mjs`) | **0 B (removed)** | Archived to private checkpoint repo `rahmanef63/mso-nextjs-checkpoint` |
 
 ## 2. Why hybrid instead of a full Rust rewrite
@@ -150,8 +158,8 @@ GitHub Linguist counts git-tracked bytes across the whole repository. With 1,112
 > Superseded on 2026-12-21: the backend now moves to Rust as well. See
 > [`RUST-PORT.md`](./RUST-PORT.md). This section records why the hybrid shell came first.
 
-Measured MSO baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
-[`BENCH-BEFORE.md`](./archive/BENCH-BEFORE.md) show two separate bottlenecks:
+The historical baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
+[`BENCH-BEFORE.md`](./archive/BENCH-BEFORE.md) measured two separate bottlenecks:
 
 1. **Client UI latency is hydration-bound, not server-bound.** Live API TTFB is 4-8 ms and HTML
    TTFB is 10-14 ms, while cold Slow 4G + 4x CPU desktop LCP is 3.0-3.2 s because of ~910 KiB
@@ -159,15 +167,15 @@ Measured MSO baselines in [`MSO-MIGRATION.md`](./archive/MSO-MIGRATION.md) and
    first-load JS to **139.6 KiB raw (-84.7%)** **[single route entry]**. That is one route entry,
    not the app's whole first load: the shipped `build/_app/immutable` tree is 67 JS chunks at
    **1,777 KiB raw / 548 KiB gzip** (`gzip -6`, measured 2026-12-01 on `main` `340d2821`).
-2. **Server footprint is runtime-bound.** The live Next cockpit uses ~284 MiB idle RSS
+2. **Server footprint is runtime-bound.** At that time the Next cockpit used ~284 MiB idle RSS
    (`next-server` 110 MiB + `scripts/server.mjs` 174 MiB) and ~1.4-1.6 GiB `node_modules`. The
-   compiled zero-dependency Rust host `mso-shell-host` measures **536 KiB** binary **[measured in
+   then dependency-free Rust host `mso-shell-host` measured **536 KiB** binary **[measured in
    isolation]**, **2.75 ms** startup ready **[measured in isolation]**, **0.46 ms** HTML+CSP TTFB
    (p50) **[measured in isolation]**, **0.48 ms** jailed FS search (p50) **[measured in isolation]**,
    and **2.6 MiB idle / 2.8-3.0 MiB active RSS** (**~99% RSS reduction** vs Next.js) **[measured in
-   isolation]**. The RSS figures are a standalone `mso-shell-host` process. The hybrid runtime is
-   not enabled in the default deployment; the live service runs Node at ~217 MiB RSS (see
-   [What runs in the default deployment](#what-runs-in-the-default-deployment)).
+   isolation]**. The figures are for the standalone shell; the comparison service then ran
+   Node (~217 MiB RSS). They do not measure today's Bun service or the combined hybrid stack.
+   See [What runs in the default deployment](#what-runs-in-the-default-deployment).
 
 ## 3. Target hybrid architecture (one UI -> Web/PWA + Native Desktop)
 
@@ -188,12 +196,15 @@ flowchart LR
 
 ## 4. Phased Rust shell roadmap
 
+These R0–R4 rows record the completed scope of that **shell program**, not the later
+[application server port](./RUST-PORT.md#steps).
+
 | Stage | Scope | Status | Prerequisites & acceptance gates |
 |---|---|---|---|
-| **R0** | **Rust shell core & loopback static host** (`mso-shell-core` + `mso-shell-host`, zero external crates). | **Done (100%)** | `RUSTFLAGS="-D warnings" cargo test --workspace`, `cargo build --release`. |
+| **R0** | **Rust shell core & loopback static host** (`mso-shell-core` + `mso-shell-host`, no external crates at R0). | **Done (100%)** | `RUSTFLAGS="-D warnings" cargo test --workspace`, `cargo build --release`. |
 | **R1** | **Tauri v2 native desktop client shell** (`rust-shell/desktop-tauri/` + `mso-shell-core::desktop`): multi-profile `profiles.rs`, `tauri.conf.json`, least-privilege `capabilities/default.json`, `build-desktop.workflow.yml.example`, cross-layer `desktop-contract.test.ts`. | **Done (100%).** Linux, macOS arm64, and Windows x86_64 bundles uploaded from `desktop-v2026-12-13-4`. | Real Linux/macOS/Windows bundle uploads. Current Tauri 2.13 needs Rust 1.92 or newer plus WebKitGTK 4.1 on Linux. Bundles are unsigned. |
 | **R2** | **CSRF depth-2, bounded bodies (`413`), multi `Set-Cookie`, split-origin managed hosts, OAuth/MCP/A2A passthrough, WebSocket tunnel.** | **Done (100%)** | Rust unit/loopback tests + live Chromium smoke. |
-| **R3** | **Cockpit route policies + `/healthz` + GET/POST SSE + WS + `scripts/hybrid-runtime.mjs` fail-safe selector & zero-conversion rollback plan.** | **Done (100%).** Production-host drill passed. The cockpit hostname is served by `mso-shell-host`. | Same-host live cutover and rollback drill on the production host. |
+| **R3** | **Cockpit route policies + `/healthz` + GET/POST SSE + WS + `scripts/hybrid-runtime.mjs` fail-safe selector & zero-conversion rollback plan.** | **Done (100%).** The production-host drill served the cockpit through `mso-shell-host`. | Same-host live cutover and rollback drill on the production host. |
 | **R4** | **Opt-in native host primitives** (`--native-metrics` for `/api/v1/sys/stats` + `/api/v1/sys/processes` via `sys_metrics.rs` & `sys_procs.rs`, and `--native-fs-root` for `/api/v1/fs/{list,read,search,usage}` via `fs_jail.rs` with credential denylist & symlink escape guard). | **Done (100%, live Chromium & benchmark verified)** | Live Chromium & `bench-hybrid-same-host.mjs` PASS with `upstreamCallsDuringNative: 0`. |
 
 ## 5. Same-host measured benchmark & progression (2026-11-22)
@@ -218,8 +229,8 @@ via `node scripts/bench-hybrid-same-host.mjs`, `node scripts/cutover-drill.mjs`,
 
 **Read the RSS and latency rows as `[measured in isolation]`.** They describe a standalone
 `mso-shell-host` process started against the same asset tree, which is how the benchmark harness
-measures it. The default deployment does not run that process; it runs the Node runtime at
-~217 MiB live RSS. See [What runs in the default deployment](#what-runs-in-the-default-deployment).
+measured it. The ~217 MiB Node service was a historical comparator, not today's default.
+For a hybrid deployment measure both Rust and Bun. See [What runs in the default deployment](#what-runs-in-the-default-deployment).
 
 ## 6. Explicit boundaries and non-goals
 
@@ -230,10 +241,10 @@ measures it. The default deployment does not run that process; it runs the Node 
 ## 7. Local verification commands
 
 ```sh
-# 1. Rust core & host binary (zero external crates)
-cd rust-shell && RUSTFLAGS="-D warnings" cargo test --workspace && cargo build --release --bin mso-shell-host
+# 1. From repository root: test the locked Rust workspace and build the cockpit host
+(cd rust-shell && RUSTFLAGS="-D warnings" cargo test --workspace --locked && cargo build --release --locked --bin mso-shell-host)
 
-# 2. Svelte static build + 172 unit tests + Chromium E2E + audit
+# 2. Svelte checks, build, browser E2E and static audit
 bun run svelte:check && bun run svelte:build && bun run svelte:e2e && bun run svelte:audit
 
 # 3. Rust host with synthetic authorization (--native-metrics + --native-fs-root) + Chromium + Same-host benchmark + Cutover preflight

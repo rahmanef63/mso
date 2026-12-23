@@ -46,7 +46,7 @@ For strict warning-free release verification (matching [`RUST-SHELL-PLAN.md`](./
 cd rust-shell && RUSTFLAGS="-D warnings" cargo test --workspace && cargo build --release --bin mso-shell-host
 ```
 
-Expected artifact: `rust-shell/target/release/mso-shell-host` (zero external crates).
+Expected artifact: `rust-shell/target/release/mso-shell-host`. The [host manifest](../rust-shell/crates/mso-shell-host/Cargo.toml) declares its first-party and external dependencies.
 
 ### 1.2 Check, build, and test the Svelte static shell
 

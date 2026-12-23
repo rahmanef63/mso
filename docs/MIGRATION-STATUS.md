@@ -6,9 +6,10 @@ counts into a second doc.
 
 ## Target from 2026-12-21
 
-MSO moves to two runtimes only: Svelte 5 for the UI and Rust for the server. The Bun
-API retires route group by route group, as [`RUST-PORT.md`](./RUST-PORT.md) describes.
+The target stack is a Svelte 5 browser UI and a Rust application server. Retiring the Bun API does not mean removing browser JavaScript, build tools or every host helper. The Bun API retires route group by route group, as [`RUST-PORT.md`](./RUST-PORT.md) describes.
 The hybrid milestones below record how the shell got here; they are not the end state.
+
+**Current source, 2026-12-23:** The workspace UI is SvelteKit. The default API server is still Bun. The optional Rust cockpit can serve the UI and selected native functions; it has not replaced the Bun backend. There is no defensible single completion percentage for the new target: its remaining route groups have different scopes and no agreed weights. See the [runtime boundary](#what-a-default-install-runs) and [source composition](#core-source-composition) below. Neither is a measurement of a deployed instance.
 
 ## Historical milestone score (2026-12-13)
 
@@ -32,7 +33,7 @@ The Rust score credits R0 through R4. Bun still serves the API on `127.0.0.1:400
 
 On 2026-12-12 the Linux desktop crate was compiled and tested. Rust 1.100.1
 and WebKitGTK 4.1 were used because Tauri 2.13 does not build on the Rust 1.83
-that still compiles the zero-dependency shell workspace. `cargo test` in
+that compiled the shell workspace at the time. `cargo test` in
 `rust-shell/desktop-tauri` passed 13 tests, and `cargo build` produced the
 debug binary.
 
@@ -50,56 +51,48 @@ laptop passed `node scripts/cutover-drill.mjs` (`cutoverVerified`,
 
 ## What the tree is
 
-The inventory covers tracked sources in this revision. Run the commands below after updating the tree.
-GitHub Languages counts source bytes across the repository, including tests and tooling.
-Svelte components also use TypeScript for typed state, API clients and shared business logic.
-The Integrations shell and standalone manager share Svelte provider navigation. The MCP widget
-and manager pages without the built module retain the DOM fallback.
+Audit baseline: [`f16b5dc`](https://github.com/rahmanef63/mso/commit/f16b5dc69109b95a82e83ab0b93ac1efac077008) (2026-12-23). Counts refer to tracked source at that revision, not the state of a live host.
 
-| Surface | Count | Reading |
-|---|---|---|
-| `frontend/svelte/src/**/*.svelte` | 263 | Svelte 5 UI source |
-| `*.tsx` / `*.jsx` under `frontend`, `app`, `lib`, `scripts` | 0 | React UI is gone |
-| `react`, `react-dom` and `next` | absent | root and Svelte manifests and resolved Bun packages |
-| files importing `next/server`, `next/headers`, or `next/dist/...` | 0 | handlers import `lib/http/mso-fetch.ts` |
-| `server-only` marker | 0 | the empty shim and its imports are gone |
-| `export const runtime` / `export const dynamic` on routes | 0 | the router never read them |
-| `app/**/route.ts` | 136 | Bun Web Fetch handlers |
-| `app/api/v1/**/route.ts` | 97 | current host API |
-| `rust-shell/crates/**/*.rs` | 36 | shell host, CLI, the `mso-server` port and tests |
+| Surface | Count | What it measures |
+|---|---:|---|
+| Svelte workspace entries | 43/43 | Each [registered app slug](../frontend/svelte/src/lib/shell/shell-registry.ts) maps to a [lazy Svelte loader](../frontend/svelte/src/lib/shell/LazyWindowBody.svelte). There are 38 distinct body files because six Jellykit entries share one. This is wiring, not proof of end-to-end or device parity. |
+| `frontend/svelte/src/**/*.svelte` | 299 | Svelte 5 components. Supporting TypeScript and CSS belong to the new frontend, not the retired React UI. |
+| Tracked `*.tsx` / `*.jsx` | 0 | React, React DOM and Next.js are also absent from the two runtime manifests and Bun package resolutions; see the [framework regression test](../scripts/framework-migration.test.ts). |
+| `next/server`, `next/headers`, or `next/dist/…` runtime imports | 0 | Handlers use [Web Fetch helpers](../lib/http/mso-fetch.ts). The `server-only` shim and unused route runtime/dynamic exports are gone. |
+| `app/**/route.ts` modules | 141 | Bun Web Fetch handlers, including 98 under `app/api/v1/`. Across those modules there are 210 explicit (route module, HTTP method) pairs; implicit HEAD-to-GET fallback is not counted. |
+| `rust-shell/crates/**/*.rs` | 94 | Source **and tests** in the Rust crates; not 94 migrated routes. Desktop Tauri sits outside this glob. |
 
-`/api/v1` stays. Cleaning "v1" means the deleted `frontend/slices` React tree.
-Deleting the host API would remove Files, Terminal, and MCP.
+`/api/v1` stays. The deleted v1 frontend was the `frontend/slices` React tree, not the host API for Files, Terminal or MCP. Some non-workspace documents are still HTML: the Integrations manager can mount shared Svelte navigation and fall back to DOM, and the OAuth consent page and MCP widgets are not Svelte workspace windows.
+
+For example, the [November feature ledger](https://github.com/rahmanef63/mso/blob/f16b5dc69109b95a82e83ab0b93ac1efac077008/docs/SVELTE-IMPLEMENTATION.md#L140-L144) distinguished a saved auto-lock preference from actual idle-timer enforcement, allowed service actions from unrestricted control, and a package-cache viewer from a package installer. Wiring those windows does not by itself close those gaps.
 
 ## What a default install runs
 
-| Layer | Default | Rust |
+| Layer | Default (`bun run start`) | Optional or development Rust path |
 |---|---|---|
-| HTTP process | Bun `scripts/server.mjs` | start the [Rust host](./RUST-SHELL-PLAN.md#run-the-rust-host) separately |
-| UI bytes | Svelte 5 static build | Streams the same build with compression negotiation, ETags and byte ranges |
-| API | Web Fetch route modules | 2 metrics paths after Bun authorization, 4 filesystem paths in fixtures only |
+| HTTP and UI | [Bun entry](../scripts/server.mjs) serves the static SvelteKit build and dispatches API requests via the [Web Fetch router](../lib/http/router.ts). | [`mso-shell-host`](./RUST-SHELL-PLAN.md#run-the-rust-host) serves the same UI and proxies allowed requests to Bun. |
+| Existing application handlers | All 141 route modules remain on the default Bun path. None of those modules has been retired by a default Rust cutover. | The separate development binary [`mso-server`](../rust-shell/crates/mso-server/src/routes.rs) owns `GET /api/health` in its own routing table; unlisted paths default to Bun ownership. Its [loopback health comparison](./progress/2026-12-21-rust-port-step0.md) is not a completed route group. |
+| Native cockpit features | Standalone Bun does not provide the cockpit-only peer adapter. | The Rust cockpit has its own `/healthz` and [Alfa peer listing / typed actions](./progress/2026-12-23-alfa-control-room.md) (`GET`/`POST /api/v1/alfa/peers`). These are not migrated Bun route files. |
 
-Those 6 paths, all inside `try_handle_native_api` in
-`rust-shell/crates/mso-shell-core/src/server.rs`:
+The [shell's API flags](../rust-shell/crates/mso-shell-core/src/server.rs) cover two metrics paths after Bun authorization (`--native-metrics`: `/api/v1/sys/stats`, `/api/v1/sys/processes`) and four filesystem paths for fixtures (`--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search` and `/api/v1/fs/usage`). Keep the filesystem flag disabled on real hosts: see the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags). Writes, uploads, exec, terminal, auth and MCP still depend on Bun. Running the optional cockpit does not eliminate that process.
 
-- `--native-metrics`: `/api/v1/sys/stats`, `/api/v1/sys/processes`
-- `--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search`, `/api/v1/fs/usage`
+The [proxy parity check](../scripts/check-proxy-parity.mjs) finds 122 Rust allowlist policies, of which 113 match the Svelte development proxy. The other nine are six protocol paths and three Integrations documents. These are forwarding policies, not native route implementations. Seven existing handlers stay Bun-only: `/api/internal/socket-policy`, `/api/v1/exec/run`, `/api/v1/editor/exec` and the [ArtCraft viewer](./ARTCRAFT.md) routes `/api/v1/artcraft`, `/api/v1/artcraft/capabilities`, `/api/v1/artcraft/install`, `/api/v1/artcraft/jobs`.
 
-Keep `--native-fs-root` disabled on real hosts. Bun denies native filesystem access
-while root and rate-limit policies differ. See the [cutover guide](./CUTOVER-RUNBOOK.md#3-opt-in-stage-r4-native-flags).
+## Core source composition
 
-Write, copy, delete, upload, exec,
-terminal, auth, and MCP still run on the Bun process until their
-[port step](./RUST-PORT.md#steps) lands. `fs/*` as a whole is not native.
-Hybrid memory is the Bun process plus the shell, not a Rust-only process.
+| Source area | Files | Nonblank lines |
+|---|---:|---:|
+| Svelte UI source | 679 | 94,633 |
+| Bun API source | 1,179 | 84,891 |
+| Rust workspace source, including the development port and desktop | 73 | 11,065 |
+| CLI entrypoints and commands | 34 | 3,158 |
+| **Core sample** | **1,965** | **193,747** |
 
-The Rust host has 118 route policies. The Svelte dev proxy shares 109 of
-them. Nine are specific to Rust (six protocol routes and three integration
-documents). The proxies include the [ArtCraft viewer](./ARTCRAFT.md) endpoints.
-The parity check also verifies exclusions. Seven handlers remain on Bun only.
+Within this sample, `.svelte` is **52,925 lines (27.32%)** and Rust is **11,065 (5.71%)**: **33.03% combined**, not “33.03% migrated.” The rest is TypeScript 114,613 (59.16%), CSS 10,540 (5.44%), shell 2,766 (1.43%), JavaScript 1,817 (0.94%), and HTML 21 (0.01%). A TypeScript client inside a Svelte app does not need a Rust rewrite.
 
-- `/api/internal/socket-policy`, `/api/v1/exec/run`, `/api/v1/editor/exec`
-- `/api/v1/artcraft`, `/api/v1/artcraft/capabilities`, `/api/v1/artcraft/install`, `/api/v1/artcraft/jobs`
+**Counting rules:** Start with `git ls-files` at the audited revision. Include program source in `frontend/svelte/src/`; `app/`, `lib/`, `proxy.ts`, `scripts/server.mjs` and its six directly imported `server-*.mjs` helpers plus `scripts/lib/ts-alias-loader.mjs`; Rust crate and desktop `src/` directories; and `bin/` and `scripts/cli/`. Count nonblank physical lines, including comments, by the file's language (an entire Svelte component counts as Svelte). Exclude dedicated tests, specs, fixtures and benchmarks, Rust build scripts, docs, assets, locks, generated files and other tooling. Remove 5,554 nonblank lines of inline Rust `#[cfg(test)]` modules and one test-only static (included in that subtotal). The percentages describe code size, not features, traffic, correctness, adoption, or production cutover.
+
+A shipped demo fixture such as `frontend/svelte/src/lib/demo/demo-fixtures.ts` stays in the UI bucket; a Vitest-only helper such as `app/api/v1/a2a/route-fixture.ts` does not. These folders are a bounded sample, not the complete runtime dependency tree: for example, interactive terminals also use the Node helper `scripts/pty-host.mjs`, outside this sample.
 
 ## How to recount
 
@@ -112,3 +105,53 @@ git ls-files 'rust-shell/crates/**/*.rs' | wc -l
 node scripts/check-proxy-parity.mjs --verbose
 bun run test scripts/framework-migration.test.ts
 ```
+
+<details>
+<summary>Reproduce the exact core sample with Git and Python 3</summary>
+
+Run from the repository root at the audited commit. The assertions intentionally fail if the sample drifts; classify new files before quoting a later revision.
+
+```sh
+python3 - <<'PY'
+from collections import Counter
+from pathlib import Path
+from subprocess import check_output
+
+scope = ["frontend/svelte/src", "app", "lib", "proxy.ts", "bin", "scripts/cli",
+         ":(glob)scripts/server*.mjs", "scripts/lib/ts-alias-loader.mjs",
+         ":(glob)rust-shell/**/src/**/*.rs"]
+skip = {"local-agent-standby-test-fixture.ts", "_mcp-oauth-fixture.ts",
+        "persistence-test-fixtures.ts", "test-fixtures.ts", "fixture.rs", "route-fixture.ts",
+        "fixture_home.rs", "memory-backup-test.sh", "passwd-pty-test.py"}
+language = {".ts":"TS", ".mts":"TS", ".cts":"TS", ".svelte":"Svelte", ".css":"CSS", ".html":"HTML",
+            ".mjs":"JS", ".js":"JS", ".cjs":"JS", ".rs":"Rust", ".sh":"Shell"}
+files, lines = Counter(), Counter()
+inline = 0
+for name in check_output(["git", "ls-files", "--", *scope], text=True).splitlines():
+    path = Path(name)
+    lang = "Shell" if name == "bin/mso" else language.get(path.suffix)
+    if not lang or path.name in skip or any(s in path.name for s in (".test.", ".spec.")):
+        continue
+    body = path.read_bytes().splitlines()
+    count = sum(bool(line.strip()) for line in body)
+    if lang == "Rust":
+        for i, line in enumerate(body[:-1]):
+            if line.strip() != b"#[cfg(test)]":
+                continue
+            # At this revision all such test modules are the last item in their file.
+            if body[i+1].strip() == b"mod tests {":
+                removed = sum(bool(line.strip()) for line in body[i:])
+            else:
+                assert b"WS_TEST_LOCK" in body[i+1] and body[i+1].rstrip().endswith(b";")
+                removed = 2
+            count -= removed
+            inline += removed
+    files[lang] += 1
+    lines[lang] += count
+assert (sum(files.values()), sum(lines.values()), inline) == (1965, 193747, 5554)
+print("files, nonblank code lines, excluded inline Rust test lines:", sum(files.values()), sum(lines.values()), inline)
+print({lang: (files[lang], lines[lang]) for lang in sorted(lines)})
+PY
+```
+
+</details>
