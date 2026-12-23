@@ -29,7 +29,6 @@ vi.mock("@/lib/ai/selected-model-stream", () => ({
 
 const root = await mkdtemp(path.join(os.tmpdir(), "mso-browser-real-"));
 Object.assign(process.env, { OS_AGENT_PROFILES_DIR: path.join(root, "profiles"), OS_AGENT_SESSIONS_DIR: path.join(root, "sessions"), OS_AUDIT_LOG: path.join(root, "audit.log") });
-process.env.OS_AGENT_BROWSER_EXECUTABLE ??= process.env.MSO_QA_BROWSER_EXECUTABLE;
 const profiles = await import("@/app/api/v1/agent-profiles/route");
 const runs = await import("@/app/api/v1/agent-profiles/run/route");
 const access = await import("@/app/api/v1/agent-profiles/browser/route");
