@@ -13,6 +13,7 @@
   import IntegrationSetupForm from "./IntegrationSetupForm.svelte";
   import ProviderLogo from "./ProviderLogo.svelte";
   import ConnectionActions from "./ConnectionActions.svelte";
+  import McpSignInPanel from "./McpSignInPanel.svelte";
   import GoogleConnectionPanel from "./GoogleConnectionPanel.svelte";
   import { isGoogleDataProvider } from "./integrations-google-schema.ts";
 
@@ -349,12 +350,13 @@
               {:else if isGoogleDataProvider(row.provider)}
                 <GoogleConnectionPanel {row} catalog={provider.google} apps={googleApps} {onChanged} {onOpenProvider} />
               {:else if row.source === "direct"}
+                {#if row.mcpSignIn}<McpSignInPanel {row} {onChanged} />{/if}
                 <button
                   type="button"
                   class="int-btn-secondary"
                   disabled={busy}
                   onclick={() => void rotate(row)}
-                >{row.missing.length ? "Finish setup" : "Rotate credential"}</button>
+                >{row.missing.length ? "Finish setup" : row.authMethod === "oauth2" || row.authMethod === "none" ? "Edit settings" : "Rotate credential"}</button>
               {:else}
                 <p class="int-hint">Authorize this connection in its provider. MSO never stores those tokens.</p>
               {/if}
@@ -404,7 +406,7 @@
             <div class="int-detail-form-foot">
               {#if selected}
                 <p class="int-hint">
-                  {selected.fields.length} credential field(s), stored owner-only under {selected.source}.
+                  {selected.id === "oauth2" ? "You sign in after this step. MSO stores the tokens owner-only." : selected.id === "none" ? "This server needs no credential." : `${selected.fields.length} credential field(s), stored owner-only under ${selected.source}.`}
                 </p>
               {/if}
               <button
@@ -456,7 +458,7 @@
         <dt>Active workspace</dt>
         <dd>{owner ?? profile}</dd>
         {#if guidance?.url}
-          <dt>Provider console</dt>
+          <dt>{guidance.reference === guidance.url ? "Documentation" : "Provider console"}</dt>
           <dd>
             <a href={guidance.url} target="_blank" rel="noopener noreferrer">{guidance.url}</a>
           </dd>

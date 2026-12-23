@@ -1,3 +1,4 @@
+import { readMcpSignIn, type McpSignInInfo } from "./integrations-mcp-schema.ts";
 import { ApiError } from "../host-api.ts";
 import {
   validateBindings, validateVariables, type IntegrationFolderBinding, type IntegrationVariable,
@@ -18,6 +19,8 @@ export type IntegrationConnectionSummary = {
   sharedFrom?: IntegrationSharedFrom;
   /** Native Google connections only: the bound app and the consented account. */
   google?: IntegrationGoogleInfo;
+  /** Present only on an MCP connection that signs in with OAuth. */
+  mcpSignIn?: McpSignInInfo;
 };
 
 export type IntegrationSharedFrom = { user: string; connection: string | null };
@@ -111,6 +114,7 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     }
   }
   const google = readGoogleInfo(item.google);
+  const mcpSignIn = readMcpSignIn(item.mcpSignIn);
   return {
     ...(hasStoredFields ? { hasStoredFields } : {}),
     ...(storedSecretFields.length ? { storedSecretFields } : {}),
@@ -120,6 +124,7 @@ function validateConnection(item: unknown): IntegrationConnectionSummary {
     verifiedAt: typeof item.verifiedAt === "number" ? item.verifiedAt : null, lastCheckResult, lastCheckDetail,
     ...(sharedFrom ? { sharedFrom } : {}),
     ...(google ? { google } : {}),
+    ...(mcpSignIn ? { mcpSignIn } : {}),
   };
 }
 

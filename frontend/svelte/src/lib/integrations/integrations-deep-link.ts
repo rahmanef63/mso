@@ -1,5 +1,6 @@
 // Deep links into the integrations window: `/integrations?user=&provider=&connection=`,
-// `?section=`, `?transfer=1`, `?cwd=` and the Google callback's `?google=authorized|retry`.
+// `?section=`, `?transfer=1`, `?cwd=` and the `authorized|retry`
+// answer of the Google (`?google=`) and MCP (`?mcp=`) sign-in callbacks.
 //
 // Replaces the query handling of the compressed lib/infra/setup-browser.ts and
 // connection-ui-address.ts. Reject the entire address if a supplied owner or
@@ -14,6 +15,7 @@ export type IntegrationsDeepLink = {
   connection?: string;
   section?: IntegrationsSection;
   google?: "authorized" | "retry";
+  mcp?: "authorized" | "retry";
   cwd?: string;
 };
 
@@ -51,6 +53,7 @@ function build(get: (name: string) => unknown): IntegrationsDeepLink | null {
     ? "transfer"
     : typeof sectionName === "string" && Object.hasOwn(LINK_SECTIONS, sectionName) ? LINK_SECTIONS[sectionName] : undefined;
   const google = get("google");
+  const mcp = get("mcp");
   const rawFolder = get("cwd");
   const cwd = folder(rawFolder);
   if (rawFolder !== undefined && !cwd) return null;
@@ -59,6 +62,7 @@ function build(get: (name: string) => unknown): IntegrationsDeepLink | null {
   if (connection) link.connection = connection;
   if (section && !provider) link.section = section;
   if (google === "authorized" || google === "retry") link.google = google;
+  if (mcp === "authorized" || mcp === "retry") link.mcp = mcp;
   if (cwd) link.cwd = cwd;
   return Object.keys(link).length > 1 ? link : null;
 }
@@ -89,10 +93,13 @@ export function deepLinkRoute(link: IntegrationsDeepLink): IntegrationsRoute | n
 
 /** A stable key, so one link is applied once per window even when the layout is restored. */
 export function deepLinkKey(link: IntegrationsDeepLink): string {
-  return JSON.stringify([link.user, link.provider, link.connection, link.section, link.google, link.cwd]);
+  return JSON.stringify([link.user, link.provider, link.connection, link.section, link.google, link.mcp, link.cwd]);
 }
 
-export function googleReturnNotice(link: IntegrationsDeepLink): string {
+/** What a finished or abandoned sign-in in another tab means for the owner. */
+export function signInReturnNotice(link: IntegrationsDeepLink): string {
+  if (link.mcp === "authorized") return "Signed in to the MCP server. Verify the connection to check its tools.";
+  if (link.mcp === "retry") return "The MCP sign-in was not completed. Start it again from the connection.";
   if (link.google === "authorized") {
     return "Google authorization completed. Open the Google connection and verify API access. No property was selected automatically.";
   }

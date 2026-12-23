@@ -1,7 +1,7 @@
 import { canonicalProviderId, type IntegrationConnectionSummary } from "./integrations-api.ts";
 import type { IntegrationCatalogProvider } from "./integrations-workspace-api.ts";
 
-export type IntegrationCategoryId = "all" | "cloud" | "messaging" | "code" | "payments" | "ai" | "other";
+export type IntegrationCategoryId = "all" | "cloud" | "messaging" | "code" | "payments" | "ai" | "custom" | "other";
 
 export type IntegrationCategory = { id: IntegrationCategoryId; label: string };
 
@@ -12,11 +12,13 @@ export const INTEGRATION_CATEGORIES: IntegrationCategory[] = [
   { id: "code", label: "Code and accounts" },
   { id: "payments", label: "Payments and mail" },
   { id: "ai", label: "AI and Google" },
+  { id: "custom", label: "MCP and custom API" },
   { id: "other", label: "Local only" },
 ];
 
 const CATEGORY_BY_PROVIDER: Record<string, IntegrationCategoryId> = {
-  dokploy: "cloud", cloudflare: "cloud", vercel: "cloud", convex: "cloud", supabase: "cloud", mcp: "cloud",
+  dokploy: "cloud", cloudflare: "cloud", vercel: "cloud", convex: "cloud", supabase: "cloud",
+  mcp: "custom", "custom-api": "custom", "elevenlabs-mcp": "custom", "openai-mcp": "custom",
   telegram: "messaging", discord: "messaging",
   github: "code", linear: "code", clerk: "code", openai_app: "code",
   stripe: "payments", doku: "payments", hostinger: "payments", resend: "payments",
@@ -121,6 +123,7 @@ export const PRIMARY_CATEGORY_IDS: readonly IntegrationCategoryId[] = [
 export const OVERFLOW_CATEGORY_IDS: readonly Exclude<IntegrationCategoryId, "all">[] = [
   "payments",
   "ai",
+  "custom",
   "other",
 ];
 

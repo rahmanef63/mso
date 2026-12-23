@@ -35,6 +35,7 @@ const VALID_CATEGORIES = new Set<IntegrationCategoryId>([
   "code",
   "payments",
   "ai",
+  "custom",
   "other",
 ]);
 const VALID_SECTIONS = new Set<IntegrationsSection>([

@@ -80,6 +80,8 @@
       clearDraft();
       onSaved(grant.schema.provider === "google-oauth-app"
         ? "OAuth app configuration saved. Authorize the Google account separately."
+        : grant.schema.methodId === "oauth2"
+        ? `${grant.schema.title} settings saved. Sign in to finish the connection.`
         : result.verified
         ? `${grant.schema.title} verified and saved.`
         : `${grant.schema.title} saved. Verification is unavailable for this provider, so nothing was probed.`);
