@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `assistant` bring chat, assignments and peer replies to AI Alfa
 - `integrations` sign in to MCP servers from the connection page
 - `integrations` add custom MCP sign-in, custom API and two MCP servers
 - `integrations` choose the workspace from a menu and even out the panels
