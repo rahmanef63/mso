@@ -4,12 +4,12 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { receiveDownload, resolveTarget } from "./agent-actions.mjs";
 import { configureContext } from "./agent-network.mjs";
 import { createObserver } from "./agent-observe.mjs";
-import { LIMIT, fail, ok, policy, resourceUrl, safe, validate } from "./agent-policy.mjs";
+import { LIMIT, anonymousState, fail, ok, policy, resourceUrl, safe, validate } from "./agent-policy.mjs";
 
-export async function createAgentBrowserSession({ browser, origins, controls, timeoutMs = 5000 }) {
+export async function createAgentBrowserSession({ browser, origins, controls, storageState, timeoutMs = 5000 }) {
   if (!browser || typeof browser.newContext !== "function") throw safe("expected_browser");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 15000) throw safe("invalid_timeout");
-  const { allowed, specs } = policy(origins, controls);
+  const { allowed, specs } = policy(origins, controls), kept = anonymousState(storageState, allowed);
   const tabs = new Map(), ids = new Map(), artifacts = new Map(), ownedPages = new Set(), expectingDownload = new Map();
   const receiptKey = randomBytes(32);
   // A short-lived keyed digest distinguishes a true retry without storing typed text or URLs.
@@ -43,7 +43,7 @@ export async function createAgentBrowserSession({ browser, origins, controls, ti
     await closing;
     if (epoch !== generation) throw safe("lease_ended");
     const fresh = await browser.newContext({
-      storageState: { cookies: [], origins: [] }, serviceWorkers: "block",
+      storageState: kept, serviceWorkers: "block",
       acceptDownloads: true, permissions: [], ignoreHTTPSErrors: false,
     });
     try {
@@ -177,6 +177,11 @@ export async function createAgentBrowserSession({ browser, origins, controls, ti
       if (epoch !== next || mode !== "starting") return fail("lease_ended");
       await start();
       return ok({ freshContext: true });
+    },
+    // Page storage of the approved origins for the same grant's next run. Cookies never leave the context.
+    async exportState() {
+      if (mode !== "agent" || active) throw safe("lease_ended");
+      return anonymousState(await context.storageState(), allowed);
     },
     hasArtifact(id) { return mode === "agent" && artifacts.has(id); },
     readArtifact(id) {

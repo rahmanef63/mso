@@ -40,6 +40,8 @@ export type AuditAction =
   | "agent.message"
   | "agent.subagent"
   | "agent.memory"
+  /** An agent-owned browser: owner grants and stops, and each page action. */
+  | "agent.browser"
   | "tool.forge.propose"
   | "tool.forge.evaluate"
   | "tool.forge.promote"

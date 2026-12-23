@@ -95,6 +95,7 @@ const ROUTES = {
   "/api/models/discover": ["POST"],
   "/api/models/providers": ["GET"],
   "/api/models/test": ["POST"],
+  "/api/v1/agent-profiles/browser": ["GET", "POST"],
   "/api/v1/agent-profiles/run": ["POST"],
   "/api/v1/agent-tools": ["GET", "POST"],
   "/api/v1/alfa/cockpit": ["GET"],

@@ -10,6 +10,7 @@
     DrawerTab,
     EndpointStatus,
   } from "./assistant-types";
+  import BrowserAccess from "./BrowserAccess.svelte";
   import InspectorLists from "./InspectorLists.svelte";
 
   let {
@@ -154,6 +155,7 @@
             {/if}
           </button>
         {/each}
+        {#each profiles.filter((prof) => prof.id === activeProfileId) as prof (prof.id + prof.revision)}<BrowserAccess profile={prof} />{/each}
       {/if}
     {:else if tab === "playbooks"}
       {#each BUILTIN_PLAYBOOKS as pb (pb.id)}

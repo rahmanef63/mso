@@ -39,7 +39,7 @@ function pathCandidates(): string[] {
   return (process.env.PATH || "").split(path.delimiter).filter(Boolean).map((dir) => path.join(dir, name));
 }
 
-function nodeBinary(): string {
+export function nodeBinary(): string {
   if (nodeBin) return nodeBin;
   if (!runningUnderBun()) return (nodeBin = process.execPath);
   const listed = process.env.MSO_NODE_BINARY ? [process.env.MSO_NODE_BINARY] : pathCandidates();

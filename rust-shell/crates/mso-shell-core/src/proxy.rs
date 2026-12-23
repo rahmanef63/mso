@@ -122,6 +122,7 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/models/discover", prefix: false, methods: &["POST"], max_body_bytes: 8 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/models/providers", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/models/test", prefix: false, methods: &["POST"], max_body_bytes: 8 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/agent-profiles/browser", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-profiles/run", prefix: false, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-tools", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/alfa/cockpit", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },

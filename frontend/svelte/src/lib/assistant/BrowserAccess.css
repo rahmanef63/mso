@@ -1,0 +1,10 @@
+section.browser-access { border: 1px solid var(--border); }
+.browser-access .access-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.browser-access .access-form { display: grid; gap: 0.6rem; min-width: 0; }
+.browser-access fieldset { display: grid; gap: 0.4rem; justify-items: start; min-width: 0; margin: 0; padding: 0; border: 0; }
+.browser-access legend { padding: 0 0 0.3rem; font-size: 0.875rem; font-weight: 600; color: var(--text); }
+.browser-access input:not([type="checkbox"]), .browser-access select { min-width: 0; max-width: 100%; }
+.browser-access .control-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem; width: 100%; }
+.browser-access .control-row select { grid-column: 1 / -1; }
+.browser-access .check-row { display: flex; align-items: center; gap: 0.45rem; min-height: 2rem; font-size: 0.8rem; color: var(--text); }
+.browser-access .access-error { margin: 0; font-size: 0.78rem; color: var(--danger); overflow-wrap: anywhere; }
