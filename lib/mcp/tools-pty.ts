@@ -87,7 +87,7 @@ const PTY_INPUT_PROPERTIES = {
 export const PTY_TOOLS: McpTool[] = [
   {
     name: "pty_session",
-    title: "Interactive Terminal Session",
+    title: "Interactive Terminal",
     scope: "exec",
     limit: {
       key: "term.open",

@@ -1,15 +1,16 @@
-export type ContextMenuItem =
-  | { type: "sep" }
-  | {
-      type?: "item";
-      id: string;
-      label: string;
-      shortcut?: string;
-      danger?: boolean;
-      disabled?: boolean;
-      checked?: boolean;
-      onSelect: () => void;
-    };
+export type ContextMenuAction = {
+  type?: "item";
+  id: string;
+  label: string;
+  shortcut?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  checked?: boolean;
+  /** A submenu. An item has either this or `onSelect`. */
+  children?: ContextMenuItem[];
+  onSelect?: () => void;
+};
+export type ContextMenuItem = { type: "sep" } | ContextMenuAction;
 
 export type ContextMenuState = {
   open: boolean;
@@ -50,6 +51,15 @@ export function clampMenuPosition(
     x: Math.round(Math.max(EDGE_PAD, Math.min(safeX, maxX))),
     y: Math.round(Math.max(EDGE_PAD, Math.min(safeY, maxY))),
   };
+}
+
+/** Beside the parent menu, on the left when the right has no room, level with the item that owns it. */
+export function submenuPosition(
+  owner: { left: number; right: number; top: number }, menuW: number, menuH: number, vw: number, vh: number,
+): { x: number; y: number } {
+  const overlap = 3, right = owner.right - overlap, left = owner.left - menuW + overlap;
+  const x = right + menuW + EDGE_PAD <= vw || left < EDGE_PAD ? right : left;
+  return clampMenuPosition(x, owner.top - 4, menuW, menuH, vw, vh);
 }
 
 export function createContextMenuStore() {

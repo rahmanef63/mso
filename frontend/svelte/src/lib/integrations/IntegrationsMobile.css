@@ -2,46 +2,12 @@
 
 @container integrations (max-width: 560px) {
   .int-console .int-main,
-  .int-console .int-rail,
   .int-console .int-sidebar {
     padding: calc(var(--feature-gap) * 0.5) var(--feature-gap);
   }
 
-  .int-console .int-rail-sticky {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    min-width: 0;
-  }
-
-  .int-console .int-rail-list {
-    overflow-x: auto;
-    padding: 4px;
-    min-width: 0;
-  }
-
-  .int-console .int-rail-item { flex-shrink: 0; }
-
-  .int-console .int-rail-btn[aria-pressed="true"] {
-    width: auto;
-    display: flex;
-    gap: 0.5rem;
-    padding-inline-end: 0.25rem;
-  }
-
-  .int-console .int-rail-btn[aria-pressed="true"]::before,
-  .int-console .int-rail-count,
-  .int-console .int-rail-default,
   .int-console .int-sidebar-head,
   .int-console .int-your-apps { display: none; }
-
-  .int-console .int-rail-btn[aria-pressed="true"] .int-workspace-name {
-    display: block;
-    max-width: 36cqi;
-    text-overflow: ellipsis;
-    overflow: hidden;
-    white-space: nowrap;
-  }
 
   .int-console .int-nav {
     display: grid;
@@ -99,7 +65,7 @@
   .int-console .int-detail-form { grid-template-columns: minmax(0, 1fr); }
 }
 
-.workspace:is([data-chrome=ios], [data-chrome=android]) .int-console:has(.int-detail) :is(.int-sidebar, .int-rail, .int-main > .int-scope-note),
+.workspace:is([data-chrome=ios], [data-chrome=android]) .int-console:has(.int-detail) :is(.int-sidebar, .int-main > .int-scope-note),
 .workspace:is([data-chrome=ios], [data-chrome=android]) .int-detail .int-breadcrumb {
   display: none;
 }
@@ -111,7 +77,7 @@
   clip-path: inset(50%);
 }
 
-.int-console :is(.int-nav-btn, .int-rail-add, .int-rail-btn, .int-btn-secondary,
+.int-console :is(.int-nav-btn, .int-btn-secondary,
   .int-btn-primary, .int-refresh-btn, summary, .int-crumb-link, .int-hist-btn) {
   min-height: var(--ui-control-height);
 }

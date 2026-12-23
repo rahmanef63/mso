@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
+import { SecurityStoreBusyError } from "@/lib/security-store-busy";
 import type { ManagedAppId } from "./types";
 
 // THE per-app operation lock — the one manager.ts has always taken around
@@ -57,7 +58,7 @@ export async function withManagedAppOperationLease<T>(id: ManagedAppId, fn: () =
   try {
     return await withSecurityStoreLock(durableOperationPath(id), fn, { busyTimeoutMs: 250 });
   } catch (error) {
-    if (error instanceof Error && /security store is busy/.test(error.message)) {
+    if (error instanceof SecurityStoreBusyError) {
       throw new Error("another operation is already running");
     }
     throw error;

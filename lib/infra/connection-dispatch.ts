@@ -14,6 +14,11 @@ import { CONVEX_OPERATION_SUPPORT } from "./types";
 import { doctorInfraProvider, ensureDokployProject, listDokployApplications, listDokployDeployments, readDokployDeploymentLogs, listDokployGitProviders, listDokployGithubRepositories, ensureDokployGithubApplication, ensureDokployApplicationDomain, recoverDokployPublicGithubToHttpsGit, deployDokployApplication, configureDokployDockerfileBuild, listDokployProjects, listCloudflareZones, upsertCloudflareDns, upsertDokployPublicBuildEnv, upsertHostingerDns, listHostingerMailOrders, getHostingerMailPlan, listHostingerMail, listHostingerMailLogs, mutateHostingerMail } from "./clients";
 import { isInfraProviderId, canonicalProviderId, resolveProviderId, convexDeploymentKind } from "./catalog";
 import { callNamedMcpConnectionTool, listNamedMcpConnectionTools } from "./mcp-connection";
+import { isMcpProvider, type McpProviderId } from "./mcp-endpoints";
+import { mcpPublicOrigin } from "./mcp-oauth-flow";
+import { disconnectMcp } from "./mcp-oauth-tokens";
+import { CUSTOM_API_PROVIDER } from "./custom-api-config";
+import { runCustomApi } from "./custom-api";
 import { connectionAddressPath } from "./connection-address";
 import { isSnapshotOperation, runSnapshotOperation } from "./convex-snapshot-operations";
 export const safeActionInput=(input:Record<string,unknown>)=>Object.fromEntries(Object.entries(input).filter(([key])=>key!=="workflow_id"));
@@ -30,11 +35,12 @@ export async function manageIntegrationAction(raw:Record<string,unknown>){
     if(a.provider!=="convex"&&a.provider!=="convex-cloud")throw new IntegrationError("provider_operation_mismatch");
     return importConvexCliPersonalConnection(selectionFrom(a));
   }
-  if(a.action==="connection.authorize"&&isGoogleProvider(String(a.provider))){
+  if(a.action==="connection.authorize"&&(isGoogleProvider(String(a.provider))||isMcpProvider(String(a.provider)))){
     if(a.confirm!==true)throw new IntegrationError("confirmation_required",403);
     if(Object.keys(a).some(k=>!["action","confirm","user","provider","connection"].includes(k)))throw new IntegrationError("invalid_management_fields");
-    const route=await resolveIntegration(String(a.provider),selectionFrom(a));
-    return{user:route.user,provider:a.provider,connection:route.id,authorization:"owner-browser-required",openPath:googlePublicOrigin()+connectionAddressPath({provider:String(a.provider),user:route.user,connection:route.id})};
+    const route=await resolveIntegration(String(a.provider),selectionFrom(a)),mcp=isMcpProvider(String(a.provider));
+    if(mcp&&route.authMethod!=="oauth2")throw new IntegrationError("mcp_oauth_connection_required",409);
+    return{user:route.user,provider:a.provider,connection:route.id,authorization:"owner-browser-required",openPath:(mcp?mcpPublicOrigin():googlePublicOrigin())+connectionAddressPath({provider:String(a.provider),user:route.user,connection:route.id})};
   }
   if(a.action!=="connection.authorize")return integrationManage(a);
   if(a.confirm!==true)throw new IntegrationError("confirmation_required",403);
@@ -81,6 +87,7 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
     return runNativeGoogle(provider,selection,operation,body);
   }
   if(operation==="composio.tool"||operation==="composio.tools.list")return composioOperation(provider,selection,operation,String(a.tool),args as Record<string,unknown>);
+  const mcpProvider:McpProviderId=isMcpProvider(provider)?provider:"mcp";
   const verbs:Record<string,{provider:string;fields:string[];run:()=>Promise<unknown>}>= {
     "dokploy.projects.list":{provider:"dokploy",fields:[],run:()=>listDokployProjects()},
     "dokploy.applications.list":{provider:"dokploy",fields:["projectId"],run:()=>listDokployApplications(String((args as Record<string,unknown>).projectId))},
@@ -110,8 +117,10 @@ export async function executeIntegrationAction(raw:Record<string,unknown>){
     "hostinger.mail.list":{provider:"hostinger",fields:["orderId","resource","page"],run:()=>listHostingerMail((args as Record<string,unknown>).orderId,(args as Record<string,unknown>).resource,(args as Record<string,unknown>).page as number)},
     "hostinger.mail.logs.list":{provider:"hostinger",fields:["orderId","kind","page"],run:()=>listHostingerMailLogs((args as Record<string,unknown>).orderId,(args as Record<string,unknown>).kind,(args as Record<string,unknown>).page as number)},
     "hostinger.mail.mutate":{provider:"hostinger",fields:["orderId","mailboxId","aliasId","forwarderId","autoreplyId","catchallId","localPart","destination","keepCopy","subject","body","displayName","startsAt","endsAt","action"],run:()=>mutateHostingerMail(String((args as Record<string,unknown>).action),args as Record<string,unknown>)},
-    "mcp.tools.list":{provider:"mcp",fields:[],run:()=>listNamedMcpConnectionTools(selection)},
-    "mcp.tool":{provider:"mcp",fields:["name","arguments"],run:()=>callNamedMcpConnectionTool(selection,String((args as Record<string,unknown>).name??""),((args as Record<string,unknown>).arguments&&typeof (args as Record<string,unknown>).arguments==="object"&&!Array.isArray((args as Record<string,unknown>).arguments)?(args as Record<string,unknown>).arguments:{} ) as Record<string,unknown>)},
+    "custom-api.request":{provider:CUSTOM_API_PROVIDER,fields:["method","path","query","body"],run:()=>runCustomApi(selection,args as Record<string,unknown>)},
+    "mcp.disconnect":{provider:mcpProvider,fields:[],run:()=>disconnectMcp(mcpProvider,selection)},
+    "mcp.tools.list":{provider:mcpProvider,fields:[],run:()=>listNamedMcpConnectionTools(selection,mcpProvider)},
+    "mcp.tool":{provider:mcpProvider,fields:["name","arguments"],run:()=>callNamedMcpConnectionTool(selection,String((args as Record<string,unknown>).name??""),((args as Record<string,unknown>).arguments&&typeof (args as Record<string,unknown>).arguments==="object"&&!Array.isArray((args as Record<string,unknown>).arguments)?(args as Record<string,unknown>).arguments:{} ) as Record<string,unknown>,mcpProvider)},
 
   };
   const verb=providerOperation(operation,args as Record<string,unknown>,selection) ?? verbs[operation];if(!verb||verb.provider!==canonical)throw new IntegrationError("provider_operation_mismatch");

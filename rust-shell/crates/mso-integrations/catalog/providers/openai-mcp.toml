@@ -1,0 +1,32 @@
+# Integration provider: OpenAI Docs MCP
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "openai-mcp"
+title = "OpenAI Docs MCP"
+description = "OpenAI's public MCP server for its developer documentation. It needs no key and cannot reach your OpenAI account."
+feature = false
+
+[[fields]]
+key = "allowedTools"
+label = "Allowed tools"
+secret = false
+required = false
+description = "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "none"
+label = "Public server · no credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://developers.openai.com/learn/docs-mcp"
+reference = "https://developers.openai.com/learn/docs-mcp"
+steps = [
+  "Save this form. The tool list is optional and no key is needed.",
+  "MSO checks the server's tool list before it saves.",
+  "To use OpenAI models, add your OpenAI key under AI Providers instead.",
+]

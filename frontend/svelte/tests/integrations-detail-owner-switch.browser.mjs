@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { exerciseStoredField } from "./_integration-stored-field.mjs";
 import { launchChromium } from "./_browser-launch.mjs";
+import { pickWorkspace } from "./_workspace-menu.mjs";
 import { mkdirSync } from "node:fs";
 
 const OUT = "/tmp/opencode/shots";
@@ -143,11 +144,10 @@ try {
       page, detail, sample, reads, screenshot: `${OUT}/integrations-key-${width}.png`,
       setResponse(mode) { response = mode; },
     });
-    // The mobile detail header returns to the directory before exposing the owner rail.
+    // The mobile detail header returns to the directory before exposing the workspace menu.
     if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
 
-    const owner = page.getByRole("group", { name: "Credential owner" });
-    await owner.getByRole("button", { name: /\bBob\b/ }).click();
+    await pickWorkspace(page, "Bob");
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
     release();
     await expect(detail).toHaveCount(0);
@@ -179,7 +179,7 @@ try {
     assert.equal(await page.getByText("Alice GitHub").count(), 0, "setup must stay inside Bob's workspace");
     if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
-    await expect(owner.getByRole("button", { name: /\bBob\b/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Workspace: Bob,/ })).toBeVisible();
 
     await page.screenshot({ path: `${OUT}/integrations-detail-switch-${width}.png`, fullPage: true });
     assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);

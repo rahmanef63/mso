@@ -122,6 +122,7 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/models/discover", prefix: false, methods: &["POST"], max_body_bytes: 8 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/models/providers", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/models/test", prefix: false, methods: &["POST"], max_body_bytes: 8 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/v1/agent-profiles/browser", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-profiles/run", prefix: false, methods: &["POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/agent-tools", prefix: false, methods: &["GET", "POST"], max_body_bytes: 64 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/v1/alfa/cockpit", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
@@ -152,6 +153,9 @@ const ROUTE_POLICIES: &[RoutePolicy] = &[
     RoutePolicy { path: "/api/v1/workflow-embeds", prefix: false, methods: &["GET", "POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/integrations/google/callback", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
     RoutePolicy { path: "/api/integrations/google/start", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
+    RoutePolicy { path: "/api/integrations/mcp/callback", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/integrations/mcp/client-metadata", prefix: false, methods: &["GET"], max_body_bytes: 0, forward_authorization: false },
+    RoutePolicy { path: "/api/integrations/mcp/start", prefix: false, methods: &["POST"], max_body_bytes: 16 * 1024, forward_authorization: false },
     RoutePolicy { path: "/api/sw", prefix: false, methods: &["GET", "HEAD"], max_body_bytes: 0, forward_authorization: false },
     // Inbound machine callbacks. Their own handlers authenticate the caller.
     // Browser CSRF is skipped for these prefixes in server.rs, matching proxy.ts.
@@ -1486,6 +1490,9 @@ mod tests {
             ("/api/v1/workflow-embeds", &["GET", "POST"], 16 * 1024),
             ("/api/integrations/google/callback", &["GET"], 0),
             ("/api/integrations/google/start", &["POST"], 16 * 1024),
+            ("/api/integrations/mcp/callback", &["GET"], 0),
+            ("/api/integrations/mcp/client-metadata", &["GET"], 0),
+            ("/api/integrations/mcp/start", &["POST"], 16 * 1024),
             ("/api/sw", &["GET", "HEAD"], 0),
             ("/integrations", &["GET", "HEAD"], 0),
             ("/integrations/embed", &["GET", "HEAD"], 0),

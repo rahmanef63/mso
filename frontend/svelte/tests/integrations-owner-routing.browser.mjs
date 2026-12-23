@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { launchChromium } from "./_browser-launch.mjs";
+import { pickWorkspace } from "./_workspace-menu.mjs";
 
 const OUT = "/tmp/opencode/shots";
 mkdirSync(OUT, { recursive: true });
@@ -194,8 +195,7 @@ try {
       await page.goto(base + "/integrations?section=owner&user=bob");
       await settings.getByRole("button", { name: "Set as default" }).click();
       await expect.poll(() => typeof releaseDefault).toBe("function");
-      const owners = page.getByRole("group", { name: "Credential owner" });
-      await owners.getByRole("button", { name: /\bCarol\b/ }).click();
+      await pickWorkspace(page, "Carol");
       await expect(settings.getByText("carol", { exact: true })).toBeVisible();
       releaseDefault();
       await expect(page.getByText("Bob is now the default owner.")).toBeVisible();

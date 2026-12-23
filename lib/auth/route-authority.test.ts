@@ -11,6 +11,8 @@ import type { DeviceRole } from "./roles";
 const PUBLIC = [
   "GET /api/health", "GET /api/sw", "GET /api/auth/me", "GET /api/auth/account/icon", "POST /api/auth/login",
   "GET /api/integrations/setup", "GET /api/integrations/google/callback",
+  // The same shape for MCP sign-in. The metadata document describes MSO to an authorization server and holds no secret.
+  "GET /api/integrations/mcp/callback", "GET /api/integrations/mcp/client-metadata",
   "GET /integrations", "GET /integrations/manager", "GET /integrations/embed",
   // Consent page, discovery and bearer/PKCE endpoints: each verifies its own credential.
   "GET /oauth/authorize", "POST /oauth/authorize", "POST /oauth/register", "POST /oauth/token",

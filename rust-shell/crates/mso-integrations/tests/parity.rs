@@ -32,7 +32,7 @@ fn assert_same_list(label: &str, rust: &Value, typescript: &Value) {
 #[test]
 fn embedded_catalog_is_valid() {
     let catalog = Catalog::parse_builtin().expect("embedded catalog parses");
-    assert_eq!(catalog.providers().len(), 21);
+    assert_eq!(catalog.providers().len(), 24);
     assert_eq!(catalog.google_operations().len(), 6);
 }
 

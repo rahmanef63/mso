@@ -1,5 +1,5 @@
 import { GOOGLE_PROVIDERS, GOOGLE_APP_PROVIDER, isGoogleProvider, normalizeGoogleConfig } from "./google-native-config";
-import { normalizeMcpEndpoint, parseMcpToolAllowlist } from "./mcp-policy";
+import { normalizeCustomValues } from "./custom-values";
 import { ADDITIONAL_PROVIDERS, type AdditionalProviderId } from "./additional-providers";
 import { normalizeConvexDeploymentFields } from "./convex-deployment-key";
 import { CONVEX_DEPLOYMENT_KINDS, CONVEX_LEGACY_PROVIDER_ID, INFRA_PROVIDER_IDS, type ConvexDeploymentKind, type InfraProviderDefinition, type InfraProviderId, type InfraProviderValues } from "./types";
@@ -174,11 +174,7 @@ export function normalizeInfraValues(id: InfraProviderId | string, raw: Record<s
       if (url.username || url.password || url.search || url.hash || (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))) throw new Error("Invalid deployment URL");
     }
   }
-  if (provider === "mcp") {
-    if (out.endpoint) out.endpoint = normalizeMcpEndpoint(out.endpoint);
-    if (out.accessToken && (out.accessToken.length < 16 || /\s/.test(out.accessToken))) throw new Error("MCP token must be an opaque single-line value");
-    parseMcpToolAllowlist(out.allowedTools);
-  }
+  normalizeCustomValues(provider, out);
   if (provider === "telegram") {
     if (out.botToken && !/^\d{5,16}:[A-Za-z0-9_-]{20,}$/.test(out.botToken)) throw new Error("Telegram bot token format is invalid");
     if (out.webhookSecret && !/^[A-Za-z0-9_-]{1,256}$/.test(out.webhookSecret)) throw new Error("Telegram webhook secret must use only letters, digits, underscore or hyphen");

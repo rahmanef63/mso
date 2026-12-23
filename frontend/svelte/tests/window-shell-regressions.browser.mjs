@@ -38,6 +38,7 @@ import { runFlatChecks } from "./window-shell-checks-flat.mjs";
 import { runDragChecks } from "./window-shell-checks-drag.mjs";
 import { runIconChecks } from "./window-shell-checks-icons.mjs";
 import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
+import { runChangeOsChecks } from "./window-shell-checks-change-os.mjs";
 import { runSurfaceChecks } from "./window-shell-checks-surfaces.mjs";
 import { runOperationsChecks } from "./window-shell-checks-operations.mjs";
 import { runDesktopActionChecks } from "./window-shell-checks-actions.mjs";
@@ -131,6 +132,7 @@ try {
   await runDragChecks({ check, openSeededPage });
   await runIconChecks({ check, openSeededPage });
   await runKeyboardChecks({ check, openSeededPage });
+  await runChangeOsChecks({ check, browser, base });
   await runSurfaceChecks({ check, browser, base });
   await runOperationsChecks({ check, browser, base });
   assert.deepEqual(pageErrors, [], `uncaught page errors: ${pageErrors.join(" | ")}`);

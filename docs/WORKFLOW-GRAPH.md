@@ -63,6 +63,7 @@ Graph edges stay acyclic. Item fan-out uses `loop`; conditional loop-back uses `
 - `project_function`
 - `project_mcp`
 - `integration`
+- `http_action` — send a typed payload to one HTTPS endpoint its owner approved; see [HTTP actions](#http-actions)
 - `script` — execute a saved, validated repo-local RASMIC automation manifest by `project + script_id`; the graph stores only the reference, while runtime re-validates the manifest before replay
 - `agent` — execute an organization seat, a project agent, or target a durable agent session via `sessionRef` for proactive/scheduled agent turns with history and event audit persistence
 - `project`
@@ -102,6 +103,55 @@ Example configuration:
 ```
 
 Each child execution has its own persisted Workflow run receipt. The parent `repeat` receipt stores bounded iteration metadata and the final output rather than duplicating every child receipt.
+
+## HTTP actions
+
+An `http_action` node uses an existing secret variable in one outbound request that the owner approved.
+The owner fixes the origin, method, path, header name, scheme, secret name and payload fields. A run
+supplies only the payload, so a graph cannot change where the secret goes.
+
+```json
+{
+  "id": "status_update",
+  "origin": "https://status.example.com",
+  "method": "POST",
+  "path": "/api/status",
+  "header": "OAI-Sites-Authorization",
+  "scheme": "none",
+  "secret": "STATUS_TOKEN",
+  "fields": {
+    "state": { "type": "string", "enum": ["up", "down"], "required": true },
+    "note": { "type": "string", "maxLength": 200 }
+  }
+}
+```
+
+```bash
+mso workflow variable-set STATUS_TOKEN --secret --input -   # paste a JSON string, then Ctrl-D
+mso workflow http-save --input @status-action.json
+mso workflow http-actions                                   # review it and copy its revision
+mso workflow http-authorize status_update --revision <revision>
+```
+
+Then use a node with `{"action":"status_update","payload":{"state":"up"}}`.
+
+- **Approval covers one revision.** Saving always clears it, even when nothing changed. `http-revoke`
+  stops the next run. Rotating the secret takes effect on the next run, and deleting it makes the action
+  refuse. Only an Owner device can manage or run an action, and only that device's workflows can use it.
+- **Destination.** Public HTTPS only. The address is checked and pinned for each request, and redirects
+  are refused.
+- **Limits.** `POST`, `PUT` or `PATCH`; 16 KiB payload, 64 KiB response, 10 seconds. A node never retries
+  by itself, because a request that timed out may still have been applied.
+- **Receipt.** The output holds the action, revision, status and, when the service sends an ID-shaped
+  `x-request-id`, `x-correlation-id` or `request-id`, that ID. Response bodies, headers and upstream error
+  text are dropped. A failure says whether the request was sent. The audit log records the same facts.
+
+| Use | For |
+| --- | --- |
+| `http_action` | MSO calling one approved REST endpoint with a workflow secret |
+| `webhook` trigger | Another service calling MSO to start a workflow |
+| Integration Variables, `integration` node | Operations of a provider MSO already supports |
+| Named MCP connection, `project_mcp` node | A server that speaks MCP, not plain REST |
 
 ## Data binding
 
@@ -233,7 +283,7 @@ mso workflow runs <id>
 mso workflow versions <id>
 mso workflow restore <id> --revision <current> --version <saved>
 mso workflow variables
-mso workflow variable-set WEBHOOK_TOKEN --input '"secret"' --secret
+mso workflow variable-set WEBHOOK_TOKEN --input @token.json --secret   # a JSON string; "-" reads STDIN
 mso workflow variable-delete WEBHOOK_TOKEN
 mso workflow ai --prompt "Every weekday inspect project health and route failures"
 ```

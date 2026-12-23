@@ -130,7 +130,7 @@ test("user initials and hue are stable and readable", () => {
 });
 
 test("category tabs still cover every catalog category id", () => {
-  assert.deepEqual(INTEGRATION_CATEGORIES.map((tab) => tab.id), ["all", "cloud", "messaging", "code", "payments", "ai", "other"]);
+  assert.deepEqual(INTEGRATION_CATEGORIES.map((tab) => tab.id), ["all", "cloud", "messaging", "code", "payments", "ai", "custom", "other"]);
 });
 
 test("provider cards group in catalog order with connected cards first", () => {

@@ -91,7 +91,8 @@ it.each(forms)("opens, validates, saves once and rejects replay for $provider / 
   const save = { action: "save", values };
   const res = await submit(save);
   expect(res.status).toBe(200);
-  const local = ["google-oauth-app", "mso-password"].includes(row.provider);
+  // Sign-in comes after the form, and the example custom API names no test path to probe.
+  const local = row.method === "oauth2" || ["google-oauth-app", "mso-password", "custom-api"].includes(row.provider);
   expect(await res.json()).toEqual({ ok: true, provider: row.provider, verified: !local, configurationOnly: local });
   const stored = await credentialSnapshot(row.provider, { user, connection: row.connection });
   expect(stored.connection.values).toMatchObject(values);

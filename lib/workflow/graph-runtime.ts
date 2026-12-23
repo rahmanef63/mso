@@ -16,6 +16,7 @@ import { workflowCacheDelete, workflowCacheGet, workflowCacheSet } from "./cache
 import { deleteWorkflowDataTableRow, getWorkflowDataTable, listWorkflowDataTables, upsertWorkflowDataTableRow } from "./data-table-store";
 import { repeatWorkflow, runWorkflowGraphChild } from "./graph-repeat";
 import { executeAgentNode } from "./graph-agent-node";
+import { runHttpAction } from "./http-action-run";
 import { saveWorkflowReport } from "./graph-artifact";
 import { assertRunActive } from "./graph-cancel";
 
@@ -66,7 +67,7 @@ async function executeNode(node: WorkflowGraphNode, run: WorkflowGraphRun, graph
   const principal = context.principal ?? context.actor; if (!principal) throw new Error("workflow node requires principal");
   const config = bindWorkflowValue(node.config, runtime, await workflowVariableValues(principal)) as Record<string, unknown>;
   context = await workflowExecutionContext(context);
-  if (node.type === "channel_send") requireWorkflowScope(context, "exec");
+  if (node.type === "channel_send" || node.type === "http_action") requireWorkflowScope(context, "exec");
   if (node.type === "data_table" && ["insert", "update", "delete"].includes(String(config.mode))) requireWorkflowScope(context, "write");
   if (node.type === "cache" && ["set", "get_or_set", "delete"].includes(String(config.mode))) requireWorkflowScope(context, "write");
   const project = typeof config.project === "string" ? config.project : graph.metadata.project;
@@ -167,6 +168,7 @@ async function executeNode(node: WorkflowGraphNode, run: WorkflowGraphRun, graph
     const { sendChannelText } = await import("@/lib/channels");
     return { output: await sendChannelText(config.channelId, { text: config.text, ...(typeof config.target === "string" && config.target ? { target: config.target } : {}) }), log: "Channel message sent." };
   }
+  if (node.type === "http_action") return { output: await runHttpAction(principal, config), log: "HTTP action accepted by its approved endpoint." };
   if (node.type === "integration") {
     for (const key of ["user", "provider", "connection", "operation"]) if (typeof config[key] !== "string" || !config[key]) throw new Error(`integration node requires ${key}`);
     const args = { user: config.user, provider: config.provider, connection: config.connection, operation: config.operation, ...(typeof config.tool === "string" ? { tool: config.tool } : {}), ...(graphObject(config.arguments) ? { arguments: config.arguments } : {}), ...(config.confirm === true ? { confirm: true } : {}), ...(context.workflowId ? { workflow_id: context.workflowId } : {}) };

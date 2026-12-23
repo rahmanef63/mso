@@ -1,0 +1,41 @@
+# Integration provider: ElevenLabs MCP
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "elevenlabs-mcp"
+title = "ElevenLabs MCP"
+description = "ElevenLabs' hosted MCP server. You sign in to ElevenLabs; there is no API key to copy."
+feature = false
+
+[[fields]]
+key = "region"
+label = "Data region"
+secret = false
+required = false
+placeholder = "global"
+description = "global, eu, in or sg. Choose a region only if your workspace has isolated data residency."
+
+[[fields]]
+key = "allowedTools"
+label = "Allowed tools"
+secret = false
+required = false
+description = "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "oauth2"
+label = "Sign in with ElevenLabs"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp"
+reference = "https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp"
+steps = [
+  "Save this form. Every field is optional.",
+  "Choose Sign in on the connection and approve access on ElevenLabs.",
+  "Return to MSO and verify the connection. Tools that generate audio spend the credits of the account you signed in with.",
+  "Sign-in needs this MSO to have a public HTTPS address that ElevenLabs can read.",
+]

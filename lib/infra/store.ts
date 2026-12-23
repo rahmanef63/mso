@@ -1,5 +1,5 @@
 import { assertNoConnectionDependents } from "./connection-dependents";
-import { clearGoogleRuntime } from "./google-native-state";
+import { clearRuntime } from "./connection-runtime";
 import { assertNoVariableReferences } from "./connection-variables";
 import {randomUUID} from "node:crypto";
 import { getInfraProviderDefinition, canonicalProviderId, convexDeploymentKind, normalizeInfraValues, resolveProviderId } from "./catalog";
@@ -47,7 +47,7 @@ export async function setInfraProvider(id:InfraProviderRef,raw:Record<string,unk
     // already has it keeps behaving identically. Never a credential value.
     if(provider==="convex")normalized.deploymentKind=convexDeploymentKind({...c.values,...normalized,deploymentKind:normalized.deploymentKind??""});
     const values={...c.values,...normalized};if(method.fields.some(f=>f.required&&!values[f.key]))throw new IntegrationError("required_fields_missing");
-    clearGoogleRuntime(c);c.values=values;c.revision++;c.updatedAt=Date.now();delete c.verifiedAt;return{...values};
+    clearRuntime(c);c.values=values;c.revision++;c.updatedAt=Date.now();delete c.verifiedAt;return{...values};
   });
 }
 export async function removeInfraProvider(id:InfraProviderRef){

@@ -13,7 +13,7 @@ import { actionProtocolErrorMessage, actionResultData, canonicalCall, canonicalT
 import { activityTarget, newActivityId, recordCapabilityActivity } from "./activity";
 import { recipeActor, workflowActor, type CapabilityAgentContext } from "./actors";
 import { capabilityRateLimited } from "./rate-limit";
-import { flowFields, recordAgentEvent, sessionDetail, workflowFromResult } from "./execution-support";
+import { failureOf, flowFields, recordAgentEvent, sessionDetail, workflowFromResult } from "./execution-support";
 import { withIsolatedFilesystem } from "@/lib/host/fs-api";
 import { requestUsage } from "@/lib/resources/workflow-usage";
 import { beginSliceCall, recordSliceUsage, serializedBytes, sliceConcurrency } from "@/lib/resources/ledger";
@@ -25,7 +25,7 @@ export interface CapabilityExecutionContext extends CapabilityAgentContext {
 
 export type CapabilityExecutionResult =
   | { kind: "protocol_error"; code: number; message: string }
-  | { kind: "error"; message: string }
+  | { kind: "error"; message: string; detail?: ReturnType<typeof failureOf>["detail"] }
   | { kind: "success"; result: unknown };
 
 /**
@@ -204,7 +204,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
       await touchLocalAgentPresence(presence.principal, presence.sessionId, "idle", presence.instanceId).catch(() => undefined);
     return { kind: "success", result };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error), durationMs = Date.now() - startedAt;
+    const { message, detail } = failureOf(error, effectiveScope === "read"), durationMs = Date.now() - startedAt;
     if (trail) void audit({ action: trail.action, actor, target: auditTarget, ok: false, detail: message.slice(0, 200), meta: { via: "mcp", scope } });
     if (!workflowProbe) {
       void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "failed", scope, ...initialFlow, target, durationMs, detail: message.slice(0, 220) });
@@ -214,6 +214,6 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
     if (presence)
       await touchLocalAgentPresence(presence.principal, presence.sessionId, "idle", presence.instanceId).catch(() => undefined);
     const protocolMessage = actionProtocolErrorMessage(error);
-    return protocolMessage ? { kind: "protocol_error", code: -32602, message: protocolMessage } : { kind: "error", message: "error: " + message.slice(0, 500) };
+    return protocolMessage ? { kind: "protocol_error", code: -32602, message: protocolMessage } : { kind: "error", message: "error: " + message.slice(0, 500), ...(detail ? { detail } : {}) };
   }
 }

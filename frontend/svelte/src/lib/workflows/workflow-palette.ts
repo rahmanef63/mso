@@ -22,6 +22,11 @@ export const WORKFLOW_PALETTE_ITEMS: readonly WorkflowPaletteItem[] = [
     defaultName: "Integration", defaults: { user: "", provider: "", connection: "", operation: "" },
   },
   {
+    id: "action-http-approved", type: "http_action", title: "HTTP Action", category: "Actions", badge: "HTTP",
+    description: "Send a payload to one HTTPS endpoint you approved with mso workflow.",
+    defaultName: "HTTP Action", defaults: { action: "", payload: { $ref: "input" } },
+  },
+  {
     id: "action-host", type: "tool", title: "Shell / Host Action", category: "Actions", badge: "Host",
     description: "Execute a bounded MSO host tool or shell check.",
     defaultName: "Host Check", defaults: { kind: "host", tool: "sys_stats", command: "uptime", cwd: "." },
@@ -82,6 +87,9 @@ export function configFieldsForNode(type: WorkflowNodeType): NodeConfigFieldSpec
       { key: "operation", label: "Registered operation", kind: "text" },
       { key: "tool", label: "Tool name (if required)", kind: "text" },
     ];
+  }
+  if (type === "http_action") {
+    return [{ key: "action", label: "Approved action ID", kind: "text", placeholder: "status_update" }];
   }
   if (type === "tool" || type === "script") {
     return [

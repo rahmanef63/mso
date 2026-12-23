@@ -38,7 +38,7 @@
     type IntegrationsNavHistory,
     type IntegrationsSection,
   } from "./integrations-view-state.ts";
-  import IntegrationWorkspaceRail from "./IntegrationWorkspaceRail.svelte";
+  import IntegrationWorkspaceMenu from "./IntegrationWorkspaceMenu.svelte";
   import IntegrationSidebar from "./IntegrationSidebar.svelte";
   import IntegrationDirectory from "./IntegrationDirectory.svelte";
   import IntegrationProviderDetail from "./IntegrationProviderDetail.svelte";
@@ -49,7 +49,7 @@
   import DemoLoginsPanel from "./DemoLoginsPanel.svelte";
   import { GOOGLE_APP_PROVIDER } from "./integrations-google-schema.ts";
   import {
-    deepLinkKey, deepLinkRoute, googleReturnNotice, type IntegrationsDeepLink,
+    deepLinkKey, deepLinkRoute, signInReturnNotice, type IntegrationsDeepLink,
   } from "./integrations-deep-link.ts";
   import { getWinState, setWinState } from "../shell/window-feature-state.ts";
   import { deleteWinStateKey } from "../shell/window-feature-state.ts";
@@ -86,7 +86,7 @@
   let searchDraft = $state("");
   let appliedQuery = $derived(searchDraft.trim());
   let userFilter = $state<string | null>(initialLink ? (initialLink.user ?? null) : restored.userFilter);
-  let notice = $state(initialLink ? googleReturnNotice(initialLink) : "");
+  let notice = $state(initialLink ? signInReturnNotice(initialLink) : "");
   let focus = $state<{ provider: string; connection: string } | null>(
     initialLink?.provider && initialLink.connection ? { provider: initialLink.provider, connection: initialLink.connection } : null);
   let demoCwd = $state<string | null>(initialLink?.cwd ?? null);
@@ -226,7 +226,7 @@
     status = "all";
     category = "all";
     userFilter = link.user ?? null;
-    notice = googleReturnNotice(link);
+    notice = signInReturnNotice(link);
     focus = link.provider && link.connection ? { provider: link.provider, connection: link.connection } : null;
     demoCwd = link.cwd ?? null;
     const target = deepLinkRoute(link);
@@ -337,7 +337,7 @@
     </div>
   {:else}
     <div class="int-shell">
-      <IntegrationWorkspaceRail
+      <IntegrationWorkspaceMenu
         {facets}
         activeOwner={showingOwner}
         loading={view.kind === "loading"}

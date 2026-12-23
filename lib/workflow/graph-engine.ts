@@ -31,7 +31,7 @@ function assertRuntimeInput(value: unknown, depth = 0): void {
   }
 }
 function inputObject(raw: unknown): Record<string, unknown> { if (!graphObject(raw) || Buffer.byteLength(JSON.stringify(raw)) > 64 * 1024) throw new Error("workflow graph input must be an object up to 64 KiB"); assertRuntimeInput(raw); return structuredClone(raw); }
-function retryPolicy(node: WorkflowGraph["nodes"][number]) { if (node.type === "agent" && node.config.requireCompletion) return { maxAttempts: 1, backoffMs: 0 }; const raw = graphObject(node.config.retry) ? node.config.retry : {}; return { maxAttempts: Math.max(1, Math.min(5, Math.trunc(Number(raw.maxAttempts) || 1))), backoffMs: Math.max(0, Math.min(30_000, Math.trunc(Number(raw.backoffMs) || 0))) }; }
+function retryPolicy(node: WorkflowGraph["nodes"][number]) { if (node.type === "http_action" || (node.type === "agent" && node.config.requireCompletion)) return { maxAttempts: 1, backoffMs: 0 }; const raw = graphObject(node.config.retry) ? node.config.retry : {}; return { maxAttempts: Math.max(1, Math.min(5, Math.trunc(Number(raw.maxAttempts) || 1))), backoffMs: Math.max(0, Math.min(30_000, Math.trunc(Number(raw.backoffMs) || 0))) }; }
 
 async function execute(run: WorkflowGraphRun, graph: WorkflowGraph, input: Record<string, unknown>, context: CapabilityRunContext, resolve: Resolver): Promise<void> {
   const rows = new Map(run.nodes.map((row) => [row.id, row])), outputs: Record<string, unknown> = {}, redactor = receiptRedactor(await workflowSecretValues(context.principal ?? context.actor ?? ""));

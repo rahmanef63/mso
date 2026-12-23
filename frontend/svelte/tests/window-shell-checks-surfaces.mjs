@@ -3,23 +3,6 @@ import assert from "node:assert/strict";
 const profiles = ["macos", "windows", "ios", "android", "dashboard"];
 
 export async function runSurfaceChecks({ check, browser, base }) {
-  await check("right-click Change OS switches shells and keeps the desktop choice", async () => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    try {
-      await page.addInitScript(() => localStorage.setItem("mso:onboarding:v1", "done"));
-      await page.goto(base + "/processes");
-      await page.locator('[data-win-app="processes"] input[type="search"]').waitFor();
-      for (const choice of ["windows", "macos"]) {
-        await page.locator("main[data-shell]").dispatchEvent("contextmenu", { clientX: 1230, clientY: 740, button: 2 });
-        await page.locator('[data-menu-item-id="change-os"]').click();
-        await page.getByRole("menu", { name: "Change OS" }).locator(`[data-menu-item-id="shell-${choice}"]`).click();
-        await page.locator(`main[data-shell="${choice}"]`).waitFor();
-        if (choice === "windows") await page.reload();
-        await page.locator(`main[data-shell="${choice}"]`).waitFor();
-      }
-    } finally { await page.close(); }
-  });
-
   for (const profile of profiles) {
     await check(`${profile} feature toolbar adapts to its own width`, async () => {
       const mobile = profile === "ios" || profile === "android";

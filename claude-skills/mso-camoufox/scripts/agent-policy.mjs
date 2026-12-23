@@ -7,6 +7,16 @@ export const fail = (error, outcome = "not_started") => ({ ok: false, error, out
 export const safe = (code) => Object.assign(new Error(code), { publicCode: code });
 export const resourceUrl = (value) => { try { const u = new URL(value); u.hash = ""; return u.href; } catch { return null; } };
 
+// Keep only plain page storage for approved origins. A cookie could be a sign-in, so none survive.
+export function anonymousState(state, allowed) {
+  const origins = Array.isArray(state?.origins) ? state.origins : [];
+  return { cookies: [], origins: origins.filter((row) => allowed(row?.origin) && Array.isArray(row.localStorage)).map((row) => ({
+    origin: row.origin,
+    localStorage: row.localStorage.filter((item) => typeof item?.name === "string" && typeof item.value === "string")
+      .slice(0, 64).map(({ name, value }) => ({ name, value })),
+  })) };
+}
+
 export function policy(origins, controls) {
   if (!Array.isArray(origins) || !origins.length || origins.length > 16) throw safe("invalid_origins");
   const allow = new Set(origins.map((origin) => {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  deepLinkKey, deepLinkRoute, googleReturnNotice, parseIntegrationsDeepLink, readIntegrationsDeepLink,
+  deepLinkKey, deepLinkRoute, signInReturnNotice, parseIntegrationsDeepLink, readIntegrationsDeepLink,
 } from "../src/lib/integrations/integrations-deep-link.ts";
 import { workspaceAppForPath } from "../src/lib/shell/shell-registry.ts";
 import { googleConsentUrl, readGoogleCatalog, readGoogleInfo } from "../src/lib/integrations/integrations-google-schema.ts";
@@ -57,8 +57,8 @@ test("sections, transfer, the Google return and a folder", () => {
   assert.equal(parseIntegrationsDeepLink("?transfer=1")?.section, "transfer");
   const google = parseIntegrationsDeepLink("?google=authorized")!;
   assert.equal(deepLinkRoute(google), null);
-  assert.match(googleReturnNotice(google), /^Google authorization completed/);
-  assert.match(googleReturnNotice(parseIntegrationsDeepLink("?google=retry")!), /not completed/);
+  assert.match(signInReturnNotice(google), /^Google authorization completed/);
+  assert.match(signInReturnNotice(parseIntegrationsDeepLink("?google=retry")!), /not completed/);
   const demo = parseIntegrationsDeepLink("?cwd=/srv/site")!;
   assert.deepEqual(deepLinkRoute(demo), { kind: "section", section: "demo" });
 });

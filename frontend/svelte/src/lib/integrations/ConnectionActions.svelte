@@ -40,6 +40,7 @@
   let shared = $derived(row.sharedFrom !== undefined);
   let direct = $derived(row.source === "direct");
   let google = $derived(row.provider.startsWith("google-"));
+  let shareable = $derived(!google && row.mcpSignIn === undefined);
   let otherOwners = $derived(users.filter((user) => user !== row.user));
   let ref = $derived<ConnectionRef>({ user: row.user, provider: row.provider, connection: row.id });
   let idPrefix = $derived(`conn-${row.user}-${row.provider}-${row.id}`.replace(/[^A-Za-z0-9_-]/g, "_"));
@@ -163,7 +164,7 @@
         <button type="button" class="int-btn-secondary" disabled={busy} onclick={() => openForm("rename")}>Rename</button>
         {#if otherOwners.length > 0}
           <button type="button" class="int-btn-secondary" disabled={busy} onclick={() => openForm("copy")}>Copy to owner</button>
-          {#if direct && !google}
+          {#if direct && shareable}
             <button type="button" class="int-btn-secondary" disabled={busy} onclick={() => openForm("share")}>Share</button>
           {/if}
         {/if}

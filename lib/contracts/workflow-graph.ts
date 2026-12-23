@@ -1,6 +1,6 @@
 import type { GraphCustomNode } from "./graph-custom-nodes";
 export const WORKFLOW_GRAPH_NODE_TYPES = [
-  "manual", "schedule", "webhook", "channel_trigger", "tool", "project_function", "project_mcp", "integration", "channel_send", "script", "agent", "subflow",
+  "manual", "schedule", "webhook", "channel_trigger", "tool", "project_function", "project_mcp", "integration", "http_action", "channel_send", "script", "agent", "subflow",
   "condition", "switch", "merge", "batch", "loop", "repeat", "wait", "cache", "data_table", "memory", "session", "directory", "project", "folder", "skill", "knowledge", "output",
 ] as const;
 export type WorkflowGraphNodeType = (typeof WORKFLOW_GRAPH_NODE_TYPES)[number];

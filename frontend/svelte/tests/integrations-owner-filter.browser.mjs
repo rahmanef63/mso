@@ -6,9 +6,9 @@
  * /integrations with a real Chromium at 390 and 1440.
  *
  * Assertions:
- *   1. the owner chip row lists every owner,
+ *   1. the workspace menu lists every owner,
  *   2. choosing a non-default owner shows that owner's provider as connected,
- *   3. no provider card claims "not connected" while the chip says it has one.
+ *   3. no provider card claims "not connected" while the menu says it has one.
  *
  * Run from frontend/svelte: node tests/<this>.mjs
  */
@@ -20,6 +20,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { launchChromium } from "./_browser-launch.mjs";
+import { openWorkspaces, pickWorkspace } from "./_workspace-menu.mjs";
 import { mkdirSync } from "node:fs";
 
 const OUT = "/tmp/opencode/shots";
@@ -107,7 +108,6 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
-    const owners = page.getByRole("group", { name: "Credential owner" });
     await page.getByRole("heading", { name: "Connections", level: 2 }).waitFor();
     const category = page.getByRole("combobox", { name: "Provider category" });
     await expect(category).toHaveValue("all");
@@ -120,16 +120,33 @@ try {
     await grid.waitFor();
 
     // 1. Every owner is offered; no cross-owner "All users" claim is made.
-    for (const owner of ["Alice", "Bob"]) {
-      await owners.getByRole("button", { name: new RegExp("\\b" + owner + "\\b") }).waitFor();
-    }
-    assert.equal(await page.getByRole("button", { name: /^All users/ }).count(), 0, "the console must not claim an all-owner total");
+    const menu = await openWorkspaces(page);
+    assert.deepEqual(await menu.getByRole("menuitemradio").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label"))),
+      ["Alice, 1 connection, default", "Bob, 1 connection"]);
+    // The selected workspace has focus, the arrows wrap, and Escape returns to the button.
+    await expect(menu.getByRole("menuitemradio", { name: /^Alice/, checked: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(menu.getByRole("menuitem", { name: "New workspace" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    const trigger = page.getByRole("button", { name: "Workspace: Alice, 1 connection" });
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.locator("li.int-card").first().dispatchEvent("pointerdown");
+    await expect(menu).toHaveCount(0);
+    await trigger.click();
+    await menu.getByRole("menuitem", { name: "New workspace" }).click();
+    const dialog = page.getByRole("dialog", { name: "Create user workspace" });
+    await expect(dialog.getByLabel("Workspace id")).toBeFocused();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(trigger).toBeFocused();
+    assert.equal(await page.getByRole("menuitemradio", { name: /^All users/ }).count(), 0, "the console must not claim an all-owner total");
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
 
     await page.screenshot({ path: `${OUT}/integrations-${width}-all.png`, fullPage: true });
 
     // 2. Bob is loaded on demand and Bob's provider must read as connected.
-    await owners.getByRole("button", { name: /\bBob\b/ }).click();
+    await pickWorkspace(page, "Bob");
     await grid.waitFor();
     const bobCard = page.locator("li.int-card", { hasText: "Stripe" });
     await bobCard.waitFor();
@@ -147,12 +164,12 @@ try {
 
     // 4. Fast switch: Bob then Alice before Bob's response lands. A late Bob
     //    response must never paint over Alice.
-    await owners.getByRole("button", { name: /\bAlice\b/ }).click();
+    await pickWorkspace(page, "Alice");
     await expect(page.locator("li.int-card", { hasText: "GitHub" })).toContainText("1 connected");
     stateHold.bob = true;
-    await owners.getByRole("button", { name: /\bBob\b/ }).click();
+    await pickWorkspace(page, "Bob");
     await expect.poll(() => typeof held).toBe("function");
-    await owners.getByRole("button", { name: /\bAlice\b/ }).click();
+    await pickWorkspace(page, "Alice");
     stateHold.bob = false;
     const release = () => { const fn = held; if (fn) fn(); };
     release();

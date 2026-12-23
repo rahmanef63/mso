@@ -108,7 +108,7 @@ export const SURFACE_TOOLS: McpTool[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false },
     audit: { action: "infra.write", targetArg: "provider" },
     limit: { key: "integration.setup", max: 10, windowMs: 60_000 },
-    inputSchema: S({ environment: environmentSchema, user:{type:"string",maxLength:64},connection:{type:"string",maxLength:64}, provider: { type: "string", enum: INFRA_PROVIDER_IDS.filter(provider => !isGoogleProvider(provider)) }, method: { type: "string", enum: SETUP_METHOD_IDS.filter(method => method !== "oauth2"), description: "Must match this connection; omitted uses its stored auth method." } }, ["user","provider","connection"]),
+    inputSchema: S({ environment: environmentSchema, user:{type:"string",maxLength:64},connection:{type:"string",maxLength:64}, provider: { type: "string", enum: INFRA_PROVIDER_IDS.filter(provider => !isGoogleProvider(provider)) }, method: { type: "string", enum: SETUP_METHOD_IDS.filter(method => method !== "oauth2" && method !== "none"), description: "Must match this connection; omitted uses its stored auth method. Omit it for OAuth and open-server connections." } }, ["user","provider","connection"]),
     outputSchema: PAGE_OUTPUT,
     meta: {
       ui: { resourceUri: MSO_PAGE_URI, visibility: ["model", "app"] },
@@ -148,7 +148,7 @@ export const SURFACE_TOOLS: McpTool[] = [
   },
   {
     name: "render_mso_surface",
-    title: "Render MSO Surface (Compatibility)",
+    title: "MSO Surface (Compatibility)",
     description: "Compatibility alias for older MSO Page widgets. New model calls must use render_mso_page.",
     chatgptDescription: "Compatibility-only app bridge for a cached MSO Surface. Use render_mso_page for new user-visible pages.",
     scope: "read", annotations: READ_ONLY,

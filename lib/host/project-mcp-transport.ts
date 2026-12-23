@@ -98,7 +98,8 @@ export async function withProjectMcpServer<T>(server: ProjectMcpServer, work: (r
   if (server.transport === "plugin") return withProjectMcpServer(await resolveManagedSc(server), work,
     { toolName: options.toolName, liveAuthorization: options.liveAuthorization });
   const auth = await projectMcpAuthorization(server);
-  const identity = connectionIdentity(auth.server, auth.allowed);
+  let live = auth;
+  const identity = connectionIdentity(auth.identity, auth.allowed);
   const changed = () => new Error("project MCP connection changed; rediscover before continuing");
   if (options.identity && options.identity !== identity) throw changed();
   const checkTool = (name: string) => {
@@ -109,7 +110,10 @@ export async function withProjectMcpServer<T>(server: ProjectMcpServer, work: (r
   const recheck = async () => {
     await options.liveAuthorization?.();
     const current = await projectMcpAuthorization(server);
-    if (connectionIdentity(current.server, current.allowed) !== identity) throw changed();
+    if (connectionIdentity(current.identity, current.allowed) !== identity) throw changed();
+    // A sign-in can renew its token between two requests; the rest of this session must send the new one.
+    if (auth.server.transport === "http" && current.server.transport === "http") Object.assign(auth.server.headers, current.server.headers);
+    live = current;
   };
   const guarded = async (rpc: (method: string, params?: unknown) => Promise<Rpc>) => work(async (method, params) => {
     if (method === "tools/call") checkTool(String((params as { name?: string })?.name));
@@ -120,7 +124,7 @@ export async function withProjectMcpServer<T>(server: ProjectMcpServer, work: (r
       const managed = await managedScCall(String(call?.name), call?.arguments ?? {});
       if (managed.handled) return { jsonrpc: "2.0", result: managed.result } as Rpc;
     }
-    const row = auth.redact(await rpc(method, params)) as Rpc;
+    const row = live.redact(await rpc(method, params)) as Rpc;
     if (server.consumer === "mso" && method === "tools/list" && row.result && typeof row.result === "object") {
       const result = row.result as { tools?: ProjectMcpTool[] };
       if (Array.isArray(result.tools)) result.tools = managedScTools(result.tools);
@@ -133,5 +137,5 @@ export async function withProjectMcpServer<T>(server: ProjectMcpServer, work: (r
   });
   if (auth.server.transport === "plugin") throw new Error("unresolved managed plugin");
   try { return await (auth.server.transport === "stdio" ? withStdio(auth.server, (rpc) => guarded(rpc)) : withHttp(auth.server, guarded, { identity, refresh: options.refresh, recheck })); }
-  catch (error) { throw new Error(String(auth.redact(error instanceof Error ? error.message : "project MCP request failed"))); }
+  catch (error) { throw new Error(String(live.redact(error instanceof Error ? error.message : "project MCP request failed"))); }
 }

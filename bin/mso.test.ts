@@ -130,8 +130,9 @@ describe("bin/mso", () => {
       // Google web OAuth needs a bound browser cookie; unlike device-code OAuth,
       // mso integrations authorize opens the native consent UI. Neither this
       // browser start nor Google's redirect callback may expose codes to a shell.
-      "POST /api/integrations/google/start",
-      "GET /api/integrations/google/callback",
+      "POST /api/integrations/google/start", "GET /api/integrations/google/callback",
+      // The same sign-in for MCP servers, and the public document those servers read.
+      "POST /api/integrations/mcp/start", "GET /api/integrations/mcp/callback", "GET /api/integrations/mcp/client-metadata",
       "GET /api/sw",
       "GET /api/v1/shell-apps/[id]/session", // Browser-only, origin-bound handoff into a reviewed app; no credential-returning CLI verb.
       "POST /api/v1/channels/telegram/[id]", // Provider callback: requires Telegram webhook signature, not a user CLI action.

@@ -26,6 +26,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   connection_not_shared: "This connection is not a shared alias.",
   external_connections_cannot_share: "Only connections that store their credential in MSO can be shared.",
   google_app_has_connections: "Google connections still use this OAuth app. Delete or move them first.",
+  mcp_shared_authorization_not_supported: "A signed-in MCP connection cannot be shared. The other owner has to sign in too.",
   google_shared_authorization_not_supported: "Google connections cannot be shared.",
   invalid_label: "Enter a label of 1 to 120 characters without control characters.",
   shared_alias_cannot_share: "A shared alias cannot be shared again. Share the original connection.",

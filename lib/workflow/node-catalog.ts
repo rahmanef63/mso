@@ -21,6 +21,7 @@ export const WORKFLOW_NODE_CATALOG:WorkflowNodeCatalogItem[]=[
  {type:"project_function",title:"Project Function",category:"Actions",description:"Call a project-owned function.",defaults:{}},
  {type:"project_mcp",title:"Project MCP",category:"Actions",description:"Call a project-owned MCP tool.",defaults:{}},
  {type:"integration",title:"Integration",category:"Actions",description:"Execute through an existing MSO integration connection; credentials stay outside the graph.",defaults:{}},
+ {type:"http_action",title:"HTTP Action",category:"Actions",description:"Send a typed payload to one HTTPS endpoint its owner approved. The destination, header and secret are fixed outside the graph.",defaults:{action:"",payload:{}}},
  {type:"channel_send",title:"Channel Send",category:"Actions",description:"Send text through an existing MSO Channel. Channel credentials remain in Integrations.",defaults:{channelId:"",text:{"$ref":"input.event.text"}}},
  {type:"script",title:"Script",category:"Actions",description:"Run a saved validated RASMIC script by project and script id.",defaults:{}},
  {type:"agent",title:"Agent",category:"AI",description:"Run an organization seat or focused project agent action.",defaults:{wait:true,max_scope:"write",sessionRef:""}},

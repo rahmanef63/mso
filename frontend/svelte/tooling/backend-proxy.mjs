@@ -95,6 +95,7 @@ const ROUTES = {
   "/api/models/discover": ["POST"],
   "/api/models/providers": ["GET"],
   "/api/models/test": ["POST"],
+  "/api/v1/agent-profiles/browser": ["GET", "POST"],
   "/api/v1/agent-profiles/run": ["POST"],
   "/api/v1/agent-tools": ["GET", "POST"],
   "/api/v1/alfa/cockpit": ["GET"],
@@ -119,6 +120,9 @@ const ROUTES = {
   "/api/v1/workflow-embeds": ["GET", "POST"],
   "/api/integrations/google/callback": ["GET"],
   "/api/integrations/google/start": ["POST"],
+  "/api/integrations/mcp/callback": ["GET"],
+  "/api/integrations/mcp/client-metadata": ["GET"],
+  "/api/integrations/mcp/start": ["POST"],
   "/api/sw": ["GET", "HEAD"],
   // Inbound callbacks. Longer than "/api/v1/channels" and "/api/v1/workflows",
   // so the exact collection routes keep their own method sets.

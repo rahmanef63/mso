@@ -69,6 +69,45 @@ preparation of the next run; model preparation may perform the existing OAuth to
 refresh. A run uses its prepared connection for its lifetime. No durable delegation
 grant is minted. Public MCP and legacy Alfa tool catalogs are unchanged.
 
+## Browser access
+
+A profile has no browser until the Owner grants one. Select the profile in the Alfa
+inspector and use **Browser access**, or `mso agent-profiles browser-grant`. The feature
+is off unless `OS_AGENT_BROWSER_EXECUTABLE` names a browser installed for this purpose.
+`OS_AGENT_BROWSER_ENGINE` is `chromium` (default) or `firefox`. The browser starts with its
+sandbox on, so it does not start when MSO runs as root.
+
+A grant belongs to one Owner device, one profile revision and one project. It names one
+start address, whose origin is the only one the page may load from, plus the controls the
+agent may use, each by exact accessible role and label. It lasts from 1 minute to 24 hours.
+Editing the profile ends it. A new grant replaces the previous one.
+
+| The profile asks for | Needs |
+|---|---|
+| `open` the start address, `observe` the page | The grant |
+| `click` or `type` on a declared control | The control in the grant |
+| `navigate` to another page on the same origin | `navigate` in the grant |
+
+The tool `agent_browser` exists only inside a task of a profile with an active grant. It is
+not in the public MCP catalog. The page must mark what the agent may read with
+`data-mso-agent-observe`; other page text is not returned. Requests are anonymous GET or
+HEAD, and cookies are not sent. This suits test pages and sites you own, not general browsing.
+
+Every step reads the grant again before and after it. The result separates `applied`,
+`unknown` (it may have reached the page) and `not_started` (safe to repeat).
+
+- **Pause** ends the browser at once, including an action in progress. **Resume** allows a
+  fresh browser while the grant is still valid. The API and CLI call pause `takeover`.
+- **Revoke** also deletes kept storage and cannot be undone. Expiry ends the browser too.
+- A sign-in or challenge pauses the grant for a person. MSO does not show this browser to
+  the Owner and cannot hand a sign-in over; such a page stays out of reach for the agent.
+
+Each task starts a new browser process with its own temporary home, and ends it with the
+task. **Keep page storage between tasks** saves only `localStorage` of the approved origin,
+in a private file tied to that grant. Cookies are never saved. The Browser app, its profile
+and its viewer are never used. The browser runs as the MSO service account, so this is not
+isolation between Unix users. Grants, stops and page actions are audited as `agent.browser`.
+
 ## Storage and concurrency
 
 The default directory is `~/.mso/agent-profiles`; `OS_AGENT_PROFILES_DIR` overrides it.
@@ -135,10 +174,30 @@ mso agent-profiles default @selection.json
 mso agent-profiles disable @selection.json
 mso agent-profiles enable @selection.json
 mso agent-profiles run @task.json
+mso agent-profiles browser
+mso agent-profiles browser-grant @grant.json
+mso agent-profiles browser-takeover GRANT_ID
+mso agent-profiles browser-resume GRANT_ID
+mso agent-profiles browser-revoke GRANT_ID
 ```
 
 The CLI uses the same HTTP authority and revision checks. No new public MCP tools or
 Workflow Graph profile execution nodes are claimed in this slice.
+
+`GET` and `POST /api/v1/agent-profiles/browser` list and change browser access. A grant body:
+
+```json
+{
+  "profileId": "PROFILE_ID",
+  "profileRevision": 1,
+  "project": "my-site",
+  "startUrl": "https://staging.example.com/",
+  "actions": ["click"],
+  "controls": { "save": { "role": "button", "name": "Save", "action": "click" } },
+  "keepState": false,
+  "minutes": 60
+}
+```
 
 ## Verification boundary
 
@@ -149,3 +208,16 @@ explicit local test doubles. The browser fixture exercises real lifecycle APIs,
 reload, reflow and a real missing-connection error; it does not claim live-provider
 verification. The UI follows existing AppShell typography, theme tokens, form
 controls and list/detail layout, with one-column reflow and visible task/error states.
+
+Browser access has three separate kinds of evidence:
+
+- **Test doubles:** `lib/agent/browser-session.test.ts` covers grants, stops and outcomes.
+- **Real browser, loopback fixture:** `scripts/e2e/agent-browser-profile-real.ts` goes through
+  the profile, access and run routes. The model's replies and the signed-in session are
+  scripted. Run it as a user other than root:
+
+  ```bash
+  OS_AGENT_BROWSER_EXECUTABLE=/usr/bin/chromium node_modules/.bin/vitest run --config scripts/e2e/agent-browser-profile.vitest.mts
+  ```
+
+- **Deployed host:** not tested. A live model and Firefox builds are not tested either.

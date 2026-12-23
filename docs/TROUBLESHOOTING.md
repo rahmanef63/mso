@@ -568,6 +568,43 @@ validated. Reattach/regenerate the file instead of supplying an arbitrary public
 Check the scan report. Project and skill enumeration are bounded; if `truncated:true`,
 continue with the returned cursor instead of concluding absence.
 
+### "security store is busy"
+
+MSO could not take the lock on one of its private JSON files within a few seconds. The message says
+what happened to your request, and MCP clients get the same facts in `_meta["mso/error"]`:
+
+| Field | Meaning |
+| --- | --- |
+| `outcome=not_started` | The command or workflow never began. |
+| `outcome=no_change` | A read was refused. Nothing changed. |
+| `outcome=unknown` | Part of the work may have been done. Check the current state before you repeat it. |
+| `reason=active_owner` | A running process holds the lock. |
+| `reason=contended` | Several callers were waiting at once. |
+| `reason=abandoned_guard` | A process was interrupted while it was taking the lock. Waiting does not help. |
+| `retryable=true` | Wait 2 seconds and try again, at most 3 times. |
+
+`mso_browser` status and plain file reads do not use this lock. They can work while `workflow_start`
+and shell commands are refused, because those two first prepare the session's artifact folder
+(`category=session_artifacts`). A healthy status read therefore does not prove that workflows can start.
+
+If it keeps happening, look for the reported `ref` in the server log, then list the lock files. Both
+commands read names and ages only:
+
+```bash
+journalctl --user -u mso.service --since "1 hour ago" | grep "security-store"
+```
+
+```bash
+find ~/.mso -name "*.lock" -mmin +5 -o -name "*.lock.recovery" -mmin +5
+```
+
+An empty list means the lock was only busy for a moment. A `.lock` whose process has ended is recovered
+by the next caller. A `.lock.recovery` file is never removed automatically, because removing it while
+another process is working could undo a revocation. To clear one, stop MSO, make sure no `mso` command
+is running, delete only that `.lock.recovery` file, and start MSO again. Never delete the JSON file next
+to it. If no lock file is listed and the message returns every time, it is not a busy lock: run
+`mso doctor`.
+
 ## Where to look next
 
 - release/update: `docs/DEVELOPMENT.md`, `docs/INSTALL.md`

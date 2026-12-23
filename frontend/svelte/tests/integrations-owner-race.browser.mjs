@@ -21,6 +21,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { launchChromium } from "./_browser-launch.mjs";
+import { pickWorkspace } from "./_workspace-menu.mjs";
 import { mkdirSync } from "node:fs";
 
 const OUT = "/tmp/opencode/shots";
@@ -97,9 +98,8 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(20_000);
     await page.goto(base + "/integrations");
-    const owners = page.getByRole("group", { name: "Credential owner" });
     await page.locator("#integrations-title").waitFor();
-    await owners.getByRole("button", { name: /\bBob\b/ }).click();
+    await pickWorkspace(page, "Bob");
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
     await page.locator("li.int-card", { hasText: "Stripe" }).getByRole("button", { name: /Stripe/ }).click();
     const detail = page.getByRole("region", { name: /Stripe/ });
@@ -120,7 +120,7 @@ try {
 
     // 3. Switch owner mid-flight.
     if (width === 390) await page.getByRole("button", { name: "Back to Connections" }).click();
-    await owners.getByRole("button", { name: /\bAlice\b/ }).click();
+    await pickWorkspace(page, "Alice");
     await expect(page.getByText(/Showing Alice\./, { exact: false })).toBeVisible();
     const getsBeforeRelease = gets.length;
     state.holdCreate = false;
@@ -137,7 +137,7 @@ try {
     await expect(page.getByText(/It belongs to bob;/)).toBeVisible();
 
     // 4. Error state re-enables the form and names the failure.
-    await owners.getByRole("button", { name: /\bBob\b/ }).click();
+    await pickWorkspace(page, "Bob");
     await expect(page.getByText(/Showing Bob\./, { exact: false })).toBeVisible();
     await page.locator("li.int-card", { hasText: "Stripe" }).getByRole("button", { name: /Stripe/ }).click();
     const detail2 = page.getByRole("region", { name: /Stripe/ });

@@ -21,7 +21,7 @@ import { requestWorkflowGraphStop, startWorkflowGraph } from "@/lib/workflow/gra
 import { setWorkflowScheduleConfig } from "@/lib/workflow/schedule-store";
 import { deleteWorkflowGraphRun, readWorkflowGraphRun } from "@/lib/workflow/graph-run-store";
 import { readWorkflowGraphVersion } from "@/lib/workflow/graph-version-store";
-import { deleteWorkflowVariable, setWorkflowVariable } from "@/lib/workflow/variables";
+import { changeOwnerSetting, isOwnerSetting } from "./owner-settings";
 import { requireWorkflowReceiptAuthority } from "@/lib/workflow/graph-authority";
 import { workflowTemplate } from "@/lib/workflow/templates";
 import { suggestWorkflowGraph } from "@/lib/workflow/ai-assist";
@@ -113,14 +113,9 @@ export async function handlePostWorkflow(req: MsoRequest): Promise<Response> {
         graph: await updateWorkflowGraph(session.principal, id, String(body.expected_revision ?? ""), definition(snapshot.graph), "restore", { remember: true }),
       }, { headers });
     }
-    if (action === "variable_set" || action === "variable_delete") {
+    if (isOwnerSetting(action)) {
       if (!roleAtLeast(session.context.role, "owner")) return failCode("owner_required", 403);
-      return MsoResponse.json(
-        action === "variable_set"
-          ? await setWorkflowVariable(session.principal, String(body.key ?? ""), body.value, body.secret === true)
-          : await deleteWorkflowVariable(session.principal, String(body.key ?? "")),
-        { headers },
-      );
+      return MsoResponse.json(await changeOwnerSetting(session.principal, action, body), { headers });
     }
     if (action === "ai_suggest") {
       if (!roleAtLeast(session.context.role, "owner")) return failCode("owner_required", 403);
