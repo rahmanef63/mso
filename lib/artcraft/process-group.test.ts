@@ -7,7 +7,8 @@ import { processGroupRuns } from "./process-group";
 describe("processGroupRuns", () => {
   it("does not count an unreaped zombie as a running worker", async () => {
     // `exec sleep` replaces the only parent that could reap the finished group leader.
-    const holder = spawn("sh", ["-c", "setsid sh -c 'exit 0' & echo $!; exec sleep 30"], { stdio: ["ignore", "pipe", "ignore"] });
+    // The leader waits for that, because a shell still running would reap it and leave no zombie.
+    const holder = spawn("sh", ["-c", "setsid sh -c 'until grep -q sleep /proc/$PPID/comm; do :; done' & echo $!; exec sleep 30"], { stdio: ["ignore", "pipe", "ignore"] });
     try {
       const pid = Number(String((await once(holder.stdout, "data"))[0]).trim());
       await expect.poll(() => fs.readFileSync(`/proc/${pid}/stat`, "utf8")).toMatch(/\) Z /);
