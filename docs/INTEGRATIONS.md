@@ -239,10 +239,13 @@ audit rules apply even when the selected operation reads metadata.
 | `convex.project.create` | `team`, `name` | New project and production deployment |
 | `convex.deployKey.create` | `deploymentName`, `name` | Saves a new deployment-only connection and returns its ID |
 | `convex.env.secretSetup` | `deploymentName`, `key` | Private form for a secret variable on that deployment |
+| `github.repo.access` | `owner`, `repo`, `expectedLogin`, optional numeric `repoId` | Verified login, repo ID, visibility, push permission, default branch, commit, tree and parents |
+| `github.branch.push` | GitHub pins, `branch`, `bundlePath`, `bundleSha256` | Creates one new branch from a reviewed bundle and verifies its exact tip |
+| `github.pr.ready` | GitHub pins, `number` | Marks the matching draft ready after successful checks |
 | `github.issue.create` | `owner`, `repo`, `title`, optional `body` and `labels` | Issue number, link and summary |
-| `github.pr.create` | `owner`, `repo`, `title`, `head`, `base`, optional `body` and `draft` | Pull request number, link and summary |
+| `github.pr.create` | `owner`, `repo`, `title`, `head`, `base`, optional `body`, `draft` and GitHub pins | Pull request number, link and summary |
 | `github.commit.status` | `owner`, `repo`, `ref` | Combined commit statuses and check runs at one resolved SHA |
-| `github.pr.merge` | `owner`, `repo`, `number`, optional `method` and `sha` | Merges only the checked head and returns GitHub's confirmed merge SHA |
+| `github.pr.merge` | `owner`, `repo`, `number`, optional `method`, `sha` or full GitHub pins | Merges only the checked head and returns GitHub's confirmed merge SHA |
 
 **Private variables.** The tool opens a private form on supported MCP clients.
 On clients without automatic form rendering, use `integration_setup_open` with
@@ -285,6 +288,64 @@ head SHA when merging. The default method is `merge`. Other methods are
 `squash` and `rebase`. MSO refuses missing, incomplete, pending or failed
 check evidence, including sets larger than 100 in either category. GitHub
 also enforces repository policy at merge time.
+
+### Publish a reviewed Git branch
+
+Use the same explicit `user`, `provider: "github"`, direct `connection` and
+`confirm: true` throughout. Credentials stay inside the integration. Supply
+the expected GitHub login separately from the repository owner. The account
+can belong to an organization. Example using fictional identifiers:
+
+```json
+{
+  "user": "demo", "provider": "github", "connection": "demo-work",
+  "operation": "github.repo.access", "confirm": true,
+  "arguments": { "owner": "sample-org", "repo": "example", "expectedLogin": "example-editor" }
+}
+```
+
+1. Check the returned name, visibility, `repoId`, `defaultBranch`, `baseSha` and
+   `push`. GitHub may separately reject a credential for a workflow edit, a
+   protected ref or a pull request. An inaccessible repository fails closed.
+2. In a clean checkout review the complete commit range, including historical
+   blobs. For a branch based on the verified `origin/main`, run the following.
+
+```sh
+git diff --check origin/main...feat/example
+git log -p origin/main..feat/example
+git bundle create --version=2 /absolute/staging/review.bundle feat/example ^origin/main
+git bundle verify /absolute/staging/review.bundle
+git rev-parse feat/example
+sha256sum /absolute/staging/review.bundle
+```
+
+3. The **GitHub pins** are `owner`, `repo`, `expectedLogin`, `repoId`, `baseSha`
+   and the full reviewed head `sha`. Send them to `github.branch.push` with
+   `branch: "feat/example"`, the absolute host `bundlePath` and lowercase
+   `bundleSha256`. Use a regular, single-link file in a readable MSO root.
+   A SHA-256 digest identifies bytes. Review every object before sharing the
+   file. MSO does not inspect compressed content for private data.
+4. Only Git v2 bundles up to 8 MiB with one prerequisite (the default tip)
+   and one new branch are supported. Use lowercase slash-separated names
+   such as `feat/example`, with letters, digits, hyphens or underscores.
+   The Git server receives a create-only command. No force, delete or update
+   is available. Same-tip retries verify the existing ref. A different tip
+   stops the request. `verified` records exact read-back. `created: null`
+   means the ref was verified without a complete creation acknowledgement.
+   After a transport error check the remote ref before retrying.
+5. Send the same pins to `github.pr.create` with `title`, `head: "feat/example"`,
+   `base: "main"` and `draft: true`. Verify the returned number and SHA.
+   Check `github.commit.status` against the exact SHA and expected job list.
+   Inspect any review requirements. A status query cannot predict jobs that
+   have yet to register. Use `github.pr.ready` with the pins and PR number
+   only when authorized. Use `github.pr.merge` separately after approval,
+   with the same pins, PR number and `method: "merge"`.
+6. The guarded path checks identity, repository, default base, head, source
+   repo and every reported check again. It refuses skipped and neutral runs,
+   and requires a clean merge state. GitHub enforces the expected head in its
+   merge request. Base checks and draft operations are separate API calls.
+   Inspect the resulting `github.repo.access` parents and tree after merge.
+   Existing unpinned issue, PR and status calls retain their original contract.
 
 ## Convex deployment snapshots
 

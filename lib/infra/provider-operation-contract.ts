@@ -1,5 +1,6 @@
 /** One allowlist shared by the dispatcher, form grants, support matrix and MCP schemas. */
 const repository = ["owner", "repo"];
+const githubTarget = [...repository, "expectedLogin", "repoId", "baseSha", "sha"];
 const project = ["project", "teamId"];
 export const PROVIDER_FIELDS = {
   "vercel.projects.list": ["teamId"],
@@ -10,9 +11,12 @@ export const PROVIDER_FIELDS = {
   "vercel.env.upsertPublic": [...project, "key", "target", "value"],
   "vercel.env.secretSetup": [...project, "key", "target"],
   "vercel.domains.list": project,
+  "github.repo.access": [...repository, "expectedLogin", "repoId"],
+  "github.branch.push": [...githubTarget, "branch", "bundlePath", "bundleSha256"],
+  "github.pr.ready": [...githubTarget, "number"],
   "github.issue.create": [...repository, "title", "body", "labels"],
-  "github.pr.create": [...repository, "head", "base", "title", "body", "draft"],
-  "github.pr.merge": [...repository, "number", "method", "sha"],
+  "github.pr.create": [...githubTarget, "head", "base", "title", "body", "draft"],
+  "github.pr.merge": [...githubTarget, "number", "method"],
   "github.commit.status": [...repository, "ref"],
   "convex.teams.list": [],
   "convex.projects.list": ["team", "cursor", "limit"],
