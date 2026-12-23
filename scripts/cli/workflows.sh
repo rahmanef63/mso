@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Workflow Graph CLI. Same private API as native Workflows app and workflow_graph MCP tool.
+# A secret value goes to curl on STDIN, never in argv where other processes can read it. req()
+# may send twice after a login, and STDIN cannot be replayed, so a read refreshes the session first.
+workflow_post_private() {
+  jget "/api/v1/workflows?variables=1" >/dev/null
+  req -H 'content-type: application/json' -d @- "$B/api/v1/workflows" <<<"$1"
+}
 run_workflow() {
   local sub="${1:-list}" id="" input='{}' key="" revision="" version="" wait=0 secret=false query="" prompt="" result body
   shift || true
   case "$sub" in
-    show|save|clone|delete|run|status|runs|versions|restore|template|variable-set|variable-delete) id="${1:?workflow/id required}"; shift ;;
+    show|save|clone|delete|run|status|runs|versions|restore|template|variable-set|variable-delete|http-authorize|http-revoke|http-delete) id="${1:?workflow/id required}"; shift ;;
   esac
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -19,7 +25,7 @@ run_workflow() {
       *) die "unknown workflow option: $1" ;;
     esac
   done
-  if [ "${input:0:1}" = "@" ]; then input=$(cat -- "${input:1}"); fi
+  if [ "$input" = - ]; then input=$(cat); elif [ "${input:0:1}" = "@" ]; then input=$(cat -- "${input:1}"); fi
   case "$sub" in
     list) jget "/api/v1/workflows"; return ;;
     embeds) jget "/api/v1/workflow-embeds"; return ;;
@@ -37,8 +43,12 @@ run_workflow() {
     delete) [ -n "$revision" ] || die "workflow delete requires --revision"; body=$(jq -n --arg id "$id" --arg revision "$revision" '{action:"delete",graph_id:$id,expected_revision:$revision}'); jpost "/api/v1/workflows" "$body"; return ;;
     restore) [ -n "$revision" ] && [ -n "$version" ] || die "workflow restore requires --revision <current> --version <saved>"; body=$(jq -n --arg id "$id" --arg current "$revision" --arg version "$version" '{action:"restore_version",graph_id:$id,expected_revision:$current,revision:$version}'); jpost "/api/v1/workflows" "$body"; return ;;
     template) body=$(jq -n --arg id "$id" '{action:"create_from_template",template_id:$id}'); jpost "/api/v1/workflows" "$body"; return ;;
-    variable-set) body=$(jq -n --arg key "$id" --argjson value "$input" --argjson secret "$secret" '{action:"variable_set",key:$key,value:$value,secret:$secret}'); jpost "/api/v1/workflows" "$body"; return ;;
+    variable-set) body=$(jq -c --arg key "$id" --argjson secret "$secret" '{action:"variable_set",key:$key,value:.,secret:$secret}' <<<"$input") || die "variable value must be JSON"; workflow_post_private "$body"; return ;;
     variable-delete) body=$(jq -n --arg key "$id" '{action:"variable_delete",key:$key}'); jpost "/api/v1/workflows" "$body"; return ;;
+    http-actions) jget "/api/v1/workflows?http_actions=1"; return ;;
+    http-save) body=$(jq -c '{action:"http_action_save",definition:.}' <<<"$input") || die "http-save needs a JSON definition"; jpost "/api/v1/workflows" "$body"; return ;;
+    http-authorize) [ -n "$revision" ] || die "workflow http-authorize requires --revision from http-actions"; body=$(jq -n --arg id "$id" --arg revision "$revision" '{action:"http_action_authorize",id:$id,expected_revision:$revision}'); jpost "/api/v1/workflows" "$body"; return ;;
+    http-revoke|http-delete) body=$(jq -n --arg id "$id" --arg action "http_action_${sub#http-}" '{action:$action,id:$id}'); jpost "/api/v1/workflows" "$body"; return ;;
     ai) [ -n "$prompt" ] || die "workflow ai requires --prompt"; body=$(jq -n --arg prompt "$prompt" '{action:"ai_suggest",prompt:$prompt}'); jpost "/api/v1/workflows" "$body"; return ;;
     run) [ -n "$key" ] || die "workflow run requires --key <unique-operation-id>"; body=$(jq -n --arg id "$id" --arg key "$key" --argjson input "$input" '{action:"run",graph_id:$id,input:$input,idempotency_key:$key}'); result=$(jpost "/api/v1/workflows" "$body"); id=$(jq -er .id <<<"$result") ;;
     *) die "usage: mso ${U_workflow:-workflow}" ;;

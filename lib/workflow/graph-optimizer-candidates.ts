@@ -8,7 +8,7 @@ export type InternalOptimizerCandidate = WorkflowOptimizerCandidate & {
 };
 
 const ACTION_TYPES = new Set<WorkflowGraphNode["type"]>([
-  "tool", "project_function", "project_mcp", "integration", "channel_send", "script", "agent", "subflow",
+  "tool", "project_function", "project_mcp", "integration", "http_action", "channel_send", "script", "agent", "subflow",
   "project", "folder", "skill", "knowledge", "cache", "data_table", "memory", "session", "directory",
 ]);
 

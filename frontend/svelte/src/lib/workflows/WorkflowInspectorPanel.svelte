@@ -33,6 +33,7 @@
     { value: "webhook", label: "Webhook Trigger" },
     { value: "schedule", label: "Cron / Schedule" },
     { value: "integration", label: "HTTP Request" },
+    { value: "http_action", label: "HTTP Action" },
     { value: "tool", label: "Shell / Host Action" },
     { value: "agent", label: "AI Agent" },
     { value: "condition", label: "Condition / Branch" },

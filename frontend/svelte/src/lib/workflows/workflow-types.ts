@@ -6,7 +6,7 @@ import type {
 
 export const WORKFLOW_NODE_TYPES = [
   "manual", "schedule", "webhook", "channel_trigger",
-  "tool", "project_function", "project_mcp", "integration", "channel_send", "script",
+  "tool", "project_function", "project_mcp", "integration", "http_action", "channel_send", "script",
   "agent", "subflow",
   "condition", "switch", "merge", "batch", "loop", "repeat", "wait",
   "cache", "data_table", "memory", "session", "directory", "project", "folder", "skill", "knowledge",
@@ -179,7 +179,7 @@ export function nodeBadgeOf(node: Pick<WorkflowNode, "type" | "config">): string
   if (node.type === "schedule") return "Cron";
   if (node.type === "manual") return "Manual";
   if (node.type === "channel_trigger") return "Channel";
-  if (node.type === "integration" || kind === "http") return "HTTP";
+  if (node.type === "integration" || node.type === "http_action" || kind === "http") return "HTTP";
   if (node.type === "tool" || node.type === "script") return kind === "host" ? "Host" : "Action";
   if (node.type === "agent") return "AI Agent";
   if (node.type === "condition" || node.type === "switch") return "Branch";

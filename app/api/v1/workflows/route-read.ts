@@ -14,6 +14,7 @@ import { listWorkflowGraphRuns } from "@/lib/workflow/graph-run-store";
 import { listWorkflowGraphVersions } from "@/lib/workflow/graph-version-store";
 import { resolveWorkflowGraphNodeTarget } from "@/lib/workflow/graph-target";
 import { listWorkflowVariables } from "@/lib/workflow/variables";
+import { listHttpActions } from "@/lib/workflow/http-action-store";
 import { workflowNodeCatalog } from "@/lib/workflow/node-catalog";
 import { workflowExecutionContext } from "@/lib/workflow/graph-authority";
 import { workflowTemplates } from "@/lib/workflow/templates";
@@ -42,7 +43,7 @@ async function auth(minimum: "viewer" | "operator" | "owner" = "viewer") {
 
 export async function handleGetWorkflow(req: MsoRequest): Promise<Response> {
   const q = req.msoUrl.searchParams;
-  const minimum = (q.has("variables") || q.has("data_tables") || q.has("data_table")) ? "operator" : "viewer";
+  const minimum = (q.has("variables") || q.has("data_tables") || q.has("data_table")) ? "operator" : q.has("http_actions") ? "owner" : "viewer";
   const session = await auth(minimum);
   if (!session) return failCode("unauthorized", 401);
   try {
@@ -134,6 +135,7 @@ export async function handleGetWorkflow(req: MsoRequest): Promise<Response> {
     if (q.get("catalog") === "1") return MsoResponse.json({ nodes: workflowNodeCatalog(q.get("q") ?? "") }, { headers });
     if (q.get("templates") === "1") return MsoResponse.json({ templates: workflowTemplates() }, { headers });
     if (q.get("variables") === "1") return MsoResponse.json({ variables: await listWorkflowVariables(session.principal) }, { headers });
+    if (q.get("http_actions") === "1") return MsoResponse.json({ actions: await listHttpActions(session.principal) }, { headers });
     if (q.get("data_tables") === "1") return MsoResponse.json({ tables: await listWorkflowDataTables(session.principal) }, { headers });
     if (q.has("data_table")) return MsoResponse.json({ table: await getWorkflowDataTable(session.principal, q.get("data_table")) }, { headers });
     if (q.get("runs") === "1") {

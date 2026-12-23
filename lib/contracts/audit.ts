@@ -29,6 +29,9 @@ export type AuditAction =
   | "camoufox.power"
   /** Bot desktop container lifecycle seen or changed from MSO (never a bot command). */
   | "desktop.lifecycle"
+  /** One owner-approved outbound request, and changes to which requests are approved. */
+  | "workflow.http_action"
+  | "workflow.http_action.binding"
   | "workflow.start"
   | "workflow.cancel"
   | "workflow.finish"
