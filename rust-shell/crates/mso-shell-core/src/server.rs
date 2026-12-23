@@ -13,7 +13,7 @@ use crate::managed::{
 use crate::origin::HostOrigin;
 use crate::proxy::{
     forward_api_request, forward_api_request_with_mcp, forward_managed_app_request,
-    match_route_policy, ForwardRequest, GLOBAL_MAX_BODY_BYTES,
+    match_route_policy, ForwardRequest, ProxyResponse, GLOBAL_MAX_BODY_BYTES,
 };
 use crate::sse::{
     is_assistant_stream_path, is_term_stream_path, stream_sse_request, SseRequest,
@@ -82,6 +82,17 @@ impl Drop for ConnectionSlot {
 }
 
 pub fn start_loopback_server(config: ServerConfig) -> io::Result<RunningServer> {
+    start_loopback_server_with_peers(config, None)
+}
+
+const ALFA_PEERS: &str = "/api/v1/alfa/peers";
+pub type PeerHandler = dyn Fn(&HostOrigin, &ForwardRequest<'_>) -> ProxyResponse + Send + Sync;
+
+/// The host supplies the typed adapter. The static and desktop shells have no peer route.
+pub fn start_loopback_server_with_peers(
+    config: ServerConfig,
+    peers: Option<Arc<PeerHandler>>,
+) -> io::Result<RunningServer> {
     let listener = TcpListener::bind(("127.0.0.1", config.port))?;
     let addr = listener.local_addr()?;
     let stop = Arc::new(AtomicBool::new(false));
@@ -105,11 +116,12 @@ pub fn start_loopback_server(config: ServerConfig) -> io::Result<RunningServer> 
             }
             active.fetch_add(1, Ordering::AcqRel);
             let cfg = Arc::clone(&shared_cfg);
+            let peer_handler = peers.clone();
             let slot = ConnectionSlot(Arc::clone(&active));
             // A failed spawn drops the closure, which closes the socket and frees the slot.
             let _ = thread::Builder::new().spawn(move || {
                 let _slot = slot;
-                handle_connection(&mut stream, &cfg);
+                handle_connection(&mut stream, &cfg, peer_handler.as_deref());
             });
         }
     });
@@ -122,6 +134,10 @@ fn route_body_limit(cfg: &ServerConfig, method: &str, target: &str, host: Option
         HostClass::ManagedApp(_) => GLOBAL_MAX_BODY_BYTES,
         HostClass::UnclaimedAppNamespace => DEFAULT_UNKNOWN_ROUTE_BODY_LIMIT,
         HostClass::Cockpit => {
+            if target == ALFA_PEERS {
+                // JSON escapes may expand each byte of the 24 KiB text budget sixfold.
+                return if method == "POST" { 6 * 24 * 1024 + 1024 } else { 0 };
+            }
             if is_assistant_stream_path(target) {
                 return if method == "POST" {
                     ASSISTANT_MAX_BODY_BYTES
@@ -656,7 +672,7 @@ fn is_document_navigation(req: &ParsedRequest) -> bool {
     }
 }
 
-fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
+fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, peers: Option<&PeerHandler>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
 
@@ -808,6 +824,14 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig) {
                 br#"{"error":"not_found"}"#,
             );
             return;
+        }
+        if req.target == ALFA_PEERS {
+            if let (Some(handle), Some(upstream)) = (peers, cfg.api_origin.as_ref()) {
+                let response = handle(upstream, &to_forward_req(&req));
+                let _ = write_response(stream, response.status, &response.content_type,
+                    &[("Cache-Control".into(), "no-store".into())], &response.body);
+                return;
+            }
         }
         if try_handle_native_api(stream, cfg, &req) {
             return;

@@ -1,10 +1,11 @@
+mod peers;
 #[cfg(target_os = "linux")]
 mod update_restart;
 
 use mso_shell_core::assets::AssetRoot;
 use mso_shell_core::managed::ManagedHostConfig;
 use mso_shell_core::origin::parse_loopback_origin;
-use mso_shell_core::server::{start_loopback_server, ServerConfig};
+use mso_shell_core::server::{start_loopback_server_with_peers, ServerConfig};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -107,14 +108,14 @@ fn main() {
     });
     let managed_hosts = ManagedHostConfig::from_template(managed_host_template.as_deref());
 
-    let server = start_loopback_server(ServerConfig {
+    let server = start_loopback_server_with_peers(ServerConfig {
         port,
         assets,
         api_origin,
         managed_hosts,
         native_metrics,
         native_fs_root,
-    })
+    }, Some(peers::handler()))
     .unwrap_or_else(|err| {
         eprintln!("mso-shell-host: bind failed on 127.0.0.1:{port}: {err}");
         process::exit(1);

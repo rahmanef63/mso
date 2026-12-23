@@ -1,0 +1,49 @@
+.assistant-shell .observation-page {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 0;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container: observations / inline-size;
+  color: var(--text);
+  background: var(--panel-solid);
+  padding-block: var(--feature-gap);
+  overflow-wrap: anywhere;
+}
+.observation-page .observation-content {
+  width: min(100%, 66rem);
+  margin-inline: auto;
+  padding-inline: max(var(--feature-gap), 4cqi);
+}
+.observation-page .summary-line {
+  font-size: 0.94em;
+  color: var(--muted);
+  margin: 0 0 1em;
+}
+.observation-page .empty-state {
+  padding-block: calc(var(--feature-gap) * 2);
+  border-block-start: var(--feature-rule);
+}
+.observation-page .agent-badge {
+  display: inline-grid;
+  place-content: center;
+  width: 1.95em;
+  height: 1.95em;
+  flex: none;
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel-solid));
+  color: var(--text);
+  border-radius: 50%;
+  font-size: 0.88em;
+  font-weight: 600;
+}
+.observation-page .inline-action {
+  padding: 0.2em var(--ui-control-padding);
+  margin-top: 0.55em;
+  color: var(--text);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border-radius: var(--ui-control-radius);
+}
+.observation-page .inline-action:hover { background: var(--feature-panel); }

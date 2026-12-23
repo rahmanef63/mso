@@ -3,7 +3,10 @@ name = "mso-shell-host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Loopback static Svelte host and bounded read-only API proxy binary for MSO Stage R0."
+description = "Loopback static Svelte host and bounded MSO API proxy."
 
 [dependencies]
 mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
+getrandom = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

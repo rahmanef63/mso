@@ -12,10 +12,10 @@
   border-radius: var(--feature-panel-radius);
   border: var(--feature-rule);
 }
-.assistant-shell .cockpit-grid { display: flex; }
+.assistant-shell .cockpit-grid { display: flex; position: relative; isolation: isolate; }
 .assistant-shell :is(button, input, select) { min-height: var(--ui-control-height); }
 .assistant-shell :is(.threads-pane, .drawer-pane) {
-  flex: 0 0 var(--feature-sidebar-width);
+  flex: 0 0 clamp(13.5rem, var(--feature-sidebar-width), 16rem);
   max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
@@ -32,9 +32,20 @@
   border-inline-start: var(--feature-rule);
 }
 .assistant-shell .drawer-body { flex: none; overflow: visible; }
-.assistant-shell .drawer-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.assistant-shell .compact :is(.threads-pane, .drawer-pane) { flex-basis: 100%; border: none; }
-.assistant-shell .compact:is(.has-threads, .has-inspector) .chat-pane { display: none; }
+.assistant-shell .drawer-tabs { display: flex; flex-wrap: wrap; }
+.assistant-shell .compact .drawer-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.assistant-shell .compact :is(.threads-pane, .drawer-pane) {
+  width: min(90%, 23rem); position: absolute; inset-block: 0; background: var(--panel-solid); z-index: 3;
+}
+.assistant-shell .compact .drawer-pane { inset-inline-end: 0; }
+.assistant-shell .compact .threads-pane { inset-inline-start: 0; }
+.assistant-shell .room-backdrop {
+  position: absolute; inset: 0; border-radius: 0; border: none; z-index: 2; background: var(--glass-bar);
+}
+.assistant-shell :is(button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+.assistant-shell .chat-header strong:focus { outline: none; }
 .assistant-shell .chat-pane {
   container: conversation / size;
   display: flex;
@@ -55,8 +66,10 @@
   font-weight: 500;
   letter-spacing: -0.025em;
 }
+.assistant-shell .welcome h2 { font: inherit; margin: 0.75rem 0 0.5rem; }
+.assistant-shell .welcome p { color: var(--muted); font-size: 0.875rem; letter-spacing: 0; margin: 0; }
 .assistant-shell .composer-shell {
-  width: min(calc(100% - 3rem), 46.125rem);
+  width: min(calc(100% - 3rem), 51.25rem);
   flex: none;
   margin: 0 auto 0.8125rem;
 }
@@ -74,7 +87,7 @@
   scrollbar-gutter: stable both-edges;
   gap: 1.125rem;
   min-height: 3rem;
-  padding: 1.5rem max(0.75rem, calc((100% - 46.125rem) / 2));
+  padding: 1.5rem max(0.75rem, calc((100% - 51.25rem) / 2));
 }
 .assistant-shell .chat-log > * { flex: none; }
 .assistant-shell .chat-pane > .latest {

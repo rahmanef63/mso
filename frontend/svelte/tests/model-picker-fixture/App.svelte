@@ -32,6 +32,8 @@
   let controller: ReturnType<typeof createAssistantController> | undefined;
 
   const fetcher: typeof fetch = async (input) => {
+    // This fixture exercises the legacy catalog path when provider discovery is unavailable.
+    if (String(input) === "/api/config") return new Response(null, { status: 404 });
     calls++;
     if (String(input) !== "/api/models") throw new Error(`unexpected fetch ${String(input)}`);
     if (failNext) {
@@ -65,6 +67,7 @@
   <p data-testid="calls">{calls}</p>
 
   <ChatComposer
+    sessionKey="picker-fixture"
     bind:draft
     models={view.models}
     modelsLoading={view.modelsLoading}
@@ -73,7 +76,7 @@
     activeModeLabel={null}
     onSelectModel={(model) => controller?.selectModel(model)}
     onClearMode={() => {}}
-    onSubmit={() => {}}
+    onSubmit={() => false}
     onStop={() => {}}
   />
 

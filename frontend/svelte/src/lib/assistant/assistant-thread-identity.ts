@@ -11,4 +11,20 @@ export function deriveTitle(messages: AssistantMessage[], existing: string | nul
 }
 
 export const toWireHistory = (messages: AssistantMessage[]): AssistantWireMessage[] =>
-  messages.filter((msg) => !msg.error && msg.text.trim().length > 0).map((msg) => ({ role: msg.role, text: msg.text }));
+  messages.filter((msg, index) => {
+    if (msg.error || !msg.text.trim() || msg.profileName) return false;
+    if (msg.recipient) return msg.recipient.kind === "alfa";
+    // Old saved profiles tagged the assistant reply only.
+    return msg.role !== "user" || !messages[index + 1]?.profileName;
+  }).map((msg) => ({ role: msg.role, text: msg.text }));
+
+export function markInterruption(messages: AssistantMessage[], error?: string): AssistantMessage[] {
+  const last = messages.at(-1);
+  if (!last || last.role !== "assistant" || last.error) return messages;
+  const external = last.recipient?.kind === "peer" || last.recipient?.kind === "agent";
+  if (!external && !last.text && !last.reasoning) return messages.slice(0, -1);
+  return [...messages.slice(0, -1), {
+    ...last, updatedAt: Date.now(), status: external ? "unknown" : "canceled",
+    error: external ? "Stopped waiting. Check delivery before sending again." : error,
+  }];
+}
