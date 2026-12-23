@@ -28,6 +28,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` give the Change OS checks their own file
 
+**Docs**
+
+- distinguish the Svelte workspace from the Rust backend cutover
+
 ## 2026-12-22
 
 **Added**

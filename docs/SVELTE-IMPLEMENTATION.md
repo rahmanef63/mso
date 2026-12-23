@@ -1,208 +1,91 @@
-# Svelte implementation and cutover plan
+# Svelte implementation and cutover
 
-Status: implementation restarted on 2026-11-09 at the owner's request, expanded on 2026-11-21 to
-the **hybrid Svelte 5 static UI + Rust shell track** (see [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md)),
-completed full Next.js removal on **2026-11-23**, updated on **2026-11-24** with OS shell
-restoration, `public/` asset packaging SSOT, build SHA/mode identity and offline mock demo
-mode, and corrected on 2026-11-29 against the actual tree. Deliver tested, reviewed
-increments to main; do not wait for the full rewrite to integrate completed work. This
-supersedes the paused product decision in `docs/archive/MSO-MIGRATION.md`, not its measurements.
+**The MSO workspace is Svelte 5.** In the [audited source `f16b5dc`](https://github.com/rahmanef63/mso/tree/f16b5dc69109b95a82e83ab0b93ac1efac077008) on 2026-12-23, all 43 registered window IDs resolve to Svelte components. That is a count of window entry points, not a claim that every URL, external tool, backend route or physical device has completed migration. The [migration status](./MIGRATION-STATUS.md) owns the historical milestone scores and the current Svelte UI + Rust server target.
 
-Every count in this file was re-read from the tree on 2026-11-29. Where a claim is now only
-partially true, the row says so instead of carrying a "Complete" label.
+## How the workspace loads
 
-## Overall progress snapshot (2026-11-29)
+| Question | Evidence at the audited commit |
+|---|---|
+| What does the browser load? | Both SvelteKit page templates, `/` and the catch-all, mount `WorkspaceRoot`. SSR is disabled. The [static adapter](../frontend/svelte/vite.config.js) builds `frontend/svelte/build` with an `index.html` fallback. See [route sources](../frontend/svelte/src/routes/) and [workspace](../frontend/svelte/src/lib/shell/WorkspaceRoot.svelte). |
+| How many built-in windows use Svelte? | **43/43.** `APP_SLUGS` and `DOCK_APPS` in the [shell registry](../frontend/svelte/src/lib/shell/shell-registry.ts) match all 43 entries in [the lazy loader](../frontend/svelte/src/lib/shell/LazyWindowBody.svelte). They target **38 distinct `.svelte` files**: six Jellykit IDs intentionally use one component. Role filters affect what a particular user can launch. |
+| How is the code organized? | [25 feature-module contracts](../frontend/svelte/src/lib/feature-contracts.ts): 20 frame, 2 iframe, 2 support, 1 shell. These group related code and are not 25 routes. The [feature catalog](./SLICE-CATALOG.md) describes them. |
+| What source files were counted? | Under `frontend/svelte/src`, Git tracks **299 `.svelte`**, **318 `.ts`** and **61 `.css`** files. TypeScript and CSS support the Svelte UI; their presence is not a remaining React percentage. No `.tsx` or `.jsx` files under `frontend`, `app`, `lib` or `scripts`; neither frontend nor root manifest or resolved Bun packages require React, React DOM or Next.js. |
+| What serves it? | By default [Bun](../scripts/server.mjs) runs the [Web Fetch router](../lib/http/router.ts), which tries matching route handlers before the [static asset/SPA fallback](../lib/http/static-assets.ts). The [optional Rust cockpit](./RUST-SHELL-PLAN.md#run-the-rust-host) can serve the same frontend build in front of the Bun API. The presence of a Svelte component is not evidence of a Rust API implementation or a deployed host version. |
 
-Formula-based milestone progress (see [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md) for full weights):
+### Which browser surfaces are not whole Svelte pages?
+
+- In-app Integrations loads [`IntegrationsView.svelte`](../frontend/svelte/src/lib/integrations/IntegrationsView.svelte). A **direct request** to [`/integrations`](../app/integrations/route.ts), [`/integrations/embed`](../app/integrations/embed/route.ts) or [`/integrations/manager`](../app/integrations/manager/route.ts) hits a standalone [HTML document](../lib/infra/setup-page.ts) before the SPA fallback. Its provider navigation can mount the [shared Svelte module](../frontend/svelte/src/lib/integrations/manager-provider-navigation.ts); a DOM fallback remains.
+- [OAuth consent](../app/oauth/authorize/route.ts) returns server-generated HTML. [MCP app resources](../lib/mcp/ui-resources.ts) are HTML for MCP clients. Neither is another dock window or evidence that Next.js is still running.
+- The [n8n](../frontend/svelte/src/lib/runtime-apps/N8nApp.svelte), [T3](../frontend/svelte/src/lib/runtime-apps/T3Workspace.svelte) and [Camoufox](../frontend/svelte/src/lib/runtime-apps/CamoufoxViewer.svelte) windows can embed separate dashboards or a remote viewer. MSO builds the surrounding UI, not those external products. [Jellykit](../frontend/svelte/src/lib/jellykit/JellykitCategoryApp.svelte) is a Svelte directory that **links out** to the tools.
+
+## Feature ledger: 43 registered window IDs
+
+Each ID below has a Svelte entry. The third column describes what a user sees, not a claim that every operation, provider or device has passed a live test.
+
+| Area | Registered IDs | What the window provides |
+|---|---|---|
+| Agents | `assistant`, `agent-group`, `agent-vault`, `memory`, `organization` | Alfa chat and recorded sessions, group discussions, vault notes, memory graph and organization tree. Their records, permissions and execution capabilities come from the backend. |
+| Files | `files`, `editor`, `explorer` | Filesystem browser, code/text editor and resource explorer for session artifacts. |
+| Host and devices | `terminal`, `devices`, `processes`, `services` | PTY terminal, device management, metrics, process and service inventory. Service controls depend on host policy. |
+| Software | `apps`, `packages`, `store`, `extensions`, `create-app` | Managed app lifecycle, local package-cache viewer, catalog, extensions and manifest editor. Opening a window does not install a package. |
+| Automation | `workflows`, `task-scheduler`, `task-manager` | Workflow graph editor, schedules and task status. The UI does not replace the host runner. |
+| Connections | `integrations`, `channels`, `infra` | Integration directory and provider setup, channel bindings, infrastructure inventory. Provider availability depends on host configuration. |
+| Shell and settings | `docs`, `settings`, `shell-settings`, `clipboard`, `inspector` | Documentation, account/host settings, shell appearance, workspace clipboard and focused-window details. |
+| Media and editing | `media`, `pickers`, `image-editor`, `media-studio`, `reel-editor` | Previews, pickers, image layers and editing controls, media projects and the reel timeline. |
+| Runtimes | `camoufox`, `bot-desktops`, `n8n`, `t3` | MSO controls and diagnostics; remote sessions and embedded third-party views remain separate. |
+| Jellykit directory | `jellykit`, `jellykit-pdf`, `jellykit-images`, `jellykit-video`, `jellykit-audio`, `jellykit-developer` | Hub and category views share one component. Opening a listed tool leaves the MSO directory. |
+
+Authentication is [support code](../frontend/svelte/src/lib/auth/); Quicklinks is a [Settings section](../frontend/svelte/src/lib/settings/settings-sections.ts). Neither is an additional registered app ID. The macOS, Windows, Dashboard, iOS and Android layouts present the same workspace.
+
+## Run the UI: demo, API development or Rust cockpit
+
+**Mock demo.** After installing dependencies as in the [README](../README.md#try-the-demo-locally), start the local Vite server:
+
+```sh
+cd frontend/svelte
+MSO_DEMO_MODE=1 bun run dev
+# Open http://127.0.0.1:5173/
+```
+
+The [demo adapter](../frontend/svelte/src/lib/demo/demo-adapter.ts) and [fixtures](../frontend/svelte/src/lib/demo/demo-responses.ts) handle `/api/*` requests in memory; file actions operate on a virtual filesystem. The browser still fetches the UI and its assets. No live MSO API or credentials are needed. To preview the built demo instead, run `MSO_DEMO_MODE=1 bun run build && bun run preview` in that directory.
+
+**Development with a real API.** Run these in separate terminals from the repository root. This mode talks to your host; do not use it in place of a mock for testing destructive actions.
+
+```sh
+# 1. Bun API (with an appropriately configured local development installation).
+bun run start --hostname 127.0.0.1 --port 3000
+
+# 2. Vite on http://127.0.0.1:5173/ with its loopback-only API proxy.
+cd frontend/svelte
+MSO_SVELTE_API_ORIGIN=http://127.0.0.1:3000 bun run dev
+```
+
+The [Vite proxy](../frontend/svelte/tooling/backend-proxy.mjs) is for development/preview, not the production authorization policy. `node scripts/check-proxy-parity.mjs` compares its route list to the Rust proxy policy and checks intentional differences.
+
+**Static build and Rust cockpit.** `bun run svelte:build` packages the UI; Bun can serve it directly. For the optional Rust cockpit, follow [Run the Rust host](./RUST-SHELL-PLAN.md#run-the-rust-host): keep Bun on loopback port 4005 and start Rust on 4174. The cockpit adds [Alfa peer listing and actions](./progress/2026-12-23-alfa-control-room.md) (`GET/POST /api/v1/alfa/peers`), which standalone Bun does not expose. The [runtime selector](../scripts/hybrid-runtime.mjs) reports a selection or fallback; selecting a plan alone does not launch a process.
+
+### Asset packaging and build identity
+
+- Edit the root `public/` assets, not the generated copy. The [asset tooling](../frontend/svelte/tooling/public-assets.mjs) lists the packaged directories (wallpapers, app icons, branding and demo media) and SVG/PNG/PWA icons in `PUBLIC_ASSET_ENTRIES`. Vite dev serves assets from `public/` and leaves reserved backend paths alone. On build, the [static adapter](../frontend/svelte/vite.config.js) copies the listed assets without Markdown into `frontend/svelte/build/`. The preview server sends missing non-document asset requests to a 404 rather than returning HTML; app page loads can use the SPA fallback.
+- The UI reads [`__MSO_BUILD_SHA__` and `__MSO_BUILD_MODE__`](../frontend/svelte/src/app.d.ts). The SHA comes from a valid `MSO_BUILD_SHA`, `VERCEL_GIT_COMMIT_SHA` or `GITHUB_SHA`, then the Git checkout. When Git is unavailable the archive fallback uses a valid `NEXT_PUBLIC_COMMIT_SHA`, otherwise `dev`. `MSO_DEMO_MODE=1` stamps `demo`; otherwise the build uses Vite’s mode.
+- After building, inspect `frontend/svelte/build/build-meta.json`: it contains `sha`, `buildSha`, `buildId`, `mode`, `builtAt` and the sorted `assets` list. On a normal checkout with no override, compare `sha` to `git rev-parse --short=12 HEAD`. Checking this file locally identifies a **build**, not a running installation.
+
+## Verification and remaining cutover work
+
+At the audited commit `frontend/svelte/tests/` contains **192 `*.test.ts` files** and **45 `*.browser.mjs` files** directly in that directory. These are file counts, not successful test runs. The [frontend package scripts](../frontend/svelte/package.json) distinguish the unit suite, selected browser journeys and the shell matrix. For a focused check of shell profiles, lazy modals, Jellykit links and workspace media handoff:
+
+```sh
+cd frontend/svelte
+node --test tests/shell-design.test.ts tests/shell-lazy-modals.test.ts \
+  tests/jellykit-catalog.test.ts tests/workspace-root-media-wiring.test.ts
+```
+
+**Still open:** the [physical iPhone checklist](./CUTOVER-RUNBOOK.md#43-ios-safari-standalone-pwa) needs standalone navigation from the Home Screen, safe areas in portrait and landscape, authenticated session persistence after force-quit/relaunch, and terminal/assistant stream recovery after suspension. Responsive browser tests, repository counts and a successful build do not close these four checks or prove what any host currently serves.
+
+## Historical checkpoint: 2026-11-29
+
+The November ledger recorded this weighted milestone (quoted verbatim, **not** the current migration score):
 
 - **Svelte Static Frontend Track:** **~96.0%** (**Inc. 1-4 = 100%**, Next.js removed 2026-11-23, **Inc. 5 = 70%** with asset SSOT, build identity, Settings/Files restoration across five shells, and offline demo mode).
-- **Registered surface:** **34 app IDs** in `APP_SLUGS` (`frontend/svelte/src/lib/shell/shell-registry.ts`) and **34 loaders** in `LazyWindowBody.svelte`; **23 feature modules** (`frontend/svelte/src/lib/` directory count, enforced by `scripts/check-docs.mjs`); **5 / 5 OS chromes** (`macos`, `windows`, `dashboard`, `ios`, `android`); **5 on-demand `LazyModals`** (`palette`, `control`, `forceQuit`, `shortcuts`, `lock`); iOS PWA standalone manifest and safe-area insets.
-- **Rust Shell Track:** **100%** as of 2026-12-13 in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md) (**R0 through R4 = 100%**). The 2026-11-29 snapshot below is not the score.
-- **Backend HTTP Runtime:** zero-Next Web Fetch router (`scripts/server.mjs` + `lib/http/router.ts`, including `/sw.js -> /api/sw` rewrite) serving `app/api/**` and `app/mcp/**` handlers plus `frontend/svelte/build`.
-- **Test surface:** **77** unit test files in `frontend/svelte/tests/*.test.ts` plus **3** Chromium journeys (`creative-image-editor.browser.mjs`, `creative-reel-editor.browser.mjs`, `t3-workspace.browser.mjs`).
 
-Correction against earlier revisions of this file: the app-ID count was previously written
-as 33. `APP_SLUGS`, `DOCK_APPS` and `LOADERS` each hold exactly 34 entries, `t3` included.
-The module count was previously written as "22 core + 1 demo". The directory count under
-`frontend/svelte/src/lib/` is 23, and `feature-contracts.ts` declares 23 surfaces (`frame`
-18, `support` 2, `iframe` 2, `shell` 1). Earlier text in this file also described "4-tab
-Settings"; `SECTIONS` in `settings/settings-sections.ts` now declares eleven (`a2a` restored).
-
-## Asset packaging SSOT (`public/` -> `frontend/svelte/build/`)
-
-`public/` at repository root is the single source of truth for static wallpapers, app icons,
-branding, demo media and PWA icons. Packaging is owned by
-`frontend/svelte/tooling/public-assets.mjs` and wired into `frontend/svelte/vite.config.js`:
-
-- **Packaged entries (`PUBLIC_ASSET_ENTRIES`):** `wallpapers`, `app-icons`, `brand`,
-  `demo-media`, `icon.svg`, `icon-maskable.svg`.
-- **Dev server (`vite dev`):** `msoPublicAssetsPlugin.configureServer` serves matching files
-  directly from `public/` while bypassing reserved backend prefixes (`/api`, `/_next`, `/mcp`,
-  `/oauth`, `/.well-known`, `/a2a`).
-- **Static build (`vite build`):** `createMsoStaticAdapter` and `closeBundle` invoke
-  `syncPublicAssets(PUBLIC_DIR, BUILD_DIR, meta)` so every build outputs a self-contained
-  `frontend/svelte/build/` tree with all public assets and `build-meta.json`.
-- **Preview server (`vite preview`):** `msoPublicAssetsPlugin.configurePreviewServer` serves
-  files from `frontend/svelte/build/`, returns strict `404 text/plain` for missing extensioned
-  assets (preventing HTML MIME fallback for missing `.webp` or `.js` files), and falls back
-  extensionless deep-link paths (e.g. `/settings`, `/files`) to `index.html`.
-
-## Build SHA and mode identity
-
-Every Svelte build stamps verifiable build identity in two places
-(`frontend/svelte/vite.config.js` and `frontend/svelte/tooling/public-assets.mjs`):
-
-1. **Compile-time globals (`frontend/svelte/src/app.d.ts`):**
-   - `__MSO_BUILD_SHA__`: resolved in order from `MSO_BUILD_SHA`, `VERCEL_GIT_COMMIT_SHA`,
-     `GITHUB_SHA`, `git rev-parse --short=12 HEAD`, or `"dev"`.
-   - `__MSO_BUILD_MODE__`: `"demo"` when `MSO_DEMO_MODE=1`, otherwise Vite's `mode`
-     (`"development"` or `"production"`).
-2. **Build manifest (`frontend/svelte/build/build-meta.json`):** JSON record
-   `{ sha, buildSha, buildId, mode, builtAt, assets }` listing the exact SHA, build ID,
-   mode, ISO timestamp and the sorted non-Markdown asset inventory copied from `public/`.
-
-## Workflows: offline mock demo vs Svelte + Rust/Node integration
-
-Keep offline UI preview and live backend integration strictly separate.
-
-### 1. Offline mock demo workflow (zero VPS, zero login, zero network)
-
-Run one command from the repository root:
-
-```bash
-cd frontend/svelte && MSO_DEMO_MODE=1 bun run build && bun run preview
-```
-
-Or append `?demo=1` (or `?demo=true`) to any served Svelte UI URL. When demo mode is active:
-
-- `frontend/svelte/src/lib/demo/demo-adapter.ts` (`isDemoMode`, `createDemoFetch`,
-  `installDemoFetch`, `uninstallDemoFetch`) intercepts all `/api/*` requests purely in memory
-  with zero calls reaching the network or host backend.
-- Includes a mutable in-memory virtual filesystem rooted at `/home/demo` (`list`, `read`,
-  `write`, `mkdir`, `delete`, `copy`, `move`, `search`, `usage`), session-only `/api/prefs`,
-  synthetic auth (`demo-visitor`, role `owner`), synthetic monitor stats, processes and
-  services, workflows, and fixtures for the registered app IDs.
-- `frontend/svelte/src/lib/demo/DemoBanner.svelte` renders a high-contrast banner showing
-  `Demo mode · Offline synthetic data · Build <sha>` plus an independent viewport preview
-  size selector (`Desktop 1440px`, `Tablet 820px`, `Phone 390px`) separate from the OS shell
-  selector.
-
-### 2. Svelte + Rust/Node live integration workflow
-
-Run the backend host (Node zero-Next server or Rust hybrid shell) and attach the Vite proxy
-against loopback only (`frontend/svelte/tooling/backend-proxy.mjs`, carrying the route
-allowlist and CSRF depth-2 checks):
-
-```bash
-# Terminal 1: start live MSO backend on 127.0.0.1:3000 (Node server or Rust hybrid runtime)
-bun run start
-# (or: MSO_RUNTIME=hybrid node scripts/hybrid-runtime.mjs)
-
-# Terminal 2: run Svelte dev server proxying /api/* to the local backend
-cd frontend/svelte && MSO_SVELTE_API_ORIGIN=http://127.0.0.1:3000 bun run dev
-```
-
-For production static serving without Vite, build once (`bun run svelte:build`) and run
-`bun run start` (Node server) or `MSO_RUNTIME=hybrid node scripts/hybrid-runtime.mjs` (Rust
-`mso-shell-host` serving `frontend/svelte/build` plus proxying and handling `/api/*`).
-
-The dev proxy route table currently holds **91** exact routes and **4** route-family prefixes,
-kept in lockstep with the Rust policy table by `scripts/check-proxy-parity.mjs`. It is a
-development and preview mirror; it is not the production trust policy.
-
-## Integration milestones
-
-| Increment | Weight | Deliverable and acceptance | State | Progress |
-|---|---|---|---|---|
-| 1 | 10% | Independently built static Svelte entry; existing session and one-shot metrics; cancellation, malformed/auth/error/retry tests; light/dark narrow/desktop browser proof | Merged on `main` (PR #285, 2026-11-09); audited 2026-11-21 | **100%** |
-| 2 | 15% | Real login, pending-device guidance, logout, 128-bit device ID, Owner device approvals/role/inline-revoke, CSRF depth-2, split-origin/MCP edge, plus first-login onboarding, `/api/auth/account` and `/api/auth/password` rotation | **Complete and verified locally (100%)** | **100%** |
-| 3 | 25% | Window store, `<WindowFrame>` + `<svelte:boundary>`, History URL sync, layout persistence, `files` manager, `terminal` (PTY + live SSE), Service Center | **Complete and verified locally (100%)** | **100%** |
-| 4 | 35% | 34 registered app IDs, 23 feature modules, 5 OS chromes, Files Search/Copy/Move UI, Workflows SVG topology, eleven-section Settings across five navigation modes, `LazyModals`, contract tests and Chromium journeys | **Structurally complete; module depth varies by ledger below** | **100%** |
-| 5 | 15% | Full Next.js removal (2026-11-23), fail-safe runtime selector, cutover drill, same-host benchmark, iOS PWA manifest and safe-area, and [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md). The cockpit hostname reaches the Rust shell. Real-device Home Screen launch and login-cookie persistence are in progress. The score is 60% in [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). | **In progress (60% in the score file)** | **60%** |
-
-Increment 4 says "structurally complete" because registration, lazy loading and contracts
-are complete for all 34 app IDs, while individual modules differ in depth. The ledger below
-states that per module rather than asserting uniform completion.
-
-## Feature status ledger (34 registered app IDs, 23 modules)
-
-Status vocabulary: **Complete** means the described interaction is implemented and covered
-by at least one test in `frontend/svelte/tests/`. **Read-only** means the surface renders host
-state with deliberately no mutation control. **Partial** names the missing part.
-
-| App ID | Module | State |
-|---|---|---|
-| `assistant` | `assistant` | **Complete:** `/api/models`, `POST /api/assistant` incremental SSE, IME-safe composer, Stop/Retry/New chat |
-| `auth` | `auth` | **Complete:** session probe, password login, pending-device state, logout, 128-bit device ID, Owner device approval, role change and inline revoke, first-login onboarding, `/api/auth/account` and `/api/auth/password` rotation |
-| `files` | `files` | **Complete:** `fs/list`, parent traversal, `fs/read`, `fs/write`, `fs/mkdir`, inline two-step delete confirm, Search/Copy/Move panel, five shell presentations (`finder`, `explorer`, `ios-files`, `android-files`, `dashboard`) |
-| `editor` | `editor` | **Complete:** `fs/read` and `fs/write`, language and buffer stats, scroll-synced gutter, `Ctrl/Cmd+S`, Revert, dirty-close guard, draft in the exact-window store |
-| `terminal` | `terminal` | **Complete:** `@xterm/xterm` (`^6.0.0`) + `@xterm/addon-fit` VT100 emulation (`term/open`, raw UTF-8 SSE `term/stream`, serialized `term/input`, resize, sticky Ctrl/Alt mobile keybar, theme sync) |
-| `settings` | `settings` | **Partial (idle timer pending):** eleven sections (`appearance`, `quicklinks`, `models`, `mcp`, `memory`, `a2a`, `system`, `account`, `updates`, `audit`, `about`) including Browser Backup, Account Avatar, OpenAI OAuth, Project MCP, and Auto-lock preference (persists to `/api/prefs`; shell idle timer consumer in `WorkspaceRoot.svelte` pending); single in-Settings update signal; Owner-only audit |
-| `shell-settings` | `shell` | **Complete:** `ShellSettingsApp.svelte` over `/api/prefs` for independent desktop and mobile shells, theme, wallpaper, font scale, reduce-glass, high-contrast and reduced-motion |
-| `processes` | `monitor` | **Complete:** live CPU/RAM/Disk/Uptime via `/api/v1/sys/stats`, `/api/v1/sys/processes`, Rust `--native-metrics` compatible |
-| `services` | `monitor` | **Read-only with Owner-gated actions:** `/api/v1/sys/services` inventory; lifecycle actions require `OS_SERVICE_CONTROL_UNITS` allowlisting, and the panel states that limit |
-| `packages` | `managed-apps` | **Read-only:** local package cache view. The panel states that MSO does not refresh, install or upgrade packages from it |
-| `apps` | `managed-apps` | **Complete:** `/api/v1/managed-apps` lifecycle, logs, backups + rollback/restore, remote/SSH probe, embedded proxy view, split-origin routing |
-| `store` | `catalog` | **Complete:** `/api/v1/app-catalog` + `/api/v1/shell-apps` connect external app, manifest import, local/SSH discovery, domain binding, uninstall with inline confirm |
-| `extensions` | `catalog` | **Complete:** Modular Features (`/api/v1/features`), Skills and Recipes (`/api/skills`), Skill Market (`/api/v1/skill-market`), and MCP Extension Installer (`/api/v1/project-mcp`) |
-| `infra` | `infra` | **Complete:** Owner-only `/api/v1/infra/providers`, single canonical `convex` provider, zero secret rendering |
-| `integrations` | `integrations` | **Complete:** Owner-only `/api/v1/integrations`, single canonical `convex` provider, one-time setup grant flow, zero secret rendering |
-| `channels` | `integrations` | **Complete:** Owner-only `/api/v1/channels` inventory plus non-destructive connectivity Test |
-| `memory` | `memory-graph` | **Complete:** Owner-only `/api/v1/memory-graph` counts, kind filter, search, neighbour edges, radial/web/layered layouts with pan, zoom and fit, Open-in-Editor handoff |
-| `organization` | `organization` | **Complete:** `/api/v1/organization` units and seats hierarchy, search, runtime status badges, editor drawer and inspector |
-| `workflows` | `workflows` | **Complete:** `/api/v1/workflows` list plus `?runs=1`, SVG topology with `computeFitViewport`, `clampZoom`, `bezierEdgePath`, node move and pan, inspector and library rail |
-| `agent-vault` | `agent-vault` | **Complete:** Owner-only `/api/v1/agent-vault` loader, sync, snapshot summary, plain-text note viewer |
-| `agent-group` | `agent-group` | **Complete:** Owner-only `/api/v1/agent-groups` cards, members, run prompt and active-run stop |
-| `docs` | `docs` | **Complete:** structured `/api/changelog` parser with zero `{@html}`, filter and Quick Reference tab |
-| `media` | `media` | **Complete:** `/api/v1/fs/raw` viewer for image, audio and video with text and unsupported fallback |
-| `pickers` | `media` | **Complete:** 24-entry SVG icon catalog across 8 categories plus live `/api/v1/stock/search` image grid |
-| `create-app` | `create-app` | **Complete:** Owner-only `/api/v1/shell-apps` registry, inline two-step remove, schema-v1 create form |
-| `camoufox` | `runtime-apps` | **Complete:** `/api/v1/camoufox/service` start plus two-step stop, `/api/v1/camoufox/session` with masked credentials and safe viewer link |
-| `bot-desktops` | `runtime-apps` | **Complete:** `/api/v1/desktop/containers`, screenshot preview, logs viewer, start plus inline two-step stop/restart |
-| `n8n` | `runtime-apps` | **Complete with external dependency:** managed-app health, version and diagnostic bridge, safe dashboard link and install guidance. The embedded frame depends on the operator's n8n instance; a missing instance is a configuration fact, not a frontend bug |
-| `t3` | `runtime-apps` | **Complete with external dependency:** reads the managed T3 app record, links to T3 Connect and can embed it. MSO does not sign in to or start a T3 server |
-| `image-editor` | `creative` | **Complete:** `/api/v1/fs/raw` loader, multi-layer stack (image, drawing, text, shape), Select/Crop/Brush/Eraser/Text/Shape tools, tone sliders, filter presets, undo/redo with `Ctrl/Cmd+Z`, zoom Fit/50/100/200, PNG/JPEG/WebP export and `/api/v1/fs/write` save |
-| `media-studio` | `creative` | **Complete:** multi-asset project workspace over `/api/v1/fs/raw`, reorder and remove clips, live preview and duration total |
-| `reel-editor` | `creative` | **Complete:** vertical 9:16 preview frame, caption overlay, clip timeline add/reorder/remove, scrub slider and `MM:SS` timecode |
-| `clipboard` | `shell` | **Complete:** `ClipboardPanel.svelte` over the shell clipboard store |
-| `inspector` | `shell` | **Complete:** `InspectorPanel.svelte` renders the focused window's payload |
-| `quicklinks` | `settings` | **Complete:** `/api/prefs` quicklinks list, safe `http(s)` validation, Owner-only add and inline two-step remove |
-
-Two surfaces exist in the registry without a dedicated feature-module directory and are
-served by the shell: `clipboard` and `inspector`. That is intentional; they share the exact
-window store with the shell.
-
-## Known gaps and unverified claims
-
-1. **No end-to-end acceptance suite named `acceptance.e2e.ts`.** The Chromium coverage is
-   three focused journeys (`creative-image-editor`, `creative-reel-editor`,
-   `t3-workspace`) plus the shared `browser.mjs` harness. A prior revision of `docs/PRD.md`
-   and `docs/implementation-plan.md` claimed a broader acceptance suite; it does not exist in
-   this tree.
-2. **`check-features.mjs` enforces full module governance.** All eight ratchets in
-   `feature.boundaries.json` are actively computed (`slicesWithoutBarrel`,
-   `slicesWithoutTests`, `frameSlicesWithoutAppFrame`, `rawConfirmCalls`,
-   `rawLocalStorageSlices`, `minifiedProductionFiles`, contract completeness, and orphan
-   checks).
-3. **`--feature-sidebar-width` has no consumer.** Three further feature tokens are read only
-   with inline fallbacks. This is not a working layout scale.
-4. **Tier 2 / Tier 3 parity items remain open.** Assistant CRUD/approvals, n8n wizard/embeds,
-   Reel Editor video render/keyframes, `/monitor` + Slice Resources, `/install` bootstrap page,
-   and shell polish (Hot Corners, App Switcher, Notification Center, Widget Picker, Live
-   Wallpapers, Auto-lock shell idle timer).
-5. **The real-device iPhone check is in progress.** Home Screen launch, notch insets,
-   login-cookie survival after force-quit, and SSE recovery after backgrounding are not
-   counted as done. The cockpit hostname already reaches the Rust shell.
-6. **Stage R1 bundles exist.** Linux, macOS, and Windows uploads are recorded in
-   [`MIGRATION-STATUS.md`](./MIGRATION-STATUS.md). This 2026-11-29 snapshot is not the score.
-
-## Measurement and final cutover gate
-
-`scripts/hybrid-runtime.mjs` selects between Node (`scripts/server.mjs`) and Rust hybrid
-(`mso-shell-host`) with automatic fail-safe fallback and zero state conversion.
-`scripts/bench-hybrid-same-host.mjs` captures exact SHA, Node version, CPU/RAM, Rust startup
-(2.75 ms), idle/active RSS (2.6/2.8 MiB), HTML plus CSP TTFB (0.455 ms p50) and native
-`fs_jail` search (0.480 ms p50).
-
-Do not switch `mso.service` in production without live-host rollback verification and
-real-device proof for desktop, narrow mobile and iOS PWA standalone mode.
+The [December 13 hybrid milestone](./MIGRATION-STATUS.md#historical-milestone-score-2026-12-13) uses later acceptance evidence. Neither score estimates how much of the subsequent Bun-to-Rust server target is complete. The [original implementation rows and open gaps](https://github.com/rahmanef63/mso/blob/f16b5dc69109b95a82e83ab0b93ac1efac077008/docs/SVELTE-IMPLEMENTATION.md#L125-L198) preserve the historical per-feature notes; the [original asset/build instructions](https://github.com/rahmanef63/mso/blob/f16b5dc69109b95a82e83ab0b93ac1efac077008/docs/SVELTE-IMPLEMENTATION.md#L31-L62) are available for that snapshot.

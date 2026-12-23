@@ -16,7 +16,7 @@ It fits one technical owner, or a small trusted team that shares one server. It 
 ## Desktop
 [![MSO desktop tour with Alfa, project files, integrations, workflows and the Windows launcher](./docs/media/demo.gif)](./docs/media/demo.gif)
 
-The Svelte 5 interface has macOS, Windows, Dashboard, iOS and Android layouts. Right-click the desktop to edit widgets or press **Ctrl+K** for commands. The recordings use synthetic data.
+One Svelte 5 workspace provides the macOS, Windows, Dashboard, iOS and Android layouts. Its [window registry and implementation ledger](./docs/SVELTE-IMPLEMENTATION.md) distinguish the windows MSO builds from the external tools they display. Right-click the desktop to edit widgets or press **Ctrl+K** for commands. The recordings use synthetic data.
 
 ## Mobile and CLI
 | iOS and Android | Interactive `mso` Agent terminal |
@@ -27,11 +27,11 @@ The Svelte 5 interface has macOS, Windows, Dashboard, iOS and Android layouts. R
 Still images: [desktop and mobile](./docs/media/mso-hero.webp) · [CLI](./docs/media/mso-cli.webp)
 
 ## Try the demo locally
-This needs Git, Node and Bun, plus a C++ toolchain and Python 3 for one native module. The demo uses synthetic data in the browser: no password, no server, no access to your files.
+This needs Git, Node and Bun, plus a C++ toolchain and Python 3 for one native module. Vite serves the demo on your computer. The browser uses synthetic API responses and an in-memory filesystem; you do not need to start the MSO API, sign in or give the demo access to your Linux files.
 ```bash
 git clone https://github.com/rahmanef63/mso.git && cd mso
 bun install --frozen-lockfile && bun run svelte:install
-MSO_DEMO_MODE=1 bun run dev      # open http://localhost:3000
+cd frontend/svelte && MSO_DEMO_MODE=1 bun run dev   # open http://127.0.0.1:5173
 ```
 
 ## Minimum machine specs
@@ -78,7 +78,7 @@ ChatGPT, Claude Code, Codex and other Model Context Protocol clients can use MSO
 [MCP V3 tools](./docs/mcp/README.md) · [ChatGPT setup](./docs/CHATGPT-PLUGIN.md) · [Protocol and security](./docs/MCP.md) · [Panduan Bahasa Indonesia](./docs/MCP-HOW-TO.md)
 
 ## Rust host
-Bun runs the default server and the full API. An optional Rust host can serve the interface in front of it: `bun run build:rust`, then `bun run start:rust` with Bun on port 4005. [How to run it](./docs/RUST-SHELL-PLAN.md#run-the-rust-host) · [Migration status](./docs/MIGRATION-STATUS.md)
+Bun serves the default application API. The optional Rust cockpit serves the same Svelte build, forwards supported requests to Bun, and adds its own Alfa peer endpoint (`GET/POST /api/v1/alfa/peers`); standalone Bun does not provide it. To try the cockpit, build the UI and run `bun run build:rust`, then `bun run start:rust` with Bun listening on loopback port 4005. [How to run it](./docs/RUST-SHELL-PLAN.md#run-the-rust-host) · [Migration status](./docs/MIGRATION-STATUS.md)
 
 <!-- comparison:start -->
 
