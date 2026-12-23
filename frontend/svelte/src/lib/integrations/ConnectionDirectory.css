@@ -6,7 +6,6 @@
   border-radius: 0;
   box-shadow: none;
 }
-.int-workspace-name { display: none; }
 .int-console .int-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .int-console .int-dir { gap: 0.7rem; }
 .int-console .int-dir-head { align-items: center; }
@@ -19,46 +18,8 @@
 .int-console .int-card-desc { white-space: normal; overflow-wrap: anywhere; }
 .int-console .int-review { font-weight: 600; }
 
-@container integrations (min-width: 821px) {
-  .int-console .int-shell {
-    grid-template-columns: clamp(210px, 23%, 264px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
+@container integrations (min-width: 641px) {
   .int-console .int-main { grid-area: 1 / 2 / 3; padding: 1rem 1.25rem 2rem; }
-  .int-console .int-rail {
-    grid-area: 1 / 1;
-    align-items: stretch;
-    background: var(--sidebar, var(--surface));
-    border-bottom: 1px solid var(--sep);
-    padding: 0.5rem 0.65rem;
-  }
-  .int-console .int-rail-sticky { flex-direction: row; }
-  .int-console .int-rail-list {
-    min-width: 0;
-    max-height: 9rem;
-    overflow-y: auto;
-    padding: 3px;
-  }
-  .int-console .int-rail-add { flex: none; }
-  .int-console .int-rail-btn {
-    width: 100%;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.55rem;
-    height: auto;
-    text-align: left;
-  }
-  .int-console .int-rail-btn[aria-pressed=true]::before { display: none; }
-  .int-console .int-rail-count { left: 1.35rem; right: auto; }
-  .int-console .int-rail-default { left: 1.92rem; }
-  .int-console .int-workspace-name {
-    display: block;
-    width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
   .int-console .int-sidebar { grid-area: 2 / 1; padding: 0.75rem 0.6rem; }
   .int-console .int-sidebar-sticky { gap: 0.55rem; }
   .int-console .int-sidebar-head { display: none; }
@@ -97,7 +58,6 @@
 @container integrations (max-width: 560px) {
   .int-console .int-dir-head h2 { font-size: 1.05rem; }
   .int-console .int-scope-note { padding: 0; font-size: 0.72rem; }
-  .int-console .int-rail { padding-block: 6px; }
   .int-console .int-refresh-btn { font-size: var(--feature-command-type); min-height: var(--ui-control-height); }
   .int-console .int-card-hit { gap: 0.55rem; padding: 0.7rem 0.5rem; }
   .int-console .int-card-id strong { font-size: 0.84rem; }

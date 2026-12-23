@@ -38,7 +38,7 @@
     type IntegrationsNavHistory,
     type IntegrationsSection,
   } from "./integrations-view-state.ts";
-  import IntegrationWorkspaceRail from "./IntegrationWorkspaceRail.svelte";
+  import IntegrationWorkspaceMenu from "./IntegrationWorkspaceMenu.svelte";
   import IntegrationSidebar from "./IntegrationSidebar.svelte";
   import IntegrationDirectory from "./IntegrationDirectory.svelte";
   import IntegrationProviderDetail from "./IntegrationProviderDetail.svelte";
@@ -337,7 +337,7 @@
     </div>
   {:else}
     <div class="int-shell">
-      <IntegrationWorkspaceRail
+      <IntegrationWorkspaceMenu
         {facets}
         activeOwner={showingOwner}
         loading={view.kind === "loading"}

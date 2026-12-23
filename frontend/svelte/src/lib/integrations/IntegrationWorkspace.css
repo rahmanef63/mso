@@ -1,0 +1,134 @@
+/* Workspace dropdown at the top of the integrations sidebar, and its "New workspace" dialog. */
+
+.int-ws {
+  position: relative;
+  z-index: 5;
+  min-width: 0;
+  padding: 0.65rem 0.6rem;
+  background: var(--sidebar, var(--surface));
+  border-right: 1px solid var(--sep);
+  border-bottom: 1px solid var(--sep);
+}
+
+.int-ws-btn,
+.int-ws-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--ui-control-radius, 8px);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.int-ws-btn {
+  border-color: var(--sep);
+  background: var(--fill);
+}
+
+.int-ws-btn:hover,
+.int-ws-btn[aria-expanded="true"] { background: var(--fill2, var(--fill)); }
+
+.int-ws-item:is(:hover, :focus-visible) { background: var(--fill); }
+
+.int-ws-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 0.55rem;
+  border: 1px solid hsl(var(--hue, 220) 45% 50% / 0.55);
+  background: hsl(var(--hue, 220) 55% 50% / 0.2);
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.int-ws-plus {
+  border: 1px dashed var(--border);
+  background: transparent;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.int-ws-text {
+  flex: 1 1 auto;
+  display: grid;
+  min-width: 0;
+}
+
+.int-ws-name,
+.int-ws-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.int-ws-name { font-size: 0.8125rem; font-weight: 600; }
+.int-ws-meta { font-size: 0.72rem; color: var(--muted); }
+.int-ws-chevron { flex: none; color: var(--muted); }
+.int-ws-check { flex: none; color: var(--accent); }
+
+.int-ws-menu {
+  position: absolute;
+  top: calc(100% - 0.35rem);
+  left: 0.6rem;
+  display: grid;
+  gap: 0.2rem;
+  width: max(calc(100% - 1.2rem), 15rem);
+  max-width: calc(100cqi - 1.2rem);
+  padding: 0.3rem;
+  border: 1px solid var(--sep);
+  border-radius: calc(var(--ui-control-radius, 8px) + 3px);
+  background: var(--panel-solid, var(--card));
+  box-shadow: 0 14px 36px var(--glass-shadow, rgb(0 0 0 / 0.28));
+}
+
+.int-ws-list {
+  display: grid;
+  gap: 0.1rem;
+  max-height: min(18rem, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.int-ws-sep { height: 1px; margin: 0.1rem 0.4rem; background: var(--sep); }
+
+.int-ws dialog { width: 24rem; overflow-wrap: anywhere; }
+.int-ws-title { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.int-ws-form { display: grid; gap: 0.625rem; margin-top: var(--feature-gap); }
+.int-ws-field { display: grid; gap: 0.25rem; min-width: 0; }
+.int-ws-field label { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+
+.int-ws-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ui-control-height, 2.5rem);
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--bg, var(--card));
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.int-ws-form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+
+@container integrations (max-width: 640px) {
+  .int-ws { padding: 0.5rem var(--feature-gap, 0.75rem); border-right: 0; }
+  .int-ws-menu { left: var(--feature-gap, 0.75rem); width: calc(100% - 2 * var(--feature-gap, 0.75rem)); }
+  .int-ws-name { font-size: 0.9375rem; }
+  .int-ws-meta { font-size: 0.8rem; }
+}
+
+/* A provider's own page on a phone hides the console navigation. */
+.workspace:is([data-chrome="ios"], [data-chrome="android"]) .int-console:has(.int-detail) .int-ws { display: none; }
+
+:root[data-high-contrast="true"] .int-ws :is(.int-ws-btn, .int-ws-menu) { border-color: var(--text); }
