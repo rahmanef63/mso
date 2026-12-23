@@ -1,4 +1,5 @@
 import { appendAgentSessionEvent } from "@/lib/agent/session-store";
+import { SecurityStoreBusyError, logStoreBusy, storeBusyDetail, storeBusyMessage, type StoreBusyDetail } from "@/lib/security-store-busy";
 import type { ActiveWorkflow } from "@/lib/workflow";
 import type { CapabilityAgentContext } from "./actors";
 
@@ -40,3 +41,10 @@ export function workflowFromResult(result: unknown): ActiveWorkflow | null {
   return typeof row.id === "string" && typeof row.intent === "string" ? row as ActiveWorkflow : null;
 }
 
+/** The caller-facing text of a thrown error, plus typed facts when a store lock was busy. */
+export function failureOf(error: unknown, readOnly: boolean): { message: string; detail?: StoreBusyDetail } {
+  if (!(error instanceof SecurityStoreBusyError)) return { message: error instanceof Error ? error.message : String(error) };
+  const detail = storeBusyDetail(error, readOnly);
+  logStoreBusy(detail);
+  return { message: storeBusyMessage(detail), detail };
+}

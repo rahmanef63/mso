@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { promises as fs, constants as fsConstants } from "node:fs";
+import { SecurityStoreBusyError } from "./security-store-busy";
+import { busyReason, pidIsGone } from "./security-store-diagnosis";
 import { pinSecurityStorePath } from "./security-store-path";
 
 // Cross-process lock for the tiny JSON files that carry security decisions.
@@ -18,15 +20,6 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 interface HeldLock {
   token: string;
-}
-
-function pidIsGone(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return false;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ESRCH";
-  }
 }
 
 async function abandoned(lockPath: string, staleMs: number): Promise<boolean> {
@@ -149,7 +142,7 @@ async function acquire(lockPath: string, timings: Required<SecurityStoreLockTimi
       }
     }
 
-    if (Date.now() >= deadline) throw new Error("security store is busy; retry the operation");
+    if (Date.now() >= deadline) throw new SecurityStoreBusyError(await busyReason(lockPath, recoveryPath, timings.staleMs));
     await sleep(timings.waitMs);
   }
 }

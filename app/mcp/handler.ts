@@ -18,6 +18,8 @@ import { MCP_SERVER_VERSION } from "@/lib/mcp/toolset";
 import { visibleToolsForProfile } from "@/lib/mcp/tool-contract";
 import { mcpSessionHeaders, resolveMcpSession } from "@/lib/mcp/session-context";
 import { msoCapabilityRuntime } from "@/lib/mcp/capability-runtime";
+import { storePreflight } from "@/lib/security-store-busy";
+import { storeBusyResponse } from "@/lib/mcp/store-busy-response";
 import { ensureLocalAgentStandbyRuntime } from "@/lib/agent/local-agent-standby";
 
 const CALLS_PER_MIN = 120;
@@ -109,7 +111,7 @@ export async function handlePostMcp(req: Request): Promise<Response> {
   const client = token.clientId ? await getClient(token.clientId).catch(() => null) : null;
   const toolProfile = token.profile ?? client?.profile ?? detectMcpToolProfile({ clientId: token.clientId, name: client?.name, redirectUris: client?.redirectUris });
   const resolved = limited && rpc.method === "tools/call" ? { conversationBound: false as const }
-    : await resolveMcpSession(req, rpc, principal, token.label);
+    : await storePreflight("mcp_session", () => resolveMcpSession(req, rpc, principal, token.label)).catch((error) => ({ response: storeBusyResponse(error, rpc.id, responseHeaders(req)) }));
   if ("response" in resolved) return resolved.response;
   const sessionHeaders = mcpSessionHeaders(wire.modern ? undefined : resolved.responseSessionId);
   if (isNotification(body)) return new Response(null, { status: 202, headers: responseHeaders(req, sessionHeaders) });

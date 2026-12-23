@@ -38,6 +38,6 @@ export async function dispatchToolCall(req: RpcRequest, scope: Scope, actor?: st
   }
   const outcome = await executeCapabilityCall({ tool, args, scope, actor, context });
   if (outcome.kind === "protocol_error") return rpcFail(id, outcome.code, outcome.message);
-  if (outcome.kind === "error") return rpcOk(id, { content: [{ type: "text", text: outcome.message }], isError: true });
+  if (outcome.kind === "error") return rpcOk(id, { content: [{ type: "text", text: outcome.message }], isError: true, ...(outcome.detail ? { _meta: { "mso/error": outcome.detail } } : {}) });
   return rpcOk(id, structuredResult(name, outcome.result, profile, tool));
 }

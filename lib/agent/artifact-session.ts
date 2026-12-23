@@ -1,6 +1,7 @@
 import { startArtifactMaintenance } from "./artifact-cleanup";
 import { promises as fs } from "node:fs";
 import { withSecurityStoreLock } from "@/lib/security-store-lock";
+import { storePreflight } from "@/lib/security-store-busy";
 import { principalHash, readSessionFile } from "./session-files";
 import { ARTIFACT_LIMITS, artifactLocation, artifactPaths, type ArtifactOwner } from "./artifact-paths";
 import { SESSION_ID } from "./session-paths";
@@ -25,12 +26,13 @@ export async function artifactDirectories(owner: ArtifactOwner) {
 }
 export async function prepareSessionArtifacts(owner: ArtifactOwner) {
   const p = await artifactDirectories(owner);
-  await withSecurityStoreLock(p.lock, async () => {
+  // Every caller prepares this folder before its own work, so a busy lock here means nothing began.
+  await storePreflight("session_artifacts", () => withSecurityStoreLock(p.lock, async () => {
     const m = await readArtifactManifest(owner);
     m.leaseUntil = new Date(Date.now() + 30 * 60_000).toISOString();
     m.updatedAt = new Date().toISOString();
     await writeArtifactManifest(owner, m);
-  });
+  }));
   return artifactLocation(owner);
 }
 export async function sessionArtifactEnvironment(context: { principal?: string; sessionId?: string }): Promise<Record<string, string>> {

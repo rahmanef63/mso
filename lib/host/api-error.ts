@@ -4,6 +4,7 @@
 // generic message so raw Node errors (ENOENT/EACCES with absolute paths) and
 // unexpected exceptions never leak to the client.
 import { HostError } from "./host-error";
+import { SecurityStoreBusyError, logStoreBusy, storeBusyDetail, storeBusyMessage } from "@/lib/security-store-busy";
 
 function json(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -19,6 +20,11 @@ export function apiError(
 ): Response {
   if (e instanceof HostError)
     return json({ error: e.message }, e.status);
+  if (e instanceof SecurityStoreBusyError) {
+    const detail = storeBusyDetail(e);
+    logStoreBusy(detail);
+    return json({ error: storeBusyMessage(detail), detail }, 503);
+  }
   // A missing path or a permission denial is a fact about the REQUEST, not a
   // server fault. They used to fall through to 500, which sends a client (and a
   // reader of the logs) hunting a broken server when the file simply is not there

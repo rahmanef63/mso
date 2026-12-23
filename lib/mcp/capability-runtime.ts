@@ -52,7 +52,7 @@ export const msoCapabilityRuntime: CapabilityRuntime = {
     });
     if (outcome.kind === "protocol_error")
       return { content: [{ type: "text", text: `error: ${outcome.message}` }], isError: true };
-    if (outcome.kind === "error") return { content: [{ type: "text", text: outcome.message }], isError: true };
+    if (outcome.kind === "error") return { content: [{ type: "text", text: outcome.message }], isError: true, ...(outcome.detail ? { _meta: { "mso/error": outcome.detail } } : {}) };
     return successResult(input.name, outcome.result);
   },
 };
