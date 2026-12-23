@@ -24,6 +24,8 @@
   let timeLabel = $derived(msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
   let directed = $derived(msg.recipient && msg.recipient.kind !== "alfa");
   let canShowReceipt = $derived(msg.role === "assistant" && directed);
+  let receipt = $derived(canShowReceipt && msg.status ? msg.status : "");
+  let inspectLabel = $derived((receipt ? receipt + " · " : "") + "Inspect message from " + senderLabel);
   async function checkTask() {
     if (!onCheck || checking) return;
     checking = true;
@@ -104,8 +106,8 @@
         <span>{msg.recipient?.kind === "owner" ? "Note to self" : "to " + msg.recipient?.label}</span>
       {/if}
       {#if timeLabel}<span class="msg-time">{timeLabel}</span>{/if}
-      <button type="button" class="inspect" aria-label={`Inspect message from ${senderLabel}`} title="Inspect this turn" onclick={() => onInspect(msg.id)}>
-        {#if canShowReceipt && msg.status}{msg.status}{/if}
+      <button type="button" class="inspect" aria-label={inspectLabel} title="Inspect this turn" onclick={() => onInspect(msg.id)}>
+        {receipt}
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
           <circle cx="12" cy="12" r="9" /><path d="M12 11v6m0-11v2" />
         </svg>

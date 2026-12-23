@@ -1,6 +1,7 @@
 // From frontend/svelte, after "bun run build" and cargo build -p mso-shell-host.
 import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
 import { mkdir } from "node:fs/promises";
 import { launchChromium } from "./_browser-launch.mjs";
 import { roomFixture } from "./assistant-room-fixture.mjs";
@@ -35,6 +36,9 @@ try {
     const capture = async name => {
       await page.evaluate(() => document.fonts.ready);
       assert(await room.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1));
+      const audit = await new AxeBuilder({ page }).include(".assistant-shell")
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      assert.deepEqual(audit.violations.map(v => [v.id, v.nodes.map(n => n.target)]), [], name);
       if (out) await page.screenshot({ path: out + "/" + width + "-" + colorScheme + "-" + name + ".png", animations: "disabled" });
     };
     try {
@@ -59,6 +63,7 @@ try {
       const counts = room.getByRole("button", { name: /2 assignments.*5 reports/ });
       await expect(counts).toBeVisible();
       assert.equal(state.profiles.length, 2);
+      await expect(button("completed · Inspect message from Release")).toBeVisible();
       await capture("chat");
       await counts.click();
       await expect(room.locator(".work-inspector")).toContainText("demo-agent-1");
@@ -66,6 +71,7 @@ try {
       await expect(meter).toHaveAttribute("max", "2");
       await expect(meter).toHaveAttribute("value", "2");
       await expect(room.locator(".work-inspector")).toContainText("5 / 5");
+      await expect(room.locator(".work-inspector dt").filter({ hasText: "Recipient" }).locator("+ dd")).toHaveText("Owner");
       await capture("inspector");
       if (width >= 1100) {
         const grip = room.getByRole("slider", { name: "Inspector width" });
@@ -129,7 +135,7 @@ try {
       assert(!JSON.stringify(await denied.json()).includes("grant"));
       assert.equal(state.sends.length, 1);
       assert.deepEqual(errors, []);
-      console.log("PASS Rust /assistant", width, colorScheme, "multi-turn, 2 assignments, 5 reports, task response, isolated history");
+      console.log("PASS Rust /assistant", width, colorScheme, "multi-turn, 2 assignments, 5 reports, task response, isolated history, 7 scoped axe checks");
     } catch (error) {
       if (out) await page.screenshot({ path: out + "/failure.png" });
       console.error("room errors", errors.slice(0, 3));

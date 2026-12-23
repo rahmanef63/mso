@@ -10,7 +10,8 @@
   let assignments = $derived(turns.filter(t => t.assignment));
   let items = $derived(current && !current.assignment && !current.note ? [...assignments, current] : assignments);
   let done = $derived(assignments.filter(t => t.status === "completed").length);
-  let author = $derived(current?.note || current?.promptId === messageId ? "Owner" : current?.name);
+  let inspectingReply = $derived(!!messageId && !!current && current.id === messageId && current.promptId !== messageId);
+  let author = $derived(inspectingReply ? current?.name : "Owner");
   let steps = $derived(assignments.flatMap(t => t.steps).filter(s => s.status !== "requested"));
   let complete = $derived(steps.filter(s => s.status === "completed").length);
   let profile = $derived(view.profilesStatus === "ready" && view.profiles.find(p => p.id === view.activeProfileId));
@@ -22,7 +23,7 @@
     <div role="status"><ObservationState status={current.status} /></div>
     <dl>
       {#if messageId}<dt>Author</dt><dd>{author}</dd>{/if}
-      <dt>{current.note ? "Note for" : "Recipient"}</dt><dd>{current.name}</dd>
+      <dt>{current.note ? "Note for" : "Recipient"}</dt><dd>{inspectingReply ? "Owner" : current.name}</dd>
       <dt>Sent</dt><dd><ObservationTime value={current.sent} /></dd>
       <dt>Updated</dt><dd><ObservationTime value={current.updated} /></dd>
       {#if current.assignment}
