@@ -13,6 +13,7 @@ export const PROVIDER_FIELDS = {
   "vercel.domains.list": project,
   "github.repo.access": [...repository, "expectedLogin", "repoId"],
   "github.branch.push": [...githubTarget, "branch", "bundlePath", "bundleSha256"],
+  "github.check.retry": [...githubTarget, "number", "runId", "jobId", "attempt", "apply"],
   "github.pr.ready": [...githubTarget, "number"],
   "github.issue.create": [...repository, "title", "body", "labels"],
   "github.pr.create": [...githubTarget, "head", "base", "title", "body", "draft"],

@@ -2,7 +2,7 @@ import { looksLikeCredential } from "./provider-public-data";
 import { directConnectionValues } from "./connection-service";
 import { IntegrationError, type ConnectionSelector } from "./identity";
 import { pushBranch } from "./github-push";
-import { assertWritable, checkPull, markReady, repositoryAccess } from "./github-repository";
+import { assertWritable, checkPull, markReady, repositoryAccess, retryCancelledJob } from "./github-repository";
 import { request, obj } from "./http";
 
 const API = "https://api.github.com";
@@ -67,7 +67,11 @@ function checkRows(checks: Json, token: string) {
     const row = obj(value);
     if (typeof row.name !== "string" || typeof row.status !== "string" || !["queued", "in_progress", "completed", "waiting", "requested", "pending"].includes(row.status)) throw new IntegrationError("github_check_invalid", 409);
     if (row.status === "completed" && !["success", "neutral", "skipped", "failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"].includes(String(row.conclusion))) throw new IntegrationError("github_check_invalid", 409);
-    return { name: publicText(row.name, token, 200), status: row.status, conclusion: row.status === "completed" ? String(row.conclusion) : null, app: publicText(obj(row.app).name, token, 100) };
+    const job = obj(row.app).slug === "github-actions" && typeof row.details_url === "string"
+      ? /^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/actions\/runs\/(\d+)\/job\/(\d+)$/.exec(row.details_url) : null;
+    const ids = job && Number.isSafeInteger(+job[1]) && Number.isSafeInteger(+job[2])
+      ? { runId: +job[1], jobId: +job[2] } : {};
+    return { ...ids, name: publicText(row.name, token, 200), status: row.status, conclusion: row.status === "completed" ? String(row.conclusion) : null, app: publicText(obj(row.app).name, token, 100) };
   });
   return rows;
 }
@@ -103,13 +107,15 @@ export async function runGithubOperation(operation: string, args: Record<string,
   const owner = slug(args.owner, "owner"), repo = slug(args.repo, "repo");
   if (pinnedOwner && pinnedOwner.toLowerCase() !== owner.toLowerCase()) throw new IntegrationError("github_owner_mismatch", 403);
   const guarded = operation === "github.branch.push" || operation === "github.pr.ready" ||
-    operation === "github.repo.access" || args.expectedLogin !== undefined || args.repoId !== undefined ||
+    operation === "github.repo.access" || operation === "github.check.retry" || args.expectedLogin !== undefined || args.repoId !== undefined ||
     args.baseSha !== undefined || (operation === "github.pr.create" && args.sha !== undefined);
   const scope = guarded ? await repositoryAccess(token, owner, repo, args, (await call(token, API + "/user")).login,
     path => call(token, endpoint(owner, repo, path))) : undefined;
   if (scope) {
     if (operation === "github.repo.access") return scope.inspect();
     assertWritable(args, scope.receipt);
+    if (operation === "github.check.retry") return retryCancelledJob(args, scope.receipt.defaultBranch,
+      path => call(token, endpoint(owner, repo, path)), path => call(token, endpoint(owner, repo, path), "POST", { enable_debug_logging: false }));
     if (operation === "github.branch.push") return pushBranch(token, { owner, repo, ...scope.receipt }, args, scope.readRef);
   }
   const boundedBody = (v: unknown) => { if (v !== undefined && (typeof v !== "string" || v.length > 65536)) throw new IntegrationError("invalid_body"); return v ?? ""; };

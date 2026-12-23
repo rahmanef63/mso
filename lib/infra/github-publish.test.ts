@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync, linkSync, renameSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as descriptors from "@/lib/host/fs-descriptors";
+import { retryCancelledJob } from "./github-repository";
 import { runGithubOperation } from "./github-operations";
 import { PROVIDER_FIELDS } from "./provider-operation-contract";
 
@@ -95,6 +96,25 @@ it("guards against fork heads and skipped or cancelled evidence, then merges the
   await expect(call("pr.ready", args)).rejects.toMatchObject({ code: "github_pull_request_mismatch" });
   mockApi({ pull: { ...pr, draft: false } });
   await expect(call("pr.merge", args)).resolves.toMatchObject({ number: 9, merged: true });
+});
+
+it("previews and retries only the current cancelled CI job on the pinned PR", async () => {
+  const args = { ...pins, number: 9, runId: 1, jobId: 2 };
+  const run = { id: 1, head_sha: head, status: "completed", head_branch: branch, path: ".github/workflows/ci.yml",
+    repository: repo, head_repository: repo, event: "pull_request", run_attempt: 3 };
+  const job = { id: 2, head_sha: head, status: "completed", conclusion: "cancelled", run_id: 1, run_attempt: 3 };
+  const get = async (path: string) => path === "/actions/jobs/2" ? job : path === "/actions/runs/1" ? run : pr;
+  const post = vi.fn(async () => ({}));
+  const retry = (changes = {}) => retryCancelledJob({ ...args, ...changes }, "main", get, post);
+  await expect(retry()).resolves.toMatchObject({ attempt: 3, requested: false });
+  await expect(retry({ apply: true, attempt: 2 })).rejects.toMatchObject({ code: "github_job_attempt_changed" });
+  await expect(retry({ apply: true, attempt: 3 })).resolves.toMatchObject({ requested: true });
+  expect(post).toHaveBeenCalledWith("/actions/jobs/2/rerun");
+  job.conclusion = "success";
+  await expect(retry({ apply: true, attempt: 3 })).rejects.toMatchObject({ code: "github_cancelled_job_required" });
+  run.event = "workflow_dispatch";
+  await expect(retry({ apply: true, attempt: 3 })).rejects.toMatchObject({ code: "github_job_mismatch" });
+  expect(post).toHaveBeenCalledTimes(1);
 });
 
 describe("create-only Git transport", () => {

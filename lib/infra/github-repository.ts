@@ -61,3 +61,32 @@ export async function markReady(pr: Json, sha: string, post: (body: Json) => Pro
   if (response.errors || ready.number !== pr.number || ready.headRefOid !== sha || ready.isDraft !== false) fail("github_ready_unconfirmed");
   return { number: pr.number, sha, draft: false };
 }
+
+// Only retry a cancelled CI job on the reviewed same-repo head. No workflow
+// dispatch, debug logging or automatic retries. A preview binds the run attempt.
+export async function retryCancelledJob(
+  args: Json, defaultBranch: string, get: Get, post: (path: string) => Promise<Json>,
+) {
+  const { jobId, runId, number, attempt, apply, sha } = args;
+  const valid = (n: unknown) => Number.isSafeInteger(n) && Number(n) > 0;
+  if (!valid(jobId) || !valid(runId) || (number !== undefined && !valid(number)) ||
+      (apply !== undefined && typeof apply !== "boolean")) fail("invalid_github_job", 400);
+  const job = await get("/actions/jobs/" + jobId);
+  const run = await get("/actions/runs/" + runId);
+  if (job.id !== jobId || job.run_id !== runId || job.head_sha !== sha || run.id !== runId ||
+      run.head_sha !== sha || run.path !== ".github/workflows/ci.yml" ||
+      obj(run.repository).id !== args.repoId || obj(run.head_repository).id !== args.repoId ||
+      !valid(run.run_attempt) || run.run_attempt !== job.run_attempt) fail("github_job_mismatch");
+  if (number !== undefined) {
+    const pr = await get("/pulls/" + number);
+    checkPull(pr, args, defaultBranch);
+    if (run.event !== "pull_request" || run.head_branch !== obj(pr.head).ref) fail("github_job_mismatch");
+  } else if (run.event !== "push" || run.head_branch !== defaultBranch || sha !== args.baseSha) fail("github_job_mismatch");
+  if (run.status !== "completed" || job.status !== "completed" || job.conclusion !== "cancelled")
+    fail("github_cancelled_job_required");
+  const receipt = { jobId, runId, sha, attempt: run.run_attempt, steps: Array.isArray(job.steps) ? job.steps.length : null };
+  if (apply !== true) return { ...receipt, requested: false };
+  if (attempt !== run.run_attempt) fail("github_job_attempt_changed");
+  await post("/actions/jobs/" + jobId + "/rerun");
+  return { ...receipt, requested: true };
+}

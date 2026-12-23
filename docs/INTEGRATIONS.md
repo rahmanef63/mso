@@ -241,6 +241,7 @@ audit rules apply even when the selected operation reads metadata.
 | `convex.env.secretSetup` | `deploymentName`, `key` | Private form for a secret variable on that deployment |
 | `github.repo.access` | `owner`, `repo`, `expectedLogin`, optional numeric `repoId` | Verified login, repo ID, visibility, push permission, default branch, commit, tree and parents |
 | `github.branch.push` | GitHub pins, `branch`, `bundlePath`, `bundleSha256` | Creates one new branch from a reviewed bundle and verifies its exact tip |
+| `github.check.retry` | GitHub pins, `runId`, `jobId`, PR `number` for pull requests, optional `attempt` and `apply` | Preview or request one cancelled CI job retry |
 | `github.pr.ready` | GitHub pins, `number` | Marks the matching draft ready after successful checks |
 | `github.issue.create` | `owner`, `repo`, `title`, optional `body` and `labels` | Issue number, link and summary |
 | `github.pr.create` | `owner`, `repo`, `title`, `head`, `base`, optional `body`, `draft` and GitHub pins | Pull request number, link and summary |
@@ -347,6 +348,15 @@ sha256sum /absolute/staging/review.bundle
    merge request. Base checks and draft operations are separate API calls.
    Inspect the resulting `github.repo.access` parents and tree after merge.
    Existing unpinned issue, PR and status calls retain their original contract.
+
+**Cancelled CI jobs.** Read `runId` and `jobId` from `github.commit.status`.
+For a cancelled job in `.github/workflows/ci.yml`, preview `github.check.retry`
+with the pins and IDs. Include the PR number, or omit it only for a push to
+the current default tip. Check the cancellation reason and ensure retry is
+authorized. To request the retry send the returned `attempt` with `apply: true`.
+GitHub may also rerun dependent jobs. This requires Actions write access.
+MSO never starts a new workflow or enables debug logging. A receipt confirms
+the request only. Recheck the SHA and every job before proceeding.
 
 ## Convex deployment snapshots
 
