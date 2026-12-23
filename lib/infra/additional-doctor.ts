@@ -1,9 +1,12 @@
 import { listMcpServerTools } from "@/lib/host/project-mcp-client";
-import { normalizeMcpEndpoint, parseMcpToolAllowlist } from "./mcp-policy";
+import { parseMcpToolAllowlist } from "./mcp-policy";
 import { obj, request, TIMEOUT_MS } from "./http";
 import { canonicalProviderId } from "./catalog";
 import { doctorConvex } from "./convex-doctor";
 import { doctorDoku } from "./doku-doctor";
+import { credentialHeader } from "./credential-header";
+import { doctorCustomApi } from "./custom-api";
+import { mcpEndpoint, type McpProviderId } from "./mcp-endpoints";
 
 const present = (value: string | undefined): value is string =>
   typeof value === "string" && value.trim().length > 0;
@@ -23,25 +26,29 @@ function countRows(body: unknown): number {
   return 0;
 }
 
+async function doctorMcp(provider: McpProviderId, values: Record<string, string>, method?: string): Promise<string | null> {
+  const open = method === "none" || provider === "openai-mcp";
+  if ((provider === "mcp" && !present(values.endpoint)) || (!open && !present(values.accessToken))) return null;
+  const url = mcpEndpoint(provider, values), headers = open ? {} : credentialHeader(values, values.accessToken);
+  let tools;
+  try { tools = await listMcpServerTools({ name: "connection-check", transport: "http", url, headers, oauthConfigured: false }); }
+  catch { throw new Error(open ? "MCP discovery failed; check the endpoint and whether it needs a credential" : "MCP discovery failed; check endpoint, token expiry and scope"); }
+  const allowed = parseMcpToolAllowlist(values.allowedTools);
+  if (allowed?.some((name) => !tools.some((tool) => tool.name === name))) throw new Error("MCP allowlist includes a tool unavailable to this token");
+  return `MCP discovery verified; ${tools.length} advertised tool(s). ${open ? "This server is public and holds no account identity." : "Identity and resource access remain downstream-token controlled."}`;
+}
+
 /**
  * Verifies additional provider credentials without logging secrets or exposing
  * provider response payloads. A non-null result proves authentication at the
  * checked endpoint, not every permission needed by a later operation.
  */
-export async function doctorAdditionalProvider(id: string, values: Record<string, string>): Promise<string | null> {
+export async function doctorAdditionalProvider(id: string, values: Record<string, string>, method?: string): Promise<string | null> {
   // `convex-cloud` is the pre-collapse id; it resolves to the one Convex doctor.
   const provider = canonicalProviderId(id);
   switch (provider) {
-    case "mcp": {
-      if (!present(values.endpoint) || !present(values.accessToken)) return null;
-      const url = normalizeMcpEndpoint(values.endpoint);
-      let tools;
-      try { tools = await listMcpServerTools({ name: "connection-check", transport: "http", url, headers: { Authorization: "Bearer " + values.accessToken }, oauthConfigured: false }); }
-      catch { throw new Error("MCP discovery failed; check endpoint, token expiry and scope"); }
-      const allowed = parseMcpToolAllowlist(values.allowedTools);
-      if (allowed?.some((name) => !tools.some((tool) => tool.name === name))) throw new Error("MCP allowlist includes a tool unavailable to this token");
-      return `MCP discovery verified; ${tools.length} advertised tool(s). Identity and resource access remain downstream-token controlled.`;
-    }
+    case "mcp": case "elevenlabs-mcp": case "openai-mcp": return doctorMcp(provider, values, method);
+    case "custom-api": return doctorCustomApi(values);
     case "openai-app": {
       if (!present(values.appId)) return null;
       if (!/^asdk_app_[A-Za-z0-9][A-Za-z0-9_-]*$/.test(values.appId)) throw new Error("OpenAI registered App ID format is invalid");

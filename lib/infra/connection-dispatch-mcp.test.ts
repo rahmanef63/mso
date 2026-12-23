@@ -54,6 +54,7 @@ it("keeps generic MCP connection execution behind confirmation and metadata-only
     { user: "owner", connection: "jev" },
     "jev_decide",
     { state: { task: "compact" }, questions: {} },
+    "mcp",
   );
 });
 
@@ -61,5 +62,5 @@ it("lists tools only through the exact selected MCP connection", async () => {
   await expect(executeIntegrationAction({
     user: "owner", provider: "mcp", connection: "jev", operation: "mcp.tools.list", confirm: true, arguments: {},
   })).resolves.toMatchObject({ result: [{ name: "jev_decide" }] });
-  expect(listNamedMcpConnectionTools).toHaveBeenCalledWith({ user: "owner", connection: "jev" });
+  expect(listNamedMcpConnectionTools).toHaveBeenCalledWith({ user: "owner", connection: "jev" }, "mcp");
 });

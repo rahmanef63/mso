@@ -62,6 +62,18 @@ const PROVIDER_FILES: &[(&str, &str)] = &[
         "google-analytics",
         include_str!("../catalog/providers/google-analytics.toml"),
     ),
+    (
+        "custom-api",
+        include_str!("../catalog/providers/custom-api.toml"),
+    ),
+    (
+        "elevenlabs-mcp",
+        include_str!("../catalog/providers/elevenlabs-mcp.toml"),
+    ),
+    (
+        "openai-mcp",
+        include_str!("../catalog/providers/openai-mcp.toml"),
+    ),
 ];
 
 const GOOGLE_OPERATIONS_FILE: &str = include_str!("../catalog/google-read-operations.json");

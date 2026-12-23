@@ -1,0 +1,74 @@
+# Integration provider: Custom API
+# Source of truth for the MSO integrations catalog (crate mso-integrations).
+
+id = "custom-api"
+title = "Custom API"
+description = "Call any public HTTPS JSON API with a stored key. MSO keeps every request on the saved address and never shows the key."
+feature = false
+
+[[fields]]
+key = "baseUrl"
+label = "Base URL"
+secret = false
+required = true
+placeholder = "https://api.example.com/v1"
+description = "Public HTTPS address. Requests stay on this host and below this path."
+
+[[fields]]
+key = "apiKey"
+label = "API key"
+secret = true
+required = true
+description = "Key or token issued by this API. Prefer one with the least access."
+
+[[fields]]
+key = "headerName"
+label = "Key header"
+secret = false
+required = false
+placeholder = "Authorization"
+description = "Header that carries the key, such as xi-api-key or X-Api-Key. Blank uses Authorization."
+
+[[fields]]
+key = "scheme"
+label = "Key scheme"
+secret = false
+required = false
+placeholder = "Bearer"
+description = "Bearer, Token or none. Blank uses Bearer with Authorization and none with any other header."
+
+[[fields]]
+key = "allowedMethods"
+label = "Allowed methods"
+secret = false
+required = false
+placeholder = "GET"
+description = "Comma-separated HTTP methods this connection may send. Blank allows GET only."
+
+[[fields]]
+key = "testPath"
+label = "Test path"
+secret = false
+required = false
+placeholder = "/me"
+description = "Optional path for a GET request that proves the key works. Without it the connection is saved unverified."
+
+[[sources]]
+id = "direct"
+label = "MSO direct"
+
+[[sources.methods]]
+id = "direct"
+label = "Direct credential"
+scope = "account"
+
+[sources.methods.guidance]
+url = "https://www.rfc-editor.org/rfc/rfc9110"
+reference = "https://www.rfc-editor.org/rfc/rfc9110"
+steps = [
+  "Create a key in the API's own console with the least access this connection needs.",
+  "Enter the base URL and key only in this private form.",
+  "Set the key header and scheme from the API's documentation. ElevenLabs, for example, uses the header xi-api-key with no scheme.",
+  "Allow POST, PUT, PATCH or DELETE only if this connection must change data.",
+  "Add a test path so MSO can prove the key works before it saves.",
+]

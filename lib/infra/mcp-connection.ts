@@ -1,40 +1,28 @@
 import { callMcpServerTool, listMcpServerTools } from "@/lib/host/project-mcp-client";
 import type { ProjectMcpServer } from "@/lib/host/project-mcp-config";
-import { IntegrationError, type ConnectionSelector } from "./identity";
-import { normalizeMcpEndpoint, parseMcpToolAllowlist } from "./mcp-policy";
 import { directConnectionValues, resolveIntegration } from "./connection-service";
+import { IntegrationError, type ConnectionSelector } from "./identity";
+import { parseMcpToolAllowlist } from "./mcp-policy";
+import { mcpEndpoint, type McpProviderId } from "./mcp-endpoints";
 
-function serverFrom(values: Record<string, string>, integration: { user: string; connection: string }): ProjectMcpServer {
-  if (!values.endpoint || !values.accessToken) throw new IntegrationError("required_fields_missing");
+async function serverFrom(selector: ConnectionSelector, provider: McpProviderId): Promise<{ server: ProjectMcpServer; allowed: string[] | null }> {
+  const route = await resolveIntegration(provider, selector), pinned = { user: route.user, connection: route.id };
+  const values = await directConnectionValues(provider, pinned);
   return {
-    name: "integration-mcp",
-    transport: "http",
-    url: normalizeMcpEndpoint(values.endpoint),
-    headers: {},
-    integration,
-    oauthConfigured: false,
+    server: { name: "integration-mcp", transport: "http", url: mcpEndpoint(provider, values), headers: {}, integration: { ...(provider === "mcp" ? {} : { provider }), ...pinned }, oauthConfigured: false },
+    allowed: parseMcpToolAllowlist(values.allowedTools),
   };
 }
 
-function allowedTool(values: Record<string, string>, tool: string): void {
-  if (!/^[A-Za-z0-9_.-]{1,128}$/.test(tool)) throw new IntegrationError("invalid_tool_arguments");
-  const allowed = parseMcpToolAllowlist(values.allowedTools);
-  if (allowed && !allowed.includes(tool)) throw new IntegrationError("mcp_tool_not_allowed", 403);
-}
-
-export async function listNamedMcpConnectionTools(selector: ConnectionSelector) {
-  const selected = await resolveIntegration("mcp", selector);
-  selector = { user: selected.user, connection: selected.id };
-  const values = await directConnectionValues("mcp", selector);
-  const tools = await listMcpServerTools(serverFrom(values, { user: selected.user, connection: selected.id }));
-  const allowed = parseMcpToolAllowlist(values.allowedTools);
+export async function listNamedMcpConnectionTools(selector: ConnectionSelector, provider: McpProviderId = "mcp") {
+  const { server, allowed } = await serverFrom(selector, provider);
+  const tools = await listMcpServerTools(server);
   return allowed ? tools.filter((tool) => allowed.includes(tool.name)) : tools;
 }
 
-export async function callNamedMcpConnectionTool(selector: ConnectionSelector, tool: string, args: Record<string, unknown>) {
-  const selected = await resolveIntegration("mcp", selector);
-  selector = { user: selected.user, connection: selected.id };
-  const values = await directConnectionValues("mcp", selector);
-  allowedTool(values, tool);
-  return callMcpServerTool(serverFrom(values, { user: selected.user, connection: selected.id }), tool, args);
+export async function callNamedMcpConnectionTool(selector: ConnectionSelector, tool: string, args: Record<string, unknown>, provider: McpProviderId = "mcp") {
+  const { server, allowed } = await serverFrom(selector, provider);
+  if (!/^[A-Za-z0-9_.-]{1,128}$/.test(tool)) throw new IntegrationError("invalid_tool_arguments");
+  if (allowed && !allowed.includes(tool)) throw new IntegrationError("mcp_tool_not_allowed", 403);
+  return callMcpServerTool(server, tool, args);
 }

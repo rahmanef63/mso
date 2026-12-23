@@ -425,6 +425,8 @@ Cloudflare zone listing/DNS upsert, and Hostinger DNS upsert. Composio tool exec
 is generic but restricted to the selected toolkit, active account and exec permission.
 Named direct MCP execution is likewise restricted to the selected endpoint/token and its
 optional exact `allowedTools` list; it is not an arbitrary URL/request escape hatch.
+`custom-api.request` is the one generic request, and it is bound to the address, header
+and methods an owner saved. See [MCP servers and custom APIs](#mcp-servers-and-custom-apis).
 
 ## Existing-data migration and concurrency
 
@@ -507,6 +509,40 @@ Discord direct connections store the bot token and may also store the non-secret
 
 The Channels application resolves an exact credential user + named connection. If no compatible connection exists, setup remains in Integrations rather than exposing a token field inside Channels. See [CHANNELS.md](./CHANNELS.md).
 
+
+## MCP servers and custom APIs
+
+| Provider | What it reaches | How it signs in |
+| --- | --- | --- |
+| Custom MCP (`mcp`) | Any public HTTPS MCP server you name | Access token, OAuth sign-in, or no credential for an open server |
+| ElevenLabs MCP (`elevenlabs-mcp`) | [ElevenLabs' hosted server](https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp), global or a data-residency region | OAuth sign-in only |
+| OpenAI Docs MCP (`openai-mcp`) | [OpenAI's public documentation server](https://developers.openai.com/learn/docs-mcp) | No credential. It cannot reach an OpenAI account |
+| Custom API (`custom-api`) | One public HTTPS address you name | API key in the header you choose |
+
+The two vendor entries have fixed addresses. All three MCP entries use `mcp.tools.list`
+and `mcp.tool`, with the same optional `allowedTools` list. For the Custom MCP token
+method, `headerName` sends the token in another credential header than `Authorization`.
+
+**OAuth sign-in.** Save the connection, choose **Sign in**, check the host MSO shows, and
+approve access there. MSO reads the server's published OAuth details, requires PKCE S256,
+and identifies itself with a public client document or by dynamic registration. The
+connection renews its token when the server allows it. `mcp.disconnect` deletes MSO's
+tokens; it does not remove MSO from the service's own account settings. Sign-in needs:
+
+- an Owner on the installation's own address, with `OS_PUBLIC_ORIGIN` set to a public HTTPS origin;
+- that address reachable by the sign-in service, which may fetch
+  `/api/integrations/mcp/client-metadata`. The document holds no secret.
+
+Tokens are never exported, moved or shared with another credential user. A server that
+accepts only pre-registered apps cannot be used this way; use an access token.
+
+**Custom API.** `custom-api.request` takes `{ method, path, query, body }`. MSO refuses a
+path that leaves the saved address, a method the owner did not allow (blank allows GET
+only) and private network addresses, and does not follow redirects. Requests may hold
+64 KiB and answers are cut at 256 KiB. The key is removed from answers. Without a test
+path the connection is saved unverified. As with `mcp.tool`, arguments with a
+secret-shaped name such as `token` or `password` are refused, so an API that needs such a
+body field cannot be called.
 
 ## Native Google OAuth: Search Console and GA4
 

@@ -13,6 +13,7 @@ vi.mock("@/lib/host/ssrf", async original => ({
 }));
 vi.mock("@/lib/infra/connection-service", () => ({
   directConnectionValues: (kind: string, binding: { user: string; connection: string }) => provider.credentialsFor(kind, binding),
+  resolveIntegration: async (_kind: string, binding: { user: string; connection: string }) => ({ user: binding.user, id: binding.connection, authMethod: "direct" }),
 }));
 // Benchmark MCP requests without unrelated standby listeners or durable chat transcript writes.
 vi.mock("@/lib/agent/local-agent-standby", () => ({ ensureLocalAgentStandbyRuntime: async () => {} }));

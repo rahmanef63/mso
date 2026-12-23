@@ -1,11 +1,9 @@
-# Integration provider: Project MCP
+# Integration provider: Custom MCP
 # Source of truth for the MSO integrations catalog (crate mso-integrations).
 
 id = "mcp"
-title = "Project MCP"
-description = """\
-  Connect a modular MCP server through MSO using a named, endpoint-bound bearer \
-  credential."""
+title = "Custom MCP"
+description = "Connect any public HTTPS MCP server: sign in with OAuth, use an access token, or call an open server."
 feature = false
 
 [[fields]]
@@ -13,16 +11,22 @@ key = "endpoint"
 label = "MCP endpoint"
 secret = false
 required = true
-description = "Exact public HTTPS MCP URL. Must match the project's declared endpoint."
+description = "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
 
 [[fields]]
 key = "accessToken"
 label = "MCP access token"
 secret = true
 required = true
-description = """\
-  A token issued by this MCP server to the intended user or assistant. Never use the \
-  MSO connector token."""
+description = "A token issued by this MCP server to the intended user or assistant. Never use the MSO connector token."
+
+[[fields]]
+key = "headerName"
+label = "Token header"
+secret = false
+required = false
+placeholder = "Authorization"
+description = "Header that carries the token. Blank sends Authorization: Bearer. Any other header carries the bare token."
 
 [[fields]]
 key = "principalLabel"
@@ -36,9 +40,7 @@ key = "allowedTools"
 label = "Allowed tools"
 secret = false
 required = false
-description = """\
-  Optional exact comma-separated MCP tool names. Blank permits all tools allowed by \
-  the downstream token."""
+description = "Optional exact comma-separated MCP tool names. Blank permits all tools allowed by the downstream token."
 
 [[sources]]
 id = "direct"
@@ -46,7 +48,7 @@ label = "MSO direct"
 
 [[sources.methods]]
 id = "direct"
-label = "Direct credential"
+label = "Access token"
 scope = "account"
 
 [sources.methods.guidance]
@@ -54,14 +56,38 @@ url = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorizat
 reference = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
 steps = [
   "Sign in to the target application's account that the assistant should use.",
-  """\
-    Create a dedicated expiring MCP token with the least required scope. For Baton: \
-    Settings → External access → MCP → Advanced token management.""",
-  """\
-    Enter the exact MCP URL and token only in this private MSO form. Set an optional \
-    exact tool allowlist.""",
-  """\
-    Bind the project MCP declaration to this named MSO user/connection; MSO verifies \
-    tool discovery, while the downstream server enforces its token identity and live \
-    project roles.""",
+  "Create a dedicated expiring MCP token with the least required scope. For Baton: Settings → External access → MCP → Advanced token management.",
+  "Enter the exact MCP URL and token only in this private MSO form. Set an optional exact tool allowlist.",
+  "Bind the project MCP declaration to this named MSO user/connection; MSO verifies tool discovery, while the downstream server enforces its token identity and live project roles.",
+]
+
+[[sources.methods]]
+id = "oauth2"
+label = "Sign in with OAuth"
+scope = "account"
+fields = ["endpoint", "principalLabel", "allowedTools"]
+
+[sources.methods.guidance]
+url = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+reference = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+steps = [
+  "Enter the exact MCP URL and save.",
+  "Choose Sign in on the connection. MSO reads the server's own OAuth details and opens its sign-in page.",
+  "Approve access in the new tab, then return and verify the connection.",
+  "Sign-in needs this MSO to have a public HTTPS address, and a server that accepts client metadata documents or open client registration.",
+]
+
+[[sources.methods]]
+id = "none"
+label = "Open server · no credential"
+scope = "account"
+fields = ["endpoint", "allowedTools"]
+
+[sources.methods.guidance]
+url = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+reference = "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization"
+steps = [
+  "Use this only for a server that is open to everyone.",
+  "Enter the exact MCP URL. MSO checks its tool list before it saves.",
+  "Set an exact tool allowlist if you need only some of its tools.",
 ]

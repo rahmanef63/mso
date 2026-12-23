@@ -40,7 +40,9 @@ it("exposes the bounded Dokploy application operations through integration_execu
   expect(operations).toContain("dokploy.application.publicEnv.upsert");
   expect(operations).toContain("mcp.tools.list");
   expect(operations).toContain("mcp.tool");
-  expect(operations.some(operation=>/request|fetch|raw/i.test(operation))).toBe(false);
+  // The one request operation belongs to the owner's own Custom API: fixed address, allowed methods, no redirects.
+  // Every reviewed provider keeps typed operations only.
+  expect(operations.filter(operation=>/request|fetch|raw/i.test(operation))).toEqual(["custom-api.request"]);
 });
 it("returns identity-bound setup only in UI-private metadata on both supported MCP profiles",async()=>{
   const {integrationManage}=await import("@/lib/infra/connection-manage");await integrationManage({action:"user.create",user:"alice",confirm:true});await integrationManage({action:"connection.create",user:"alice",provider:"github",connection:"work",source:"direct",authMethod:"direct",confirm:true});

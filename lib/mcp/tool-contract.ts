@@ -42,7 +42,7 @@ export const CHATGPT_APP_ONLY_TOOL_NAMES = new Set([
 
 const TITLES: Record<string, string> = {
   workflow_start: "Start Workflow", workflow_status: "Workflow Status", workflow_finish: "Finish Workflow", workflow_cancel: "Cancel Workflow",
-  render_mso_list: "Render MSO List", render_mso_block: "Render MSO Block", render_mso_page: "Render MSO Page", render_mso_surface: "Render MSO Surface (Compatibility)",
+  render_mso_list: "Render MSO List", render_mso_block: "Render MSO Block", render_mso_page: "Render MSO Page", render_mso_surface: "MSO Surface (Compatibility)",
   skills_search: "Search Skills", projects_list: "List Projects", project_capabilities: "Project Capabilities",
   project_mcp_tools: "List Project MCP Tools", project_mcp_call: "Call Project MCP Tool", project_function_call: "Call Project Function",
   read_pipeline: "Run Read Pipeline", fs_list: "List Files", fs_read: "Read File", fs_search: "Search Directories", fs_write: "Write File",
@@ -52,7 +52,8 @@ const TITLES: Record<string, string> = {
   organization_chart: "Organization Chart", organization_manage: "Manage Organization",
   local_agent_message_send: "Send Local Agent Message", local_agent_reply: "Reply to Local Agent", local_agent_request_wait: "Wait for Local Agent Reply",
   a2a_agent_discover: "Discover A2A Agent", a2a_agents_list: "List A2A Agents", a2a_message_send: "Send A2A Message",
-  cloudflare_dns_upsert: "Upsert Cloudflare DNS", hostinger_dns_upsert: "Upsert Hostinger DNS",
+  cloudflare_dns_upsert: "Upsert Cloudflare DNS", hostinger_dns_upsert: "Upsert Hostinger DNS", dokploy_application_public_env_upsert: "Upsert Dokploy Public Env",
+  local_agent_inbox_acknowledge: "Acknowledge Agent Inbox",
 };
 const ACRONYMS = new Map([["mcp", "MCP"], ["a2a", "A2A"], ["dns", "DNS"], ["fs", "Files"], ["api", "API"], ["ui", "UI"]]);
 

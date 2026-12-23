@@ -1,10 +1,16 @@
 import { GOOGLE_APP_PROVIDER, isGoogleProvider, googleGuidance } from "./google-native-config";
 import { ADDITIONAL_GUIDANCE, type AdditionalProviderId } from "./additional-providers";
+import { CUSTOM_MCP_GUIDANCE } from "./custom-providers";
 import { getInfraProviderDefinition, resolveProviderId } from "./catalog";
 import type { InfraProviderId, InfraProviderRef } from "./types";
 
-export const SETUP_METHOD_IDS = ["direct", "project", "organization", "team", "personal", "deployment", "admin", "mail", "payment", "mcp", "oauth-app", "oauth2"] as const;
+export const SETUP_METHOD_IDS = ["direct", "project", "organization", "team", "personal", "deployment", "admin", "mail", "payment", "mcp", "oauth-app", "oauth2", "none"] as const;
 export type SetupMethod = typeof SETUP_METHOD_IDS[number];
+/** Vendor MCP servers offer one way in, and it is not a stored key. */
+const FIXED_METHOD: Record<string, { id: SetupMethod; label: string } | undefined> = {
+  "elevenlabs-mcp": { id: "oauth2", label: "Sign in with ElevenLabs" },
+  "openai-mcp": { id: "none", label: "Public server · no credential" },
+};
 /** One Convex provider supports team, legacy personal, deployment and self-hosted credentials. */
 const CONVEX_FIELD_KEYS: Record<string, string[] | null> = {
   team: ["teamToken"],
@@ -48,12 +54,17 @@ function fieldsFor(provider: InfraProviderId, method: SetupMethod) {
     if (!["project", "organization"].includes(method)) throw new Error("Choose a Composio project/user or organization key");
     return getInfraProviderDefinition(provider).fields.filter(f => f.key === (method === "project" ? "apiKey" : "orgApiKey")).map(f => ({ ...f, required: true }));
   }
-  if (method !== "direct") throw new Error("Unsupported authentication method");
+  if (provider === "mcp") {
+    if (!["direct", "oauth2", "none"].includes(method)) throw new Error("Choose sign-in, an access token or an open server");
+    const hidden = method === "direct" ? [] : method === "oauth2" ? ["accessToken", "headerName"] : ["accessToken", "headerName", "principalLabel"];
+    return getInfraProviderDefinition(provider).fields.filter(f => !hidden.includes(f.key));
+  }
+  if (method !== (FIXED_METHOD[provider]?.id ?? "direct")) throw new Error("Unsupported authentication method");
   return getInfraProviderDefinition(provider).fields;
 }
 export function setupMethod(provider: InfraProviderRef, method?: string): SetupMethod {
   const canonical = resolveProviderId(provider) ?? throwUnsupported();
-  const value = method ?? (canonical === GOOGLE_APP_PROVIDER ? "oauth-app" : isGoogleProvider(canonical) ? "oauth2" : canonical === "composio" ? "project" : canonical === "convex" ? "team" : canonical === "doku" ? "mcp" : "direct");
+  const value = method ?? (canonical === GOOGLE_APP_PROVIDER ? "oauth-app" : isGoogleProvider(canonical) ? "oauth2" : canonical === "composio" ? "project" : canonical === "convex" ? "team" : canonical === "doku" ? "mcp" : FIXED_METHOD[canonical]?.id ?? "direct");
   if (!(SETUP_METHOD_IDS as readonly string[]).includes(value)) throw new Error("Unsupported authentication method");
   fieldsFor(canonical, value as SetupMethod);
   return value as SetupMethod;
@@ -68,7 +79,8 @@ export function setupMethods(provider: InfraProviderRef): Array<{id: SetupMethod
   if (id === "composio") return [{ id: "project", label: "Project API key" }, { id: "organization", label: "Organization API key" }];
   if (id === "convex") return [{ id: "team", label: "Convex Cloud · team access token (recommended)" }, { id: "deployment", label: "Convex Cloud · deployment key" }, { id: "admin", label: "Self-hosted · deployment URL + admin key" }, { id: "personal", label: "Convex Cloud · personal token (legacy)" }];
   if (id === "doku") return [{id:"payment",label:"Payment REST · Client ID + Secret Key"},{id:"mcp",label:"MCP · Client ID + API Key"}];
-  return [{ id: "direct", label: "Direct credential" }];
+  if (id === "mcp") return [{ id: "direct", label: "Access token" }, { id: "oauth2", label: "Sign in with OAuth" }, { id: "none", label: "Open server · no credential" }];
+  return [FIXED_METHOD[id] ?? { id: "direct", label: "Direct credential" }];
 }
 export function setupGuidance(provider: InfraProviderRef, method: SetupMethod) {
   const canonical = resolveProviderId(provider) ?? throwUnsupported();
@@ -80,6 +92,7 @@ export function setupGuidance(provider: InfraProviderRef, method: SetupMethod) {
     steps: ["Select the intended project in the Convex dashboard.", "In Settings → Deploy Keys, choose Generate Production Deploy Key.", "Copy the full key into Deployment key. MSO can infer the deployment name for a new connection."],
   };
   if(id==="doku")return method==="payment"?{url:"https://dashboard.doku.com/bo/developer/api-keys",reference:"https://developers.doku.com/get-started-with-doku-api/signature-component/non-snap/signature-component-from-request-header",steps:["Open DOKU Back Office → Developer → API Keys.","Use Client ID + Secret Key for the signed Non-SNAP payment API; the API Key is not a substitute for the HMAC Secret Key.","Choose sandbox first unless this project is explicitly approved for live payments.","Enter credentials only in this private setup form. MSO verifies them with a signed read-only status lookup before saving."]}:{url:"https://developers.doku.com/accept-payments/doku-mcp-server",reference:"https://developers.doku.com/accept-payments/doku-mcp-server",steps:["Open DOKU's official MCP Server guide and choose Sandbox first unless this project is explicitly approved for production payments.","Use the DOKU MCP Client ID + MCP API Key; do not substitute the Payment REST Secret Key.","Enter them only in this private setup form; do not paste them into chat, Baton notes, RR, Git, or project MCP JSON.","MSO calls the fixed official DOKU MCP endpoint with a read-only MCP initialize request before saving the connection."]};
+  if (id === "mcp" && (method === "oauth2" || method === "none")) return CUSTOM_MCP_GUIDANCE[method];
   if (id in ADDITIONAL_GUIDANCE) return ADDITIONAL_GUIDANCE[id as AdditionalProviderId];
   const guides = {
     composio: {

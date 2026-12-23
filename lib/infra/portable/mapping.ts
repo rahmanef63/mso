@@ -19,9 +19,12 @@ export const FIELD_MAP:Record<string,Record<string,string>>={
   doku:{DOKU_CLIENT_ID:'paymentClientId',DOKU_SECRET_KEY:'paymentSecretKey',DOKU_ENV:'paymentEnvironment',DOKU_MCP_CLIENT_ID:'mcpClientId',DOKU_MCP_API_KEY:'mcpApiKey',DOKU_MCP_ENV:'environment'},
   telegram:{TELEGRAM_BOT_TOKEN:'botToken',TELEGRAM_WEBHOOK_SECRET:'webhookSecret'},
   discord:{DISCORD_BOT_TOKEN:'botToken',DISCORD_APPLICATION_ID:'applicationId',DISCORD_PUBLIC_KEY:'publicKey'},
-  mcp:{MCP_ENDPOINT:'endpoint',MCP_ACCESS_TOKEN:'accessToken',MCP_PRINCIPAL_LABEL:'principalLabel',MCP_ALLOWED_TOOLS:'allowedTools'},
+  mcp:{MCP_ENDPOINT:'endpoint',MCP_ACCESS_TOKEN:'accessToken',MCP_HEADER_NAME:'headerName',MCP_PRINCIPAL_LABEL:'principalLabel',MCP_ALLOWED_TOOLS:'allowedTools'},
   'mso-password':{MSO_HOST:'host',MSO_LOGIN_PASSWORD:'password',MSO_PASSWORD_EXPIRES_AT:'expiresAt'},
   'openai-app':{OPENAI_APP_ID:'appId'},
+  'custom-api':{CUSTOM_API_BASE_URL:'baseUrl',CUSTOM_API_KEY:'apiKey',CUSTOM_API_HEADER:'headerName',CUSTOM_API_SCHEME:'scheme',CUSTOM_API_METHODS:'allowedMethods',CUSTOM_API_TEST_PATH:'testPath'},
+  'elevenlabs-mcp':{ELEVENLABS_MCP_REGION:'region',MCP_ALLOWED_TOOLS:'allowedTools'},
+  'openai-mcp':{MCP_ALLOWED_TOOLS:'allowedTools'},
 };
 // Stored routing facts that are re-derived from the credential shape on import, never exported.
 export const DERIVED_FIELDS=new Set(['deploymentKind']);

@@ -1,3 +1,4 @@
+import { CUSTOM_API_PROVIDER } from "./custom-api-config";
 import { SetupError } from "./setup-error";
 export { SetupError } from "./setup-error";
 import { environmentDescriptor, environmentTarget, submitEnvironment, bindEnvironment, type EnvironmentPurpose, type EnvironmentTarget } from "./setup-environment";
@@ -150,7 +151,7 @@ async function saveSetupGrant(file: string, grant: Grant, raw: unknown) {
     if (error instanceof Error && error.message === "Invalid Convex deployment key") throw invalidConvexKey();
     throw new SetupError("invalid_credential_format", 400);
   }
-  if (!Object.keys(updates).length) throw new SetupError("enter_at_least_one_value", 400);
+  if (!Object.keys(updates).length && fields.some(f => f.required)) throw new SetupError("enter_at_least_one_value", 400);
   const stored = (await target(grant)).values;
   if (canonicalProviderId(grant.provider)==="convex" && grant.method==="deployment") {
     const key = updates.deployKey ?? stored.deployKey;
@@ -179,8 +180,9 @@ async function saveSetupGrant(file: string, grant: Grant, raw: unknown) {
   // password is, and there is no endpoint to check it against without signing in to
   // that host and burning its login rate limit. Google's app id is the same shape of
   // fact. Both are saved without live verification, and the summary says so.
-  const localOnly = grant.provider === GOOGLE_APP_PROVIDER || grant.provider === "mso-password";
-  const result = localOnly ? { ok: true } : await doctorInfraProvider(grant.provider, candidate);
+  // A sign-in happens after this form, and a custom API without a test path names nothing to probe.
+  const localOnly = grant.provider === GOOGLE_APP_PROVIDER || grant.provider === "mso-password" || grant.method === "oauth2" || (grant.provider === CUSTOM_API_PROVIDER && !candidate.testPath);
+  const result = localOnly ? { ok: true } : await doctorInfraProvider(grant.provider, candidate, grant.method);
   if ("detail" in result && result.detail === CONVEX_TEAM_TOKEN_IN_PERSONAL_FIELD && canonicalProviderId(grant.provider) === "convex" && grant.method === "personal") {
     throw new SetupError("convex_team_token_requires_team_method", 422, "This is a Convex Team access token. Create a new named Convex connection using Team access token and paste it into that setup form.", "personalToken");
   }

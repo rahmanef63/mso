@@ -497,16 +497,16 @@
     },
     {
       "id": "mcp",
-      "title": "Project MCP",
+      "title": "Custom MCP",
       "feature": false,
-      "description": "Connect a modular MCP server through MSO using a named, endpoint-bound bearer credential.",
+      "description": "Connect any public HTTPS MCP server: sign in with OAuth, use an access token, or call an open server.",
       "fields": [
         {
           "key": "endpoint",
           "label": "MCP endpoint",
           "secret": false,
           "required": true,
-          "description": "Exact public HTTPS MCP URL. Must match the project's declared endpoint."
+          "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
         },
         {
           "key": "accessToken",
@@ -514,6 +514,14 @@
           "secret": true,
           "required": true,
           "description": "A token issued by this MCP server to the intended user or assistant. Never use the MSO connector token."
+        },
+        {
+          "key": "headerName",
+          "label": "Token header",
+          "secret": false,
+          "required": false,
+          "placeholder": "Authorization",
+          "description": "Header that carries the token. Blank sends Authorization: Bearer. Any other header carries the bare token."
         },
         {
           "key": "principalLabel",
@@ -626,6 +634,99 @@
           "secret": false,
           "required": true,
           "description": "An existing Google OAuth app under the same credential owner. Select it in the connection manager."
+        }
+      ]
+    },
+    {
+      "id": "custom-api",
+      "title": "Custom API",
+      "feature": false,
+      "description": "Call any public HTTPS JSON API with a stored key. MSO keeps every request on the saved address and never shows the key.",
+      "fields": [
+        {
+          "key": "baseUrl",
+          "label": "Base URL",
+          "secret": false,
+          "required": true,
+          "placeholder": "https://api.example.com/v1",
+          "description": "Public HTTPS address. Requests stay on this host and below this path."
+        },
+        {
+          "key": "apiKey",
+          "label": "API key",
+          "secret": true,
+          "required": true,
+          "description": "Key or token issued by this API. Prefer one with the least access."
+        },
+        {
+          "key": "headerName",
+          "label": "Key header",
+          "secret": false,
+          "required": false,
+          "placeholder": "Authorization",
+          "description": "Header that carries the key, such as xi-api-key or X-Api-Key. Blank uses Authorization."
+        },
+        {
+          "key": "scheme",
+          "label": "Key scheme",
+          "secret": false,
+          "required": false,
+          "placeholder": "Bearer",
+          "description": "Bearer, Token or none. Blank uses Bearer with Authorization and none with any other header."
+        },
+        {
+          "key": "allowedMethods",
+          "label": "Allowed methods",
+          "secret": false,
+          "required": false,
+          "placeholder": "GET",
+          "description": "Comma-separated HTTP methods this connection may send. Blank allows GET only."
+        },
+        {
+          "key": "testPath",
+          "label": "Test path",
+          "secret": false,
+          "required": false,
+          "placeholder": "/me",
+          "description": "Optional path for a GET request that proves the key works. Without it the connection is saved unverified."
+        }
+      ]
+    },
+    {
+      "id": "elevenlabs-mcp",
+      "title": "ElevenLabs MCP",
+      "feature": false,
+      "description": "ElevenLabs' hosted MCP server. You sign in to ElevenLabs; there is no API key to copy.",
+      "fields": [
+        {
+          "key": "region",
+          "label": "Data region",
+          "secret": false,
+          "required": false,
+          "placeholder": "global",
+          "description": "global, eu, in or sg. Choose a region only if your workspace has isolated data residency."
+        },
+        {
+          "key": "allowedTools",
+          "label": "Allowed tools",
+          "secret": false,
+          "required": false,
+          "description": "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+        }
+      ]
+    },
+    {
+      "id": "openai-mcp",
+      "title": "OpenAI Docs MCP",
+      "feature": false,
+      "description": "OpenAI's public MCP server for its developer documentation. It needs no key and cannot reach your OpenAI account.",
+      "fields": [
+        {
+          "key": "allowedTools",
+          "label": "Allowed tools",
+          "secret": false,
+          "required": false,
+          "description": "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
         }
       ]
     }
@@ -1803,8 +1904,8 @@
     },
     {
       "id": "mcp",
-      "title": "Project MCP",
-      "description": "Connect a modular MCP server through MSO using a named, endpoint-bound bearer credential.",
+      "title": "Custom MCP",
+      "description": "Connect any public HTTPS MCP server: sign in with OAuth, use an access token, or call an open server.",
       "sources": [
         {
           "id": "direct",
@@ -1812,7 +1913,7 @@
           "methods": [
             {
               "id": "direct",
-              "label": "Direct credential",
+              "label": "Access token",
               "scope": "account",
               "fields": [
                 {
@@ -1820,7 +1921,7 @@
                   "label": "MCP endpoint",
                   "secret": false,
                   "required": true,
-                  "description": "Exact public HTTPS MCP URL. Must match the project's declared endpoint."
+                  "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
                 },
                 {
                   "key": "accessToken",
@@ -1828,6 +1929,14 @@
                   "secret": true,
                   "required": true,
                   "description": "A token issued by this MCP server to the intended user or assistant. Never use the MSO connector token."
+                },
+                {
+                  "key": "headerName",
+                  "label": "Token header",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "Authorization",
+                  "description": "Header that carries the token. Blank sends Authorization: Bearer. Any other header carries the bare token."
                 },
                 {
                   "key": "principalLabel",
@@ -1852,6 +1961,74 @@
                   "Create a dedicated expiring MCP token with the least required scope. For Baton: Settings → External access → MCP → Advanced token management.",
                   "Enter the exact MCP URL and token only in this private MSO form. Set an optional exact tool allowlist.",
                   "Bind the project MCP declaration to this named MSO user/connection; MSO verifies tool discovery, while the downstream server enforces its token identity and live project roles."
+                ]
+              }
+            },
+            {
+              "id": "oauth2",
+              "label": "Sign in with OAuth",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "endpoint",
+                  "label": "MCP endpoint",
+                  "secret": false,
+                  "required": true,
+                  "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
+                },
+                {
+                  "key": "principalLabel",
+                  "label": "Account / assistant label",
+                  "secret": false,
+                  "required": false,
+                  "description": "Operator reminder only; the downstream token determines real identity and permissions."
+                },
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits all tools allowed by the downstream token."
+                }
+              ],
+              "guidance": {
+                "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "reference": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "steps": [
+                  "Enter the exact MCP URL and save.",
+                  "Choose Sign in on the connection. MSO reads the server's own OAuth details and opens its sign-in page.",
+                  "Approve access in the new tab, then return and verify the connection.",
+                  "Sign-in needs this MSO to have a public HTTPS address, and a server that accepts client metadata documents or open client registration."
+                ]
+              }
+            },
+            {
+              "id": "none",
+              "label": "Open server · no credential",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "endpoint",
+                  "label": "MCP endpoint",
+                  "secret": false,
+                  "required": true,
+                  "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
+                },
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits all tools allowed by the downstream token."
+                }
+              ],
+              "guidance": {
+                "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "reference": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "steps": [
+                  "Use this only for a server that is open to everyone.",
+                  "Enter the exact MCP URL. MSO checks its tool list before it saves.",
+                  "Set an exact tool allowlist if you need only some of its tools."
                 ]
               }
             }
@@ -2319,6 +2496,165 @@
                   "Select that app in this connection’s Native Google setup. Open Google consent in a top-level browser, not an embedded webview.",
                   "Authorize the intended account for this service’s read-only scope, then verify actual property access.",
                   "No API key, measurement ID, browser cookie or Composio project key substitutes for Google user consent."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-api",
+      "title": "Custom API",
+      "description": "Call any public HTTPS JSON API with a stored key. MSO keeps every request on the saved address and never shows the key.",
+      "sources": [
+        {
+          "id": "direct",
+          "label": "MSO direct",
+          "methods": [
+            {
+              "id": "direct",
+              "label": "Direct credential",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "baseUrl",
+                  "label": "Base URL",
+                  "secret": false,
+                  "required": true,
+                  "placeholder": "https://api.example.com/v1",
+                  "description": "Public HTTPS address. Requests stay on this host and below this path."
+                },
+                {
+                  "key": "apiKey",
+                  "label": "API key",
+                  "secret": true,
+                  "required": true,
+                  "description": "Key or token issued by this API. Prefer one with the least access."
+                },
+                {
+                  "key": "headerName",
+                  "label": "Key header",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "Authorization",
+                  "description": "Header that carries the key, such as xi-api-key or X-Api-Key. Blank uses Authorization."
+                },
+                {
+                  "key": "scheme",
+                  "label": "Key scheme",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "Bearer",
+                  "description": "Bearer, Token or none. Blank uses Bearer with Authorization and none with any other header."
+                },
+                {
+                  "key": "allowedMethods",
+                  "label": "Allowed methods",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "GET",
+                  "description": "Comma-separated HTTP methods this connection may send. Blank allows GET only."
+                },
+                {
+                  "key": "testPath",
+                  "label": "Test path",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "/me",
+                  "description": "Optional path for a GET request that proves the key works. Without it the connection is saved unverified."
+                }
+              ],
+              "guidance": {
+                "url": "https://www.rfc-editor.org/rfc/rfc9110",
+                "reference": "https://www.rfc-editor.org/rfc/rfc9110",
+                "steps": [
+                  "Create a key in the API's own console with the least access this connection needs.",
+                  "Enter the base URL and key only in this private form.",
+                  "Set the key header and scheme from the API's documentation. ElevenLabs, for example, uses the header xi-api-key with no scheme.",
+                  "Allow POST, PUT, PATCH or DELETE only if this connection must change data.",
+                  "Add a test path so MSO can prove the key works before it saves."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elevenlabs-mcp",
+      "title": "ElevenLabs MCP",
+      "description": "ElevenLabs' hosted MCP server. You sign in to ElevenLabs; there is no API key to copy.",
+      "sources": [
+        {
+          "id": "direct",
+          "label": "MSO direct",
+          "methods": [
+            {
+              "id": "oauth2",
+              "label": "Sign in with ElevenLabs",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "region",
+                  "label": "Data region",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "global",
+                  "description": "global, eu, in or sg. Choose a region only if your workspace has isolated data residency."
+                },
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+                }
+              ],
+              "guidance": {
+                "url": "https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp",
+                "reference": "https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp",
+                "steps": [
+                  "Save this form. Every field is optional.",
+                  "Choose Sign in on the connection and approve access on ElevenLabs.",
+                  "Return to MSO and verify the connection. Tools that generate audio spend the credits of the account you signed in with.",
+                  "Sign-in needs this MSO to have a public HTTPS address that ElevenLabs can read."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "openai-mcp",
+      "title": "OpenAI Docs MCP",
+      "description": "OpenAI's public MCP server for its developer documentation. It needs no key and cannot reach your OpenAI account.",
+      "sources": [
+        {
+          "id": "direct",
+          "label": "MSO direct",
+          "methods": [
+            {
+              "id": "none",
+              "label": "Public server · no credential",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+                }
+              ],
+              "guidance": {
+                "url": "https://developers.openai.com/learn/docs-mcp",
+                "reference": "https://developers.openai.com/learn/docs-mcp",
+                "steps": [
+                  "Save this form. The tool list is optional and no key is needed.",
+                  "MSO checks the server's tool list before it saves.",
+                  "To use OpenAI models, add your OpenAI key under AI Providers instead."
                 ]
               }
             }
@@ -3500,8 +3836,8 @@
     },
     {
       "id": "mcp",
-      "title": "Project MCP",
-      "description": "Connect a modular MCP server through MSO using a named, endpoint-bound bearer credential.",
+      "title": "Custom MCP",
+      "description": "Connect any public HTTPS MCP server: sign in with OAuth, use an access token, or call an open server.",
       "sources": [
         {
           "id": "direct",
@@ -3509,7 +3845,7 @@
           "methods": [
             {
               "id": "direct",
-              "label": "Direct credential",
+              "label": "Access token",
               "scope": "account",
               "fields": [
                 {
@@ -3517,7 +3853,7 @@
                   "label": "MCP endpoint",
                   "secret": false,
                   "required": true,
-                  "description": "Exact public HTTPS MCP URL. Must match the project's declared endpoint."
+                  "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
                 },
                 {
                   "key": "accessToken",
@@ -3525,6 +3861,14 @@
                   "secret": true,
                   "required": true,
                   "description": "A token issued by this MCP server to the intended user or assistant. Never use the MSO connector token."
+                },
+                {
+                  "key": "headerName",
+                  "label": "Token header",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "Authorization",
+                  "description": "Header that carries the token. Blank sends Authorization: Bearer. Any other header carries the bare token."
                 },
                 {
                   "key": "principalLabel",
@@ -3549,6 +3893,74 @@
                   "Create a dedicated expiring MCP token with the least required scope. For Baton: Settings → External access → MCP → Advanced token management.",
                   "Enter the exact MCP URL and token only in this private MSO form. Set an optional exact tool allowlist.",
                   "Bind the project MCP declaration to this named MSO user/connection; MSO verifies tool discovery, while the downstream server enforces its token identity and live project roles."
+                ]
+              }
+            },
+            {
+              "id": "oauth2",
+              "label": "Sign in with OAuth",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "endpoint",
+                  "label": "MCP endpoint",
+                  "secret": false,
+                  "required": true,
+                  "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
+                },
+                {
+                  "key": "principalLabel",
+                  "label": "Account / assistant label",
+                  "secret": false,
+                  "required": false,
+                  "description": "Operator reminder only; the downstream token determines real identity and permissions."
+                },
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits all tools allowed by the downstream token."
+                }
+              ],
+              "guidance": {
+                "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "reference": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "steps": [
+                  "Enter the exact MCP URL and save.",
+                  "Choose Sign in on the connection. MSO reads the server's own OAuth details and opens its sign-in page.",
+                  "Approve access in the new tab, then return and verify the connection.",
+                  "Sign-in needs this MSO to have a public HTTPS address, and a server that accepts client metadata documents or open client registration."
+                ]
+              }
+            },
+            {
+              "id": "none",
+              "label": "Open server · no credential",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "endpoint",
+                  "label": "MCP endpoint",
+                  "secret": false,
+                  "required": true,
+                  "description": "Exact public HTTPS MCP URL. A project that uses this connection must declare the same URL."
+                },
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits all tools allowed by the downstream token."
+                }
+              ],
+              "guidance": {
+                "url": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "reference": "https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization",
+                "steps": [
+                  "Use this only for a server that is open to everyone.",
+                  "Enter the exact MCP URL. MSO checks its tool list before it saves.",
+                  "Set an exact tool allowlist if you need only some of its tools."
                 ]
               }
             }
@@ -4016,6 +4428,165 @@
                   "Select that app in this connection’s Native Google setup. Open Google consent in a top-level browser, not an embedded webview.",
                   "Authorize the intended account for this service’s read-only scope, then verify actual property access.",
                   "No API key, measurement ID, browser cookie or Composio project key substitutes for Google user consent."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom-api",
+      "title": "Custom API",
+      "description": "Call any public HTTPS JSON API with a stored key. MSO keeps every request on the saved address and never shows the key.",
+      "sources": [
+        {
+          "id": "direct",
+          "label": "MSO direct",
+          "methods": [
+            {
+              "id": "direct",
+              "label": "Direct credential",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "baseUrl",
+                  "label": "Base URL",
+                  "secret": false,
+                  "required": true,
+                  "placeholder": "https://api.example.com/v1",
+                  "description": "Public HTTPS address. Requests stay on this host and below this path."
+                },
+                {
+                  "key": "apiKey",
+                  "label": "API key",
+                  "secret": true,
+                  "required": true,
+                  "description": "Key or token issued by this API. Prefer one with the least access."
+                },
+                {
+                  "key": "headerName",
+                  "label": "Key header",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "Authorization",
+                  "description": "Header that carries the key, such as xi-api-key or X-Api-Key. Blank uses Authorization."
+                },
+                {
+                  "key": "scheme",
+                  "label": "Key scheme",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "Bearer",
+                  "description": "Bearer, Token or none. Blank uses Bearer with Authorization and none with any other header."
+                },
+                {
+                  "key": "allowedMethods",
+                  "label": "Allowed methods",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "GET",
+                  "description": "Comma-separated HTTP methods this connection may send. Blank allows GET only."
+                },
+                {
+                  "key": "testPath",
+                  "label": "Test path",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "/me",
+                  "description": "Optional path for a GET request that proves the key works. Without it the connection is saved unverified."
+                }
+              ],
+              "guidance": {
+                "url": "https://www.rfc-editor.org/rfc/rfc9110",
+                "reference": "https://www.rfc-editor.org/rfc/rfc9110",
+                "steps": [
+                  "Create a key in the API's own console with the least access this connection needs.",
+                  "Enter the base URL and key only in this private form.",
+                  "Set the key header and scheme from the API's documentation. ElevenLabs, for example, uses the header xi-api-key with no scheme.",
+                  "Allow POST, PUT, PATCH or DELETE only if this connection must change data.",
+                  "Add a test path so MSO can prove the key works before it saves."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elevenlabs-mcp",
+      "title": "ElevenLabs MCP",
+      "description": "ElevenLabs' hosted MCP server. You sign in to ElevenLabs; there is no API key to copy.",
+      "sources": [
+        {
+          "id": "direct",
+          "label": "MSO direct",
+          "methods": [
+            {
+              "id": "oauth2",
+              "label": "Sign in with ElevenLabs",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "region",
+                  "label": "Data region",
+                  "secret": false,
+                  "required": false,
+                  "placeholder": "global",
+                  "description": "global, eu, in or sg. Choose a region only if your workspace has isolated data residency."
+                },
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+                }
+              ],
+              "guidance": {
+                "url": "https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp",
+                "reference": "https://elevenlabs.io/docs/agents-platform/operate/hosted-mcp",
+                "steps": [
+                  "Save this form. Every field is optional.",
+                  "Choose Sign in on the connection and approve access on ElevenLabs.",
+                  "Return to MSO and verify the connection. Tools that generate audio spend the credits of the account you signed in with.",
+                  "Sign-in needs this MSO to have a public HTTPS address that ElevenLabs can read."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "openai-mcp",
+      "title": "OpenAI Docs MCP",
+      "description": "OpenAI's public MCP server for its developer documentation. It needs no key and cannot reach your OpenAI account.",
+      "sources": [
+        {
+          "id": "direct",
+          "label": "MSO direct",
+          "methods": [
+            {
+              "id": "none",
+              "label": "Public server · no credential",
+              "scope": "account",
+              "fields": [
+                {
+                  "key": "allowedTools",
+                  "label": "Allowed tools",
+                  "secret": false,
+                  "required": false,
+                  "description": "Optional exact comma-separated MCP tool names. Blank permits every tool the server offers this connection."
+                }
+              ],
+              "guidance": {
+                "url": "https://developers.openai.com/learn/docs-mcp",
+                "reference": "https://developers.openai.com/learn/docs-mcp",
+                "steps": [
+                  "Save this form. The tool list is optional and no key is needed.",
+                  "MSO checks the server's tool list before it saves.",
+                  "To use OpenAI models, add your OpenAI key under AI Providers instead."
                 ]
               }
             }

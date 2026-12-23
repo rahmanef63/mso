@@ -120,6 +120,9 @@ const ROUTES = {
   "/api/v1/workflow-embeds": ["GET", "POST"],
   "/api/integrations/google/callback": ["GET"],
   "/api/integrations/google/start": ["POST"],
+  "/api/integrations/mcp/callback": ["GET"],
+  "/api/integrations/mcp/client-metadata": ["GET"],
+  "/api/integrations/mcp/start": ["POST"],
   "/api/sw": ["GET", "HEAD"],
   // Inbound callbacks. Longer than "/api/v1/channels" and "/api/v1/workflows",
   // so the exact collection routes keep their own method sets.

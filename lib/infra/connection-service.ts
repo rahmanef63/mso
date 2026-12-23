@@ -1,4 +1,6 @@
-import { googleConnectionMetadata, clearGoogleRuntime } from "./google-native-state";
+import { runtimeMetadata } from "./connection-runtime";
+import { clearGoogleRuntime } from "./google-native-state";
+import { dropStaleMcpRuntime } from "./mcp-oauth-state";
 import { isGoogleProvider, GOOGLE_APP_PROVIDER } from "./google-native-config";
 import { variableKey } from "./connection-variables";
 import { randomUUID } from "node:crypto";
@@ -18,7 +20,7 @@ export async function directConnectionValues(provider:string,selector:Connection
   if(result.connection.source!=="direct")throw new IntegrationError("external_source_requires_own_executor",409);
   const copy={...resolveSharedConnection(state,result.user,result.connection).connection.values};if(context&&context.selector===selector)context.pinned.set(provider,copy);return copy;
 }
-export function summaryIn(state:IntegrationState,user:string,c:IntegrationConnection){return {...connectionSummary(user,c,state.users[user].defaults[c.provider]===c.id,resolveSharedConnection(state,user,c).connection.values),...googleConnectionMetadata(state,user,c)};}
+export function summaryIn(state:IntegrationState,user:string,c:IntegrationConnection){return {...connectionSummary(user,c,state.users[user].defaults[c.provider]===c.id,resolveSharedConnection(state,user,c).connection.values),...runtimeMetadata(state,user,c)};}
 export async function resolveIntegration(provider:string,selector:ConnectionSelector={}){
   const state=await readIntegrationState(),resolved=selectConnection(state,provider,selector),c=resolved.connection;
   return{...summaryIn(state,resolved.user,c),resolution:resolved.reason,execution:c.source==="direct"?{route:"native-direct"}:c.source==="composio"?{route:"composio",connectedAccountId:c.external?.connectedAccountId??null,toolkit:c.external?.toolkit??null}:{route:"provider-mcp",endpoint:nativeDefinition(provider)?.url??null,authorization:"provider-client-owned"}};
@@ -57,7 +59,7 @@ export async function saveConnectionValues(provider:string,selector:ConnectionSe
     if(Object.keys(values).some(k=>!allowed.has(k)))throw new IntegrationError("invalid_credential_fields");
     const normalized=normalizeInfraValues(provider,values),candidate={...c.values,...normalized};
     if(method.fields.some(f=>f.required&&!candidate[f.key]))throw new IntegrationError("required_fields_missing");
-    delete c.lastCheck; clearGoogleRuntime(c); c.values=candidate;c.revision++;c.updatedAt=Date.now();if(verified&&provider!==GOOGLE_APP_PROVIDER)c.verifiedAt=Date.now();else delete c.verifiedAt;
+    delete c.lastCheck; clearGoogleRuntime(c); c.values=candidate;dropStaleMcpRuntime(c);c.revision++;c.updatedAt=Date.now();if(verified&&provider!==GOOGLE_APP_PROVIDER)c.verifiedAt=Date.now();else delete c.verifiedAt;
     return summaryIn(state,r.user,c);
   });
 }
