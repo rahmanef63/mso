@@ -515,7 +515,7 @@
     if (target.closest("input, textarea, select, button, a, [contenteditable], [role=button], [role=dialog], [data-win-id], .app-dock, .macos-menubar, .win-taskbar, .ctx-menu, .desktop-icon-tile")) return;
     event.preventDefault();
     const { clientX: x, clientY: y } = event;
-    const changeOS = { id: "change-os", label: "Change OS…", onSelect: () => showShellChoices(x, y) };
+    const changeOS = { id: "change-os", label: "Change OS", children: shellChoices() };
     if (!isDesktopShell) {
       ctxStore.open(x, y, [changeOS]);
       return;
@@ -548,11 +548,11 @@
   function openShellMenu(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    showShellChoices(event.clientX, event.clientY);
+    ctxStore.open(event.clientX, event.clientY, shellChoices(), "Change OS");
   }
 
-  function showShellChoices(x: number, y: number) {
-    const items: ContextMenuItem[] = [
+  function shellChoices(): ContextMenuItem[] {
+    return [
       { id: "shell-auto", label: `Auto (${resolvedChrome})`, checked: chromeChoice === "auto", onSelect: () => setChrome("auto") },
       ...CHROME_PROFILES.map((p): ContextMenuItem => ({
         id: `shell-${p.id}`,
@@ -561,7 +561,6 @@
         onSelect: () => setChrome(p.id),
       })),
     ];
-    ctxStore.open(x, y, items, "Change OS");
   }
 
   function openIconContextMenu(event: MouseEvent, items: ContextMenuItem[]) {

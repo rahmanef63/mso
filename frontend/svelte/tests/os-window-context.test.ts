@@ -11,6 +11,7 @@ import {
 import {
   clampMenuPosition,
   createContextMenuStore,
+  submenuPosition,
   type ContextMenuItem,
   type ContextMenuState,
 } from "../src/lib/shell/context-menu-store.ts";
@@ -250,4 +251,13 @@ test("createContextMenuStore manages open, close, subscribe, title, and empty-it
   unsub();
   store.open(100, 100, items);
   assert.equal(snapshots.length, countBefore, "unsubscribed listener must not receive updates");
+});
+
+test("submenuPosition opens beside its item, turns left at the edge and stays on screen", () => {
+  const owner = { left: 200, right: 420, top: 300 };
+  assert.deepEqual(submenuPosition(owner, 200, 180, 1440, 900), { x: 417, y: 296 });
+  const atEdge = submenuPosition({ left: 1200, right: 1420, top: 300 }, 200, 180, 1440, 900);
+  assert.equal(atEdge.x, 1003);
+  const atBottom = submenuPosition({ left: 200, right: 420, top: 880 }, 200, 180, 1440, 900);
+  assert.ok(atBottom.y + 180 <= 900);
 });
