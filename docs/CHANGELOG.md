@@ -14,6 +14,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `mcp` keep compact integration metadata within budget and isolate installer tests
 
+**Changed**
+
+- `mcp` group compact tool descriptions by provider
+
 ## 2026-12-23
 
 **Added**
