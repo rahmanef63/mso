@@ -35,6 +35,9 @@ beforeEach(() => {
   core = path.join(root, "core.sh");
   fs.writeFileSync(core, CORE.replace(/^\[ "\$\(id -u\)" -ne 0 \] \|\| die [^"]*"[^"]*"$/m, ":"));
   stub("bun", "echo 1.4.2"); stub("systemctl", "exit 1");
+  // A systemd test host must never run its own sudo. Model only the permission
+  // probe here. The service test below explicitly exercises refusal as well.
+  stub("sudo", '[[ "$*" == "-n -l" ]]');
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

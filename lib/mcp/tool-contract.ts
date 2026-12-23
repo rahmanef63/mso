@@ -134,6 +134,22 @@ function compactSchema(value: unknown): unknown {
 }
 
 const COMPACT_DESCRIPTIONS: Record<string, string> = {
+  integration_query: "Find connections",
+  integration_manage: "Edit connections",
+  integration_execute: "Use connection",
+  integration_setup_open: "Credential form",
+  infra_providers_list: "List providers",
+  infra_provider_doctor: "Check provider",
+  project_mcp_manage: "Manage MCPs",
+  project_mcp_call: "Call MCP tool",
+  project_function_call: "Run function",
+  dokploy_projects_list: "List projects",
+  dokploy_applications_list: "List apps",
+  dokploy_application_public_env_upsert: "Set public env",
+  dokploy_project_ensure: "Ensure project",
+  cloudflare_zones_list: "List DNS zones",
+  cloudflare_dns_upsert: "Upsert DNS record",
+  hostinger_dns_upsert: "Upsert DNS record",
   workflow_start: "First call: multi-step",
   skills_read: "Read guide by ID",
   skills_list: "Page through skills",
