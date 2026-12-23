@@ -1,4 +1,5 @@
 use crate::origin::HostOrigin;
+use crate::proxy::ProxyResponse;
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
@@ -6,7 +7,37 @@ use std::time::{Duration, Instant};
 const TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_REPLY_BYTES: usize = 8192;
 
-pub(crate) fn authorize(
+/// The refusal for a native read, or `None` when Bun approved this session for `path`.
+pub(crate) fn refuse(
+    upstream: Option<&HostOrigin>,
+    method: &str,
+    path: &str,
+    cookie: Option<&str>,
+) -> Option<ProxyResponse> {
+    let mut extra_headers = vec![("Cache-Control".into(), "no-store".into())];
+    let status = if method != "GET" {
+        extra_headers.push(("Allow".into(), "GET".into()));
+        405
+    } else {
+        authorize(upstream, cookie, path).err()?
+    };
+    let code = match status {
+        401 => "unauthorized",
+        403 => "forbidden",
+        405 => "method_not_allowed",
+        _ => "native_auth_unavailable",
+    };
+    // Bun answers a missing session without a charset; the host's own refusals carry one.
+    let content_type = if status == 401 { "application/json" } else { "application/json; charset=utf-8" };
+    Some(ProxyResponse {
+        status,
+        content_type: content_type.into(),
+        extra_headers,
+        body: format!(r#"{{"error":"{code}"}}"#).into_bytes(),
+    })
+}
+
+fn authorize(
     upstream: Option<&HostOrigin>,
     cookie: Option<&str>,
     path: &str,

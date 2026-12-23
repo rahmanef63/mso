@@ -1,0 +1,31 @@
+{
+  "approved": {
+    "f1c70000-0000-4000-8000-000000000001": {
+      "label": "Synthetic fixture owner",
+      "approvedAt": 1000,
+      "role": "owner"
+    },
+    "f1c70000-0000-4000-8000-000000000002": {
+      "label": "Synthetic fixture operator",
+      "approvedAt": 1000,
+      "role": "operator"
+    },
+    "f1c70000-0000-4000-8000-000000000003": {
+      "label": "Synthetic fixture viewer",
+      "approvedAt": 1000,
+      "role": "viewer"
+    },
+    "f1c70000-0000-4000-8000-000000000004": {
+      "label": "Synthetic fixture signed out",
+      "approvedAt": 1000,
+      "role": "owner",
+      "sessionsRevokedAt": 4102444800000
+    }
+  },
+  "pending": {},
+  "sessionPolicy": {
+    "scope": "host",
+    "epoch": "fixture-epoch-0000",
+    "changedAt": 0
+  }
+}

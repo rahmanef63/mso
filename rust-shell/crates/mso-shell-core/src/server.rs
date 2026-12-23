@@ -19,8 +19,7 @@ use crate::sse::{
     is_assistant_stream_path, is_term_stream_path, stream_sse_request, SseRequest,
     ASSISTANT_MAX_BODY_BYTES,
 };
-use crate::sys_metrics;
-use crate::sys_procs;
+use crate::sys_api;
 use crate::ws::{is_websocket_upgrade, tunnel_websocket, WsUpgradeRequest};
 use std::fs;
 use std::io;
@@ -34,7 +33,6 @@ use std::time::Duration;
 const MAX_CONCURRENT_CONNS: usize = 64;
 const DEFAULT_UNKNOWN_ROUTE_BODY_LIMIT: usize = 16 * 1024;
 const NATIVE_FS_SEARCH_MAX_RESULTS: usize = 50;
-const NATIVE_SYS_PROCS_DEFAULT_LIMIT: usize = 100;
 
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
@@ -404,96 +402,18 @@ fn write_native_fs_error(stream: &mut TcpStream, err: fs_jail::FsJailError, fall
 fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &ParsedRequest) -> bool {
     let (path, query_str) = req.target.split_once('?').map_or((req.target.as_str(), ""), |(p, q)| (p, q));
 
-    let enabled = match path {
-        "/api/v1/sys/stats" | "/api/v1/sys/processes" => cfg.native_metrics,
-        "/api/v1/fs/search" | "/api/v1/fs/list" | "/api/v1/fs/read" | "/api/v1/fs/usage" => cfg.native_fs_root.is_some(),
-        _ => false,
-    };
-    if !enabled {
+    if cfg.native_metrics && sys_api::is_sys_read(path) {
+        let reply = sys_api::respond(cfg.api_origin.as_ref(), &req.method, path, req.cookie.as_deref());
+        let _ = write_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
+        return true;
+    }
+
+    let is_fs_read = matches!(path, "/api/v1/fs/search" | "/api/v1/fs/list" | "/api/v1/fs/read" | "/api/v1/fs/usage");
+    if cfg.native_fs_root.is_none() || !is_fs_read {
         return false;
     }
-    let mut headers = vec![("Cache-Control".into(), "no-store".into())];
-    let denial = if req.method != "GET" {
-        headers.push(("Allow".into(), "GET".into()));
-        Some(405)
-    } else {
-        crate::native_auth::authorize(cfg.api_origin.as_ref(), req.cookie.as_deref(), path).err()
-    };
-    if let Some(status) = denial {
-        let body: &[u8] = match status {
-            401 => br#"{"error":"unauthorized"}"#,
-            403 => br#"{"error":"forbidden"}"#,
-            405 => br#"{"error":"method_not_allowed"}"#,
-            _ => br#"{"error":"native_auth_unavailable"}"#,
-        };
-        let _ = write_response(stream, status, "application/json; charset=utf-8", &headers, body);
-        return true;
-    }
-
-    if cfg.native_metrics && path == "/api/v1/sys/stats" {
-        match sys_metrics::read_linux_snapshot() {
-            Ok(snap) => {
-                let body = snap.to_json();
-                let _ = write_response(
-                    stream,
-                    200,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("X-MSO-Native-Handler".into(), "sys_metrics".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    body.as_bytes(),
-                );
-            }
-            Err(_) => {
-                let _ = write_response(
-                    stream,
-                    503,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("X-MSO-Native-Handler".into(), "sys_metrics".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    br#"{"error":"native_metrics_unavailable"}"#,
-                );
-            }
-        }
-        return true;
-    }
-
-    if cfg.native_metrics && path == "/api/v1/sys/processes" {
-        let limit = extract_query_param(query_str, "limit")
-            .and_then(|v| v.parse::<usize>().ok())
-            .filter(|v| *v > 0)
-            .map(|v| v.min(sys_procs::MAX_PROCESS_LIMIT))
-            .unwrap_or(NATIVE_SYS_PROCS_DEFAULT_LIMIT);
-        match sys_procs::read_linux_processes(limit) {
-            Ok(procs) => {
-                let body = sys_procs::processes_to_json(&procs);
-                let _ = write_response(
-                    stream,
-                    200,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("X-MSO-Native-Handler".into(), "sys_procs".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    body.as_bytes(),
-                );
-            }
-            Err(_) => {
-                let _ = write_response(
-                    stream,
-                    503,
-                    "application/json; charset=utf-8",
-                    &[
-                        ("X-MSO-Native-Handler".into(), "sys_procs".into()),
-                        ("Cache-Control".into(), "no-store".into()),
-                    ],
-                    br#"{"error":"native_processes_unavailable"}"#,
-                );
-            }
-        }
+    if let Some(denied) = crate::native_auth::refuse(cfg.api_origin.as_ref(), &req.method, path, req.cookie.as_deref()) {
+        let _ = write_response(stream, denied.status, &denied.content_type, &denied.extra_headers, &denied.body);
         return true;
     }
 
@@ -2375,7 +2295,7 @@ mod tests {
             assert!(body.contains(r#""cpu":{"pct":"#), "missing cpu block: {body}");
             assert!(body.contains(r#""mem":{"used":"#), "missing mem block: {body}");
         } else {
-            assert!(r_ok.starts_with("HTTP/1.1 503 Service Unavailable"), "got: {r_ok}");
+            assert!(r_ok.starts_with("HTTP/1.1 500 Internal Server Error"), "got: {r_ok}");
         }
 
         auth.join().unwrap();
@@ -2922,8 +2842,8 @@ mod tests {
             assert!(proc_ok.contains("\"pid\":") && proc_ok.contains("\"mem\":"));
         } else {
             assert!(
-                proc_ok.starts_with("HTTP/1.1 503 Service Unavailable")
-                    && proc_ok.contains("native_processes_unavailable"),
+                proc_ok.starts_with("HTTP/1.1 500 Internal Server Error")
+                    && proc_ok.contains("Operation failed"),
                 "procs: {proc_ok}"
             );
         }

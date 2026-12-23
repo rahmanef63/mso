@@ -680,6 +680,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "http-body-util",
+ "mso-shell-core",
  "serde",
  "serde_json",
  "tokio",
@@ -691,6 +692,7 @@ name = "mso-shell-core"
 version = "0.1.0"
 dependencies = [
  "mso-credential-policy",
+ "nix",
 ]
 
 [[package]]

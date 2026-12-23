@@ -1,206 +1,180 @@
-// Stage R4 native host process table primitive (std-only, zero external crates).
-// Pure `/proc/<pid>/{stat,statm}` parsers run everywhere for deterministic unit tests;
-// live host listings scan `/proc` on Linux without external crates.
+//! `GET /api/v1/sys/processes`, ported from `processes()` in `lib/host/sys.ts`.
+//!
+//! Bun runs `ps -eo pid,comm,pcpu,rss,stat --sort=-pcpu` and parses the text. This reads
+//! the same facts from `/proc`, so it starts no child process. Compared with procps-ng
+//! 4.0.4, which decides how a value looks: `pcpu` is CPU time over the life of the
+//! process, `comm` is cut at 15 characters and `stat` carries the flags after the state.
 
 use std::fmt::Write as _;
 #[cfg(target_os = "linux")]
 use std::fs;
 
-pub const MAX_PROCESS_LIMIT: usize = 200;
+use crate::sys_metrics::js_round;
+
+/// Bun keeps the 40 busiest processes.
+pub const MAX_PROCESSES: usize = 40;
+/// Width of the `comm` column in `ps`.
+const NAME_WIDTH: usize = 15;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct NativeProcess {
     pub pid: u32,
     pub name: String,
-    pub status: String,
     pub cpu: f64,
+    /// Resident memory in MiB, rounded.
     pub mem: u64,
+    pub status: String,
 }
 
-/// Parses a Linux `/proc/<pid>/stat` line into `(comm, state_char)`.
-/// Safely handles process names (`comm`) containing spaces or nested parentheses
-/// by matching the first `(` and the last `)`.
-pub fn parse_proc_stat(raw: &str) -> Option<(String, String)> {
-    let start = raw.find('(')?;
-    let end = raw.rfind(')')?;
-    if end <= start {
-        return None;
-    }
-
-    let pid_part = raw[..start].trim();
-    if pid_part.is_empty() || !pid_part.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-
-    let comm = &raw[start + 1..end];
-    if comm.is_empty() {
-        return None;
-    }
-
-    let state = raw[end + 1..].split_whitespace().next()?;
-    if state.len() != 1 || !state.bytes().all(|b| b.is_ascii_alphabetic()) {
-        return None;
-    }
-
-    Some((comm.to_string(), state.to_string()))
+/// `ps` shows control characters and undecodable bytes as `?` and cuts the column. Bun
+/// then splits the line on whitespace and joins the name again with single spaces.
+fn display_name(comm: &str) -> String {
+    let shown: String = comm
+        .chars()
+        .map(|c| if c.is_control() || c == char::REPLACEMENT_CHARACTER { '?' } else { c })
+        .take(NAME_WIDTH)
+        .collect();
+    shown.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Parses a Linux `/proc/<pid>/statm` line and computes resident memory (RSS) in MiB
-/// from field 2 (`resident` pages) using `page_size_bytes`.
-pub fn parse_proc_statm_rss_mib(raw: &str, page_size_bytes: u64) -> Option<u64> {
-    if page_size_bytes == 0 {
-        return None;
-    }
-    let mut parts = raw.split_whitespace();
-    let _size_pages: u64 = parts.next()?.parse().ok()?;
-    let resident_pages: u64 = parts.next()?.parse().ok()?;
-    let rss_bytes = (resident_pages as u128).saturating_mul(page_size_bytes as u128);
-    let rss_mib = rss_bytes / (1024 * 1024);
-    Some(rss_mib.min(u64::MAX as u128) as u64)
+/// `ps` prints one decimal, and none above 999.
+fn display_pcpu(value: f64) -> f64 {
+    let decimals = if value > 999.0 { 0 } else { 1 };
+    format!("{value:.decimals$}").parse().unwrap_or(0.0)
 }
 
-#[cfg(target_os = "linux")]
-fn linux_page_size_bytes() -> u64 {
-    const AT_NULL: usize = 0;
-    const AT_PAGESZ: usize = 6;
-    const DEFAULT_PAGE_SIZE: u64 = 4096;
+fn status_kib(status: &str, key: &str) -> u64 {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix(key)?.strip_prefix(':'))
+        .and_then(|value| value.split_whitespace().next()?.parse().ok())
+        .unwrap_or(0)
+}
 
-    let Ok(bytes) = fs::read("/proc/self/auxv") else {
-        return DEFAULT_PAGE_SIZE;
+/// One row from `/proc/<pid>/stat` and `/proc/<pid>/status`, with the exact CPU share
+/// that decides the order. `None` for text that is not a process.
+fn parse_process(stat: &str, status: &str, now_ticks: u64) -> Option<(f64, NativeProcess)> {
+    // The name is in parentheses and may itself contain spaces and parentheses.
+    let (open, close) = (stat.find('(')?, stat.rfind(')')?);
+    let pid: u32 = stat[..open].trim().parse().ok().filter(|pid| *pid > 0)?;
+    let name = display_name(stat.get(open + 1..close)?);
+    if name.is_empty() {
+        return None;
+    }
+    let fields: Vec<&str> = stat[close + 1..].split_whitespace().collect();
+    let number = |index: usize| fields.get(index)?.parse::<i64>().ok();
+    let state = fields.first().filter(|state| state.len() == 1)?;
+    let (group, session, terminal_group) = (number(2)?, number(3)?, number(5)?);
+    let cpu_ticks = number(11)? + number(12)?;
+    let (nice, threads, started) = (number(16)?, number(17)?, number(19)?);
+
+    let mut flags = (*state).to_string();
+    if nice != 0 {
+        flags.push(if nice < 0 { '<' } else { 'N' });
+    }
+    if status_kib(status, "VmLck") > 0 {
+        flags.push('L');
+    }
+    if session == i64::from(pid) {
+        flags.push('s');
+    }
+    if threads > 1 {
+        flags.push('l');
+    }
+    if group == terminal_group {
+        flags.push('+');
+    }
+
+    let alive = now_ticks as i64 - started;
+    let share = if alive > 0 { cpu_ticks as f64 * 100.0 / alive as f64 } else { 0.0 };
+    let process = NativeProcess {
+        pid,
+        name,
+        cpu: display_pcpu(share),
+        mem: js_round(status_kib(status, "VmRSS") as f64 / 1024.0),
+        status: flags,
     };
-    let word = std::mem::size_of::<usize>();
-    let entry_len = word * 2;
-    for chunk in bytes.chunks_exact(entry_len) {
-        let Ok(k_arr) = chunk[..word].try_into() else {
-            break;
-        };
-        let Ok(v_arr) = chunk[word..].try_into() else {
-            break;
-        };
-        let key = usize::from_ne_bytes(k_arr);
-        let val = usize::from_ne_bytes(v_arr);
-        if key == AT_NULL {
-            break;
-        }
-        if key == AT_PAGESZ && val >= 4096 && val.is_power_of_two() {
-            return val as u64;
-        }
-    }
-    DEFAULT_PAGE_SIZE
+    Some((share, process))
 }
 
-#[cfg(any(target_os = "linux", test))]
-fn by_rss(a: &NativeProcess, b: &NativeProcess) -> std::cmp::Ordering {
-    b.mem.cmp(&a.mem).then_with(|| a.pid.cmp(&b.pid))
+/// The busiest processes first, equal ones by pid. `entries` holds the `stat` and
+/// `status` text of each process, and `now_ticks` the clock ticks since boot.
+pub fn list_processes<'a>(
+    entries: impl IntoIterator<Item = (&'a str, &'a str)>,
+    now_ticks: u64,
+) -> Vec<NativeProcess> {
+    let rows = entries.into_iter().filter_map(|(stat, status)| parse_process(stat, status, now_ticks));
+    busiest(rows.collect())
 }
 
-#[cfg(any(target_os = "linux", test))]
-fn push_candidate(procs: &mut Vec<NativeProcess>, item: NativeProcess, cap: usize) {
-    procs.push(item);
-    // Partition in batches to keep at most twice the requested count while scanning /proc.
-    if procs.len() == 2 * cap {
-        procs.select_nth_unstable_by(cap, by_rss);
-        procs.truncate(cap);
-    }
+fn busiest(mut rows: Vec<(f64, NativeProcess)>) -> Vec<NativeProcess> {
+    rows.sort_unstable_by(|(a, left), (b, right)| b.total_cmp(a).then(left.pid.cmp(&right.pid)));
+    rows.truncate(MAX_PROCESSES);
+    rows.into_iter().map(|(_, process)| process).collect()
 }
 
-/// Reads running Linux processes from `/proc/<pid>/{stat,statm}`, sorted by
-/// RSS `mem` descending then `pid` ascending, capped at `limit.min(200)`.
+/// `sysconf(_SC_CLK_TCK)`, which the kernel also passes in the auxiliary vector.
 #[cfg(target_os = "linux")]
-pub fn read_linux_processes(limit: usize) -> Result<Vec<NativeProcess>, String> {
-    let cap = limit.min(MAX_PROCESS_LIMIT);
-    let read_dir = fs::read_dir("/proc").map_err(|e| format!("failed to read /proc: {e}"))?;
-    if cap == 0 {
-        return Ok(Vec::new());
-    }
-
-    let page_size = linux_page_size_bytes();
-    let mut procs = Vec::with_capacity(2 * cap);
-
-    for entry in read_dir.flatten() {
-        let file_name = entry.file_name();
-        let Some(name_str) = file_name.to_str() else {
-            continue;
-        };
-        if name_str.is_empty() || !name_str.bytes().all(|b| b.is_ascii_digit()) {
-            continue;
-        }
-        let Ok(pid) = name_str.parse::<u32>() else {
-            continue;
-        };
-
-        let proc_dir = entry.path();
-        let Ok(stat_raw) = fs::read_to_string(proc_dir.join("stat")) else {
-            continue;
-        };
-        let Ok(statm_raw) = fs::read_to_string(proc_dir.join("statm")) else {
-            continue;
-        };
-
-        let Some((name, status)) = parse_proc_stat(&stat_raw) else {
-            continue;
-        };
-        let Some(mem) = parse_proc_statm_rss_mib(&statm_raw, page_size) else {
-            continue;
-        };
-
-        push_candidate(&mut procs, NativeProcess {
-            pid,
-            name,
-            status,
-            cpu: 0.0,
-            mem,
-        }, cap);
-    }
-
-    procs.sort_unstable_by(by_rss);
-    procs.truncate(cap);
-    Ok(procs)
+fn clock_ticks_per_second() -> u64 {
+    const AT_CLKTCK: usize = 17;
+    const WORD: usize = std::mem::size_of::<usize>();
+    let auxv = fs::read("/proc/self/auxv").unwrap_or_default();
+    let word = |bytes: &[u8]| bytes.try_into().map(usize::from_ne_bytes).unwrap_or(0);
+    auxv.as_chunks::<{ 2 * WORD }>()
+        .0
+        .iter()
+        .find(|entry| word(&entry[..WORD]) == AT_CLKTCK)
+        .map(|entry| word(&entry[WORD..]) as u64)
+        .filter(|hertz| *hertz > 0)
+        .unwrap_or(100)
 }
 
-/// Returns an explicit unsupported-platform error on non-Linux hosts.
+/// Reads the process list of this host. A process that exits during the scan is skipped.
+#[cfg(target_os = "linux")]
+pub fn read_linux_processes() -> Result<Vec<NativeProcess>, String> {
+    let uptime = fs::read_to_string("/proc/uptime").map_err(|e| format!("/proc/uptime: {e}"))?;
+    let seconds: f64 = uptime
+        .split_whitespace()
+        .next()
+        .and_then(|value| value.parse().ok())
+        .ok_or("/proc/uptime: unexpected format")?;
+    let now_ticks = (seconds * clock_ticks_per_second() as f64) as u64;
+
+    let read = |path: std::path::PathBuf| {
+        fs::read(path).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let entries = fs::read_dir("/proc").map_err(|e| format!("/proc: {e}"))?;
+    let rows = entries
+        .flatten()
+        .filter(|entry| entry.file_name().as_encoded_bytes().iter().all(u8::is_ascii_digit))
+        .filter_map(|entry| {
+            let dir = entry.path();
+            parse_process(&read(dir.join("stat"))?, &read(dir.join("status"))?, now_ticks)
+        })
+        .collect();
+    Ok(busiest(rows))
+}
+
 #[cfg(not(target_os = "linux"))]
-pub fn read_linux_processes(_limit: usize) -> Result<Vec<NativeProcess>, String> {
-    Err("read_linux_processes is only supported on Linux".to_string())
+pub fn read_linux_processes() -> Result<Vec<NativeProcess>, String> {
+    Err("the process list is only read natively on Linux".to_string())
 }
 
-fn push_escaped_json_str(out: &mut String, input: &str) {
-    for ch in input.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\x08' => out.push_str("\\b"),
-            '\x0c' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 || c == '\x7f' => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
-            c => out.push(c),
-        }
-    }
-}
-
-/// Serializes processes to the `/api/v1/sys/processes` JSON array contract:
-/// `[{"pid":...,"name":...,"status":...,"cpu":...,"mem":...}]`.
+/// Same keys in the same order as Bun. Control characters never reach this point
+/// because `display_name` replaced them.
 pub fn processes_to_json(list: &[NativeProcess]) -> String {
-    let mut out = String::with_capacity(list.len().saturating_mul(64) + 2);
+    let mut out = String::with_capacity(list.len() * 72 + 2);
     out.push('[');
-    for (idx, proc_item) in list.iter().enumerate() {
-        if idx > 0 {
+    for (index, item) in list.iter().enumerate() {
+        if index > 0 {
             out.push(',');
         }
-        let cpu = if proc_item.cpu.is_finite() && proc_item.cpu >= 0.0 {
-            (proc_item.cpu * 10.0).round() / 10.0
-        } else {
-            0.0
-        };
-        let _ = write!(&mut out, r#"{{"pid":{},"name":""#, proc_item.pid);
-        push_escaped_json_str(&mut out, &proc_item.name);
-        out.push_str(r#"","status":""#);
-        push_escaped_json_str(&mut out, &proc_item.status);
-        let _ = write!(&mut out, r#"","cpu":{cpu:.1},"mem":{}}}"#, proc_item.mem);
+        let name = item.name.replace('\\', "\\\\").replace('"', "\\\"");
+        let _ = write!(
+            out,
+            r#"{{"pid":{},"name":"{name}","cpu":{},"mem":{},"status":"{}"}}"#,
+            item.pid, item.cpu, item.mem, item.status
+        );
     }
     out.push(']');
     out
@@ -210,157 +184,56 @@ pub fn processes_to_json(list: &[NativeProcess]) -> String {
 mod tests {
     use super::*;
 
+    const NOW: u64 = 10_000;
+
+    /// A `stat` line with the fields this module reads; the rest are zero.
+    fn stat(pid: u32, comm: &str, cpu_ticks: u64, started: u64) -> String {
+        format!("{pid} ({comm}) S 1 {pid} 1 0 -1 0 0 0 0 0 {cpu_ticks} 0 0 0 20 0 1 0 {started} 0 0\n")
+    }
+
     #[test]
-    fn bounded_process_scan_matches_full_sort_with_ties() {
-        let mut all: Vec<_> = (1..=10_000).rev().map(|pid| NativeProcess {
-            pid,
-            name: String::new(),
-            status: String::new(),
-            cpu: 0.0,
-            mem: u64::from(pid % 47),
-        }).collect();
-        for cap in [1, 13, MAX_PROCESS_LIMIT] {
-            let mut candidates = Vec::with_capacity(2 * cap);
-            for proc in &all {
-                push_candidate(&mut candidates, proc.clone(), cap);
-                assert!(candidates.len() < 2 * cap);
-            }
-            candidates.sort_unstable_by(by_rss);
-            candidates.truncate(cap);
-            let mut expected = all.clone();
-            expected.sort_by_key(|item| (std::cmp::Reverse(item.mem), item.pid));
-            assert_eq!(candidates, expected[..cap]);
-            all.reverse();
+    fn keeps_the_40_busiest_and_breaks_ties_by_pid() {
+        let stats: Vec<String> = (1..=100).rev().map(|pid| stat(pid, "worker", u64::from(pid / 2), 0)).collect();
+        let list = list_processes(stats.iter().map(|raw| (raw.as_str(), "")), NOW);
+        assert_eq!(list.len(), MAX_PROCESSES);
+        let pids: Vec<u32> = list.iter().take(5).map(|item| item.pid).collect();
+        assert_eq!(pids, [100, 98, 99, 96, 97]);
+    }
+
+    #[test]
+    fn share_is_cpu_time_over_lifetime() {
+        let cases = [(3300, 0, 33.0), (1, 0, 0.0), (5, 0, 0.1), (50, 9_900, 50.0), (200, 9_900, 200.0), (1200, 9_900, 1200.0), (5, 10_000, 0.0), (5, 10_001, 0.0)];
+        for (ticks, started, expected) in cases {
+            let raw = stat(7, "job", ticks, started);
+            let list = list_processes([(raw.as_str(), "")], NOW);
+            assert_eq!(list[0].cpu, expected, "{ticks} ticks since {started}");
         }
     }
 
     #[test]
-    fn parses_proc_stat_with_spaces_parentheses_and_rejects_malformed_lines() {
-        assert_eq!(
-            parse_proc_stat("1 (systemd) S 0 1 1 0 -1 4194560"),
-            Some(("systemd".to_string(), "S".to_string()))
-        );
-        assert_eq!(
-            parse_proc_stat("42 (Web Content) R 1 42 42 0 -1"),
-            Some(("Web Content".to_string(), "R".to_string()))
-        );
-        assert_eq!(
-            parse_proc_stat("999 (my (nested) ) proc) Z 1 999 999"),
-            Some(("my (nested) ) proc".to_string(), "Z".to_string()))
-        );
-        assert_eq!(
-            parse_proc_stat("2 (kworker/u8:1+events_unbound) I 0 0 0\n"),
-            Some(("kworker/u8:1+events_unbound".to_string(), "I".to_string()))
-        );
-
-        assert!(parse_proc_stat("").is_none());
-        assert!(parse_proc_stat("123 no-parens S 0").is_none());
-        assert!(parse_proc_stat("123 () S 0").is_none());
-        assert!(parse_proc_stat("123 )backwards( S 0").is_none());
-        assert!(parse_proc_stat("abc (proc) S 0").is_none());
-        assert!(parse_proc_stat("123 (proc)").is_none());
-        assert!(parse_proc_stat("123 (proc) SLEEP 0").is_none());
-        assert!(parse_proc_stat("123 (proc) 9 0").is_none());
+    fn skips_text_that_is_not_a_process() {
+        let blank = stat(7, "   ", 1, 0);
+        for bad in ["", "7 job S 1", "7 )job( S 1", "x (job) S 1", "0 (job) S 1", "7 (job)", "7 (job) S 1 2 3", &blank] {
+            assert!(list_processes([(bad, "")], NOW).is_empty(), "{bad}");
+        }
     }
 
     #[test]
-    fn parses_proc_statm_rss_mib_across_page_sizes_and_rejects_invalid_inputs() {
-        // 1024 pages * 4096 B = 4 MiB
-        assert_eq!(parse_proc_statm_rss_mib("5000 1024 512 10 0 200 0\n", 4096), Some(4));
-        // 0 resident pages = 0 MiB
-        assert_eq!(parse_proc_statm_rss_mib("100 0 0 0 0 0 0", 4096), Some(0));
-        // 256 pages * 16384 B = 4 MiB (16 KiB pages)
-        assert_eq!(parse_proc_statm_rss_mib("1000 256 10 0 0 0 0", 16_384), Some(4));
-        // Sub-MiB resident truncates cleanly to 0 MiB
-        assert_eq!(parse_proc_statm_rss_mib("100 128 0 0 0 0 0", 4096), Some(0));
-        // Large resident count avoids u64 multiplication overflow via u128
-        assert_eq!(parse_proc_statm_rss_mib("2000000 1048576 0", 4096), Some(4096));
-
-        assert!(parse_proc_statm_rss_mib("", 4096).is_none());
-        assert!(parse_proc_statm_rss_mib("1000", 4096).is_none());
-        assert!(parse_proc_statm_rss_mib("1000 bad 0", 4096).is_none());
-        assert!(parse_proc_statm_rss_mib("bad 1000 0", 4096).is_none());
-        assert!(parse_proc_statm_rss_mib("1000 1024 0", 0).is_none());
-    }
-
-    #[test]
-    fn serializes_processes_to_json_with_proper_escaping_and_cpu_sanitization() {
+    fn json_escapes_names_and_prints_numbers_like_javascript() {
+        let item = |name: &str, cpu| NativeProcess { pid: 7, name: name.into(), cpu, mem: 64, status: "Ssl".into() };
         assert_eq!(processes_to_json(&[]), "[]");
-
-        let list = vec![
-            NativeProcess {
-                pid: 101,
-                name: "node \"app\"\\srv\n\t\x07".to_string(),
-                status: "S".to_string(),
-                cpu: 12.34,
-                mem: 256,
-            },
-            NativeProcess {
-                pid: 202,
-                name: "worker".to_string(),
-                status: "R".to_string(),
-                cpu: f64::NAN,
-                mem: 64,
-            },
-            NativeProcess {
-                pid: 303,
-                name: "idle".to_string(),
-                status: "I".to_string(),
-                cpu: -3.5,
-                mem: 0,
-            },
-        ];
-
         assert_eq!(
-            processes_to_json(&list),
-            concat!(
-                r#"[{"pid":101,"name":"node \"app\"\\srv\n\t\u0007","status":"S","cpu":12.3,"mem":256},"#,
-                r#"{"pid":202,"name":"worker","status":"R","cpu":0.0,"mem":64},"#,
-                r#"{"pid":303,"name":"idle","status":"I","cpu":0.0,"mem":0}]"#
-            )
+            processes_to_json(&[item(r#"a "b" \c"#, 12.0), item("héllo", 0.1)]),
+            r#"[{"pid":7,"name":"a \"b\" \\c","cpu":12,"mem":64,"status":"Ssl"},{"pid":7,"name":"héllo","cpu":0.1,"mem":64,"status":"Ssl"}]"#
         );
     }
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn reads_live_linux_processes_sorted_by_mem_desc_pid_asc_and_capped() {
-        let list = read_linux_processes(50).expect("live Linux /proc process scan should succeed");
-        assert!(!list.is_empty(), "expected at least one running Linux process");
-        assert!(list.len() <= 50, "expected <= 50 processes, got {}", list.len());
-
-        for item in &list {
-            assert!(item.pid > 0);
-            assert!(!item.name.is_empty());
-            assert_eq!(item.status.len(), 1);
-            assert!(item.cpu.is_finite() && item.cpu >= 0.0);
-        }
-
-        for pair in list.windows(2) {
-            let a = &pair[0];
-            let b = &pair[1];
-            assert!(
-                a.mem > b.mem || (a.mem == b.mem && a.pid < b.pid),
-                "processes not sorted by mem desc then pid asc: {a:?} before {b:?}"
-            );
-        }
-
-        let small = read_linux_processes(3).unwrap();
-        assert!(small.len() <= 3);
-
-        let hard_capped = read_linux_processes(500).unwrap();
-        assert!(hard_capped.len() <= MAX_PROCESS_LIMIT);
-
-        let empty = read_linux_processes(0).unwrap();
-        assert!(empty.is_empty());
-
-        let json = processes_to_json(&small);
-        assert!(json.starts_with('[') && json.ends_with(']'));
-        if !small.is_empty() {
-            assert!(json.contains(r#""pid":"#));
-            assert!(json.contains(r#""name":"#));
-            assert!(json.contains(r#""status":"#));
-            assert!(json.contains(r#""cpu":"#));
-            assert!(json.contains(r#""mem":"#));
-        }
+    fn reads_live_processes_without_starting_one() {
+        let list = read_linux_processes().expect("live /proc scan");
+        assert!(!list.is_empty() && list.len() <= MAX_PROCESSES);
+        assert!(list.windows(2).all(|pair| pair[0].cpu >= pair[1].cpu));
+        assert!(list.iter().all(|item| item.name != "ps" || item.pid != std::process::id()));
     }
 }

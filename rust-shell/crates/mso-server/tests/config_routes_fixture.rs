@@ -42,7 +42,11 @@ fn version_comes_from_package_json() {
 fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/health"), Owner::Rust);
     assert_eq!(owner_of("/api/health/extra"), Owner::Bun);
-    assert_eq!(owner_of("/api/v1/sys/stats"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/sys/stats"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/sys/processes"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/sys/stats/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/sys/services"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/fs/read"), Owner::Bun);
     assert_eq!(owner_of("/mcp"), Owner::Bun);
 }
 

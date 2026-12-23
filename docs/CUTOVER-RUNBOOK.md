@@ -83,7 +83,7 @@ Optional flags supported by `scripts/hybrid-runtime.mjs`:
 | `--api-origin` | `MSO_SVELTE_API_ORIGIN` | Required loopback backend origin (`http(s)://127.0.0.1:<port>`, `[::1]`, or `localhost`) |
 | `--port` | `4174` | Loopback listen port (`0..65535`) for `mso-shell-host` |
 | `--managed-host-template` | `NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE` | Optional split-origin managed-app host template |
-| `--native-metrics` | off | Opt-in Stage R4 Linux `/proc` metrics handler |
+| `--native-metrics` | off in this script | Requests the Linux `/proc` metrics handler, which `mso-shell-host` already uses by default on Linux |
 | `--native-fs-root <dir>` | off | Isolated fixture only. Leave off for real hosts. |
 | `--rollback-plan` | off | Includes machine-readable `rollbackPlan` in JSON output |
 | `--sha <sha>` | unset | Embeds `lastKnownGoodSha` into `rollbackPlan` |
@@ -121,24 +121,27 @@ node scripts/bench-hybrid-same-host.mjs
 > target host and never quote synthetic numbers as production SLA claims. Reference Wave 9
 > Linux x86_64 synthetic-fixture baselines live in [`RUST-SHELL-PLAN.md`](./RUST-SHELL-PLAN.md).
 
-## 3. Opt-in Stage R4 native flags
+## 3. Native handlers
 
-Stage R4 native handlers are **disabled by default**. Without these flags, `mso-shell-host`
-proxies API requests to `--api-origin`. Both flags require a live session checked on **every request** with Bun at
+On Linux, `mso-shell-host` answers the host metrics routes itself. The filesystem handler is
+**disabled by default**. Everything else goes to `--api-origin`. Both handlers require a live session checked on **every request** with Bun at
 `GET /api/auth/me` over loopback HTTP. Rust accepts only a 204 with an exact route echo.
 Missing or revoked sessions receive 401, denied routes receive 403 and an unavailable or
 incompatible authority returns 503. The probe has a two-second deadline and an 8 KiB
 response cap. Both handlers enforce `GET`-only methods (`405` on mutations), and enforce CSRF `Sec-Fetch-Site`
 rejection (`403` on cross-site requests).
 
-### 3.1 `--native-metrics`
+### 3.1 Host metrics
 
+- **Default:** on for Linux when `--api-origin` is set. To send these routes back to Bun, add
+  `--no-native-metrics` to the host's command line and restart it. No state changes either way.
 - Serves Linux `/proc`-backed host telemetry directly in Rust (`X-Mso-Native-Handler: sys_metrics`,
   one session check in Bun per request) for the following routes.
-  - `GET /api/v1/sys/stats` (CPU delta from `/proc/stat`, memory from `/proc/meminfo`, uptime from
-    `/proc/uptime`),
-  - `GET /api/v1/sys/processes` (Linux `/proc` process table).
-- Leave disabled on non-Linux hosts or whenever Node-side metrics adapters are required.
+  - `GET /api/v1/sys/stats` (CPU and network change between two samples, memory from
+    `/proc/meminfo`, root disk from `statfs`, uptime from `/proc/uptime`),
+  - `GET /api/v1/sys/processes` (the 40 busiest processes from `/proc`, as Bun lists them with `ps`).
+- `bun scripts/rust-port-compare-sys.mjs` compares both routes with Bun on a synthetic home.
+- Other systems keep the Bun path.
 
 ### 3.2 `--native-fs-root <dir>`
 
@@ -206,7 +209,7 @@ in the rollout log.
 - [ ] Managed-app split-origin routing and WebSocket tunnel work if `--managed-host-template` is
       configured.
 - [ ] Blocked routes (`/api/v1/exec/run`, `/api/v1/editor/exec`) return `404`.
-- [ ] If Stage R4 flags are enabled: System Monitor displays stats/processes, Files displays
+- [ ] System Monitor displays stats/processes. If the filesystem flag is enabled, Files displays
       list/read/search/usage, and `.env` / `.mso` / `.ssh` paths remain hidden or denied.
 
 ### 4.2 Narrow mobile viewport (390px)
