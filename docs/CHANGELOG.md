@@ -17,6 +17,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `test` make the zombie process check independent of machine load
 - `shell` keep context submenus clear of the menu and on screen
 - `test` drop an undocumented variable from the agent browser check
 - `security` say what a busy security store did to the request
