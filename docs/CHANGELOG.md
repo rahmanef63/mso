@@ -8,12 +8,21 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `integrations` sign in to MCP servers from the connection page
+- `integrations` add custom MCP sign-in, custom API and two MCP servers
+- `integrations` choose the workspace from a menu and even out the panels
+- `shell` open Change OS as a submenu
 - `agent` let the owner grant a saved profile its own browser
 - `workflow` send one owner-approved HTTPS request with a workflow secret
 
 **Fixed**
 
+- `test` drop an undocumented variable from the agent browser check
 - `security` say what a busy security store did to the request
+
+**Tests**
+
+- `shell` give the Change OS checks their own file
 
 ## 2026-12-22
 
