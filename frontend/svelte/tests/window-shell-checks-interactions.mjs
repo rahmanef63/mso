@@ -88,6 +88,13 @@ export async function runInteractionChecks({ check, openSeededPage }) {
         const corner = frame.locator('[data-resize-dir="se"]');
         await title.waitFor();
         const original = await frame.boundingBox();
+        for (const dir of ["nw", "n", "ne"]) {
+          const grip = frame.locator(`[data-resize-dir="${dir}"]`);
+          assert.ok(await grip.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+          }), `${desktop} ${dir} grip is above the title bar`);
+        }
         await drag(page, title, 3, 350);
         const snap = page.locator('[data-snap-zone="left"]');
         await snap.waitFor();

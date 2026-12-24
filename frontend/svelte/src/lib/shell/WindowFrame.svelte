@@ -922,6 +922,8 @@
     color: rgba(0, 0, 0, 0.65);
   }
 
+  /* The macOS title bar sits at 30. Keep the grips reachable along its top edge. */
+  .win-frame[data-chrome="macos"] .resize-handle { z-index: 31; }
   .win-frame[data-chrome="macos"] .resize-n { top: 0; height: 5px; }
   .win-frame[data-chrome="macos"] .resize-s { bottom: 0; height: 5px; }
   .win-frame[data-chrome="macos"] .resize-e { right: 0; width: 5px; }
