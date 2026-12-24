@@ -10,6 +10,34 @@ export type ChromeProfileMeta = {
 
 export const MOBILE_VIEWPORT_MAX_PX = 640;
 
+/** Shorter side of the largest phone screens. Tablets and unfolded foldables are above it. */
+export const PHONE_SCREEN_SHORT_SIDE_MAX_PX = 500;
+
+export type ScreenTraits = { coarsePointer: boolean; screenWidth: number; screenHeight: number };
+
+/**
+ * A phone stays a phone when it is rotated. The screen is measured instead of the viewport
+ * because the software keyboard and split view shrink the viewport of a tablet too.
+ */
+export function isPhoneScreen({ coarsePointer, screenWidth, screenHeight }: ScreenTraits): boolean {
+  const shortSide = Math.min(screenWidth, screenHeight);
+  return coarsePointer && shortSide > 0 && shortSide <= PHONE_SCREEN_SHORT_SIDE_MAX_PX;
+}
+
+export function readPhoneScreen(): boolean {
+  if (typeof window === "undefined") return false;
+  return isPhoneScreen({
+    coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+    screenWidth: window.screen.width,
+    screenHeight: window.screen.height,
+  });
+}
+
+/** Width that picks the shell surface: a phone never exceeds the mobile boundary. */
+export function shellSurfaceWidth(viewportWidth: number, phoneScreen: boolean): number {
+  return phoneScreen ? Math.min(viewportWidth, MOBILE_VIEWPORT_MAX_PX) : viewportWidth;
+}
+
 export const CHROME_PROFILES: readonly ChromeProfileMeta[] = [
   {
     id: "macos",

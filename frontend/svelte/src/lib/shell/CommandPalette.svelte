@@ -177,7 +177,7 @@
       var(--mso-visual-vh, 100dvh) - 3rem - env(safe-area-inset-top, 0px) -
       env(safe-area-inset-bottom, 0px)
     );
-    display: grid; grid-template-rows: auto minmax(0, 1fr);
+    display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
     background: var(--panel); color: var(--text);
     border: 1px solid var(--border); border-radius: .75rem; overflow: hidden;
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);

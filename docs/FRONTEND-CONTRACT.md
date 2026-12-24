@@ -98,6 +98,7 @@ Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
   shell-matched outer padding. Everything else renders inside the padded window body.
 - Adapt to the **feature container**, including a narrow desktop window. `MOBILE_VIEWPORT_MAX_PX`
   (`chrome-profile.ts:11`, `640`) decides the shell surface, not the feature layout.
+  A phone screen (`isPhoneScreen`) keeps the mobile surface in landscape.
   Viewport width alone cannot decide whether a feature sidebar is inline or a drawer.
 - Constrain flex and grid children with `min-width:0` and `min-height:0` where necessary.
   Assign one intentional scroll owner per region; avoid clipped controls and accidental

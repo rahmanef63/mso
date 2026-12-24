@@ -16,7 +16,7 @@
   import ContextMenu from "./ContextMenu.svelte";
   import AppleIcons from "./AppleIcons.svelte";
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
-  import { resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
+  import { IPAD_SPLIT_MIN_HEIGHT_PX, resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
@@ -24,7 +24,7 @@
   import WindowsSnapAssist from "./WindowsSnapAssist.svelte";
   import { assistCandidates, remainderZone } from "./snap-assist";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
-  import { CHROME_PROFILES, type ChromeChoice } from "./chrome-profile";
+  import { CHROME_PROFILES, readPhoneScreen, shellSurfaceWidth, type ChromeChoice } from "./chrome-profile";
   import { designProfileFor, initialWindowRect, type MobileNavSpec } from "./shell-design";
   import { clearAllWinState, clearWinState } from "./window-feature-state";
   import { bindVisualViewportHeight } from "./viewport-height.ts";
@@ -208,12 +208,15 @@
   let bannerHeight = $state(0);
   let viewportWidth = $state(typeof window === "undefined" ? 1440 : window.innerWidth);
   let windowHeight = $state(900);
+  let phoneScreen = $state(readPhoneScreen());
   let viewportHeight = $derived(windowHeight - bannerHeight);
   let effectiveViewportWidth = $derived(
     DEMO_ACTIVE
       ? previewWidth(demoPreviewDevice, viewportWidth)
       : viewportWidth,
   );
+  let isPhone = $derived(phoneScreen && !(DEMO_ACTIVE && demoPreviewDevice !== "desktop"));
+  let surfaceWidth = $derived(shellSurfaceWidth(effectiveViewportWidth, isPhone));
   let clockNow = $state(new Date());
   let mobileNavByWin = $state<Record<string, { title: string; backLabel: string } | null>>({});
   const mobileNavHandlers = new Map<string, () => void>();
@@ -228,7 +231,7 @@
   let resolvedChrome = $derived(
     resolveActiveShell(
       shellPrefs,
-      effectiveViewportWidth,
+      surfaceWidth,
       typeof navigator === "undefined" ? "" : navigator.userAgent,
       { preferAndroidUaWhenDefault: !hadLocalShellChoice, mobileChoiceStored },
     ),
@@ -249,7 +252,8 @@
   // The iPad split is the iOS shell at tablet width. It is derived from the resolved
   // shell rather than remembered from the removed floating device switcher.
   let isPadPreview = $derived(
-    resolvedChrome === "ios" && resolveAppleDevice(effectiveViewportWidth) === "ipad",
+    resolvedChrome === "ios" && !isPhone && windowHeight >= IPAD_SPLIT_MIN_HEIGHT_PX
+      && resolveAppleDevice(effectiveViewportWidth) === "ipad",
   );
   let workspaceFilter = $derived(
     brightness !== 74 || nightShift ? appleWallpaperFilter(brightness, nightShift) : undefined,
@@ -354,7 +358,7 @@
   }
 
   function setChrome(next: ChromeChoice) {
-    setShellPrefs(applyQuickShellChoice(shellPrefs, next, effectiveViewportWidth), true);
+    setShellPrefs(applyQuickShellChoice(shellPrefs, next, surfaceWidth), true);
   }
 
   function setWallpaper(next: WallpaperId) {
@@ -676,7 +680,7 @@
     prefersDark = mq.matches;
     const onScheme = (e: MediaQueryListEvent) => { prefersDark = e.matches; };
     mq.addEventListener("change", onScheme);
-    const onResize = () => { viewportWidth = window.innerWidth; windowHeight = window.innerHeight; };
+    const onResize = () => { viewportWidth = window.innerWidth; windowHeight = window.innerHeight; phoneScreen = readPhoneScreen(); };
     window.addEventListener("resize", onResize, { passive: true });
     const onPopState = () => { restoreFromLocation(window.location.pathname); };
     window.addEventListener("popstate", onPopState);
@@ -959,6 +963,7 @@
         {wallpaperUrl}
         viewportWidth={effectiveViewportWidth}
         {isPadPreview}
+        {isPhone}
         onOpenApp={openApp}
         onRestoreWindow={(id) => winStore.restoreWindow(id)}
         onMinimizeWindow={(id) => winStore.minimizeWindow(id)}

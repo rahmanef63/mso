@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { createPrefsController, type PrefTweaks, type PrefsState, type ThemeMode } from "../settings/prefs-api.ts";
-  import { CHROME_PROFILES, isChromeChoice, MOBILE_VIEWPORT_MAX_PX, type ChromeChoice } from "./chrome-profile.ts";
+  import { CHROME_PROFILES, isChromeChoice, MOBILE_VIEWPORT_MAX_PX, readPhoneScreen, shellSurfaceWidth, type ChromeChoice } from "./chrome-profile.ts";
   import { clampFontScale, DEFAULT_FONT_SCALE, MAX_FONT_SCALE, MIN_FONT_SCALE } from "./desktop-font-scale.ts";
   import {
     applyAppearanceToDom,
@@ -74,7 +74,7 @@
   let highContrast = $derived<boolean>(Boolean(tweaks.highContrast));
   let reducedMotion = $derived<boolean>(Boolean(tweaks.reducedMotion));
   let previewShell = $derived(selectedOverride === "auto"
-    ? ((windowWidth ?? Infinity) > MOBILE_VIEWPORT_MAX_PX ? selectedDesktop : selectedMobile)
+    ? (shellSurfaceWidth(windowWidth ?? Infinity, readPhoneScreen()) > MOBILE_VIEWPORT_MAX_PX ? selectedDesktop : selectedMobile)
     : selectedOverride);
   let previewProfile = $derived(CHROME_PROFILES.find((profile) => profile.id === previewShell));
   let wallpaperLabel = $derived(WALLPAPERS.find((entry) => entry.id === activeWallpaper)?.label);

@@ -34,6 +34,7 @@
     wallpaperUrl = "/wallpapers/ios.webp",
     viewportWidth,
     isPadPreview = false,
+    isPhone = false,
     onOpenApp,
     onRestoreWindow,
     onMinimizeWindow,
@@ -64,6 +65,7 @@
     wallpaperUrl?: string | null;
     viewportWidth?: number;
     isPadPreview?: boolean;
+    isPhone?: boolean;
     onOpenApp: (app: string, title: string, payload?: unknown, multi?: boolean) => void;
     onRestoreWindow?: (id: string) => void;
     onMinimizeWindow?: (id: string) => void;
@@ -112,8 +114,8 @@
 
   let activeNow = $derived(clockNow ?? internalNow);
   let effectiveWidth = $derived(viewportWidth ?? measuredWidth);
-  let isFramed = $derived(effectiveWidth >= 500);
-  let isPadMode = $derived(Boolean(isPadPreview) && effectiveWidth >= 500);
+  let isFramed = $derived(!isPhone && effectiveWidth >= 500);
+  let isPadMode = $derived(isFramed && Boolean(isPadPreview));
   let isPhoneBezel = $derived(isFramed && !isPadMode);
   let navScrolled = $derived(mainScrollTop > 10 || pageScrollY > 10);
   let padSplit = $derived(isPadMode && authenticated);
@@ -706,6 +708,11 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* Keep full-height rows so a short screen scrolls instead of crushing the widget. */
+  .ios-home-stage:not(.is-pad-split) > :global(*) {
+    flex-shrink: 0;
   }
 
   .ios-home-stage::-webkit-scrollbar {
