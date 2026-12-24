@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `rust` answer host metrics in Rust from the shell host
 
+**Fixed**
+
+- `security-store` publish complete recovery guards before acquisition
+
 ## 2026-12-23
 
 **Added**
