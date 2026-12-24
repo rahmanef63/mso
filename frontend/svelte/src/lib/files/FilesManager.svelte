@@ -29,6 +29,7 @@
   import { setWinState } from "../shell/window-feature-state.ts";
   import type { ChromeProfile } from "../shell/chrome-profile.ts";
   import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
+  import { dragEntries, fileDrop, forwardRowClick, marqueeSelect } from "./files-row-gestures.ts";
   import "./files.css";
   let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: {
     winId?: string; initialPath?: string; resolvedChrome?: ChromeProfile;
@@ -67,7 +68,7 @@
   });
   const actions = createFilesActions({
     get view() { return view; }, get selectedNames() { return visibleSelection; }, set selectedNames(v) { selectedNames = new Set(v); },
-    get selectedName() { return selectedName; }, set selectedName(v) { selectedName = v; }, get filteredEntries() { return filteredEntries; },
+    get selectedName() { return selectedName; }, set selectedName(v) { selectedName = v; }, get filteredEntries() { return filteredEntries; }, get tapOpens() { return isMobileVariant; },
     get creatingFolder() { return creatingFolder; }, set creatingFolder(v) { creatingFolder = v; }, get newFolderName() { return newFolderName; }, set newFolderName(v) { newFolderName = v; },
     get renamingName() { return renamingName; }, set renamingName(v) { renamingName = v; }, get renameDraft() { return renameDraft; }, set renameDraft(v) { renameDraft = v; },
     get confirmDeleteName() { return confirmDeleteName; }, set confirmDeleteName(v) { confirmDeleteName = v; },
@@ -118,8 +119,7 @@
         get confirmDeleteName() { return confirmDeleteName; }, set confirmDeleteName(v) { confirmDeleteName = v; }, get renamingName() { return renamingName; }, set renamingName(v) { renamingName = v; },
         get openMenuName() { return openMenuName; }, set openMenuName(v) { openMenuName = v; }, get zipTargets() { return zipTargets; }, set zipTargets(v) { zipTargets = v; },
         get selectedNames() { return selectedNames; }, set selectedNames(v) { selectedNames = v; },
-      } as never,
-    );
+      } as never);
     controller = mounted.controller;
     return () => { onMobileNavChange?.(null); controller?.dispose(); };
   });
@@ -128,7 +128,8 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <section class={`files-shell is-${variant}`} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
   data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
-  onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} ondragover={actions.handleDragOver} ondragleave={actions.handleDragLeave} ondrop={actions.handleDrop}>
+  onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} ondragover={actions.handleDragOver} ondragleave={actions.handleDragLeave} data-drop-dir={view.path}
+  ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={{ onUpload: actions.uploadInto, onFiles: (drag, dest, mode) => void atlas.transferAcrossPanes(mode, drag.dirPath, drag.entries.map((e) => e.name), dest) }}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
   <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
     canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} {viewMode}
@@ -160,12 +161,6 @@
     {/if}
     {#if zipTargets && zipTargets.length > 0}<div class="files-inline-drawer"><FilesZipPanel {uid} basePath={ready.path} names={zipTargets} onClose={() => { zipTargets = null; }} /></div>{/if}
     {#if atlasUi.opsOpen && !(isMobileVariant && ready.preview.kind !== "idle")}<div class="files-inline-drawer"><FilesOpsPanel currentPath={ready.path} onOpenResult={actions.handleOpenResult} onMutated={actions.refresh} /></div>{/if}
-    {#if !(isMobileVariant && ready.preview.kind !== "idle")}
-      <FilesSortBar {uid} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
-        selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
-        onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
-        onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />
-    {/if}
     <div class="files-body" class:has-sidebar={variant === "finder" || variant === "explorer"}>
       {#if variant === "finder" || variant === "explorer"}
         <FilesChromeParts mode="sidebar" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {sidebarOpen} roots={ready.roots}
@@ -174,16 +169,17 @@
           onOpenStorage={openStorage} onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = true; }} onRemoveBookmark={atlas.removeBookmarkPath}
           onDropToShelf={(payload) => atlas.parkEntries(payload.dirPath, payload.entries)} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={actions.goParent} />
       {/if}
-      <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}>
+      <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}
+        use:forwardRowClick use:marqueeSelect={{ item: ".entry-pane [data-entry-row]", attr: "data-entry-row", handle: "[data-drag-handle]", disabled: ready.busy, selected: () => selectedNames, onSelect: actions.selectNames }}>
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
-          <div class="entry-pane">
+          <div class="entry-pane" data-drop-dir={ready.path}>
             <FolderOverview {variant} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
               onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
             {#if filteredEntries.length > 0}
               <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}
-                onActivate={actions.handleActivateEntry} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => actions.openFile(p)} onPreview={(e) => actions.openFile(e)}
+                onActivate={actions.handleActivateEntry} onSelectNames={actions.selectNames} tapOpens={isMobileVariant} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => actions.openFile(p)} onPreview={(e) => actions.openFile(e)}
                 onToggleMenu={(n) => { openMenuName = openMenuName === n ? null : n; }} onCloseMenu={() => { openMenuName = null; }} onStartRename={actions.startRename}
                 onSubmitRename={(n) => void actions.submitRename(n)} onCancelRename={() => { renamingName = null; }} onCopyPath={actions.copyPathText}
                 onZipEntry={(n) => { zipTargets = [n]; }} onStartDelete={actions.startDelete} onConfirmDelete={(n) => void actions.confirmDelete(n)} onCancelDelete={() => { confirmDeleteName = null; }} />
@@ -204,6 +200,10 @@
         {/if}
       </div>
     </div>
+    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
+        selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
+        onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
+        onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />{/if}
     <FilesChromeParts mode="footer" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} itemCount={filteredEntries.length}
       selectedCount={visibleSelection.size} {selectedName} {diskUsage} {usageLoading} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={actions.goParent} />
   {/if}

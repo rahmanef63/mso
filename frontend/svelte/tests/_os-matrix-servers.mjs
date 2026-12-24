@@ -471,7 +471,7 @@ export async function runDeepLinkSuite(browser, origin, label, fixtureState) {
   // Also verify nested Files deep-link reload after subfolder navigation
   await page.goto(`${origin}/files/home/demo`, { waitUntil: "domcontentloaded" });
   await waitWorkspaceReady(page);
-  await page.locator('button[data-entry-open="projects"]').click();
+  await page.locator('button[data-entry-open="projects"]').dblclick();
   await page.locator('button[data-entry-open="app.ts"]').waitFor({ state: "visible", timeout: 8_000 });
   await page.waitForFunction(() => window.location.pathname === "/files/home/demo/projects", undefined, { timeout: 5_000 });
   await page.reload({ waitUntil: "domcontentloaded" });

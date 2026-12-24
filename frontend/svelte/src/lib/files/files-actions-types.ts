@@ -13,6 +13,8 @@ export type FilesActionsDeps = {
   selectedNames: ReadonlySet<string>;
   selectedName: string | null;
   readonly filteredEntries: readonly FsEntryMeta[];
+  /** Phone layouts open on a tap; everywhere else a click selects and a double click opens. */
+  readonly tapOpens?: boolean;
   creatingFolder: boolean;
   newFolderName: string;
   renamingName: string | null;
@@ -23,7 +25,7 @@ export type FilesActionsDeps = {
   draft: string;
   uploading: boolean;
   /** An upload waiting for a decision because these top-level names already exist here. */
-  uploadClash: { items: UploadItem[]; names: string[] } | null;
+  uploadClash: { items: UploadItem[]; names: string[]; dest?: string } | null;
   uploadCount: number;
   uploadProgress: UploadProgressState | null;
   dragActive: boolean;

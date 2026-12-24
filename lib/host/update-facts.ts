@@ -11,6 +11,9 @@ export interface UpdateFacts {
   branch: string;
   head: string;
   subject: string;
+  /** Commit time of HEAD and of the target, ISO 8601, or "". */
+  headDate: string;
+  latestDate: string;
   dirty: boolean;
   remoteChecked: boolean;
   ahead: number;
@@ -36,9 +39,14 @@ export interface CollectOptions {
 }
 
 const EMPTY: UpdateFacts = {
-  insideWorkTree: false, branch: "", head: "", subject: "", dirty: false,
+  insideWorkTree: false, branch: "", head: "", subject: "", headDate: "", latestDate: "", dirty: false,
   remoteChecked: false, ahead: 0, behind: 0, commits: [], latest: "",
   targetSha: "", changedPaths: [], targetRef: "origin/main", targetLabel: "origin/main", targetFallback: false,
+};
+
+const isoDate = (r: { code: number; stdout: string }): string => {
+  const at = r.code === 0 ? Date.parse(r.stdout.trim()) : NaN;
+  return Number.isNaN(at) ? "" : new Date(at).toISOString();
 };
 
 export async function collectUpdateFacts(opts: CollectOptions): Promise<UpdateFacts> {
@@ -46,11 +54,12 @@ export async function collectUpdateFacts(opts: CollectOptions): Promise<UpdateFa
   const inside = await git(["rev-parse", "--is-inside-work-tree"]);
   if (inside.code !== 0 || inside.stdout.trim() !== "true") return { ...EMPTY };
 
-  const [branch, head, subject, status] = await Promise.all([
+  const [branch, head, subject, status, headDate] = await Promise.all([
     git(["branch", "--show-current"]),
     git(["rev-parse", "--short", "HEAD"]),
     git(["log", "-1", "--format=%s"]),
     git(["status", "--porcelain"]),
+    git(["log", "-1", "--format=%cI", "HEAD"]),
   ]);
 
   let remoteChecked = false;
@@ -67,17 +76,20 @@ export async function collectUpdateFacts(opts: CollectOptions): Promise<UpdateFa
   // A stable checkout past its release tag is not "unpushed local work".
   const ahead = opts.channel === "stable" ? stableRelationAhead(rawAhead, behind) : rawAhead;
 
-  const [commitLog, latest, sha, changed] = await Promise.all([
+  const [commitLog, latest, sha, changed, latestDate] = await Promise.all([
     git(["log", "--format=%h%x1f%s%x1f%cs", "-25", `HEAD..${target.ref}`]),
     git(["rev-parse", "--short", target.ref]),
     git(["rev-parse", "--verify", `${target.ref}^{commit}`]),
     behind > 0 ? git(["diff", "--name-only", `HEAD..${target.ref}`]) : Promise.resolve({ code: 0, stdout: "", stderr: "" }),
+    git(["log", "-1", "--format=%cI", target.ref]),
   ]);
   return {
     insideWorkTree: true,
     branch: branch.stdout,
     head: head.stdout.trim() || "unknown",
     subject: subject.stdout.trim(),
+    headDate: isoDate(headDate),
+    latestDate: isoDate(latestDate),
     dirty: status.stdout.trim().length > 0,
     remoteChecked,
     ahead,

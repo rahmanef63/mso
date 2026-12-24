@@ -168,10 +168,11 @@ export function createFilesController(
   async function uploadFiles(
     items: readonly UploadItem[],
     onProgress?: (progress: UploadProgressState) => void,
+    dest?: string,
   ): Promise<UploadOutcome | null> {
     let outcome: UploadOutcome | null = null;
     const ok = await runMutation(async (signal, dirPath) => {
-      outcome = await uploadFsFiles(dirPath, items, signal, { onProgress, fetcher, bridge: options.bridge });
+      outcome = await uploadFsFiles(dest ?? dirPath, items, signal, { onProgress, fetcher, bridge: options.bridge });
       const failedCount = outcome.failed.length;
       const notice = outcome.written > 0 ? `Uploaded ${outcome.written} ${outcome.written === 1 ? "file" : "files"}.` : "";
       const actionError = failedCount > 0

@@ -192,3 +192,14 @@
     width: 100%;
   }
 }
+
+/* Folder, sidebar place, breadcrumb or tab that will receive the dragged files. */
+.files-shell .is-drop-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.files-shell :is(.entry-pane, .split-pane).is-drop-target { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.files-shell .files-main { user-select: none; }
+.files-shell .files-main > .preview-pane { user-select: text; }
+.files-shell .tree-drag { display: contents; }

@@ -1,0 +1,124 @@
+// Click selects, double click opens, a drag on empty space draws a selection box, and rows move by drag.
+import assert from "node:assert/strict";
+import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
+
+const root = "/home/fixture";
+const listing = {
+  [root]: [
+    { name: "docs", kind: "dir", size: 0 }, { name: "photos", kind: "dir", size: 0 },
+    { name: "a.txt", kind: "file", size: 10 }, { name: "b.txt", kind: "file", size: 20 }, { name: "c.txt", kind: "file", size: 30 },
+  ],
+  [`${root}/docs`]: [{ name: "inside.txt", kind: "file", size: 5 }],
+  [`${root}/photos`]: [],
+};
+
+const fixture = await startFixture();
+async function open(shell, extra = {}) {
+  const phone = shell === "ios" || shell === "android";
+  const context = await fixture.browser.newContext({
+    viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 850 }, reducedMotion: "reduce", serviceWorkers: "block", ...extra,
+  });
+  const page = await context.newPage();
+  const errors = [], moves = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript((override) => {
+    localStorage.setItem("mso:onboarding:v1", "done");
+    localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios", override }));
+  }, shell);
+  await page.route("**/api/v1/fs/list**", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("path") ?? "~";
+    const path = listing[asked] ? asked : root;
+    return route.fulfill({ json: { path, parent: path === root ? null : root, roots: [{ label: "Home", path: root }], entries: listing[path] } });
+  });
+  await page.route("**/api/v1/fs/{move,rename,copy}", (route) => {
+    moves.push({ op: new URL(route.request().url()).pathname.split("/").pop(), ...route.request().postDataJSON() });
+    return route.fulfill({ json: { ok: true } });
+  });
+  // The mover asks whether the destination exists before it moves anything.
+  await page.route("**/api/v1/fs/usage**", (route) => (route.request().url().includes("photos%2F")
+    ? route.fulfill({ status: 404, json: {} }) : route.fulfill({ json: { kind: "disk", used: 1, total: 4, ratio: 0.25 } })));
+  await page.route("**/api/v1/fs/read**", (route) => route.fulfill({ json: "hello" }));
+  await page.goto(fixture.base + "/files");
+  const files = page.locator(`.workspace[data-chrome="${shell}"] [data-files-state="ready"]`).first();
+  await files.waitFor({ timeout: 20_000 });
+  const row = (name) => files.locator(`[data-entry-open="${name}"]`);
+  const selected = () => files.locator("[data-entry-row].selected").evaluateAll((els) => els.map((el) => el.dataset.entryRow));
+  return { context, page, files, row, selected, errors, moves };
+}
+
+async function views(shell) {
+  const t = await open(shell);
+  const show = async (view) => {
+    if (shell === "windows") await t.files.getByRole("button", { name: "View", exact: true }).click();
+    await t.files.getByRole("button", { name: view, exact: true }).first().click();
+    if (shell === "windows") await t.page.keyboard.press("Escape");
+  };
+  for (const view of ["List", "Icons", "Details", "Tree"]) {
+    await show(view);
+    await t.row("docs").waitFor();
+    await t.row("docs").click();
+    assert.deepEqual(await t.selected(), ["docs"], `${shell} ${view}: one click selects`);
+    await t.page.waitForTimeout(650);
+    assert.equal(await t.row("docs").count(), 1, `${shell} ${view}: one click must not open`);
+    await t.row("a.txt").click({ modifiers: ["Shift"] });
+    assert.deepEqual((await t.selected()).sort(), ["a.txt", "docs", "photos"], `${shell} ${view}: shift click selects a range`);
+    await t.row("photos").click({ modifiers: ["Control"] });
+    assert.deepEqual((await t.selected()).sort(), ["a.txt", "docs"], `${shell} ${view}: ctrl click toggles`);
+    await t.page.waitForTimeout(550);
+    await t.row("docs").dblclick();
+    await t.row("inside.txt").waitFor();
+    await t.files.getByRole("button", { name: "Go to parent folder" }).click();
+    await t.row("docs").waitFor();
+    console.log(`PASS ${shell} ${view} click and double click`);
+  }
+  await show("List");
+
+  // Selection box: from the empty space under the list up over the last two files.
+  await t.row("b.txt").click();
+  const last = await t.files.locator('[data-entry-row="c.txt"]').boundingBox();
+  const prev = await t.files.locator('[data-entry-row="b.txt"]').boundingBox();
+  await t.page.mouse.move(last.x + last.width - 60, last.y + last.height + 60);
+  await t.page.mouse.down();
+  await t.page.mouse.move(last.x + 120, prev.y + prev.height / 2, { steps: 6 });
+  assert.equal(await t.page.locator(".select-band").count(), 1, `${shell}: the box is drawn`);
+  await t.page.mouse.up();
+  assert.deepEqual((await t.selected()).sort(), ["b.txt", "c.txt"], `${shell}: the box selects what it touches`);
+  assert.equal(await t.page.locator(".select-band").count(), 0);
+
+  // Drag both onto a folder: they move together, and never into the folder they are already in.
+  await t.files.locator('[data-entry-row="b.txt"] [data-drag-handle]').first().dragTo(t.files.locator('[data-entry-row="photos"]'));
+  await assert.doesNotReject(async () => {
+    for (let i = 0; i < 40 && t.moves.length < 2; i += 1) await t.page.waitForTimeout(100);
+  });
+  assert.equal(t.moves.length, 2, JSON.stringify(t.moves));
+  assert.ok(t.moves.every((m) => JSON.stringify(m).includes(`${root}/photos/`)), JSON.stringify(t.moves));
+
+  // Empty space clears; the arrow keys select and Enter opens.
+  await t.row("a.txt").click();
+  await t.page.mouse.click(last.x + last.width - 60, last.y + last.height + 60);
+  assert.deepEqual(await t.selected(), [], `${shell}: empty space clears the selection`);
+  await t.row("photos").focus();
+  await t.page.keyboard.press("ArrowUp");
+  assert.deepEqual(await t.selected(), ["docs"]);
+  await t.page.keyboard.press("Enter");
+  await t.row("inside.txt").waitFor();
+  assert.deepEqual(t.errors, []);
+  await t.context.close();
+  console.log(`PASS ${shell} selection box, drag to folder, keyboard`);
+}
+
+async function phone(shell) {
+  const t = await open(shell, { hasTouch: true, isMobile: true });
+  await t.row("docs").tap();
+  await t.row("inside.txt").waitFor();
+  assert.deepEqual(t.errors, []);
+  await t.context.close();
+  console.log(`PASS ${shell} a tap opens`);
+}
+
+try {
+  const runs = await Promise.allSettled([views("macos"), views("windows"), phone("ios"), phone("android")]);
+  for (const run of runs) if (run.status === "rejected") { console.error(run.reason); process.exitCode = 1; }
+} finally {
+  await fixture.stop();
+}

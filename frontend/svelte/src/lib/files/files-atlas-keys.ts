@@ -173,6 +173,7 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
       ? (curIdx < 0 ? 0 : Math.min(list.length - 1, curIdx + 1))
       : (curIdx <= 0 ? 0 : curIdx - 1);
     ctx.selectedName = list[nextIdx].name;
+    ctx.selectedNames = new Set([list[nextIdx].name]);
     void focusEntryRow(event, list[nextIdx].name);
   } else if (action === "activateSelected") {
     const entry = ctx.filteredEntries.find((e) => e.name === ctx.selectedName);

@@ -71,7 +71,7 @@ try {
   const projects = page.locator('[data-entry-open="projects"]').first();
   await projects.waitFor();
   await frame(1400);
-  await projects.click();
+  await projects.dblclick();
   await page.locator('[data-entry-open="mso-status.md"]').first().waitFor();
   await frame(1400);
   await openApp(page, "assistant", ".assistant-shell textarea");

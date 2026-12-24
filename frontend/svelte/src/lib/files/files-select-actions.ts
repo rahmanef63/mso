@@ -5,6 +5,7 @@ import { decodeFileText } from "./files-text-format.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import type { FilesActionsDeps } from "./files-actions-types.ts";
 import type { FilesViewMode } from "./FilesChromeHeader.svelte";
+import { pickAction, rangeKeys } from "../shell/pick-gesture.ts";
 
 // The third mode is presented as "Details" but keeps the legacy persisted value
 // "columns". "tree" adds Atlas-style inline folder expansion. Normalising on read
@@ -90,6 +91,12 @@ function toggleSelect(name: string): void {
   deps.selectedName = next.has(name) ? name : [...next][0] ?? null;
 }
 
+/** Selection box and drag start both replace the whole set; the last name is where Shift continues from. */
+function selectNames(names: readonly string[]): void {
+  deps.selectedNames = new Set(names);
+  deps.selectedName = names.at(-1) ?? null;
+}
+
 function toggleSelectAll(): void {
   deps.selectedNames = deps.selectedNames.size === deps.filteredEntries.length && deps.filteredEntries.length > 0
     ? new Set() : new Set(deps.filteredEntries.map((e) => e.name));
@@ -101,11 +108,15 @@ function handleSortColumn(field: SortField): void {
 }
 
 function handleActivateEntry(entry: FsEntryMeta, event?: MouseEvent): void {
-  if (event && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    toggleSelect(entry.name);
+  const action = pickAction(event, { tapOpens: deps.tapOpens, again: deps.selectedName === entry.name });
+  if (action === "toggle") { toggleSelect(entry.name); return; }
+  if (action === "range") {
+    // The anchor stays put, so a second Shift click resizes the same range.
+    deps.selectedNames = new Set(rangeKeys(deps.filteredEntries.map((e) => e.name), deps.selectedName, entry.name));
+    deps.selectedName ??= entry.name;
     return;
   }
+  if (action === "select") { deps.openMenuName = null; selectNames([entry.name]); return; }
   if (draftHeld()) return;
   deps.selectedName = entry.name;
   deps.openMenuName = null;
@@ -116,7 +127,7 @@ function handleActivateEntry(entry: FsEntryMeta, event?: MouseEvent): void {
 }
 
   return {
-    setMode, closePreview, navigateTo, handleOpenResult, toggleSelect,
+    setMode, closePreview, navigateTo, handleOpenResult, toggleSelect, selectNames,
     toggleSelectAll, handleSortColumn, handleActivateEntry, draftHeld, openFile, goParent, refresh,
   };
 }

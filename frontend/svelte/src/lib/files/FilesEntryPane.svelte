@@ -29,6 +29,8 @@
     onToggleSelect,
     onToggleSelectAll,
     onActivate,
+    onSelectNames,
+    tapOpens = false,
     onNavigatePath,
     onPreviewPath,
     onPreview,
@@ -63,6 +65,8 @@
     onToggleSelect: (name: string) => void;
     onToggleSelectAll: () => void;
     onActivate: (entry: FsEntryMeta, event?: MouseEvent) => void;
+    onSelectNames: (names: string[]) => void;
+    tapOpens?: boolean;
     onNavigatePath?: (path: string) => void;
     onPreviewPath?: (path: string) => void;
     onPreview: (entry: FsEntryMeta) => void;
@@ -105,6 +109,7 @@
     onActivate={onActivate}
     onNavigatePath={(p) => onNavigatePath?.(p)}
     onPreviewPath={(p) => onPreviewPath?.(p)}
+    {onSelectNames} {tapOpens}
   />
 {:else if mode === "list"}
   <FilesListView

@@ -3,6 +3,7 @@
   import { listDirectory, type FsEntryMeta } from "./files-api.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { entryBadgeText, entryKindLabel, filterAndSortEntries, formatMtime, type SortDir, type SortField } from "./files-meta.ts";
+  import { pickAction } from "../shell/pick-gesture.ts";
   import { joinFsPath } from "./files-path-utils.ts";
 
   type FlatTreeRow = {
@@ -26,6 +27,8 @@
     onActivate,
     onNavigatePath,
     onPreviewPath,
+    onSelectNames,
+    tapOpens = false,
   }: {
     entries: readonly FsEntryMeta[];
     dirPath: string;
@@ -40,6 +43,8 @@
     onActivate: (entry: FsEntryMeta, event?: MouseEvent) => void;
     onNavigatePath: (path: string) => void;
     onPreviewPath: (fullPath: string) => void;
+    onSelectNames: (names: string[]) => void;
+    tapOpens?: boolean;
   } = $props();
 
   let expanded = $state<Record<string, boolean>>({});
@@ -108,11 +113,15 @@
   });
 
   function handleRowClick(row: FlatTreeRow, event: MouseEvent) {
-    activePath = row.fullPath;
+    const again = activePath === row.fullPath;
     if (row.depth === 0) {
+      activePath = null;
       onActivate(row.entry, event);
       return;
     }
+    activePath = row.fullPath;
+    onSelectNames([]);
+    if (pickAction(event, { tapOpens, again }) !== "open") return;
     if (row.entry.kind === "dir") onNavigatePath(row.fullPath);
     else onPreviewPath(row.fullPath);
   }
@@ -130,10 +139,12 @@
   <ul class="entry-list finder-tree-list" role="tree" aria-label="Folder tree">
     {#each rows as row (row.fullPath)}
       {@const visual = entryVisualFor(row.entry)}
-      {@const isSelected = activePath === row.fullPath || (row.depth === 0 && (selectedNames.has(row.entry.name) || selectedName === row.entry.name || previewName === row.entry.name))}
+      {@const isSelected = (row.depth > 0 && activePath === row.fullPath) || (row.depth === 0 && (selectedNames.has(row.entry.name) || (selectedNames.size === 0 && !activePath && (selectedName === row.entry.name || previewName === row.entry.name))))}
       {@const isExpanded = Boolean(expanded[row.fullPath])}
       {@const isLoading = Boolean(loadingMap[row.fullPath])}
-      <li class="entry-item tree-item" class:selected={isSelected} role="treeitem" aria-selected={isSelected} aria-expanded={row.entry.kind === "dir" ? isExpanded : undefined}>
+      <li class="entry-item tree-item" class:selected={isSelected} role="treeitem" aria-selected={isSelected} aria-expanded={row.entry.kind === "dir" ? isExpanded : undefined}
+        draggable={!busy} data-entry-row={row.depth === 0 ? row.entry.name : undefined} data-entry-name={row.entry.name} data-entry-dir={row.parentPath} data-entry-kind={row.entry.kind}
+        data-drop-dir={row.entry.kind === "dir" ? row.fullPath : undefined}>
         <div class="tree-row-grid" style:--tree-depth={row.depth}>
           <div class="tree-name-cell">
             {#if row.entry.kind === "dir"}
@@ -158,6 +169,7 @@
               data-entry-open={row.depth === 0 ? row.entry.name : undefined}
               onclick={(e) => handleRowClick(row, e)}
             >
+              <span class="tree-drag" data-drag-handle>
               {#if visual.kind === "folder"}
                 <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
               {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
@@ -168,6 +180,7 @@
                 </span>
               {/if}
               <span class="entry-label">{row.entry.name}</span>
+              </span>
               {#if isLoading}<span class="tree-meta-note">Loading...</span>{/if}
               {#if errorMap[row.fullPath]}<span class="tree-meta-err">{errorMap[row.fullPath]}</span>{/if}
             </button>

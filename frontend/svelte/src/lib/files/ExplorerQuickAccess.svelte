@@ -19,7 +19,7 @@
     <h3>Quick access</h3>
     <div class="quick-access-row">
       {#each places as place (place.path)}
-        <button type="button" class="quick-access-tile" onclick={() => onNavigate(place.path)}>
+        <button type="button" class="quick-access-tile" data-drop-dir={place.path} onclick={() => onNavigate(place.path)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
           <span>{place.label}</span>
         </button>

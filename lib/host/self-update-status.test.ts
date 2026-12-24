@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({ rustFails: false, branch: "main", fetchFails: false, noGit: false, behind: 13, tags: "", targetSha: "7cffd11", dirty: false, ahead: 0 }));
-vi.mock("node:fs", () => ({ promises: { readFile: vi.fn(async () => "") } }));
+vi.mock("node:fs", () => ({ promises: { readFile: vi.fn(async () => ""), stat: vi.fn(async () => ({ mtime: new Date("2026-09-13T04:05:00Z") })) } }));
 vi.mock("@/lib/prefs/store", () => ({ readPrefs: vi.fn(async () => ({})) }));
 vi.mock("node:child_process", () => ({
   execFile: vi.fn((command: string, args: string[], _options: unknown, done: (error: { code: number } | null, stdout: string, stderr: string) => void) => {
@@ -27,6 +27,8 @@ vi.mock("node:child_process", () => ({
     else if (args[0] === "ls-files") output = "";
     else if (args[0] === "merge-tree") { output = "2".repeat(40); code = 0; }
     else if (key === "log -1 --format=%s") output = "installed build";
+    else if (key === "log -1 --format=%cI HEAD") output = "2026-09-10T08:00:00+07:00";
+    else if (key === "log -1 --format=%cI origin/main") output = "2026-09-12T09:30:00+07:00";
     else if (args[0] === "log" && fixture.behind) output = "7cffd11\x1flatest update\x1f2026-09-12";
     done(code ? { code } : null, output, "");
   }),
@@ -45,6 +47,11 @@ describe("version discovery independent of restart mechanism", () => {
     expect(result).toMatchObject({ current: "16860d9", latest: "7cffd11", behind: 13, remoteChecked: true, supported: true, reason: null });
     expect(result.commits).toHaveLength(1);
     expect(blockingReason(result, false)).toBeNull();
+  });
+  it("dates the install, the running version and the latest version", async () => {
+    expect(await getUpdateStatus(true, "main")).toMatchObject({
+      installedAt: "2026-09-13T04:05:00.000Z", currentDate: "2026-09-10T01:00:00.000Z", latestDate: "2026-09-12T02:30:00.000Z",
+    });
   });
   it("still reports available versions on detached HEAD but refuses mutation", async () => {
     fixture.branch = "";
