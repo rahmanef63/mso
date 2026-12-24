@@ -1,7 +1,8 @@
 import { classifyMediaKind, resolveRawMediaUrl } from "../media/media-api.ts";
 import { fileNameOf } from "../media/media-format.ts";
 import type { ImageEditorSession } from "./image-editor-session.svelte.ts";
-import { buildAspectCropRect, createImageDocument, type EditorDocument } from "./image-editor-state.ts";
+import { placedImage } from "./image-editor-resize.ts";
+import { buildAspectCropRect, createId, createImageDocument, type EditorDocument, type ImageLayer } from "./image-editor-state.ts";
 
 function loadHtmlImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -12,12 +13,14 @@ function loadHtmlImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-type ImageOpenState = Pick<ImageEditorSession, "setNotice" | "imageMap" | "pathInput" | "selectedLayerId" | "cropRect" | "cropAspect">;
+type ImageOpenState = Pick<ImageEditorSession, "setNotice" | "imageMap" | "pathInput" | "selectedLayerId" | "cropRect" | "cropAspect"> & Partial<Pick<ImageEditorSession, "doc">>;
 
-export function createImageOpener(session: ImageOpenState, commit: (document: EditorDocument) => void) {
+export function createImageOpener(
+  session: ImageOpenState, commit: (document: EditorDocument) => void, place?: (layer: ImageLayer) => void,
+) {
   let openGeneration = 0;
 
-  async function openPath(rawPath: string) {
+  async function load(rawPath: string, asLayer: boolean) {
     const request = ++openGeneration;
     const pathAtSubmit = session.pathInput;
     const path = rawPath.trim();
@@ -39,8 +42,15 @@ export function createImageOpener(session: ImageOpenState, commit: (document: Ed
       const img = await loadHtmlImage(url);
       if (request !== openGeneration) return;
       const name = fileNameOf(path);
-      const next = createImageDocument(url, img.naturalWidth, img.naturalHeight, name);
       session.imageMap = new Map(session.imageMap).set(url, img);
+      if (asLayer && session.doc && place) {
+        const layer = placedImage(session.doc, createId("img"), url, name, img.naturalWidth, img.naturalHeight);
+        place(layer);
+        session.selectedLayerId = layer.id;
+        session.setNotice("ok", `Added ${name} as a layer. Drag it to move, drag a corner to resize.`);
+        return;
+      }
+      const next = createImageDocument(url, img.naturalWidth, img.naturalHeight, name);
       commit(next);
       if (session.pathInput === pathAtSubmit) session.pathInput = path;
       session.selectedLayerId = next.layers[0]?.id ?? null;
@@ -51,5 +61,7 @@ export function createImageOpener(session: ImageOpenState, commit: (document: Ed
     }
   }
 
-  return { openPath, cancelOpen: () => { openGeneration++; } };
+  const openPath = (path: string) => load(path, false);
+  const placePath = (path: string) => load(path, true);
+  return { openPath, placePath, cancelOpen: () => { openGeneration++; } };
 }

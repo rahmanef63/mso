@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 
 import { launchChromium } from "./_browser-launch.mjs";
+import { checkPlacedLayer } from "./_image-editor-layers.mjs";
 import { ensureBuild, startVitePreview } from "./_os-matrix-servers.mjs";
 
 // Synthetic 1200x800 PNG so the editor exercises a real decode, not a stub.
@@ -24,14 +25,10 @@ let writes = 0;
 
 const backend = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  if (url.pathname === "/api/auth/me") {
+  const json = { "/api/auth/me": owner, "/api/v1/sys/stats": stats }[url.pathname];
+  if (json) {
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(owner));
-    return;
-  }
-  if (url.pathname === "/api/v1/sys/stats") {
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(stats));
+    res.end(JSON.stringify(json));
     return;
   }
   if (url.pathname === "/api/v1/fs/raw") {
@@ -175,6 +172,8 @@ try {
     (await page.getByRole("button", { name: /^Move .* up$/ }).count()) >= 3,
     "Move up buttons must stay available next to drag reordering",
   );
+
+  await checkPlacedLayer(page, SHOT_DIR);
 
   const canvas = page.locator("canvas.editor-canvas");
   const box = await canvas.boundingBox();

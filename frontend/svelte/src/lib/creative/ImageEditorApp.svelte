@@ -45,7 +45,7 @@
 </script>
 
 <section class="image-editor-root" bind:this={root} bind:clientWidth={width} class:compact aria-labelledby="image-editor-title" data-image-loaded={s.hasImage ? "true" : "false"}
-  use:fileDrop={openDropped((paths) => void ed.openPath(paths[0]), (name) => classifyMediaKind(name) === "image")}>
+  use:fileDrop={openDropped((paths) => void (s.canUndo ? ed.placePath(paths[0]) : ed.openPath(paths[0])), (name) => classifyMediaKind(name) === "image")}>
   <div class="top-slot">
     <ImageEditorTopBar
       bind:pathInput={s.pathInput}
@@ -57,6 +57,7 @@
       zoomMode={s.zoomMode}
       inspectorOpen={inspectorVisible}
       onLoadPath={(path) => void ed.openPath(path)}
+      onPlacePath={(path) => void ed.placePath(path)}
       onNewBlank={(w, h) => ed.newBlank(w, h)}
       onUndo={() => ed.undo()}
       onRedo={() => ed.redo()}
@@ -101,6 +102,7 @@
       onSelectLayer={(id) => s.selectLayer(id)}
       onCommitStroke={(stroke) => ed.commitStroke(stroke)}
       onMoveLayer={(id, dx, dy) => ed.moveLayer(id, dx, dy)}
+      onResizeLayer={(layer) => ed.resizeLayer(layer)}
       onBeginMove={(id) => ed.beginMove(id)}
       onCommitMove={(moved) => ed.commitMove(moved)}
       onCommitShape={(shape) => ed.commitShape(shape)}

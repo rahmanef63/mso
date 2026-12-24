@@ -35,3 +35,14 @@ Reel Editor: keyframes, more than one video track, per-clip audio and speed, col
 Guards: `frontend/svelte/tests/files-gestures.browser.mjs`, `pick-and-drag.test.ts`,
 `creative-reel-export.test.ts`, `creative-reel-editor.browser.mjs`, `lib/host/self-update-status.test.ts`.
 Chromium only; not checked in Safari or Firefox.
+
+## Image Editor: pictures as layers, resize on the canvas
+
+- **Add as layer** puts a second image on top of the current picture. A file dropped on the editor does
+  the same once there is something to lose; on an untouched blank canvas it still opens.
+- Selected text, shapes and added pictures get four corner grips. Photos and text keep their
+  proportions, shapes are free, Shift swaps the two for photos and shapes. Arrow keys work on a grip.
+- The opened photo (bottom layer, exactly canvas sized) has no grips and cannot be dragged, so a stray
+  drag does not shift the whole picture.
+- The selection frame is a DOM overlay now, not paint on the canvas. Drawing layers still have no box.
+- The crop grips were stretched by the global button height; both kinds are now square.

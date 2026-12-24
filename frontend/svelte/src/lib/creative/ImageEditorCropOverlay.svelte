@@ -91,8 +91,8 @@
     position: absolute; border: 2px dashed var(--accent); background: rgba(59, 130, 246, 0.08);
     cursor: move; box-sizing: border-box; touch-action: none;
   }
-  .mover { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; background: transparent; cursor: move; }
-  .handle {
+  .crop-box .mover { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; background: transparent; cursor: move; }
+  .crop-box .handle {
     position: absolute; width: 0.85rem; height: 0.85rem; min-height: 0; padding: 0; border-radius: 0.15rem; touch-action: none;
     background: var(--accent); border: 1.5px solid var(--accent-text);
   }

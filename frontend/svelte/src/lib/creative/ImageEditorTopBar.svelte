@@ -15,6 +15,7 @@
     zoomMode,
     inspectorOpen,
     onLoadPath,
+    onPlacePath,
     onNewBlank,
     onUndo,
     onRedo,
@@ -31,6 +32,7 @@
     zoomMode: ZoomMode;
     inspectorOpen: boolean;
     onLoadPath: (path: string) => void;
+    onPlacePath: (path: string) => void;
     onNewBlank: (width: number, height: number) => void;
     onUndo: () => void;
     onRedo: () => void;
@@ -86,6 +88,9 @@
         autocomplete="off"
       />
       <button type="submit" class="compact-btn" disabled={!pathInput.trim()}>Open</button>
+      <button type="button" class="compact-btn" disabled={!pathInput.trim()} aria-label="Add as layer" title="Add this image on top of the current picture" onclick={() => onPlacePath(pathInput)}>
+        Add <span>as layer</span>
+      </button>
       <button type="button" class="compact-btn" aria-label="New canvas" title="New canvas" aria-expanded={blankMenuOpen} onclick={() => { blankMenuOpen = !blankMenuOpen; }}>
         New <span>canvas</span>
       </button>

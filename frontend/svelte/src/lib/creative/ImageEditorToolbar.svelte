@@ -82,7 +82,7 @@
 
 <div class="tool-options" role="region" aria-label="Tool options">
   {#if activeTool === "select"}
-    <span class="opt-hint">Drag text or shape overlays on the canvas to reposition.</span>
+    <span class="opt-hint">Drag a layer to move it, or drag a corner to resize it.</span>
   {:else if activeTool === "crop"}
     <span class="opt-label">Aspect</span>
     {#each CROP_ASPECTS as item (item.id)}

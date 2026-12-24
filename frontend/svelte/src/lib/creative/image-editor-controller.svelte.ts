@@ -1,13 +1,13 @@
 import { exportDocumentDataUrl, saveExportToVps, triggerImageDownload } from "./image-editor-export.ts";
 import { createImageOpener } from "./image-editor-open.ts";
 import {
-  addDrawingLayer, insertShapeLayer, insertTextLayer, moveLayerBy, patchAdjustment, removeLayer,
+  addDrawingLayer, insertShapeLayer, insertTextLayer, moveLayerBy, patchAdjustment, removeLayer, updateLayer,
 } from "./image-editor-layer-ops.ts";
 import {
   appendStrokeToDocument, applyCropToDocument, applyFilterPreset, buildAspectCropRect,
   cloneDocument, createBlankDocument, duplicateLayer, pushHistory,
   redoHistory, reorderDocumentLayers, reorderLayer, rotateTransformRight, undoHistory,
-  type CropAspect, type DrawStroke, type EditorDocument, type EditorTool, type ExportFormat,
+  type CropAspect, type DrawStroke, type EditorDocument, type EditorLayer, type EditorTool, type ExportFormat,
   type ShapeLayer, type StudioAdjustments,
 } from "./image-editor-state.ts";
 import { effectiveCanvasSize } from "./image-editor-geometry.ts";
@@ -46,10 +46,11 @@ export function createImageEditorActions(s: ImageEditorSession) {
     s.preEdit = null;
   }
 
-  const { openPath, cancelOpen } = createImageOpener(s, (next) => { commit(next); s.markClean(); });
+  const { openPath, placePath, cancelOpen } = createImageOpener(s, (next) => { commit(next); s.markClean(); },
+    (layer) => { commit({ ...s.doc, layers: [...s.doc.layers, layer] }); s.activeTool = "select"; });
 
   return {
-    openPath,
+    openPath, placePath,
     dispose() { cancelOpen(); saveRequest?.abort(); },
     newBlank(width: number, height: number) {
       cancelOpen();
@@ -98,10 +99,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
       s.setNotice("ok", "Crop applied to every layer.");
     },
 
-    cancelCrop() {
-      s.activeTool = "select";
-      resetCrop();
-    },
+    cancelCrop() { s.activeTool = "select"; resetCrop(); },
 
     commitStroke(stroke: DrawStroke) {
       const res = appendStrokeToDocument(s.doc, s.selectedLayerId, stroke);
@@ -132,6 +130,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
 
     beginMove(id: string) { beginEdit(); s.selectedLayerId = id; },
     commitMove(moved = true) { if (moved) endEdit(); else s.preEdit = null; },
+    resizeLayer(layer: EditorLayer) { s.doc = updateLayer(s.doc, layer.id, () => layer); },
     moveLayer(id: string, dx: number, dy: number) { s.doc = moveLayerBy(s.doc, id, dx, dy); },
 
     patchAdj(key: keyof StudioAdjustments, value: number) {
