@@ -126,12 +126,27 @@ try {
     await chromeOf(page, shell);
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Command palette" });
-    await dialog.getByRole("combobox").fill("open");
+    const field = dialog.getByRole("combobox");
+    await field.fill("X".repeat(128));
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), "empty state overflow");
+    const reset = dialog.getByRole("button", { name: "Reset search" });
+    await reset.tap();
+    assert.equal(await field.inputValue(), "");
+    assert.ok(await field.evaluate((el) => el === document.activeElement));
+    await field.fill("open");
+    const minTarget = shell === "android" ? 48 : 44;
+    for (const target of [field, dialog.getByRole("button", { name: "Clear" }), dialog.getByRole("option").first()]) {
+      const bounds = await target.boundingBox();
+      assert.ok(bounds.width >= minTarget && bounds.height >= minTarget, `${shell}: touch target`);
+    }
     const fits = await dialog.evaluate((el) => {
       const edge = el.getBoundingClientRect().right;
       return [...el.querySelectorAll("button")].every((b) => b.getBoundingClientRect().right <= edge);
     });
     assert.ok(fits, `${shell} ${width}: palette controls pass the dialog edge`);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    assert.ok((await field.boundingBox()).width >= 110, "search remains readable at 200% text");
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth), "large text overflow");
     await dialog.getByRole("button", { name: "Close", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     await page.close();
