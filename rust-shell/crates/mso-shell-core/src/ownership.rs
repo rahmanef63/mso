@@ -9,6 +9,9 @@ pub enum Owner {
     Bun,
 }
 
+/// Who is signed in: `GET` only, answered by the `mso-session` crate.
+pub const AUTH_ME: &str = "/api/auth/me";
+
 /// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
 pub const ROUTES: &[(&str, Owner)] = &[
@@ -17,6 +20,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     ("/api/health", Owner::Rust),
     (crate::sys_api::STATS, Owner::Rust),
     (crate::sys_api::PROCESSES, Owner::Rust),
+    (AUTH_ME, Owner::Rust),
 ];
 
 /// The runtime that serves `path` today.
@@ -40,4 +44,10 @@ pub fn native_metrics_by_default() -> bool {
         && [crate::sys_api::STATS, crate::sys_api::PROCESSES]
             .iter()
             .all(|path| owner_of(path) == Owner::Rust)
+}
+
+/// Whether the shell host checks sessions for `AUTH_ME` itself unless told otherwise. It
+/// was compared with Bun on Linux only, so other systems keep the Bun path.
+pub fn native_session_by_default() -> bool {
+    cfg!(target_os = "linux") && owner_of(AUTH_ME) == Owner::Rust
 }

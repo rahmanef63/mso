@@ -49,10 +49,10 @@ jobs:
           cargo --version
 
       - name: Format (ported crates)
-        run: cargo fmt -p mso-server -p mso-infra -p mso-integrations -p mso-credential-policy -p mso-vault -p mso-sandbox -p mso-release --check
+        run: cargo fmt -p mso-server -p mso-session -p mso-infra -p mso-integrations -p mso-credential-policy -p mso-vault -p mso-sandbox -p mso-release --check
 
       - name: Clippy (ported crates)
-        run: cargo clippy -p mso-server -p mso-infra -p mso-integrations -p mso-credential-policy -p mso-vault -p mso-sandbox -p mso-release --all-targets --locked -- -D warnings
+        run: cargo clippy -p mso-server -p mso-session -p mso-infra -p mso-integrations -p mso-credential-policy -p mso-vault -p mso-sandbox -p mso-release --all-targets --locked -- -D warnings
 
       - name: Test workspace
         run: cargo test --workspace --locked

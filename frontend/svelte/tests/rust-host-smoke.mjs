@@ -79,7 +79,7 @@ try {
   hostProc = spawn(RUST_BIN, [
     "--assets", BUILD_DIR, "--port", "0", "--api-origin", apiOrigin,
     "--managed-host-template", "{id}.mso.example.com",
-    "--native-metrics", "--native-fs-root", jailDir,
+    "--native-metrics", "--no-native-session", "--native-fs-root", jailDir,
   ], { stdio: ["ignore", "pipe", "pipe"] });
   let stdout = "", stderr = "";
   const ready = await new Promise((resolve, reject) => {

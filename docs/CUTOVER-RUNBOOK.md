@@ -123,8 +123,9 @@ node scripts/bench-hybrid-same-host.mjs
 
 ## 3. Native handlers
 
-On Linux, `mso-shell-host` answers the host metrics routes itself. The filesystem handler is
-**disabled by default**. Everything else goes to `--api-origin`. Both handlers require a live session checked on **every request** with Bun at
+On Linux, `mso-shell-host` answers the host metrics routes and `GET /api/auth/me` itself. The
+filesystem handler is **disabled by default**. Everything else goes to `--api-origin`. The metrics and
+filesystem handlers require a live session checked on **every request** with Bun at
 `GET /api/auth/me` over loopback HTTP. Rust accepts only a 204 with an exact route echo.
 Missing or revoked sessions receive 401, denied routes receive 403 and an unavailable or
 incompatible authority returns 503. The probe has a two-second deadline and an 8 KiB
@@ -143,7 +144,27 @@ rejection (`403` on cross-site requests).
 - `bun scripts/rust-port-compare-sys.mjs` compares both routes with Bun on a synthetic home.
 - Other systems keep the Bun path.
 
-### 3.2 `--native-fs-root <dir>`
+### 3.2 Session check
+
+- **Default:** on for Linux when `--api-origin` is set. To send `GET /api/auth/me` back to Bun, add
+  `--no-native-session` to the host's command line and restart it. No state changes either way.
+- Rust reads the signing secret and the device store path from the host's environment, then from
+  `.env.local` in its working directory (`--session-env <file>` names another file), and reads them
+  and `~/.mso/auth-devices.json` again for every request. It writes nothing and logs no cookie.
+- Rust answers a request without a session cookie, and one whose signature is valid: signed in,
+  expired, signed out, unknown device, older session policy.
+- **Bun still answers** any other cookie, a screen-capture session, a device store that is missing,
+  corrupt or without a current session policy, demo mode, a host name other than loopback or
+  `OS_PUBLIC_ORIGIN`, and settings that Rust cannot read plainly. A wrong or missing secret
+  therefore costs one forward and signs nobody out. The host prints the reason at startup when it
+  leaves every request to Bun.
+- If `OS_DEVICE_STORE` is set only in Bun's own service unit and not in `.env.local`, set it for the
+  host too. Otherwise the host reads the default store and can report a different answer.
+- The answer only tells the UI who is signed in. Every other route still checks the session in Bun.
+- `X-Mso-Native-Handler: session` marks an answer from Rust.
+- `bun scripts/rust-port-compare-auth-me.mjs` compares the route with Bun on a synthetic home.
+
+### 3.3 `--native-fs-root <dir>`
 
 **Leave this flag off in production.** The Bun authority denies native filesystem requests
 until the native handler can enforce the same root, scope and rate limits. With the flag off,
@@ -167,7 +188,7 @@ fall back to Bun after a denial.
     `.gnupg`, `.aws`, `.kube`, `.mso`, `id_rsa`, `id_ed25519`, `credentials.json`, `*.pem`,
     `*.key`, `secrets.*`, and `tokens.*` (including symlinks targeting denied paths).
 
-### 3.3 Hard-blocked endpoints & host security invariants
+### 3.4 Hard-blocked endpoints & host security invariants
 
 Regardless of whether Stage R4 flags are enabled or omitted, `mso-shell-host` preserves these
 non-negotiable invariants:

@@ -11,6 +11,7 @@ use crate::managed::{
     has_dot_segment, is_blocked_managed_path, is_machine_protocol_path, HostClass, ManagedHostConfig,
 };
 use crate::origin::HostOrigin;
+use crate::ownership::AUTH_ME;
 use crate::proxy::{
     forward_api_request, forward_api_request_with_mcp, forward_managed_app_request,
     match_route_policy, ForwardRequest, ProxyResponse, GLOBAL_MAX_BODY_BYTES,
@@ -80,16 +81,26 @@ impl Drop for ConnectionSlot {
 }
 
 pub fn start_loopback_server(config: ServerConfig) -> io::Result<RunningServer> {
-    start_loopback_server_with_peers(config, None)
+    start_loopback_server_with(config, HostHandlers::default())
 }
 
 const ALFA_PEERS: &str = "/api/v1/alfa/peers";
 pub type PeerHandler = dyn Fn(&HostOrigin, &ForwardRequest<'_>) -> ProxyResponse + Send + Sync;
 
-/// The host supplies the typed adapter. The static and desktop shells have no peer route.
-pub fn start_loopback_server_with_peers(
+/// Answers a request, or returns `None` to send it on to Bun.
+pub type NativeHandler = dyn Fn(&ForwardRequest<'_>) -> Option<ProxyResponse> + Send + Sync;
+
+/// Routes whose code lives outside this crate. The static and desktop shells have none.
+#[derive(Clone, Default)]
+pub struct HostHandlers {
+    pub peers: Option<Arc<PeerHandler>>,
+    /// `GET /api/auth/me`.
+    pub auth_me: Option<Arc<NativeHandler>>,
+}
+
+pub fn start_loopback_server_with(
     config: ServerConfig,
-    peers: Option<Arc<PeerHandler>>,
+    handlers: HostHandlers,
 ) -> io::Result<RunningServer> {
     let listener = TcpListener::bind(("127.0.0.1", config.port))?;
     let addr = listener.local_addr()?;
@@ -114,12 +125,12 @@ pub fn start_loopback_server_with_peers(
             }
             active.fetch_add(1, Ordering::AcqRel);
             let cfg = Arc::clone(&shared_cfg);
-            let peer_handler = peers.clone();
+            let handlers = handlers.clone();
             let slot = ConnectionSlot(Arc::clone(&active));
             // A failed spawn drops the closure, which closes the socket and frees the slot.
             let _ = thread::Builder::new().spawn(move || {
                 let _slot = slot;
-                handle_connection(&mut stream, &cfg, peer_handler.as_deref());
+                handle_connection(&mut stream, &cfg, &handlers);
             });
         }
     });
@@ -592,7 +603,7 @@ fn is_document_navigation(req: &ParsedRequest) -> bool {
     }
 }
 
-fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, peers: Option<&PeerHandler>) {
+fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &HostHandlers) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
 
@@ -746,10 +757,17 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, peers: Option<&
             return;
         }
         if req.target == ALFA_PEERS {
-            if let (Some(handle), Some(upstream)) = (peers, cfg.api_origin.as_ref()) {
+            if let (Some(handle), Some(upstream)) = (&handlers.peers, cfg.api_origin.as_ref()) {
                 let response = handle(upstream, &to_forward_req(&req));
                 let _ = write_response(stream, response.status, &response.content_type,
                     &[("Cache-Control".into(), "no-store".into())], &response.body);
+                return;
+            }
+        }
+        if req_path == AUTH_ME {
+            let answer = handlers.auth_me.as_ref().and_then(|handle| handle(&to_forward_req(&req)));
+            if let Some(reply) = answer {
+                let _ = write_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
                 return;
             }
         }

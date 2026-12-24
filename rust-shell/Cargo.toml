@@ -3,6 +3,7 @@ resolver = "2"
 members = [
   "crates/mso-shell-core",
   "crates/mso-shell-host",
+  "crates/mso-session",
   "crates/mso-server",
   "crates/mso-infra",
   "crates/mso-integrations",

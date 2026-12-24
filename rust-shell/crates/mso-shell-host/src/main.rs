@@ -5,20 +5,25 @@ mod update_restart;
 use mso_shell_core::assets::AssetRoot;
 use mso_shell_core::managed::ManagedHostConfig;
 use mso_shell_core::origin::parse_loopback_origin;
-use mso_shell_core::ownership::native_metrics_by_default;
-use mso_shell_core::server::{start_loopback_server_with_peers, ServerConfig};
+use mso_shell_core::ownership::{native_metrics_by_default, native_session_by_default};
+use mso_shell_core::server::{
+    start_loopback_server_with, HostHandlers, NativeHandler, ServerConfig,
+};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process;
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 fn usage() -> ! {
     eprintln!(
-        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--native-fs-root <dir>]\n\
+        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--no-native-session] [--session-env <file>] [--native-fs-root <dir>]\n\
          On Linux the host answers /api/v1/sys/stats and /api/v1/sys/processes itself; --no-native-metrics forwards them to Bun.\n\
-         Defaults: --assets frontend/svelte/build --port 4174 (env: MSO_SVELTE_API_ORIGIN, NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE)"
+         It also answers GET /api/auth/me with the session settings in --session-env; --no-native-session forwards it to Bun.\n\
+         Defaults: --assets frontend/svelte/build --port 4174 --session-env .env.local (env: MSO_SVELTE_API_ORIGIN, NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE)"
     );
     process::exit(2);
 }
@@ -58,6 +63,8 @@ fn main() {
         .ok()
         .filter(|v| !v.is_empty());
     let mut native_metrics: Option<bool> = None;
+    let mut native_session = native_session_by_default();
+    let mut session_env = PathBuf::from(".env.local");
     let mut native_fs_root_raw: Option<String> = None;
 
     let mut args = env::args().skip(1);
@@ -77,6 +84,8 @@ fn main() {
             }
             "--native-metrics" => native_metrics = Some(true),
             "--no-native-metrics" => native_metrics = Some(false),
+            "--no-native-session" => native_session = false,
+            "--session-env" => session_env = args.next().unwrap_or_else(|| usage()).into(),
             "--native-fs-root" => {
                 native_fs_root_raw = Some(args.next().unwrap_or_else(|| usage()));
             }
@@ -111,16 +120,17 @@ fn main() {
         }
         canonical
     });
+    let auth_me = (native_session && api_origin.is_some()).then(|| session_handler(session_env)).flatten();
     let managed_hosts = ManagedHostConfig::from_template(managed_host_template.as_deref());
 
-    let server = start_loopback_server_with_peers(ServerConfig {
+    let server = start_loopback_server_with(ServerConfig {
         port,
         assets,
         api_origin,
         managed_hosts,
         native_metrics,
         native_fs_root,
-    }, Some(peers::handler()))
+    }, HostHandlers { peers: Some(peers::handler()), auth_me })
     .unwrap_or_else(|err| {
         eprintln!("mso-shell-host: bind failed on 127.0.0.1:{port}: {err}");
         process::exit(1);
@@ -132,4 +142,21 @@ fn main() {
     loop {
         thread::sleep(Duration::from_secs(60));
     }
+}
+
+/// The session check for `GET /api/auth/me`. It hands every request it cannot decide to Bun,
+/// so missing or unusual settings cost a forward and never a sign-in.
+#[cfg(target_os = "linux")]
+fn session_handler(env_file: PathBuf) -> Option<Arc<NativeHandler>> {
+    let home = env::var("HOME").ok().map(PathBuf::from).filter(|home| home.is_absolute())?;
+    let source = mso_session::SessionSource::new(&home.join(".mso"), Some(env_file), |name| env::var(name).ok());
+    if let Some(reason) = source.unavailable() {
+        eprintln!("mso-shell-host: Bun answers /api/auth/me for now: {reason}");
+    }
+    Some(Arc::new(move |request| mso_session::respond(&source, request)))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn session_handler(_env_file: PathBuf) -> Option<Arc<NativeHandler>> {
+    None
 }

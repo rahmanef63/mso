@@ -5,22 +5,27 @@ last application route group has moved. The [hybrid shell plan](./RUST-SHELL-PLA
 explains why the cockpit moved first. [Migration status](./MIGRATION-STATUS.md) keeps
 the route-module, method and proxy counts separate from that historical milestone.
 
-**What has actually moved?** One route group: host metrics, `GET /api/v1/sys/stats` and
-`GET /api/v1/sys/processes`. On Linux, [`mso-shell-host`](../rust-shell/crates/mso-shell-host/src/main.rs)
-answers both in Rust by default, and `--no-native-metrics` sends them back to Bun. Bun still
-decides whether the session may read them. An install that serves Bun directly, without the
-shell host, still gets both from Bun, so the TypeScript handlers stay until Bun is no longer an
-entry point.
+**What has actually moved?** Two route groups. On Linux,
+[`mso-shell-host`](../rust-shell/crates/mso-shell-host/src/main.rs) answers both in Rust by default:
+
+- **Host metrics:** `GET /api/v1/sys/stats` and `GET /api/v1/sys/processes`. Bun still decides
+  whether the session may read them. `--no-native-metrics` sends them back to Bun.
+- **Who is signed in:** `GET /api/auth/me`. Rust checks the session cookie itself and passes what
+  only Bun can answer to Bun ([details](./CUTOVER-RUNBOOK.md#32-session-check)).
+  `--no-native-session` sends all of it back to Bun.
+
+An install that serves Bun directly, without the shell host, still gets both groups from Bun, so
+the TypeScript handlers stay until Bun is no longer an entry point.
 
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
 The replacement [`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) serves the same
-group and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
+groups and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
 install starts it. The shell host keeps forwarding `/api/health`, because the answer names the Bun
 process and the installer uses it to prove that Bun restarted. The default
 [service](../scripts/install/service.sh) still starts Bun. No TypeScript route module has been deleted.
 
 The separate [Rust cockpit host](../rust-shell/crates/mso-shell-core/src/server.rs)
-does real work: static assets, its own `/healthz`, the host metrics group and the
+does real work: static assets, its own `/healthz`, the two groups above and the
 [Alfa peer adapter](../rust-shell/crates/mso-shell-host/src/peers/mod.rs). The adapter
 validates consent and receipts in Rust but asks Bun for identity, registration and A2A
 delivery. Neither a cockpit feature nor a forwarding rule gives `mso-server` ownership of a route.
@@ -30,6 +35,7 @@ delivery. Neither a cockpit feature nor a forwarding rule gives `mso-server` own
 | Path | Role |
 |---|---|
 | `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Static cockpit host and bounded proxy. Holds the route ownership table (`ownership.rs`) and the handlers that both servers use (`sys_api.rs`) |
+| `rust-shell/crates/mso-session` | Read-only session check from `lib/auth/`, and the `auth/me` answer that both servers use. It writes nothing; sign-in, sign-out and device approval are still TypeScript |
 | `rust-shell/crates/mso-server` | The port: axum server, state directory resolver, test home |
 | `rust-shell/crates/mso-infra` | Provider clients for step 4. Starts with a Dokploy client that is safe to retry ([`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md)); no route uses it yet |
 | `rust-shell/crates/mso-integrations` | Integrations catalog for step 4: one readable TOML file per provider in `catalog/providers/`, checked against the TypeScript output; no route uses it yet |
@@ -86,7 +92,8 @@ hyper, serde, rustls and portable-pty.
    Where rust-anything is not installed, a script that sends both servers the same requests
    does this step. [`rust-port-compare-sys.mjs`](../scripts/rust-port-compare-sys.mjs) did it for
    host metrics, where most values change between two calls and a recording cannot be replayed
-   byte for byte.
+   byte for byte, and [`rust-port-compare-auth-me.mjs`](../scripts/rust-port-compare-auth-me.mjs)
+   for `auth/me`, where the device store also changes between requests.
 4. A passing gate only covers recorded inputs. Add Rust tests for auth refusals, error paths
    and file writes. Exec, PTY and child processes need their own tests (environment scrub,
    credential deny list, timeouts), because rust-anything does not describe how it checks them.
@@ -104,8 +111,8 @@ services on a live host.
 | Step | Scope | Source today | Audit items folded in | Status |
 |---|---|---|---|---|
 | 0. Setup | Workspace, crate policy, test home, Rust CI, first route | `rust-shell/` | Tests in CI | In progress |
-| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Host metrics (`sys/stats`, `sys/processes`) in the shell host, session check still in Bun. Health in development Axum only |
-| 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE and the planned v3 MCP surface | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Keep the [current MCP catalog](./generated/MCP-CATALOG.md) distinct from the port target | Policy and vault crates exist; no auth/MCP route cutover |
+| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Host metrics (`sys/stats`, `sys/processes`) and `auth/me` in the shell host. Host metrics still ask Bun to check the session. Health in development Axum only |
+| 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE and the planned v3 MCP surface | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Keep the [current MCP catalog](./generated/MCP-CATALOG.md) distinct from the port target | Policy and vault crates exist, and the read-only session check from step 1; nothing that signs, writes or approves has moved |
 | 3. Host operations | Exec, jobs, PTY, file writes, terminal SSE | `lib/host` | Environment scrub, credential limits | Sandbox crate exists; exec/jobs/PTY cutover pending |
 | 4. Infra and integrations | Dokploy, Cloudflare, GitHub, Vercel, Convex and the rest; setup pages in Svelte | `lib/infra`, `app/integrations` | Idempotent Dokploy calls (client in `mso-infra`, not wired yet), no compressed code ([`COMPRESSED-CODE.md`](./COMPRESSED-CODE.md)) | Started: catalog data in `mso-integrations` |
 | 5. Managed apps | Hermes, OpenClaw, 9Router, Orca, n8n, Camoufox, ArtCraft, Docker, systemd | `lib/managed-apps`, `lib/camoufox`, `lib/artcraft`, `scripts/managed-app-*` | Orca tests | Not started |

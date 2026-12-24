@@ -1,8 +1,8 @@
 //! The host metrics route group: `GET /api/v1/sys/stats` and `GET /api/v1/sys/processes`.
 //!
 //! Used by the shell host and by `mso-server`, so both give the same answer. Bun still
-//! decides whether the session may read the route (`native_auth`); sessions move to Rust
-//! in step 2 of `docs/RUST-PORT.md`.
+//! decides whether the session may read the route (`native_auth`), although `mso-session`
+//! can check one: `docs/RUST-PORT.md` moves that decision separately.
 
 use crate::native_auth;
 use crate::origin::HostOrigin;

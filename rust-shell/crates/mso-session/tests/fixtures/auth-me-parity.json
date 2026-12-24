@@ -1,0 +1,756 @@
+{
+ "note": "Synthetic values only. {name} is that payload signed with the secret, {name!other} and the like are damaged versions of it.",
+ "secret": "fixture-session-secret-shared-by-both-runtimes",
+ "now": 1800000000000,
+ "store": {
+  "approved": {
+   "f1c70000-0000-4000-8000-000000000001": {
+    "label": "Fixture · owner, (Chrome) <b>\t$HOME",
+    "approvedAt": 1000,
+    "role": "owner"
+   },
+   "f1c70000-0000-4000-8000-000000000002": {
+    "label": "  --Fixture   operator",
+    "approvedAt": 1000,
+    "role": "operator",
+    "lastSeen": "never"
+   },
+   "f1c70000-0000-4000-8000-000000000003": {
+    "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+    "approvedAt": 1000,
+    "role": "viewer"
+   },
+   "f1c70000-0000-4000-8000-000000000004": {
+    "label": "Signed out",
+    "approvedAt": 1000,
+    "role": "owner",
+    "sessionsRevokedAt": 1799999999000
+   },
+   "f1c70000-0000-4000-8000-000000000005": {
+    "label": "Signed out earlier",
+    "approvedAt": 1000,
+    "role": "owner",
+    "sessionsRevokedAt": 1799999998999
+   },
+   "f1c70000-0000-4000-8000-000000000006": {
+    "label": "Older than roles",
+    "approvedAt": 1799999999000
+   },
+   "f1c70000-0000-4000-8000-000000000007": {
+    "label": 7,
+    "approvedAt": "soon",
+    "role": "admin",
+    "sessionsRevokedAt": "soon"
+   },
+   "f1c70000-0000-4000-8000-000000000008": {
+    "label": "日本語",
+    "approvedAt": 1799999999001,
+    "role": "owner"
+   },
+   "f1c70000-0000-4000-8000-000000000009": {
+    "label": "日本語",
+    "role": null
+   },
+   "FIXTURE-NOT-A-HEX-ID": {
+    "label": "Bad id",
+    "approvedAt": 1000,
+    "role": "owner"
+   },
+   "short": {
+    "label": "Short id",
+    "approvedAt": 1000,
+    "role": "owner"
+   },
+   "f1c70000-0000-4000-8000-00000000000a": "not a device"
+  },
+  "pending": {},
+  "sessionPolicy": {
+   "scope": "host",
+   "epoch": "fixture-epoch-0000",
+   "changedAt": 0
+  }
+ },
+ "payloads": {
+  "owner": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "operator": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000002\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "viewer": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000003\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "signedOut": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000004\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "signedInAgain": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000005\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "noRole": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000006\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "oddRow": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000007\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "beforeApproval": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000008\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "nullRole": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000009\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "unknownDevice": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-00000000000f\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "badId": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"FIXTURE-NOT-A-HEX-ID\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "shortId": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"short\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "badRow": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-00000000000a\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "inherited": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"constructor\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "proto": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"__proto__\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "noDevice": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "emptyDevice": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "numberDevice": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":1,\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "expired": "{\"issued_at\":1799999999000,\"expires_at\":1799999999999,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "expiresNow": "{\"issued_at\":1799999999000,\"expires_at\":1800000000000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "expiresNext": "{\"issued_at\":1799999999000,\"expires_at\":1800000000001,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "textExpiry": "{\"issued_at\":1799999999000,\"expires_at\":\"later\",\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "noIssue": "{\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "oldEpoch": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-9999\"}",
+  "shortEpoch": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"short\"}",
+  "domainScope": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"domain:example.com\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "emptyScope": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "extraField": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\",\"extra\":{\"a\":[1]}}",
+  "array": "[]",
+  "null": "null",
+  "text": "\"owner\"",
+  "notJson": "{owner",
+  "twice": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\",\"device_id\":\"f1c70000-0000-4000-8000-000000000002\"}",
+  "capture": "{\"issued_at\":1799999999000,\"expires_at\":1800000060000,\"device_id\":\"ephemeral-viewer-00112233445566778899aabbccddeeff\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\",\"ephemeral_viewer\":true}",
+  "captureUnflagged": "{\"issued_at\":1799999999000,\"expires_at\":1800000060000,\"device_id\":\"ephemeral-viewer-00112233445566778899aabbccddeeff\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\"}",
+  "captureFalse": "{\"issued_at\":1799999999000,\"expires_at\":1800003600000,\"device_id\":\"f1c70000-0000-4000-8000-000000000001\",\"cookie_scope\":\"host\",\"cookie_epoch\":\"fixture-epoch-0000\",\"ephemeral_viewer\":false}"
+ },
+ "cases": [
+  {
+   "name": "no cookie",
+   "cookie": "",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "another cookie",
+   "cookie": "theme=dark; xsession={owner}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "empty value",
+   "cookie": "__Host-session=; session=",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "owner",
+   "cookie": "__Host-session={owner}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "plain name on loopback",
+   "cookie": "session={owner}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "operator",
+   "cookie": "__Host-session={operator}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000002",
+    "deviceLabel": "Fixture operator",
+    "role": "operator"
+   }
+  },
+  {
+   "name": "viewer with a long label",
+   "cookie": "__Host-session={viewer}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000003",
+    "deviceLabel": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y",
+    "role": "viewer"
+   }
+  },
+  {
+   "name": "signed in again after a sign-out",
+   "cookie": "__Host-session={signedInAgain}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000005",
+    "deviceLabel": "Signed out earlier",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "a device from before roles",
+   "cookie": "__Host-session={noRole}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000006",
+    "deviceLabel": "Older than roles",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "a row with odd values",
+   "cookie": "__Host-session={oddRow}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000007",
+    "deviceLabel": "approved device",
+    "role": "viewer"
+   }
+  },
+  {
+   "name": "a null role",
+   "cookie": "__Host-session={nullRole}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000009",
+    "deviceLabel": "approved device",
+    "role": "viewer"
+   }
+  },
+  {
+   "name": "signed out",
+   "cookie": "__Host-session={signedOut}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "approved after the session began",
+   "cookie": "__Host-session={beforeApproval}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "unknown device",
+   "cookie": "__Host-session={unknownDevice}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "stored id with a bad shape",
+   "cookie": "__Host-session={badId}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "stored id that is too short",
+   "cookie": "__Host-session={shortId}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "stored row that is not an object",
+   "cookie": "__Host-session={badRow}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "id of an inherited property",
+   "cookie": "__Host-session={inherited}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "id of the prototype",
+   "cookie": "__Host-session={proto}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "no device",
+   "cookie": "__Host-session={noDevice}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "empty device",
+   "cookie": "__Host-session={emptyDevice}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "device that is a number",
+   "cookie": "__Host-session={numberDevice}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "expired",
+   "cookie": "__Host-session={expired}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "expires this millisecond",
+   "cookie": "__Host-session={expiresNow}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "expiry that is text",
+   "cookie": "__Host-session={textExpiry}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "no issue time",
+   "cookie": "__Host-session={noIssue}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "old epoch",
+   "cookie": "__Host-session={oldEpoch}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "short epoch",
+   "cookie": "__Host-session={shortEpoch}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "domain scope",
+   "cookie": "__Host-session={domainScope}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "empty scope",
+   "cookie": "__Host-session={emptyScope}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "array payload",
+   "cookie": "__Host-session={array}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "null payload",
+   "cookie": "__Host-session={null}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "text payload",
+   "cookie": "__Host-session={text}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "capture id without the flag",
+   "cookie": "__Host-session={captureUnflagged}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "expires next millisecond",
+   "cookie": "__Host-session={expiresNext}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "unknown field",
+   "cookie": "__Host-session={extraField}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "repeated field",
+   "cookie": "__Host-session={twice}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000002",
+    "deviceLabel": "Fixture operator",
+    "role": "operator"
+   }
+  },
+  {
+   "name": "not a token",
+   "cookie": "__Host-session=fixture",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "empty parts",
+   "cookie": "__Host-session=.",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "three parts",
+   "cookie": "__Host-session={owner}.x",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "wrong secret",
+   "cookie": "__Host-session={owner!other}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "changed payload",
+   "cookie": "__Host-session={owner!swapped}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "cut signature",
+   "cookie": "__Host-session={owner!cut}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "padded signature",
+   "cookie": "__Host-session={owner}=",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "signed text that is not JSON",
+   "cookie": "__Host-session={notJson}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "capture session that is not open",
+   "cookie": "__Host-session={capture}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "capture flag that is false",
+   "cookie": "__Host-session={captureFalse}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "quoted value",
+   "cookie": "__Host-session=\"{owner}\"",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "percent-encoded",
+   "cookie": "__Host-session={owner!encoded}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "broken percent sign",
+   "cookie": "__Host-session={owner}%",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "the secure name goes first",
+   "cookie": "session={owner}; __Host-session={operator}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000002",
+    "deviceLabel": "Fixture operator",
+    "role": "operator"
+   }
+  },
+  {
+   "name": "the first of two",
+   "cookie": "session={owner}; session={operator}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "a refused cookie before a good one",
+   "cookie": "__Host-session={expired}; session={owner}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "an unverified cookie before a good one",
+   "cookie": "__Host-session=junk.junk; session={owner}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   },
+   "rust": "bun"
+  },
+  {
+   "name": "spaces and empty pairs",
+   "cookie": " ;; __Host-session = {owner} ;=x",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   }
+  },
+  {
+   "name": "name in capitals",
+   "cookie": "SESSION={owner}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  },
+  {
+   "name": "other cookie that is not ASCII",
+   "cookie": "theme=é; __Host-session={owner}",
+   "expected": {
+    "authenticated": true,
+    "deviceId": "f1c70000-0000-4000-8000-000000000001",
+    "deviceLabel": "Fixture · owner, Chrome b HOME",
+    "role": "owner"
+   },
+   "rust": "bun"
+  }
+ ],
+ "storesForBun": [
+  {
+   "name": "no file",
+   "text": null
+  },
+  {
+   "name": "not JSON",
+   "text": "{"
+  },
+  {
+   "name": "an array",
+   "text": "[]"
+  },
+  {
+   "name": "approved is a list",
+   "text": "{\"approved\": [], \"pending\": {}, \"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": 0}}"
+  },
+  {
+   "name": "approved is null",
+   "text": "{\"approved\": null, \"pending\": {}, \"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": 0}}"
+  },
+  {
+   "name": "pending is null",
+   "text": "{\"approved\": {\"f1c70000-0000-4000-8000-000000000001\": {\"label\": \"Fixture · owner, (Chrome) <b>\\t$HOME\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000002\": {\"label\": \"  --Fixture   operator\", \"approvedAt\": 1000, \"role\": \"operator\", \"lastSeen\": \"never\"}, \"f1c70000-0000-4000-8000-000000000003\": {\"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"approvedAt\": 1000, \"role\": \"viewer\"}, \"f1c70000-0000-4000-8000-000000000004\": {\"label\": \"Signed out\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000005\": {\"label\": \"Signed out earlier\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999998999}, \"f1c70000-0000-4000-8000-000000000006\": {\"label\": \"Older than roles\", \"approvedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000007\": {\"label\": 7, \"approvedAt\": \"soon\", \"role\": \"admin\", \"sessionsRevokedAt\": \"soon\"}, \"f1c70000-0000-4000-8000-000000000008\": {\"label\": \"日本語\", \"approvedAt\": 1799999999001, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000009\": {\"label\": \"日本語\", \"role\": null}, \"FIXTURE-NOT-A-HEX-ID\": {\"label\": \"Bad id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"short\": {\"label\": \"Short id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-00000000000a\": \"not a device\"}, \"pending\": null, \"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": 0}}"
+  },
+  {
+   "name": "no policy",
+   "text": "{\"approved\": {\"f1c70000-0000-4000-8000-000000000001\": {\"label\": \"Fixture · owner, (Chrome) <b>\\t$HOME\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000002\": {\"label\": \"  --Fixture   operator\", \"approvedAt\": 1000, \"role\": \"operator\", \"lastSeen\": \"never\"}, \"f1c70000-0000-4000-8000-000000000003\": {\"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"approvedAt\": 1000, \"role\": \"viewer\"}, \"f1c70000-0000-4000-8000-000000000004\": {\"label\": \"Signed out\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000005\": {\"label\": \"Signed out earlier\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999998999}, \"f1c70000-0000-4000-8000-000000000006\": {\"label\": \"Older than roles\", \"approvedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000007\": {\"label\": 7, \"approvedAt\": \"soon\", \"role\": \"admin\", \"sessionsRevokedAt\": \"soon\"}, \"f1c70000-0000-4000-8000-000000000008\": {\"label\": \"日本語\", \"approvedAt\": 1799999999001, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000009\": {\"label\": \"日本語\", \"role\": null}, \"FIXTURE-NOT-A-HEX-ID\": {\"label\": \"Bad id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"short\": {\"label\": \"Short id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-00000000000a\": \"not a device\"}, \"pending\": {}, \"sessionPolicy\": null}"
+  },
+  {
+   "name": "another scope",
+   "text": "{\"approved\": {\"f1c70000-0000-4000-8000-000000000001\": {\"label\": \"Fixture · owner, (Chrome) <b>\\t$HOME\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000002\": {\"label\": \"  --Fixture   operator\", \"approvedAt\": 1000, \"role\": \"operator\", \"lastSeen\": \"never\"}, \"f1c70000-0000-4000-8000-000000000003\": {\"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"approvedAt\": 1000, \"role\": \"viewer\"}, \"f1c70000-0000-4000-8000-000000000004\": {\"label\": \"Signed out\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000005\": {\"label\": \"Signed out earlier\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999998999}, \"f1c70000-0000-4000-8000-000000000006\": {\"label\": \"Older than roles\", \"approvedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000007\": {\"label\": 7, \"approvedAt\": \"soon\", \"role\": \"admin\", \"sessionsRevokedAt\": \"soon\"}, \"f1c70000-0000-4000-8000-000000000008\": {\"label\": \"日本語\", \"approvedAt\": 1799999999001, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000009\": {\"label\": \"日本語\", \"role\": null}, \"FIXTURE-NOT-A-HEX-ID\": {\"label\": \"Bad id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"short\": {\"label\": \"Short id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-00000000000a\": \"not a device\"}, \"pending\": {}, \"sessionPolicy\": {\"scope\": \"domain:example.com\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": 0}}"
+  },
+  {
+   "name": "short epoch",
+   "text": "{\"approved\": {\"f1c70000-0000-4000-8000-000000000001\": {\"label\": \"Fixture · owner, (Chrome) <b>\\t$HOME\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000002\": {\"label\": \"  --Fixture   operator\", \"approvedAt\": 1000, \"role\": \"operator\", \"lastSeen\": \"never\"}, \"f1c70000-0000-4000-8000-000000000003\": {\"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"approvedAt\": 1000, \"role\": \"viewer\"}, \"f1c70000-0000-4000-8000-000000000004\": {\"label\": \"Signed out\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000005\": {\"label\": \"Signed out earlier\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999998999}, \"f1c70000-0000-4000-8000-000000000006\": {\"label\": \"Older than roles\", \"approvedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000007\": {\"label\": 7, \"approvedAt\": \"soon\", \"role\": \"admin\", \"sessionsRevokedAt\": \"soon\"}, \"f1c70000-0000-4000-8000-000000000008\": {\"label\": \"日本語\", \"approvedAt\": 1799999999001, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000009\": {\"label\": \"日本語\", \"role\": null}, \"FIXTURE-NOT-A-HEX-ID\": {\"label\": \"Bad id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"short\": {\"label\": \"Short id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-00000000000a\": \"not a device\"}, \"pending\": {}, \"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"short\", \"changedAt\": 0}}"
+  },
+  {
+   "name": "negative change time",
+   "text": "{\"approved\": {\"f1c70000-0000-4000-8000-000000000001\": {\"label\": \"Fixture · owner, (Chrome) <b>\\t$HOME\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000002\": {\"label\": \"  --Fixture   operator\", \"approvedAt\": 1000, \"role\": \"operator\", \"lastSeen\": \"never\"}, \"f1c70000-0000-4000-8000-000000000003\": {\"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"approvedAt\": 1000, \"role\": \"viewer\"}, \"f1c70000-0000-4000-8000-000000000004\": {\"label\": \"Signed out\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000005\": {\"label\": \"Signed out earlier\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999998999}, \"f1c70000-0000-4000-8000-000000000006\": {\"label\": \"Older than roles\", \"approvedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000007\": {\"label\": 7, \"approvedAt\": \"soon\", \"role\": \"admin\", \"sessionsRevokedAt\": \"soon\"}, \"f1c70000-0000-4000-8000-000000000008\": {\"label\": \"日本語\", \"approvedAt\": 1799999999001, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000009\": {\"label\": \"日本語\", \"role\": null}, \"FIXTURE-NOT-A-HEX-ID\": {\"label\": \"Bad id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"short\": {\"label\": \"Short id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-00000000000a\": \"not a device\"}, \"pending\": {}, \"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": -1}}"
+  },
+  {
+   "name": "text change time",
+   "text": "{\"approved\": {\"f1c70000-0000-4000-8000-000000000001\": {\"label\": \"Fixture · owner, (Chrome) <b>\\t$HOME\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000002\": {\"label\": \"  --Fixture   operator\", \"approvedAt\": 1000, \"role\": \"operator\", \"lastSeen\": \"never\"}, \"f1c70000-0000-4000-8000-000000000003\": {\"label\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz\", \"approvedAt\": 1000, \"role\": \"viewer\"}, \"f1c70000-0000-4000-8000-000000000004\": {\"label\": \"Signed out\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000005\": {\"label\": \"Signed out earlier\", \"approvedAt\": 1000, \"role\": \"owner\", \"sessionsRevokedAt\": 1799999998999}, \"f1c70000-0000-4000-8000-000000000006\": {\"label\": \"Older than roles\", \"approvedAt\": 1799999999000}, \"f1c70000-0000-4000-8000-000000000007\": {\"label\": 7, \"approvedAt\": \"soon\", \"role\": \"admin\", \"sessionsRevokedAt\": \"soon\"}, \"f1c70000-0000-4000-8000-000000000008\": {\"label\": \"日本語\", \"approvedAt\": 1799999999001, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-000000000009\": {\"label\": \"日本語\", \"role\": null}, \"FIXTURE-NOT-A-HEX-ID\": {\"label\": \"Bad id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"short\": {\"label\": \"Short id\", \"approvedAt\": 1000, \"role\": \"owner\"}, \"f1c70000-0000-4000-8000-00000000000a\": \"not a device\"}, \"pending\": {}, \"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": \"0\"}}"
+  }
+ ],
+ "storesRustReads": [
+  {
+   "name": "no approved devices",
+   "text": "{\"sessionPolicy\": {\"scope\": \"host\", \"epoch\": \"fixture-epoch-0000\", \"changedAt\": 0}}",
+   "expected": {
+    "authenticated": false,
+    "deviceId": null,
+    "deviceLabel": null,
+    "role": null
+   }
+  }
+ ]
+}
