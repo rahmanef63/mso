@@ -2,6 +2,7 @@ export type CommandItem = {
   id: string;
   label: string;
   category: string;
+  app?: string;
   keywords?: string[];
   shortcut?: string;
   run: () => void;

@@ -160,6 +160,7 @@ export function buildShellCommands(args: {
   for (const item of visibleDockApps(args.role)) {
     items.push({
       id: `open-${item.app}`,
+      app: item.app,
       label: `Open ${item.title}`,
       category: "Apps",
       keywords: [item.app, item.label],
