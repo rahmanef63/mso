@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `creative` export reels as video and open files dropped from Files
+- `files` click selects, double click opens, with selection box and drag to move
 - `rust` answer who is signed in from the shell host
 - `integrations` preview and retry a cancelled CI job on the reviewed GitHub head
 - `integrations` verify GitHub access and publish a reviewed branch and draft PR
