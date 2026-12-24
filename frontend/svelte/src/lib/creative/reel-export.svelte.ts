@@ -21,7 +21,7 @@ export function createReelExport(project: () => ReelProjectState, notify: (notic
       notify(null);
       percent = 0;
       try {
-        const reel = $state.snapshot(project()) as ReelProjectState;
+        const reel = project();
         const video = await renderReel(reel, (next) => { percent = next; }, mine.signal);
         const filename = `${slugifyFilename(reel.title, "reel")}.${reelVideoExtension(video.type)}`;
         downloadBlob(filename, video);

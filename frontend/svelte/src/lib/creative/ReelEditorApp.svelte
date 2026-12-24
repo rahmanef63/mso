@@ -38,7 +38,7 @@
   import ReelTimeline from "./ReelTimeline.svelte";
 
   const initialProject = loadReelDraft() ?? defaultReelProject();
-  let history = $state<HistoryStack<ReelProjectState>>(createHistory(initialProject));
+  let history = $state.raw<HistoryStack<ReelProjectState>>(createHistory(initialProject));
   let project = $derived(history.present);
   let canUndo = $derived(history.past.length > 0);
   let canRedo = $derived(history.future.length > 0);
@@ -66,7 +66,7 @@
   let lastEdit: LiveEdit | null = null;
   const output = createReelExport(() => project, (next) => { notice = next; });
 
-  $effect(() => { saveReelDraft($state.snapshot(project) as ReelProjectState); });
+  $effect(() => { saveReelDraft(project); });
   $effect(() => () => output.cancel());
 
   function commit(updater: (curr: ReelProjectState) => ReelProjectState, key: string | null = null) {

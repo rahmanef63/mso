@@ -133,14 +133,6 @@
     }
   }
 
-  function dragAttrs(entry: FsEntryMeta) {
-    const dir = paneView.path;
-    return {
-      draggable: true, "data-entry-row": entry.name, "data-entry-dir": dir, "data-entry-kind": entry.kind,
-      "data-drop-dir": entry.kind === "dir" ? joinFsPath(dir, entry.name) : undefined,
-    };
-  }
-
   function parkSelected() {
     if (paneView.kind !== "ready" || visibleSelected.length === 0) return;
     const picked = filteredEntries.filter((e) => visibleSelected.includes(e.name));
@@ -258,7 +250,9 @@
     <ul class="icon-grid split-icon-grid">
       {#each filteredEntries as entry (entry.name)}
         {@const visual = entryVisualFor(entry)}
-        <li class="icon-cell" class:selected={selectedNames.has(entry.name)} {...dragAttrs(entry)}>
+        <li class="icon-cell" class:selected={selectedNames.has(entry.name)}
+          draggable="true" data-entry-row={entry.name} data-entry-dir={paneView.path} data-entry-kind={entry.kind}
+          data-drop-dir={entry.kind === "dir" ? joinFsPath(paneView.path, entry.name) : undefined}>
           <div class="icon-cell-top">
             <label class="file-selection">
               <input type="checkbox" class="entry-check" checked={selectedNames.has(entry.name)} aria-label={`Select ${entry.name} in split pane`} onchange={() => toggleItem(entry.name)} />
@@ -283,7 +277,9 @@
     <ul class="split-entry-list" class:has-selection={visibleSelected.length > 0}>
       {#each filteredEntries as entry (entry.name)}
         {@const visual = entryVisualFor(entry)}
-        <li class="split-entry-row" class:selected={selectedNames.has(entry.name)} {...dragAttrs(entry)}>
+        <li class="split-entry-row" class:selected={selectedNames.has(entry.name)}
+          draggable="true" data-entry-row={entry.name} data-entry-dir={paneView.path} data-entry-kind={entry.kind}
+          data-drop-dir={entry.kind === "dir" ? joinFsPath(paneView.path, entry.name) : undefined}>
           <label class="file-selection">
             <input
               type="checkbox"
