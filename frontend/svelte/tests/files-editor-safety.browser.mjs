@@ -47,7 +47,7 @@ try {
     // Back and Forward move the folder, not only the address, and settle without extra history.
     const at = (path) => page.waitForURL((url) => url.pathname === `/files${path}`);
     await at("/w");
-    await row("sub").click();
+    await (name === "desktop" ? row("sub").dblclick() : row("sub").click());
     await at("/w/sub");
     await row("a.txt").waitFor({ state: "detached" });
     await page.goBack();

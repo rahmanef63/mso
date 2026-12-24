@@ -161,7 +161,12 @@
     {@const checked = selectedNames.has(entry.name)}
     {@const thumb = thumbUrl(entry)}
     {@const visual = entryVisualFor(entry)}
-    <li class="icon-cell" class:selected={checked || previewName === entry.name} class:menu-open={openMenuName === entry.name}>
+    <li
+      class="icon-cell" class:selected={checked || (selectedNames.size === 0 && previewName === entry.name)} class:menu-open={openMenuName === entry.name}
+      draggable={!busy && renamingName !== entry.name} data-entry-row={entry.name} data-entry-dir={dirPath} data-entry-kind={entry.kind}
+      data-drop-dir={entry.kind === "dir" ? joinFsPath(dirPath, entry.name) : undefined}
+      oncontextmenu={(e) => { e.preventDefault(); onToggleMenu(entry.name); }}
+    >
       <div class="icon-cell-top">
         <label class="file-selection">
           <input
@@ -217,12 +222,12 @@
           title={entry.name} data-entry-open={entry.name}
           onclick={(e) => onActivate(entry, e)}
         >
-          <span class="icon-stage" aria-hidden="true">
+          <span class="icon-stage" aria-hidden="true" data-drag-handle>
             {#if visual.kind === "folder"}
               <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
             {:else if visual.kind === "image" && thumb}
               <img
-                class="apple-img-thumb"
+                class="apple-img-thumb" draggable="false"
                 src={thumb}
                 alt=""
                 loading="lazy"
@@ -248,7 +253,7 @@
               </span>
             {/if}
           </span>
-          <span class="icon-label" title={entry.name}>{entry.name}</span>
+          <span class="icon-label" data-drag-handle title={entry.name}>{entry.name}</span>
         </button>
       {/if}
 

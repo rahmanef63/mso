@@ -4,6 +4,7 @@ import {
 } from "./image-editor-types.ts";
 import { clampNumber, cloneDocument, createId } from "./image-editor-doc-utils.ts";
 import { stageRectToDocRect } from "./image-editor-geometry.ts";
+import { isBackdrop, layerBounds } from "./image-editor-resize.ts";
 import { jsonClone } from "./json-clone.ts";
 
 export function reorderLayer(layers: readonly EditorLayer[], id: string, delta: -1 | 1): EditorLayer[] {
@@ -164,21 +165,12 @@ export function applyCropToDocument(doc: EditorDocument, stageCrop: CropRect): E
   return { ...doc, width: crop.width, height: crop.height, layers };
 }
 
+/** The topmost visible layer under a point. A shape has slack so a thin line can be caught. */
 export function hitTestLayer(doc: EditorDocument, pt: Point): EditorLayer | null {
-  for (let i = doc.layers.length - 1; i >= 0; i -= 1) {
-    const layer = doc.layers[i]!;
-    if (!layer.visible) continue;
-    if (layer.kind === "text") {
-      const approxW = Math.max(48, layer.text.length * layer.fontSize * 0.62);
-      const approxH = layer.fontSize * 1.25;
-      if (pt.x >= layer.x && pt.x <= layer.x + approxW && pt.y >= layer.y && pt.y <= layer.y + approxH) return layer;
-    } else if (layer.kind === "shape") {
-      const minX = Math.min(layer.x, layer.x + layer.width) - 8;
-      const maxX = Math.max(layer.x, layer.x + layer.width) + 8;
-      const minY = Math.min(layer.y, layer.y + layer.height) - 8;
-      const maxY = Math.max(layer.y, layer.y + layer.height) + 8;
-      if (pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY) return layer;
-    }
-  }
-  return null;
+  return doc.layers.findLast((layer) => {
+    const box = layer.visible && !isBackdrop(doc, layer) ? layerBounds(layer) : null;
+    const slack = layer.kind === "shape" ? 8 : 0;
+    return box !== null && pt.x >= box.x - slack && pt.x <= box.x + box.width + slack
+      && pt.y >= box.y - slack && pt.y <= box.y + box.height + slack;
+  }) ?? null;
 }

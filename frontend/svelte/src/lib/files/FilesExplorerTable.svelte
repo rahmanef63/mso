@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { joinFsPath } from "./files-path-utils.ts";
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
   import {
@@ -89,7 +90,13 @@
   </div>
   {#each entries as entry (entry.name)}
     {@const checked = selectedNames.has(entry.name)}
-    <div class="exp-row" class:selected={checked || selectedName === entry.name || previewName === entry.name}>
+    <!-- svelte-ignore a11y_no_static_element_interactions: the row only adds pointer shortcuts for its own buttons -->
+    <div
+      class="exp-row" class:selected={checked || (selectedNames.size === 0 && (selectedName === entry.name || previewName === entry.name))}
+      draggable={!busy && renamingName !== entry.name} data-entry-row={entry.name} data-entry-dir={dirPath} data-entry-kind={entry.kind}
+      data-drop-dir={entry.kind === "dir" ? joinFsPath(dirPath, entry.name) : undefined}
+      oncontextmenu={(e) => { e.preventDefault(); onToggleMenu(entry.name); }}
+    >
       <label class="file-selection">
         <input
           type="checkbox"
@@ -125,10 +132,10 @@
           title={entry.name} data-entry-open={entry.name}
           onclick={(e) => onActivate(entry, e)}
         >
-          <span class="exp-glyph" class:dir={entry.kind === "dir"} aria-hidden="true">
+          <span class="exp-glyph" data-drag-handle class:dir={entry.kind === "dir"} aria-hidden="true">
             {entryBadgeText(entry)}
           </span>
-          <span class="exp-name">{entry.name}</span>
+          <span class="exp-name" data-drag-handle>{entry.name}</span>
         </button>
       {/if}
       <span class="exp-mtime">{formatMtime(entry.mtime)}</span>

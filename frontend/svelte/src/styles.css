@@ -636,3 +636,27 @@ dd {
     font-size: max(16px, 1rem);
   }
 }
+
+/* Selection box and drag label. Both live on <body> so no window transform or overflow moves or clips them. */
+.select-band {
+  position: fixed;
+  z-index: 3000;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.file-drag-count {
+  position: fixed;
+  top: -10rem;
+  left: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--ui-control-radius);
+  background: var(--accent);
+  color: var(--accent-text, #ffffff);
+  font-size: 0.8125rem;
+}
+/* An app window that will open the dragged files. */
+.win-body .is-drop-target:not([data-drop-dir]) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

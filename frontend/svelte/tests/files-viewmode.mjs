@@ -98,7 +98,7 @@ try {
   await page.waitForTimeout(600);
   const dirEntry = page.locator("[data-entry-open='projects']").first();
   if (await dirEntry.count()) {
-    await dirEntry.click();
+    await dirEntry.dblclick();
     await page.waitForTimeout(1000);
     const afterNav = await modeState();
     check("grid mode survives folder navigation", afterNav.iconsPressed === "true" && afterNav.gridCount === 1, afterNav);

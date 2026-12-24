@@ -50,7 +50,7 @@
         {#if index === pathSegments.length - 1}
           <strong aria-current="location" title={path}>{crumb.label}</strong>
         {:else}
-          <button class="file-command" type="button" title={crumb.path} disabled={busy} onclick={() => onNavigate(crumb.path)}>{crumb.label}</button>
+          <button class="file-command" type="button" title={crumb.path} data-drop-dir={crumb.path} disabled={busy} onclick={() => onNavigate(crumb.path)}>{crumb.label}</button>
         {/if}
       {/each}
     </nav>

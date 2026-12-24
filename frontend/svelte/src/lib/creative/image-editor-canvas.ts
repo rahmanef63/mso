@@ -1,7 +1,8 @@
 import { buildStudioFilter, clampNumber } from "./image-editor-state.ts";
 import { effectiveCanvasSize } from "./image-editor-geometry.ts";
+import { textFont } from "./image-editor-resize.ts";
 import type {
-  DrawStroke, DrawingLayer, EditorDocument, EditorLayer, ShapeLayer, TextLayer,
+  DrawStroke, DrawingLayer, EditorDocument, ShapeLayer, TextLayer,
 } from "./image-editor-types.ts";
 
 function drawStroke(ctx: CanvasRenderingContext2D, stroke: DrawStroke): void {
@@ -105,7 +106,7 @@ export function drawShapeLayer(ctx: CanvasRenderingContext2D, layer: ShapeLayer)
 export function drawTextLayer(ctx: CanvasRenderingContext2D, layer: TextLayer): void {
   ctx.save();
   ctx.fillStyle = layer.color;
-  ctx.font = `${layer.fontWeight} ${layer.fontSize}px system-ui, -apple-system, sans-serif`;
+  ctx.font = textFont(layer);
   ctx.textBaseline = "top";
   const lines = layer.text.split("\n");
   for (let i = 0; i < lines.length; i += 1) {
@@ -114,29 +115,10 @@ export function drawTextLayer(ctx: CanvasRenderingContext2D, layer: TextLayer): 
   ctx.restore();
 }
 
-export function drawSelectionBox(ctx: CanvasRenderingContext2D, layer: EditorLayer): void {
-  if (layer.kind !== "text" && layer.kind !== "shape") return;
-  ctx.save();
-  ctx.strokeStyle = "#3b82f6";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 4]);
-  if (layer.kind === "text") {
-    const w = Math.max(48, layer.text.length * layer.fontSize * 0.62);
-    ctx.strokeRect(layer.x - 4, layer.y - 4, w + 8, layer.fontSize * 1.25 + 8);
-  } else {
-    const minX = Math.min(layer.x, layer.x + layer.width);
-    const minY = Math.min(layer.y, layer.y + layer.height);
-    ctx.strokeRect(minX - 4, minY - 4, Math.abs(layer.width) + 8, Math.abs(layer.height) + 8);
-  }
-  ctx.restore();
-}
-
 export type RenderOptions = {
   imageMap: ReadonlyMap<string, HTMLImageElement>;
-  selectedLayerId?: string | null;
   previewStroke?: { layerId: string; stroke: DrawStroke } | null;
   previewShape?: ShapeLayer | null;
-  showSelection?: boolean;
 };
 
 export function renderDocumentToCanvas(
@@ -201,11 +183,6 @@ export function renderDocumentToCanvas(
     grad.addColorStop(1, `rgba(0,0,0,${(vignette / 100) * 0.85})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, doc.width, doc.height);
-  }
-
-  if (options.showSelection && options.selectedLayerId) {
-    const sel = doc.layers.find((l) => l.id === options.selectedLayerId);
-    if (sel && sel.visible) drawSelectionBox(ctx, sel);
   }
 
   ctx.restore();

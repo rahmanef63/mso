@@ -345,8 +345,8 @@
 .files-shell.is-finder .files-controls-wrap.has-selection {
   height: auto;
   padding: 6px 14px;
-  border-bottom: 0.5px solid var(--sep);
-  background: var(--sidebar);
+  border-top: 0.5px solid var(--sep);
+  background: linear-gradient(var(--sidebar), var(--sidebar)), var(--surface);
   justify-content: space-between;
 }
 

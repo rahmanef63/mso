@@ -153,7 +153,7 @@ try {
 
   // Open FilesManager -> lists & reads public-note.txt straight from Rust --native-fs-root (zero Node fs calls!)
   await page.locator(".app-dock").getByRole("button", { name: "Open Files" }).click();
-  await page.locator("button[data-entry-open='public-note.txt']").click();
+  await page.locator("button[data-entry-open='public-note.txt']").dblclick();
   await page.getByText("safe from rust native fs").waitFor();
   assert.equal(await page.evaluate(() => document.body.innerText.includes(".env")), false);
   await page.getByRole("button", { name: "Close Files" }).click();

@@ -32,6 +32,7 @@
             class="files-tab-btn"
             aria-selected={active}
             title={tab.path}
+            data-drop-dir={tab.path}
             onclick={() => onSelectTab(tab.id)}
           >
             {tabLabel(tab.path)}

@@ -33,6 +33,14 @@
   let batchDest = $state("");
   let confirmBatchDelete = $state(false);
 
+  // Rows must not move between the two clicks of a double click, so the bar waits out that window.
+  let shown = $state(false);
+  $effect(() => {
+    if (selectedCount === 0) { shown = false; return; }
+    const timer = setTimeout(() => { shown = true; }, 500);
+    return () => clearTimeout(timer);
+  });
+
   $effect(() => {
     // A confirmation belongs to the exact selection, even after a filter changes.
     void selection;
@@ -60,7 +68,7 @@
   }
 </script>
 
-{#if selectedCount > 0}
+{#if shown && selectedCount > 0}
 <div class="files-controls-wrap has-selection">
     <div class="batch-bar" role="region" aria-label="Selected items actions" data-batch-bar>
       <span class="batch-count">{selectedCount} selected</span>

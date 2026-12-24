@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { fileNameOf } from "../media/media-format.ts";
+  import { classifyMediaKind } from "../media/media-api.ts";
+  import { fileDrop, openDropped } from "../shell/file-drag.ts";
   import "./ReelEditorApp.css";
   import { moveItem } from "./creative-state.ts";
   import {
@@ -16,7 +19,6 @@
     type ReelTimelineClip,
   } from "./reel-model.ts";
   import {
-    buildStoryboardExport,
     clipStartTime,
     createHistory,
     duplicateClip,
@@ -28,14 +30,15 @@
     undoHistory,
   } from "./reel-ops.ts";
   import { commitEdit, liveEditKey, patchCaption, type LiveEdit } from "./reel-edits.ts";
-  import { captureStageSnapshot, downloadJsonFile, slugifyFilename } from "./reel-snapshot.ts";
+  import { loadReelDraft, saveReelDraft } from "./reel-draft.ts";
+  import { createReelExport } from "./reel-export.svelte.ts";
   import ReelInspectorBin from "./ReelInspectorBin.svelte";
   import ReelProjectBar from "./ReelProjectBar.svelte";
   import ReelStagePreview from "./ReelStagePreview.svelte";
   import ReelTimeline from "./ReelTimeline.svelte";
 
-  const initialProject = defaultReelProject();
-  let history = $state<HistoryStack<ReelProjectState>>(createHistory(initialProject));
+  const initialProject = loadReelDraft() ?? defaultReelProject();
+  let history = $state.raw<HistoryStack<ReelProjectState>>(createHistory(initialProject));
   let project = $derived(history.present);
   let canUndo = $derived(history.past.length > 0);
   let canRedo = $derived(history.future.length > 0);
@@ -61,6 +64,10 @@
   );
 
   let lastEdit: LiveEdit | null = null;
+  const output = createReelExport(() => project, (next) => { notice = next; });
+
+  $effect(() => { saveReelDraft(project); });
+  $effect(() => () => output.cancel());
 
   function commit(updater: (curr: ReelProjectState) => ReelProjectState, key: string | null = null) {
     const res = commitEdit(history, updater(project), lastEdit, key, Date.now());
@@ -178,31 +185,22 @@
     if (selectedCaptionId === id) selectedCaptionId = project.captions[0]?.id ?? null;
   }
 
-  function exportJson() {
-    const filename = `${slugifyFilename(project.title, "reel")}-storyboard.json`;
-    const ok = downloadJsonFile(filename, buildStoryboardExport(project));
-    notice = ok
-      ? { tone: "ok", text: `Exported ${filename}.` }
-      : { tone: "error", text: "JSON export is unavailable in this environment." };
-  }
-
-  function exportSnapshot() {
-    const res = captureStageSnapshot({
-      title: project.title,
-      aspect: project.aspect,
-      activeClip: active?.clip ?? null,
-      caption: activeCaption,
-      timeLabel: `${safePlayhead.toFixed(1)}s`,
-      mediaEl: stageMediaEl,
-    });
-    notice = { tone: res.ok ? "ok" : "error", text: res.message };
+  function startNew() {
+    commit((curr) => ({ ...curr, title: "Untitled Reel", clips: [], captions: [], audio: { path: "", volume: 80, muted: false } }));
+    playing = false;
+    playheadSec = 0;
+    selectedClipId = selectedCaptionId = null;
+    notice = { tone: "ok", text: "Started an empty reel. Undo brings the last one back." };
   }
 </script>
 
-<section class="reel-root" aria-labelledby="reel-editor-title">
+<section class="reel-root" aria-labelledby="reel-editor-title"
+  use:fileDrop={openDropped((paths) => { for (const path of paths) handleAddClip({ title: fileNameOf(path), path, durationSec: 5 }); }, (name) => ["image", "video"].includes(classifyMediaKind(name)))}>
   <ReelProjectBar title={project.title} aspect={project.aspect} fps={project.fps}
     {canUndo}
-    {canRedo} onTitleChange={(title) => commit((curr) => ({ ...curr, title }), "project:title")} onAspectChange={(aspect: AspectRatioId) => commit((curr) => ({ ...curr, aspect }))} onFpsChange={(fps: ReelFps) => commit((curr) => ({ ...curr, fps }))} onUndo={handleUndo} onRedo={handleRedo} onExportSnapshot={exportSnapshot} onExportJson={exportJson}
+    {canRedo} onTitleChange={(title) => commit((curr) => ({ ...curr, title }), "project:title")} onAspectChange={(aspect: AspectRatioId) => commit((curr) => ({ ...curr, aspect }))} onFpsChange={(fps: ReelFps) => commit((curr) => ({ ...curr, fps }))}
+    onUndo={handleUndo} onRedo={handleRedo} onExportSnapshot={() => output.frame({ active, caption: activeCaption, timeLabel: `${safePlayhead.toFixed(1)}s`, mediaEl: stageMediaEl })} onExportJson={output.json}
+    renderPercent={output.percent} canExport={totalSec > 0} onNew={startNew} onExportVideo={() => { playing = false; void output.video(); }} onCancelExport={output.cancel}
   />
 
   {#if notice}

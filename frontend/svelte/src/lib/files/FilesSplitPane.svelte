@@ -5,6 +5,8 @@
   import type { FsEntryMeta } from "./files-api.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { entryBadgeText, filterAndSortEntries } from "./files-meta.ts";
+  import { pickAction, rangeKeys } from "../shell/pick-gesture.ts";
+  import { marqueeSelect } from "../shell/marquee-select.ts";
   import { pathBaseName } from "./files-path-utils.ts";
   import type { SplitDirection } from "./files-workspace-state.ts";
 
@@ -112,8 +114,18 @@
     selectedNames = next;
   }
 
-  function activateItem(entry: FsEntryMeta) {
+  let anchor = $state<string | null>(null);
+
+  function activateItem(entry: FsEntryMeta, event: MouseEvent) {
     if (paneView.kind !== "ready") return;
+    const action = pickAction(event, { again: anchor === entry.name });
+    if (action === "range") {
+      selectedNames = new Set(rangeKeys(filteredEntries.map((e) => e.name), anchor, entry.name));
+      return;
+    }
+    anchor = entry.name;
+    if (action === "toggle") { toggleItem(entry.name); return; }
+    if (action === "select") { selectedNames = new Set([entry.name]); return; }
     if (entry.kind === "dir") {
       void ctrl?.openDir(joinFsPath(paneView.path, entry.name));
     } else {
@@ -134,7 +146,9 @@
   class="split-pane"
   class:is-active={active}
   aria-label="Secondary split pane"
-  data-split-pane
+  data-split-pane data-no-marquee
+  data-drop-dir={paneView.kind === "ready" ? paneView.path : undefined}
+  use:marqueeSelect={{ item: "[data-entry-row]", attr: "data-entry-row", handle: "[data-drag-handle]", selected: () => selectedNames, onSelect: (names) => { selectedNames = new Set(names); anchor = names.at(-1) ?? null; } }}
   onclick={onFocusPane}
 >
   <header class="split-pane-head">
@@ -236,14 +250,16 @@
     <ul class="icon-grid split-icon-grid">
       {#each filteredEntries as entry (entry.name)}
         {@const visual = entryVisualFor(entry)}
-        <li class="icon-cell" class:selected={selectedNames.has(entry.name)}>
+        <li class="icon-cell" class:selected={selectedNames.has(entry.name)}
+          draggable="true" data-entry-row={entry.name} data-entry-dir={paneView.path} data-entry-kind={entry.kind}
+          data-drop-dir={entry.kind === "dir" ? joinFsPath(paneView.path, entry.name) : undefined}>
           <div class="icon-cell-top">
             <label class="file-selection">
               <input type="checkbox" class="entry-check" checked={selectedNames.has(entry.name)} aria-label={`Select ${entry.name} in split pane`} onchange={() => toggleItem(entry.name)} />
             </label>
           </div>
-          <button type="button" class="icon-open" onclick={() => activateItem(entry)}>
-            <span class="icon-stage" aria-hidden="true">
+          <button type="button" class="icon-open" onclick={(e) => activateItem(entry, e)}>
+            <span class="icon-stage" aria-hidden="true" data-drag-handle>
               {#if visual.kind === "folder"}
                 <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
               {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
@@ -252,7 +268,7 @@
                 <span class="apple-doc-sheet"><span class="apple-doc-fold"></span><span class="apple-doc-pill" style:background={visual.color}>{visual.badge || entryBadgeText(entry)}</span></span>
               {/if}
             </span>
-            <span class="icon-label" title={entry.name}>{entry.name}</span>
+            <span class="icon-label" data-drag-handle title={entry.name}>{entry.name}</span>
           </button>
         </li>
       {/each}
@@ -261,7 +277,9 @@
     <ul class="split-entry-list" class:has-selection={visibleSelected.length > 0}>
       {#each filteredEntries as entry (entry.name)}
         {@const visual = entryVisualFor(entry)}
-        <li class="split-entry-row" class:selected={selectedNames.has(entry.name)}>
+        <li class="split-entry-row" class:selected={selectedNames.has(entry.name)}
+          draggable="true" data-entry-row={entry.name} data-entry-dir={paneView.path} data-entry-kind={entry.kind}
+          data-drop-dir={entry.kind === "dir" ? joinFsPath(paneView.path, entry.name) : undefined}>
           <label class="file-selection">
             <input
               type="checkbox"
@@ -274,7 +292,7 @@
           <button
             type="button"
             class="split-entry-btn"
-            onclick={() => activateItem(entry)}
+            onclick={(e) => activateItem(entry, e)}
           >
             {#if visual.kind === "folder"}
               <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
@@ -283,7 +301,7 @@
             {:else}
               <span class="doc-card" aria-hidden="true"><span class="doc-card-ext" style:--badge-color={visual.color}>{visual.badge || entryBadgeText(entry)}</span></span>
             {/if}
-            <span class="split-entry-name">{entry.name}</span>
+            <span class="split-entry-name" data-drag-handle>{entry.name}</span>
             <span class="split-entry-size">{entry.kind === "dir" ? "-" : bytes(entry.size)}</span>
           </button>
         </li>

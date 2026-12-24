@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { classifyMediaKind } from "../media/media-api.ts";
+  import { fileDrop, openDropped } from "../shell/file-drag.ts";
   import "./MediaStudioApp.css";
   import { formatTimecode, moveItem } from "./creative-state.ts";
   import { downloadJsonFile, slugifyFilename } from "./reel-snapshot.ts";
@@ -119,7 +121,8 @@
   }
 </script>
 
-<section class="studio-root" aria-labelledby="media-studio-title">
+<section class="studio-root" aria-labelledby="media-studio-title"
+  use:fileDrop={openDropped((paths) => addBatchFromVps(paths.map((path) => ({ path }))), (name) => ["image", "video", "audio"].includes(classifyMediaKind(name)))}>
   <header class="feature-header">
     <div class="title-wrap">
       <h2 id="media-studio-title" class="sr-only">Media Studio</h2>

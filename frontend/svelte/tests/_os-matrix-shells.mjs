@@ -80,7 +80,7 @@ export async function runShellsAndStateSuite({ chromiumBrowser, vite, fixtureSta
             screenshots.push(filesShot);
 
             // Navigate into projects subfolder -> verify app.ts -> navigate back to parent
-            await page.locator('button[data-entry-open="projects"]').click({ timeout: 5_000 });
+            await page.locator('button[data-entry-open="projects"]')[spec.mobile ? "click" : "dblclick"]({ timeout: 5_000 });
             await page.locator('button[data-entry-open="app.ts"]').waitFor({ state: "visible", timeout: 8_000 });
 
             if (spec.mobile) {
@@ -131,7 +131,7 @@ export async function runShellsAndStateSuite({ chromiumBrowser, vite, fixtureSta
         await pMulti.getByRole("menuitem", { name: "New Files Window" }).click();
         assert.equal(await pMulti.locator('article[data-win-app="files"]').count(), 2, "expected 2 simultaneous Files windows");
         const filesWin2 = pMulti.locator('article[data-win-app="files"]').nth(1);
-        await filesWin2.locator('button[data-entry-open="projects"]').click();
+        await filesWin2.locator('button[data-entry-open="projects"]').dblclick();
         await filesWin2.locator('button[data-entry-open="app.ts"]').waitFor({ state: "visible", timeout: 8_000 });
 
         // Open Code Editor with unsaved draft

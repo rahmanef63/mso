@@ -66,7 +66,7 @@ export function insertTextLayer(
 
 export function moveLayerBy(doc: EditorDocument, id: string, dx: number, dy: number): EditorDocument {
   return updateLayer(doc, id, (layer) => {
-    if (layer.kind !== "text" && layer.kind !== "shape") return layer;
+    if (layer.kind === "drawing") return layer;
     return { ...layer, x: layer.x + dx, y: layer.y + dy };
   });
 }

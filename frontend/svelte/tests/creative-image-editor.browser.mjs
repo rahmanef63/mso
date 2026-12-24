@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import sharp from "sharp";
 
 import { launchChromium } from "./_browser-launch.mjs";
+import { checkPlacedLayer } from "./_image-editor-layers.mjs";
 import { ensureBuild, startVitePreview } from "./_os-matrix-servers.mjs";
 
 // Synthetic 1200x800 PNG so the editor exercises a real decode, not a stub.
@@ -24,14 +25,10 @@ let writes = 0;
 
 const backend = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  if (url.pathname === "/api/auth/me") {
+  const json = { "/api/auth/me": owner, "/api/v1/sys/stats": stats }[url.pathname];
+  if (json) {
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(owner));
-    return;
-  }
-  if (url.pathname === "/api/v1/sys/stats") {
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(stats));
+    res.end(JSON.stringify(json));
     return;
   }
   if (url.pathname === "/api/v1/fs/raw") {
@@ -176,6 +173,8 @@ try {
     "Move up buttons must stay available next to drag reordering",
   );
 
+  await checkPlacedLayer(page, SHOT_DIR);
+
   const canvas = page.locator("canvas.editor-canvas");
   const box = await canvas.boundingBox();
   assert.ok(box && box.width > 100 && box.height > 60, `canvas must render, saw ${JSON.stringify(box)}`);
@@ -191,9 +190,14 @@ try {
   await dialog.waitFor();
   await page.getByLabel("Save to host path").fill("~/Pictures/out.png");
   await dialog.getByRole("button", { name: "Save to VPS" }).click();
-  await dialog.waitFor({ state: "detached" });
-  assert.equal(writes, 1, "export wrote exactly one image through /api/v1/fs/upload");
+  await dialog.waitFor({ state: "detached" }); assert.equal(writes, 1, "export wrote exactly one image through /api/v1/fs/upload");
   await page.getByText("Saved export to ~/Pictures/out.png.").waitFor();
+
+  // An edit after the export is unsaved work, so the first Close only warns.
+  await page.getByRole("button", { name: /Draw Layer/ }).click();
+  await page.getByRole("button", { name: /^Close/ }).first().click();
+  await page.getByText("Unsaved changes in this window").first().waitFor();
+  await page.locator(".image-editor-root").waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await delay(250);

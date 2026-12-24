@@ -11,7 +11,7 @@ export type UpdateConflictReport = {
 };
 export type SoftwareUpdateStatus = {
   supported: boolean; reason: string | null; current: string; currentSubject: string;
-  latest?: string; buildSha: string; pendingBuild: boolean; rustPending?: boolean; ahead: number; behind: number;
+  latest?: string; currentDate?: string; latestDate?: string; installedAt?: string; buildSha: string; pendingBuild: boolean; rustPending?: boolean; ahead: number; behind: number;
   commits: UpdateCommit[]; dirty: boolean; running: boolean; remoteChecked: boolean; log: string;
   channel?: UpdateChannel; target?: string; targetFallback?: boolean; conflict?: UpdateConflictReport;
 };
@@ -101,6 +101,7 @@ function parseUpdateStatus(v: unknown): SoftwareUpdateStatus {
     commits: v.commits.map(parseCommit), dirty: v.dirty, running: v.running,
     remoteChecked: v.remoteChecked, log: v.log,
     ...(v.latest !== undefined ? { latest: v.latest } : {}),
+    ...Object.fromEntries((["currentDate", "latestDate", "installedAt"] as const).flatMap((key) => (typeof v[key] === "string" ? [[key, v[key]]] : []))),
     ...(v.channel !== undefined ? { channel: v.channel as UpdateChannel } : {}),
     ...(v.target !== undefined ? { target: v.target } : {}),
     ...(v.targetFallback !== undefined ? { targetFallback: v.targetFallback } : {}),

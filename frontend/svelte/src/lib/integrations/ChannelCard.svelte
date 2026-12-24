@@ -130,7 +130,7 @@
   <footer class="card-foot">
     <button type="button" disabled={busy} onclick={onEdit}>Edit</button>
     <button type="button" disabled={busy || testing} onclick={onTest} title="Test connectivity">
-      {#if testing}Testing...{:else}Test<span class="test-label"> connectivity</span>{/if}
+      {#if testing}Testing...{:else}Test<span class="test-label">&nbsp;connectivity</span>{/if}
     </button>
     <button type="button" class="card-delete" bind:this={deleteButton} disabled={busy}
       aria-label={`Delete ${row.name}`} title="Delete channel" aria-expanded={confirmDelete}

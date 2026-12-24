@@ -35,7 +35,7 @@ export function buildStaticGetMap(): Record<string, unknown> {
     "/api/v1/sys/processes": [{ pid: 101, name: "mso-shell-host", status: "running", cpu: 1.2, mem: 0.4 }, { pid: 204, name: "node", status: "running", cpu: 2.8, mem: 3.1 }],
     "/api/v1/sys/packages": { manager: "apt", available: true, updates: [{ name: "openssl", current: "3.0.13", candidate: "3.0.15", architecture: "amd64" }], truncated: false, checkedAt: TS, source: "local-cache" },
     "/api/v1/sys/audit": { entries: [{ ts: TS, action: "auth.session", actor: "demo-visitor", ip: "127.0.0.1", target: "cockpit", ok: true, detail: "Offline demo session" }] },
-    "/api/v1/sys/update": { supported: true, reason: null, current: "demo", currentSubject: "MSO offline demo", latest: "demo", buildSha: "demo", pendingBuild: false, ahead: 0, behind: 0, commits: [], dirty: false, running: false, remoteChecked: true, log: "", channel: "stable" },
+    "/api/v1/sys/update": { supported: true, reason: null, current: "demo", currentSubject: "MSO offline demo", latest: "demo", installedAt: "2026-01-02T03:04:00.000Z", currentDate: "2026-01-01T03:04:00.000Z", latestDate: "2026-01-01T03:04:00.000Z", buildSha: "demo", pendingBuild: false, ahead: 0, behind: 0, commits: [], dirty: false, running: false, remoteChecked: true, log: "", channel: "stable" },
     "/api/v1/workflows": { graphs: [wf] },
     "/api/v1/managed-apps/discover": { checkedAt: TS, dockerAvailable: false, apps: [] },
     "/api/v1/managed-apps/tunnels": { sshAvailable: false, tunnels: [] },

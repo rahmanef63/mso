@@ -27,6 +27,11 @@ export class ImageEditorSession {
   notice = $state<EditorNotice | null>(null);
   preEdit = $state<EditorDocument | null>(null);
 
+  /** The picture as opened or last exported. Anything else is unsaved work. */
+  private cleanDoc = $state.raw<EditorDocument | null>(null);
+
+  get dirty(): boolean { return this.canUndo && this.doc !== this.cleanDoc; }
+  markClean(doc: EditorDocument = this.doc): void { this.cleanDoc = doc; }
   get canUndo(): boolean { return this.history.past.length > 0; }
   get canRedo(): boolean { return this.history.future.length > 0; }
   get hasImage(): boolean { return this.doc.layers.some((layer) => layer.kind === "image"); }

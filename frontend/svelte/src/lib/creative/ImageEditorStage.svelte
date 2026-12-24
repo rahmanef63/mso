@@ -1,17 +1,15 @@
 <script lang="ts">
   import ImageEditorCropOverlay from "./ImageEditorCropOverlay.svelte";
+  import ImageEditorLayerHandles from "./ImageEditorLayerHandles.svelte";
+  import { isBackdrop } from "./image-editor-resize.ts";
+  import { effectiveCanvasSize, renderDocumentToCanvas, stagePointToDocPoint } from "./image-editor-render.ts";
   import {
-    effectiveCanvasSize,
-    renderDocumentToCanvas,
-    stagePointToDocPoint,
-  } from "./image-editor-render.ts";
-  import {
-    createId,
-    hitTestLayer,
+    createId, hitTestLayer,
     type CropAspect,
     type CropRect,
     type DrawStroke,
     type EditorDocument,
+    type EditorLayer,
     type EditorTool,
     type Point,
     type ShapeLayer,
@@ -31,6 +29,7 @@
     onSelectLayer,
     onCommitStroke,
     onMoveLayer,
+    onResizeLayer,
     onBeginMove,
     onCommitMove,
     onCommitShape,
@@ -49,6 +48,7 @@
     onSelectLayer: (id: string | null) => void;
     onCommitStroke: (stroke: DrawStroke) => void;
     onMoveLayer: (id: string, dx: number, dy: number) => void;
+    onResizeLayer: (layer: EditorLayer) => void;
     onBeginMove: (id: string) => void;
     onCommitMove: (moved?: boolean) => void;
     onCommitShape: (shape: ShapeLayer) => void;
@@ -91,6 +91,10 @@
     return Math.min(1, availW / effSize.width, availH / effSize.height);
   });
 
+  let resizable = $derived.by(() => {
+    const layer = activeTool === "select" ? doc.layers.find((l) => l.id === selectedLayerId) : undefined;
+    return layer?.visible && !isBackdrop(doc, layer) ? layer : null;
+  });
   let displayW = $derived(Math.max(1, Math.round(effSize.width * displayScale)));
   let displayH = $derived(Math.max(1, Math.round(effSize.height * displayScale)));
 
@@ -101,8 +105,6 @@
       ?? "";
     renderDocumentToCanvas(canvasEl, doc, {
       imageMap,
-      selectedLayerId,
-      showSelection: activeTool === "select",
       previewStroke: activeStroke ? { layerId: drawLayerId, stroke: activeStroke } : null,
       previewShape: activeShape,
     });
@@ -146,10 +148,7 @@
         visible: true,
         opacity: 1,
         shapeKind: toolOptions.shapeKind,
-        x: pt.x,
-        y: pt.y,
-        width: 1,
-        height: 1,
+        x: pt.x, y: pt.y, width: 1, height: 1,
         strokeColor: toolOptions.shapeStrokeColor,
         fillColor: toolOptions.shapeFillColor,
         filled: toolOptions.shapeFilled,
@@ -207,6 +206,10 @@
       onpointercancel={handleCanvasUp}
     ></canvas>
 
+    {#if resizable}
+      <ImageEditorLayerHandles {doc} layer={resizable} {displayScale} toDoc={pointerToDoc}
+        onBegin={onBeginMove} onResize={onResizeLayer} onEnd={onCommitMove} />
+    {/if}
     {#if activeTool === "crop"}
       <ImageEditorCropOverlay
         stageWidth={effSize.width}

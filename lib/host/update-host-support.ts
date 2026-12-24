@@ -103,3 +103,12 @@ export async function automaticUpdateReason(run: Runner): Promise<string | null>
 
   return null;
 }
+
+/** The updater stamps build-meta.json as its last write before the restart, so its time is the install time. */
+export async function readInstalledAt(root: string): Promise<string | null> {
+  try {
+    return (await fs.stat(path.join(root, "frontend/svelte/build/build-meta.json"))).mtime.toISOString();
+  } catch {
+    return null;
+  }
+}

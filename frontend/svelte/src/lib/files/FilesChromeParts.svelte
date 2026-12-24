@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FILE_DRAG_TYPE, readFileDrag } from "../shell/file-drag.ts";
   import { bytes } from "../format.ts";
   import type { FilesPresentation } from "../shell/shell-design.ts";
   import type { FsUsageInfo } from "./files-extended-api.ts";
@@ -84,26 +85,19 @@
   );
 
   function handleDropzoneOver(event: DragEvent) {
-    if (!event.dataTransfer?.types.includes("application/x-mso-files")) return;
+    if (!event.dataTransfer?.types.includes(FILE_DRAG_TYPE)) return;
     event.preventDefault();
     event.stopPropagation();
     dropzoneHover = true;
   }
 
   function handleDropzoneDrop(event: DragEvent) {
-    const raw = event.dataTransfer?.getData("application/x-mso-files");
+    const drag = readFileDrag(event);
     dropzoneHover = false;
-    if (!raw || !onDropToShelf) return;
+    if (!drag || !onDropToShelf) return;
     event.preventDefault();
     event.stopPropagation();
-    try {
-      const parsed = JSON.parse(raw) as { dirPath?: string; entries?: Array<{ name: string; kind: "file" | "dir" }> };
-      if (parsed.dirPath && Array.isArray(parsed.entries) && parsed.entries.length > 0) {
-        onDropToShelf({ dirPath: parsed.dirPath, entries: parsed.entries });
-      }
-    } catch {
-      // ignore malformed drag payloads
-    }
+    onDropToShelf(drag);
   }
 </script>
 
@@ -129,6 +123,7 @@
         type="button"
         class="place-item"
         class:active={currentPath === place.path}
+        data-drop-dir={place.path}
         onclick={() => onNavigate(place.path)}
       >
         <span class="place-glyph" aria-hidden="true">
@@ -138,7 +133,7 @@
       </button>
     {/each}
     {#if variant !== "finder" && parent}
-      <button type="button" class="place-item" onclick={onGoParent}>
+      <button type="button" class="place-item" data-drop-dir={parent} onclick={onGoParent}>
         <span class="place-glyph" aria-hidden="true">
           <svg viewBox="0 0 24 24"><use href="#g-chevron-left" /></svg>
         </span>
@@ -154,6 +149,7 @@
             type="button"
             class="place-item"
             class:active={currentPath === bm.path}
+            data-drop-dir={bm.path}
             title={bm.path}
             onclick={() => onNavigate(bm.path)}
           >

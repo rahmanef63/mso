@@ -118,6 +118,9 @@
       }
     }
   }
+
+  /** Keeps the active app in view when it was opened from somewhere else. */
+  function reveal(node: HTMLElement) { node.scrollIntoView({ block: "nearest" }); }
 </script>
 
 <div class="dash-shell" class:signed-out={!authenticated} data-sidebar-collapsed={sidebarCollapsed}>
@@ -232,6 +235,7 @@
                 aria-current={focusedTitle === item.title && activeWindows.length > 0 ? "page" : undefined}
                 aria-label={item.label}
                 title={item.title}
+                {@attach (focusedTitle === item.title && activeWindows.length > 0) && reveal}
                 onclick={() => onOpenApp(item.app, item.title, item.payload, item.multi)}
               >
                 <span class="dash-nav-icon">

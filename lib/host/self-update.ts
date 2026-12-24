@@ -17,6 +17,7 @@ import {
   automaticUpdateReason,
   execRunner,
   isUpdateRunning,
+  readInstalledAt,
   readUpdateLog,
   updateLogPath,
   type Ran,
@@ -93,13 +94,14 @@ export async function getUpdateStatus(fetchRemote = true, channel?: UpdateChanne
   const buildSha = (process.env.NEXT_PUBLIC_COMMIT_SHA ?? "").trim();
   // Read ONCE: the panel polls this every 3s while a build runs, and the log is
   // the biggest thing in the response.
-  const log = await readUpdateLog();
+  const [log, installedAt] = await Promise.all([readUpdateLog(), readInstalledAt(repoRoot())]);
   const effective = channel ?? resolveUpdates((await readPrefs()).updates).channel;
   const base: UpdateStatus = {
     supported: false, reason: null, current: "unknown", currentSubject: "", buildSha,
     pendingBuild: false, ahead: 0, behind: 0, commits: [], dirty: false,
     running: false, remoteChecked: false, log, channel: effective,
     target: "origin/main", targetFallback: false,
+    ...(installedAt ? { installedAt } : {}),
   };
 
   // `git` needs the remote credentials policy for fetch only; reads are local.
@@ -139,6 +141,8 @@ export async function getUpdateStatus(fetchRemote = true, channel?: UpdateChanne
     current: facts.head,
     latest: facts.latest,
     currentSubject: facts.subject,
+    ...(facts.headDate ? { currentDate: facts.headDate } : {}),
+    ...(facts.latestDate ? { latestDate: facts.latestDate } : {}),
     // Only when we know both: a build with no sha baked in (an archive export, a
     // dev server) must not be reported as permanently stale.
     rustPending,

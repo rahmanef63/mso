@@ -105,7 +105,7 @@ try {
     await page.goto(fixture.base + "/files");
     const files = page.locator('.workspace[data-chrome="macos"] [data-files-state="ready"]').first();
     await files.waitFor({ timeout: 20000 });
-    await files.locator('[data-entry-open="deck.pptx"]').click();
+    await files.locator('[data-entry-open="deck.pptx"]').dblclick();
     const up = files.locator('[data-universal-preview], .up-root').first();
     await up.waitFor({ timeout: 15000 });
     await page.getByText(/deckcraft/i).first().waitFor({ timeout: 10000 });
@@ -118,10 +118,10 @@ try {
     await page.getByText(/rev-01|Added title slide/i).first().waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(SHOT_DIR, "desktop-macos-light-slides.png") });
     // Error state on broken.psd
-    await files.locator('[data-entry-open="broken.psd"]').click();
+    await files.locator('[data-entry-open="broken.psd"]').dblclick();
     await page.getByText(/MEMORY_BUDGET_BLOCKED/i).first().waitFor({ timeout: 10000 });
     // Sanitized SVG proves zero XSS
-    await files.locator('[data-entry-open="xss.svg"]').click();
+    await files.locator('[data-entry-open="xss.svg"]').dblclick();
     await files.getByRole("button", { name: "Universal Preview" }).click();
     await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => Boolean(window.__xss)), false);
@@ -135,7 +135,7 @@ try {
     await page.goto(fixture.base + "/files");
     const files = page.locator('.workspace[data-chrome="macos"] [data-files-state="ready"]').first();
     await files.waitFor({ timeout: 20000 });
-    await files.locator('[data-entry-open="data.csv"]').click();
+    await files.locator('[data-entry-open="data.csv"]').dblclick();
     await files.getByRole("button", { name: "Universal Preview" }).click();
     await page.getByText("item-1").first().waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(SHOT_DIR, "desktop-macos-dark-table.png") });

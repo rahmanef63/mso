@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -119,6 +119,32 @@ try {
   assert.equal(titleOf(afterButton[afterButton.length - 2]), titleOf(before[0]), "`<` must still move the clip one index left");
 
   await page.screenshot({ path: `${SHOT_DIR}/reel-editor-trim.png` });
+
+  // The project outlives a reload, and the timeline leaves as a playable video.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("textbox", { name: "Project title" }).fill("My Reel");
+  await page.reload();
+  assert.equal(await page.getByRole("textbox", { name: "Project title" }).inputValue(), "My Reel");
+  assert.deepEqual(await names(), afterButton);
+  const exportButton = page.getByRole("button", { name: "Export video" });
+  await exportButton.click();
+  await page.getByRole("button", { name: "Cancel export" }).click();
+  await page.getByText("Export canceled.").waitFor();
+  while (await page.locator(".clip-slot").count() > 1) {
+    await page.locator(".clip-slot").last().getByRole("button", { name: /^(Delete|Remove)/ }).click();
+  }
+  const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
+  assert.equal(download.suggestedFilename(), "my-reel.webm");
+  const bytes = readFileSync(await download.path());
+  const played = await page.evaluate(async (base64) => {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.src = URL.createObjectURL(await new Response(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))).blob());
+    await video.play();
+    return { width: video.videoWidth, height: video.videoHeight };
+  }, bytes.toString("base64"));
+  assert.deepEqual(played, { width: 1080, height: 1920 });
+  assert.deepEqual(errors, []);
   console.log(`PASS Reel Editor: drag trim ${clipDurationBefore} -> ${clipDurationAfter}, keyboard trim -> ${afterKey}, drag reorder and button reorder on ${before.length} clips, no overflow at 390px`);
 } finally {
   await browser?.close();

@@ -59,7 +59,7 @@ try {
   await page.goto(`${base}/index.html`);
   const csvRow = page.locator('[data-entry-open="table.csv"]');
   await csvRow.waitFor({ state: "visible", timeout: 20_000 });
-  await csvRow.click();
+  await csvRow.dblclick();
 
   const openButton = page.getByRole("button", { name: "Open in Media Viewer" });
   await openButton.waitFor({ state: "visible", timeout: 10_000 });
@@ -72,7 +72,7 @@ try {
   passed.push("files -> viewer: CSV preview button opens the real viewer table");
 
   const mdRow = page.locator('[data-entry-open="notes.md"]');
-  await mdRow.click();
+  await mdRow.dblclick();
   await openButton.waitFor({ state: "visible", timeout: 10_000 });
   await openButton.click();
   await viewer.locator(".mv-markdown").waitFor({ state: "visible", timeout: 20_000 });

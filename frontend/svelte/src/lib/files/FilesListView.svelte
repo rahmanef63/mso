@@ -4,6 +4,7 @@
   import type { FsEntryMeta } from "./files-api.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { entryBadgeText, entryKindLabel, formatMtime } from "./files-meta.ts";
+  import { joinFsPath } from "./files-path-utils.ts";
   import { focusEntryAction } from "./files-entry-focus.ts";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
@@ -115,15 +116,6 @@
     return watchScroll(listEl, () => untrack(sync));
   });
 
-  function startEntryDrag(event: DragEvent, entry: FsEntryMeta) {
-    if (!event.dataTransfer) return;
-    event.dataTransfer.effectAllowed = "copyMove";
-    event.dataTransfer.setData(
-      "application/x-mso-files",
-      JSON.stringify({ dirPath, entries: [{ name: entry.name, kind: entry.kind }] }),
-    );
-  }
-
   function handleContextMenu(event: MouseEvent, entry: FsEntryMeta) {
     event.preventDefault();
     onToggleMenu(entry.name);
@@ -160,13 +152,16 @@
   >
     {#each mounted as entry (entry.name)}
       {@const visual = entryVisualFor(entry)}
-      {@const isRowSelected = selectedNames.has(entry.name) || selectedName === entry.name || previewName === entry.name}
+      {@const isRowSelected = selectedNames.has(entry.name) || (selectedNames.size === 0 && (selectedName === entry.name || previewName === entry.name))}
       <li
         class="entry-item"
         class:selected={isRowSelected}
         class:menu-open={openMenuName === entry.name || confirmDeleteName === entry.name}
         draggable={!busy && renamingName !== entry.name}
-        ondragstart={(e) => startEntryDrag(e, entry)}
+        data-entry-row={entry.name}
+        data-entry-dir={dirPath}
+        data-entry-kind={entry.kind}
+        data-drop-dir={entry.kind === "dir" ? joinFsPath(dirPath, entry.name) : undefined}
         oncontextmenu={(e) => handleContextMenu(e, entry)}
       >
         <label class="file-selection">
@@ -188,7 +183,7 @@
           </form>
         {:else}
           <button type="button" class="entry-row" class:is-dir={entry.kind === "dir"} class:selected={isRowSelected} disabled={busy} title={entry.name} data-entry-open={entry.name} onclick={(e) => onActivate(entry, e)}>
-            <span class="entry-name">
+            <span class="entry-name" data-drag-handle>
               {#if visual.kind === "folder"}
                 <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
               {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}

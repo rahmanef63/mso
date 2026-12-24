@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fileDragPaths, fileDrop } from "../shell/file-drag.ts";
   import { tick } from "svelte";
   import "./ChatComposer.css";
   import PromptPicker from "./PromptPicker.svelte";
@@ -140,7 +141,8 @@
 </script>
 
 <form class="composer-shell" aria-label="Message composer" aria-busy={pending || reading}
-  onsubmit={(event) => { event.preventDefault(); void submit(); }}>
+  onsubmit={(event) => { event.preventDefault(); void submit(); }}
+  use:fileDrop={{ anywhere: true, accepts: () => !pending, onFiles: (drag) => { edit([content.trimEnd(), ...fileDragPaths(drag)].filter(Boolean).join("\n")); textareaEl?.focus(); } }}>
   {#if activeModeLabel || target !== alfa}
     <button type="button" class="mode-clear" disabled={pending} onclick={() => { onClearMode(); choices[sessionKey] = alfa; }}
       aria-label="Return to AI Alfa" title="Return to AI Alfa">

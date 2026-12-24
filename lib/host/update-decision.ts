@@ -22,7 +22,7 @@ export interface UpdateStatus {
   current: string;
   currentSubject: string;
   /** Latest commit of the RESOLVED target (origin/main, or a release tag), independent of restart support. */
-  latest?: string;
+  latest?: string; currentDate?: string; latestDate?: string; installedAt?: string; // ISO 8601: both commits, and the build in place
   /** The commit the RUNNING build was compiled from (baked in by next.config), or
    *  "" when the build carried no .git. Differs from `current` whenever someone
    *  pulled without rebuilding — the state the panel calls "a build is pending". */

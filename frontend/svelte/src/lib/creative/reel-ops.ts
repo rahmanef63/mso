@@ -15,6 +15,8 @@ const HISTORY_LIMIT = 40;
 export function resolveTimelineClipAtTime(
   clips: readonly ReelTimelineClip[],
   timeSec: number,
+  /** Steps per second of the clip offset. The export passes its frame rate for smooth transitions. */
+  steps = 10,
 ): ActiveTimelineClip | null {
   if (clips.length === 0) return null;
   const clamped = Number.isFinite(timeSec) && timeSec > 0 ? timeSec : 0;
@@ -24,7 +26,7 @@ export function resolveTimelineClipAtTime(
     const durationSec = effectiveClipDuration(clip);
     const endSec = Math.round((cursor + durationSec) * 10) / 10;
     if (clamped < endSec || i === clips.length - 1) {
-      const offsetSec = Math.min(durationSec, Math.max(0, Math.round((clamped - cursor) * 10) / 10));
+      const offsetSec = Math.min(durationSec, Math.max(0, Math.round((clamped - cursor) * steps) / steps));
       const win = Math.min(TRANSITION_WINDOW_SEC, durationSec * 0.45);
       const inTransition = i > 0 && clip.transition !== "cut" && win > 0 && offsetSec < win;
       const transitionProgress = inTransition ? Math.min(1, Math.max(0, offsetSec / win)) : 1;

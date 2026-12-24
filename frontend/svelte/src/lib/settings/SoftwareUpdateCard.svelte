@@ -153,6 +153,12 @@
     };
   }
 
+  const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+  function at(iso: string | undefined): string {
+    const ms = iso ? Date.parse(iso) : NaN;
+    return Number.isNaN(ms) ? "" : when.format(ms);
+  }
+
   let summary = $derived(view.kind === "ready" ? statusSummary(view.status) : null);
 
   let stateTag = $derived.by(() => {
@@ -220,6 +226,26 @@
             {#if view.status.currentSubject}
               <p class="metric-note">{view.status.currentSubject}</p>
             {/if}
+          </div>
+          <div class="metric" data-update-installed>
+            <dt>Last updated</dt>
+            <dd>
+              {#if at(view.status.installedAt)}<time datetime={view.status.installedAt}>{at(view.status.installedAt)}</time>{:else}Unknown{/if}
+            </dd>
+            <p class="metric-note">
+              {#if !at(view.status.installedAt)}The running build has no install stamp.{/if}
+              {#if at(view.status.currentDate)}Its version was released <time datetime={view.status.currentDate}>{at(view.status.currentDate)}</time>.{/if}
+            </p>
+          </div>
+          <div class="metric" data-update-latest>
+            <dt>{view.status.remoteChecked ? "Latest version released" : "Latest known version released"}</dt>
+            <dd>
+              {#if at(view.status.latestDate)}<time datetime={view.status.latestDate}>{at(view.status.latestDate)}</time>{:else}Unknown{/if}
+            </dd>
+            <p class="metric-note">
+              {#if view.status.latest}<code>{view.status.latest}</code>{/if}
+              {#if !view.status.remoteChecked}Check for updates to ask the remote again.{:else if view.status.behind === 0}This host already has it.{/if}
+            </p>
           </div>
           <div class="metric">
             <dt>Update status</dt>

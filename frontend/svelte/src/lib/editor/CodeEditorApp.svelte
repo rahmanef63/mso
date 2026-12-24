@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fileDrop, openDropped } from "../shell/file-drag.ts";
   import "./CodeEditorApp.css";
   import { onMount } from "svelte";
   import { getWinState, setWinState } from "../shell/window-feature-state.ts";
@@ -125,7 +126,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="ide-root" aria-label="Code Editor" aria-busy={editorStateKind === "loading" || Boolean(activeTab?.saving)} data-editor-state={editorStateKind} data-editor-dirty={String(ws.anyDirty)} onkeydown={handleKeydown}
-  bind:clientWidth={editorWidth}
+  bind:clientWidth={editorWidth} use:fileDrop={openDropped((paths) => { for (const p of paths.slice(0, 10)) void editor?.openTab(p); })}
 >
   <EditorToolbar
     {pathInput} loading={editorStateKind === "loading"}
