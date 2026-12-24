@@ -153,7 +153,7 @@
     onkeydown={(event) => { if (!open && event.key === "ArrowDown") { event.preventDefault(); void openMenu(); } }}
   >
     {#if active}
-      <span class="int-ws-avatar" aria-hidden="true" style={`--hue:${userHue(active.id)}`}>{userInitials(active.id)}</span>
+      <span class="int-ws-avatar" aria-hidden="true" style={`--hue:${userHue(active.id)}`} data-initials={userInitials(active.id)}></span>
     {/if}
     <span class="int-ws-text">
       <span class="int-ws-name">{active?.label ?? "Workspace"}</span>
@@ -177,7 +177,7 @@
             tabindex="-1"
             onclick={() => choose(facet.id)}
           >
-            <span class="int-ws-avatar" aria-hidden="true" style={`--hue:${userHue(facet.id)}`}>{userInitials(facet.id)}</span>
+            <span class="int-ws-avatar" aria-hidden="true" style={`--hue:${userHue(facet.id)}`} data-initials={userInitials(facet.id)}></span>
             <span class="int-ws-text">
               <span class="int-ws-name">{facet.label}</span>
               <span class="int-ws-meta">{connectionText(facet.connectionCount)}{facet.isDefault ? " · default" : ""}</span>

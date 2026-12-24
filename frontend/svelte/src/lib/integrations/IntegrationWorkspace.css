@@ -51,6 +51,9 @@
   font-weight: 700;
 }
 
+/* The monogram decorates the full name and count supplied by the button. */
+.int-ws-avatar[data-initials]::before { content: attr(data-initials); }
+
 .int-ws-plus {
   border: 1px dashed var(--border);
   background: transparent;
