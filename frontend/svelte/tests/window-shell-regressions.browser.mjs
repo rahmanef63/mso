@@ -45,6 +45,7 @@ import { runDesktopActionChecks } from "./window-shell-checks-actions.mjs";
 import { runMotionChecks } from "./window-shell-checks-motion.mjs";
 import { runFocusChecks } from "./window-shell-checks-focus.mjs";
 import { runLauncherChecks } from "./window-shell-checks-launchers.mjs";
+import { runInteractionChecks } from "./window-shell-checks-interactions.mjs";
 
 const buildMeta = JSON.parse(readFileSync("build/build-meta.json", "utf8"));
 // Two producers write this file: public-assets.mjs writes sha/buildSha/buildId, and the
@@ -127,6 +128,7 @@ try {
   await runFlatChecks({ check, openSeededPage });
   await runLauncherChecks({ check, openSeededPage });
   await runFocusChecks({ check, openSeededPage });
+  await runInteractionChecks({ check, openSeededPage });
   await runDesktopActionChecks({ check, openSeededPage });
   await runMotionChecks({ check, openSeededPage });
   await runDragChecks({ check, openSeededPage });

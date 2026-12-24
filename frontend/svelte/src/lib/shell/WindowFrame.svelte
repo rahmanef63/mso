@@ -1,5 +1,6 @@
 <script lang="ts">
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
+  import { trackWindowPointer } from "./window-pointer.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { Snippet } from "svelte";
   import { setWindowVisibilityContext } from "../window-visibility.ts";
@@ -33,6 +34,7 @@
   let {
     win,
     focused,
+    locked = false,
     floating = false,
     framelessMobile = false,
     edgeToEdge = false,
@@ -52,6 +54,7 @@
   }: {
     win: WindowState;
     focused: boolean;
+    locked?: boolean;
     floating?: boolean;
     framelessMobile?: boolean;
     edgeToEdge?: boolean;
@@ -97,7 +100,7 @@
 
   let frameStyle = $derived.by(() => {
     if (!floating) return "";
-    if (win.maximized) return `z-index: ${zIndex};`;
+    if (win.maximized && !liveRect) return `z-index: ${zIndex};`;
     const { x, y, w, h } = displayed;
     return `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; z-index: ${zIndex};`;
   });
@@ -182,124 +185,67 @@
     return Boolean(target.closest("button, .win-controls, .snap-popover, .win-pin-btn"));
   }
 
+  function finishInteraction() {
+    activeCleanup = null;
+    liveRect = null;
+    dragSnapZone = null;
+    interacting = false;
+  }
+
   function startTitlebarDrag(event: PointerEvent) {
-    if (!floating || event.button !== 0 || isControlTarget(event.target)) return;
+    if (!floating || locked || activeCleanup || event.button !== 0 || isControlTarget(event.target)) return;
     event.preventDefault();
     onFocus(win.id);
     closeSnapMenu();
 
-    activeCleanup?.();
-
     const startX = event.clientX;
     const startY = event.clientY;
     const wasMaximized = win.maximized;
-    let { x: originX, y: originY, w: width, h: height } = displayed;
-    let unmaximized = false;
-    let moved = false;
-    let currentX = originX;
-    let currentY = originY;
-    let currentZone: SnapZone | null = null;
-    let rafId = 0;
+    const origin = wasMaximized ? fitWindow(win.prevRect ?? win) : displayed;
+    let { x, y, w, h } = origin;
+    if (wasMaximized && frameEl) {
+      const frame = frameEl.getBoundingClientRect();
+      // Keep the grip at the same fraction of the restored title bar.
+      const offset = startX - frame.left;
+      x = offset - offset * w / Math.max(1, frame.width);
+      y = 0;
+    }
 
-    let pointerX = startX;
-    let pointerY = startY;
-
-    const applyFrame = () => {
-      rafId = 0;
-      const dx = pointerX - startX;
-      const dy = pointerY - startY;
-
-      if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
-      moved = true;
+    activeCleanup = trackWindowPointer(event, (point) => {
+      const dx = point.clientX - startX;
+      const dy = point.clientY - startY;
+      if (!interacting && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
       interacting = true;
-
-      if (wasMaximized && !unmaximized) {
-        unmaximized = true;
-        const restoreRect = fitWindow(win.prevRect ?? win);
-        width = restoreRect.w;
-        height = restoreRect.h;
-        const parentRect = (frameEl?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
-        const relStartX = pointerX - (parentRect?.left ?? 0);
-        originX = Math.round(relStartX - width / 2);
-        originY = Math.max(0, Math.round(pointerY - (parentRect?.top ?? 0) - 18));
-        onMaximize(win.id);
+      liveRect = fitWindow({ x: Math.round(x + dx), y: Math.round(y + dy), w, h });
+      dragSnapZone = detectSnapZone(point.clientX, point.clientY);
+    }, (commit) => {
+      const rect = liveRect;
+      const zone = dragSnapZone;
+      finishInteraction();
+      if (!commit || !rect) return;
+      if (zone) applySnap(zone);
+      else {
+        if (wasMaximized) onMaximize(win.id);
+        onMove?.(win.id, rect.x, rect.y);
       }
-
-      liveRect = fitWindow({ x: Math.round(originX + dx), y: Math.round(originY + dy), w: width, h: height });
-      currentX = liveRect.x;
-      currentY = liveRect.y;
-      currentZone = detectSnapZone(pointerX, pointerY);
-      dragSnapZone = currentZone;
-    };
-
-    const onPointerMove = (ev: PointerEvent) => {
-      pointerX = ev.clientX;
-      pointerY = ev.clientY;
-      if (!rafId) rafId = requestAnimationFrame(applyFrame);
-    };
-
-    const finish = () => {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-        applyFrame();
-      }
-      cleanup();
-      const finalZone = currentZone;
-      dragSnapZone = null;
-      liveRect = null;
-      interacting = false;
-      if (finalZone) {
-        applySnap(finalZone);
-      } else if (moved) {
-        onMove?.(win.id, currentX, currentY);
-      }
-    };
-
-    const cleanup = () => {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-      activeCleanup = null;
-    };
-
-    activeCleanup = cleanup;
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+    });
   }
 
   function startResize(event: PointerEvent, dir: ResizeDir) {
-    if (!floating || win.maximized || event.button !== 0) return;
+    if (!floating || locked || activeCleanup || win.maximized || event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
     onFocus(win.id);
     closeSnapMenu();
 
-    activeCleanup?.();
-
     const startX = event.clientX;
     const startY = event.clientY;
     const { x: origX, y: origY, w: origW, h: origH } = displayed;
-
-    let nextX = origX;
-    let nextY = origY;
-    let nextW = origW;
-    let nextH = origH;
-    let pointerX = startX;
-    let pointerY = startY;
-    let rafId = 0;
     interacting = true;
 
-    const applyFrame = () => {
-      rafId = 0;
-      const dx = pointerX - startX;
-      const dy = pointerY - startY;
-
+    activeCleanup = trackWindowPointer(event, (point) => {
+      const dx = point.clientX - startX;
+      const dy = point.clientY - startY;
       let x = origX;
       let y = origY;
       let w = origW;
@@ -321,53 +267,21 @@
         y = Math.min(rawY, maxTop);
         h = Math.max(MIN_H, Math.round(origY + origH - y));
       }
-
-      nextX = x;
-      nextY = y;
-      nextW = w;
-      nextH = h;
-      liveRect = { x: nextX, y: nextY, w: nextW, h: nextH };
-    };
-
-    const onPointerMove = (ev: PointerEvent) => {
-      pointerX = ev.clientX;
-      pointerY = ev.clientY;
-      if (!rafId) rafId = requestAnimationFrame(applyFrame);
-    };
-
-    const finish = () => {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-        applyFrame();
-      }
-      cleanup();
-      liveRect = null;
-      interacting = false;
-      if (nextW !== origW || nextH !== origH) {
-        const x = nextW !== origW ? nextX : win.x;
-        const y = nextH !== origH ? nextY : win.y;
-        if (x !== win.x || y !== win.y) onMove?.(win.id, x, y);
-        onResize?.(win.id, nextW !== origW ? nextW : win.w, nextH !== origH ? nextH : win.h);
-      }
-    };
-
-    const cleanup = () => {
-      if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-      activeCleanup = null;
-    };
-
-    activeCleanup = cleanup;
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerup", finish);
-    window.addEventListener("pointercancel", finish);
+      liveRect = { x, y, w, h };
+    }, (commit) => {
+      const rect = liveRect;
+      finishInteraction();
+      if (!commit || !rect || (rect.w === origW && rect.h === origH)) return;
+      const x = rect.w !== origW ? rect.x : win.x;
+      const y = rect.h !== origH ? rect.y : win.y;
+      if (x !== win.x || y !== win.y) onMove?.(win.id, x, y);
+      onResize?.(win.id, rect.w !== origW ? rect.w : win.w, rect.h !== origH ? rect.h : win.h);
+    });
   }
+
+  $effect(() => {
+    if (locked || frameHidden || !floating || !focused) activeCleanup?.();
+  });
 
   function handleTitlebarDblClick(event: MouseEvent) {
     if (isControlTarget(event.target)) return;
@@ -420,7 +334,7 @@
   class:focused
   class:floating
   class:frameless-mobile={framelessMobile}
-  class:maximized={win.maximized}
+  class:maximized={win.maximized && !liveRect}
   class:pinned={Boolean(win.pinned)}
   class:interacting
   hidden={frameHidden}

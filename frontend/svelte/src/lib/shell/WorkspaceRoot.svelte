@@ -823,6 +823,7 @@
           <WindowFrame
             {win}
             focused={layout.focused === id}
+            {locked}
             {floating}
             framelessMobile={isMobileShell}
             edgeToEdge={activeDesign.edgeToEdgeApps.includes(win.app)}

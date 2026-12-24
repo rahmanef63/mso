@@ -126,7 +126,7 @@
 {#if paletteOpen}
   {#if view.loaded.palette}
     {@const Palette = view.loaded.palette}
-    <Palette open={paletteOpen} items={commands} onClose={onClosePalette} />
+    <Palette open={paletteOpen} chrome={resolvedChrome} items={commands} onClose={onClosePalette} />
   {:else if view.failed.palette}
     {@render loadError("palette", "Command palette", onClosePalette)}
   {/if}
