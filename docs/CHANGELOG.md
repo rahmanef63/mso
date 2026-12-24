@@ -22,6 +22,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `integrations` validate the opened Git bundle through the host file descriptor
 - `mcp` keep compact integration metadata within budget and isolate installer tests
 
+**Faster**
+
+- `files` keep the drag attributes out of the first load
+
 **Changed**
 
 - `mcp` group compact tool descriptions by provider
