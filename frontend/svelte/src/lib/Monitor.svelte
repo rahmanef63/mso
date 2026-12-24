@@ -12,7 +12,8 @@
   let {
     onSessionChange,
     compact = false,
-  }: { onSessionChange?: (session: Session | null) => void; compact?: boolean } = $props();
+    phoneSummary = false,
+  }: { onSessionChange?: (session: Session | null) => void; compact?: boolean; phoneSummary?: boolean } = $props();
 
   type Ready = { session: Session; stats: SysStats };
   const INTERVALS = [
@@ -37,6 +38,7 @@
   }
 
   let collapsed = $derived(compact && !expanded);
+  let summary = $derived(phoneSummary && collapsed);
   let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
   let intervalMs = $derived(INTERVALS.find((item) => item.id === interval)?.ms ?? 0);
   let view = $derived<"signed-out" | "loading" | "error" | "ready">(
@@ -91,6 +93,7 @@
   <section
     class="monitor-widget"
     class:is-compact={collapsed}
+    class:phone-summary={summary}
     class:is-expanded={compact && expanded}
     aria-labelledby="monitor-title"
     aria-busy={view === "loading"}
@@ -120,9 +123,11 @@
             {/each}
           </div>
         {/if}
-        <button class="refresh-btn" disabled={view === "loading"} onclick={() => void monitor.refresh()}>
-          {view === "loading" ? "Loading..." : "Refresh"}
-        </button>
+        {#if !summary}
+          <button class="refresh-btn" disabled={view === "loading"} onclick={() => void monitor.refresh()}>
+            {view === "loading" ? "Loading..." : "Refresh"}
+          </button>
+        {/if}
         {#if compact}
           <button
             type="button"
@@ -138,7 +143,23 @@
     </header>
 
     <div id="monitor-detail" role="status" aria-live="polite">
-      {#if !snapshot && view === "loading"}
+      {#if summary}
+        {#if monitorState.kind === "error" || monitorState.kind === "degraded"}
+          <p class="monitor-note">Metrics unavailable. Open Details to retry.</p>
+        {:else if snapshot}
+          <dl class="phone-metrics">
+            {#each [{ name: "CPU", pct: cpuPct }, { name: "Memory", pct: memPct }] as metric (metric.name)}
+              <div>
+                <dt>{metric.name}</dt>
+                <dd>{Math.round(metric.pct)}%</dd>
+                <span aria-hidden="true"><i style:width={`${metric.pct}%`}></i></span>
+              </div>
+            {/each}
+          </dl>
+        {:else}
+          <p class="monitor-note">Checking host metrics...</p>
+        {/if}
+      {:else if !snapshot && view === "loading"}
         <p class="monitor-note">Checking device session and host metrics...</p>
       {:else if !snapshot}
         <h3>System metrics unavailable</h3>
@@ -221,6 +242,51 @@
 {/if}
 
 <style>
+  .phone-summary {
+    position: relative;
+    min-height: 7.25rem;
+    container-type: inline-size;
+  }
+
+  .phone-summary .expand-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .phone-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8cqi;
+    margin: 0 0 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phone-metrics dt {
+    font-size: 0.8125rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .phone-metrics dd {
+    font-size: clamp(1.25rem, 9cqi, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    margin: 0;
+  }
+
+  .phone-metrics span, .phone-metrics i {
+    display: block;
+    height: 5px;
+    border-radius: 6px;
+    background: var(--fill, var(--border));
+    overflow: hidden;
+  }
+
+  .phone-metrics span { margin-top: 0.375rem; }
+  .phone-metrics i { background: var(--tint, var(--accent)); }
+
   .lock-host {
     width: 100%;
     display: flex;

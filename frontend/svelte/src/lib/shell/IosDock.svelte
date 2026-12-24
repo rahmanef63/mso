@@ -3,8 +3,7 @@
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import type { DockAppDef } from "./shell-registry.ts";
 
-  // The floating Springboard dock of the iOS shell: pinned apps, the App Library button and,
-  // below them, the home indicator the parent renders into `children`.
+  // Split view needs a Dock shortcut to the Library because the grid is not visible.
   let {
     pinnedDockApps,
     openAppSet,
@@ -21,7 +20,7 @@
     isFramed: boolean;
     libraryOpen: boolean;
     launchApp: (item: DockAppDef) => void;
-    onToggleLibrary: () => void;
+    onToggleLibrary: (event: MouseEvent) => void;
     children: Snippet;
   } = $props();
 </script>
@@ -45,21 +44,23 @@
       </button>
     {/each}
 
-    <button
-      type="button"
-      class="dock-item ios-dock-item ios-all-apps-btn"
-      aria-label="App Library"
-      title="App Library"
-      aria-expanded={libraryOpen}
-      aria-controls="ios-app-library"
-      onclick={onToggleLibrary}
-    >
-      <span class="dock-icon-box ios-dock-icon ios-all-apps-glyph" aria-hidden="true">
-        <span class="ios-dots-grid">
-          <span></span><span></span><span></span><span></span>
+    {#if isPadMode}
+      <button
+        type="button"
+        class="dock-item ios-dock-item ios-all-apps-btn"
+        aria-label="App Library"
+        title="App Library"
+        aria-expanded={libraryOpen}
+        aria-controls="ios-app-library"
+        onclick={onToggleLibrary}
+      >
+        <span class="dock-icon-box ios-dock-icon ios-all-apps-glyph" aria-hidden="true">
+          <span class="ios-dots-grid">
+            <span></span><span></span><span></span><span></span>
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+    {/if}
   </nav>
 
   {@render children()}
@@ -94,7 +95,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: clamp(12px, 5vw, 24px);
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -165,27 +166,27 @@
 
   @media (max-width: 390px) {
     :global(.ios-shell) .ios-dock.app-dock {
-      gap: 10px;
-      padding: 10px 12px;
+      gap: clamp(12px, 5vw, 20px);
+      padding: 11px 16px;
       border-radius: 28px;
     }
 
     :global(.ios-shell) .ios-dock .ios-dock-icon {
-      width: 52px;
-      height: 52px;
+      width: 56px;
+      height: 56px;
     }
   }
 
   @media (max-width: 350px) {
     :global(.ios-shell) .ios-dock.app-dock {
-      gap: 8px;
-      padding: 9px 10px;
+      gap: clamp(8px, 4vw, 14px);
+      padding: 10px 14px;
       border-radius: 25px;
     }
 
     :global(.ios-shell) .ios-dock .ios-dock-icon {
-      width: 44px;
-      height: 44px;
+      width: 52px;
+      height: 52px;
     }
   }
 
@@ -236,7 +237,12 @@
     backdrop-filter: none;
   }
 
-  :global(:root[data-reduced-motion="true"]) .ios-dock-item {
+  @media (prefers-reduced-motion: reduce) {
+    :global(.ios-shell) .ios-dock .ios-dock-item { transition: none; }
+    :global(.ios-shell) .ios-dock .ios-dock-item:is(:hover, :active) { transform: none; }
+  }
+
+  :global(:root[data-reduced-motion="true"]) :global(.ios-shell) .ios-dock .ios-dock-item {
     animation: none;
     transition: none;
   }

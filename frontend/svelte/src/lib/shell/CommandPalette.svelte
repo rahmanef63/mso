@@ -78,13 +78,14 @@
   <div class="palette-layer" data-chrome={chrome}>
     <button type="button" class="palette-backdrop" aria-label="Close command palette"
       tabindex="-1" onclick={onClose}></button>
-    <div class="palette-dialog" {@attach trapFocus} role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="palette-dialog" class:at-rest={!query.trim()} {@attach trapFocus} role="dialog" aria-modal="true" aria-label="Command palette">
       <div class="palette-header">
         <div class="palette-search">
           <UtilityIcon name="search" size={21} />
           <input
             id="shell-command-input" bind:this={inputEl} type="search"
-            aria-label="Search commands" placeholder="Search commands" autocomplete="off"
+            aria-label="Search commands" autocomplete="off"
+            placeholder={chrome === "macos" ? "Spotlight Search" : chrome === "ios" ? "Apps and commands" : "Search commands"}
             autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list"
             aria-expanded={results.length > 0} aria-controls="shell-command-listbox"
             aria-activedescendant={activeId} value={query}

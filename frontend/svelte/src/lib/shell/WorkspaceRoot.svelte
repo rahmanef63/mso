@@ -552,7 +552,8 @@
   function openShellMenu(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    ctxStore.open(event.clientX, event.clientY, shellChoices(), "Change OS");
+    const anchor = event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : null;
+    ctxStore.open(anchor?.left ?? event.clientX, anchor?.bottom ?? event.clientY, shellChoices(), "Change OS");
   }
 
   function shellChoices(): ContextMenuItem[] {
@@ -792,7 +793,7 @@
 </script>
 
 {#snippet monitorSnippet()}
-  <Monitor bind:this={monitorRef} onSessionChange={handleSessionChange} compact />
+  <Monitor bind:this={monitorRef} onSessionChange={handleSessionChange} compact phoneSummary={resolvedChrome === "ios"} />
 {/snippet}
 
 {#snippet widgetStack()}
@@ -962,12 +963,10 @@
         {focusedTitle}
         focusedWinId={layout.focused}
         mobileNav={activeMobileNav}
-        {chromeChoice}
         {resolvedChrome}
         {dockApps}
         {openWindows}
         {clockNow}
-        {signingOut}
         {wallpaperUrl}
         viewportWidth={effectiveViewportWidth}
         {isPadPreview}
@@ -978,12 +977,12 @@
         onMinimizeAll={() => winStore.minimizeAll()}
         onCloseWindow={closeWindowSafely}
         onFocusWindow={(id) => winStore.restoreWindow(id)}
-        onOpenPalette={() => { paletteOpen = true; }}
+        onOpenPalette={() => {
+          if (!locked && !controlOpen && !shortcutsOpen && !forceQuitOpen && !missionOpen) paletteOpen = true;
+        }}
         onOpenControl={() => { controlOpen = true; }}
         onOpenShortcuts={() => { shortcutsOpen = true; }}
         onOpenAppSwitcher={() => { missionOpen = !missionOpen; }}
-        onChromeChange={setChrome}
-        onSignOut={() => void handleSignOut()}
         monitorSlot={monitorSnippet}
         windowsSlot={stackedWindowsSnippet}
         widgetsSlot={widgetsSnippet}
@@ -1280,6 +1279,7 @@
 <ContextMenu state={ctxState} chrome={resolvedChrome} onClose={() => ctxStore.close()} />
 <LazyModals
   {paletteOpen} {controlOpen} {forceQuitOpen} {shortcutsOpen} {locked}
+  {signingOut} authenticated={Boolean(activeSession?.authenticated)}
   {commands} shortcuts={SHORTCUTS} theme={themeMode} {chromeChoice} {resolvedChrome}
   role={activeSession?.role ?? null} deviceLabel={activeSession?.deviceLabel ?? null} {openWindows}
   {brightness} {nightShift} {isDark}

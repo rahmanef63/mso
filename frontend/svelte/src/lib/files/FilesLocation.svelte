@@ -44,7 +44,7 @@
   </form>
 {:else}
   <div class="files-location">
-    <nav aria-label="Folder breadcrumbs">
+    <nav aria-label="Folder breadcrumbs" title={path}>
       {#each pathSegments as crumb, index (crumb.path)}
         {#if index > 0}<span aria-hidden="true">/</span>{/if}
         {#if index === pathSegments.length - 1}
@@ -79,6 +79,25 @@
   }
   strong { color: var(--text); padding-inline-start: .25rem; }
   input { flex: 1; min-width: 0; font-family: var(--font-mono); }
+  /* Keep the current folder legible when ancestors have long names. */
+  :global(.finder-toolbar) nav {
+    flex: 1;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  :global(.finder-toolbar) nav > strong {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--panel-solid);
+    padding-inline: .375rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -.015em;
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+  :global(.finder-toolbar) nav:focus-within > strong { position: static; }
   :global(.is-explorer) .files-location { border: var(--feature-rule); background: var(--panel-solid); border-radius: var(--ui-control-radius); }
   :global(.is-explorer) nav { flex: 1; }
   @container (max-width: 34rem) {

@@ -92,6 +92,12 @@
       <button type="button" onclick={() => onCopyPath(path)}>Copy path</button>
       <button type="button" disabled={loading || busy} onclick={onRefresh}>Refresh</button>
     {/if}
+    {#if finder}
+      <div class="finder-extra-actions">
+        {@render upload()}
+        <button type="button" disabled={loading || busy} onclick={onRefresh}>Refresh</button>
+      </div>
+    {/if}
     {#if !explorer && !finder}{@render upload()}{/if}
     <button type="button" onclick={onNewTab}>New tab</button>
     <button type="button" onclick={onOpenQuickJump}>Quick jump</button>
@@ -165,13 +171,13 @@
       {/if}
       {#if variant !== "ios-files"}{@render newFolder(finder || mobile)}{/if}
       {#if finder}
-        <button type="button" class="file-command" title="Upload files" aria-label="Upload files" disabled={loading || busy} onclick={onTriggerUpload}>
+        <button type="button" class="file-command finder-secondary" title="Upload files" aria-label="Upload files" disabled={loading || busy} onclick={onTriggerUpload}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 16v4h16v-4"/></svg>
         </button>
       {/if}
     {/if}
     {#if !mobile}
-    <button type="button" class="file-command" aria-label="Refresh" title="Refresh" disabled={loading || busy} onclick={onRefresh}>
+    <button type="button" class="file-command" class:finder-secondary={finder} aria-label="Refresh" title="Refresh" disabled={loading || busy} onclick={onRefresh}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 5"/></svg>
     </button>
     {/if}

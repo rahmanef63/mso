@@ -1,11 +1,7 @@
 <script lang="ts">
-  import { CHROME_PROFILES, isChromeChoice, type ChromeChoice, type ChromeProfile } from "./chrome-profile.ts";
-
-  // Status bar of the iOS / iPadOS shell (IosHomeScreen). It shows the clock, brand pill,
-  // Dynamic Island, shell chrome picker, Control Center and sign out. The pull-down gesture
-  // belongs to the parent, which passes the pointer handlers in.
+  // The device owns clock and safe area on a phone. The preview supplies its own clock.
+  // Appearance and account controls live in Control Center.
   let {
-    authenticated,
     isFramed,
     isPadMode,
     isPhoneBezel,
@@ -13,18 +9,12 @@
     navScrolled,
     onPhoto,
     activeNow,
-    chromeChoice,
-    resolvedChrome,
-    signingOut,
-    onChromeChange,
     onOpenControl,
-    onSignOut,
     onPullStart,
     onPullMove,
     onPullEnd,
     onPullCancel,
   }: {
-    authenticated: boolean;
     isFramed: boolean;
     isPadMode: boolean;
     isPhoneBezel: boolean;
@@ -33,12 +23,7 @@
     /** The wallpaper is one of the bundled pictures, which are all dark behind this bar. */
     onPhoto: boolean;
     activeNow: Date;
-    chromeChoice: ChromeChoice;
-    resolvedChrome: ChromeProfile;
-    signingOut: boolean;
-    onChromeChange: (choice: ChromeChoice) => void;
     onOpenControl: () => void;
-    onSignOut: () => void;
     onPullStart: (event: PointerEvent) => void;
     onPullMove: (event: PointerEvent) => void;
     onPullEnd: (event: PointerEvent) => void;
@@ -53,13 +38,6 @@
   let padStatusDate = $derived(
     activeNow.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
   );
-
-  function handleChromeSelect(event: Event) {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    if (isChromeChoice(value)) {
-      onChromeChange(value);
-    }
-  }
 </script>
 
 <header
@@ -82,11 +60,12 @@
       <time class="header-clock ios-time" datetime={activeNow.toISOString()}>
         {statusTime}{#if isPadMode}<span class="ios-pad-date"> · {padStatusDate}</span>{/if}
       </time>
+    {:else}
+      <span class="ios-brand-pill">
+        <img src="/icon.svg" alt="" class="ios-brand-mark" width="14" height="14" />
+        <span class="ios-brand-name">MSO</span>
+      </span>
     {/if}
-    <span class="ios-brand-pill">
-      <img src="/icon.svg" alt="" class="ios-brand-mark" width="14" height="14" />
-      <span class="ios-brand-name">MSO</span>
-    </span>
   </div>
 
   {#if isPhoneBezel}
@@ -96,19 +75,6 @@
   {/if}
 
   <div class="session-actions ios-status-actions">
-    <select
-      class="ios-chrome-select"
-      aria-label="Shell chrome"
-      title="Shell chrome"
-      value={chromeChoice}
-      onchange={handleChromeSelect}
-    >
-      <option value="auto">Auto ({resolvedChrome})</option>
-      {#each CHROME_PROFILES as profile (profile.id)}
-        <option value={profile.id}>{profile.label}</option>
-      {/each}
-    </select>
-
     <button
       type="button"
       class="ios-status-btn ios-cc-trigger"
@@ -116,30 +82,13 @@
       title="Control Center"
       onclick={onOpenControl}
     >
-      <svg class="ios-wifi-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M2.8 8.5a14 14 0 0 1 18.4 0" />
-        <path d="M5.7 12a10 10 0 0 1 12.6 0" />
-        <path d="M8.6 15.4a5.6 5.6 0 0 1 6.8 0" />
-        <circle cx="12" cy="18.8" r="1.2" fill="currentColor" stroke="none" />
+      <svg class="ios-controls-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="7" rx="3.5" />
+        <rect x="2" y="14" width="20" height="7" rx="3.5" />
+        <circle cx="7" cy="6.5" r="1.5" fill="currentColor" stroke="none" />
+        <circle cx="17" cy="17.5" r="1.5" fill="currentColor" stroke="none" />
       </svg>
     </button>
-
-    {#if authenticated}
-      <button
-        type="button"
-        class="ios-status-btn ios-signout-btn"
-        aria-label={signingOut ? "Signing out..." : "Sign out"}
-        title={signingOut ? "Signing out..." : "Sign out"}
-        disabled={signingOut}
-        onclick={onSignOut}
-      >
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 3.5H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H8" />
-          <path d="M12.5 6.5 16 10l-3.5 3.5M16 10H7.5" />
-        </svg>
-        <span class="sr-only">{signingOut ? "Signing out..." : "Sign out"}</span>
-      </button>
-    {/if}
   </div>
 </header>
 
@@ -193,8 +142,8 @@
 
   :global(.ios-shell) .ios-status-bar.workspace-header.is-pad,
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell) .ios-status-bar.workspace-header.is-pad {
-    height: 32px;
-    min-height: 30px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 22px;
   }
 
@@ -230,22 +179,6 @@
   /* Never let the strip's flex children peek into the real iOS status bar. */
   :global(.ios-shell) .ios-status-bar.is-native-app-spacer > * {
     display: none;
-  }
-
-  /* No fake Dynamic Island on a real phone, so the chrome select can breathe. */
-  :global(.ios-shell) .ios-status-bar.is-fluid .ios-chrome-select {
-    max-width: 104px;
-    padding: 0 6px;
-    font-size: 12px;
-  }
-
-  /* Framed desktop bezel keeps the compact simulated bar clear of the 118px island. */
-  :global(.ios-shell) .ios-status-bar:not(.is-fluid):not(.is-pad) .ios-chrome-select,
-  :global(.ios-shell) .ios-status-bar:not(.is-fluid):not(.is-pad) .ios-status-btn {
-    height: 30px;
-    min-height: 30px;
-    min-width: 30px;
-    max-width: 54px;
   }
 
   .ios-status-left {
@@ -362,42 +295,10 @@
     gap: 6px;
   }
 
-  :global(.ios-shell) .ios-status-bar .ios-chrome-select {
-    height: 44px;
-    min-height: 44px;
-    min-width: 44px;
-    max-width: 46px;
-    padding: 0 1px;
-    font-size: 10.5px;
-    font-weight: 500;
-    line-height: 1;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    border-radius: 6px;
-    flex-shrink: 1;
-    cursor: pointer;
-    text-overflow: ellipsis;
-  }
-
-  :global(.ios-shell) .ios-status-bar .ios-chrome-select:focus-visible,
   :global(.ios-shell) .ios-status-bar .ios-status-btn:focus-visible {
     outline: 2px solid currentColor;
-    outline-offset: 2px;
+    outline-offset: -2px;
     border-radius: 7px;
-  }
-
-  .ios-status-bar.is-pad .ios-chrome-select {
-    height: 24px;
-    min-height: 24px;
-    max-width: 96px;
-    padding: 0 4px;
-    font-size: 11px;
-  }
-
-  :global(.ios-shell) .ios-status-bar .ios-chrome-select option {
-    background: #141724;
-    color: #f8fafc;
   }
 
   :global(.ios-shell) .ios-status-bar .ios-status-btn {
@@ -424,26 +325,9 @@
     background: color-mix(in srgb, currentColor 14%, transparent);
   }
 
-  :global(.ios-shell) .ios-status-bar .ios-signout-btn svg {
-    width: 14px;
-    height: 14px;
-    display: block;
-    flex-shrink: 0;
-  }
-
-  .ios-status-bar.is-pad .ios-status-btn {
-    height: 24px;
-    min-height: 24px;
-    min-width: 24px;
-  }
-
-  .ios-status-bar.is-pad .ios-signout-btn {
-    padding: 0 8px;
-  }
-
-  .ios-wifi-icon {
-    width: 16px;
-    height: 16px;
+  .ios-controls-icon {
+    width: 21px;
+    height: 21px;
     display: block;
     flex-shrink: 0;
   }

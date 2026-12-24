@@ -1,4 +1,4 @@
-import { createSwipeTracker, gestureIntent, type GestureAction } from "./ios-gestures.ts";
+import { classifySwipe, createSwipeTracker, gestureIntent, type GestureAction } from "./ios-gestures.ts";
 
 // Gesture model restored from the v1 shell (frontend/slices/appshell/components/home-indicator.tsx):
 // swipe up = home, swipe up and hold = app switcher, swipe left/right = previous/next window,
@@ -6,7 +6,7 @@ import { createSwipeTracker, gestureIntent, type GestureAction } from "./ios-ges
 // pen and mouse. Direction and threshold arithmetic lives in ./ios-gestures.ts; this module
 // owns the pointer bookkeeping for the surfaces IosHomeScreen wires (status bar, sheet stage,
 // home indicator) and hands the finished action back through `onAction`.
-export type GestureSurfaceOptions = { vertical: boolean; horizontal: boolean; topEdge?: boolean; pill?: boolean };
+export type GestureSurfaceOptions = { vertical: boolean; horizontal: boolean; topEdge?: boolean; pill?: boolean; homeSpace?: boolean };
 
 export interface IosGestureSurface {
   begin(event: PointerEvent, options: GestureSurfaceOptions): void;
@@ -17,6 +17,7 @@ export interface IosGestureSurface {
   homeClick(): void;
   /** True while the pill is being dragged vertically (never under reduced motion). */
   readonly dragging: boolean;
+  readonly searchReady: boolean;
   destroy(): void;
 }
 
@@ -36,6 +37,7 @@ export function createIosGestureSurface(options: {
   fallbackWidth: () => number;
 }): IosGestureSurface {
   let indicatorDrag = $state(false);
+  let searchReady = $state(false);
   let gestureHandledAt = 0;
   let activeGesture: {
     pointerId: number;
@@ -43,6 +45,9 @@ export function createIosGestureSurface(options: {
     vertical: boolean;
     horizontal: boolean;
     pill: boolean;
+    homeSpace: boolean;
+    width: number;
+    height: number;
     claimed: boolean;
   } | null = null;
   const swipe = createSwipeTracker();
@@ -54,18 +59,29 @@ export function createIosGestureSurface(options: {
 
   // A mouse can leave the surface before the gesture is claimed, which would otherwise
   // leave a stale gesture blocking the next one. Window listeners always finish it.
+  function escape(event: KeyboardEvent) {
+    if (event.key === "Escape" && !event.isComposing) release();
+  }
+
   function detachWindowFinish() {
+    if (typeof window === "undefined") return;
+    window.removeEventListener("blur", release);
+    window.removeEventListener("keydown", escape);
+    document.removeEventListener("visibilitychange", release);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", cancel);
   }
 
   function attachWindowFinish() {
+    window.addEventListener("blur", release);
+    window.addEventListener("keydown", escape);
+    document.addEventListener("visibilitychange", release);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", cancel);
   }
 
   function begin(event: PointerEvent, surface: GestureSurfaceOptions) {
-    if (activeGesture) return;
+    if (activeGesture || event.isPrimary === false) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const el = event.currentTarget as HTMLElement;
     if (!(el instanceof HTMLElement)) return;
@@ -80,11 +96,12 @@ export function createIosGestureSurface(options: {
       vertical: surface.vertical,
       horizontal: surface.horizontal,
       pill: Boolean(surface.pill),
+      homeSpace: Boolean(surface.homeSpace), width, height,
       claimed: false,
     };
     swipe.start(
       { x: event.clientX, y: event.clientY },
-      { width, height, fromTopEdge: Boolean(surface.topEdge), allowVertical: surface.vertical, allowHorizontal: surface.horizontal },
+      { width, height, fromTopEdge: Boolean(surface.topEdge), fromHomeSpace: surface.homeSpace, allowVertical: surface.vertical, allowHorizontal: surface.horizontal },
     );
     attachWindowFinish();
   }
@@ -93,9 +110,15 @@ export function createIosGestureSurface(options: {
     const gesture = activeGesture;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
     swipe.move({ x: event.clientX, y: event.clientY });
-    if (gesture.claimed) return;
     const origin = swipe.origin;
     if (!origin) return;
+    if (gesture.homeSpace) {
+      searchReady = classifySwipe({
+        dx: event.clientX - origin.x, dy: event.clientY - origin.y, holdMs: 0,
+        width: gesture.width, height: gesture.height, fromHomeSpace: true, fromTopEdge: false,
+      }) === "spotlight";
+    }
+    if (gesture.claimed) return;
     const intent = gestureIntent(event.clientX - origin.x, event.clientY - origin.y);
     if (!intent) return;
     const claimedBySurface =
@@ -113,13 +136,17 @@ export function createIosGestureSurface(options: {
   function end(event: PointerEvent) {
     const gesture = activeGesture;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (!gesture.el.isConnected || (gesture.homeSpace && gesture.el.closest('[hidden], [inert]'))) {
+      release();
+      return;
+    }
     const action = gesture.claimed ? swipe.end({ x: event.clientX, y: event.clientY }) : null;
-    const claimed = gesture.claimed;
+    const claimed = gesture.claimed && gesture.pill;
     release();
     if (action) {
       // The browser still emits a click after pointerup. Remember that the gesture
       // already produced its action so the click does not run it a second time.
-      gestureHandledAt = Date.now();
+      if (claimed) gestureHandledAt = Date.now();
       options.onAction(action);
       return;
     }
@@ -149,6 +176,7 @@ export function createIosGestureSurface(options: {
     swipe.cancel();
     activeGesture = null;
     indicatorDrag = false;
+    searchReady = false;
   }
 
   return {
@@ -158,9 +186,7 @@ export function createIosGestureSurface(options: {
     cancel,
     homeClick,
     get dragging() { return indicatorDrag; },
-    destroy() {
-      detachWindowFinish();
-      swipe.cancel();
-    },
+    get searchReady() { return searchReady; },
+    destroy: release,
   };
 }

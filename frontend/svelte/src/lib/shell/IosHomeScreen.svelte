@@ -9,12 +9,13 @@
   // and `.ios-shell` is rendered only by this component.
   import "../files/files-ios.css";
   import type { MobileNavSpec } from "./shell-design.ts";
-  import type { ChromeChoice, ChromeProfile } from "./chrome-profile.ts";
+  import type { ChromeProfile } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
   import type { WindowState } from "./window-store.ts";
   import { cycleWindowId, type GestureAction } from "./ios-gestures.ts";
   import { createIosGestureSurface } from "./ios-gesture-surface.svelte.ts";
   import IosStatusBar from "./IosStatusBar.svelte";
+  import { homeLabel, iosHome, libraryMatches } from "./ios-home.ts";
   import IosDock from "./IosDock.svelte";
   import IosHomeIndicator from "./IosHomeIndicator.svelte";
   import IosAppLibrary from "./IosAppLibrary.svelte";
@@ -25,12 +26,10 @@
     focusedTitle = "Home",
     focusedWinId = null,
     mobileNav = null,
-    chromeChoice,
     resolvedChrome,
     dockApps,
     openWindows = [],
     clockNow,
-    signingOut = false,
     wallpaperUrl = "/wallpapers/ios.webp",
     viewportWidth,
     isPadPreview = false,
@@ -45,8 +44,6 @@
     onOpenControl,
     onOpenShortcuts,
     onOpenAppSwitcher,
-    onChromeChange,
-    onSignOut,
     monitorSlot,
     windowsSlot,
     widgetsSlot,
@@ -56,12 +53,10 @@
     focusedTitle?: string;
     focusedWinId?: string | null;
     mobileNav?: MobileNavSpec | null;
-    chromeChoice: ChromeChoice;
     resolvedChrome: ChromeProfile;
     dockApps: readonly DockAppDef[];
     openWindows?: readonly WindowState[];
     clockNow?: Date;
-    signingOut?: boolean;
     wallpaperUrl?: string | null;
     viewportWidth?: number;
     isPadPreview?: boolean;
@@ -76,8 +71,6 @@
     onOpenControl: () => void;
     onOpenShortcuts: () => void;
     onOpenAppSwitcher?: () => void;
-    onChromeChange: (choice: ChromeChoice) => void;
-    onSignOut: () => void;
     monitorSlot: Snippet;
     windowsSlot?: Snippet;
     widgetsSlot?: Snippet;
@@ -132,76 +125,20 @@
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
   let showingWindows = $derived(authenticated && activeWindows.length > 0 && !localHome);
 
-  let pinnedDockApps = $derived.by(() => {
-    const byApp = new Map(dockApps.map((item) => [item.app, item]));
-    const picked: DockAppDef[] = [];
-    const seen = new Set<string>();
-    const addIfPresent = (id: string) => {
-      const found = byApp.get(id);
-      if (found && !seen.has(found.app)) {
-        seen.add(found.app);
-        picked.push(found);
-      }
-    };
-    addIfPresent("assistant");
-    addIfPresent("files");
-    if (byApp.has("terminal")) {
-      addIfPresent("terminal");
-    } else {
-      addIfPresent("editor");
-    }
-    addIfPresent("settings");
-    for (const item of dockApps) {
-      if (picked.length >= 4) break;
-      if (!seen.has(item.app)) {
-        seen.add(item.app);
-        picked.push(item);
-      }
-    }
-    return picked;
-  });
+  let home = $derived(iosHome(dockApps));
+  let libraryApps = $derived(home.library);
+  let filteredLibrary = $derived(libraryMatches(libraryApps, libraryQuery));
+  let searchButton = $state<HTMLButtonElement>();
+  let libraryOrigin = $state({ x: 0, y: 0 });
 
-  // Springboard shows one primary page of apps; everything else lives in the App Library.
-  // Exactly 7 apps so the page is two 4-column rows with the App Library tile.
-  const PRIMARY_APP_IDS: readonly string[] = [
-    "assistant",
-    "files",
-    "editor",
-    "workflows",
-    "processes",
-    "services",
-    "settings",
-  ];
-
-  let primaryApps = $derived.by(() => {
-    const byApp = new Map(dockApps.map((item) => [item.app, item]));
-    const picked: DockAppDef[] = [];
-    const seen = new Set<string>();
-    for (const id of PRIMARY_APP_IDS) {
-      const found = byApp.get(id);
-      if (found && !seen.has(found.app)) {
-        seen.add(found.app);
-        picked.push(found);
-      }
-    }
-    return picked;
-  });
-
-  let libraryApps = $derived.by(() => {
-    const onHome = new Set(primaryApps.map((item) => item.app));
-    return dockApps.filter((item) => !onHome.has(item.app));
-  });
-
-  let filteredLibrary = $derived.by(() => {
-    const q = libraryQuery.trim().toLowerCase();
-    if (!q) return libraryApps;
-    return libraryApps.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.label.toLowerCase().includes(q) ||
-        item.app.toLowerCase().includes(q),
-    );
-  });
+  function toggleLibrary(event: MouseEvent) {
+    const trigger = event.currentTarget as HTMLElement;
+    const rect = trigger.getBoundingClientRect();
+    libraryOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    // Touch activation need not focus a button in WebKit.
+    trigger.focus({ preventScroll: true });
+    libraryOpen = !libraryOpen;
+  }
 
   let backgroundImage = $derived(
     wallpaperUrl
@@ -282,7 +219,8 @@
   }
 
   function handleWindowKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape" && libraryOpen) {
+    if (event.key === "Escape" && libraryOpen && !event.defaultPrevented && !event.isComposing) {
+      event.stopPropagation();
       event.preventDefault();
       libraryOpen = false;
     }
@@ -297,6 +235,12 @@
   });
 
   function runGesture(action: GestureAction) {
+    if (action === "spotlight") {
+      if (showingWindows || libraryOpen || !authenticated || !searchButton?.isConnected) return;
+      searchButton.focus({ preventScroll: true });
+      onOpenPalette();
+      return;
+    }
     if (action === "home") {
       goHome();
       return;
@@ -322,6 +266,7 @@
 <div
   class="ios-shell"
   class:signed-out={!authenticated}
+  class:has-photo={Boolean(wallpaperUrl)}
   class:is-framed={isFramed}
   class:is-phone-bezel={isPhoneBezel}
   class:is-pad-mode={isPadMode}
@@ -338,7 +283,6 @@
     class:is-app-open={showingWindows}
   >
     <IosStatusBar
-      {authenticated}
       {isFramed}
       {isPadMode}
       {isPhoneBezel}
@@ -346,12 +290,7 @@
       {navScrolled}
       onPhoto={Boolean(wallpaperUrl)}
       {activeNow}
-      {chromeChoice}
-      {resolvedChrome}
-      {signingOut}
-      {onChromeChange}
       {onOpenControl}
-      {onSignOut}
       onPullStart={(event) => gestures.begin(event, { vertical: true, horizontal: false, topEdge: true })}
       onPullMove={gestures.move}
       onPullEnd={gestures.end}
@@ -405,7 +344,7 @@
         {#if authenticated && !padSplit}
           <section class="ios-grid-section" aria-label="Home screen apps">
             <div class="ios-app-grid" class:is-pad={isPadMode}>
-              {#each primaryApps as item (item.app)}
+              {#each home.grid as item (item.app)}
                 <button
                   type="button"
                   class="ios-app-tile"
@@ -416,7 +355,7 @@
                   <span class="ios-squircle">
                     <AppSquircleIcon app={item.app} chrome="ios" />
                   </span>
-                  <span class="ios-app-label">{item.title}</span>
+                  <span class="ios-app-label">{homeLabel(item)}</span>
                   {#if openAppSet.has(item.app)}
                     <span class="ios-app-dot" aria-hidden="true"></span>
                   {/if}
@@ -427,11 +366,11 @@
                 <button
                   type="button"
                   class="ios-app-tile ios-library-tile-entry"
-                  aria-label={`App Library, ${libraryApps.length} more apps`}
+                  aria-label={`App Library, ${libraryApps.length} apps`}
                   aria-expanded={libraryOpen}
                   aria-controls="ios-app-library"
                   title="App Library"
-                  onclick={() => { libraryOpen = true; }}
+                  onclick={toggleLibrary}
                 >
                   <span class="ios-squircle ios-library-entry-glyph" aria-hidden="true">
                     <span class="ios-dots-grid">
@@ -444,8 +383,15 @@
             </div>
           </section>
 
-          <div class="ios-home-pills">
-            <button type="button" class="ios-glass-pill" onclick={onOpenPalette}>
+          <!-- Only the empty space owns this gesture. The grid and widget can still scroll. -->
+          <div
+            class="ios-search-pull" role="presentation"
+            onpointerdown={(event) => gestures.begin(event, { vertical: true, horizontal: false, homeSpace: true })}
+            onpointermove={gestures.move} onpointerup={gestures.end}
+            onpointercancel={gestures.cancel} onlostpointercapture={gestures.cancel}
+          ></div>
+          <div class="ios-home-pills" class:pull-ready={gestures.searchReady}>
+            <button type="button" class="ios-glass-pill" bind:this={searchButton} onclick={() => runGesture("spotlight")}>
               <svg class="ios-pill-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <circle cx="8.75" cy="8.75" r="5.5" stroke="currentColor" stroke-width="1.8" />
                 <path d="M13 13L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -465,8 +411,10 @@
         {/if}
       </div>
 
-      {#if showingWindows}
+      <!-- A minimized app keeps its existing frame and per-window state. -->
+      {#if authenticated && openWindows.length > 0}
         <div
+          hidden={!showingWindows}
           class="ios-sheet-stage"
           role="group"
           aria-label="Open app windows"
@@ -498,13 +446,13 @@
 
     {#if authenticated && !showingWindows}
       <IosDock
-        {pinnedDockApps}
+        pinnedDockApps={home.dock}
         {openAppSet}
         {isPadMode}
         {isFramed}
         {libraryOpen}
         {launchApp}
-        onToggleLibrary={() => { libraryOpen = !libraryOpen; }}
+        onToggleLibrary={toggleLibrary}
       >
         {@render homeIndicator(false)}
       </IosDock>
@@ -516,6 +464,7 @@
 
     {#if libraryOpen && authenticated}
       <IosAppLibrary
+        origin={libraryOrigin}
         total={libraryApps.length}
         {filteredLibrary}
         {isFramed}
@@ -694,7 +643,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 8px;
     width: 100%;
     max-width: 100%;
@@ -783,13 +732,11 @@
     min-width: 0;
     border-radius: 22px;
     overflow: hidden;
-    background: var(--ios-widget-bg);
+    background: var(--panel-solid);
     border: 0.5px solid transparent;
     box-shadow:
       inset 0 0.5px 0 var(--ios-dock-hi),
       0 10px 28px var(--ios-dock-shadow);
-    -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
-    backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
   }
 
   .ios-device-screen.is-pad-mode .ios-widget-surface {
@@ -821,7 +768,7 @@
 
   /* Collapsed Smart Stack strip: one stat row, no charts or secondary chrome */
   .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"]) {
-    padding: 8px 12px;
+    padding: 6px 16px 10px;
   }
 
   .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="true"]) {
@@ -838,60 +785,11 @@
   }
 
   .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget .head-actions button) {
-    min-height: 32px;
+    min-height: 44px;
+    min-width: 44px;
     padding: 2px 8px;
     font-size: 12px;
     border-radius: 999px;
-  }
-
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .kpi-grid) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 10px;
-    margin-top: 6px;
-  }
-
-  .ios-device-screen.is-pad-mode .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget .kpi-grid) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .kpi) {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    border-radius: 0;
-  }
-
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .kpi-head) {
-    display: block;
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .kpi-value) {
-    font-size: 12.5px;
-    line-height: 1.25;
-    margin: 0;
-    text-align: end;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    overflow-wrap: normal;
-  }
-
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .pill),
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .chart-grid),
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .kpi-sub),
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .bar),
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .device-line) {
-    display: none;
-  }
-
-  .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"] .kpi-label) {
-    font-size: 10px;
   }
 
   @media (max-width: 350px) {
@@ -918,8 +816,8 @@
   .ios-app-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 16px 12px;
-    padding: 10px 18px 6px;
+    gap: 20px 10px;
+    padding: 18px 20px 6px;
     width: 100%;
     min-width: 0;
     align-content: start;
@@ -933,8 +831,8 @@
 
   @media (max-width: 350px) {
     .ios-app-grid {
-      gap: 14px 8px;
-      padding: 10px 10px;
+      gap: 16px 6px;
+      padding: 12px 10px;
     }
   }
 
@@ -971,8 +869,8 @@
   }
 
   .ios-squircle {
-    width: min(58px, 100%);
-    max-width: 58px;
+    width: min(60px, 100%);
+    max-width: 60px;
     aspect-ratio: 1;
     border-radius: 23%;
     overflow: hidden;
@@ -1016,6 +914,12 @@
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   }
 
+  .ios-shell.has-photo .ios-app-label {
+    color: #fff;
+    font-weight: 500;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 85%), 0 1px 8px rgb(0 0 0 / 60%);
+  }
+
   .ios-app-grid.is-pad .ios-app-label {
     font-size: 13.5px;
   }
@@ -1044,6 +948,17 @@
   }
 
   /* Search & App Library Floating Glass Pills */
+  .ios-search-pull {
+    flex: 1 0 0;
+    min-height: 0;
+    touch-action: pan-x pinch-zoom;
+  }
+
+  .ios-home-pills.pull-ready .ios-glass-pill:first-child {
+    outline: 2px solid var(--tint, var(--accent));
+    outline-offset: 2px;
+  }
+
   .ios-home-pills {
     display: flex;
     align-items: center;
@@ -1089,6 +1004,8 @@
   }
 
   /* Open App Sheet Stage (MobileShell.dc.html 1:1) */
+  .ios-sheet-stage[hidden] { display: none; }
+
   .ios-sheet-stage {
     flex: 1 1 auto;
     min-height: 0;
@@ -1191,6 +1108,13 @@
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ios-home-stage, .ios-sheet-stage, .ios-squircle, .ios-glass-pill {
+      animation: none;
+      transition: none;
+    }
   }
 
   :global(:root[data-reduced-motion="true"]) .ios-home-stage,

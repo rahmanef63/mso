@@ -91,7 +91,7 @@
 
   // Hiding order when the bar is too narrow, lowest value first. Status extras drop before
   // menus, the way macOS drops status items instead of painting over them.
-  const FIT_HIDE_ORDER = ["telemetry", "shell", "help", "window", "view", "edit", "file", "app"] as const;
+  const FIT_HIDE_ORDER = ["telemetry", "help", "window", "view", "edit", "file", "app"] as const;
 
   function fitMenus(bar: HTMLElement) {
     const left = Array.from(bar.querySelectorAll<HTMLElement>(".menubar-left .menu-group"));
@@ -157,7 +157,10 @@
     if (!canShowAiUsage) aiPopoverOpen = false;
   });
 
-  function closeMenus() {
+  function closeMenus(restore = false) {
+    if (restore) {
+      barEl?.querySelector<HTMLButtonElement>('.menu-trigger[aria-expanded="true"]')?.focus({ preventScroll: true });
+    }
     openMenu = null;
   }
 
@@ -184,7 +187,7 @@
   }
 
   function runAction(action: () => void) {
-    closeMenus();
+    closeMenus(true);
     action();
   }
 
@@ -208,6 +211,20 @@
   }
 
   function handleWindowKeydown(event: KeyboardEvent) {
+    if (event.isComposing || event.defaultPrevented) return;
+    if (openMenu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      const panel = barEl?.querySelector<HTMLElement>(".menubar-left .menu-dropdown");
+      if (!panel || !(event.target instanceof Node) || !panel.parentElement?.contains(event.target)) return;
+      const items = [...panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
+      if (!items.length) return;
+      const index = items.findIndex((item) => item === document.activeElement);
+      event.preventDefault();
+      const previous = event.key === "ArrowUp";
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+        : index < 0 ? (previous ? items.length - 1 : 0) : (index + (previous ? -1 : 1) + items.length) % items.length;
+      items[next].focus();
+      return;
+    }
     if (event.key !== "Escape") return;
     if (aiPopoverOpen) {
       event.preventDefault();
@@ -216,7 +233,7 @@
     }
     if (openMenu === null) return;
     event.preventDefault();
-    closeMenus();
+    closeMenus(true);
   }
 
 
@@ -268,6 +285,16 @@
             <span>App Store...</span>
           </button>
           <div class="menu-sep" role="separator"></div>
+          {#if hiddenMenus.includes("view")}
+            <button type="button" role="menuitem" onclick={(event) => runAction(() => onShellMenu(event))}>
+              <span>Switch Shell...</span>
+            </button>
+          {/if}
+          {#if hiddenMenus.includes("help")}
+            <button type="button" role="menuitem" onclick={() => runAction(onShortcuts)}>
+              <span>Keyboard Shortcuts</span><kbd>?</kbd>
+            </button>
+          {/if}
           <button type="button" role="menuitem" onclick={() => runAction(onForceQuit)}>
             <span>Force Quit...</span>
           </button>
@@ -279,10 +306,11 @@
           <button
             type="button"
             role="menuitem"
+            class="status-signout-btn" aria-label="Sign out"
             disabled={!authenticated || signingOut}
             onclick={() => runAction(onSignOut)}
           >
-            <span>{signingOut ? "Signing Out..." : "Log Out..."}</span>
+            <span>{signingOut ? "Signing out..." : "Sign out"}</span>
           </button>
         </div>
       {/if}
@@ -456,9 +484,13 @@
             </button>
           {/if}
           <div class="menu-section-label">Switch Shell</div>
+          <button type="button" role="menuitem" onclick={() => runAction(() => onChromeChange("auto"))}>
+            <span class="menu-check" aria-hidden="true">{chromeChoice === "auto" ? "✓" : ""}</span>
+            <span>Auto ({resolvedChrome})</span>
+          </button>
           {#each CHROME_PROFILES as profile (profile.id)}
             <button type="button" role="menuitem" onclick={() => runAction(() => onChromeChange(profile.id))}>
-              <span class="menu-check" aria-hidden="true">{resolvedChrome === profile.id ? "✓" : ""}</span>
+              <span class="menu-check" aria-hidden="true">{chromeChoice === profile.id ? "✓" : ""}</span>
               <span>{profile.label}</span>
             </button>
           {/each}
@@ -564,14 +596,10 @@
       {hiddenMenus}
       {chromeChoice}
       {resolvedChrome}
-      {signingOut}
       {onOpenApp}
       {onChromeChange}
-      {onShellMenu}
       {onControlCenter}
       {onCommandPalette}
-      {onShortcuts}
-      {onSignOut}
       {onNotifications}
     >
       {#snippet aiSlot()}
@@ -750,7 +778,8 @@
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
   }
 
-  .macos-menubar .menu-dropdown [role="menuitem"] {
+  .macos-menubar .menu-dropdown [role="menuitem"],
+  .macos-menubar .menu-dropdown .status-signout-btn {
     width: 100%;
     min-height: 24px;
     height: auto;

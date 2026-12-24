@@ -22,6 +22,26 @@ async function drag(page, handle, x, y) {
 }
 
 export async function runInteractionChecks({ check, openSeededPage }) {
+  await check("macOS keeps account actions in MSO and returns focus on Escape", async () => {
+    const page = await openSeededPage();
+    try {
+      const bar = page.locator(".macos-menubar");
+      const trigger = bar.getByRole("menuitem", { name: "MSO menu", exact: true });
+      await trigger.press("Enter");
+      const menu = bar.getByRole("menu", { name: "MSO", exact: true });
+      await menu.waitFor();
+      await page.keyboard.press("End");
+      const signOut = menu.getByRole("menuitem", { name: "Sign out", exact: true });
+      assert.ok(await signOut.evaluate((button) => button === document.activeElement));
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+      assert.ok(await trigger.evaluate((button) => button === document.activeElement));
+      assert.equal(await bar.locator(".menubar-right .status-signout-btn").count(), 0);
+    } finally {
+      await page.close();
+    }
+  });
+
   await check("Escape cancels a pending search and a held shortcut opens only once", async () => {
     const page = await openSeededPage();
     try {

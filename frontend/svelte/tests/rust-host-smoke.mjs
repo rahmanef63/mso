@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium } from "./_browser-launch.mjs";
+import { signOutOfWorkspace } from "./_shell-actions.mjs";
 
 // Synthetic backend only: proves compiled Rust Stage R3G+R4 `mso-shell-host` serves Svelte in Chromium with
 // /healthz + opt-in --native-metrics (Linux /proc) + --native-fs-root (fixture data only).
@@ -161,7 +162,7 @@ try {
   // Provider usage is proxied to Bun even when native Linux metrics are enabled.
   const forwarded = calls.filter((call) => call.includes("/api/v1/sys/") || call.includes("/api/v1/fs/"));
   assert.deepEqual(forwarded.filter((call) => call !== "GET /api/v1/sys/ai-usage"), []);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOutOfWorkspace(page);
   await page.getByRole("heading", { name: "Sign in to the existing cockpit" }).waitFor();
   assert.deepEqual(errors, [], `unexpected browser/CSP errors: ${errors.join("; ")}`);
   await context.close();

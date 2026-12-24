@@ -8,6 +8,7 @@ export type GestureAction =
   | "app-switcher"
   | "previous-window"
   | "next-window"
+  | "spotlight"
   | "control-center";
 
 export interface GesturePoint {
@@ -52,6 +53,7 @@ export interface SwipeSample {
   /** Time the pointer rested at its final position before release. */
   holdMs: number;
   fromTopEdge: boolean;
+  fromHomeSpace?: boolean;
   width: number;
   height: number;
   /** Vertical swipes are only claimed on surfaces that own them (edge strips). */
@@ -67,6 +69,9 @@ export function classifySwipe(sample: SwipeSample): GestureAction | null {
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
 
+  if (sample.fromHomeSpace && !fromTopEdge) {
+    return allowVertical && dy >= t.down && dy > adx * 1.4 ? "spotlight" : null;
+  }
   if (allowVertical && dy <= -t.up && adx <= ady * 0.8) {
     return holdMs >= t.hold ? "app-switcher" : "home";
   }
@@ -83,6 +88,7 @@ export interface SwipeTrackerOptions {
   width: number;
   height: number;
   fromTopEdge: boolean;
+  fromHomeSpace?: boolean;
   allowVertical?: boolean;
   allowHorizontal?: boolean;
 }
@@ -182,6 +188,7 @@ export function createSwipeTracker(now: () => number = defaultClock): SwipeTrack
         dy: point.y - origin.y,
         holdMs,
         fromTopEdge: options.fromTopEdge,
+        fromHomeSpace: options.fromHomeSpace,
         width: options.width,
         height: options.height,
         allowVertical: options.allowVertical,
