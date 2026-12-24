@@ -43,8 +43,7 @@ test("only the files slice receives the handoff callback", () => {
 
 test("the media window input still comes from the shared path normaliser", () => {
   const lazy = read("shell/LazyWindowBody.svelte");
-  assert.match(
-    lazy,
-    /if \(win\.app === "media" \|\| win\.app === "image-editor"\) return \{ initialPath: extractPathPayload\(win\.payload\) \?\? undefined \};/,
-  );
+  for (const app of ["media", "image-editor"]) {
+    assert.match(lazy, new RegExp(`if \\(win\\.app === "${app}"\\)[^;]*initialPath: extractPathPayload\\(win\\.payload\\) \\?\\? undefined`));
+  }
 });

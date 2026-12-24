@@ -63,7 +63,8 @@ export async function runFilesChecks({ page, record, shoot, report, outDir, orig
           const folder = page.locator('[data-entry-open="projects"]').first();
           const folderExists = await folder.count() > 0;
           if (folderExists) {
-            await folder.click();
+            const tapOpens = await page.locator('.workspace[data-chrome="ios"], .workspace[data-chrome="android"]').count() > 0;
+            await (tapOpens ? folder.click() : folder.dblclick());
             const nested = page.locator('[data-entry-open="app.ts"]').first();
             const reached = await nested.waitFor({ state: "visible", timeout: 10_000 }).then(() => true).catch(() => false);
             record(`files-navigate@${tag}`, reached ? "pass" : "fail", {

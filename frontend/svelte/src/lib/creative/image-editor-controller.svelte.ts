@@ -46,7 +46,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
     s.preEdit = null;
   }
 
-  const { openPath, cancelOpen } = createImageOpener(s, commit);
+  const { openPath, cancelOpen } = createImageOpener(s, (next) => { commit(next); s.markClean(); });
 
   return {
     openPath,
@@ -55,6 +55,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
       cancelOpen();
       const next = createBlankDocument(width, height);
       commit(next);
+      s.markClean();
       s.selectedLayerId = next.layers[0]?.id ?? null;
       resetCrop();
       s.setNotice("ok", `Created blank canvas ${next.width}x${next.height}.`);
@@ -180,6 +181,7 @@ export function createImageEditorActions(s: ImageEditorSession) {
     downloadExport(format: ExportFormat, quality: number) {
       try {
         triggerImageDownload(exportDocumentDataUrl(s.doc, s.imageMap, format, quality), format);
+        s.markClean();
         s.setNotice("ok", `Downloaded ${format.toUpperCase()} image.`);
       } catch {
         s.setNotice("error", "Canvas export failed in this browser.");
@@ -190,9 +192,11 @@ export function createImageEditorActions(s: ImageEditorSession) {
       if (s.savingVps) return;
       const controller = saveRequest = new AbortController();
       s.savingVps = true;
+      const saved = s.doc;
       try {
         await saveExportToVps(path, exportDocumentDataUrl(s.doc, s.imageMap, format, quality), controller.signal);
         if (controller.signal.aborted) return;
+        s.markClean(saved);
         s.setNotice("ok", `Saved export to ${path.trim()}.`);
         s.exportOpen = false;
       } catch (err) {

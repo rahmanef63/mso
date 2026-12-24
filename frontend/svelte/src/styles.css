@@ -655,3 +655,8 @@ dd {
   color: var(--accent-text, #ffffff);
   font-size: 0.8125rem;
 }
+/* An app window that will open the dragged files. */
+.win-body .is-drop-target:not([data-drop-dir]) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

@@ -112,3 +112,14 @@ export function fileDrop(node: HTMLElement, options: FileDropOptions) {
     },
   };
 }
+
+/** Options for an app that opens dropped host files. Folders are left out: these apps take files. */
+export function openDropped(open: (paths: string[]) => void, matches: (name: string) => boolean = () => true): FileDropOptions {
+  const usable = (drag: FileDrag): FileDrag => ({ ...drag, entries: drag.entries.filter((e) => e.kind === "file" && matches(e.name)) });
+  return { anywhere: true, accepts: (drag) => usable(drag).entries.length > 0, onFiles: (drag) => open(fileDragPaths(usable(drag))) };
+}
+
+/** Paths as shell words, with a trailing space so typing goes on. Names with control characters are left out. */
+export function shellWords(paths: readonly string[]): string {
+  return paths.filter((p) => !/[\u0000-\u001f\u007f]/.test(p)).map((p) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replaceAll("'", "'\\''")}'`) + " ").join("");
+}

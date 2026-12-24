@@ -233,8 +233,8 @@
               {#if at(view.status.installedAt)}<time datetime={view.status.installedAt}>{at(view.status.installedAt)}</time>{:else}Unknown{/if}
             </dd>
             <p class="metric-note">
-              {#if at(view.status.installedAt)}When this host put the running build in place.{:else}The running build has no install stamp.{/if}
-              {#if at(view.status.currentDate)}Version released <time datetime={view.status.currentDate}>{at(view.status.currentDate)}</time>.{/if}
+              {#if !at(view.status.installedAt)}The running build has no install stamp.{/if}
+              {#if at(view.status.currentDate)}Its version was released <time datetime={view.status.currentDate}>{at(view.status.currentDate)}</time>.{/if}
             </p>
           </div>
           <div class="metric" data-update-latest>

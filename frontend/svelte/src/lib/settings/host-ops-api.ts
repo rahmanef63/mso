@@ -80,8 +80,6 @@ function parseConflict(raw: unknown): UpdateConflictReport {
   };
 }
 
-const UPDATE_TIMES = ["currentDate", "latestDate", "installedAt"] as const;
-
 function parseUpdateStatus(v: unknown): SoftwareUpdateStatus {
   if (!isRecord(v) || typeof v.supported !== "boolean" || (v.reason !== null && typeof v.reason !== "string")
       || typeof v.current !== "string" || !v.current.trim() || typeof v.currentSubject !== "string"
@@ -91,7 +89,6 @@ function parseUpdateStatus(v: unknown): SoftwareUpdateStatus {
       || typeof v.dirty !== "boolean" || typeof v.running !== "boolean"
       || typeof v.remoteChecked !== "boolean" || typeof v.log !== "string"
       || (v.latest !== undefined && typeof v.latest !== "string")
-      || UPDATE_TIMES.some((key) => v[key] !== undefined && typeof v[key] !== "string")
       || (v.channel !== undefined && !CHANNELS.has(v.channel as UpdateChannel))
       || (v.target !== undefined && typeof v.target !== "string")
       || (v.targetFallback !== undefined && typeof v.targetFallback !== "boolean")) {
@@ -104,7 +101,7 @@ function parseUpdateStatus(v: unknown): SoftwareUpdateStatus {
     commits: v.commits.map(parseCommit), dirty: v.dirty, running: v.running,
     remoteChecked: v.remoteChecked, log: v.log,
     ...(v.latest !== undefined ? { latest: v.latest } : {}),
-    ...Object.fromEntries(UPDATE_TIMES.flatMap((key) => (v[key] !== undefined ? [[key, v[key]]] : []))),
+    ...Object.fromEntries((["currentDate", "latestDate", "installedAt"] as const).flatMap((key) => (typeof v[key] === "string" ? [[key, v[key]]] : []))),
     ...(v.channel !== undefined ? { channel: v.channel as UpdateChannel } : {}),
     ...(v.target !== undefined ? { target: v.target } : {}),
     ...(v.targetFallback !== undefined ? { targetFallback: v.targetFallback } : {}),

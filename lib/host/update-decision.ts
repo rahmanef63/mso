@@ -22,12 +22,7 @@ export interface UpdateStatus {
   current: string;
   currentSubject: string;
   /** Latest commit of the RESOLVED target (origin/main, or a release tag), independent of restart support. */
-  latest?: string;
-  /** Commit time (ISO 8601) of the checkout and of the resolved target. Absent when git could not say. */
-  currentDate?: string;
-  latestDate?: string;
-  /** When the build this host serves was put in place (ISO 8601). Absent without a stamped build. */
-  installedAt?: string;
+  latest?: string; currentDate?: string; latestDate?: string; installedAt?: string; // ISO 8601: both commits, and the build in place
   /** The commit the RUNNING build was compiled from (baked in by next.config), or
    *  "" when the build carried no .git. Differs from `current` whenever someone
    *  pulled without rebuilding — the state the panel calls "a build is pending". */

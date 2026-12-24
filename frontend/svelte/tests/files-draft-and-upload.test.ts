@@ -121,6 +121,23 @@ test("an upload that would replace files asks first and can skip them", async ()
   controller.dispose();
 });
 
+test("files dropped on a folder go there, and still ask before replacing", async (t) => {
+  const { actions, controller, deps } = await setup(() => Response.json({ ok: true }));
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => list(new URL(String(input), "http://localhost").searchParams.get("path") ?? "");
+  t.after(() => { globalThis.fetch = original; });
+  const dests: (string | undefined)[] = [];
+  controller.uploadFiles = async (_items, _progress, dest) => { dests.push(dest); return null; };
+  await actions.handleUpload([{ relPath: "fresh.txt", file: new File(["x"], "x") }], "/w/d");
+  assert.deepEqual(dests, ["/w/d"]);
+  await actions.handleUpload([{ relPath: "a.txt", file: new File(["x"], "x") }], "/w/d");
+  assert.equal(dests.length, 1);
+  assert.deepEqual((deps.uploadClash as { names: string[] } | null)?.names, ["a.txt"]);
+  await actions.resolveUploadClash("replace");
+  assert.deepEqual(dests, ["/w/d", "/w/d"]);
+  controller.dispose();
+});
+
 test("a restored quick edit reopens its own file, not a namesake in the current folder", async (t) => {
   const reads: string[] = [];
   const original = globalThis.fetch;

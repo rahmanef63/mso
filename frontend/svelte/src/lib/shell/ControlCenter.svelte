@@ -301,7 +301,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if open}
-  <div class="cc-layer" class:cc-phone={isPhoneChrome}>
+  <div class="cc-layer" class:cc-phone={isPhoneChrome} class:cc-windows={resolvedChrome === "windows"}>
     <button
       type="button"
       class="cc-backdrop"
@@ -320,60 +320,66 @@
       <h2 id="control-center-title" class="sr-only">Control Center</h2>
 
       <div class="cc-top-grid">
-        <div class="cc-card cc-conn-grid" aria-label="Connectivity">
+        <div class="cc-card cc-conn-grid" role="group" aria-label="Host and display">
           <button
             type="button"
-            class="cc-circle cc-circle-lg"
-            aria-label="Refresh host status"
+            class="cc-quick-item"
             title="Refresh host status"
             onclick={refreshHost}
           >
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.4" />
-              <path d="M3.6 12h16.8M12 3.6c2.6 2.6 2.6 14.2 0 16.8M12 3.6c-2.6 2.6-2.6 14.2 0 16.8" />
-            </svg>
+            <span class="cc-circle cc-circle-md" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.4" />
+                <path d="M3.6 12h16.8M12 3.6c2.6 2.6 2.6 14.2 0 16.8M12 3.6c-2.6 2.6-2.6 14.2 0 16.8" />
+              </svg>
+            </span>
+            <span class="cc-quick-label">Refresh</span>
           </button>
 
           <button
             type="button"
-            class="cc-circle cc-circle-lg"
-            class:on-tint={reduceGlassOn}
-            aria-label="Reduce Glass"
+            class="cc-quick-item"
             aria-pressed={reduceGlassOn}
             title="Reduce Glass"
             onclick={toggleReduceGlass}
           >
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3.6" y="4.6" width="16.8" height="14.8" rx="3" />
-              <path d="M3.6 9.4h16.8M8 4.6v14.8" />
-            </svg>
+            <span class="cc-circle cc-circle-md" class:on-tint={reduceGlassOn} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3.6" y="4.6" width="16.8" height="14.8" rx="3" />
+                <path d="M3.6 9.4h16.8M8 4.6v14.8" />
+              </svg>
+            </span>
+            <span class="cc-quick-label">Less glass</span>
           </button>
 
           <button
             type="button"
-            class="cc-circle cc-circle-lg"
-            class:on-tint={highContrastOn}
-            aria-label="High Contrast"
+            class="cc-quick-item"
             aria-pressed={highContrastOn}
             title="High Contrast"
             onclick={toggleHighContrast}
           >
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.4" />
-              <path d="M12 3.6v16.8a8.4 8.4 0 0 0 0-16.8z" fill="currentColor" stroke="none" />
-            </svg>
+            <span class="cc-circle cc-circle-md" class:on-tint={highContrastOn} aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.4" />
+                <path d="M12 3.6v16.8a8.4 8.4 0 0 0 0-16.8z" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <span class="cc-quick-label">Contrast</span>
           </button>
 
           <button
             type="button"
-            class="cc-circle cc-circle-lg"
-            aria-label="Share"
+            class="cc-quick-item"
             title="Copy workspace link"
             onclick={() => void copyWorkspaceUrl()}
           >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3v12M8.4 6.4L12 2.8l3.6 3.6M5.5 11.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-7.5" />
-            </svg>
+            <span class="cc-circle cc-circle-md" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12M8.4 6.4L12 2.8l3.6 3.6M5.5 11.5V19a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-7.5" />
+              </svg>
+            </span>
+            <span class="cc-quick-label">Copy link</span>
           </button>
         </div>
 
@@ -577,6 +583,12 @@
     transform-origin: top right;
   }
 
+  /* The Windows button sits at the end of the taskbar, so the panel opens above it. */
+  .cc-layer.cc-windows .cc-dialog {
+    top: auto;
+    bottom: 60px;
+  }
+
   .cc-layer.cc-phone .cc-dialog {
     top: max(10px, env(safe-area-inset-top, 0px));
     left: 8px;
@@ -632,14 +644,7 @@
     border-radius: 22px;
   }
 
-  .cc-conn-grid {
-    padding: 15px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 15px 8px;
-    place-items: center;
-  }
-
+  .cc-conn-grid,
   .cc-quick-grid {
     padding: 13px;
     display: grid;
@@ -659,11 +664,6 @@
     align-items: center;
     justify-content: center;
     transition: background-color var(--durF, 0.2s) ease, transform 120ms ease;
-  }
-
-  .cc-circle-lg {
-    width: 44px;
-    height: 44px;
   }
 
   .cc-circle-md {
@@ -697,12 +697,12 @@
     cursor: pointer;
   }
 
-  .cc-quick-item:hover .cc-circle:not(.on-indigo) {
+  .cc-quick-item:hover .cc-circle:not(.on-indigo, .on-tint) {
     background: rgba(120, 120, 128, 0.5);
   }
 
   .cc-quick-label {
-    font-size: 9px;
+    font-size: 0.6875rem;
     font-weight: 600;
     line-height: 1.1;
     color: var(--label2, rgba(60, 60, 67, 0.6));

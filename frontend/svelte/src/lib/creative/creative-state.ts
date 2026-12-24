@@ -36,7 +36,7 @@ let sequenceId = 0;
 
 function nextItemId(prefix: string): string {
   sequenceId += 1;
-  return `${prefix}-${sequenceId}`;
+  return `${prefix}-${Date.now().toString(36)}-${sequenceId}`;
 }
 
 function basenameOf(path: string): string {

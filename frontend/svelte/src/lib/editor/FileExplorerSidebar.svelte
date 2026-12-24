@@ -156,7 +156,8 @@
             onclick={() => node.kind === "dir" ? void toggleFolder(node.path) : onOpenFile(node.path)}
           >
             <svg class="tree-glyph" viewBox="0 0 24 24" aria-hidden="true">
-              <use href={node.kind === "dir" ? (node.expanded ? "#g-folder-fill" : "#g-folder") : "#g-note"} />
+              {#if node.kind === "dir"}<use href={node.expanded ? "#g-folder-fill" : "#g-folder"} />
+              {:else}<path d="M5 2h9l5 5v15H5zM14 2v6h5" fill="none" stroke="currentColor" stroke-width="1.6" />{/if}
             </svg>
             <span class="tree-name">{node.name}</span>
             {#if node.loading}<span class="tree-meta">...</span>{/if}

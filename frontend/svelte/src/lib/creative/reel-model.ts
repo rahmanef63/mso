@@ -75,7 +75,8 @@ let captionSeq = 0;
 
 function nextCaptionId(): string {
   captionSeq += 1;
-  return `cap-${captionSeq}`;
+  // A restored draft keeps its old ids, so the counter alone could repeat one.
+  return `cap-${Date.now().toString(36)}-${captionSeq}`;
 }
 
 export function getAspectPreset(id: AspectRatioId): AspectPreset {

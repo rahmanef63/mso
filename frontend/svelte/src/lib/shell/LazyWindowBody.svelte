@@ -124,7 +124,10 @@
       };
     }
     if (win.app === "workflows") return { onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty) };
-    if (win.app === "media" || win.app === "image-editor") return { initialPath: extractPathPayload(win.payload) ?? undefined };
+    if (win.app === "media") return { initialPath: extractPathPayload(win.payload) ?? undefined };
+    if (win.app === "image-editor") {
+      return { initialPath: extractPathPayload(win.payload) ?? undefined, onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty) };
+    }
     if (win.app === "settings") {
       return {
         winId: win.id,

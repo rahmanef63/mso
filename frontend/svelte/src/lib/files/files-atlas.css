@@ -346,7 +346,7 @@
   height: auto;
   padding: 6px 14px;
   border-top: 0.5px solid var(--sep);
-  background: var(--sidebar);
+  background: linear-gradient(var(--sidebar), var(--sidebar)), var(--surface);
   justify-content: space-between;
 }
 

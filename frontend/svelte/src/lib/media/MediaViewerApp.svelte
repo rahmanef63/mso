@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fileDrop, openDropped } from "../shell/file-drag.ts";
   import { onMount } from "svelte";
   import { buildThumbnailUrl } from "../files/files-extended-api.ts";
   import { classifyMediaKind, mediaDownloadHref, resolveRawMediaUrl, type MediaKind } from "./media-api.ts";
@@ -147,7 +148,8 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<section bind:this={viewerEl} aria-label="Media Viewer" data-media-kind={activePath ? mediaKind : "idle"}>
+<section bind:this={viewerEl} aria-label="Media Viewer" data-media-kind={activePath ? mediaKind : "idle"}
+  use:fileDrop={openDropped((paths) => openPath(paths[0]))}>
   <form class="mv-bar" onsubmit={submitPath}>
     <div class="field mv-input">
       <label class="sr-only" for="media-path-input">File path</label>

@@ -102,6 +102,17 @@ async function views(shell) {
   assert.deepEqual(await t.selected(), ["docs"]);
   await t.page.keyboard.press("Enter");
   await t.row("inside.txt").waitFor();
+
+  // A file dropped on another app opens there.
+  const data = await t.page.evaluateHandle(() => new DataTransfer());
+  await t.files.locator('[data-entry-row="inside.txt"]').dispatchEvent("dragstart", { dataTransfer: data });
+  await t.page.keyboard.press("Control+k");
+  await t.page.getByRole("dialog").getByRole("combobox").or(t.page.getByRole("dialog").getByRole("searchbox")).or(t.page.getByRole("dialog").getByRole("textbox")).first().fill("Code Editor");
+  await t.page.keyboard.press("Enter");
+  const editor = t.page.locator("[data-editor-state]").first();
+  await editor.waitFor();
+  for (const type of ["dragover", "drop"]) await editor.dispatchEvent(type, { dataTransfer: data });
+  await editor.locator('[role="tab"]', { hasText: "inside.txt" }).waitFor({ timeout: 5000 });
   assert.deepEqual(t.errors, []);
   await t.context.close();
   console.log(`PASS ${shell} selection box, drag to folder, keyboard`);

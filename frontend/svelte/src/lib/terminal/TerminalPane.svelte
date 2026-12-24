@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fileDragPaths, fileDrop, shellWords } from "../shell/file-drag.ts";
   import "@xterm/xterm/css/xterm.css";
   import "./TerminalPane.css";
   // One PTY pane backed by a real xterm.js VT100 emulator: interactive TUIs
@@ -297,6 +298,7 @@
 
 <div
   class="pane terminal-pane"
+  use:fileDrop={{ anywhere: true, accepts: () => canType, onFiles: (drag) => { term?.paste(shellWords(fileDragPaths(drag))); refocus(); } }}
   role={tabGroup ? "tabpanel" : "group"}
   id={tabGroup ? tabGroup + "-pane-" + tabId : undefined}
   aria-label={sessionTitle}

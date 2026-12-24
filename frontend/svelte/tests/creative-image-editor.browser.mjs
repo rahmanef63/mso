@@ -191,9 +191,14 @@ try {
   await dialog.waitFor();
   await page.getByLabel("Save to host path").fill("~/Pictures/out.png");
   await dialog.getByRole("button", { name: "Save to VPS" }).click();
-  await dialog.waitFor({ state: "detached" });
-  assert.equal(writes, 1, "export wrote exactly one image through /api/v1/fs/upload");
+  await dialog.waitFor({ state: "detached" }); assert.equal(writes, 1, "export wrote exactly one image through /api/v1/fs/upload");
   await page.getByText("Saved export to ~/Pictures/out.png.").waitFor();
+
+  // An edit after the export is unsaved work, so the first Close only warns.
+  await page.getByRole("button", { name: /Draw Layer/ }).click();
+  await page.getByRole("button", { name: /^Close/ }).first().click();
+  await page.getByText("Unsaved changes in this window").first().waitFor();
+  await page.locator(".image-editor-root").waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await delay(250);
