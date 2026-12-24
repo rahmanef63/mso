@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` keep phones on the mobile shell in landscape
 - `security-store` publish complete recovery guards before acquisition
 - `integrations` validate the opened Git bundle through the host file descriptor
 - `mcp` keep compact integration metadata within budget and isolate installer tests
