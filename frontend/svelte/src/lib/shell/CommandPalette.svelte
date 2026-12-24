@@ -61,25 +61,18 @@
   }
 
   function handleKey(event: KeyboardEvent) {
-    if (!open || event.isComposing || event.defaultPrevented) return;
-    if (event.key === "Escape") {
+    if (event.isComposing || event.defaultPrevented || !results.length) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      onClose();
-    } else if (event.target === inputEl && results.length) {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        index = (selected + step + results.length) % results.length;
-        revealSelection();
-      } else if (event.key === "Enter") {
-        event.preventDefault();
-        if (!event.repeat) runCommand(results[selected]);
-      }
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      index = (selected + step + results.length) % results.length;
+      revealSelection();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (!event.repeat) runCommand(results[selected]);
     }
   }
 </script>
-
-<svelte:window onkeydown={handleKey} />
 
 {#if open}
   <div class="palette-layer" data-chrome={chrome}>
@@ -95,6 +88,7 @@
             autocapitalize="off" spellcheck="false" role="combobox" aria-autocomplete="list"
             aria-expanded={results.length > 0} aria-controls="shell-command-listbox"
             aria-activedescendant={activeId} value={query}
+            onkeydown={handleKey}
             oninput={(event) => search(event.currentTarget.value)}
           />
           {#if query}

@@ -22,6 +22,26 @@ async function drag(page, handle, x, y) {
 }
 
 export async function runInteractionChecks({ check, openSeededPage }) {
+  await check("Escape cancels a pending search and a held shortcut opens only once", async () => {
+    const page = await openSeededPage();
+    try {
+      // No network turn between open, cancel and a fresh invocation.
+      await page.evaluate(() => {
+        for (const key of ["k", "Escape", "k"]) {
+          window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: key === "k", cancelable: true }));
+        }
+      });
+      const input = page.locator("#shell-command-input");
+      await input.waitFor({ timeout: 5000 });
+      await input.dispatchEvent("keydown", { key: "k", ctrlKey: true, repeat: true });
+      assert.ok(await input.isVisible());
+      await input.press("Escape");
+      await input.waitFor({ state: "detached" });
+    } finally {
+      await page.close();
+    }
+  });
+
   await check("command search keeps its active row visible and supports quick recovery", async () => {
     const page = await openSeededPage();
     try {

@@ -621,8 +621,15 @@
       return;
     }
     if (locked || event.defaultPrevented || panel || document.querySelector("dialog[open]")) return;
+    // Own dismissal here so Escape also cancels an in-flight lazy import.
+    if (event.key === "Escape" && paletteOpen && !event.isComposing) {
+      event.preventDefault();
+      paletteOpen = false;
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
+      if (event.repeat) return;
       closeShellOverlays();
       paletteOpen = !paletteOpen;
       shortcutsOpen = false;
