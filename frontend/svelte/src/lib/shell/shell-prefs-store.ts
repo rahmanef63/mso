@@ -256,9 +256,10 @@ export function buildShellTweaksPatch(
  * Policy:
  * - Explicit override (`macos`/`windows`/`dashboard`/`ios`/`android`) always wins.
  * - `override === "auto"`:
- *   - Viewport <= 640px (phone portrait / cover screen): uses `prefs.mobile`
+ *   - Viewport <= 640px, or a phone in any orientation (callers pass `shellSurfaceWidth`):
+ *     uses `prefs.mobile`
  *     (default `ios`, or `android` when user has not stored a custom choice and UA is Android).
- *   - Viewport > 640px (desktop, tablet 768-1024px, landscape phone, unfolded foldable, Windows):
+ *   - Viewport > 640px (desktop, tablet 768-1024px, unfolded foldable, Windows):
  *     uses `prefs.desktop` (historical default `macos`; explicit `windows` or `dashboard` persists).
  */
 export function resolveActiveShell(

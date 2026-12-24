@@ -96,6 +96,9 @@ export function appleModeFromProp(prop?: string | null): AppleDeviceMode {
   return spec ? spec.id : "auto";
 }
 
+/** Below this height the Settings and Files panes have no usable room. */
+export const IPAD_SPLIT_MIN_HEIGHT_PX = 600;
+
 export function resolveAppleDevice(viewportWidth: number): AppleDeviceId {
   const autoDevices = APPLE_DEVICES.filter((d) => d.auto).sort((a, b) => a.maxW - b.maxW);
   for (const device of autoDevices) {

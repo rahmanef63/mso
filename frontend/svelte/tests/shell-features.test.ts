@@ -4,7 +4,9 @@ import {
   CHROME_PROFILES,
   isChromeChoice,
   isChromeProfile,
+  isPhoneScreen,
   resolveChromeProfile,
+  shellSurfaceWidth,
 } from "../src/lib/shell/chrome-profile.ts";
 import { filterCommands, type CommandItem } from "../src/lib/shell/command-palette.ts";
 import {
@@ -43,6 +45,21 @@ test("chrome-profile validates choices and resolves explicit and auto profiles",
   assert.equal(resolveChromeProfile("auto", 390, "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)"), "ios");
   assert.equal(resolveChromeProfile("auto", 412, "Mozilla/5.0 (iPad; CPU OS 17_0)"), "ios");
   assert.equal(resolveChromeProfile("auto", 360), "ios");
+});
+
+test("a phone keeps the mobile surface in landscape, larger touch screens do not", () => {
+  const screen = (coarsePointer: boolean, screenWidth: number, screenHeight: number) =>
+    isPhoneScreen({ coarsePointer, screenWidth, screenHeight });
+  assert.equal(screen(true, 390, 844), true);
+  assert.equal(screen(true, 844, 390), true);
+  assert.equal(screen(true, 932, 430), true);
+  assert.equal(screen(true, 744, 1133), false, "iPad mini");
+  assert.equal(screen(true, 673, 841), false, "unfolded foldable");
+  assert.equal(screen(false, 844, 390), false, "mouse-driven screen");
+  assert.equal(screen(true, 0, 0), false, "unknown screen size");
+  assert.equal(shellSurfaceWidth(932, true), 640);
+  assert.equal(shellSurfaceWidth(390, true), 390);
+  assert.equal(shellSurfaceWidth(932, false), 932);
 });
 
 test("filterCommands performs case-insensitive substring scoring across label, keywords, and category", () => {

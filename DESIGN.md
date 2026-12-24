@@ -34,7 +34,8 @@ presentation profiles in `frontend/svelte/src/lib/shell/shell-design.ts`
 `frontend/svelte/src/lib/shell/os-chrome.css`. Shared behaviour, per-shell presentation:
 see `docs/FRONTEND-CONTRACT.md`.
 
-The mobile boundary is `MOBILE_VIEWPORT_MAX_PX = 640` (`chrome-profile.ts:11`).
+The mobile boundary is `MOBILE_VIEWPORT_MAX_PX = 640` (`chrome-profile.ts:11`). A phone (coarse
+pointer, shorter screen side up to 500px) stays on the mobile surface when it is rotated.
 
 ## 2. Palette
 
