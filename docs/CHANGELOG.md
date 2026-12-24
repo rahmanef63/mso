@@ -23,6 +23,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `mcp` group compact tool descriptions by provider
 
+**Tests**
+
+- `rust` encode every dot of the auth/me test tokens
+
 ## 2026-12-23
 
 **Added**

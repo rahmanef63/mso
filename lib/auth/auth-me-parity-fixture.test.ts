@@ -31,7 +31,7 @@ function cookieHeader(template: string) {
     if (damage === "other") return sign(fixture.payloads[name], `${fixture.secret}-other`);
     if (damage === "swapped") return `${Buffer.from(fixture.payloads.operator).toString("base64url")}.${token.split(".")[1]}`;
     if (damage === "cut") return token.slice(0, -1);
-    if (damage === "encoded") return token.replace(".", "%2E");
+    if (damage === "encoded") return token.replaceAll(".", "%2E");
     return token;
   });
 }

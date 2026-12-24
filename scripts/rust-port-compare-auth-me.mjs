@@ -66,7 +66,7 @@ async function compareSessions() {
   await compare("query string", cookie(session()), { ...yes, target: `${ME}?fresh=1` });
   await compare("a refused cookie before a good one", { headers: { Cookie: `__Host-session=${session({ expires_at: 1 })}; session=${session()}` } }, yes);
   await compare("an unverified cookie before a good one", { headers: { Cookie: `__Host-session=junk.junk; session=${session()}` } }, { ...yes, by: "bun" });
-  await compare("percent-encoded token", cookie(session().replace(".", "%2E")), yes);
+  await compare("percent-encoded token", cookie(session().replaceAll(".", "%2E")), yes);
   await compare("no cookie", {}, no);
   await compare("another cookie", cookie("dark", "theme"), no);
   await compare("empty session", cookie(""), viaBun);
