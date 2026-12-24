@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { promises as fs, constants as fsConstants } from "node:fs";
+import path from "node:path";
 import { SecurityStoreBusyError } from "./security-store-busy";
 import { busyReason, pidIsGone } from "./security-store-diagnosis";
 import { pinSecurityStorePath } from "./security-store-path";
@@ -42,39 +43,27 @@ async function abandoned(lockPath: string, staleMs: number): Promise<boolean> {
   }
 }
 
-async function openExclusive(lockPath: string, token: string): Promise<HeldLock> {
-  // Build the complete owner record under a private candidate name, then publish it
-  // with one atomic hard-link. A competing recoverer can never observe an empty or
-  // partially-written live lock.
-  const candidate = `${lockPath}.${randomUUID()}.candidate`;
+/** Only the completed record is ever linked at a public lock name. Keep the
+ * random candidate in the same pinned directory, and clean up our own file even
+ * when a write, fsync, close, link or callback fails. Never unlink a competitor. */
+async function withOwnerRecord<T>(
+  lockPath: string,
+  token: string,
+  use: (candidate: string) => Promise<T>,
+): Promise<T> {
+  const candidate = path.join(path.dirname(lockPath), `.mso-lock-${randomUUID()}.candidate`);
   const handle = await fs.open(candidate, "wx", 0o600);
   try {
-    await handle.writeFile(token, "utf8");
-    await handle.sync();
-  } finally {
-    await handle.close().catch(() => undefined);
-  }
-  try {
-    await fs.link(candidate, lockPath);
-  } finally {
-    await fs.unlink(candidate).catch(() => undefined);
-  }
-  return { token };
+    try {
+      await handle.writeFile(token, "utf8");
+      await handle.sync();
+    } finally { await handle.close(); }
+    return await use(candidate);
+  } finally { await fs.unlink(candidate).catch(() => undefined); }
 }
 
-async function openRecoveryGuard(lockPath: string, token: string): Promise<HeldLock> {
-  // Recovery guards are never auto-broken: if their owner crashes at any point,
-  // leaving even an empty guard behind is intentionally fail-closed. Unlike the
-  // primary lock, there is therefore no need to fsync a candidate before trying
-  // to publish it. O_EXCL rejects losing contenders before they write/fsync,
-  // avoiding an fsync convoy when many callers wait on one security store.
-  const handle = await fs.open(lockPath, "wx", 0o600);
-  try {
-    await handle.writeFile(token, "utf8");
-    await handle.sync();
-  } finally {
-    await handle.close().catch(() => undefined);
-  }
+async function openExclusive(lockPath: string, token: string): Promise<HeldLock> {
+  await withOwnerRecord(lockPath, token, (candidate) => fs.link(candidate, lockPath));
   return { token };
 }
 
@@ -93,22 +82,34 @@ async function release(lockPath: string, held: HeldLock): Promise<void> {
 
 async function acquire(lockPath: string, timings: Required<SecurityStoreLockTimings>): Promise<HeldLock> {
   const token = `${process.pid}:${randomUUID()}`;
+  const guard = { token: `${process.pid}:${randomUUID()}` };
   const recoveryPath = `${lockPath}.recovery`;
   const deadline = Date.now() + timings.busyTimeoutMs;
 
+  // Stage this guard once, not once per retry. A storage failure before link
+  // leaves no published guard; EEXIST on a held guard does not trigger an fsync.
+  return withOwnerRecord(recoveryPath, guard.token, (candidate) =>
+    acquireWithGuard(lockPath, token, recoveryPath, guard, candidate, deadline, timings));
+}
+
+async function acquireWithGuard(
+  lockPath: string, token: string, recoveryPath: string, guard: HeldLock,
+  candidate: string, deadline: number, timings: Required<SecurityStoreLockTimings>,
+): Promise<HeldLock> {
   while (true) {
     // Every contender takes the recovery guard before inspecting or publishing the
     // primary lock. Without this shared acquisition gate, a stale-lock recoverer can
     // stat an old lock, observe ENOENT while its owner releases, then unlink a newly
     // published live lock at the same pathname (a classic check/unlink ABA race).
-    let gate: HeldLock | null = null;
+    let acquired = false;
     try {
-      gate = await openRecoveryGuard(recoveryPath, `${process.pid}:${randomUUID()}`);
+      await fs.link(candidate, recoveryPath);
+      acquired = true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
 
-    if (gate) {
+    if (acquired) {
       try {
         try {
           // Publish the primary lock before releasing the gate. A recoverer that
@@ -138,7 +139,7 @@ async function acquire(lockPath: string, timings: Required<SecurityStoreLockTimi
         // Recovery guards are deliberately NOT auto-broken. A crashed guard causes
         // an availability failure requiring manual cleanup, never a revocation-losing
         // race. Normal acquisition holds this guard only for the short publish step.
-        await release(recoveryPath, gate);
+        await release(recoveryPath, guard);
       }
     }
 

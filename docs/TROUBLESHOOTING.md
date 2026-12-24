@@ -579,13 +579,18 @@ what happened to your request, and MCP clients get the same facts in `_meta["mso
 | `outcome=no_change` | A read was refused. Nothing changed. |
 | `outcome=unknown` | Part of the work may have been done. Check the current state before you repeat it. |
 | `reason=active_owner` | A running process holds the lock. |
-| `reason=contended` | Several callers were waiting at once. |
+| `reason=contended` | The time budget expired without identifying a primary owner or an abandoned guard. This is not proof of parallel callers or of a stale lock. |
 | `reason=abandoned_guard` | A process was interrupted while it was taking the lock. Waiting does not help. |
 | `retryable=true` | Wait 2 seconds and try again, at most 3 times. |
 
 `mso_browser` status and plain file reads do not use this lock. They can work while `workflow_start`
 and shell commands are refused, because those two first prepare the session's artifact folder
-(`category=session_artifacts`). A healthy status read therefore does not prove that workflows can start.
+(`category=session_artifacts`). This concerns the session artifact lease, not the GitHub credential.
+A healthy status read therefore does not prove that workflows can start.
+
+New acquisitions write and sync a private staging record before publishing the recovery guard. A
+storage failure before that publication fails the request without leaving a new guard. This does
+not clear an existing guard or change the fail-closed rule after a crash during acquisition.
 
 If it keeps happening, look for the reported `ref` in the server log, then list the lock files. Both
 commands read names and ages only:
@@ -598,7 +603,7 @@ journalctl --user -u mso.service --since "1 hour ago" | grep "security-store"
 find ~/.mso -name "*.lock" -mmin +5 -o -name "*.lock.recovery" -mmin +5
 ```
 
-An empty list means the lock was only busy for a moment. A `.lock` whose process has ended is recovered
+An empty list only means no lock met that age filter when checked. A `.lock` whose process has ended is recovered
 by the next caller. A `.lock.recovery` file is never removed automatically, because removing it while
 another process is working could undo a revocation. To clear one, stop MSO, make sure no `mso` command
 is running, delete only that `.lock.recovery` file, and start MSO again. Never delete the JSON file next

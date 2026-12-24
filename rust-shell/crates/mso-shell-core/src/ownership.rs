@@ -1,0 +1,43 @@
+//! Which runtime owns each route while MSO moves from Bun to Rust.
+//!
+//! The replacement server (`mso-server`) and the shell host both read this table, so one
+//! line moves a group and reverting that line moves it back (`docs/RUST-PORT.md`).
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owner {
+    Rust,
+    Bun,
+}
+
+/// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
+/// stays on Bun.
+pub const ROUTES: &[(&str, Owner)] = &[
+    // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
+    // process, and the installer uses that to prove that Bun restarted.
+    ("/api/health", Owner::Rust),
+    (crate::sys_api::STATS, Owner::Rust),
+    (crate::sys_api::PROCESSES, Owner::Rust),
+];
+
+/// The runtime that serves `path` today.
+pub fn owner_of(path: &str) -> Owner {
+    ROUTES
+        .iter()
+        .find(|(pattern, _)| match pattern.strip_suffix("/*") {
+            Some(prefix) => {
+                path == prefix
+                    || path.strip_prefix(prefix).is_some_and(|rest| rest.starts_with('/'))
+            }
+            None => *pattern == path,
+        })
+        .map_or(Owner::Bun, |(_, owner)| *owner)
+}
+
+/// Whether the shell host answers host metrics itself unless told otherwise. The readers
+/// need Linux `/proc`; other systems keep the Bun path.
+pub fn native_metrics_by_default() -> bool {
+    cfg!(target_os = "linux")
+        && [crate::sys_api::STATS, crate::sys_api::PROCESSES]
+            .iter()
+            .all(|path| owner_of(path) == Owner::Rust)
+}
