@@ -1,0 +1,114 @@
+//! The read-only half of the cockpit session check, ported from `lib/auth/`, and
+//! `GET /api/auth/me` on top of it.
+//!
+//! Bun still signs sessions, writes the device store and keeps screen-capture sessions in
+//! its own memory. So the check has a third answer besides signed in and signed out: ask
+//! Bun. Rust answers when there is no session cookie, or when the signature matches: that
+//! is what proves that this process and Bun hold the same secret. Every other cookie goes to
+//! Bun, so a wrong or missing secret here can never sign anyone out.
+//!
+//! Nothing here writes, logs a cookie, or puts a secret in an error or `Debug` output.
+
+mod cookies;
+mod devices;
+mod source;
+mod token;
+
+use mso_shell_core::ownership::AUTH_ME;
+use mso_shell_core::proxy::{ForwardRequest, ProxyResponse};
+
+pub use devices::Role;
+pub use source::SessionSource;
+
+/// What the cookies of one request amount to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Check {
+    SignedIn(SignedIn),
+    SignedOut,
+    /// Only Bun can tell. The reason is a fixed text, never request or store data.
+    AskBun(&'static str),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignedIn {
+    pub device_id: String,
+    pub device_label: String,
+    pub role: Role,
+}
+
+/// `getSessionContext` in `lib/auth/require-session.ts`: the first acceptable cookie wins,
+/// `__Host-session` before `session`.
+pub fn check(
+    source: &SessionSource,
+    host: Option<&str>,
+    cookie: Option<&str>,
+    now_ms: f64,
+) -> Check {
+    let settings = match source.load(host) {
+        Ok(settings) => settings,
+        Err(reason) => return Check::AskBun(reason),
+    };
+    // Bun reads the store before it looks at a cookie, and creates the session policy when
+    // there is none. A store it would refuse or change is therefore left to it.
+    let store = match devices::Store::read(&settings.device_store) {
+        Ok(store) => store,
+        Err(reason) => return Check::AskBun(reason),
+    };
+    let Some(candidates) = cookies::session_candidates(cookie.unwrap_or_default()) else {
+        return Check::AskBun("a cookie is not plain ASCII");
+    };
+    for candidate in candidates {
+        let payload = match token::verify(&candidate, &settings.secret, now_ms) {
+            token::Verdict::Valid(payload) => payload,
+            token::Verdict::Refused => continue,
+            token::Verdict::Unknown(reason) => return Check::AskBun(reason),
+        };
+        if payload.cookie_scope != devices::COOKIE_SCOPE || payload.cookie_epoch != store.epoch {
+            continue;
+        }
+        let Some(device) = store.approved(&payload.device_id) else {
+            continue;
+        };
+        if !device.accepts(&payload) {
+            continue;
+        }
+        return Check::SignedIn(SignedIn {
+            device_label: device.label(),
+            role: device.role,
+            device_id: payload.device_id,
+        });
+    }
+    Check::SignedOut
+}
+
+/// Answers `GET /api/auth/me`, or `None` when the request has to go to Bun.
+pub fn respond(source: &SessionSource, request: &ForwardRequest<'_>) -> Option<ProxyResponse> {
+    let path = request.target.split('?').next();
+    if request.method != "GET" || path != Some(AUTH_ME) || !request.body.is_empty() {
+        return None;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let body = match check(source, request.host, request.cookie, now.as_millis() as f64) {
+        Check::SignedIn(user) => format!(
+            r#"{{"authenticated":true,"deviceId":{},"deviceLabel":{},"role":"{}"}}"#,
+            serde_json::Value::from(user.device_id),
+            serde_json::Value::from(user.device_label),
+            user.role.as_str(),
+        ),
+        Check::SignedOut => {
+            r#"{"authenticated":false,"deviceId":null,"deviceLabel":null,"role":null}"#.into()
+        }
+        Check::AskBun(_) => return None,
+    };
+    Some(ProxyResponse {
+        status: 200,
+        content_type: "application/json".into(),
+        extra_headers: vec![
+            ("X-MSO-Native-Handler".into(), "session".into()),
+            ("Cache-Control".into(), "no-store".into()),
+        ],
+        body: body.into_bytes(),
+    })
+}

@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` answer who is signed in from the shell host
 - `integrations` preview and retry a cancelled CI job on the reviewed GitHub head
 - `integrations` verify GitHub access and publish a reviewed branch and draft PR
 - `rust` answer host metrics in Rust from the shell host
@@ -21,6 +22,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Changed**
 
 - `mcp` group compact tool descriptions by provider
+
+**Tests**
+
+- `rust` encode every dot of the auth/me test tokens
 
 ## 2026-12-23
 

@@ -9,6 +9,7 @@ use mso_server::{
     app,
     config::{package_version, RuntimeInfo},
 };
+use mso_session::SessionSource;
 use tower::ServiceExt;
 
 fn runtime(pairs: &[(&str, &str)]) -> Arc<RuntimeInfo> {
@@ -24,8 +25,13 @@ fn runtime(pairs: &[(&str, &str)]) -> Arc<RuntimeInfo> {
     }))
 }
 
+fn no_sessions() -> Arc<SessionSource> {
+    let state = std::path::Path::new("/nonexistent");
+    Arc::new(SessionSource::new(state, None, |_| None))
+}
+
 async fn get(info: Arc<RuntimeInfo>, path: &str) -> (StatusCode, Option<String>, String) {
-    let response = app(info, None)
+    let response = app(info, None, no_sessions())
         .oneshot(Request::get(path).body(Body::empty()).unwrap())
         .await
         .unwrap();

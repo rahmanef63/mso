@@ -33,7 +33,7 @@ pub async fn read(
     }
 }
 
-fn into_response(reply: ProxyResponse) -> Result<Response, axum::http::Error> {
+pub(crate) fn into_response(reply: ProxyResponse) -> Result<Response, axum::http::Error> {
     let mut response = Response::builder()
         .status(reply.status)
         .header(header::CONTENT_TYPE, reply.content_type);

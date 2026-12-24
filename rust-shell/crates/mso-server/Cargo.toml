@@ -17,6 +17,7 @@ path = "src/bin/fixture_home.rs"
 # Crate policy (docs/RUST-PORT.md): common, widely used crates are allowed. Versions are
 # pinned by the committed Cargo.lock, CI builds with --locked and runs cargo deny.
 [dependencies]
+mso-session = { version = "0.1.0", path = "../mso-session" }
 mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 serde = { version = "1", features = ["derive"] }

@@ -303,7 +303,7 @@ export async function startRustHost(apiOrigin) {
   if (!existsSync(RUST_BIN)) return null;
   let stdout = "";
   let stderr = "";
-  const proc = spawn(RUST_BIN, ["--assets", BUILD_DIR, "--port", "0", "--api-origin", apiOrigin], {
+  const proc = spawn(RUST_BIN, ["--assets", BUILD_DIR, "--port", "0", "--api-origin", apiOrigin, "--no-native-session"], {
     stdio: ["ignore", "pipe", "pipe"],
   });
   const origin = await new Promise((resolve, reject) => {

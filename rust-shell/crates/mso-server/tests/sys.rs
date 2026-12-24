@@ -2,6 +2,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::{
@@ -10,6 +11,7 @@ use axum::{
 };
 use http_body_util::BodyExt;
 use mso_server::{app, config::RuntimeInfo, sys::BunOrigin};
+use mso_session::SessionSource;
 use mso_shell_core::{
     origin::parse_loopback_origin,
     sys_api::{PROCESSES, STATS},
@@ -46,7 +48,8 @@ async fn call(
         request = request.header(header::COOKIE, cookie);
     }
     let runtime = Arc::new(RuntimeInfo::from_lookup(|_| None));
-    let response = app(runtime, bun)
+    let sessions = SessionSource::new(Path::new("/nonexistent"), None, |_| None);
+    let response = app(runtime, bun, Arc::new(sessions))
         .oneshot(request.body(Body::empty()).unwrap())
         .await
         .unwrap();

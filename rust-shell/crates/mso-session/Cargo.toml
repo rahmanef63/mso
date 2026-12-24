@@ -1,0 +1,15 @@
+[package]
+name = "mso-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Read-only cockpit session check for the MSO Rust port, and GET /api/auth/me on top of it (docs/RUST-PORT.md)."
+
+# ring: HMAC-SHA256 with a constant-time comparison. base64 + serde_json: the token payload
+# and the device store. All three were already in Cargo.lock through mso-infra and mso-vault.
+[dependencies]
+mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
+base64 = "0.22"
+ring = "0.17"
+serde_json = "1"

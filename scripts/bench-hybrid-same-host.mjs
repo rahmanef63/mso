@@ -119,7 +119,7 @@ try {
   const spawnStart = performance.now();
   hostProc = spawn(opts.rustBin, [
     "--assets", opts.assetsDir, "--port", "0", "--api-origin", apiOrigin,
-    "--native-metrics", "--native-fs-root", jailDir,
+    "--native-metrics", "--no-native-session", "--native-fs-root", jailDir,
   ], { stdio: ["ignore", "pipe", "pipe"] });
 
   let stdout = "", stderr = "";

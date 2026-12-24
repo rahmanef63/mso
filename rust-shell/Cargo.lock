@@ -680,11 +680,22 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "http-body-util",
+ "mso-session",
  "mso-shell-core",
  "serde",
  "serde_json",
  "tokio",
  "tower",
+]
+
+[[package]]
+name = "mso-session"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "mso-shell-core",
+ "ring",
+ "serde_json",
 ]
 
 [[package]]
@@ -700,6 +711,7 @@ name = "mso-shell-host"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.2.17",
+ "mso-session",
  "mso-shell-core",
  "serde",
  "serde_json",
