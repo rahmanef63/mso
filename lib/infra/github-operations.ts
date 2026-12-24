@@ -1,6 +1,8 @@
 import { looksLikeCredential } from "./provider-public-data";
 import { directConnectionValues } from "./connection-service";
 import { IntegrationError, type ConnectionSelector } from "./identity";
+import { pushBranch } from "./github-push";
+import { assertWritable, checkPull, markReady, repositoryAccess, retryCancelledJob } from "./github-repository";
 import { request, obj } from "./http";
 
 const API = "https://api.github.com";
@@ -65,7 +67,11 @@ function checkRows(checks: Json, token: string) {
     const row = obj(value);
     if (typeof row.name !== "string" || typeof row.status !== "string" || !["queued", "in_progress", "completed", "waiting", "requested", "pending"].includes(row.status)) throw new IntegrationError("github_check_invalid", 409);
     if (row.status === "completed" && !["success", "neutral", "skipped", "failure", "cancelled", "timed_out", "action_required", "startup_failure", "stale"].includes(String(row.conclusion))) throw new IntegrationError("github_check_invalid", 409);
-    return { name: publicText(row.name, token, 200), status: row.status, conclusion: row.status === "completed" ? String(row.conclusion) : null, app: publicText(obj(row.app).name, token, 100) };
+    const job = obj(row.app).slug === "github-actions" && typeof row.details_url === "string"
+      ? /^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/actions\/runs\/(\d+)\/job\/(\d+)$/.exec(row.details_url) : null;
+    const ids = job && Number.isSafeInteger(+job[1]) && Number.isSafeInteger(+job[2])
+      ? { runId: +job[1], jobId: +job[2] } : {};
+    return { ...ids, name: publicText(row.name, token, 200), status: row.status, conclusion: row.status === "completed" ? String(row.conclusion) : null, app: publicText(obj(row.app).name, token, 100) };
   });
   return rows;
 }
@@ -100,6 +106,18 @@ export async function runGithubOperation(operation: string, args: Record<string,
   if (payload.includes(token) || looksLikeCredential(payload)) throw new IntegrationError("secret_input_forbidden");
   const owner = slug(args.owner, "owner"), repo = slug(args.repo, "repo");
   if (pinnedOwner && pinnedOwner.toLowerCase() !== owner.toLowerCase()) throw new IntegrationError("github_owner_mismatch", 403);
+  const guarded = operation === "github.branch.push" || operation === "github.pr.ready" ||
+    operation === "github.repo.access" || operation === "github.check.retry" || args.expectedLogin !== undefined || args.repoId !== undefined ||
+    args.baseSha !== undefined || (operation === "github.pr.create" && args.sha !== undefined);
+  const scope = guarded ? await repositoryAccess(token, owner, repo, args, (await call(token, API + "/user")).login,
+    path => call(token, endpoint(owner, repo, path))) : undefined;
+  if (scope) {
+    if (operation === "github.repo.access") return scope.inspect();
+    assertWritable(args, scope.receipt);
+    if (operation === "github.check.retry") return retryCancelledJob(args, scope.receipt.defaultBranch,
+      path => call(token, endpoint(owner, repo, path)), path => call(token, endpoint(owner, repo, path), "POST", { enable_debug_logging: false }));
+    if (operation === "github.branch.push") return pushBranch(token, { owner, repo, ...scope.receipt }, args, scope.readRef);
+  }
   const boundedBody = (v: unknown) => { if (v !== undefined && (typeof v !== "string" || v.length > 65536)) throw new IntegrationError("invalid_body"); return v ?? ""; };
   if (operation === "github.issue.create") {
     const body: Json = { title: text(args.title, "title", 256), body: boundedBody(args.body) };
@@ -112,10 +130,20 @@ export async function runGithubOperation(operation: string, args: Record<string,
   if (operation === "github.pr.create") {
     const body: Json = { title: text(args.title, "title", 256), head: refName(args.head), base: refName(args.base), body: boundedBody(args.body) };
     if (args.draft !== undefined) { if (typeof args.draft !== "boolean") throw new IntegrationError("invalid_draft"); body.draft = args.draft; }
-    return metadata(await call(token, endpoint(owner, repo, "/pulls"), "POST", body), token);
+    if (scope) {
+      if (args.base !== scope.receipt.defaultBranch || args.draft !== true || args.head === args.base) throw new IntegrationError("github_draft_required");
+      if (await scope.readRef(refName(args.head)) !== args.sha) throw new IntegrationError("github_head_sha_changed", 409);
+    }
+    const created = await call(token, endpoint(owner, repo, "/pulls"), "POST", body);
+    if (scope) {
+      checkPull(created, args, scope.receipt.defaultBranch);
+      if (created.draft !== true) throw new IntegrationError("github_draft_unconfirmed", 409);
+      return { ...metadata(created, token), draft: true, sha: args.sha };
+    }
+    return metadata(created, token);
   }
   if (operation === "github.commit.status") return commitSummary(token, owner, repo, refName(args.ref));
-  if (operation === "github.pr.merge") {
+  if (operation === "github.pr.merge" || operation === "github.pr.ready") {
     const number = args.number;
     if (!Number.isSafeInteger(number) || Number(number) < 1) throw new IntegrationError("invalid_number");
     const requestedSha = args.sha === undefined ? undefined : text(args.sha, "sha", 64), method = args.method ?? "merge";
@@ -123,11 +151,17 @@ export async function runGithubOperation(operation: string, args: Record<string,
     const pr = await call(token, endpoint(owner, repo, `/pulls/${number}`));
     const sha = text(obj(pr.head).sha, "head_sha", 64);
     if (requestedSha && requestedSha !== sha) throw new IntegrationError("github_head_sha_changed", 409);
-    if (!COMMIT.test(sha) || pr.draft === true || pr.state !== "open" || pr.mergeable !== true ||
-        ["blocked", "dirty", "behind", "unknown"].includes(String(pr.mergeable_state)))
+    if (scope) checkPull(pr, args, scope.receipt.defaultBranch);
+    const ready = operation === "github.pr.ready";
+    const blocked = scope ? pr.mergeable_state !== "clean" || pr.draft !== false || method !== "merge" :
+      pr.draft === true || ["blocked", "dirty", "behind", "unknown"].includes(String(pr.mergeable_state));
+    if (!COMMIT.test(sha) || pr.state !== "open" || (!ready && (pr.mergeable !== true || blocked)))
       throw new IntegrationError("github_pull_request_blocked", 409);
     const summary = await commitSummary(token, owner, repo, sha);
     if (summary.sha !== sha || summary.state !== "success") throw new IntegrationError("github_checks_not_green", 409);
+    if (scope && summary.checks.some(run => run.conclusion !== "success")) throw new IntegrationError("github_checks_not_green", 409);
+    if (scope && await scope.readRef(scope.receipt.defaultBranch) !== args.baseSha) throw new IntegrationError("github_base_sha_changed", 409);
+    if (ready) return markReady(pr, sha, body => call(token, API + "/graphql", "POST", body));
     const merged = await call(token, endpoint(owner, repo, `/pulls/${number}/merge`), "PUT", { sha, merge_method: method });
     if (merged.merged !== true || typeof merged.sha !== "string" || !COMMIT.test(merged.sha)) throw new IntegrationError("github_merge_not_confirmed", 409);
     return { merged: true, number, sha: merged.sha };
