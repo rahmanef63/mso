@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` load phone metric styles with the iOS Home screen
 - `shell` reserve iPhone search space at large text sizes
 - `shell` dismiss Control Center before switching away from iOS
 - `shell` keep memory capacity visible in the compact iPhone monitor
