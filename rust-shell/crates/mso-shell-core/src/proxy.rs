@@ -446,7 +446,9 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: 
                 }
                 // Bun decides how its own documents, shared files and feature assets are
                 // sandboxed. Dropping one of these serves them as plain cockpit pages.
-                "content-security-policy" | "x-frame-options" if matches!(mode, UpstreamMode::Api { .. }) => {
+                "content-security-policy" | "x-frame-options" | "permissions-policy"
+                    if matches!(mode, UpstreamMode::Api { .. }) =>
+                {
                     extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
                 "content-disposition" | "retry-after" => {
@@ -516,6 +518,32 @@ mod tests {
             None,
         ).unwrap();
         assert_eq!(response.extra_headers, vec![("Content-Security-Policy".into(), "sandbox".into())]);
+    }
+
+    #[test]
+    fn permissions_policy_is_optional_and_keeps_first_party_field_lines_in_order() {
+        let raw = b"HTTP/1.1 200 OK\r\n\
+                    pErMiSsIoNs-PoLiCy: camera=(), microphone=()\r\n\
+                    Content-Security-Policy: sandbox\r\n\
+                    PERMISSIONS-POLICY: clipboard-write=(), usb=()\r\n\
+                    X-Frame-Options: SAMEORIGIN\r\n\r\n";
+        for forward_authorization in [false, true] {
+            let mode = UpstreamMode::Api { forward_authorization };
+            let absent = parse_http_response(b"HTTP/1.1 200 OK\r\n\r\n", mode, false, None).unwrap();
+            assert!(absent.extra_headers.is_empty());
+            let response = parse_http_response(raw, mode, false, None).unwrap();
+            assert_eq!(
+                response.extra_headers,
+                vec![
+                    ("pErMiSsIoNs-PoLiCy".into(), "camera=(), microphone=()".into()),
+                    ("Content-Security-Policy".into(), "sandbox".into()),
+                    ("PERMISSIONS-POLICY".into(), "clipboard-write=(), usb=()".into()),
+                    ("X-Frame-Options".into(), "SAMEORIGIN".into()),
+                ]
+            );
+        }
+        let managed = parse_http_response(raw, UpstreamMode::ManagedApp("hermes"), false, None).unwrap();
+        assert_eq!(managed.extra_headers, vec![("Content-Security-Policy".into(), "sandbox".into())]);
     }
 
     #[test]

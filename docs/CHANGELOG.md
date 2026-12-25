@@ -6,12 +6,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-25
 
-**Tests**
+**Added**
 
-- `shell` exercise iPhone grid and Dock launches in the OS matrix
+- `shell` streamline iPhone Home, Library search and Mac workspace controls
 
 **Fixed**
 
+- `proxy` preserve first-party Permissions-Policy response headers
 - `shell` load phone metric styles with the iOS Home screen
 - `shell` reserve iPhone search space at large text sizes
 - `shell` dismiss Control Center before switching away from iOS
@@ -21,6 +22,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `integrations` keep decorative initials separate from workspace labels
 - `shell` keep command selection visible and discard canceled window gestures
 
+**Tests**
+
+- `shell` exercise iPhone grid and Dock launches in the OS matrix
+
 **Docs**
 
 - `shell` record search and window cancellation checks
@@ -29,7 +34,6 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
-- `shell` streamline iPhone Home, Library search and Mac workspace controls
 - `creative` add images as layers and resize layers on the canvas
 - `creative` export reels as video and open files dropped from Files
 - `files` click selects, double click opens, with selection box and drag to move

@@ -176,6 +176,9 @@ describe("the Camoufox split-origin VNC bridge", () => {
     const proxy = await load();
     const root = await proxy(vnc(viewerCookie(), CAMOUFOX_VIEWER_PUBLIC_PREFIX));
     expect(new URL(rewriteOf(root)!).pathname).toBe("/vnc.html");
+    expect(root.headers.get("permissions-policy")).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()",
+    );
     expect(root.headers.get("cache-control")).toBe("no-store, no-transform");
     const res = await proxy(vnc(
       viewerCookie(),

@@ -69,6 +69,52 @@ fn protective_headers_from_bun_reach_the_browser() {
 }
 
 #[test]
+fn policy_follows_proxied_documents_and_errors_without_becoming_a_host_default() {
+    // Use the viewer-specific value as a fixture. The actual viewer runs on a separate origin.
+    let (server, requests) = host(
+        "HTTP/1.1 200 OK\r\n\
+         Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()\r\n\r\n",
+    );
+    let head = send(&server, "HEAD /integrations/embed HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    let forwarded = requests.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert!(forwarded.starts_with("HEAD /integrations/embed "));
+    assert!(head.starts_with("HTTP/1.1 200 OK\r\n") && head.ends_with("\r\n\r\n"), "{head}");
+    assert!(head.contains(
+        "\r\nPermissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()\r\n"
+    ));
+    assert_eq!(head.to_ascii_lowercase().matches("permissions-policy:").count(), 1);
+
+    let get = "GET /api/v1/temp-share/abc HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";
+    let (missing, _) =
+        host("HTTP/1.1 404 Not Found\r\nPermissions-Policy: clipboard-write=()\r\n\r\nmissing");
+    let out = send(&missing, get);
+    assert!(out.starts_with("HTTP/1.1 404 Not Found\r\n") && out.ends_with("\r\n\r\nmissing"));
+    assert!(out.contains("\r\nPermissions-Policy: clipboard-write=()\r\n"));
+    let (plain, _) = host("HTTP/1.1 200 OK\r\n\r\nplain");
+    let out = send(&plain, get);
+    assert!(out.starts_with("HTTP/1.1 200 OK\r\n") && out.ends_with("\r\n\r\nplain"));
+    assert!(!out.to_ascii_lowercase().contains("permissions-policy:"));
+}
+
+#[test]
+fn same_fields_have_distinct_cockpit_and_managed_boundaries() {
+    let (server, _) = host(
+        "HTTP/1.1 200 OK\r\nContent-Security-Policy: sandbox\r\n\
+         X-Frame-Options: SAMEORIGIN\r\nPermissions-Policy: clipboard-write=(self)\r\n\r\nok",
+    );
+    let api = send(&server, "GET /api/v1/temp-share/abc HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+    let managed = send(&server, "GET / HTTP/1.1\r\nHost: hermes.apps.example.test\r\n\r\n");
+    for out in [&api, &managed] {
+        assert!(out.starts_with("HTTP/1.1 200 OK\r\n") && out.ends_with("\r\n\r\nok"));
+        assert!(out.contains("\r\nContent-Security-Policy: sandbox\r\n"));
+    }
+    assert!(api.contains("\r\nPermissions-Policy: clipboard-write=(self)\r\n"));
+    assert!(api.contains("\r\nX-Frame-Options: SAMEORIGIN\r\n"));
+    let managed = managed.to_ascii_lowercase();
+    assert!(!managed.contains("permissions-policy:") && !managed.contains("x-frame-options:"));
+}
+
+#[test]
 fn a_redirect_keeps_its_location() {
     let (server, _requests) =
         host("HTTP/1.1 303 See Other\r\nLocation: https://mso.example.test/integrations?google=retry\r\n\r\n");

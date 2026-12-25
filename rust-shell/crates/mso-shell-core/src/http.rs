@@ -380,6 +380,40 @@ mod tests {
     use std::net::TcpListener;
 
     #[test]
+    fn writer_keeps_policy_lines_but_drops_fields_containing_cr_or_lf() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let extra = [
+            ("Permissions-Policy".into(), "camera=(), microphone=()".into()),
+            ("Permissions-Policy".into(), "invalid\rsuffix".into()),
+            ("Permissions-Policy".into(), "invalid\nsuffix".into()),
+            ("invalid\rname".into(), "camera=()".into()),
+            ("invalid\nname".into(), "camera=()".into()),
+            ("pErMiSsIoNs-PoLiCy".into(), "clipboard-write=(self)".into()),
+        ];
+        write_response(&mut server, 200, "text/plain", &extra, b"ok").unwrap();
+        drop(server);
+        let mut out = String::new();
+        client.read_to_string(&mut out).unwrap();
+        let (head, body) = out.split_once("\r\n\r\n").unwrap();
+        assert_eq!(body, "ok");
+        assert!(!head.contains("invalid"));
+        let fields: Vec<_> = head
+            .split("\r\n")
+            .filter(|line| line.to_ascii_lowercase().starts_with("permissions-policy:"))
+            .collect();
+        assert_eq!(
+            fields,
+            [
+                "Permissions-Policy: camera=(), microphone=()",
+                "pErMiSsIoNs-PoLiCy: clipboard-write=(self)",
+            ]
+        );
+    }
+
+    #[test]
     fn a_dripping_client_is_cut_off() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
