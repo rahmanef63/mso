@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` keep memory capacity visible in the compact iPhone monitor
 - `shell` keep macOS resize grips above the title bar
 - `shell` cancel pending search and ignore held shortcut repeats
 - `integrations` keep decorative initials separate from workspace labels
