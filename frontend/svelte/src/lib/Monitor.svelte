@@ -148,11 +148,17 @@
           <p class="monitor-note">Metrics unavailable. Open Details to retry.</p>
         {:else if snapshot}
           <dl class="phone-metrics">
-            {#each [{ name: "CPU", pct: cpuPct }, { name: "Memory", pct: memPct }] as metric (metric.name)}
+            {#each [
+              { name: "CPU", pct: cpuPct, detail: `${snapshot.stats.cpu.cores} cores` },
+              { name: "Memory", pct: memPct, detail: `${bytes(snapshot.stats.mem.used)} / ${bytes(snapshot.stats.mem.total)}` },
+            ] as metric (metric.name)}
               <div>
                 <dt>{metric.name}</dt>
-                <dd>{Math.round(metric.pct)}%</dd>
-                <span aria-hidden="true"><i style:width={`${metric.pct}%`}></i></span>
+                <dd>
+                  {Math.round(metric.pct)}%
+                  <span aria-hidden="true"><i style:width={`${metric.pct}%`}></i></span>
+                  <small>{metric.detail}</small>
+                </dd>
               </div>
             {/each}
           </dl>
@@ -274,6 +280,17 @@
     font-weight: 600;
     letter-spacing: -0.035em;
     margin: 0;
+  }
+
+  .phone-metrics small {
+    display: block;
+    margin-block-start: .375rem;
+    font-size: .75rem;
+    line-height: 1.3;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
   }
 
   .phone-metrics span, .phone-metrics i {
