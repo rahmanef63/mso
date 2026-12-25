@@ -28,6 +28,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- add dated handover for the next agent
 - `shell` record search and window cancellation checks
 
 ## 2026-12-24
