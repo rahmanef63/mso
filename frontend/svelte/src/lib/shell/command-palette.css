@@ -191,7 +191,23 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.palette-layer[data-chrome="ios"] .palette-header { border-bottom: 0; }
+.palette-layer[data-chrome="ios"] {
+  padding-left: max(10px, env(safe-area-inset-left, 0px));
+  padding-right: max(10px, env(safe-area-inset-right, 0px));
+}
+.palette-layer[data-chrome="ios"] .palette-header {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-bottom: 0;
+}
+/* Reserve space for the query and Clear. Close can wrap at larger text sizes. */
+.palette-layer[data-chrome="ios"] .palette-search {
+  flex: 1 0 min(100%, 174px);
+}
+@container (max-width: 15rem) {
+  .palette-layer[data-chrome="ios"] .palette-header { gap: 6px; padding-inline: 8px; }
+  .palette-layer[data-chrome="ios"] .palette-clear { width: 48px; }
+}
 .palette-layer[data-chrome="ios"] .palette-search input { font-size: max(16px, 1rem); }
 .palette-layer[data-chrome="ios"] .palette-header > button { color: var(--tint, var(--accent)); font-weight: 600; }
 .palette-layer[data-chrome="ios"] .palette-item { min-height: max(48px, var(--target)); }
