@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-25
 
+**Tests**
+
+- `shell` exercise iPhone grid and Dock launches in the OS matrix
+
 **Fixed**
 
 - `shell` reserve iPhone search space at large text sizes
