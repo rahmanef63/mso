@@ -53,6 +53,24 @@
 .files-shell .files-toolbar svg[fill=currentColor] { fill: currentColor; stroke: none; }
 .files-shell .files-toolbar .folder-search input { min-width: 0; width: 100%; flex: 1; }
 .files-shell .files-toolbar .folder-type { max-width: 43%; width: auto; min-width: 0; }
+.files-shell.is-finder .finder-toolbar {
+  flex: none;
+  gap: .375rem .75rem;
+  padding: .375rem .75rem .5rem;
+  background: var(--panel-solid);
+  border-bottom: var(--feature-rule);
+}
+.files-shell.is-finder .finder-toolbar .folder-search input {
+  border: 1px solid transparent;
+  background: var(--fill);
+  border-radius: .625rem;
+  padding-inline: .625rem;
+}
+.files-shell.is-finder .finder-toolbar .folder-search input:focus-visible {
+  border-color: var(--feature-action);
+  outline: 1px solid var(--feature-action);
+}
+.files-shell.is-finder .finder-extra-actions { display: none; }
 .files-shell.is-finder .file-modes {
   border-radius: var(--ui-control-radius);
   background: var(--fill);
@@ -71,7 +89,24 @@
 .files-shell .status-name { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; flex: 1; }
 .files-shell.is-finder .footer-meta { flex: 1; color: var(--muted); }
 .files-shell.is-finder .status-usage { margin-inline-start: auto; }
-.files-shell.is-finder .files-main { padding: var(--feature-gap); }
+.files-shell.is-finder .files-main { padding: var(--feature-gap); background: var(--panel-solid); }
+.files-shell.is-finder .entry-list {
+  background: var(--panel-solid);
+  border: 0;
+  border-radius: 0;
+}
+.files-shell.is-finder .files-sidebar .place-item.active {
+  background: var(--fill);
+  color: var(--text);
+  font-weight: 600;
+}
+.files-shell.is-finder .files-sidebar .place-item.active :is(.sidebar-kbd, .sidebar-pill) {
+  color: var(--text);
+  background: var(--panel-solid);
+}
+.files-shell.is-finder .files-sidebar .place-item.active .place-glyph {
+  color: var(--feature-action);
+}
 .files-shell:is(.is-finder, .is-explorer) .files-body.has-sidebar {
   grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr);
 }
@@ -104,6 +139,9 @@
   .files-shell.is-finder .files-toolbar .file-modes { display: none; }
 }
 @container (max-width: 44rem) {
+  .files-shell.is-finder .finder-toolbar .files-tools > .finder-secondary { display: none; }
+  .files-shell.is-finder .finder-extra-actions { display: grid; }
+  .files-shell.is-finder .finder-toolbar { padding-inline: .5rem; }
   .files-shell:is(.is-finder, .is-explorer) .files-body.has-sidebar {
     grid-template-columns: minmax(0, 1fr);
     position: relative;
@@ -125,11 +163,14 @@
   .files-shell.is-explorer .files-nav { grid-row: 1; }
 }
 @container (max-width: 28rem) {
-  .files-shell.is-finder .files-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .files-shell.is-finder .files-toolbar { grid-template-columns: auto minmax(0, 1fr); gap: .25rem; }
   .files-shell:not(.is-ios-files, .is-android-files) .files-nav { flex-wrap: wrap; }
   .files-shell .files-nav .files-location { flex: 1 1 8rem; }
   .files-shell .files-toolbar .folder-search { min-width: 0; }
   .files-shell .files-toolbar .folder-search :is(input, select) { font-size: 1rem; }
+}
+@container (max-width: 21rem) {
+  .files-shell.is-finder .files-toolbar { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 17rem) {
   .files-shell:is(.is-ios-files, .is-android-files) .files-toolbar { grid-template-columns: minmax(0, 1fr); }

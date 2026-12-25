@@ -8,23 +8,18 @@
     type MenuBarStatsState,
   } from "./menubar-telemetry.ts";
 
-  // Status items on the right of the macOS menu bar: host telemetry, shell chrome picker,
-  // Control Center, network, battery, search, shortcuts, sign out and the clock. The menu bar
-  // keeps the `.menubar-right` row itself and measures these items to decide what to hide.
+  // Keep the status strip for live information and quick access to Search and Controls.
+  // Account actions stay in MSO. View and Help collapse into that menu on narrow screens.
   let {
     authenticated,
     showSystemMonitor = false,
     hiddenMenus,
     chromeChoice,
     resolvedChrome,
-    signingOut = false,
     onOpenApp,
     onChromeChange,
-    onShellMenu,
     onControlCenter,
     onCommandPalette,
-    onShortcuts,
-    onSignOut,
     onNotifications,
     aiSlot,
   }: {
@@ -33,14 +28,10 @@
     hiddenMenus: readonly string[];
     chromeChoice: ChromeChoice;
     resolvedChrome: ChromeProfile;
-    signingOut?: boolean;
     onOpenApp: (app: string, title: string, payload?: unknown, multi?: boolean) => void;
     onChromeChange: (choice: ChromeChoice) => void;
-    onShellMenu: (event: MouseEvent) => void;
     onControlCenter: () => void;
     onCommandPalette: () => void;
-    onShortcuts: () => void;
-    onSignOut: () => void;
     onNotifications: () => void;
     aiSlot?: Snippet;
   } = $props();
@@ -129,16 +120,6 @@
     <option value={p.id}>{p.label}</option>
   {/each}
 </select>
-<button
-  type="button"
-  class="status-shell-btn"
-  data-status="shell"
-  class:is-hidden={hiddenMenus.includes("shell")}
-  aria-label="Choose shell"
-  onclick={(event) => onShellMenu(event)}
->
-  {chromeChoice === "auto" ? "Auto" : (CHROME_PROFILES.find((p) => p.id === chromeChoice)?.label ?? chromeChoice)}
-</button>
 
 <button
   type="button"
@@ -169,30 +150,6 @@
   </svg>
 </button>
 
-<button
-  type="button"
-  class="status-icon-btn"
-  aria-label="Shortcuts"
-  title="Keyboard Shortcuts (?)"
-  onclick={onShortcuts}
->
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z" />
-  </svg>
-</button>
-
-{#if authenticated}
-  <button
-    type="button"
-    class="status-signout-btn"
-    aria-label="Sign out"
-    disabled={signingOut}
-    onclick={onSignOut}
-  >
-    {signingOut ? "Signing out..." : "Sign out"}
-  </button>
-{/if}
-
 <button type="button" class="menubar-clock header-clock" aria-label="Notification Center"
   title="Notification Center" disabled={!authenticated} onclick={onNotifications}>
   <time datetime={clockNow.toISOString()}>{formattedClock}</time>
@@ -209,7 +166,6 @@
   }
 
   :global(.macos-menubar) .status-icon-btn:focus-visible,
-  :global(.macos-menubar) .status-signout-btn:focus-visible,
   :global(.macos-menubar) .status-select:focus-visible {
     outline: 2px solid var(--tint, var(--accent, #007aff));
     outline-offset: -1px;
@@ -241,22 +197,15 @@
     pointer-events: none;
   }
 
-  :global(.macos-menubar) .status-shell-btn {
-    min-height: 22px;
-    height: 22px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1;
-  }
-
-  :global(.macos-menubar) .status-shell-btn:hover,
-  :global(.macos-menubar) .status-shell-btn:focus-visible {
-    background: var(--fill, rgba(118, 118, 128, 0.16));
+  :global(.macos-menubar) .status-select:focus-visible {
+    clip-path: none;
+    width: auto;
+    height: 100%;
+    right: 0;
+    color: var(--text);
+    background-color: var(--panel-solid);
+    z-index: 1;
+    pointer-events: auto;
   }
 
   :global(.macos-menubar) .status-select:hover,
@@ -316,39 +265,7 @@
     background: var(--fill, rgba(118, 118, 128, 0.12));
   }
 
-  :global(.macos-menubar) .status-signout-btn {
-    min-height: 19px;
-    height: 19px;
-    padding: 0 7px;
-    border-radius: 5px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-size: 11.5px;
-    font-weight: 500;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
-    white-space: nowrap;
-    cursor: default;
-  }
-
-  :global(.macos-menubar) .status-signout-btn:hover:not(:disabled),
-  :global(.macos-menubar) .status-signout-btn:focus-visible {
-    background: var(--fill, rgba(118, 118, 128, 0.12));
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) :global(.macos-menubar) .status-icon-btn:hover,
-    :global(:root:not([data-theme="light"])) :global(.macos-menubar) .status-signout-btn:hover:not(:disabled),
-    :global(:root:not([data-theme="light"])) :global(.macos-menubar) .status-signout-btn:focus-visible {
-      background: var(--fill, rgba(120, 120, 128, 0.24));
-    }
-  }
-
-  :global(:root[data-theme="dark"]) :global(.macos-menubar) .status-icon-btn:hover,
-  :global(:root[data-theme="dark"]) :global(.macos-menubar) .status-signout-btn:hover:not(:disabled),
-  :global(:root[data-theme="dark"]) :global(.macos-menubar) .status-signout-btn:focus-visible {
+  :global(:root[data-theme="dark"]) :global(.macos-menubar) .status-icon-btn:hover {
     background: var(--fill, rgba(120, 120, 128, 0.24));
   }
 

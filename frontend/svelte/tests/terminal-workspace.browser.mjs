@@ -1,5 +1,6 @@
 // Run in frontend/svelte against a production build. No host sessions are created.
 import assert from "node:assert/strict";
+import { chooseShell } from "./_shell-actions.mjs";
 import { preview } from "vite";
 import { freeLoopbackPort } from "./window-shell-fixtures.mjs";
 import { launchChromium } from "./_browser-launch.mjs";
@@ -27,8 +28,7 @@ async function review(browser, shell, viewport) {
   });
   await page.goto(origin + "/?demo=1");
   await page.locator('.workspace[data-build-mode="demo"] [data-app-icon="files"]').first().waitFor();
-  await page.locator('select[aria-label="Shell chrome"]').first().selectOption(shell, { force: true });
-  await page.locator(`.workspace[data-chrome="${shell}"]`).waitFor();
+  await chooseShell(page, shell, { force: true });
   await page.evaluate(() => {
     history.pushState({}, "", "/terminal");
     dispatchEvent(new PopStateEvent("popstate"));

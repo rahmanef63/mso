@@ -720,13 +720,6 @@
     box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.95));
   }
 
-  /* Unify the Finder title bar seamlessly into the translucent Finder toolbar below it. */
-  .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
-    height: 36px;
-    min-height: 36px;
-    border-bottom-color: transparent;
-  }
-
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"] .win-bar {
       background: var(--glass-bg, rgba(44, 44, 50, 0.55));
@@ -739,6 +732,16 @@
     background: var(--glass-bg, rgba(44, 44, 50, 0.55));
     border-bottom-color: transparent;
     box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
+  }
+
+  /* One continuous surface with the folder tools. Keep the drag region and controls in the frame. */
+  .win-frame[data-chrome="macos"][data-win-app="files"] .win-bar {
+    height: 34px;
+    min-height: 34px;
+    background: var(--panel-solid);
+    border-bottom: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .win-frame[data-chrome="macos"] .win-title {

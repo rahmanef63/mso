@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { chooseShell } from "./_shell-actions.mjs";
 import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createServer as createNetServer } from "node:net";
@@ -395,18 +396,13 @@ export async function waitWorkspaceReady(page) {
 }
 
 export async function switchQuickShell(page, shell) {
-  const select = page.locator('select[aria-label="Shell chrome"]').first();
-  if (await page.locator('.workspace[data-chrome="windows"]').count() && !await select.isVisible()) {
-    await page.getByRole("button", { name: "System tray", exact: true }).click();
-  }
-  await select.waitFor({ state: "visible", timeout: 8_000 });
-  await select.selectOption(shell);
-  await page.locator(`.workspace[data-chrome="${shell}"]`).waitFor({ state: "visible", timeout: 8_000 });
+  await chooseShell(page, shell);
 }
 
 export async function openAppFromShell(page, shell, accessibleName) {
   if (shell === "ios") {
-    await page.locator(".ios-app-grid").getByRole("button", { name: accessibleName, exact: true }).click();
+    // Pinned apps live only in the Dock. Playwright strictness catches duplicates.
+    await page.locator(".ios-app-grid, .ios-dock").getByRole("button", { name: accessibleName, exact: true }).click();
   } else if (shell === "android") {
     await page.locator(".android-app-grid").getByRole("button", { name: accessibleName, exact: true }).click();
   } else {

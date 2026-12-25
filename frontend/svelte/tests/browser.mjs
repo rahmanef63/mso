@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromium } from "./_browser-launch.mjs";
+import { signOutOfWorkspace } from "./_shell-actions.mjs";
 
 // Allocate an ephemeral loopback port so parallel agent worktrees can run browser E2E concurrently without colliding on 4173.
 async function findFreeLoopbackPort() {
@@ -205,7 +206,7 @@ async function runFullSuite(base, previewPort) {
   await page.getByRole("group", { name: /Workflow topology preview for Deploy Check/ }).waitFor();
   await page.getByRole("button", { name: "Close Workflows" }).click();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOutOfWorkspace(page);
   await page.getByRole("heading", { name: "Sign in to the existing cockpit" }).waitFor();
   await page.goto(base + "/login?returnTo=%2Fintegrations");
   await page.getByLabel("Cockpit password").fill("owner-pass");

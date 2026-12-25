@@ -146,6 +146,8 @@ export function resolveAppIcon(app: string, chrome: ChromeProfile): AppIconVisua
   }
   if (!file) return { image: squircleIconDataUri(app), monogram: style.monogram, gradient };
   const dir = chrome === "windows" ? "windows" : "macos";
-  const markScale = dir === "windows" ? WINDOWS_MARK_SCALE[file] : undefined;
+  // Inset desktop artwork needs a little more coverage inside a phone's mask.
+  // Brand marks above use their own clear space on every platform.
+  const markScale = chrome === "ios" ? "1.1" : dir === "windows" ? WINDOWS_MARK_SCALE[file] : undefined;
   return { image: `/app-icons/${dir}/${file}`, monogram: style.monogram, gradient, ...(markScale ? { markScale } : {}) };
 }

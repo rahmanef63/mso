@@ -23,7 +23,7 @@
     openWindowCount,
     onNotifications, onShowThemes, onThemeChange,
     onChromeChange,
-    onLock,
+    onLock, authenticated = false, signingOut = false, onSignOut,
     onOpenForceQuit,
     onClose,
     brightness = 85,
@@ -43,6 +43,9 @@
     onThemeChange: (t: ThemeChoice) => void;
     onChromeChange: (c: ChromeChoice) => void;
     onLock: () => void;
+    authenticated?: boolean;
+    signingOut?: boolean;
+    onSignOut?: () => void;
     onOpenForceQuit: () => void;
     onClose: () => void;
     brightness?: number;
@@ -138,6 +141,8 @@
   function handleChromeSelect(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (isChromeChoice(value)) {
+      // Read the source shell before the preference update changes resolvedChrome.
+      if (resolvedChrome === "ios") onClose();
       onChromeChange(value);
     }
   }
@@ -475,6 +480,14 @@
           </button>
         </div>
 
+        {#if resolvedChrome === "ios" && authenticated && onSignOut}
+          <details class="cc-account">
+            <summary>Account</summary>
+            <button type="button" disabled={signingOut} onclick={() => { onClose(); onSignOut?.(); }}>
+              {signingOut ? "Signing out..." : "Sign out"}
+            </button>
+          </details>
+        {/if}
         {#if role}
           <div class="cc-select-grid">
             <button type="button" onclick={onNotifications}>Notification Center</button>
@@ -980,5 +993,13 @@
     .cc-dialog {
       animation: none;
     }
+  }
+  .cc-account :is(summary, button) {
+    cursor: pointer;
+    min-height: 44px;
+    padding-inline: 12px;
+    line-height: 44px;
+    width: 100%;
+    text-align: start;
   }
 </style>

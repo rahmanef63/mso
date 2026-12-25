@@ -1,5 +1,6 @@
 // Run inside frontend/svelte after a production build. The preview has no API proxy.
 import assert from "node:assert/strict";
+import { chooseShell } from "./_shell-actions.mjs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -51,8 +52,7 @@ try {
     });
     await page.goto(origin + "/?demo=1");
     await page.locator('.workspace[data-build-mode="demo"] [data-app-icon="files"]').first().waitFor();
-    await page.locator('select[aria-label="Shell chrome"]').first().selectOption(shell, { force: true });
-    await page.locator(`.workspace[data-chrome="${shell}"]`).waitFor();
+    await chooseShell(page, shell, { force: true });
     if (axePath) await page.addScriptTag({ path: axePath });
     for (const { app } of DOCK_APPS) {
       const slug = APP_SLUGS[app];

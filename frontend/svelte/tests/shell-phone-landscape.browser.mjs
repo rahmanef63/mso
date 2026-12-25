@@ -10,6 +10,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromium } from "./_browser-launch.mjs";
+import { checkPhoneHome } from "./_ios-home-checks.mjs";
 
 const ownerSession = { authenticated: true, deviceId: "fixture-owner-0001", deviceLabel: "Owner fixture", role: "owner" };
 const stats = { cpu: { pct: 12, cores: 4 }, mem: { used: 1, total: 2 }, disk: { used: 1, total: 2 }, uptime: 1 };
@@ -117,6 +118,16 @@ try {
     await page.locator("#ios-app-library").waitFor();
     await page.close();
     console.log("PASS iOS landscape home shows apps and scrolls to the last one");
+  }
+
+  for (const width of [320, 390]) {
+    const page = await browser.newPage({ ...phone(width, 844), reducedMotion: "reduce" });
+    await seed(page, { desktop: "macos", mobile: "ios", override: "ios" });
+    await page.goto(base);
+    await chromeOf(page, "ios");
+    await checkPhoneHome(page);
+    await page.close();
+    console.log(`PASS iOS ${width}: pins, role library, focus, reversible Search and account`);
   }
 
   for (const [shell, width] of [["ios", 320], ["ios", 390], ["android", 320], ["android", 390]]) {

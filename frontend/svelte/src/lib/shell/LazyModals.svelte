@@ -21,7 +21,7 @@
     onClosePalette, onCloseControl, onCloseForceQuit, onCloseShortcuts,
     onNotifications, onShowThemes, onThemeChange, onChromeChange, onBrightnessChange, onNightShiftChange,
     onLock, onUnlock, onOpenForceQuit,
-    onForceClose, onCloseAll, onSignOut,
+    onForceClose, onCloseAll, onSignOut, signingOut, authenticated,
   }: {
     paletteOpen: boolean;
     controlOpen: boolean;
@@ -55,6 +55,8 @@
     onForceClose: (id: string) => void;
     onCloseAll: () => void;
     onSignOut: () => void;
+    signingOut: boolean;
+    authenticated: boolean;
   } = $props();
 
   const MODAL_LOADERS: { [K in LazyModalKey]: () => Promise<ModalComponentMap[K]> } = {
@@ -137,6 +139,7 @@
     {@const Control = view.loaded.control}
     <Control
       open={controlOpen}
+      {authenticated} {signingOut} {onSignOut}
       {theme}
       {chromeChoice}
       {resolvedChrome}

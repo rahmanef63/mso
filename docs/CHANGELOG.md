@@ -6,8 +6,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-25
 
+**Tests**
+
+- `shell` exercise iPhone grid and Dock launches in the OS matrix
+
 **Fixed**
 
+- `shell` load phone metric styles with the iOS Home screen
+- `shell` reserve iPhone search space at large text sizes
+- `shell` dismiss Control Center before switching away from iOS
+- `shell` keep memory capacity visible in the compact iPhone monitor
 - `shell` keep macOS resize grips above the title bar
 - `shell` cancel pending search and ignore held shortcut repeats
 - `integrations` keep decorative initials separate from workspace labels
@@ -21,6 +29,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `shell` streamline iPhone Home, Library search and Mac workspace controls
 - `creative` add images as layers and resize layers on the canvas
 - `creative` export reels as video and open files dropped from Files
 - `files` click selects, double click opens, with selection box and drag to move

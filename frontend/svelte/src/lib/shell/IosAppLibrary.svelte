@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
+  import { trapFocus } from "./focus-scope.ts";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import type { DockAppDef } from "./shell-registry.ts";
 
-  // The iOS App Library sheet: every app that is not on the primary Home Screen page, with
-  // search. The parent owns whether it is open and keeps the search text between openings.
   let {
+    origin,
     total,
     filteredLibrary,
     isFramed,
@@ -17,6 +17,7 @@
     onKeydown,
     widgetsSlot,
   }: {
+    origin: { x: number; y: number };
     total: number;
     filteredLibrary: readonly DockAppDef[];
     isFramed: boolean;
@@ -28,6 +29,22 @@
     onKeydown: (event: KeyboardEvent) => void;
     widgetsSlot?: Snippet;
   } = $props();
+  let sheet: HTMLDivElement;
+  let scroller: HTMLDivElement;
+
+  onMount(() => {
+    // Focus the sheet without raising the software keyboard over the grid.
+    sheet.focus({ preventScroll: true });
+    if (document.documentElement.dataset.reducedMotion === "true"
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = sheet.getBoundingClientRect();
+    const anchor = `${origin.x - box.left}px ${origin.y - box.top}px`;
+    const animation = sheet.animate([
+      { transformOrigin: anchor, transform: "scale(0.94)", opacity: 0 },
+      { transformOrigin: anchor, transform: "none", opacity: 1 },
+    ], { duration: 160, easing: "ease-out" });
+    return () => animation.cancel();
+  });
 </script>
 
 <div
@@ -38,6 +55,8 @@
 >
   <div
     id="ios-app-library"
+    bind:this={sheet}
+    {@attach trapFocus}
     class="ios-library-sheet"
     role="dialog"
     aria-modal="true"
@@ -49,7 +68,7 @@
     <header class="ios-library-head">
       <div class="ios-library-head-copy">
         <h2 id="ios-library-title">App Library</h2>
-        <p class="ios-library-sub">{total} {total === 1 ? "app" : "apps"} not on your Home Screen</p>
+        <p class="ios-library-sub">{total} {total === 1 ? "app" : "apps"}</p>
       </div>
       <div class="ios-library-head-actions">
         <button
@@ -72,35 +91,39 @@
         aria-label="Search all apps"
         placeholder="Search apps"
         bind:value={libraryQuery}
+        oninput={() => { scroller.scrollTop = 0; }}
       />
     </div>
 
-    <div class="ios-library-grid" class:is-pad={isPadMode}>
-      {#each filteredLibrary as item (item.app)}
-        <button
-          type="button"
-          class="ios-library-tile"
-          aria-label={item.label}
-          onclick={() => launchApp(item)}
-        >
-          <span class="ios-squircle ios-library-squircle">
-            <AppSquircleIcon app={item.app} chrome="ios" />
-          </span>
-          <span class="ios-library-label">{item.title}</span>
-        </button>
-      {/each}
-      {#if filteredLibrary.length === 0}
-        <p class="ios-library-empty">
-          {total === 0 ? "Every app is already on your Home Screen." : "No matching apps"}
-        </p>
+    <div class="ios-library-content" bind:this={scroller}>
+      <div class="ios-library-grid" class:is-pad={isPadMode}>
+        {#each filteredLibrary as item (item.app)}
+          <button
+            type="button"
+            class="ios-library-tile"
+            aria-label={item.label}
+            title={item.title}
+            onclick={() => launchApp(item)}
+          >
+            <span class="ios-squircle ios-library-squircle">
+              <AppSquircleIcon app={item.app} chrome="ios" />
+            </span>
+            <span class="ios-library-label">{item.title}</span>
+          </button>
+        {/each}
+        {#if filteredLibrary.length === 0}
+          <p class="ios-library-empty">
+            {total === 0 ? "No apps available." : "No matching apps"}
+          </p>
+        {/if}
+      </div>
+
+      {#if widgetsSlot}
+        <div class="ios-library-widgets">
+          {@render widgetsSlot()}
+        </div>
       {/if}
     </div>
-
-    {#if widgetsSlot}
-      <div class="ios-library-widgets">
-        {@render widgetsSlot()}
-      </div>
-    {/if}
   </div>
 </div>
 
@@ -125,6 +148,7 @@
     inset: 0;
     z-index: 55;
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: end center;
     padding-top: max(12px, env(safe-area-inset-top, 0px));
     padding-right: max(12px, env(safe-area-inset-right, 0px));
@@ -142,7 +166,9 @@
 
   .ios-library-sheet {
     width: min(36rem, 100%);
-    max-height: 82%;
+    max-height: min(100%, max(82%, 19rem));
+    box-sizing: border-box;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -157,7 +183,8 @@
 
   .ios-library-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 8px;
   }
@@ -182,7 +209,7 @@
 
   .ios-library-action,
   .ios-library-close {
-    min-height: 32px;
+    min-height: 44px;
     padding: 4px 12px;
     border-radius: 999px;
     font-size: 13px;
@@ -208,21 +235,27 @@
 
   .ios-library-search {
     width: 100%;
-    min-height: 38px;
+    min-height: 44px;
     border-radius: 12px;
     padding: 6px 12px;
     background: var(--fill, var(--surface));
     color: var(--label, var(--text));
     border: 0.5px solid var(--sep, var(--border));
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  .ios-library-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex: 1 1 auto;
+    scrollbar-width: thin;
   }
 
   .ios-library-grid {
-    flex: 1 1 auto;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px 8px;
-    overflow-y: auto;
     padding: 4px 2px;
     min-width: 0;
     min-height: 0;
@@ -257,10 +290,9 @@
 
   .ios-library-label {
     width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11.5px;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    font-size: .75rem;
     text-align: center;
     color: var(--label, var(--text));
   }
@@ -277,6 +309,16 @@
     border-top: 0.5px solid var(--sep, var(--border));
     padding-top: 8px;
     overflow-x: auto;
+  }
+
+  @media (max-height: 440px) {
+    .ios-library-sheet { padding: 8px; gap: 4px; max-height: 100%; }
+    .ios-library-sub { display: none; }
+  }
+
+  :global(:root[data-reduce-glass="true"]) .ios-library-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   :global(:root[data-reduced-motion="true"]) .ios-squircle {
