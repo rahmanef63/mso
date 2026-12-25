@@ -401,7 +401,8 @@ export async function switchQuickShell(page, shell) {
 
 export async function openAppFromShell(page, shell, accessibleName) {
   if (shell === "ios") {
-    await page.locator(".ios-app-grid").getByRole("button", { name: accessibleName, exact: true }).click();
+    // Pinned apps live only in the Dock. Playwright strictness catches duplicates.
+    await page.locator(".ios-app-grid, .ios-dock").getByRole("button", { name: accessibleName, exact: true }).click();
   } else if (shell === "android") {
     await page.locator(".android-app-grid").getByRole("button", { name: accessibleName, exact: true }).click();
   } else {
