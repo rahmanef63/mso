@@ -766,7 +766,64 @@
     backdrop-filter: none;
   }
 
-  /* Collapsed Smart Stack strip: one stat row, no charts or secondary chrome */
+  /* Load compact telemetry styles with the iOS Home screen only. */
+  .ios-widget-surface :global(.phone-summary) {
+    position: relative;
+    min-height: 7.25rem;
+    container-type: inline-size;
+  }
+
+  .ios-widget-surface :global(.phone-summary .expand-btn::after) {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .ios-widget-surface :global(.phone-metrics) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8cqi;
+    margin: 0 0 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ios-widget-surface :global(.phone-metrics dt) {
+    font-size: 0.8125rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .ios-widget-surface :global(.phone-metrics dd) {
+    font-size: clamp(1.25rem, 9cqi, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    margin: 0;
+  }
+
+  .ios-widget-surface :global(.phone-metrics small) {
+    display: block;
+    margin-block-start: .375rem;
+    font-size: .75rem;
+    line-height: 1.3;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ios-widget-surface :global(.phone-metrics span),
+  .ios-widget-surface :global(.phone-metrics i) {
+    display: block;
+    height: 5px;
+    border-radius: 6px;
+    background: var(--fill, var(--border));
+    overflow: hidden;
+  }
+
+  .ios-widget-surface :global(.phone-metrics span) { margin-top: 0.375rem; }
+  .ios-widget-surface :global(.phone-metrics i) { background: var(--tint, var(--accent)); }
+
   .ios-widget-surface:not(.ios-login-wrap) :global(.monitor-widget[data-monitor-expanded="false"]) {
     padding: 6px 16px 10px;
   }

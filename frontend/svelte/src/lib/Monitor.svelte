@@ -248,62 +248,6 @@
 {/if}
 
 <style>
-  .phone-summary {
-    position: relative;
-    min-height: 7.25rem;
-    container-type: inline-size;
-  }
-
-  .phone-summary .expand-btn::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-  }
-
-  .phone-metrics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8cqi;
-    margin: 0 0 0.5rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .phone-metrics dt {
-    font-size: 0.8125rem;
-    color: var(--muted);
-    overflow-wrap: anywhere;
-  }
-
-  .phone-metrics dd {
-    font-size: clamp(1.25rem, 9cqi, 2rem);
-    font-weight: 600;
-    letter-spacing: -0.035em;
-    margin: 0;
-  }
-
-  .phone-metrics small {
-    display: block;
-    margin-block-start: .375rem;
-    font-size: .75rem;
-    line-height: 1.3;
-    font-weight: 500;
-    color: var(--muted);
-    letter-spacing: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .phone-metrics span, .phone-metrics i {
-    display: block;
-    height: 5px;
-    border-radius: 6px;
-    background: var(--fill, var(--border));
-    overflow: hidden;
-  }
-
-  .phone-metrics span { margin-top: 0.375rem; }
-  .phone-metrics i { background: var(--tint, var(--accent)); }
-
   .lock-host {
     width: 100%;
     display: flex;
