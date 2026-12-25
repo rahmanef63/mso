@@ -141,8 +141,9 @@
   function handleChromeSelect(event: Event) {
     const value = (event.currentTarget as HTMLSelectElement).value;
     if (isChromeChoice(value)) {
-      onChromeChange(value);
+      // Read the source shell before the preference update changes resolvedChrome.
       if (resolvedChrome === "ios") onClose();
+      onChromeChange(value);
     }
   }
 
