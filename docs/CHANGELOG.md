@@ -13,6 +13,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` apply the Permissions-Policy default only to native cockpit responses
 - `shell` keep shell controls reachable and restore offline inventories
 
+**Tests**
+
+- `shell` keep the Bun session authority in backend test support
+
 ## 2026-12-25
 
 **Added**
