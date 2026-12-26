@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { trapFocus } from "./focus-scope.ts";
+  import { revealFocusOnResize, trapFocus } from "./focus-scope.ts";
   import AppleSegmented from "./AppleSegmented.svelte";
   import {
     CHROME_PROFILES,
@@ -318,6 +318,7 @@
     <div
       class="cc-dialog"
       {@attach trapFocus}
+      {@attach revealFocusOnResize}
       role="dialog"
       aria-modal="true"
       aria-labelledby="control-center-title"
@@ -603,9 +604,10 @@
   }
 
   .cc-layer.cc-phone .cc-dialog {
+    scroll-padding-block: 6px;
     top: max(10px, env(safe-area-inset-top, 0px));
-    left: 8px;
-    right: 8px;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
     width: auto;
     transform-origin: top center;
   }
@@ -640,10 +642,47 @@
       0 20px 55px var(--glass-shadow, rgba(0, 0, 0, 0.55));
   }
 
+  /* Keep wallpaper text from bleeding through when a mobile renderer skips backdrop blur. */
+  .cc-layer.cc-phone .cc-dialog {
+    background: var(--panel-solid);
+    background: color-mix(in srgb, var(--panel-solid) 94%, var(--glass-bg));
+  }
+
+  .cc-layer.cc-phone .cc-quick-label,
+  .cc-phone .cc-circle:not(.on-indigo, .on-tint) {
+    color: var(--text);
+  }
+
   .cc-top-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
+  }
+
+  /* Keep both pairs of actions reachable on narrow phones and in landscape. */
+  .cc-phone .cc-top-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(116px, 100%), 1fr));
+  }
+
+  .cc-phone :is(.cc-conn-grid, .cc-quick-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 8px;
+    column-gap: 4px;
+    align-items: start;
+  }
+
+  .cc-phone .cc-quick-item {
+    width: 100%;
+  }
+
+  .cc-phone .cc-quick-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cc-phone :is(.cc-select-grid button, .cc-night-pill, .cc-field select),
+  .cc-phone .cc-field-theme :global(.aos-seg-btn) {
+    min-height: 48px;
   }
 
   .cc-sliders-grid {

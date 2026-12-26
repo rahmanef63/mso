@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
+  import SnapLayoutMenu from "./SnapLayoutMenu.svelte";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import { trackWindowPointer } from "./window-pointer.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
@@ -18,16 +20,6 @@
   const MIN_H = 180;
   const SNAP_EDGE_PX = 16;
   const SNAP_CORNER_PX = 80;
-
-  const SNAP_LAYOUT_OPTIONS: readonly { zone: SnapZone; label: string }[] = [
-    { zone: "left", label: "Left Half" },
-    { zone: "right", label: "Right Half" },
-    { zone: "full", label: "Full" },
-    { zone: "tl", label: "Top-Left" },
-    { zone: "tr", label: "Top-Right" },
-    { zone: "bl", label: "Bottom-Left" },
-    { zone: "br", label: "Bottom-Right" },
-  ];
 
   const RESIZE_HANDLES: readonly ResizeDir[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
@@ -79,6 +71,7 @@
   let interacting = $state(false);
   let dragSnapZone = $state<SnapZone | null>(null);
   let snapMenuOpen = $state(false);
+  let maximizeButton = $state<HTMLButtonElement>();
 
   let activeCleanup: (() => void) | null = null;
   let snapCloseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -120,8 +113,18 @@
     }
   }
 
+  async function handleSnapKey(event: KeyboardEvent) {
+    if (!floating || locked || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openSnapMenu();
+    await tick();
+    const items = frameEl?.querySelectorAll<HTMLButtonElement>("[data-snap-option]");
+    if (items?.length) items[event.key === "ArrowUp" ? items.length - 1 : 0]?.focus();
+  }
+
   function openSnapMenu() {
-    if (!floating) return;
+    if (!floating || locked) return;
     clearSnapTimer();
     snapMenuOpen = true;
   }
@@ -129,7 +132,7 @@
   function scheduleSnapMenuClose() {
     clearSnapTimer();
     snapCloseTimer = setTimeout(() => {
-      snapMenuOpen = false;
+      if (!frameEl?.querySelector(".snap-popover:focus-within")) snapMenuOpen = false;
       snapCloseTimer = null;
     }, 150);
   }
@@ -297,14 +300,7 @@
   }
 
   $effect(() => {
-    if (!snapMenuOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSnapMenu();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
+    if (locked || frameHidden || !floating) closeSnapMenu();
   });
 
   $effect(() => {
@@ -363,7 +359,7 @@
     ondblclick={handleTitlebarDblClick}
     oncontextmenu={handleTitlebarContextMenu}
   >
-    <h2 class="win-title">
+    <h2 class="win-title" title={win.title}>
       {#if chrome === "windows" || chrome === "dashboard"}
         <span class="title-icon" aria-hidden="true"><AppSquircleIcon app={win.app} {chrome} /></span>
       {/if}
@@ -412,16 +408,22 @@
       <div
         class="win-max-wrap"
         role="none"
-        onpointerenter={openSnapMenu}
+        onpointerenter={(event) => { if (event.pointerType !== "touch") openSnapMenu(); }}
         onpointerleave={scheduleSnapMenuClose}
       >
         <button
           type="button"
+          bind:this={maximizeButton}
           class="win-btn win-btn-max"
+          aria-haspopup={floating ? "menu" : undefined}
+          aria-expanded={floating ? snapMenuOpen : undefined}
+          aria-keyshortcuts={floating ? "ArrowDown ArrowUp" : undefined}
+          title={floating ? "Press Down Arrow for snap layouts" : undefined}
+          onkeydown={handleSnapKey}
           aria-label={win.maximized ? `Restore ${win.title}` : `Maximize ${win.title}`}
           aria-pressed={win.maximized}
           onpointerdown={stopFocus}
-          onclick={() => onMaximize(win.id)}
+          onclick={() => { closeSnapMenu(); onMaximize(win.id); }}
         >
           {#if win.maximized}
             <svg viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
@@ -435,41 +437,9 @@
           {/if}
         </button>
 
-        {#if floating && snapMenuOpen}
-          <div
-            class="snap-popover"
-            class:align-left={chrome === "macos"}
-            role="menu"
-            tabindex="-1"
-            aria-label={`Snap layouts for ${win.title}`}
-            onpointerdown={stopFocus}
-            onpointerenter={openSnapMenu}
-            onpointerleave={scheduleSnapMenuClose}
-          >
-            <div class="snap-popover-title" role="presentation">Snap Layout</div>
-            <div class="snap-grid">
-              {#each SNAP_LAYOUT_OPTIONS as opt (opt.zone)}
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="snap-opt"
-                  aria-label={`${opt.label} (${win.title})`}
-                  title={opt.label}
-                  data-snap-option={opt.zone}
-                  onpointerdown={stopFocus}
-                  onclick={(event) => {
-                    event.stopPropagation();
-                    applySnap(opt.zone);
-                  }}
-                >
-                  <span class={`snap-glyph zone-${opt.zone}`} aria-hidden="true">
-                    <span class="snap-fill"></span>
-                  </span>
-                  <span class="snap-opt-label">{opt.label}</span>
-                </button>
-              {/each}
-            </div>
-          </div>
+        {#if floating && snapMenuOpen && maximizeButton}
+          <SnapLayoutMenu anchor={maximizeButton} title={win.title} alignLeft={chrome === "macos"}
+            onClose={closeSnapMenu} onSnap={applySnap} />
         {/if}
       </div>
 
@@ -622,6 +592,12 @@
     cursor: grabbing;
   }
 
+  .win-frame[data-chrome="windows"] .win-bar { container: window-title / inline-size; }
+
+  @container window-title (max-width: 17rem) {
+    .win-title .title-icon { display: none; }
+  }
+
   .title-icon {
     display: inline-block;
     width: 1.125rem;
@@ -721,14 +697,14 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"] .win-bar {
+    :global(:root:not([data-theme="light"])) .win-frame[data-chrome="macos"]:not([data-win-app="files"]) .win-bar {
       background: var(--glass-bg, rgba(44, 44, 50, 0.55));
       border-bottom-color: transparent;
       box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
     }
   }
 
-  :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"] .win-bar {
+  :global(:root[data-theme="dark"]) .win-frame[data-chrome="macos"]:not([data-win-app="files"]) .win-bar {
     background: var(--glass-bg, rgba(44, 44, 50, 0.55));
     border-bottom-color: transparent;
     box-shadow: inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
@@ -773,15 +749,7 @@
     border: 1px solid transparent;
     background: transparent;
     color: var(--muted);
-    opacity: 0.42;
-    transition: opacity var(--durF, 0.2s), background var(--durF, 0.2s), color var(--durF, 0.2s);
-  }
-
-  .win-bar:hover .win-pin-btn,
-  .win-pin-btn:hover,
-  .win-pin-btn:focus-visible,
-  .win-pin-btn.active {
-    opacity: 1;
+    transition: background var(--durF, 0.2s), color var(--durF, 0.2s);
   }
 
   .win-pin-btn:hover,
@@ -955,98 +923,6 @@
   .win-close:hover {
     border-color: var(--danger);
     color: var(--danger);
-  }
-
-  .snap-popover {
-    position: absolute;
-    top: calc(100% + 0.375rem);
-    right: 0;
-    z-index: 60;
-    width: 15.5rem;
-    padding: 0.5rem;
-    border-radius: 0.625rem;
-    border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--panel) 95%, var(--panel-solid));
-    -webkit-backdrop-filter: blur(var(--blur, 24px)) saturate(180%);
-    backdrop-filter: blur(var(--blur, 24px)) saturate(180%);
-    box-shadow: var(--shadow-pop);
-    display: grid;
-    gap: 0.375rem;
-  }
-
-  .snap-popover.align-left {
-    left: 0;
-    right: auto;
-  }
-
-  .snap-popover-title {
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted);
-    padding: 0 0.125rem;
-  }
-
-  .snap-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.3125rem;
-  }
-
-  .snap-opt {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    min-height: 2rem;
-    padding: 0.3125rem 0.45rem;
-    border-radius: 0.4375rem;
-    border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--panel-solid) 65%, transparent);
-    color: var(--text);
-    font-size: 0.75rem;
-    font-weight: 500;
-    text-align: left;
-  }
-
-  .snap-opt:hover,
-  .snap-opt:focus-visible {
-    background: #1f6df0;
-    border-color: #1f6df0;
-    color: #ffffff;
-    outline: none;
-  }
-
-  .snap-glyph {
-    position: relative;
-    width: 1.25rem;
-    height: 0.875rem;
-    border-radius: 0.1875rem;
-    border: 1px solid currentColor;
-    opacity: 0.85;
-    flex-shrink: 0;
-    overflow: hidden;
-  }
-
-  .snap-fill {
-    position: absolute;
-    background: currentColor;
-    opacity: 0.75;
-  }
-
-  .snap-glyph.zone-left .snap-fill { left: 0; top: 0; width: 50%; height: 100%; }
-  .snap-glyph.zone-right .snap-fill { right: 0; top: 0; width: 50%; height: 100%; }
-  .snap-glyph.zone-full .snap-fill { inset: 0; }
-  .snap-glyph.zone-tl .snap-fill { left: 0; top: 0; width: 50%; height: 50%; }
-  .snap-glyph.zone-tr .snap-fill { right: 0; top: 0; width: 50%; height: 50%; }
-  .snap-glyph.zone-bl .snap-fill { left: 0; bottom: 0; width: 50%; height: 50%; }
-  .snap-glyph.zone-br .snap-fill { right: 0; bottom: 0; width: 50%; height: 50%; }
-
-  .snap-opt-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .win-body {

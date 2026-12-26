@@ -21,6 +21,7 @@
   $effect(() => {
     if (!open || !dialog) return;
     const element = dialog;
+    const previouslyFocused = document.activeElement;
     const restoreFocus = untrack(() => onReturnFocus);
     const nextController = createPrefsController((next) => { view = next; });
     controller = nextController;
@@ -30,7 +31,10 @@
       nextController.dispose();
       controller = undefined;
       element.close();
-      restoreFocus?.();
+      if (restoreFocus) restoreFocus();
+      else if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
     };
   });
 

@@ -136,6 +136,7 @@
   let ctxState = $state<ContextMenuState>(ctxStore.getState());
   // Undefined while checking the session. Center the form only after a signed-out result.
   let activeSession = $state<Session | null>();
+  let sessionRevision = $state(0);
   let signingOut = $state(false);
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
@@ -740,6 +741,7 @@
     const changedAccess = wasAuthed && (
       activeSession?.deviceId !== next?.deviceId || activeSession?.role !== next?.role
     );
+    if (wasAuthed !== Boolean(next?.authenticated) || changedAccess) sessionRevision++;
     if (!next?.authenticated || changedAccess) {
       dockMotion.cancel();
       clearSessionClipboard();
@@ -998,6 +1000,7 @@
     {#if chromeView.loaded.androidShell}
       {@const AndroidShell = chromeView.loaded.androidShell}
       <AndroidShell
+        {sessionRevision}
         authenticated={Boolean(activeSession?.authenticated)}
         role={activeSession?.role ?? null}
         {focusedTitle}

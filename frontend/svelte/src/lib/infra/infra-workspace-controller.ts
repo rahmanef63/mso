@@ -7,14 +7,19 @@ import {
 
 export type InfraTab = "providers" | "dokploy" | "cloudflare";
 
+type Inventory = {
+  providers: InfraProviderRow[];
+  projects: DokployProject[];
+  zones: CloudflareZone[];
+  inventoryErrors: Partial<Record<Exclude<InfraTab, "providers">, string>>;
+};
+
 export type InfraWorkspaceState =
   | { kind: "loading"; tab: InfraTab }
-  | {
-      kind: "ready"; tab: InfraTab;
-      providers: InfraProviderRow[]; doctor: DoctorResult[];
-      projects: DokployProject[]; zones: CloudflareZone[];
+  | (Inventory & {
+      kind: "ready"; tab: InfraTab; doctor: DoctorResult[];
       inventoryError: string | null; doctorBusy: boolean;
-    }
+    })
   | { kind: "error"; tab: InfraTab; message: string; forbidden?: boolean };
 
 /** Owner-only state owner for the Infrastructure window: one provider read, a shared tab,
@@ -24,32 +29,35 @@ export function createInfraWorkspaceController(
 ) {
   let generation = 0; let active: AbortController | undefined; let disposed = false;
   let tab: InfraTab = "providers";
-  let providers: InfraProviderRow[] = [];
-  let projects: DokployProject[] = [];
-  let zones: CloudflareZone[] = [];
+  let inventory: Inventory | undefined;
   let doctor: DoctorResult[] = [];
   let doctorBusy = false;
-  let inventoryError: string | null = null;
 
   const emit = () => {
-    if (disposed) return;
-    update({ kind: "ready", tab, providers, doctor, projects, zones, inventoryError, doctorBusy });
+    if (disposed || !inventory) return;
+    const inventoryError = Object.values(inventory.inventoryErrors).join(" ") || null;
+    update({ kind: "ready", tab, ...inventory, doctor, inventoryError, doctorBusy });
   };
 
-  async function loadInventory(signal: AbortSignal): Promise<string | null> {
+  async function loadInventory(providers: InfraProviderRow[], signal: AbortSignal): Promise<Inventory> {
     const wantsProjects = providers.some((row) => row.id === "dokploy" && row.configured);
     const wantsZones = providers.some((row) => row.id === "cloudflare" && row.configured);
-    if (!wantsProjects && !wantsZones) { projects = []; zones = []; return null; }
-    const [projectResult, zoneResult] = await Promise.allSettled([
-      wantsProjects ? readDokployProjects(signal, fetcher, bridge) : Promise.resolve(projects),
-      wantsZones ? readCloudflareZones(signal, fetcher, bridge) : Promise.resolve(zones),
+    const [projects, zones] = await Promise.allSettled([
+      wantsProjects ? readDokployProjects(signal, fetcher, bridge) : [],
+      wantsZones ? readCloudflareZones(signal, fetcher, bridge) : [],
     ]);
-    const failures: string[] = [];
-    if (projectResult.status === "fulfilled") projects = projectResult.value;
-    else if (!signal.aborted) failures.push("Dokploy projects could not be listed.");
-    if (zoneResult.status === "fulfilled") zones = zoneResult.value;
-    else if (!signal.aborted) failures.push("Cloudflare zones could not be listed.");
-    return failures.length ? failures.join(" ") : null;
+    for (const result of [projects, zones]) {
+      if (result.status === "rejected" && result.reason instanceof ApiError &&
+          (result.reason.status === 401 || result.reason.status === 403)) throw result.reason;
+    }
+    const inventoryErrors: Inventory["inventoryErrors"] = {};
+    if (projects.status === "rejected") inventoryErrors.dokploy = "Dokploy projects could not be listed.";
+    if (zones.status === "rejected") inventoryErrors.cloudflare = "Cloudflare zones could not be listed.";
+    return {
+      providers, inventoryErrors,
+      projects: projects.status === "fulfilled" ? projects.value : [],
+      zones: zones.status === "fulfilled" ? zones.value : [],
+    };
   }
 
   async function refresh() {
@@ -57,13 +65,16 @@ export function createInfraWorkspaceController(
     const run = ++generation;
     active?.abort();
     const controller = (active = new AbortController());
+    inventory = undefined;
+    doctorBusy = false;
+    doctor = [];
     update({ kind: "loading", tab });
     try {
-      providers = await readInfraProviderRows(controller.signal, fetcher, bridge);
+      const providers = await readInfraProviderRows(controller.signal, fetcher, bridge);
       if (disposed || run !== generation) return;
-      const failure = await loadInventory(controller.signal);
+      const next = await loadInventory(providers, controller.signal);
       if (disposed || run !== generation) return;
-      inventoryError = failure;
+      inventory = next;
       emit();
     } catch (error) {
       if (disposed || run !== generation || controller.signal.aborted) return;
@@ -83,20 +94,23 @@ export function createInfraWorkspaceController(
       await refresh();
     },
     async runDoctor(id: string | null): Promise<DoctorResult[]> {
-      if (disposed) return [];
+      if (disposed || !active || !inventory || doctorBusy) return [];
+      const run = generation;
+      const { signal } = active;
       doctorBusy = true;
       emit();
       try {
-        const results = await runInfraDoctor(id, new AbortController().signal, fetcher, bridge);
-        if (!disposed) doctor = results;
+        const results = await runInfraDoctor(id, signal, fetcher, bridge);
+        if (disposed || run !== generation) return [];
+        doctor = results;
         return results;
       } catch (error) {
-        if (!disposed) {
+        if (!disposed && run === generation) {
           doctor = [{ id: id ?? "all", ok: false, detail: error instanceof ApiError ? error.message : "Diagnostics failed." }];
         }
         return [];
       } finally {
-        if (!disposed) { doctorBusy = false; emit(); }
+        if (!disposed && run === generation) { doctorBusy = false; emit(); }
       }
     },
     dispose() { disposed = true; generation++; active?.abort(); },

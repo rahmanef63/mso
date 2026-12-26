@@ -351,8 +351,8 @@
     font-weight: 600;
     border-radius: 999px;
     border: 0.5px solid var(--sep);
-    background: var(--fill);
-    color: var(--tint);
+    background: var(--panel-solid);
+    color: var(--text);
   }
 
   .expand-btn:focus-visible,
@@ -555,6 +555,11 @@
     .expand-btn {
       min-height: 2rem;
     }
+  }
+
+  :global(.workspace[data-chrome="android"]) .is-compact .refresh-btn,
+  :global(.workspace[data-chrome="android"]) .is-compact .expand-btn {
+    min-height: 48px;
   }
 
   @media (prefers-reduced-motion: reduce) {
