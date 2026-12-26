@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` defer desktop icons and expose session refresh progress
 - `shell` apply the Permissions-Policy default only to native cockpit responses
 - `shell` keep shell controls reachable and restore offline inventories
 
