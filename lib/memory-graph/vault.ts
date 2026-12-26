@@ -4,6 +4,7 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { readBoundedRegularFile } from "@/lib/host/bounded-read";
+import { redactText } from "@/lib/orchestration/redaction";
 import { resolveReadable } from "@/lib/host/paths";
 import type { GraphInputNode } from "./types";
 
@@ -67,8 +68,10 @@ export async function readVaultNotes(requested: string): Promise<VaultScan> {
       if (notes.length >= MAX_FILES) { truncated = true; break; }
       let readable: string;
       try { readable = await resolveReadable(full); } catch { continue; }
-      const body = await readBoundedRegularFile(readable, MAX_BYTES);
-      if (body === null) { truncated = true; continue; }
+      const raw = await readBoundedRegularFile(readable, MAX_BYTES);
+      if (raw === null) { truncated = true; continue; }
+      // Apply the same projection to headings, excerpts and inferred links before slicing.
+      const body = redactText(raw, MAX_BYTES);
       const stem = rel.replace(/\.md$/i, "");
       const group = stem.includes("/") ? stem.split("/")[0]! : "Notes";
       notes.push({

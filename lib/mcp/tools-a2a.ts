@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { taskHistoryLength } from "@/lib/a2a/history-length";
 import { cancelA2ATask, discoverA2AAgent, getA2ATask, handoffA2A, listA2AAgents, registerA2AAgent, removeA2AAgent, resolveA2AAgent, sendA2AMessage } from "@/lib/a2a";
 import type { A2ADiscoveredAgent, A2ARegisteredAgent } from "@/lib/a2a";
 import { type McpTool, S, str } from "./tool-kit";
@@ -74,7 +75,7 @@ export const A2A_TOOLS: McpTool[] = [
     scope: "read", annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: true }, limit: { key: "a2a.task", max: 60, windowMs: 60_000 },
     result: { maxTextBytes: 64 * 1024, overflowHint: "A2A task response was compacted; request less history." },
     inputSchema: S({ target: { type: "string" }, task_id: { type: "string" }, history_length: { type: "number", description: "0-100, default 10." } }, ["target", "task_id"]),
-    run: async (a, context) => getA2ATask(await target(str(a, "target"), context.scope), str(a, "task_id"), Math.max(0, Math.min(100, Number(a.history_length) || 10))),
+    run: async (a, context) => getA2ATask(await target(str(a, "target"), context.scope), str(a, "task_id"), taskHistoryLength(a.history_length)),
   },
   {
     name: "a2a_task_cancel",

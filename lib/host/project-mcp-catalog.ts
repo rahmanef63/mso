@@ -39,7 +39,8 @@ export type DiscoveryOptions = { cursor?: string; limit?: number; refresh?: bool
 export async function listMcpToolPage(server: ProjectMcpServer, options: DiscoveryOptions = {}) {
   const query = discoveryQuery(options.query);
   const auth = await projectMcpAuthorization(server);
-  const identity = connectionIdentity(auth.server, auth.allowed);
+  // Match the transport's grant identity even when the same login renews its access token.
+  const identity = connectionIdentity(auth.identity, auth.allowed);
   let remote: string | undefined, offset = 0, expectedHash: string | undefined;
   if (options.cursor) {
     if (options.cursor.length > 8192) throw new Error("invalid project MCP cursor");
@@ -61,7 +62,7 @@ export async function listMcpToolPage(server: ProjectMcpServer, options: Discove
     : { page: await load(), cached: false, until: 0 };
   if (server.integration) {
     const current = await projectMcpAuthorization(server);
-    if (connectionIdentity(current.server, current.allowed) !== identity) throw new Error("project MCP connection changed; restart discovery");
+    if (connectionIdentity(current.identity, current.allowed) !== identity) throw new Error("project MCP connection changed; restart discovery");
   }
   const search = query ? selectTools(page.tools, query, Boolean(remote || page.next)) : undefined;
   const matches = search?.matches ?? page.tools;

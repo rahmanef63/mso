@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { assertBunRuntime, BUN_RUNTIME_RANGE, checkPackageManagerPin, supportedBunVersion } from "./check-bun-version.mjs";
@@ -9,6 +10,15 @@ describe("one supported Bun runtime contract", () => {
     ["1.4", false], ["abc", false], ["", false],
   ])("checks %s", (version, accepted) => {
     expect(supportedBunVersion(version)).toBe(accepted);
+    const core = readFileSync("scripts/install-core.sh", "utf8");
+    const pin = /^BUN_VERSION="([^"]+)"/m.exec(core)?.[1];
+    const gate = /bun -v \| awk [^\n']*'([^']+)'/.exec(core)?.[1];
+    expect(pin).toBeDefined();
+    expect(gate).toBeDefined();
+    // Execute just the version predicate with fixture input. Never run the installer.
+    const result = spawnSync("awk", ["-F.", "-v", "pin=" + pin, gate!], { input: version + "\n" });
+    expect(result.error).toBeUndefined();
+    expect(result.status === 0).toBe(accepted);
   });
 
   it("keeps the packageManager pin inside the advertised range", () => {

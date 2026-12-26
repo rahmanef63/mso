@@ -124,3 +124,38 @@ test("a superseded diagnostic cannot clear a newer diagnostic's busy state", asy
   assert.equal(ready().doctorBusy, false);
   controller.dispose();
 });
+
+for (const status of [401, 403]) {
+  test("an active diagnostic clears protected inventory on " + status, async () => {
+    const { controller, states, handlers, calls, ready } = workspace();
+    await controller.refresh();
+    assert.deepEqual(ready().projects, [project]);
+    handlers.set(providers + "/doctor", () => Response.json({ error: "denied" }, { status }));
+    assert.deepEqual(await controller.runDoctor(null), []);
+    const rejected = states.at(-1);
+    assert.ok(rejected?.kind === "error");
+    assert.equal(Boolean(rejected.forbidden), status === 403);
+    assert.match(rejected.message, status === 403 ? /Owner role/ : /session is unavailable/);
+    assert.ok(!("projects" in rejected || "zones" in rejected || "providers" in rejected));
+    const count = calls.length;
+    await controller.runDoctor("dokploy");
+    assert.equal(calls.length, count);
+    assert.equal(states.at(-1), rejected);
+    await controller.refresh();
+    assert.deepEqual(ready().zones, [zone]);
+    assert.equal(ready().doctorBusy, false);
+    controller.dispose();
+  });
+}
+
+test("an unavailable diagnostic preserves valid inventory", async () => {
+  const { controller, handlers, ready } = workspace();
+  await controller.refresh();
+  handlers.set(providers + "/doctor", () => Response.json({}, { status: 503 }));
+  await controller.runDoctor("dokploy");
+  assert.deepEqual(ready().projects, [project]);
+  assert.deepEqual(ready().zones, [zone]);
+  assert.equal(ready().doctorBusy, false);
+  assert.equal(ready().doctor[0]?.ok, false);
+  controller.dispose();
+});

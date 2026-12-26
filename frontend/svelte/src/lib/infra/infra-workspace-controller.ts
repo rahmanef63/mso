@@ -60,6 +60,15 @@ export function createInfraWorkspaceController(
     };
   }
 
+  function rejectAccess(error: unknown): boolean {
+    if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) return false;
+    inventory = undefined;
+    doctor = [];
+    doctorBusy = false;
+    update({ kind: "error", tab, message: error.message, ...(error.status === 403 ? { forbidden: true } : {}) });
+    return true;
+  }
+
   async function refresh() {
     if (disposed) return;
     const run = ++generation;
@@ -78,11 +87,10 @@ export function createInfraWorkspaceController(
       emit();
     } catch (error) {
       if (disposed || run !== generation || controller.signal.aborted) return;
-      const forbidden = error instanceof ApiError && error.status === 403;
+      if (rejectAccess(error)) return;
       update({
         kind: "error", tab,
         message: error instanceof ApiError ? error.message : "Could not load infrastructure. Check the backend and retry.",
-        ...(forbidden ? { forbidden } : {}),
       });
     }
   }
@@ -105,7 +113,7 @@ export function createInfraWorkspaceController(
         doctor = results;
         return results;
       } catch (error) {
-        if (!disposed && run === generation) {
+        if (!disposed && run === generation && !rejectAccess(error)) {
           doctor = [{ id: id ?? "all", ok: false, detail: error instanceof ApiError ? error.message : "Diagnostics failed." }];
         }
         return [];

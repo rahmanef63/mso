@@ -46,6 +46,16 @@ describe("native credential identity core",()=>{
     await expect(f.resolveIntegration("convex-cloud",{user:"missing",connection:"admin"})).rejects.toMatchObject({code:"user_not_found"});
     await expect(f.resolveIntegration("convex-cloud",{user:"alice",connection:"missing"})).rejects.toMatchObject({code:"connection_not_found"});
   });
+  it("resolves just the selected named connection and fails closed on missing names", async () => {
+    const f = await fixture();
+    for (const id of ["personal", "work"]) await f.add("alice", "github", id, "direct", {});
+    const query = { user: "alice", provider: "github", view: "resolve", connection: "work" };
+    expect(await f.integrationQuery(query)).toMatchObject({ user: "alice", id: "work", provider: "github" });
+    await expect(f.integrationQuery({ ...query, connection: "missing" })).rejects.toMatchObject({ code: "connection_not_found" });
+    expect(await f.integrationQuery({ ...query, view: "connections" })).toMatchObject({
+      connections: expect.arrayContaining([expect.objectContaining({ id: "personal" }), expect.objectContaining({ id: "work" })]),
+    });
+  });
   it("uses explicit user/connection before folder/default context and refuses ambiguity",async()=>{
     const f=await fixture();await f.add("alice","github","work","direct",{apiKey:KEY_A});await f.add("alice","github","personal","direct",{apiKey:KEY_B});await f.add("bob","github","work","direct",{apiKey:KEY_B});
     await f.manage({action:"folder.map",confirm:true,user:"alice",path:root,provider:"github",connection:"personal"});

@@ -17,6 +17,12 @@ export async function checkDashboardWindows(page, search) {
   assert.ok(rect.y > 0 && rect.y + rect.height < 800, "application opens above the fold");
   await search.fill("fixture");
   await page.locator(".dash-crumb-home").click();
+  const resume = page.getByRole("button", { name: "Resume Processes" });
+  await expect(resume).toBeVisible();
+  await resume.press("Space");
+  await expect(page.locator('.win-frame[data-win-app="processes"]')).toBeFocused();
+  assert.equal(await search.inputValue(), "fixture");
+  await page.locator(".dash-crumb-home").click();
   await page.getByRole("button", { name: "Restore Processes" }).click();
   assert.equal(await search.inputValue(), "fixture");
 

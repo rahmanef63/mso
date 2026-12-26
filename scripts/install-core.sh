@@ -19,17 +19,13 @@ DO_UNINSTALL=0
 YES=0
 ONBOARD_MODE=auto
 FRESH_INSTALL=0
-# bun is the package manager; the RUNTIME stays node (see ensure_bun below).
 export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
-# Capture the INVOKING shell PATH before Bun or the installer changes it. A child
-# curl|bash process cannot export back into its parent, so this is the only PATH
-# that matters when proving `mso -h` will resolve immediately after we return.
+# Verify `mso -h` on the caller's original PATH since a child cannot export back.
 PARENT_PATH="${PATH:-}"
 PARENT_CWD="$PWD"
 SERVICE_READY=0
 SERVICE_ATTEMPTED=0
-# Reproducible bootstrap: this is Bun v1.3.14's installer source, pinned by
-# immutable Git commit and verified before execution. Update both values together.
+# Update the pinned Bun v1.3.14 installer source commit and digest together.
 BUN_VERSION="1.4.2" # keep equal to packageManager in package.json
 BUN_BOOTSTRAP_COMMIT="0d9b296af33f2b851fcbf4df3e9ec89751734ba4"
 BUN_BOOTSTRAP_SHA256="bab8acfb046aac8c72407bdcce903957665d655d7acaa3e11c7c4616beae68dd"
@@ -263,12 +259,17 @@ ensure_node() {
   node_ok || die "Node still outside the supported range after install."
 }
 
-# Bun runs the server (see the unit ExecStart). Node stays installed because
-# node-pty's binding is built against Node's ABI and the typecheck tools use it.
+# Bun runs the server. Keep Node for the node-pty ABI and type checks.
 ensure_bun() {
   if command -v bun >/dev/null 2>&1; then
-    bun -v | awk -F. '{exit !(($1+0)>1 || (($1+0)==1 && (($2+0)>2 || (($2+0)==2 && ($3+0)>=15))))}' \
-      || die "Bun >=1.2.15 is required for native dependency auditing; upgrade Bun and rerun the installer."
+    # The checkout is not available yet. Mirror scripts/check-bun-version.mjs here.
+    bun -v | awk -F. -v pin="$BUN_VERSION" '
+      BEGIN { split(pin, required, "[.]") }
+      NR == 1 && /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/ {
+        ok = $1+0 == required[1] && ($2+0 > required[2] || ($2+0 == required[2] && $3+0 >= required[3]))
+      }
+      END { exit !(NR == 1 && ok) }
+    ' || die "Bun >=$BUN_VERSION and <2 is required. Select a supported Bun version and rerun the installer."
     info "bun $(bun -v) ok"; return
   fi
   command -v sha256sum >/dev/null 2>&1 || die "sha256sum is required to verify the Bun bootstrap."

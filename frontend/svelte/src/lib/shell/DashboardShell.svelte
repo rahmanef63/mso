@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
+  import "./DashboardOverview.css";
   import { revealDashboardItem, revealDashboardTile } from "./dashboard-viewport.ts";
   import { windowLabels } from "./taskbar-preview.ts";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
@@ -71,6 +72,8 @@
   let activeWindows = $derived(openWindows.filter((win) => !win.minimized));
   let labels = $derived(windowLabels(openWindows));
   let minimizedWindows = $derived(openWindows.filter((win) => win.minimized));
+  let processes = $derived(dockApps.find((item) => item.app === "processes"));
+  let recent = $derived(onRestoreWindow ? [...minimizedWindows].sort((a, b) => b.z - a.z)[0] : undefined);
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
 
   let filteredApps = $derived.by(() => {
@@ -97,6 +100,13 @@
     if (isChromeChoice(value)) {
       onChromeChange(value);
     }
+  }
+
+  async function openNext() {
+    if (recent && onRestoreWindow) onRestoreWindow(recent.id);
+    else if (processes) onOpenApp(processes.app, processes.title, processes.payload, processes.multi);
+    await tick();
+    shell.querySelector<HTMLElement>('.win-frame[data-focused="true"]:not([hidden])')?.focus({ preventScroll: true });
   }
 
   function goHome() {
@@ -308,6 +318,17 @@
 
     <main id="main-content" tabindex="-1" data-shell={resolvedChrome} class="dash-main">
       <div class="dash-canvas">
+        {#if authenticated && !activeWindows.length && (processes || (recent && onRestoreWindow))}
+          <section class="dash-activity" aria-labelledby="dash-activity-title">
+            <div>
+              <h2 id="dash-activity-title">{recent ? "Continue working" : "System activity"}</h2>
+              <p>{recent ? "Your minimized windows are still open." : "See which processes are using CPU and memory."}</p>
+            </div>
+            <button type="button" class="primary dash-primary" onclick={openNext}>
+              {recent && onRestoreWindow ? `Resume ${labels.get(recent.id) ?? recent.title}` : "View processes"}
+            </button>
+          </section>
+        {/if}
         <div class="dash-monitor-slot" hidden={authenticated && activeWindows.length > 0} class:dash-login-wrap={!authenticated}>
           {@render monitorSlot()}
         </div>
@@ -322,11 +343,6 @@
           {#if openWindows.length > 0 && windowsSlot}
             <div bind:clientWidth={gridWidth} class="dash-windows-grid" hidden={!activeWindows.length}>
               {@render windowsSlot()}
-            </div>
-          {/if}
-          {#if !activeWindows.length}
-            <div class="dash-idle-banner">
-              <p>Select an app from the sidebar or press Ctrl/Cmd + K to open a workspace pane.</p>
             </div>
           {/if}
         {/if}
@@ -775,18 +791,5 @@
     align-items: stretch;
     width: 100%;
     min-width: 0;
-  }
-
-  .dash-idle-banner {
-    padding: 14px 16px;
-    border: 1px dashed var(--border);
-    border-radius: 12px;
-    background: var(--panel-solid);
-  }
-
-  .dash-idle-banner p {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--muted);
   }
 </style>

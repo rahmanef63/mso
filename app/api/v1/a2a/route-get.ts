@@ -10,6 +10,7 @@ import {
   resolveA2ALocalSession,
   resolveA2AAgent,
 } from "@/lib/a2a";
+import { taskHistoryLength } from "@/lib/a2a/history-length";
 import { a2aInboundConfig } from "@/lib/a2a/inbound-config";
 import { readAuditTail } from "@/lib/host/audit-api";
 import { a2aLimited, a2aOwnerContext, a2aRouteError } from "./route-shared";
@@ -85,13 +86,7 @@ export async function handleA2AGet(req: MsoRequest, actor: string) {
       return MsoResponse.json({ error: "too_many_requests" }, { status: 429 });
     const target = req.msoUrl.searchParams.get("target") || "";
     const taskId = req.msoUrl.searchParams.get("taskId") || "";
-    const historyLength = Math.max(
-      0,
-      Math.min(
-        100,
-        Number(req.msoUrl.searchParams.get("historyLength")) || 10,
-      ),
-    );
+    const historyLength = taskHistoryLength(req.msoUrl.searchParams.get("historyLength"));
     if (!target || !taskId)
       return MsoResponse.json(
         { error: "target_and_taskId_required" },

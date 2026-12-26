@@ -75,7 +75,7 @@ function normalizeFixturePath(raw) {
   return trimmed.replace(/\/+$/, "") || "/";
 }
 
-export function createFixtureBackend() {
+export function createMatrixData() {
   const state = {
     role: "viewer",
     termSeq: 0,
@@ -91,39 +91,13 @@ export function createFixtureBackend() {
     ]),
   };
 
-  const sessions = {
-    viewer: { authenticated: true, deviceId: "matrix-viewer-0001", deviceLabel: "Matrix Viewer", role: "viewer" },
-    owner: { authenticated: true, deviceId: "matrix-owner-0001", deviceLabel: "Matrix Owner", role: "owner" },
-  };
   const stats = {
     cpu: { pct: 18.4, cores: 8 },
     mem: { used: 2 * 1024 ** 3, total: 16 * 1024 ** 3 },
     disk: { used: 32 * 1024 ** 3, total: 128 * 1024 ** 3 },
     uptime: 7_320_000,
   };
-  const devices = {
-    approved: {
-      "matrix-owner-0001": { label: "Matrix Owner", approvedAt: 1_700_000_000_000, role: "owner" },
-      "matrix-viewer-0001": { label: "Matrix Viewer", approvedAt: 1_700_000_010_000, role: "viewer" },
-    },
-    pending: {},
-  };
-  const workflows = {
-    graphs: [
-      {
-        id: "wf-matrix-1",
-        name: "Health Sweep",
-        description: "Synthetic workflow graph",
-        status: "active",
-        nodes: [{ id: "n1" }, { id: "n2" }],
-        edges: [{ id: "e1" }],
-        metadata: { tags: ["matrix"] },
-        createdAt: "2026-11-24T00:00:00.000Z",
-        updatedAt: "2026-11-24T00:00:00.000Z",
-        revision: "r1",
-      },
-    ],
-  };
+  const aiUsage = { enabled: true, checkedAt: "2026-12-06T10:00:00.000Z", cacheTtlMs: 300_000, cached: false, providers: [] };
 
   function listDir(rawPath) {
     const p = normalizeFixturePath(rawPath);
@@ -155,6 +129,39 @@ export function createFixtureBackend() {
     }
     return null;
   }
+
+  return { state, listDir, stats, aiUsage };
+}
+
+export function createFixtureBackend() {
+  const { state, listDir, stats, aiUsage } = createMatrixData();
+  const sessions = {
+    viewer: { authenticated: true, deviceId: "matrix-viewer-0001", deviceLabel: "Matrix Viewer", role: "viewer" },
+    owner: { authenticated: true, deviceId: "matrix-owner-0001", deviceLabel: "Matrix Owner", role: "owner" },
+  };
+  const devices = {
+    approved: {
+      "matrix-owner-0001": { label: "Matrix Owner", approvedAt: 1_700_000_000_000, role: "owner" },
+      "matrix-viewer-0001": { label: "Matrix Viewer", approvedAt: 1_700_000_010_000, role: "viewer" },
+    },
+    pending: {},
+  };
+  const workflows = {
+    graphs: [
+      {
+        id: "wf-matrix-1",
+        name: "Health Sweep",
+        description: "Synthetic workflow graph",
+        status: "active",
+        nodes: [{ id: "n1" }, { id: "n2" }],
+        edges: [{ id: "e1" }],
+        metadata: { tags: ["matrix"] },
+        createdAt: "2026-11-24T00:00:00.000Z",
+        updatedAt: "2026-11-24T00:00:00.000Z",
+        revision: "r1",
+      },
+    ],
+  };
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -201,7 +208,7 @@ export function createFixtureBackend() {
     if (url.pathname === "/api/v1/sys/stats") { res.end(JSON.stringify(stats)); return; }
     if (url.pathname === "/api/v1/sys/ai-usage") {
       res.statusCode = state.role === "owner" ? 200 : 403;
-      res.end(JSON.stringify(state.role === "owner" ? { enabled: true, checkedAt: "2026-12-06T10:00:00.000Z", cacheTtlMs: 300_000, cached: false, providers: [] } : { error: "owner_required" }));
+      res.end(JSON.stringify(state.role === "owner" ? aiUsage : { error: "owner_required" }));
       return;
     }
     if (url.pathname === "/api/v1/sys/update") {
@@ -300,15 +307,18 @@ export async function startVitePreview(apiOrigin) {
   throw new Error(`vite preview timeout: ${output}`);
 }
 
-export async function startRustHost(apiOrigin) {
+export async function startRustHost(apiOrigin, nativeEnv) {
   if (!existsSync(RUST_BIN)) return null;
   let stdout = "";
   let stderr = "";
-  const proc = spawn(RUST_BIN, ["--assets", BUILD_DIR, "--port", "0", "--api-origin", apiOrigin, "--no-native-session"], {
+  const session = nativeEnv ? ["--session-env", path.join(nativeEnv.HOME, "session.env")] : ["--no-native-session"];
+  const proc = spawn(RUST_BIN, ["--assets", BUILD_DIR, "--port", "0", "--api-origin", apiOrigin, ...session], {
+    env: nativeEnv,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const origin = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`mso-shell-host timeout: ${stderr}`)), 10_000);
+    proc.once("error", err => { clearTimeout(timer); reject(err); });
     proc.stdout.on("data", (c) => {
       stdout += c.toString();
       const m = /MSO_RUST_SHELL_READY\s+(http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
@@ -316,6 +326,9 @@ export async function startRustHost(apiOrigin) {
     });
     proc.stderr.on("data", (c) => { stderr += c.toString(); });
     proc.once("exit", (code) => { clearTimeout(timer); reject(new Error(`mso-shell-host exited ${code}: ${stderr}`)); });
+  }).catch((error) => {
+    proc.kill("SIGTERM");
+    throw error;
   });
   return { proc, origin };
 }
@@ -410,17 +423,18 @@ export async function openAppFromShell(page, shell, accessibleName) {
   }
 }
 
-export async function runDeepLinkSuite(browser, origin, label, fixtureState) {
-  fixtureState.role = "owner";
-  fixtureState.prefs = { tweaks: {}, quicklinks: [], updates: { auto: true, channel: "stable" }, updatedAt: Date.now() };
-
+export async function runDeepLinkSuite(browser, origin, label, fixtureState, storageState) {
+  if (fixtureState) {
+    fixtureState.role = "owner";
+    fixtureState.prefs = { tweaks: {}, quicklinks: [], updates: { auto: true, channel: "stable" }, updatedAt: Date.now() };
+  }
   const checks = {};
   for (const target of [
     { path: "/settings", waitFor: "[data-settings-variant]" },
     { path: "/files/home/demo", waitFor: "[data-files-variant]" },
     { path: "/devices", waitFor: "text=Devices & Approvals" },
   ]) {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const ctx = await browser.newContext({ storageState, viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const errors = attachErrorCollectors(page);
     const res = await page.goto(`${origin}${target.path}`, { waitUntil: "domcontentloaded" });
@@ -439,7 +453,7 @@ export async function runDeepLinkSuite(browser, origin, label, fixtureState) {
   }
 
   // Back/Forward + reload navigation
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ storageState, viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const errors = attachErrorCollectors(page);
   await page.goto(`${origin}/settings`, { waitUntil: "domcontentloaded" });

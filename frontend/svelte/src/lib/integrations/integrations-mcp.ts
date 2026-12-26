@@ -32,7 +32,7 @@ export function formatPointerCall(tool: string, args: Record<string, string>): s
 export function credentialPointer(row: ConnectionKey): McpPointer {
   const args: Record<string, string> = {
     action: "query",
-    view: "connections",
+    view: "resolve",
     user: row.user,
     provider: canonicalProviderId(row.provider),
     connection: row.id,
