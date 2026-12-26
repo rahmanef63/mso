@@ -35,3 +35,15 @@ select and focus return after Theme presets. Check both directions of a
 partial inventory failure and a successful refresh. The offline tests do
 not establish sign-in, persistence, provider connectivity or native device
 behavior.
+
+## Follow-up checks on the draft
+
+A cached monitor snapshot stays visible while the next access check is in
+flight. The monitor now exposes that refresh through `aria-busy`. The phone
+test holds the response until the drawer opens and waits for that same refresh
+to complete before checking the search field and drawer state.
+
+The desktop icon layer now uses the existing chrome loader on authenticated
+macOS and Windows desktops, including its progress and retry handling.
+Phones, Dashboard and signed-out desktops no longer load the icon layer at
+startup. The bundle limit is unchanged.

@@ -55,6 +55,9 @@ export async function checkAndroidSession(page, base, capture = async () => {}) 
     await page.locator(".monitor-widget .refresh-btn").tap();
     await requested;
     try {
+      // A previous snapshot keeps the monitor ready throughout a refresh.
+      // Wait for its busy cycle to complete before checking the new session.
+      await page.locator('.monitor-widget[aria-busy="true"]').waitFor();
       await drawer.tap();
       await search.fill("history");
       if (transition === "device") device = { ...device, deviceId: "fixture-owner-0003" };
@@ -62,7 +65,7 @@ export async function checkAndroidSession(page, base, capture = async () => {}) 
     } finally {
       held.resolve();
     }
-    await page.locator('.monitor-widget[data-monitor-state="ready"]').waitFor();
+    await page.locator('.monitor-widget[data-monitor-state="ready"][aria-busy="false"]').waitFor();
     await capture(transition);
     if (transition === "same") {
       assert.equal(await search.inputValue(), "history", "same session refresh preserves search");

@@ -96,7 +96,7 @@
     class:phone-summary={summary}
     class:is-expanded={compact && expanded}
     aria-labelledby="monitor-title"
-    aria-busy={view === "loading"}
+    aria-busy={monitorState.kind === "loading" || monitorState.kind === "authenticated"}
     data-monitor-state={view}
     data-monitor-compact={compact ? "true" : "false"}
     data-monitor-expanded={expanded ? "true" : "false"}
