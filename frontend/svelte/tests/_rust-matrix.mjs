@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { RUST_BIN, runDeepLinkSuite, startRustHost } from "./_os-matrix-servers.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
-const authority = fileURLToPath(new URL("./_rust-matrix-authority.mjs", import.meta.url));
+const authority = fileURLToPath(new URL("../../../scripts/test-support/rust-matrix-authority.mjs", import.meta.url));
 const linux = process.platform === "linux";
 const stats = "/api/v1/sys/stats";
 const devices = "/api/auth/devices";
