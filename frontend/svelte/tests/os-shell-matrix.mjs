@@ -4,9 +4,10 @@ import { once } from "node:events";
 import { launchChromium, launchWebKit } from "./_browser-launch.mjs";
 import {
   OVERFLOW_WIDTHS, RUST_BIN, SCREENSHOT_DIR, attachErrorCollectors, createFixtureBackend,
-  ensureBuild, openAppFromShell, runDeepLinkSuite, startRustHost, startVitePreview,
+  ensureBuild, openAppFromShell, runDeepLinkSuite, startVitePreview,
   switchQuickShell, verifyAssetEndpoints, waitForVisibleImagesDecoded, waitWorkspaceReady,
 } from "./_os-matrix-servers.mjs";
+import { startRustMatrix } from "./_rust-matrix.mjs";
 import { runShellsAndStateSuite } from "./_os-matrix-shells.mjs";
 
 async function main() {
@@ -44,7 +45,7 @@ async function main() {
     const apiOrigin = `http://127.0.0.1:${backend.address().port}`;
 
     vite = await startVitePreview(apiOrigin);
-    rust = await startRustHost(apiOrigin);
+    rust = await startRustMatrix();
     chromiumBrowser = await launchChromium();
 
     // =========================================================================
@@ -104,7 +105,7 @@ async function main() {
     summary.sections.B_deepLinks = {
       vite: await runCheck("B_deepLinks.vite", () => runDeepLinkSuite(chromiumBrowser, vite.origin, "vite-preview", fixtureState)),
       rust: rust
-        ? await runCheck("B_deepLinks.rust", () => runDeepLinkSuite(chromiumBrowser, rust.origin, "rust-host", fixtureState))
+        ? await runCheck("B_deepLinks.rust", () => rust.run(chromiumBrowser))
         : null,
     };
 
@@ -341,10 +342,7 @@ async function main() {
   } finally {
     await webkitBrowser?.close().catch(() => {});
     await chromiumBrowser?.close().catch(() => {});
-    if (rust?.proc && rust.proc.exitCode === null) {
-      rust.proc.kill("SIGTERM");
-      await once(rust.proc, "exit").catch(() => {});
-    }
+    await rust?.close();
     if (vite?.proc && vite.proc.exitCode === null) {
       vite.proc.kill("SIGTERM");
       await once(vite.proc, "exit").catch(() => {});

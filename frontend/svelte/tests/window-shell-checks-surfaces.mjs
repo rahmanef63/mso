@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkDashboardWindows } from "./window-shell-checks-dashboard.mjs";
 
 const profiles = ["macos", "windows", "ios", "android", "dashboard"];
 
@@ -66,14 +67,7 @@ export async function runSurfaceChecks({ check, browser, base }) {
         await frame.getByRole("button", { name: "Clear filters" }).click();
         assert.equal(await search.inputValue(), "");
         assert.ok(await search.evaluate((el) => document.activeElement === el));
-        if (profile === "dashboard") {
-          const rect = await search.boundingBox();
-          assert.ok(rect.y > 0 && rect.y + rect.height < 800, "application opens above the fold");
-          await search.fill("fixture");
-          await page.locator(".dash-crumb-home").click();
-          await page.getByRole("button", { name: "Restore Processes" }).click();
-          assert.equal(await search.inputValue(), "fixture");
-        }
+        if (profile === "dashboard") await checkDashboardWindows(page, search);
         if (profile === "macos") {
           await page.getByRole("button", { name: "Controls", exact: true }).click();
           const group = page.getByRole("radiogroup", { name: "Theme mode" });

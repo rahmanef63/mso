@@ -5,6 +5,7 @@ import type { ChromeProfile } from "./chrome-profile.ts";
 // open overlays load their Svelte components and scoped CSS.
 
 export const LAZY_CHROME_KEYS = [
+  "desktopIcons",
   "macosMenuBar",
   "macosDock",
   "windowsTaskbar",
@@ -20,8 +21,8 @@ export const LAZY_CHROME_KEYS = [
 export type LazyChromeKey = (typeof LAZY_CHROME_KEYS)[number];
 
 export function desktopChromeKeys(chrome: ChromeProfile, authenticated: boolean): LazyChromeKey[] {
-  if (chrome === "windows") return ["windowsTaskbar"];
-  if (chrome === "macos") return authenticated ? ["macosMenuBar", "macosDock"] : ["macosMenuBar"];
+  if (chrome === "windows") return authenticated ? ["windowsTaskbar", "desktopIcons"] : ["windowsTaskbar"];
+  if (chrome === "macos") return authenticated ? ["macosMenuBar", "macosDock", "desktopIcons"] : ["macosMenuBar"];
   return [];
 }
 

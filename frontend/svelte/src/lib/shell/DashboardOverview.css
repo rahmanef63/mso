@@ -1,0 +1,83 @@
+/* Dashboard uses in-flow widgets. The other shells keep their floating or paging layout. */
+.dash-activity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .5rem 0;
+  background: transparent;
+}
+.dash-activity h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  letter-spacing: -.025em;
+}
+.dash-activity p {
+  margin: .25rem 0 0;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.dash-activity .dash-primary {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: .5rem 1rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dash-widgets-slot {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dash-monitor-slot .monitor-widget.is-compact,
+.dash-widgets-slot .widgets-bar[data-chrome-badge="dashboard"],
+.dash-widgets-slot .widget-card:not([data-drop-target="true"]) {
+  background: var(--panel-solid);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  border-radius: .875rem;
+}
+.dash-widgets-slot .widgets-bar :is(.widget-clock, .widget-pill) {
+  display: none;
+}
+.dash-monitor-slot .monitor-widget.is-compact {
+  padding: .875rem 1rem;
+}
+.dash-monitor-slot .is-compact .kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .5rem 1.5rem;
+}
+.dash-monitor-slot .is-compact .kpi-value {
+  white-space: normal;
+  font-size: .8125rem;
+}
+.dash-monitor-slot .is-compact .kpi-label {
+  font-size: .6875rem;
+}
+.dash-widgets-slot .desktop-widgets[data-chrome="dashboard"][data-mode="stack"] {
+  flex-flow: row wrap;
+  align-items: flex-start;
+  overflow: visible;
+}
+.dash-widgets-slot .desktop-widgets[data-chrome="dashboard"][data-mode="stack"] .desktop-widgets-edit {
+  position: static;
+  translate: none;
+  opacity: 1;
+  pointer-events: auto;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.dash-widgets-slot .desktop-widget-slot,
+.dash-widgets-slot .widget-card {
+  max-width: 100%;
+}
+@media (max-width: 47.99rem) {
+  .dash-activity .dash-primary { width: 100%; }
+}
+@media (pointer: coarse) {
+  .dash-monitor-slot .monitor-widget.is-compact .head-actions button,
+  .dash-widgets-slot .widgets-bar[data-chrome-badge="dashboard"] button {
+    min-height: 2.75rem;
+  }
+}

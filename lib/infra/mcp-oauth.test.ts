@@ -1,6 +1,6 @@
 // The real routes, store, HTTP client and MCP client against a local server. Only DNS and the
 // socket's destination are rewired, so nothing leaves the machine.
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import type { RequestOptions, Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -148,6 +148,39 @@ describe("custom MCP sign-in", () => {
     await manage({ action: "connection.delete", ...custom, confirm: true }).catch(() => undefined);
     await manage({ action: "connection.create", ...custom, source: "direct", authMethod: "oauth2", confirm: true });
     await saveConnectionValues("mcp", custom, { endpoint: "https://mcp.example.org/mcp" }, (await credentialSnapshot("mcp", custom)).connection, false);
+  });
+
+  it("discovers and calls project tools across a renewal, but rejects changed or disconnected sign-ins", async ({ onTestFinished }) => {
+    const project = path.join(root, "test-project");
+    await mkdir(project);
+    vi.stubEnv("OS_FS_READ_ROOTS", project);
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    expect(await signIn(custom)).toContain("mcp=authorized");
+    const { listProjectMcpToolPage, callProjectMcpTool } = await import("@/lib/host/project-mcp-client");
+    const binding = { url: "https://mcp.example.org/mcp", integration: { user: custom.user, connection: custom.connection } };
+    await writeFile(path.join(project, ".mcp.json"), JSON.stringify({ mcpServers: { crm: binding } }));
+    const list = (cursor?: string, actor = "owner-a") =>
+      listProjectMcpToolPage(project, "crm", { limit: 1, cursor }, actor);
+    const call = () => callProjectMcpTool(project, "crm", "list_voices", {}, "owner-a");
+    const first = await list();
+    expect(first.tools.map(t => t.name)).toEqual(["list_voices"]);
+    expect(first.nextCursor).toBeTruthy();
+    await expect(list(first.nextCursor, "owner-b")).rejects.toThrow(/cursor/);
+    await mutateIntegrationState(state => {
+      state.users.owner.connections.mcp.crm.mcpOAuth!.expiresAt = Date.now() + 1000;
+    });
+    const next = await list(first.nextCursor);
+    expect(next.tools.map(t => t.name)).toEqual(["text_to_speech"]);
+    expect(fake.seen.filter(r => r.path === "/token" && r.body.includes("grant_type=refresh_token"))).toHaveLength(1);
+    const result = JSON.stringify(await call());
+    expect(result).toContain("ran list_voices with [redacted]");
+    expect(result).not.toMatch(/access-token|refresh-token/);
+    await run("mcp.disconnect", {}, custom);
+    await expect(list()).rejects.toThrow("mcp_sign_in_required");
+    await expect(call()).rejects.toThrow("mcp_sign_in_required");
+    expect(await signIn(custom)).toContain("mcp=authorized");
+    await expect(list(first.nextCursor)).rejects.toThrow(/cursor/);
+    expect((await list()).tools[0].name).toBe("list_voices");
   });
 
   it("registers itself when the server does not read client documents", async () => {

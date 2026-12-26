@@ -38,6 +38,14 @@ describe("MCP A2A tools", () => {
     }
   });
 
+  it.each([[0, 0], [undefined, 10], [3.9, 3], [101, 100], [-1, 0]])(
+    "requests exactly the bounded task history for %s", async (length, expected) => {
+      const args = { target: "peer", task_id: "t1", ...(length === undefined ? {} : { history_length: length }) };
+      await byName.get("a2a_task_get")!.run(args, { scope: "read", principal: "caller", actor: "test" });
+      expect(mocks.get).toHaveBeenCalledWith(peer, "t1", expected);
+    },
+  );
+
   it("hands off only explicit objective/context and hashes caller ids before crossing the A2A boundary", async () => {
     const tool = byName.get("a2a_handoff");
     const sessionId = "session-raw-super-secret-id";

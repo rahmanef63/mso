@@ -1,4 +1,6 @@
 import { buildStaticGetMap, HOME, TS, EPOCH } from "./demo-fixtures.ts";
+import { demoAssistantGet } from "./demo-assistant.ts";
+import { demoInfraGet } from "./demo-infra.ts";
 import { demoDevices } from "./demo-devices.ts";
 import { createVirtualFs, json } from "./demo-fs.ts";
 
@@ -49,6 +51,10 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase(), p = url.pathname;
     if (method === "GET" && p === "/api/v1/agent-sessions" && url.searchParams.get("view") === "resources") {
       return demoResources(url.searchParams);
+    }
+    if (method === "GET") {
+      const fixture = demoAssistantGet(url) ?? demoInfraGet(url);
+      if (fixture) return fixture;
     }
     if (p === "/api/auth/devices") {
       const status = method === "POST" ? devices.update(await parseBody(input, init)) : 200;

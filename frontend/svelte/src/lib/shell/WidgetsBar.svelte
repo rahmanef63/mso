@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { visibleDockApps } from "./shell-registry.ts";
   import { CHROME_PROFILES, type ChromeProfile } from "./chrome-profile.ts";
 
   let {
@@ -13,6 +14,9 @@
     role: string | null;
     onOpenApp: (app: string, title: string) => void;
   } = $props();
+
+  const quickApps = ["assistant", "files", "terminal", "settings"];
+  let jumps = $derived(visibleDockApps(role).filter((item) => quickApps.includes(item.app)));
 
   let now = $state(new Date());
 
@@ -79,10 +83,11 @@
   </div>
 
   <div class="widget-group widget-jumps" role="group" aria-label="Quick app jumps">
-    <button type="button" onclick={() => onOpenApp("assistant", "Alfa Assistant")}>Alfa</button>
-    <button type="button" onclick={() => onOpenApp("files", "Files")}>Files</button>
-    <button type="button" onclick={() => onOpenApp("terminal", "Terminal")}>Terminal</button>
-    <button type="button" onclick={() => onOpenApp("settings", "Settings")}>Settings</button>
+    {#each jumps as item (item.app)}
+      <button type="button" onclick={() => onOpenApp(item.app, item.title)}>
+        {item.app === "assistant" ? "Alfa" : item.title}
+      </button>
+    {/each}
   </div>
 </section>
 
@@ -166,6 +171,15 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     font-weight: 600;
+  }
+
+  .widgets-bar[data-chrome-badge="android"] .widget-clock {
+    display: none;
+  }
+
+  .widgets-bar[data-chrome-badge="android"] button {
+    min-width: 3rem;
+    min-height: 3rem;
   }
 
   .widget-jumps button {

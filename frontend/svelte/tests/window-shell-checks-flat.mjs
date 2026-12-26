@@ -193,23 +193,14 @@ export async function runFlatChecks({ check, openSeededPage }) {
       await frame.waitFor({ state: "visible", timeout: 15_000 });
 
       await frame.locator('button[aria-label^="Minimize "]').click();
-      await delay(250);
-      const failures = [];
-      if (await frame.isVisible()) {
-        failures.push("minimized window frame is still visible (bug: minimize does not hide the window)");
-      }
-
+      // A moving frame stays rendered until its ViewTransition capture is done.
+      await page.locator('.win-frame[data-win-app="devices"][data-minimized="true"]').waitFor({ state: "attached", timeout: 3000 });
+      await frame.waitFor({ state: "hidden", timeout: 3000 });
       const chip = page.locator(".minimized-chip").first();
-      const chipVisible = (await chip.count()) > 0 && (await chip.isVisible());
-      if (!chipVisible) failures.push("no visible minimized chip in the dock/taskbar after minimize (bug: minimize chip)");
-      else {
-        await chip.click();
-        await delay(250);
-        if (!(await frame.isVisible())) {
-          failures.push("clicking the minimized chip did not restore the window frame (bug: restore from minimize)");
-        }
-      }
-      assert.equal(failures.length, 0, failures.join("; "));
+      await chip.waitFor({ state: "visible", timeout: 3000 });
+      await chip.click();
+      await frame.waitFor({ state: "visible", timeout: 3000 });
+      assert.equal(await frame.getAttribute("data-minimized"), "false");
     } finally {
       await page.close();
     }

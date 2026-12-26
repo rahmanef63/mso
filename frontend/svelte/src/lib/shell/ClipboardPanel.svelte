@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
+  import { getWinState, setWinState, deleteWinStateKey } from "./window-feature-state.ts";
   import UtilityIcon from "./UtilityIcon.svelte";
   import {
     CLIPBOARD_HARD_MAX, SNIPPET_MAX_CHARS,
@@ -9,15 +10,22 @@
     type ClipboardStore,
   } from "./clipboard-store.ts";
 
-  let { store }: { store?: ClipboardStore } = $props();
+  let { store, winId }: { store?: ClipboardStore; winId?: string } = $props();
+  const draftKey = "clipboard.draft";
 
   let activeStore = $derived(store ?? getSharedClipboardStore());
   let view = $state({
     items: [] as readonly ClipboardItem[],
-    draft: "",
+    draft: untrack(() => getWinState<string>(winId, draftKey, "")),
     query: "",
     statusText: "",
     statusTone: "" as "" | "ok" | "error",
+  });
+
+  // Android Home unmounts the panel. Keep unsaved text only for this open window.
+  $effect(() => {
+    if (view.draft) setWinState(winId, draftKey, view.draft);
+    else deleteWinStateKey(winId, draftKey);
   });
 
   let confirming = $state(false);

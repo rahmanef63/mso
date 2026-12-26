@@ -98,11 +98,11 @@
     }
   }
 
-  const pendingText: Record<Pending, string> = {
+  let pendingText = $derived<Record<Pending, string>>({
     delete: "Delete this connection? Its stored credentials are removed too.",
     clear: google ? "Clear stored Google settings and remove authorization from MSO?" : "Remove every stored credential field from this connection?",
     unshare: "Remove this shared alias? The original connection stays with its owner.",
-  };
+  });
 </script>
 
 <div class="conn-actions">

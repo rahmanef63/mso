@@ -274,6 +274,46 @@ where
     })
 }
 
+// Match the Bun cockpit default in scripts/server-headers.mjs. The HTTPS edge
+// owns transport security; managed origins deliberately use their own policy.
+pub(crate) const COCKPIT_PERMISSIONS_POLICY: &str =
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)";
+
+fn extra_header_is_safe(name: &str, value: &str) -> bool {
+    !name.contains('\r') && !name.contains('\n') && !value.contains('\r') && !value.contains('\n')
+}
+
+// Opt in at native cockpit call sites only. Forwarded responses must preserve
+// even the absence of a policy. Managed apps and streams have separate rules.
+pub(crate) fn write_native_response(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    extra: &[(String, String)],
+    body: &[u8],
+) -> io::Result<()> {
+    write_native_response_with_len(stream, status, content_type, extra, body.len(), body)
+}
+
+pub(crate) fn write_native_response_with_len(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    extra: &[(String, String)],
+    content_len: usize,
+    body: &[u8],
+) -> io::Result<()> {
+    // Use the same acceptance rule as the serializer. An invalid field that
+    // will be dropped must not suppress the default. Keep accepted fields as-is.
+    if extra.iter().any(|(k, v)| k.eq_ignore_ascii_case("permissions-policy") && extra_header_is_safe(k, v)) {
+        return write_response_with_len(stream, status, content_type, extra, content_len, body);
+    }
+    let mut headers = Vec::with_capacity(extra.len() + 1);
+    headers.extend_from_slice(extra);
+    headers.push(("Permissions-Policy".into(), COCKPIT_PERMISSIONS_POLICY.into()));
+    write_response_with_len(stream, status, content_type, &headers, content_len, body)
+}
+
 pub fn write_response(
     stream: &mut TcpStream,
     status: u16,
@@ -359,7 +399,7 @@ fn write_response_inner(
         head.push_str("Cross-Origin-Opener-Policy: same-origin\r\n");
     }
     for (k, v) in extra {
-        if !k.contains('\r') && !k.contains('\n') && !v.contains('\r') && !v.contains('\n') {
+        if extra_header_is_safe(k, v) {
             head.push_str(k);
             head.push_str(": ");
             head.push_str(v);
@@ -410,6 +450,104 @@ mod tests {
                 "Permissions-Policy: camera=(), microphone=()",
                 "pErMiSsIoNs-PoLiCy: clipboard-write=(self)",
             ]
+        );
+    }
+
+    fn rendered_response(
+        write: impl FnOnce(&mut TcpStream) -> io::Result<()>,
+    ) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        write(&mut server).unwrap();
+        drop(server);
+        let mut response = String::new();
+        client.read_to_string(&mut response).unwrap();
+        response
+    }
+
+    fn policy_fields(response: &str) -> Vec<&str> {
+        response
+            .split_once("\r\n\r\n")
+            .unwrap()
+            .0
+            .split("\r\n")
+            .filter(|line| line.to_ascii_lowercase().starts_with("permissions-policy:"))
+            .collect()
+    }
+
+    #[test]
+    fn cockpit_writer_fills_only_a_missing_policy_and_preserves_body_and_length() {
+        let expected = format!("Permissions-Policy: {COCKPIT_PERMISSIONS_POLICY}");
+        let response = rendered_response(|stream| write_native_response(stream, 200, "text/plain", &[], b"ok"));
+        assert_eq!(policy_fields(&response), [expected.as_str()]);
+        let (head, body) = response.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(head.contains("Content-Length: 2\r\n"));
+        assert!(head.contains("X-Frame-Options: DENY\r\n"));
+        assert!(head.contains("X-Content-Type-Options: nosniff\r\n"));
+        assert_eq!(body, "ok");
+
+        let head_only =
+            rendered_response(|stream| write_native_response_with_len(stream, 200, "text/plain", &[], 2, &[]));
+        assert_eq!(policy_fields(&head_only), [expected.as_str()]);
+        let (head, body) = head_only.split_once("\r\n\r\n").unwrap();
+        assert!(head.contains("Content-Length: 2\r\n"));
+        assert!(body.is_empty());
+
+        let missing = rendered_response(|stream| write_native_response(stream, 404, "text/plain", &[], b"missing"));
+        assert!(missing.starts_with("HTTP/1.1 404 Not Found\r\n"));
+        assert_eq!(policy_fields(&missing), [expected.as_str()]);
+        assert_eq!(missing.split_once("\r\n\r\n").unwrap().1, "missing");
+    }
+
+    #[test]
+    fn rejected_policy_fields_do_not_suppress_cockpit_default() {
+        let invalid = [
+            ("Permissions-Policy".into(), "bad\rvalue".into()),
+            ("pErMiSsIoNs-PoLiCy".into(), "bad\nvalue".into()),
+            ("Permissions-Policy\r".into(), "camera=()".into()),
+        ];
+        let response = rendered_response(|stream| write_native_response(stream, 200, "text/plain", &invalid, b"ok"));
+        let expected = format!("Permissions-Policy: {COCKPIT_PERMISSIONS_POLICY}");
+        assert_eq!(policy_fields(&response), [expected.as_str()]);
+        assert!(!response.contains("bad"));
+
+        let listed = [
+            ("Permissions-Policy".into(), "camera=()".into()),
+            ("pErMiSsIoNs-PoLiCy".into(), "clipboard-write=()".into()),
+        ];
+        let response = rendered_response(|stream| write_native_response(stream, 200, "text/plain", &listed, b"ok"));
+        assert_eq!(
+            policy_fields(&response),
+            ["Permissions-Policy: camera=()", "pErMiSsIoNs-PoLiCy: clipboard-write=()"]
+        );
+
+        // The Bun contract fills missing fields, not fields present with an
+        // empty value. Keep an explicitly selected field byte-for-byte.
+        let explicit = [("pErMiSsIoNs-PoLiCy".into(), String::new())];
+        let response = rendered_response(|stream| write_native_response(stream, 200, "text/plain", &explicit, b"ok"));
+        assert_eq!(policy_fields(&response), ["pErMiSsIoNs-PoLiCy: "]);
+    }
+
+    #[test]
+    fn managed_writer_does_not_add_cockpit_default() {
+        let response = rendered_response(|stream| write_managed_response(stream, 200, "text/plain", &[], b"ok"));
+        assert!(policy_fields(&response).is_empty());
+        let (head, body) = response.split_once("\r\n\r\n").unwrap();
+        assert!(!head.contains("X-Frame-Options:"));
+        assert_eq!(body, "ok");
+
+        let explicit = [
+            ("Permissions-Policy".into(), "camera=()".into()),
+            ("permissions-policy".into(), "clipboard-write=()".into()),
+        ];
+        let response =
+            rendered_response(|stream| write_managed_response(stream, 200, "text/plain", &explicit, b"ok"));
+        assert_eq!(
+            policy_fields(&response),
+            ["Permissions-Policy: camera=()", "permissions-policy: clipboard-write=()"]
         );
     }
 

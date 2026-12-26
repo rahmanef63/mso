@@ -62,7 +62,7 @@
       class="status-ai-pill"
       class:open={open}
       bind:this={triggerEl}
-      aria-label="AI provider quota monitor"
+      aria-label={`${aiPill.text}, AI provider quota monitor`}
       aria-haspopup="dialog"
       aria-expanded={open}
       onclick={onToggle}

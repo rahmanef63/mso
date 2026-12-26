@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onMount, tick, type Snippet } from "svelte";
+  import "./DashboardOverview.css";
+  import { revealDashboardItem, revealDashboardTile } from "./dashboard-viewport.ts";
   import { windowLabels } from "./taskbar-preview.ts";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import {
@@ -70,6 +72,8 @@
   let activeWindows = $derived(openWindows.filter((win) => !win.minimized));
   let labels = $derived(windowLabels(openWindows));
   let minimizedWindows = $derived(openWindows.filter((win) => win.minimized));
+  let processes = $derived(dockApps.find((item) => item.app === "processes"));
+  let recent = $derived(onRestoreWindow ? [...minimizedWindows].sort((a, b) => b.z - a.z)[0] : undefined);
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
 
   let filteredApps = $derived.by(() => {
@@ -98,6 +102,13 @@
     }
   }
 
+  async function openNext() {
+    if (recent && onRestoreWindow) onRestoreWindow(recent.id);
+    else if (processes) onOpenApp(processes.app, processes.title, processes.payload, processes.multi);
+    await tick();
+    shell.querySelector<HTMLElement>('.win-frame[data-focused="true"]:not([hidden])')?.focus({ preventScroll: true });
+  }
+
   function goHome() {
     if (onMinimizeAll) {
       onMinimizeAll();
@@ -119,12 +130,46 @@
     }
   }
 
-  /** Keeps the active app in view when it was opened from somewhere else. */
-  function reveal(node: HTMLElement) { node.scrollIntoView({ block: "nearest" }); }
+  let shell: HTMLDivElement;
+  let measuredHeight = $state(0);
+  let headerHeight = $state(0);
+  let gridWidth = $state(0);
+  let resizeRevision = $state(0);
+  let lastSelection: string | undefined;
+
+  // Changing the rail height during ResizeObserver delivery can resize its
+  // scroll container again. Apply the measured value on the next frame.
+  $effect(() => {
+    const height = measuredHeight;
+    const frame = requestAnimationFrame(() => { headerHeight = height; });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    const windows = openWindows;
+    // A quick round trip between widths can collapse into a single observer delivery.
+    const resize = resizeRevision;
+    const width = gridWidth;
+    const topInset = headerHeight;
+    const frame = requestAnimationFrame(() => {
+      const tile = shell.querySelector<HTMLElement>('.win-frame[data-focused="true"]:not([hidden])');
+      const win = windows.find((entry) => entry.id === tile?.dataset.winId);
+      // An explicit reopen raises z even when the focused ID did not change.
+      // A narrower grid can move the same tile onto a different row.
+      const selection = win && `${win.id}:${win.z}:${width}:${topInset}:${resize}`;
+      if (selection === lastSelection) return;
+      lastSelection = selection;
+      revealDashboardTile(shell, tile, topInset);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
-<div class="dash-shell" class:signed-out={!authenticated} data-sidebar-collapsed={sidebarCollapsed}>
-  <header class="workspace-header dash-header">
+<svelte:window onresize={() => { resizeRevision += 1; }} />
+
+<div bind:this={shell} style:--dash-header-height="{headerHeight}px"
+  class="dash-shell" class:signed-out={!authenticated} data-sidebar-collapsed={sidebarCollapsed}>
+  <header bind:offsetHeight={measuredHeight} class="workspace-header dash-header">
     <div class="dash-header-left">
       {#if authenticated}
         <button
@@ -233,9 +278,9 @@
                 class="dash-nav-item"
                 class:active={focusedTitle === item.title && activeWindows.length > 0}
                 aria-current={focusedTitle === item.title && activeWindows.length > 0 ? "page" : undefined}
-                aria-label={item.label}
+                aria-label={item.label.includes(item.title) ? item.label : `Open ${item.title}`}
                 title={item.title}
-                {@attach (focusedTitle === item.title && activeWindows.length > 0) && reveal}
+                {@attach (focusedTitle === item.title && activeWindows.length > 0) && revealDashboardItem}
                 onclick={() => onOpenApp(item.app, item.title, item.payload, item.multi)}
               >
                 <span class="dash-nav-icon">
@@ -273,6 +318,17 @@
 
     <main id="main-content" tabindex="-1" data-shell={resolvedChrome} class="dash-main">
       <div class="dash-canvas">
+        {#if authenticated && !activeWindows.length && (processes || (recent && onRestoreWindow))}
+          <section class="dash-activity" aria-labelledby="dash-activity-title">
+            <div>
+              <h2 id="dash-activity-title">{recent ? "Continue working" : "System activity"}</h2>
+              <p>{recent ? "Your minimized windows are still open." : "See which processes are using CPU and memory."}</p>
+            </div>
+            <button type="button" class="primary dash-primary" onclick={openNext}>
+              {recent && onRestoreWindow ? `Resume ${labels.get(recent.id) ?? recent.title}` : "View processes"}
+            </button>
+          </section>
+        {/if}
         <div class="dash-monitor-slot" hidden={authenticated && activeWindows.length > 0} class:dash-login-wrap={!authenticated}>
           {@render monitorSlot()}
         </div>
@@ -285,13 +341,8 @@
           {/if}
 
           {#if openWindows.length > 0 && windowsSlot}
-            <div class="dash-windows-grid" hidden={!activeWindows.length}>
+            <div bind:clientWidth={gridWidth} class="dash-windows-grid" hidden={!activeWindows.length}>
               {@render windowsSlot()}
-            </div>
-          {/if}
-          {#if !activeWindows.length}
-            <div class="dash-idle-banner">
-              <p>Select an app from the sidebar or press Ctrl/Cmd + K to open a workspace pane.</p>
             </div>
           {/if}
         {/if}
@@ -315,6 +366,13 @@
     padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
+  }
+
+  /* Keep the viewport width stable when another tile adds a scrollbar.
+     WebKit otherwise alternates sidebar layouts at the 48rem breakpoint. */
+  .dash-shell:not(.signed-out) {
+    height: 100dvh;
+    overflow-y: auto;
   }
 
   .dash-shell .dash-header.workspace-header {
@@ -464,8 +522,8 @@
       border-bottom: 0;
       border-right: 1px solid var(--border);
       position: sticky;
-      top: 52px;
-      max-height: calc(100dvh - 52px);
+      top: var(--dash-header-height);
+      max-height: calc(100dvh - var(--dash-header-height));
       overflow: hidden;
     }
 
@@ -715,13 +773,14 @@
   .dash-windows-grid[hidden] { display: none; }
   .dash-windows-grid :global(.win-frame) {
     height: max(23rem, calc(var(--mso-visual-vh, 100dvh) - 7.5rem));
-    scroll-margin-block-start: 5rem;
+    scroll-margin-block-start: calc(var(--dash-header-height) + 14px);
     box-shadow: none;
   }
   .dash-windows-grid :global(.win-frame.maximized) { grid-column: 1 / -1; }
   @media (max-width: 47.99rem) {
     .dash-sidebar { max-height: 36dvh; overflow: auto; }
-    .dash-body:has(.dash-windows-grid:not([hidden])) .dash-sidebar { max-height: 22dvh; }
+    .dash-body:has(.dash-windows-grid:not([hidden])) .dash-sidebar { max-height: max(10rem, 22dvh); }
+    .dash-nav > .dash-nav-item, .dash-section-label { flex: 0 0 auto; white-space: nowrap; }
     .dash-windows-grid :global(.win-frame) { height: max(23rem, 60dvh); }
   }
 
@@ -732,18 +791,5 @@
     align-items: stretch;
     width: 100%;
     min-width: 0;
-  }
-
-  .dash-idle-banner {
-    padding: 14px 16px;
-    border: 1px dashed var(--border);
-    border-radius: 12px;
-    background: var(--panel-solid);
-  }
-
-  .dash-idle-banner p {
-    margin: 0;
-    font-size: 0.875rem;
-    color: var(--muted);
   }
 </style>

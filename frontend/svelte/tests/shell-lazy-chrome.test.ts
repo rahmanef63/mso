@@ -8,8 +8,9 @@ import {
   type LazyChromeKey,
 } from "../src/lib/shell/lazy-chrome-meta.ts";
 
-test("LAZY_CHROME_KEYS exposes six shell chromes and four overlays with no duplicates", () => {
+test("LAZY_CHROME_KEYS exposes seven shell components and four overlays with no duplicates", () => {
   assert.deepEqual(LAZY_CHROME_KEYS, [
+    "desktopIcons",
     "macosMenuBar",
     "macosDock",
     "windowsTaskbar",
@@ -21,7 +22,7 @@ test("LAZY_CHROME_KEYS exposes six shell chromes and four overlays with no dupli
     "windowsStartMenu",
     "windowsRunDialog",
   ]);
-  assert.equal(new Set(LAZY_CHROME_KEYS).size, 10);
+  assert.equal(new Set(LAZY_CHROME_KEYS).size, 11);
 });
 
 test("createChromeLoaderCache deduplicates concurrent and cached loads per key", async () => {
@@ -125,6 +126,7 @@ test("WorkspaceRoot.svelte dynamically imports all five shell chromes and overla
   assert.equal(src.includes("\u2014"), false, "em dash found in WorkspaceRoot.svelte");
 
   const lazyFiles = [
+    "DesktopIcons.svelte",
     "MacosMenuBar.svelte",
     "MacosDock.svelte",
     "WindowsTaskbar.svelte",
@@ -139,7 +141,7 @@ test("WorkspaceRoot.svelte dynamically imports all five shell chromes and overla
   for (const file of lazyFiles) {
     assert.doesNotMatch(
       src,
-      new RegExp(`^import\\s+(?!type\\b).*${file.replace(".", "\\.")}["'];`, "m"),
+      new RegExp(`^\\s*import\\s+(?!type\\b).*${file.replace(".", "\\.")}["'];`, "m"),
       `${file} must not be statically imported in WorkspaceRoot.svelte`,
     );
     assert.equal(
@@ -150,11 +152,12 @@ test("WorkspaceRoot.svelte dynamically imports all five shell chromes and overla
   }
 });
 
-test("desktop progress tracks only the active desktop and authenticated dock", () => {
+test("desktop progress tracks only active chrome and authenticated desktop icons", () => {
   assert.deepEqual(desktopChromeKeys("macos", false), ["macosMenuBar"]);
-  assert.deepEqual(desktopChromeKeys("macos", true), ["macosMenuBar", "macosDock"]);
+  assert.deepEqual(desktopChromeKeys("macos", true), ["macosMenuBar", "macosDock", "desktopIcons"]);
+  assert.deepEqual(desktopChromeKeys("windows", false), ["windowsTaskbar"]);
+  assert.deepEqual(desktopChromeKeys("windows", true), ["windowsTaskbar", "desktopIcons"]);
   for (const authenticated of [false, true]) {
-    assert.deepEqual(desktopChromeKeys("windows", authenticated), ["windowsTaskbar"]);
     for (const shell of ["ios", "android", "dashboard"] as const) {
       assert.deepEqual(desktopChromeKeys(shell, authenticated), []);
     }

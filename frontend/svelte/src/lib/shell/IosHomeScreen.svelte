@@ -1078,6 +1078,7 @@
   }
 
   .ios-sheet-windows {
+    padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;

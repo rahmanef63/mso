@@ -11,6 +11,8 @@ import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChromium } from "./_browser-launch.mjs";
 import { checkPhoneHome } from "./_ios-home-checks.mjs";
+import { checkAndroidSession, checkPhoneControlCenter } from "./_phone-access-checks.mjs";
+import { checkPhoneWindow } from "./_phone-window-checks.mjs";
 
 const ownerSession = { authenticated: true, deviceId: "fixture-owner-0001", deviceLabel: "Owner fixture", role: "owner" };
 const stats = { cpu: { pct: 12, cores: 4 }, mem: { used: 1, total: 2 }, disk: { used: 1, total: 2 }, uptime: 1 };
@@ -89,6 +91,32 @@ try {
     assert.ok(box && box.y < 390 && box.width > 800, `${shell} window left the landscape screen: ${JSON.stringify(box)}`);
     await page.close();
     console.log(`PASS ${shell} keeps its shell and window after rotation`);
+  }
+
+  for (const [shell, userAgent] of agents) {
+    const page = await browser.newPage({ ...phone(320, 568, userAgent), reducedMotion: "reduce" });
+    await seed(page, shell === "ios" ? { desktop: "macos", mobile: shell, override: shell, iosStyle: "modern" } : null);
+    await page.goto(`${base}/clipboard`);
+    await chromeOf(page, shell);
+    await checkPhoneWindow(page, shell);
+    await page.close();
+    console.log(`PASS ${shell} keeps the Clipboard draft and respects landscape cutouts`);
+  }
+
+  {
+    const page = await browser.newPage({ ...phone(390, 844, agents[1][1]), reducedMotion: "reduce" });
+    await seed(page, { desktop: "macos", mobile: "android", override: "android" });
+    await checkAndroidSession(page, base);
+    await page.close();
+    console.log("PASS Android resets transient controls only when access changes");
+  }
+
+  {
+    const page = await browser.newPage({ ...phone(320, 568, agents[0][1]), reducedMotion: "reduce" });
+    await seed(page, { desktop: "macos", mobile: "ios", override: "ios" });
+    await checkPhoneControlCenter(page, base);
+    await page.close();
+    console.log("PASS iOS Control Center keeps focus visible through rotation and returns it on Escape");
   }
 
   // Same viewport driven by a tablet-sized screen still gets the desktop shell.

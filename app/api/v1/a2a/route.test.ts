@@ -18,6 +18,16 @@ describe("A2A CLI API", () => {
     ).json();
     expect(found.card.name).toBe("Peer");
   });
+  it.each([["0", 0], [null, 10], ["", 10], ["invalid", 10], ["101", 100], ["3.9", 3], ["-1", 0]])(
+    "requests exactly the bounded task history for %s", async (length, expected) => {
+      mocks.get.mockResolvedValue({ id: "t1" });
+      const url = new URL("http://localhost/api/v1/a2a?action=task&target=peer&taskId=t1");
+      if (length !== null) url.searchParams.set("historyLength", String(length));
+      expect((await GET(new MsoRequest(url.href))).status).toBe(200);
+      expect(mocks.get.mock.calls[0][2]).toBe(expected);
+    },
+  );
+
   it("routes register/send/task/cancel/handoff without adding hidden context", async () => {
     mocks.register.mockResolvedValue({ alias: "peer" });
     mocks.send.mockResolvedValue({ task: { id: "t1" } });

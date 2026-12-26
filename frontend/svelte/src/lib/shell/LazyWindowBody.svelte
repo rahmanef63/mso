@@ -168,7 +168,7 @@
         onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
       };
     }
-    if (win.app === "docs") return { winId: win.id };
+    if (win.app === "docs" || win.app === "clipboard") return { winId: win.id };
     if (win.app === "jellykit" || win.app.startsWith("jellykit-")) {
       return {
         winId: win.id,

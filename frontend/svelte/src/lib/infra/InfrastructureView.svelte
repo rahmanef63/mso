@@ -55,10 +55,13 @@
     () => catalogProviders.find((provider) => provider.id === setupId) ?? null,
   );
 
+  let inventoryError = $derived(view.kind === "ready" && tab !== "providers" ? view.inventoryErrors[tab] : undefined);
   let stateTag = $derived.by(() => {
     if (!isOwner) return "owner-only";
     if (view.kind !== "ready") return view.kind;
     if (tab === "providers") return providers.length === 0 ? "empty" : "ready";
+    if (!providers.some((row) => row.id === tab && row.configured)) return "unconfigured";
+    if (inventoryError) return "error";
     if (tab === "dokploy") return projects.length === 0 ? "empty" : "ready";
     return zones.length === 0 ? "empty" : "ready";
   });
@@ -186,12 +189,12 @@
           onSelect={(id) => { setupId = setupId === id ? null : id; }}
         />
         {#if catalog.kind === "error"}<p class="feedback error" role="alert">{catalog.message}</p>{/if}
+      {:else if stateTag === "unconfigured"}
+        <p class="infra-meta">{tab === "dokploy" ? "Dokploy" : "Cloudflare"} is not configured. Configure it in the Providers tab first.</p>
+      {:else if inventoryError}
+        <p class="feedback error" role="alert">{inventoryError}</p>
       {:else if tab === "dokploy"}
-        {#if !providers.some((row) => row.id === "dokploy" && row.configured)}
-          <p class="infra-meta">Dokploy is not configured. Configure it in the Providers tab first.</p>
-        {:else if view.inventoryError}
-          <p class="feedback error" role="alert">{view.inventoryError}</p>
-        {:else if projects.length === 0}
+        {#if projects.length === 0}
           <p>No Dokploy projects returned for this connection.</p>
         {:else}
           <ul class="infra-inventory" aria-label="Dokploy projects">
@@ -200,10 +203,6 @@
             {/each}
           </ul>
         {/if}
-      {:else if !providers.some((row) => row.id === "cloudflare" && row.configured)}
-        <p class="infra-meta">Cloudflare is not configured. Configure it in the Providers tab first.</p>
-      {:else if view.inventoryError}
-        <p class="feedback error" role="alert">{view.inventoryError}</p>
       {:else if zones.length === 0}
         <p>No Cloudflare zones are reachable with this token.</p>
       {:else}

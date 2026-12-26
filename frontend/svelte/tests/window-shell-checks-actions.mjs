@@ -35,6 +35,8 @@ export async function runDesktopActionChecks({ check, openSeededPage }) {
     const page = await openSeededPage({});
     try {
       const clock = page.getByRole("button", { name: "Notification Center" });
+      const label = await clock.getAttribute("aria-label");
+      assert.ok(label.replace(/\s+/g, " ").includes((await clock.innerText()).replace(/\s+/g, " ")));
       await clock.click();
       const panel = page.getByRole("dialog", { name: "Notifications" });
       await panel.locator('[data-status="verified"]').waitFor();
