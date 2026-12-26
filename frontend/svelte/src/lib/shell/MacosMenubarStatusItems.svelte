@@ -54,6 +54,9 @@
   let statsState = $state<MenuBarStatsState>({ kind: "idle" });
 
   let formattedClock = $derived(formatMacClock(clockNow));
+  let telemetry = $derived(statsState.kind === "ready"
+    ? formatMenuBarStatsSummary(statsState.stats)
+    : statsState.kind === "error" ? "Metrics unavailable" : "Metrics...");
 
   $effect(() => {
     const timer = setInterval(() => {
@@ -93,17 +96,11 @@
     class="status-telemetry-btn"
     data-status="telemetry"
     class:is-hidden={hiddenMenus.includes("telemetry")}
-    aria-label="Host telemetry, open System Monitor"
+    aria-label={`${telemetry}, open System Monitor`}
     title={statsState.kind === "error" ? statsState.message : "Open System Monitor"}
     onclick={() => onOpenApp("processes", "Processes")}
   >
-    {#if statsState.kind === "ready"}
-      {formatMenuBarStatsSummary(statsState.stats)}
-    {:else if statsState.kind === "error"}
-      Metrics unavailable
-    {:else}
-      Metrics...
-    {/if}
+    {telemetry}
   </button>
 {/if}
 
@@ -150,7 +147,7 @@
   </svg>
 </button>
 
-<button type="button" class="menubar-clock header-clock" aria-label="Notification Center"
+<button type="button" class="menubar-clock header-clock" aria-label={`${formattedClock}, Notification Center`}
   title="Notification Center" disabled={!authenticated} onclick={onNotifications}>
   <time datetime={clockNow.toISOString()}>{formattedClock}</time>
 </button>

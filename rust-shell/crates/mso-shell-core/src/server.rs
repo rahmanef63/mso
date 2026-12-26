@@ -4,8 +4,8 @@ use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
 use crate::csrf::{is_cross_origin_mutation, skips_browser_csrf};
 use crate::fs_jail;
 use crate::http::{
-    read_request_with_limit, write_managed_response, write_response, write_response_with_len,
-    ParsedRequest, ReadError,
+    read_request_with_limit, write_managed_response, write_native_response,
+    write_native_response_with_len, write_response, ParsedRequest, ReadError,
 };
 use crate::managed::{
     has_dot_segment, is_blocked_managed_path, is_machine_protocol_path, HostClass, ManagedHostConfig,
@@ -398,7 +398,7 @@ fn write_native_fs_error(stream: &mut TcpStream, err: fs_jail::FsJailError, fall
         fs_jail::FsJailError::Io(_) => (500, fallback_code),
     };
     let body = format!(r#"{{"error":"{code}"}}"#);
-    let _ = write_response(
+    let _ = write_native_response(
         stream,
         status,
         "application/json; charset=utf-8",
@@ -415,7 +415,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
 
     if cfg.native_metrics && sys_api::is_sys_read(path) {
         let reply = sys_api::respond(cfg.api_origin.as_ref(), &req.method, path, req.cookie.as_deref());
-        let _ = write_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
+        let _ = write_native_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
         return true;
     }
 
@@ -424,7 +424,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
         return false;
     }
     if let Some(denied) = crate::native_auth::refuse(cfg.api_origin.as_ref(), &req.method, path, req.cookie.as_deref()) {
-        let _ = write_response(stream, denied.status, &denied.content_type, &denied.extra_headers, &denied.body);
+        let _ = write_native_response(stream, denied.status, &denied.content_type, &denied.extra_headers, &denied.body);
         return true;
     }
 
@@ -432,7 +432,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
         if path == "/api/v1/fs/search" {
             let query = extract_query_param(query_str, "q").unwrap_or_default();
             if query.bytes().any(|b| b == 0) {
-                let _ = write_response(
+                let _ = write_native_response(
                     stream,
                     400,
                     "application/json; charset=utf-8",
@@ -447,7 +447,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
             match fs_jail::search_jailed_files(root, &query, NATIVE_FS_SEARCH_MAX_RESULTS) {
                 Ok(matches) => {
                     let body = encode_fs_matches_json(&matches);
-                    let _ = write_response(
+                    let _ = write_native_response(
                         stream,
                         200,
                         "application/json; charset=utf-8",
@@ -459,7 +459,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
                     );
                 }
                 Err(_) => {
-                    let _ = write_response(
+                    let _ = write_native_response(
                         stream,
                         500,
                         "application/json; charset=utf-8",
@@ -479,7 +479,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
             match fs_jail::list_jailed_dir_with_meta(root, &rel) {
                 Ok(listing) => {
                     let body = encode_fs_list_json(&listing);
-                    let _ = write_response(
+                    let _ = write_native_response(
                         stream,
                         200,
                         "application/json; charset=utf-8",
@@ -500,7 +500,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
             match fs_jail::read_jailed_text(root, &rel, fs_jail::DEFAULT_MAX_READ_BYTES) {
                 Ok(content) => {
                     let body = encode_json_string(&content);
-                    let _ = write_response(
+                    let _ = write_native_response(
                         stream,
                         200,
                         "application/json; charset=utf-8",
@@ -521,7 +521,7 @@ fn try_handle_native_api(stream: &mut TcpStream, cfg: &ServerConfig, req: &Parse
             match fs_jail::compute_jailed_usage(root, &rel) {
                 Ok(usage) => {
                     let body = encode_fs_usage_json(&usage);
-                    let _ = write_response(
+                    let _ = write_native_response(
                         stream,
                         200,
                         "application/json; charset=utf-8",
@@ -656,7 +656,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
             "}",
         ).as_bytes();
         if req.method == "GET" {
-            let _ = write_response(
+            let _ = write_native_response(
                 stream,
                 200,
                 "application/json; charset=utf-8",
@@ -664,7 +664,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
                 HEALTHZ_BODY,
             );
         } else if req.method == "HEAD" {
-            let _ = write_response_with_len(
+            let _ = write_native_response_with_len(
                 stream,
                 200,
                 "application/json; charset=utf-8",
@@ -673,7 +673,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
                 &[],
             );
         } else {
-            let _ = write_response(
+            let _ = write_native_response(
                 stream,
                 405,
                 "application/json; charset=utf-8",
@@ -759,7 +759,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
         if req.target == ALFA_PEERS {
             if let (Some(handle), Some(upstream)) = (&handlers.peers, cfg.api_origin.as_ref()) {
                 let response = handle(upstream, &to_forward_req(&req));
-                let _ = write_response(stream, response.status, &response.content_type,
+                let _ = write_native_response(stream, response.status, &response.content_type,
                     &[("Cache-Control".into(), "no-store".into())], &response.body);
                 return;
             }
@@ -767,7 +767,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
         if req_path == AUTH_ME {
             let answer = handlers.auth_me.as_ref().and_then(|handle| handle(&to_forward_req(&req)));
             if let Some(reply) = answer {
-                let _ = write_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
+                let _ = write_native_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
                 return;
             }
         }
@@ -854,7 +854,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
     }
 
     if req.method != "GET" && req.method != "HEAD" {
-        let _ = write_response(
+        let _ = write_native_response(
             stream,
             405,
             "text/plain; charset=utf-8",
@@ -871,7 +871,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
     match resolved {
         Ok(asset) if asset.is_html => {
             let Ok(bytes) = fs::read(&asset.path) else {
-                let _ = write_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
+                let _ = write_native_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
                 return;
             };
             // HEAD must report the length after nonce injection.
@@ -883,16 +883,16 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
             ];
             let body = inject_script_nonces(&String::from_utf8_lossy(&bytes), &nonce);
             let payload: &[u8] = if req.method == "HEAD" { &[] } else { body.as_bytes() };
-            let _ = write_response_with_len(stream, 200, asset.content_type, &headers, body.len(), payload);
+            let _ = write_native_response_with_len(stream, 200, asset.content_type, &headers, body.len(), payload);
         }
         Ok(asset) => {
             let _ = serve_file(&cfg.assets, stream, &req, &asset);
         }
         Err(AssetError::BadPath) => {
-            let _ = write_response(stream, 400, "text/plain; charset=utf-8", &[], b"invalid path");
+            let _ = write_native_response(stream, 400, "text/plain; charset=utf-8", &[], b"invalid path");
         }
         Err(AssetError::ReservedPath | AssetError::NotFound) => {
-            let _ = write_response(stream, 404, "text/plain; charset=utf-8", &[], b"not found");
+            let _ = write_native_response(stream, 404, "text/plain; charset=utf-8", &[], b"not found");
         }
     }
 }
@@ -952,6 +952,98 @@ mod tests {
             assert!(resp3.contains("request_too_large"));
         }
 
+        srv.stop();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn native_cockpit_document_static_pwa_and_errors_carry_default_policy() {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("mso-rust-policy-{nanos}"));
+        fs::create_dir_all(dir.join("_app/immutable/chunks")).unwrap();
+        fs::write(dir.join("index.html"), "<html><script>ok()</script></html>").unwrap();
+        fs::write(dir.join("_app/immutable/chunks/app.abc123.js"), "console.log(1)").unwrap();
+        fs::write(dir.join("apple-touch-icon.png"), "fixture-icon").unwrap();
+        fs::write(dir.join("manifest.webmanifest"), r#"{"name":"Fixture"}"#).unwrap();
+
+        let assets = AssetRoot::open(&dir).unwrap();
+        let mut srv = start_loopback_server(ServerConfig {
+            port: 0,
+            assets,
+            api_origin: None,
+            managed_hosts: ManagedHostConfig::default(),
+            native_metrics: false,
+            native_fs_root: None,
+        })
+        .unwrap();
+
+        let send = |method: &str, path: &str, extra: &str| {
+            let mut client = TcpStream::connect(srv.addr()).unwrap();
+            client.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let request = format!("{} {} HTTP/1.1\r\nHost: 127.0.0.1\r\n{}\r\n", method, path, extra);
+            client.write_all(request.as_bytes()).unwrap();
+            let mut response = String::new();
+            client.read_to_string(&mut response).unwrap();
+            response
+        };
+        fn assert_policy(response: &str, status: u16) -> (&str, &str) {
+            assert!(response.starts_with(&format!("HTTP/1.1 {status} ")));
+            let (head, body) = response.split_once("\r\n\r\n").unwrap();
+            let fields: Vec<_> = head
+                .split("\r\n")
+                .filter(|line| line.to_ascii_lowercase().starts_with("permissions-policy:"))
+                .collect();
+            let expected = format!("Permissions-Policy: {}", crate::http::COCKPIT_PERMISSIONS_POLICY);
+            assert_eq!(fields, [expected.as_str()]);
+            (head, body)
+        }
+        let health = send("GET", "/healthz", "");
+        assert!(assert_policy(&health, 200).1.contains("mso-shell-host"));
+        let head_health = send("HEAD", "/healthz", "");
+        assert!(assert_policy(&head_health, 200).1.is_empty());
+        let method_error = send("POST", "/", "Content-Length: 0\r\n");
+        assert!(assert_policy(&method_error, 405).0.contains("Allow: GET, HEAD"));
+        let root = send("GET", "/", "");
+        let (head, body) = assert_policy(&root, 200);
+        assert!(head.contains("Content-Security-Policy:"));
+        assert!(head.contains("Cache-Control: no-store"));
+        assert!(body.starts_with("<html>"));
+        let root_head = send("HEAD", "/", "");
+        assert!(assert_policy(&root_head, 200).1.is_empty());
+
+        let chunk_path = "/_app/immutable/chunks/app.abc123.js";
+        let chunk = send("GET", chunk_path, "");
+        let (head, body) = assert_policy(&chunk, 200);
+        assert_eq!(body, "console.log(1)");
+        assert!(head.contains("Cache-Control: public, max-age=31536000, immutable"));
+        let etag = head.lines().find_map(|line| line.strip_prefix("ETag: ")).unwrap();
+        let not_modified = send("GET", chunk_path, &format!("If-None-Match: {etag}\r\n"));
+        assert!(assert_policy(&not_modified, 304).1.is_empty());
+        let partial = send("GET", chunk_path, "Range: bytes=0-3\r\n");
+        let (head, body) = assert_policy(&partial, 206);
+        assert!(head.contains("Content-Range: bytes 0-3/14"));
+        assert_eq!(body, "cons");
+        let invalid_range = send("GET", chunk_path, "Range: bytes=99-100\r\n");
+        assert!(assert_policy(&invalid_range, 416).1.is_empty());
+        let chunk_head = send("HEAD", chunk_path, "");
+        let (head, body) = assert_policy(&chunk_head, 200);
+        assert!(head.contains("Content-Length: 14"));
+        assert!(body.is_empty());
+
+        for (path, fixture) in [
+            ("/apple-touch-icon.png", "fixture-icon"),
+            ("/manifest.webmanifest", r#"{"name":"Fixture"}"#),
+        ] {
+            let response = send("GET", path, "");
+            let (head, body) = assert_policy(&response, 200);
+            assert!(head.contains("Cache-Control: public, max-age=300, must-revalidate"));
+            assert_eq!(body, fixture);
+        }
+        for path in ["/robots.txt", "/sitemap.xml", "/_app/immutable/chunks/missing.js"] {
+            let response = send("GET", path, "Accept: */*\r\n");
+            let (_, body) = assert_policy(&response, 404);
+            assert_eq!(body, "not found");
+        }
         srv.stop();
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1046,6 +1138,7 @@ mod tests {
         let r_app = send("GET /chat/?ok=1 HTTP/1.1\r\nHost: hermes.mso.example.com\r\n\r\n");
         assert!(r_app.starts_with("HTTP/1.1 200 OK"));
         assert!(!r_app.contains("X-Frame-Options: DENY"));
+        assert!(!r_app.to_ascii_lowercase().contains("permissions-policy:"));
         assert!(r_app.contains("<p>hermes</p>"));
 
         // Cockpit /mcp is CSRF-exempt, forwards Authorization, strips forged app-host header

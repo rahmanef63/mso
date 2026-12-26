@@ -12,7 +12,6 @@
   import LazyProgress from "./LazyProgress.svelte";
   import LazyModals from "./LazyModals.svelte";
   import NotificationToast from "./NotificationToast.svelte";
-  import DesktopIcons from "./DesktopIcons.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import AppleIcons from "./AppleIcons.svelte";
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
@@ -78,6 +77,7 @@
   const forceCloseOnce = new Set<string>();
 
   type ChromeComponentMap = {
+    desktopIcons: typeof import("./DesktopIcons.svelte").default;
     macosMenuBar: typeof import("./MacosMenuBar.svelte").default;
     macosDock: typeof import("./MacosDock.svelte").default;
     windowsTaskbar: typeof import("./WindowsTaskbar.svelte").default;
@@ -91,6 +91,7 @@
   };
 
   const CHROME_LOADERS: { [K in LazyChromeKey]: () => Promise<ChromeComponentMap[K]> } = {
+    desktopIcons: () => import("./DesktopIcons.svelte").then((mod) => mod.default),
     macosMenuBar: () => import("./MacosMenuBar.svelte").then((mod) => mod.default),
     macosDock: () => import("./MacosDock.svelte").then((mod) => mod.default),
     windowsTaskbar: () => import("./WindowsTaskbar.svelte").then((mod) => mod.default),
@@ -136,6 +137,7 @@
   let ctxState = $state<ContextMenuState>(ctxStore.getState());
   // Undefined while checking the session. Center the form only after a signed-out result.
   let activeSession = $state<Session | null>();
+  let sessionRevision = $state(0);
   let signingOut = $state(false);
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
@@ -740,6 +742,7 @@
     const changedAccess = wasAuthed && (
       activeSession?.deviceId !== next?.deviceId || activeSession?.role !== next?.role
     );
+    if (wasAuthed !== Boolean(next?.authenticated) || changedAccess) sessionRevision++;
     if (!next?.authenticated || changedAccess) {
       dockMotion.cancel();
       clearSessionClipboard();
@@ -998,6 +1001,7 @@
     {#if chromeView.loaded.androidShell}
       {@const AndroidShell = chromeView.loaded.androidShell}
       <AndroidShell
+        {sessionRevision}
         authenticated={Boolean(activeSession?.authenticated)}
         role={activeSession?.role ?? null}
         {focusedTitle}
@@ -1134,7 +1138,10 @@
           {@render monitorSnippet()}
         </div>
         {#if activeSession?.authenticated}
-          <DesktopIcons role={activeSession.role} chrome={resolvedChrome} onOpenApp={openApp} onContextMenu={openIconContextMenu} />
+          {#if chromeView.loaded.desktopIcons}
+            {@const DesktopIcons = chromeView.loaded.desktopIcons}
+            <DesktopIcons role={activeSession.role} chrome={resolvedChrome} onOpenApp={openApp} onContextMenu={openIconContextMenu} />
+          {/if}
           <!-- The editable desktop widget stack lives on the wallpaper layer, behind
                windows. It is not part of widgetsSnippet because that one is the shell
                slot for iOS/Android/Dashboard, which pass it down themselves. -->

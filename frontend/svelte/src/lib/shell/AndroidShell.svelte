@@ -9,6 +9,7 @@
     type ChromeChoice,
     type ChromeProfile,
   } from "./chrome-profile.ts";
+  import { trapFocus } from "./focus-scope.ts";
   import { windowLabels } from "./taskbar-preview.ts";
   import { androidHotseat } from "./android-hotseat.ts";
   import type { DockAppDef } from "./shell-registry.ts";
@@ -16,6 +17,7 @@
 
   let {
     authenticated = false,
+    sessionRevision = 0,
     role = null,
     focusedTitle = "Home",
     focusedWinId = null,
@@ -44,6 +46,7 @@
     widgetsSlot,
   }: {
     authenticated?: boolean;
+    sessionRevision?: number;
     role?: string | null;
     focusedTitle?: string;
     focusedWinId?: string | null;
@@ -78,6 +81,14 @@
   let drawerOpen = $state(false);
   let recentsOpen = $state(false);
   let drawerQuery = $state("");
+
+  // The shell and monitor stay mounted across sign-out and access changes.
+  // Ordinary status polls must leave open controls and app searches alone.
+  $effect(() => {
+    if (!sessionRevision) return;
+    shadeOpen = drawerOpen = recentsOpen = localHome = false;
+    drawerQuery = "";
+  });
 
   let activeNow = $derived(clockNow ?? internalNow);
   let statusTime = $derived(
@@ -187,6 +198,12 @@
     }
   }
 
+  function focusOverlay(node: HTMLElement) {
+    const release = trapFocus(node);
+    node.querySelector("button")?.focus({ preventScroll: true });
+    return release;
+  }
+
   function handleWindowKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     if (shadeOpen) {
@@ -235,6 +252,7 @@
         class="android-shade"
         role="dialog"
         aria-modal="true"
+        {@attach focusOverlay}
         aria-labelledby="android-shade-title"
         tabindex="-1"
         onclick={(e) => e.stopPropagation()}
@@ -501,6 +519,7 @@
         class="android-drawer"
         role="dialog"
         aria-modal="true"
+        {@attach focusOverlay}
         aria-labelledby="android-drawer-title"
         tabindex="-1"
         onclick={(e) => e.stopPropagation()}
@@ -560,6 +579,7 @@
         class="android-recents"
         role="dialog"
         aria-modal="true"
+        {@attach focusOverlay}
         aria-labelledby="android-recents-title"
         tabindex="-1"
         onclick={(e) => e.stopPropagation()}
@@ -621,7 +641,7 @@
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
-    padding: 0;
+    padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   }
 
   .android-shell .android-status-bar.workspace-header {
@@ -948,7 +968,7 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    min-height: 36px;
+    min-height: 48px;
     padding: 6px 16px;
     border-radius: 999px;
     background: rgba(14, 20, 30, 0.64);
@@ -1105,12 +1125,14 @@
     background: rgba(6, 10, 18, 0.56);
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
-    padding: 0 8px 12px;
+    padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px))
+      max(12px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
   }
 
   .android-drawer-scrim {
     justify-content: flex-end;
-    padding: 12px 8px 0;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .android-shade {
@@ -1143,8 +1165,14 @@
     color: var(--muted);
   }
 
-  .android-shade-close {
-    min-height: 36px;
+  .android-overlay-scrim :is(button, input, select) {
+    min-height: 48px;
+  }
+
+  .android-shade-close,
+  .android-shade-signout,
+  .android-notif-btn,
+  .android-drawer-back {
     padding: 4px 12px;
     border-radius: 999px;
   }
@@ -1167,9 +1195,6 @@
 
   .android-shade-signout {
     margin-left: auto;
-    min-height: 36px;
-    padding: 4px 12px;
-    border-radius: 999px;
   }
 
   .android-qs-grid {
@@ -1263,17 +1288,10 @@
     color: var(--muted);
   }
 
-  .android-notif-btn {
-    min-height: 34px;
-    padding: 4px 12px;
-    border-radius: 999px;
-  }
-
   .android-handle-btn {
     align-self: center;
     display: grid;
     place-items: center;
-    min-height: 24px;
     width: 96px;
     padding: 4px;
     background: transparent;
@@ -1311,12 +1329,6 @@
     gap: 10px;
   }
 
-  .android-drawer-back {
-    min-height: 36px;
-    padding: 4px 12px;
-    border-radius: 999px;
-  }
-
   .android-drawer-search-wrap {
     min-width: 0;
   }
@@ -1330,14 +1342,21 @@
     border: 1px solid var(--border);
   }
 
+  @media (max-height: 400px) {
+    .android-drawer { gap: 4px; padding-block: 4px; }
+  }
+
   .android-drawer-grid {
     display: grid;
+    grid-auto-rows: max-content;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px 6px;
     overflow-y: auto;
     padding: 4px 2px;
     min-width: 0;
   }
+
+  .android-drawer-grid .android-notif-empty { grid-column: 1 / -1; }
 
   .android-drawer-cell {
     display: flex;
@@ -1439,7 +1458,6 @@
   }
 
   .android-recent-close {
-    min-height: 34px;
     padding: 4px 10px;
     border-radius: 999px;
     flex-shrink: 0;

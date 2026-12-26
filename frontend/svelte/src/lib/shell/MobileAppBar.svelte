@@ -250,7 +250,7 @@
   }
 
   .mobile-app-bar.is-ios .mab-back {
-    color: var(--tint, var(--accent));
+    color: color-mix(in srgb, var(--tint, var(--accent)) 85%, var(--text));
     font-size: 16px;
     font-weight: 400;
     padding-left: 2px;
@@ -355,8 +355,6 @@
     margin: 4px 10px 4px;
     border: 0.5px solid var(--glass-stroke, color-mix(in srgb, var(--glass-border) 75%, transparent));
     border-radius: 20px;
-    padding-left: 12px;
-    padding-right: 12px;
     background: var(--glass-bg, color-mix(in srgb, var(--panel) 78%, transparent));
     box-shadow:
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.48)),

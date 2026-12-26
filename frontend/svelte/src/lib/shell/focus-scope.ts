@@ -64,3 +64,25 @@ export function recoverWindowFocus(focusedId: string | null) {
   const frame = focusedId ? document.querySelector<HTMLElement>(`[data-win-id="${CSS.escape(focusedId)}"]`) : null;
   (frame ?? document.getElementById("main-content"))?.focus({ preventScroll: true });
 }
+
+/** Preserve keyboard position when rotation or the software keyboard shortens a dialog. */
+export function revealFocusOnResize(node: HTMLElement) {
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const focused = node.ownerDocument.activeElement;
+      if (!(focused instanceof HTMLElement) || !node.contains(focused)) return;
+      const box = focused.getBoundingClientRect();
+      const panel = node.getBoundingClientRect();
+      if (box.bottom > panel.bottom || box.top < panel.top) {
+        focused.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      }
+    });
+  });
+  observer.observe(node);
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
+}

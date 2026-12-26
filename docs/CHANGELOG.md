@@ -4,6 +4,14 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-26
+
+**Fixed**
+
+- `shell` defer desktop icons and expose session refresh progress
+- `shell` apply the Permissions-Policy default only to native cockpit responses
+- `shell` keep shell controls reachable and restore offline inventories
+
 ## 2026-12-25
 
 **Added**
@@ -1586,25 +1594,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Other**
 
 - Revert "feat(mcp): add fs_stat read capability for bounded path metadata"
-
-## 2026-10-17
-
-**Added**
-
-- `cli` add hidden local password setup
-- `domains` provision persistent managed-app subdomains from CLI
-- `models` discover model ids from custom endpoints
-
-**Fixed**
-
-- `cli` include passwd in command discovery
-- `mcp` repair observation workflows and connection diagnostics
-
-**Docs**
-
-- `progress` preserve managed-domain CLI handoff and remaining gates
-- `progress` record custom-endpoint discovery deploy and no-service ship limitation
-
-**Chores**
-
-- `cli` normalize password test file modes

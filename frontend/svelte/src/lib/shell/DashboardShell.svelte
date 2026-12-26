@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
+  import { revealDashboardItem, revealDashboardTile } from "./dashboard-viewport.ts";
   import { windowLabels } from "./taskbar-preview.ts";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import {
@@ -119,12 +120,46 @@
     }
   }
 
-  /** Keeps the active app in view when it was opened from somewhere else. */
-  function reveal(node: HTMLElement) { node.scrollIntoView({ block: "nearest" }); }
+  let shell: HTMLDivElement;
+  let measuredHeight = $state(0);
+  let headerHeight = $state(0);
+  let gridWidth = $state(0);
+  let resizeRevision = $state(0);
+  let lastSelection: string | undefined;
+
+  // Changing the rail height during ResizeObserver delivery can resize its
+  // scroll container again. Apply the measured value on the next frame.
+  $effect(() => {
+    const height = measuredHeight;
+    const frame = requestAnimationFrame(() => { headerHeight = height; });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    const windows = openWindows;
+    // A quick round trip between widths can collapse into a single observer delivery.
+    const resize = resizeRevision;
+    const width = gridWidth;
+    const topInset = headerHeight;
+    const frame = requestAnimationFrame(() => {
+      const tile = shell.querySelector<HTMLElement>('.win-frame[data-focused="true"]:not([hidden])');
+      const win = windows.find((entry) => entry.id === tile?.dataset.winId);
+      // An explicit reopen raises z even when the focused ID did not change.
+      // A narrower grid can move the same tile onto a different row.
+      const selection = win && `${win.id}:${win.z}:${width}:${topInset}:${resize}`;
+      if (selection === lastSelection) return;
+      lastSelection = selection;
+      revealDashboardTile(shell, tile, topInset);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
-<div class="dash-shell" class:signed-out={!authenticated} data-sidebar-collapsed={sidebarCollapsed}>
-  <header class="workspace-header dash-header">
+<svelte:window onresize={() => { resizeRevision += 1; }} />
+
+<div bind:this={shell} style:--dash-header-height="{headerHeight}px"
+  class="dash-shell" class:signed-out={!authenticated} data-sidebar-collapsed={sidebarCollapsed}>
+  <header bind:offsetHeight={measuredHeight} class="workspace-header dash-header">
     <div class="dash-header-left">
       {#if authenticated}
         <button
@@ -233,9 +268,9 @@
                 class="dash-nav-item"
                 class:active={focusedTitle === item.title && activeWindows.length > 0}
                 aria-current={focusedTitle === item.title && activeWindows.length > 0 ? "page" : undefined}
-                aria-label={item.label}
+                aria-label={item.label.includes(item.title) ? item.label : `Open ${item.title}`}
                 title={item.title}
-                {@attach (focusedTitle === item.title && activeWindows.length > 0) && reveal}
+                {@attach (focusedTitle === item.title && activeWindows.length > 0) && revealDashboardItem}
                 onclick={() => onOpenApp(item.app, item.title, item.payload, item.multi)}
               >
                 <span class="dash-nav-icon">
@@ -285,7 +320,7 @@
           {/if}
 
           {#if openWindows.length > 0 && windowsSlot}
-            <div class="dash-windows-grid" hidden={!activeWindows.length}>
+            <div bind:clientWidth={gridWidth} class="dash-windows-grid" hidden={!activeWindows.length}>
               {@render windowsSlot()}
             </div>
           {/if}
@@ -315,6 +350,13 @@
     padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
+  }
+
+  /* Keep the viewport width stable when another tile adds a scrollbar.
+     WebKit otherwise alternates sidebar layouts at the 48rem breakpoint. */
+  .dash-shell:not(.signed-out) {
+    height: 100dvh;
+    overflow-y: auto;
   }
 
   .dash-shell .dash-header.workspace-header {
@@ -464,8 +506,8 @@
       border-bottom: 0;
       border-right: 1px solid var(--border);
       position: sticky;
-      top: 52px;
-      max-height: calc(100dvh - 52px);
+      top: var(--dash-header-height);
+      max-height: calc(100dvh - var(--dash-header-height));
       overflow: hidden;
     }
 
@@ -715,13 +757,14 @@
   .dash-windows-grid[hidden] { display: none; }
   .dash-windows-grid :global(.win-frame) {
     height: max(23rem, calc(var(--mso-visual-vh, 100dvh) - 7.5rem));
-    scroll-margin-block-start: 5rem;
+    scroll-margin-block-start: calc(var(--dash-header-height) + 14px);
     box-shadow: none;
   }
   .dash-windows-grid :global(.win-frame.maximized) { grid-column: 1 / -1; }
   @media (max-width: 47.99rem) {
     .dash-sidebar { max-height: 36dvh; overflow: auto; }
-    .dash-body:has(.dash-windows-grid:not([hidden])) .dash-sidebar { max-height: 22dvh; }
+    .dash-body:has(.dash-windows-grid:not([hidden])) .dash-sidebar { max-height: max(10rem, 22dvh); }
+    .dash-nav > .dash-nav-item, .dash-section-label { flex: 0 0 auto; white-space: nowrap; }
     .dash-windows-grid :global(.win-frame) { height: max(23rem, 60dvh); }
   }
 

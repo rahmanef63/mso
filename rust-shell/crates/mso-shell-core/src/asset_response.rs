@@ -1,5 +1,5 @@
 use crate::assets::{AssetRoot, ResolvedAsset};
-use crate::http::{write_response, write_response_with_len, ParsedRequest};
+use crate::http::{write_native_response, write_native_response_with_len, ParsedRequest};
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::net::TcpStream;
@@ -34,10 +34,10 @@ pub(crate) fn serve_file(
         compressible,
     );
     let Ok(Representation { mut file, metadata, encoding }) = opened else {
-        return write_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
+        return write_native_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
     };
     let Ok(len) = usize::try_from(metadata.len()) else {
-        return write_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
+        return write_native_response(stream, 500, "text/plain; charset=utf-8", &[], b"read error");
     };
     let cache = if asset.immutable {
         "public, max-age=31536000, immutable"
@@ -61,7 +61,7 @@ pub(crate) fn serve_file(
         headers.push(("ETag".into(), etag));
     }
     if not_modified {
-        return write_response(stream, 304, asset.content_type, &headers, &[]);
+        return write_native_response(stream, 304, asset.content_type, &headers, &[]);
     }
 
     // If-Range needs a strong validator. This server issues weak ETags.
@@ -78,11 +78,11 @@ pub(crate) fn serve_file(
         }
         Some(ByteRange::Unsatisfiable) => {
             headers.push(("Content-Range".into(), format!("bytes */{len}")));
-            return write_response(stream, 416, asset.content_type, &headers, &[]);
+            return write_native_response(stream, 416, asset.content_type, &headers, &[]);
         }
         None => (200, len),
     };
-    write_response_with_len(stream, status, asset.content_type, &headers, content_len, &[])?;
+    write_native_response_with_len(stream, status, asset.content_type, &headers, content_len, &[])?;
     if req.method == "GET" {
         // Bound the transfer even if the file grows after its metadata was read.
         io::copy(&mut file.take(content_len as u64), stream)?;

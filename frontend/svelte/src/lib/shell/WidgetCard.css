@@ -56,7 +56,7 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     white-space: nowrap;
-    color: var(--label2, var(--muted));
+    color: var(--text);
   }
 
   .widget-grip {
@@ -179,6 +179,19 @@
      picker instead of a sub-44px control. */
   @media (pointer: coarse) {
     .widget-grip { display: none; }
+
+    /* Keep the title and all four Android controls inside the saved card width. */
+    .desktop-widgets[data-chrome="android"] .widget-head {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .desktop-widgets[data-chrome="android"] .widget-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+    }
+    .desktop-widgets[data-chrome="android"] .widget-actions button {
+      min-height: 48px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
