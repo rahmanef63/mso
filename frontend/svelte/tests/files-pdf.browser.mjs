@@ -42,15 +42,19 @@ try {
   await page.goto(base);
   for (let i = 0; i < 100; i += 1) { if (await page.evaluate(() => Boolean(document.querySelector(".dock-shell")))) break; await delay(200); }
   await page.locator('nav[aria-label="Workspace apps"]').getByRole("button", { name: "Open Files" }).click();
-  await page.getByText("doc.pdf").first().waitFor({ timeout: 8000 });
+  const pdf = page.locator('[data-entry-open="doc.pdf"]');
+  await pdf.waitFor({ timeout: 8000 });
 
   // Markdown unaffected: text preview, no pdf frame.
-  await page.getByText("notes.md").first().click();
+  await page.locator('[data-entry-open="notes.md"]').dblclick();
   await page.getByText("notes body").first().waitFor({ timeout: 8000 });
   assert.equal(await page.locator("iframe").count(), 0, "Markdown should not frame anything");
 
   // PDF: no text read for the pdf path, handoff button present, viewer frames the raw URL.
-  await page.getByText("doc.pdf").first().click();
+  // One desktop click selects the row. Opening it requires a double click or Enter.
+  await pdf.click();
+  await page.locator('[data-entry-row="doc.pdf"].selected').waitFor({ timeout: 8000 });
+  await pdf.press("Enter");
   await page.getByRole("button", { name: "Open in Media Viewer" }).waitFor({ timeout: 8000 });
   assert.equal(readPaths.some((p) => p.endsWith("doc.pdf")), false, "PDF was read as text");
   await page.getByRole("button", { name: "Open in Media Viewer" }).click();
