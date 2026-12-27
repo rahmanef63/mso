@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `alfa` exercise first run with and without verified model access
 - `alfa` keep the config store mock parseable in strict Semgrep
 
 ## 2026-12-26
