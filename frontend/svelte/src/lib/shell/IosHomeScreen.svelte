@@ -124,7 +124,7 @@
   let showingWindows = $derived(authenticated && activeWindows.length > 0 && !localHome);
 
   let sheetApp = $derived(showingWindows ? activeWindows.find(w => w.id === focusedWinId)?.app : undefined);
-  let previewPhone = $derived(previewStatus && !isPadMode && (sheetApp === "files" || sheetApp === "settings"));
+  let previewPhone = $derived(previewStatus && !isPadMode && (sheetApp === "files" || sheetApp === "settings" || sheetApp === "assistant" || sheetApp === "processes"));
 
   let home = $derived(iosHome(dockApps));
   let libraryApps = $derived(home.library);

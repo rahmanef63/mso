@@ -170,7 +170,12 @@
     if (!settingsRoot) return;
     settingsRoot.querySelector(".split-detail")?.scrollTo(0, 0);
     if (navMode === "dashboard-tabs") settingsRoot.closest(".win-body")?.scrollTo(0, 0);
-    if (fromNarrowNav) settingsRoot.querySelector<HTMLElement>(".narrow-nav-toggle")?.focus();
+    if (navMode === "macos-sidebar") {
+      // A section can switch between split and single-pane without resizing the window.
+      const toggle = settingsRoot.querySelector<HTMLButtonElement>(".narrow-nav-toggle");
+      if (toggle?.getClientRects().length) toggle.focus();
+      else if (fromNarrowNav) settingsRoot.querySelector<HTMLElement>('[data-settings-section][aria-current="page"]')?.focus();
+    }
     if (isMobileStack) {
       const target = next ? ".ios-detail-pane,.m3-detail-pane" : `[data-settings-section="${previous}"]`;
       if (next) settingsRoot.closest(".win-body")?.scrollTo(0, 0);

@@ -23,6 +23,8 @@
   let draftKey = $derived(chatKey(view.activeThreadId));
   let paneWidth = $state(0);
   let threadsPreference = $state<boolean | undefined>();
+  // A 320px sidebar and a 520px conversation fit before the inspector can dock.
+  let overlayThreads = $derived(paneWidth < 840);
   let compact = $derived(paneWidth < 1100);
   let mobileInspector = $state(false);
   let desktopInspector = $state<boolean | undefined>();
@@ -31,7 +33,8 @@
   let tab = $state<DrawerTab>("summary");
   let messageId = $state<string | null>(null);
   let historyPage = $state(false);
-  let showThreads = $derived(compact ? historyPage && !showInspector : (threadsPreference ?? true));
+  let showThreads = $derived(overlayThreads ? historyPage && !showInspector : (threadsPreference ?? true));
+  let panelOpen = $derived((overlayThreads && showThreads) || (compact && showInspector));
   let root: HTMLElement;
   let textareaEl = $state<HTMLTextAreaElement>();
   let controller = $state.raw<ReturnType<typeof createAssistantController>>();
@@ -91,7 +94,7 @@
 
   async function togglePanel(history: boolean, open: boolean) {
     if (history) {
-      if (compact) historyPage = open;
+      if (overlayThreads) historyPage = open;
       else threadsPreference = open;
       if (open) mobileInspector = false;
     } else {
@@ -150,13 +153,13 @@
   {#if role !== "owner"}
     <p class="feedback pending" role="status">Owner role is required to use Alfa Assistant.</p>
   {:else}
-  <div class="cockpit-grid" class:compact class:has-threads={showThreads} class:has-inspector={showInspector}>
-    {#if compact && (showThreads || showInspector)}
-      <button class="room-backdrop" type="button" tabindex="-1" aria-label="Close panel" onclick={() => togglePanel(showThreads, false)}></button>
+  <div class="cockpit-grid" class:compact class:overlayThreads class:has-threads={showThreads} class:has-inspector={showInspector}>
+    {#if panelOpen}
+      <button class="room-backdrop" type="button" tabindex="-1" aria-label="Close panel" onclick={() => togglePanel(!showInspector, false)}></button>
     {/if}
     {#if showThreads}
       <ThreadsSidebar {page} onPage={selectPage} onSettings={openSettings}
-        threads={view.threads} activeThreadId={view.activeThreadId}
+        inert={compact && showInspector} threads={view.threads} activeThreadId={view.activeThreadId}
         status={view.threadsStatus} note={view.threadsNote}
         onSelect={openChat} onNew={() => openChat()}
         onRename={(id, title) => void controller?.renameThread(id, title)}
@@ -170,7 +173,7 @@
       />
     {/if}
 
-    <div class="chat-pane" class:entry-chat={page === "chat" && !view.messages.length} inert={compact && (showThreads || showInspector)}>
+    <div class="chat-pane" class:entry-chat={page === "chat" && !view.messages.length} inert={panelOpen}>
       <ChatHeader title={page === "agents" ? "Agents" : page === "activity" ? "Activity history" : view.activeThreadTitle}
         {showThreads} {showInspector} busy={view.profilesStatus === "loading"} onRefresh={refresh}
         onHistory={() => togglePanel(true, true)} onNew={() => openChat()}
@@ -182,7 +185,7 @@
         <ActivityHistory {view} onRefresh={refresh} onInspect={inspect} />
       {:else if controller}
         <RoomConversation {view} {controller} {draftKey} bind:draft={drafts[draftKey]} bind:textareaEl
-          hidden={compact && (historyPage || showInspector)} {openSettings} {pickStarter} {submitDraft} onInspect={inspect} />
+          hidden={panelOpen} {openSettings} {pickStarter} {submitDraft} onInspect={inspect} />
       {/if}
     </div>
 

@@ -2,6 +2,8 @@
    existing Back, Assistant and Close buttons, home gesture and safe areas. */
 .ios-shell:is(
   [data-sheet-app="files"],
+  [data-sheet-app="assistant"]:has(.assistant-shell .cockpit-grid),
+  [data-sheet-app="processes"],
   [data-sheet-app="settings"]:has(.settings-root[data-settings-active="models"])
 ) {
   --touch-rail: 0px;
@@ -88,6 +90,8 @@
   &.is-pad-mode.is-framed {
     container-type: inline-size;
     --touch-rail: clamp(256px, 32cqi, 320px);
+    &[data-sheet-app="processes"],
+    &[data-sheet-app="assistant"]:not(:has(.has-threads:not(.overlayThreads))) { --touch-rail: 0px; }
     --touch-leading: 10px;
     --touch-trailing: 22px;
     --touch-sheet-bg: var(--card);
@@ -115,6 +119,60 @@
     & .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
       min-height: 0;
       height: 0;
+    }
+  }
+}
+
+/* The monitor has no rail. Alfa releases its leading column when Chats closes. */
+.ios-shell.is-app-open[data-sheet-app]:is([data-sheet-app="processes"], [data-sheet-app="assistant"]) {
+  --touch-leading: 16px;
+  --touch-trailing: 16px;
+  --touch-title-inset: 16px;
+  --touch-title-y: 54px;
+
+  &.is-pad-mode {
+    --touch-leading: 10px;
+    --touch-trailing: 10px;
+    --touch-title-inset: 20px;
+    --touch-title-y: 58px;
+  }
+  &[data-sheet-app="assistant"] {
+    & .mobile-app-bar .mab-ai { display: none; }
+    & .compact .drawer-pane { inset-block-start: var(--touch-target); }
+    &.is-pad-mode:has(.has-threads:not(.overlayThreads)) {
+      --touch-rail: 20rem;
+      --touch-trailing: 22px;
+      --touch-rail-bg: var(--sidebar);
+    }
+  }
+  &[data-sheet-app="processes"] {
+    & .ios-sheet-stage > .mobile-app-bar.is-ios {
+      position: relative;
+      inset: auto;
+      align-items: flex-start;
+      flex: none;
+      height: auto;
+      min-height: calc(var(--touch-title-y) + max(41px, 2.5625rem * var(--text-zoom, 1)) + 10px);
+    }
+    & .mobile-app-bar.is-ios .mab-title {
+      top: var(--touch-title-y);
+      left: var(--touch-title-inset);
+      width: calc(100% - 2 * var(--touch-title-inset));
+      height: auto;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      clip-path: none;
+      text-align: left;
+      font-size: calc(2.125rem * var(--text-zoom, 1));
+      font-weight: 700;
+      line-height: calc(41 / 34);
+      letter-spacing: .025rem;
+    }
+    &:not(.is-pad-mode) .mobile-app-bar.is-ios { min-height: max(125px, 7.8125rem * var(--text-zoom, 1)); }
+    @media (max-height: 500px) {
+      & .ios-sheet-stage > .mobile-app-bar.is-ios { min-height: var(--touch-target); }
+      & .mobile-app-bar.is-ios .mab-title { clip-path: inset(50%); }
     }
   }
 }

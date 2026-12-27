@@ -49,4 +49,11 @@
       & > .win-bar .win-pin-btn:not(:hover, :focus-visible, .active) { opacity: .55; }
     }
   }
+
+  @container finder-window (800px <= width < 1050px) {
+    .win-frame.floating[data-chrome="macos"][data-win-app="files"]:has(.files-shell.is-finder) > .win-bar {
+      height: 40px;
+      min-height: 40px;
+    }
+  }
 }

@@ -41,6 +41,7 @@ import { runKeyboardChecks } from "./window-shell-checks-keyboard.mjs";
 import { runChangeOsChecks } from "./window-shell-checks-change-os.mjs";
 import { runSurfaceChecks } from "./window-shell-checks-surfaces.mjs";
 import { runMenuChecks } from "./window-shell-checks-menus.mjs";
+import { runPanelLayoutChecks } from "./window-shell-checks-panel-layout.mjs";
 import { runSettingsModelsChecks } from "./window-shell-checks-settings-models.mjs";
 import { runOperationsChecks } from "./window-shell-checks-operations.mjs";
 import { runDesktopActionChecks } from "./window-shell-checks-actions.mjs";
@@ -140,6 +141,7 @@ try {
   await runSurfaceChecks({ check, browser, base });
   await runOperationsChecks({ check, browser, base });
   await runMenuChecks({ check, browser, base });
+  await runPanelLayoutChecks({ check, browser, base });
   await runSettingsModelsChecks({ check, browser, base });
   assert.deepEqual(pageErrors, [], `uncaught page errors: ${pageErrors.join(" | ")}`);
 } finally {

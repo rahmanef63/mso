@@ -99,3 +99,102 @@
 .threads-pane .room-owner small { grid-row: 2; font-size: 0.75rem; color: var(--muted); }
 .threads-pane .room-owner svg { grid-area: 1 / 2 / 3 / 3; color: var(--muted); }
 .threads-pane .pane-note { margin-top: 0.5rem; }
+
+/* 754:63509 list and 754:64697 split view share the same item typography. */
+.win-frame[data-chrome="ios"] .assistant-shell .threads-pane {
+  --thread-inset: 1rem;
+  --thread-height: 3.25rem;
+  gap: 0;
+  padding: 0;
+  border-inline-end: none;
+}
+.win-frame[data-chrome="ios"] .threads-pane :is(nav, .thread-list) { gap: 0; }
+.win-frame[data-chrome="ios"] .threads-pane :is(.create-chat, nav button, .thread-select) {
+  min-height: max(var(--thread-height), var(--ui-control-height));
+  border-width: 0;
+  padding: 0 var(--thread-inset);
+  gap: 0.5rem;
+  font-size: calc(1.0625rem * var(--text-zoom, 1));
+  line-height: calc(22 / 17);
+  letter-spacing: -0.026875rem;
+  font-weight: 400;
+}
+.win-frame[data-chrome="ios"] .threads-pane :is(.pane-head, h3, .pane-empty, .room-owner, .pane-note) {
+  padding-inline: var(--thread-inset);
+}
+.win-frame[data-chrome="ios"] .threads-pane h3 {
+  align-items: center;
+  min-height: 2.4375rem;
+  margin-top: 1rem;
+}
+.win-frame[data-chrome="ios"] .threads-pane .pane-head {
+  flex: none;
+  min-height: 3.375rem;
+  padding-bottom: 0.625rem;
+}
+.win-frame[data-chrome="ios"] .assistant-shell .overlayThreads .threads-pane { width: 100%; }
+.win-frame[data-chrome="ios"] .overlayThreads .threads-pane .pane-head {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.625rem;
+  min-height: 7.8125rem;
+  align-content: start;
+}
+.win-frame[data-chrome="ios"] .overlayThreads .pane-head .find-chat { grid-column: 2; }
+.win-frame[data-chrome="ios"] .overlayThreads .pane-head strong {
+  grid-area: 2 / 1 / 3 / 4;
+  font-size: calc(2.125rem * var(--text-zoom, 1));
+  line-height: calc(41 / 34);
+  font-weight: 700;
+  letter-spacing: 0.025rem;
+}
+.win-frame[data-chrome="ios"] .assistant-shell .cockpit-grid:not(.overlayThreads) .threads-pane {
+  --thread-height: 2.75rem;
+  --thread-inset: 0.625rem;
+  flex-basis: 20rem;
+  padding-inline: 0.625rem;
+  background: var(--sidebar);
+}
+.win-frame[data-chrome="ios"] .cockpit-grid:not(.overlayThreads) .threads-pane :is(.create-chat, nav button) {
+  padding-inline-end: 0.5rem;
+}
+.win-frame[data-chrome="ios"] .cockpit-grid:not(.overlayThreads) .threads-pane :is(.create-chat, nav button) svg {
+  width: 2.125rem;
+  flex: none;
+}
+.win-frame[data-chrome="ios"] .cockpit-grid:not(.overlayThreads) .threads-pane .create-chat {
+  margin-bottom: 1.25rem;
+}
+
+.ios-shell[data-sheet-app="assistant"] .overlayThreads .pane-head .hide-chats {
+  margin-inline-end: calc(var(--touch-target) + .625rem);
+}
+.win-frame[data-chrome="ios"] .assistant-shell .overlayThreads .threads-pane h3 {
+  font-size: calc(1.0625rem * var(--text-zoom, 1));
+  font-weight: 590;
+  letter-spacing: -.026875rem;
+  line-height: calc(22 / 17);
+  padding-block: 0 9px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .win-frame[data-chrome="macos"] .assistant-shell .cockpit-grid:not(.overlayThreads) .threads-pane {
+    padding: 0 14px 10px;
+    box-shadow: inset -1px 0 var(--border);
+    border-inline: 0;
+    gap: 0;
+    scroll-padding-top: var(--panel-title-height, 0px);
+    & .pane-head { min-height: 36px; margin-top: var(--panel-title-height, 0px); }
+    & .pane-head strong { font-size: calc(.8125rem * var(--text-zoom, 1)); }
+    & nav, & .thread-list { gap: 0; }
+    & nav button, & .thread-select, & .create-chat {
+      min-height: 24px;
+      padding-block: 4px;
+      font-size: calc(.6875rem * var(--text-zoom, 1));
+      line-height: calc(16 / 11);
+      letter-spacing: normal;
+      font-weight: 510;
+    }
+    & nav button svg, & .create-chat svg { height: 16px; width: 16px; }
+    & h3 { font-size: calc(.6875rem * var(--text-zoom, 1)); line-height: calc(14 / 11); font-weight: 700; }
+  }
+}

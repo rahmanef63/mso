@@ -1,6 +1,7 @@
 <script lang="ts">
   import NoMatches from "../shell/NoMatches.svelte";
   import "./ProcessesList.css";
+  import "./ProcessesList.apple.css";
   import { onMount } from "svelte";
   import { createVisibilityPoller, getWindowVisibilityContext } from "../window-visibility.ts";
   import { createProcessesController, type Process, type ProcessesState } from "./processes-api";

@@ -7,12 +7,12 @@
 
   let {
     page, onPage, onSettings, threads, activeThreadId,
-    status, note,
+    status, note, inert = false,
     onSelect, onNew, onRename, onDelete, onReload, onClose,
   }: {
     page: RoomPage; onPage: (p: RoomPage) => void; onSettings: () => void; threads: ThreadSummary[];
     activeThreadId: string | null;
-    status: EndpointStatus;
+    inert?: boolean; status: EndpointStatus;
     note: string | null;
     onSelect: (id: string) => void;
     onNew: () => void;
@@ -84,7 +84,7 @@
 </script>
 
 <svelte:window onkeydown={(event) => { if (sidebar?.contains(event.target as Node)) handleKey(event); }} />
-<aside bind:this={sidebar} class="threads-pane" aria-label="Conversation threads">
+<aside {inert} bind:this={sidebar} class="threads-pane" aria-label="Conversation threads">
   <div class="pane-head">
     <strong>AI Alfa</strong>
     <button type="button" class="find-chat" aria-label="Search chats" title="Search chats" aria-expanded={searchOpen}
@@ -97,7 +97,7 @@
     </button>
     {#if onClose}
       <button type="button" class="hide-chats" onclick={onClose} aria-label="Close chats" title="Close chats">
-        <svg width="19" height="19" aria-hidden="true"><use href="#g-xmark" /></svg>
+        <svg width="19" height="19" aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M8 3v14m4-9 2 2-2 2"/></svg>
       </button>
     {/if}
   </div>

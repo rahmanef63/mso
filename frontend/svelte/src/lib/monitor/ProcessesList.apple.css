@@ -1,0 +1,148 @@
+/* List 4440:8153. Preserve all six MSO columns and keep touch controls full-sized. */
+@container feature (width > 42rem) {
+  .win-frame[data-chrome="macos"] [data-processes-state] .feature-header {
+    min-height: 52px;
+    gap: 8px;
+    padding: 8px 8px 8px 18px;
+    margin-bottom: 3px;
+    border: 0;
+  }
+  .win-frame[data-chrome="macos"] [data-processes-state] .cmd-search {
+    width: 130px; min-width: 0; flex: 0 1 130px;
+  }
+  .win-frame[data-chrome="macos"] [data-processes-state] .cmd-search input {
+    width: 100%; min-width: 0;
+    min-height: max(36px, var(--ui-control-height));
+  }
+  .win-frame:is([data-chrome="macos"], [data-chrome="ios"]) .process-table tbody::before {
+    content: "";
+    display: table-row;
+    height: 3px;
+  }
+  .win-frame[data-chrome="macos"] .process-table {
+    font-size: calc(.8125rem * var(--text-zoom, 1));
+    font-weight: 510;
+    line-height: calc(16 / 13);
+    letter-spacing: normal;
+  }
+  .win-frame[data-chrome="macos"] .process-table tr[data-selected] td {
+    height: 20px;
+    padding: 0 8px;
+    border: 0;
+  }
+  .win-frame[data-chrome="macos"] .process-table tr[data-selected] .proc-name {
+    padding-inline-start: 16px;
+  }
+  .win-frame[data-chrome="macos"] .process-table .status-pill { font: inherit; }
+  .win-frame[data-chrome="macos"] .process-table tr[data-selected="false"]:nth-child(even):not(:hover) {
+    background: var(--fill);
+  }
+  .win-frame[data-chrome="macos"] [data-processes-state] .process-table thead th {
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    font-size: calc(.6875rem * var(--text-zoom, 1));
+    line-height: calc(14 / 11);
+    font-weight: 510;
+    box-shadow: inset 0 -1px var(--border);
+  }
+  .win-frame[data-chrome="macos"] [data-processes-state] .process-table button {
+    font: inherit;
+    color: inherit;
+    padding: 0;
+  }
+  @media (pointer: fine) and (not (any-pointer: coarse)) {
+    .win-frame[data-chrome="macos"] [data-processes-state] .process-table button {
+      min-height: 20px;
+    }
+  }
+}
+
+/* The summary occupies the source's leading pane only when there is space. */
+@container feature (min-width: 840px) {
+  .workspace .win-frame[data-chrome="macos"] .win-body > section[data-processes-state]:has(.process-kpis) {
+    display: grid;
+    grid-template-columns: var(--feature-sidebar-width) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding: 0;
+    min-height: 100%;
+  }
+  .workspace .win-frame[data-chrome="macos"] [data-processes-state] .process-kpis {
+    grid-area: 1 / 1 / 3 / 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: calc(var(--panel-title-height, 0px) + 16px) 16px 16px;
+    background: var(--feature-panel);
+    border-inline-end: var(--feature-rule);
+  }
+}
+
+/* List 754:63935 and 754:63455 share the title scale and content inset. */
+.win-frame[data-chrome="ios"] [data-processes-state] .cmd-search input {
+  border-radius: var(--touch-target);
+  padding-inline: 1rem;
+  background: var(--fill);
+  border-color: transparent;
+}
+.win-frame[data-chrome="ios"] .process-scroll {
+  border: 0;
+  border-radius: 0;
+  background: var(--feature-panel);
+}
+.win-frame[data-chrome="ios"] .process-table .proc-name {
+  font-size: calc(1.0625rem * var(--text-zoom, 1));
+  font-weight: 400;
+  line-height: calc(22 / 17);
+  letter-spacing: -.0253em;
+}
+.win-frame[data-chrome="ios"] .process-table .detail-btn {
+  min-width: 44px;
+  color: var(--feature-action);
+  background: transparent;
+}
+@container feature (width > 42rem) {
+  .win-frame[data-chrome="ios"] [data-processes-state] :is(.process-scroll, .feature-header, .process-kpis) {
+    max-width: 648px;
+    margin-inline: auto;
+  }
+  .win-frame[data-chrome="ios"] .process-scroll { border-radius: 1.625rem; }
+  .win-frame[data-chrome="ios"] .process-table tbody::before {
+    height: 10px;
+    background: var(--bg);
+  }
+  .win-frame[data-chrome="ios"] .process-table :is(td, th) {
+    padding: 0 4px;
+    height: 52px;
+  }
+  .win-frame[data-chrome="ios"] .process-table th { height: 48px; }
+  .win-frame[data-chrome="ios"] .process-table :is(td.state, th:nth-child(5)) { padding-inline-start: .75rem; }
+  .win-frame[data-chrome="ios"] .process-table .th-sort { min-height: var(--ui-control-height); min-width: 44px; }
+  .win-frame[data-chrome="ios"] .process-table :is(td, th):first-child { padding-inline-start: 16px; }
+  .win-frame[data-chrome="ios"] .process-table :is(td, th):last-child { padding-inline-end: 16px; }
+  .win-frame[data-chrome="ios"] .process-table .proc-name { max-width: 10rem; }
+}
+@container feature (max-width: 42rem) {
+  .win-frame[data-chrome="ios"] .process-scroll {
+    margin-inline: calc(-1 * clamp(.625rem, 2.5cqi, 1rem));
+    width: auto;
+    max-width: none;
+  }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] {
+    min-height: 68px;
+    padding: 0 16px;
+    grid-template-columns: 1fr 1fr 1.35fr auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: .375rem;
+  }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] td {
+    padding: 0;
+    min-width: 0;
+  }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] .proc-name { grid-area: 1 / 1 / 2 / 3; }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] .state { grid-area: 1 / 3; }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] .pid { grid-area: 2 / 1; }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] .cpu { grid-area: 2 / 2; }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] .mem { grid-area: 2 / 3; }
+  .win-frame[data-chrome="ios"] .process-table tr[data-selected] td:last-child { grid-area: 1 / 4 / 3 / 5; }
+}
