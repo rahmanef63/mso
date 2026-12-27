@@ -20,7 +20,7 @@
     height: 3px;
   }
   .win-frame[data-chrome="macos"] .process-table {
-    font-size: calc(.8125rem * var(--text-zoom, 1));
+    font-size: var(--compact-body);
     font-weight: 510;
     line-height: calc(16 / 13);
     letter-spacing: normal;
@@ -90,10 +90,10 @@
   background: var(--feature-panel);
 }
 .win-frame[data-chrome="ios"] .process-table .proc-name {
-  font-size: calc(1.0625rem * var(--text-zoom, 1));
+  font-size: var(--touch-body);
   font-weight: 400;
-  line-height: calc(22 / 17);
-  letter-spacing: -.0253em;
+  line-height: var(--touch-line-ratio);
+  letter-spacing: var(--touch-tracking);
 }
 .win-frame[data-chrome="ios"] .process-table .detail-btn {
   min-width: 44px;

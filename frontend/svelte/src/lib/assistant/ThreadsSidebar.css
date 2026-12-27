@@ -114,8 +114,8 @@
   border-width: 0;
   padding: 0 var(--thread-inset);
   gap: 0.5rem;
-  font-size: calc(1.0625rem * var(--text-zoom, 1));
-  line-height: calc(22 / 17);
+  font-size: var(--touch-body);
+  line-height: var(--touch-line-ratio);
   letter-spacing: -0.026875rem;
   font-weight: 400;
 }
@@ -143,7 +143,7 @@
 .win-frame[data-chrome="ios"] .overlayThreads .pane-head .find-chat { grid-column: 2; }
 .win-frame[data-chrome="ios"] .overlayThreads .pane-head strong {
   grid-area: 2 / 1 / 3 / 4;
-  font-size: calc(2.125rem * var(--text-zoom, 1));
+  font-size: var(--touch-large-title);
   line-height: calc(41 / 34);
   font-weight: 700;
   letter-spacing: 0.025rem;
@@ -170,10 +170,10 @@
   margin-inline-end: calc(var(--touch-target) + .625rem);
 }
 .win-frame[data-chrome="ios"] .assistant-shell .overlayThreads .threads-pane h3 {
-  font-size: calc(1.0625rem * var(--text-zoom, 1));
+  font-size: var(--touch-body);
   font-weight: 590;
   letter-spacing: -.026875rem;
-  line-height: calc(22 / 17);
+  line-height: var(--touch-line-ratio);
   padding-block: 0 9px;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -184,7 +184,7 @@
     gap: 0;
     scroll-padding-top: var(--panel-title-height, 0px);
     & .pane-head { min-height: 36px; margin-top: var(--panel-title-height, 0px); }
-    & .pane-head strong { font-size: calc(.8125rem * var(--text-zoom, 1)); }
+    & .pane-head strong { font-size: var(--compact-body); }
     & nav, & .thread-list { gap: 0; }
     & nav button, & .thread-select, & .create-chat {
       min-height: 24px;

@@ -770,11 +770,12 @@
     width: 100%;
     min-height: var(--command-menu-height);
     isolation: isolate;
-    padding: 4px 0 4px 24px;
-    gap: 8px;
+    padding: var(--command-menu-item-padding) 0;
+    padding-inline-start: calc(var(--command-menu-icon) + var(--command-menu-gap));
+    gap: var(--command-menu-gap);
     align-items: center;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--command-menu-item-radius);
     background: transparent;
     color: inherit;
     font: inherit;

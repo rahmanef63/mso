@@ -189,7 +189,7 @@
 }
 
 /* Match the desktop command menu while retaining the existing file actions. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .files-shell.is-finder .entry-menu-wrap .files-popover[popover] {
     width: min(var(--command-menu-width), 100vw - 16px);
     padding: var(--command-menu-padding);
@@ -201,14 +201,20 @@
     letter-spacing: normal;
     & :is(button, a) {
       min-height: var(--command-menu-height);
-      gap: 8px;
-      padding: 4px 0;
-      border-radius: 8px;
+      gap: var(--command-menu-gap);
+      padding: var(--command-menu-item-padding) 0;
+      border-radius: var(--command-menu-item-radius);
       font: inherit;
       overflow-wrap: anywhere;
     }
-    & .entry-action-glyph { display: block; width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
-    & :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    & .entry-action-glyph {
+      display: block;
+      width: var(--command-menu-icon);
+      height: var(--command-menu-icon);
+      flex: none;
+      stroke-width: 1.75;
+    }
+    & :is(button, a):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: -2px; }
     & :is(button, a):hover { background: var(--accent); color: var(--accent-text); }
   }
 }

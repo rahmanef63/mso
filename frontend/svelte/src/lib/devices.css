@@ -60,9 +60,6 @@
   & .access-row {
     gap: .5rem;
     border: 0;
-    line-height: calc(22 / 17);
-    letter-spacing: -.0253em;
-    font-size: calc(1.0625rem * var(--text-zoom, 1));
   }
   & .access-row[aria-current="true"] { background: var(--selection-bg); }
   & .access-row .access-level { font-size: inherit; }
@@ -86,18 +83,24 @@
   & .access-detail .utility-properties dt { flex-shrink: 1; }
 }
 
+.win-frame[data-chrome="ios"] .win-body > .utility-panel.devices[data-devices-state] .access-row {
+  font-size: var(--touch-body);
+  line-height: var(--touch-line-ratio);
+  letter-spacing: var(--touch-tracking);
+}
+
 /* 754:63381 inset rows with a subtitle. Section labels follow 754:63509. */
 .win-frame[data-chrome="ios"] .devices .access-layout:not(.split) {
   padding-top: 1rem;
   & .utility-heading {
     padding: .5rem 1rem .5625rem;
-    font-size: calc(1.0625rem * var(--text-zoom, 1));
+    font-size: var(--touch-body);
     font-weight: 590;
-    line-height: calc(22 / 17);
-    letter-spacing: -.0253em;
+    line-height: var(--touch-line-ratio);
+    letter-spacing: var(--touch-tracking);
   }
   & .utility-group {
-    border-radius: calc(var(--feature-panel-radius) + .75rem);
+    border-radius: var(--touch-group-radius, var(--feature-panel-radius));
     overflow: clip;
   }
   & .access-row { min-height: 4.25rem; padding: .8125rem 1rem; border-radius: 0; }
@@ -146,9 +149,9 @@
   & .utility-heading small { font-size: inherit; }
   & .utility-heading {
     padding: 1.3125rem .75rem .6875rem;
-    font-size: calc(1.0625rem * var(--text-zoom, 1));
+    font-size: var(--touch-body);
     font-weight: 400;
-    line-height: calc(22 / 17);
+    line-height: var(--touch-line-ratio);
   }
   & .access-row { gap: .25rem; padding: 0 .5rem 0 .625rem; border-radius: 100px; }
   & .access-symbol { width: 2.125rem; }

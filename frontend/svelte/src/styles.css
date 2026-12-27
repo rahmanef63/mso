@@ -246,25 +246,27 @@ html, body {
   touch-action: manipulation;
 }
 
-::-webkit-scrollbar {
+/* Touch sheets use native scrollbars. A custom gutter in WebKit can obscure
+   the inline end of the app when asynchronous content starts scrolling. */
+:where(:not(.ios-sheet-windows .win-body))::-webkit-scrollbar {
   width: 9px;
   height: 9px;
 }
 
-::-webkit-scrollbar-thumb {
+:where(:not(.ios-sheet-windows .win-body))::-webkit-scrollbar-thumb {
   background: rgba(140, 140, 150, 0.4);
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
+:where(:not(.ios-sheet-windows .win-body))::-webkit-scrollbar-thumb:hover {
   background: rgba(140, 140, 150, 0.62);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
-::-webkit-scrollbar-track {
+:where(:not(.ios-sheet-windows .win-body))::-webkit-scrollbar-track {
   background: transparent;
 }
 
@@ -410,7 +412,8 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 button.primary:hover:not(:disabled) { filter: brightness(1.06); }
 button.danger { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
 button:disabled { opacity: 0.6; cursor: progress; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root { --focus-width: 2px; }
+:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
 
 /* Native select popup theming. Option rows are painted by the UA, which kept a
    light surface under our dark near-inverted text. Painting them from the same
@@ -583,8 +586,9 @@ dd {
   }
 }
 
+:root[data-high-contrast="true"] { --focus-width: 3px; }
 :root[data-high-contrast="true"] :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: 2px;
 }
 

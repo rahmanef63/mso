@@ -5,7 +5,7 @@
   --model-inset: .625rem;
   --model-group: color-mix(in srgb, var(--text) 3%, var(--bg));
   --model-radius: .75rem;
-  --model-size: calc(.8125rem * var(--text-zoom, 1));
+  --model-size: var(--compact-body);
   --model-note: calc(.75rem * var(--text-zoom, 1));
   --model-control: 1.5rem;
   --model-field: var(--card);
@@ -19,12 +19,12 @@
   --model-inset: 1rem;
   --model-group: var(--card);
   --model-radius: var(--touch-group-radius, var(--feature-panel-radius));
-  --model-size: calc(1.0625rem * var(--text-zoom, 1));
+  --model-size: var(--touch-body);
   --model-note: calc(.9375rem * var(--text-zoom, 1));
   --model-control: var(--touch-target, max(44px, 2.75rem));
   --model-field: var(--fill);
-  line-height: 1.294;
-  letter-spacing: -.0253em;
+  line-height: var(--touch-line-ratio);
+  letter-spacing: var(--touch-tracking);
 }
 
 .settings-root:is([data-settings-variant="macos-sidebar"], [data-settings-variant="ios-stack"]) .ai-models-section {

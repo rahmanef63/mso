@@ -1,6 +1,6 @@
 /* The window owns rail visibility, bounds and backdrop. The status bar sits above it. */
 .ios-shell[data-device-form="ipad"] .files-shell.is-ios-files .files-sidebar {
-  --rail-secondary: color-mix(in srgb, var(--label) 75%, transparent);
+  --rail-secondary: var(--rail-muted);
   container: touch-rail / inline-size;
   flex-direction: column;
   gap: 0;
@@ -158,7 +158,7 @@
   & button:active,
   & .place-item.active {
     color: var(--label);
-    background: color-mix(in srgb, var(--label) 8%, transparent);
+    background: var(--touch-row-active);
   }
 
   & .sidebar-actions .place-item.active,

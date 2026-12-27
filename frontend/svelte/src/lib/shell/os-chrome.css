@@ -32,6 +32,15 @@
   --shell-radius-ui: 10px;
   --touch-group-radius: 1.625rem;
 }
+.workspace[data-chrome="ios"] {
+  --touch-large-title: calc(2.125rem * var(--text-zoom, 1));
+  --touch-row-active: color-mix(in srgb, var(--label) 8%, transparent);
+  /* List labels inherit a ratio. Virtual rows also need its length. */
+  --touch-body: calc(1.0625rem * var(--text-zoom, 1));
+  --touch-line-ratio: calc(22 / 17);
+  --touch-line: calc(var(--touch-body) * var(--touch-line-ratio));
+  --touch-tracking: -.0253em;
+}
 .workspace[data-chrome="android"] { --shell-radius-ui: 16px; }
 .workspace[data-chrome="dashboard"] { --shell-radius-ui: 8px; }
 
@@ -318,7 +327,11 @@
   --command-menu-padding: 5px 12px;
   --command-menu-radius: 12px;
   --command-menu-height: 24px;
-  --command-menu-type: 510 calc(.8125rem * var(--text-zoom, 1)) / calc(1rem * var(--text-zoom, 1)) var(--font-sans);
+  --command-menu-icon: 16px;
+  --command-menu-gap: 8px;
+  --command-menu-item-padding: 4px;
+  --command-menu-item-radius: 8px;
+  --command-menu-type: 510 var(--compact-body) / calc(1rem * var(--text-zoom, 1)) var(--font-sans);
   --command-menu-bg: color-mix(in srgb, var(--glass-bg) 32%, var(--panel-solid));
   background-image:
     url("/wallpapers/aurora.webp"),
@@ -423,6 +436,8 @@
   --shell-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", var(--font-sans);
   --shell-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --shell-dur: 250ms;
+  --compact-body: calc(.8125rem * var(--text-zoom, 1));
+  --rail-muted: color-mix(in srgb, var(--label) 75%, transparent);
   font-family: var(--shell-font);
 }
 
@@ -441,6 +456,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workspace[data-chrome="windows"] .win-frame { animation: none; }
+  .workspace:is([data-chrome="macos"], [data-chrome="ios"]) { --shell-dur: 0s; }
+}
+:root[data-reduced-motion="true"] .workspace:is([data-chrome="macos"], [data-chrome="ios"]) {
+  --shell-dur: 0s;
 }
 
 /* 3. Dashboard: flat neutral workbench with sticky bar and multi-column window grid */
