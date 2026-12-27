@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` align assistant and process panes, compact Files and settings focus
 
+**Fixed**
+
+- `shell` keep the docked inspector clear of tablet window controls
+
 **Changed**
 
 - `shell` share grouped touch corners across Files, Settings and Processes
