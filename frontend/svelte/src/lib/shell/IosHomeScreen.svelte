@@ -2,12 +2,7 @@
   import { onDestroy, onMount, type Snippet } from "svelte";
   import MobileAppBar from "./MobileAppBar.svelte";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
-  // iPhone Files overrides. This is a static import, so the stylesheet ships with the
-  // shell bundle and is present for every chrome. That is safe because every rule in
-  // files-ios.css is scoped under
-  // `.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"]`,
-  // and `.ios-shell` is rendered only by this component.
-  import "../files/files-ios.css";
+  import "./ios-sheet-tools.css";
   import type { MobileNavSpec } from "./shell-design.ts";
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { DockAppDef } from "./shell-registry.ts";
@@ -33,6 +28,7 @@
     wallpaperUrl = "/wallpapers/ios.webp",
     viewportWidth,
     isPadPreview = false,
+    previewStatus = false,
     isPhone = false,
     onOpenApp,
     onRestoreWindow,
@@ -60,6 +56,7 @@
     wallpaperUrl?: string | null;
     viewportWidth?: number;
     isPadPreview?: boolean;
+    previewStatus?: boolean;
     isPhone?: boolean;
     onOpenApp: (app: string, title: string, payload?: unknown, multi?: boolean) => void;
     onRestoreWindow?: (id: string) => void;
@@ -111,7 +108,8 @@
   let isPadMode = $derived(isFramed && Boolean(isPadPreview));
   let isPhoneBezel = $derived(isFramed && !isPadMode);
   let navScrolled = $derived(mainScrollTop > 10 || pageScrollY > 10);
-  let padSplit = $derived(isPadMode && authenticated);
+  // The Home preview and the real window stack must never mount the same app twice.
+  let padSplit = $derived(isPadMode && authenticated && openWindows.length === 0);
   let settingsPane = $derived(padSplit ? loadPane("settings") : null);
   let filesPane = $derived(padSplit ? loadPane("files") : null);
 
@@ -124,6 +122,9 @@
   let minimizedWindows = $derived(openWindows.filter((win) => win.minimized));
   let openAppSet = $derived(new Set(openWindows.map((win) => win.app)));
   let showingWindows = $derived(authenticated && activeWindows.length > 0 && !localHome);
+
+  let sheetApp = $derived(showingWindows ? activeWindows.find(w => w.id === focusedWinId)?.app : undefined);
+  let previewPhone = $derived(previewStatus && !isPadMode && sheetApp === "files");
 
   let home = $derived(iosHome(dockApps));
   let libraryApps = $derived(home.library);
@@ -272,6 +273,7 @@
   class:is-pad-mode={isPadMode}
   class:is-app-open={showingWindows}
   style:background-image={backgroundImage}
+  data-sheet-app={sheetApp}
   data-shell-view={showingWindows ? "sheet" : "home"}
   data-device-form={isPadMode ? "ipad" : isPhoneBezel ? "iphone-bezel" : "iphone-fluid"}
 >
@@ -283,9 +285,9 @@
     class:is-app-open={showingWindows}
   >
     <IosStatusBar
-      {isFramed}
+      isFramed={isFramed || previewPhone}
       {isPadMode}
-      {isPhoneBezel}
+      isPhoneBezel={isPhoneBezel || previewPhone}
       {showingWindows}
       {navScrolled}
       onPhoto={Boolean(wallpaperUrl)}

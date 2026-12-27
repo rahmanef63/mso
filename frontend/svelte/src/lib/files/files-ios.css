@@ -1,24 +1,5 @@
-/* iPhone Files: contents first, one search, secondary actions demoted.
-   Triple-scoped so global loading is harmless:
-     1. `.ios-shell`          rendered only by IosHomeScreen.svelte
-     2. `.files-shell.is-ios-files`  the iPhone Files variant class
-     3. `[data-files-variant="ios-files"]`  its explicit variant value
-   Plain global CSS (no Svelte scoping), so selectors name the scope root
-   explicitly; specificity beats the colocated scoped rules in the components. */
-
-.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: clip;
-  /* IosHomeScreen hides the floating dock while an app is open, so no dock inset. */
-  padding: 6px 14px 20px;
-  background: var(--grouped);
-}
-
-/* 2. Single search control in the ops row, sized for touch. */
+/* Touch actions and drawer contents shared by both iOS widths. */
+/* Single search control in the ops row, sized for touch. */
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ops-bar {
   display: flex;
   flex-direction: column;
@@ -90,25 +71,13 @@
   overflow-wrap: anywhere;
 }
 
-/* 4. Contents over chrome: the list is the visual focus. */
+/* Contents over chrome: the list is the visual focus. */
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .files-body,
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .files-main,
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .entry-pane {
   min-width: 0;
   max-width: 100%;
   gap: 0;
-}
-
-.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .entry-list {
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .entry-row {
-  min-height: 48px;
-  width: 100%;
-  max-width: 100%;
-  overflow-x: clip;
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .entry-label,
@@ -131,7 +100,7 @@
   overflow-wrap: anywhere;
 }
 
-/* 5. Footer summary compact; disk check stays reachable, not dominant. */
+/* Footer summary compact; disk check stays reachable, not dominant. */
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .files-compact-footer {
   padding: 4px 2px;
   border-top: 0;
@@ -139,22 +108,12 @@
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .usage-refresh-btn {
-  min-height: 32px;
+  min-height: var(--touch-target);
 }
 
-@media (pointer: coarse), (max-width: 640px) {
-  .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .usage-refresh-btn {
-    min-height: 44px;
-  }
-}
-
-/* 6. Narrow phones (320px): drop non-essential trailing metadata so rows and
+/* Narrow phones (320px): drop non-essential trailing metadata so rows and
    controls never force horizontal overflow. */
 @media (max-width: 20rem) {
-  .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] {
-    padding-inline: 10px;
-  }
-
   .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .size-badge,
   .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ios-chev {
     display: none;

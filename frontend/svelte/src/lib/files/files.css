@@ -6,3 +6,8 @@
 @import "./finder-toolbar.css";
 @import "./finder-sidebar.css";
 @import "./finder-rows.css";
+@import "./files-ios.css";
+@import "./files-touch-layout.css";
+@import "./files-touch-sidebar.css";
+@import "./files-touch-list.css";
+@import "./files-touch-toolbar.css";

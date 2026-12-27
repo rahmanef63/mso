@@ -1,0 +1,178 @@
+/* The shell owns Back and the two trailing window actions. Share their row. */
+.ios-shell .files-shell.is-ios-files .files-toolbar.ios-files-top {
+  --file-action: var(--touch-target);
+  --title-start: 25px;
+  --title-gap: 10px;
+  --pill-size: min(calc(100% - 192px), 491px);
+  --tool-size: min(var(--pill-size), calc(3 * var(--file-action)));
+  --search-size: calc(2 * var(--file-action));
+  --pill-fill: linear-gradient(var(--fill), var(--card));
+  container: touch-header / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--file-action) auto;
+  gap: var(--title-gap);
+  padding: 0 0 10px;
+  flex: none;
+  position: relative;
+  font-size: calc(.9375rem * var(--text-zoom, 1));
+  color: var(--text);
+
+  & .files-nav {
+    grid-area: 2 / 1;
+    padding-inline: var(--title-start) 16px;
+  }
+  & .files-location { gap: 0; }
+  & .files-location nav { flex: 1; }
+  & .files-location nav > strong {
+    max-width: 100%;
+    padding: 0;
+    font-size: calc(2.125rem * var(--text-zoom, 1));
+    font-weight: 700;
+    line-height: 1.20588;
+    letter-spacing: .01176em;
+  }
+  & .files-location > button[aria-label="Edit path"] { margin-block: -1.5px; }
+  & form.files-location { margin-block: -1.5px; }
+  & input { font-size: var(--touch-body); }
+
+  & .files-tools, & .folder-search {
+    grid-area: 1 / 1;
+    justify-self: center;
+    gap: 0;
+    border-radius: 999px;
+  }
+  & .files-tools {
+    flex-wrap: nowrap;
+    background: var(--pill-fill);
+    box-shadow: 0 0 0 1px var(--border), 0 2px 7px var(--fill);
+    width: var(--tool-size);
+    padding-inline-end: var(--search-size);
+    margin-inline-end: 32px;
+  }
+  & .files-tools button { min-height: var(--file-action); }
+  & .files-tools > button, & .touch-modes > button {
+    padding: 0;
+    border-radius: 999px;
+    color: var(--text);
+    font-weight: 510;
+  }
+  & .files-tools > button[aria-label="View"] { flex: 1; }
+  & .files-tools > button[aria-label="View"] svg { flex-shrink: 1; min-width: 0; }
+  & .files-tools > button[aria-label="Actions"] { width: var(--file-action); }
+  & .files-tools > button svg, & .folder-search svg { width: 20px; height: 20px; }
+  & .touch-modes, & .files-tools .files-popover fieldset.touch-view-menu { display: none; }
+
+  & .folder-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--file-action);
+    width: var(--search-size);
+    margin-inline-start: calc(var(--tool-size) - var(--search-size) - 32px);
+  }
+  & .folder-search > svg {
+    z-index: 1;
+    justify-self: center;
+    pointer-events: none;
+  }
+  & .folder-search :is(input, .finder-search-icon) { grid-area: 1 / 1; }
+  & .folder-search :is(select, .finder-filter-icon) { grid-area: 1 / 2; }
+  & .folder-search :is(input, select.folder-type) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+    border-radius: 999px;
+  }
+  & .folder-search select.folder-type { text-indent: -100vw; cursor: pointer; }
+  & .folder-search input:not(:focus) { color: transparent; }
+  & .folder-search input::placeholder { color: transparent; }
+  & .folder-search input:not(:focus)::-webkit-search-cancel-button { display: none; }
+  & .folder-search:has(input:not(:placeholder-shown)) .finder-search-icon,
+  & .finder-filter-icon.active { color: var(--feature-action); }
+
+  /* Keep the original searchbox in the tab sequence and expose its full value on focus. */
+  & .folder-search:has(input:focus) {
+    width: var(--pill-size);
+    margin-inline: 0 32px;
+    z-index: 1;
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  & .folder-search:has(input:focus) .finder-search-icon { justify-self: start; margin-inline-start: 12px; }
+  & .folder-search input:focus { padding-inline: 38px 4px; }
+  & .folder-search input:focus::placeholder { color: var(--muted); }
+
+  @container touch-header (width < 25rem) {
+    & .files-tools > button[aria-label="View"] { display: none; }
+    & .files-tools .files-popover fieldset.touch-view-menu { display: grid; }
+  }
+  @container touch-header (width >= 25rem) {
+    & .files-tools, & .folder-search { --tool-size: min(var(--pill-size), 214px); }
+  }
+  @container touch-header (width < max(330px, 192px + 8.25rem)) {
+    & .files-tools, & .folder-search {
+      --tool-size: calc(2 * var(--file-action));
+      --search-size: var(--file-action);
+    }
+    & .folder-search { grid-template-columns: minmax(0, 1fr); }
+    & .folder-search :is(select.folder-type, .finder-filter-icon) {
+      position: absolute;
+      inset: auto 16px 8px auto;
+      width: var(--file-action);
+      height: var(--file-action);
+      padding: 12px;
+      grid-area: auto;
+    }
+    & .files-location { padding-inline-end: var(--file-action); }
+  }
+}
+
+.ios-shell[data-device-form="ipad"] .files-shell.is-ios-files .files-toolbar.ios-files-top {
+  --title-start: 20px;
+  --title-gap: 14px;
+
+  & .files-location nav > strong::after {
+    content: attr(title);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+    font-size: calc(.9375rem * var(--text-zoom, 1));
+    line-height: 1.33333;
+    font-weight: 510;
+    letter-spacing: -.01533em;
+    color: var(--muted);
+  }
+  @container touch-header (width >= 43rem) {
+    & .files-tools, & .folder-search { --tool-size: var(--pill-size); }
+    & .files-tools { margin-inline: 0; }
+    & .files-tools > button[aria-label="View"] { display: none; }
+    & .touch-modes { display: flex; flex: 1; min-width: 0; }
+    & .touch-modes button {
+      flex: 1;
+      font-size: inherit;
+      line-height: 1.33333;
+      letter-spacing: -.01533em;
+      min-width: var(--file-action);
+      background: transparent;
+      border: 0;
+    }
+    & .touch-modes button[aria-pressed=true] {
+      color: var(--feature-action);
+      font-weight: 700;
+      position: relative;
+      isolation: isolate;
+    }
+    & .touch-modes button[aria-pressed=true]::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: inherit;
+      background: var(--fill);
+      z-index: -1;
+    }
+    & .folder-search { margin-inline-start: calc(var(--tool-size) - var(--search-size)); }
+    & .folder-search:has(input:focus) { margin-inline: 0; }
+  }
+}

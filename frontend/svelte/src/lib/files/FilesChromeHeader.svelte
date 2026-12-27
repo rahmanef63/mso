@@ -29,8 +29,7 @@
     onCopyPath: (path: string) => void; variant: FilesPresentation; path: string; folderTitle: string;
     pathSegments: readonly PathCrumb[]; canGoParent: boolean; canGoBack?: boolean;
     canGoForward?: boolean; loading: boolean; busy: boolean; viewMode: FilesViewMode;
-    previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; storageOpen?: boolean;
-    bookmarked?: boolean; shelfCount?: number;
+    previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; storageOpen?: boolean; bookmarked?: boolean; shelfCount?: number;
     canUndo?: boolean; canRedo?: boolean; fileType?: FileTypeFilter; filterText: string; sidebarOpen: boolean;
     sortField?: "name" | "size" | "mtime" | "kind"; sortDir?: "asc" | "desc"; showHidden?: boolean;
     onSortField?: (field: "name" | "size" | "mtime" | "kind") => void;
@@ -48,7 +47,7 @@
 
   let explorer = $derived(variant === "explorer");
   let finder = $derived(variant === "finder");
-  let mobile = $derived(variant === "ios-files" || variant === "android-files");
+  let ios = $derived(variant === "ios-files"), mobile = $derived(ios || variant === "android-files");
   let filter: HTMLInputElement;
   let location: FilesLocation;
 
@@ -87,8 +86,8 @@
 {/snippet}
 
 {#snippet more()}
-  <FilesMenu label={mobile ? "Actions" : "More commands"} iconOnly={!mobile || variant === "android-files"}>
-    {#if variant === "ios-files"}{@render newFolder()}{/if}
+  <FilesMenu label={mobile ? "Actions" : "More commands"} iconOnly>
+    {#if ios}{@render newFolder()}<fieldset class="touch-view-menu"><legend>View</legend>{@render views()}</fieldset>{/if}
     {#if mobile}
       <button type="button" onclick={() => onCopyPath(path)}>Copy path</button>
       <button type="button" disabled={loading || busy} onclick={onRefresh}>Refresh</button>
@@ -145,7 +144,7 @@
 {/snippet}
 
 {#if finder}<FinderRailToggle />{/if}
-<header data-window-grip={finder || undefined} class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={variant === "ios-files"}>
+<header data-window-grip={finder || undefined} class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={ios}>
   <div class="files-nav">{@render history()}</div>
   <div class="files-tools">
     {#if explorer}
@@ -169,9 +168,10 @@
           {/each}
         </div>
       {:else}
+        {#if ios}<div class="touch-modes" role="group" aria-label="View">{@render views()}</div>{/if}
         <FilesMenu label="View">{@render views()}</FilesMenu>
       {/if}
-      {#if variant !== "ios-files"}{@render newFolder(finder || mobile)}{/if}
+      {#if !ios}{@render newFolder(finder || mobile)}{/if}
       {#if finder}
         <button type="button" class="file-command finder-secondary" title="Upload files" aria-label="Upload files" disabled={loading || busy} onclick={onTriggerUpload}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 16v4h16v-4"/></svg>
@@ -186,7 +186,7 @@
     {@render more()}
   </div>
   <div class="folder-search">
-    {#if finder}
+    {#if finder || ios}
       <svg class="finder-search-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/>
       </svg>

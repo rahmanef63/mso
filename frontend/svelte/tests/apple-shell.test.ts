@@ -10,6 +10,7 @@ import {
   appleModeFromProp,
   appleSwitchSegments,
   resolveAppleDevice,
+  usesPadLayout,
 } from "../src/lib/shell/apple-devices.ts";
 import {
   APPLE_ACCENTS,
@@ -163,4 +164,14 @@ test("static guardrails: line lengths, file lengths, zero em dashes, icons", () 
   for (const id of requiredSymbols) {
     assert.ok(icons.includes(`id="${id}"`), `AppleIcons.svelte missing symbol #${id}`);
   }
+});
+
+test("the selected iOS shell adapts to large tablets independently of the automatic Mac cutoff", () => {
+  assert.equal(usesPadLayout(1210, 834, false), true);
+  assert.equal(usesPadLayout(820, 1180, false), true);
+  assert.equal(usesPadLayout(759, 900, false), false);
+  assert.equal(usesPadLayout(874, 402, true), false);
+  assert.equal(usesPadLayout(1024, 599, false), false);
+  assert.equal(usesPadLayout(1210, 834, true), false);
+  assert.equal(resolveAppleDevice(1210), "mac");
 });

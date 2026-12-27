@@ -1,0 +1,58 @@
+/* The body, actions and footer all use the same pane inset. The file
+   controller and its scrolling list survive a change in available width. */
+.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] {
+  --touch-body: calc(1.0625rem * var(--text-zoom, 1));
+  --touch-line: calc(1.375rem * var(--text-zoom, 1));
+  --touch-tracking: -.0253em;
+  --list-gutter: clamp(10px, 5%, 20px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  font-family: var(--font-sans);
+  background: var(--touch-split-bg, var(--touch-sheet-bg));
+
+  & > :not(.sr-only, .files-overlay-backdrop, .files-shelf-dock) {
+    margin-inline-start: var(--touch-rail);
+    min-width: 0;
+    flex-shrink: 0;
+  }
+  & .files-sidebar { display: none; }
+  & > .files-body {
+    display: block;
+    position: static;
+    min-height: 0;
+    overflow: visible;
+    flex: 1 1 auto;
+  }
+  & .files-main {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    align-content: start;
+    padding: 16px var(--list-gutter);
+  }
+  & .files-main:not(.has-split) > .entry-pane:has(.entry-list[data-view-mode="list"]) {
+    width: 100%;
+    max-width: 648px;
+    margin-inline: auto;
+  }
+  & .files-compact-footer {
+    padding: 0 var(--list-gutter);
+    min-height: var(--touch-target);
+    background: transparent;
+    color: var(--muted);
+  }
+  & .files-compact-footer .usage-refresh-btn { min-width: var(--touch-target); }
+}
+.ios-shell[data-device-form="ipad"] .files-shell.is-ios-files[data-files-variant="ios-files"] .files-sidebar {
+  display: flex;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--touch-rail);
+}

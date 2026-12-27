@@ -118,6 +118,44 @@ async function views(shell) {
   console.log(`PASS ${shell} selection box, drag to folder, keyboard`);
 }
 
+// Resizing the same Files window must preserve both its controller and its query.
+async function adapt() {
+  const t = await open("ios", { viewport: { width: 1210, height: 834 } });
+  try {
+    const shell = t.page.locator(".files-shell");
+    const sidebar = shell.locator(".files-sidebar");
+    const list = shell.locator(".entry-list");
+    const box = shell.getByRole("searchbox");
+    const check = async (rail, width) => {
+      assert.equal(await shell.count(), 1);
+      assert.equal((await sidebar.boundingBox())?.width ?? 0, rail);
+      assert.equal((await list.boundingBox()).width, width);
+      assert.equal((await list.locator(".entry-item").first().boundingBox()).height, 52);
+      assert.equal(await shell.evaluate((el) => el.clientWidth), t.page.viewportSize().width);
+      assert.equal(await shell.evaluate((el) => el.scrollWidth === el.clientWidth), true);
+    };
+    await sidebar.waitFor({ timeout: 8000 });
+    await check(320, 648);
+    await box.fill("photos");
+    await t.row("docs").waitFor({ state: "hidden" });
+    await t.page.setViewportSize({ width: 402, height: 874 });
+    await sidebar.waitFor({ state: "hidden" });
+    await check(0, 362);
+    assert.equal(await box.inputValue(), "photos");
+    assert.equal(await list.locator(".entry-item").count(), 1);
+    await t.page.setViewportSize({ width: 1210, height: 834 });
+    await sidebar.waitFor();
+    assert.equal(await box.inputValue(), "photos");
+    await check(320, 648);
+    await box.fill("");
+    await t.row("docs").waitFor();
+    assert.deepEqual(t.errors, []);
+    console.log("PASS one iOS Files window keeps its query and adapts between tablet and phone");
+  } finally {
+    await t.context.close();
+  }
+}
+
 async function phone(shell) {
   const t = await open(shell, { hasTouch: true, isMobile: true });
   await t.row("docs").tap();
@@ -128,7 +166,7 @@ async function phone(shell) {
 }
 
 try {
-  const runs = await Promise.allSettled([views("macos"), views("windows"), phone("ios"), phone("android")]);
+  const runs = await Promise.allSettled([views("macos"), views("windows"), phone("ios"), phone("android"), adapt()]);
   for (const run of runs) if (run.status === "rejected") { console.error(run.reason); process.exitCode = 1; }
 } finally {
   await fixture.stop();

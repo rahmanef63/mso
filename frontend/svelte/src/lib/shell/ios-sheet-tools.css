@@ -1,0 +1,116 @@
+/* The app supplies the middle actions and large title. The shell retains the
+   existing Back, Assistant and Close buttons, home gesture and safe areas. */
+.ios-shell[data-sheet-app="files"] {
+  --touch-rail: 0px;
+  --touch-target: max(44px, 2.75rem);
+  --touch-rail-bg: color-mix(in srgb, var(--grouped) 86%, var(--label) 14%);
+  --touch-sheet-bg: var(--grouped);
+  --touch-leading: clamp(12px, 6.22%, 25px);
+  --touch-trailing: 10px;
+
+  & .ios-home-stage[hidden] { display: none; }
+  & .ios-sheet-stage {
+    position: relative;
+    background: var(--touch-sheet-bg);
+  }
+
+  & .ios-sheet-stage > .mobile-app-bar.is-ios {
+    position: absolute;
+    inset: 0 0 auto var(--touch-rail);
+    margin: 0;
+    padding: 0 var(--touch-trailing) 0 var(--touch-leading);
+    min-height: var(--touch-target);
+    height: var(--touch-target);
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+    overflow: visible;
+  }
+  & .mobile-app-bar .mab-title,
+  & .mobile-app-bar .mab-back-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  & .mobile-app-bar .mab-btn {
+    position: relative;
+    display: grid;
+    place-content: center;
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
+    padding: 0;
+    margin: 0;
+    color: var(--label);
+    background: var(--glass-bg);
+    border-radius: 50%;
+    box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    pointer-events: auto;
+  }
+  & .mobile-app-bar .mab-btn:active { background: var(--fill); }
+  & .mobile-app-bar .mab-btn:focus-visible { outline-offset: -3px; }
+  & .mab-actions { display: flex; gap: 8px; }
+  & .ios-sheet-footer { background: var(--touch-sheet-bg); }
+
+  /* A real phone supplies its native safe area. Only the simulated status
+     bar receives preview dimensions. */
+  & .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
+    height: 62px;
+    min-height: 62px;
+    padding: 0 clamp(16px, 10%, 50px);
+    background: var(--touch-sheet-bg);
+  }
+  & .ios-status-bar .ios-time {
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 590;
+    letter-spacing: normal;
+  }
+  & .ios-status-bar .ios-dynamic-island {
+    width: 125px;
+    height: 37px;
+    top: 14px;
+  }
+}
+
+.ios-shell.is-pad-mode.is-framed[data-sheet-app="files"] {
+  --touch-rail: clamp(256px, 32%, 320px);
+  --touch-leading: 10px;
+  --touch-trailing: 22px;
+  --touch-sheet-bg: var(--card);
+  --touch-split-bg: linear-gradient(to right, var(--touch-rail-bg) var(--touch-rail), var(--touch-sheet-bg) var(--touch-rail));
+  /* A live tablet app fills the available screen, independent of the Home bezel. */
+  padding: 0;
+  & .ios-device-screen.is-pad-mode {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & .ios-device-screen .ios-status-bar.workspace-header.is-app-open.is-pad:not(.is-fluid) {
+    min-height: 32px;
+    height: 32px;
+    padding-inline: 16px;
+    background: var(--touch-split-bg);
+  }
+  & .ios-status-bar .ios-time { font-size: .875rem; line-height: 1rem; }
+  & .mab-actions { gap: 12px; }
+  & .ios-sheet-footer { background: var(--touch-split-bg); }
+}
+
+@media (max-height: 500px) {
+  .ios-shell[data-sheet-app="files"] .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
+    min-height: 0;
+    height: 0;
+  }
+}

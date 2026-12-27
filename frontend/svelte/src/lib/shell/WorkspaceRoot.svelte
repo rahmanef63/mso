@@ -15,7 +15,7 @@
   import ContextMenu from "./ContextMenu.svelte";
   import AppleIcons from "./AppleIcons.svelte";
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
-  import { IPAD_SPLIT_MIN_HEIGHT_PX, resolveAppleDevice, type AppleDeviceId } from "./apple-devices";
+  import { usesPadLayout, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
@@ -159,7 +159,8 @@
   let nightShift = $state(false);
   let accentColor = $state<string | null>(null);
   let boldText = $state(false);
-  let textSize = $state(46);
+  const DEFAULT_TEXT_SIZE = 46;
+  let textSize = $state(DEFAULT_TEXT_SIZE);
   let appearanceReady = $state(false);
 
   const ACCENT_KEY = "mso.shell.accent";
@@ -183,11 +184,12 @@
   }
 
   function clampTextSize(value: number): number {
-    if (!Number.isFinite(value)) return 46;
+    if (!Number.isFinite(value)) return DEFAULT_TEXT_SIZE;
     return Math.max(0, Math.min(100, Math.round(value)));
   }
 
-  let fontScale = $derived(0.85 + (clampTextSize(textSize) / 100) * 0.4);
+  const scaleFor = (size: number) => 0.85 + (clampTextSize(size) / 100) * 0.4;
+  let fontScale = $derived(scaleFor(textSize));
 
   $effect(() => {
     if (!appearanceReady || DEMO_ACTIVE) return;
@@ -254,8 +256,7 @@
   // The iPad split is the iOS shell at tablet width. It is derived from the resolved
   // shell rather than remembered from the removed floating device switcher.
   let isPadPreview = $derived(
-    resolvedChrome === "ios" && !isPhone && windowHeight >= IPAD_SPLIT_MIN_HEIGHT_PX
-      && resolveAppleDevice(effectiveViewportWidth) === "ipad",
+    resolvedChrome === "ios" && usesPadLayout(effectiveViewportWidth, viewportHeight, isPhone),
   );
   let workspaceFilter = $derived(
     brightness !== 74 || nightShift ? appleWallpaperFilter(brightness, nightShift) : undefined,
@@ -669,7 +670,7 @@
       const storedAccent = parseAccent(readStored(ACCENT_KEY));
       if (storedAccent !== "#0a84ff") accentColor = storedAccent;
       boldText = readStored(BOLD_TEXT_KEY) === "true";
-      textSize = clampTextSize(Number(readStored(TEXT_SIZE_KEY) ?? 46));
+      textSize = clampTextSize(Number(readStored(TEXT_SIZE_KEY) ?? DEFAULT_TEXT_SIZE));
     }
     appearanceReady = true;
     const unbindViewportHeight = bindVisualViewportHeight(document, window);
@@ -940,6 +941,7 @@
   style:--accent={accentColor}
   style:--accent-text={accentColor ? accentForeground(accentColor) : undefined}
   style:--font-scale={fontScale.toFixed(3)}
+  style:--text-zoom={(fontScale / scaleFor(DEFAULT_TEXT_SIZE)).toFixed(3)}
   style:max-width={DEMO_ACTIVE && demoPreviewDevice !== "desktop" ? `${effectiveViewportWidth}px` : undefined}
   style:margin-inline={DEMO_ACTIVE && demoPreviewDevice !== "desktop" ? "auto" : undefined}
 >
@@ -973,6 +975,7 @@
         {wallpaperUrl}
         viewportWidth={effectiveViewportWidth}
         {isPadPreview}
+        previewStatus={DEMO_ACTIVE && !isPhone}
         {isPhone}
         onOpenApp={openApp}
         onRestoreWindow={(id) => winStore.restoreWindow(id)}

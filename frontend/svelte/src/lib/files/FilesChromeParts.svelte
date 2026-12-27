@@ -101,13 +101,40 @@
   }
 </script>
 
+{#snippet workspaceActions()}
+  {#if onToggleSplit}
+    <button type="button" class="place-item" class:active={splitOpen} aria-pressed={splitOpen} onclick={onToggleSplit}>
+      <span class="place-glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" />
+        </svg>
+      </span>
+      <span class="place-label">Split View</span>
+    </button>
+  {/if}
+  {#if onOpenCommandPalette}
+    <button type="button" class="place-item" onclick={onOpenCommandPalette}>
+      <span class="place-glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><use href="#g-sliders" /></svg>
+      </span>
+      <span class="place-label">Commands</span>
+      <span class="sidebar-kbd">Ctrl+Shift+P</span>
+    </button>
+  {/if}
+{/snippet}
+
 {#if mode === "sidebar"}
   <aside
     class="files-sidebar"
     class:open={sidebarOpen}
     aria-label={variant === "finder" ? "Finder Favourites" : "Quick access"}
   >
-    {#if variant === "finder" && onOpenQuickJump}
+    {#if variant === "ios-files"}
+      <div class="sidebar-actions" role="group" aria-label="Workspace">
+        {@render workspaceActions()}
+      </div>
+    {/if}
+    {#if variant !== "explorer" && onOpenQuickJump}
       <button type="button" class="place-item folder-jump" onclick={onOpenQuickJump}>
         <span class="place-glyph" aria-hidden="true">
           <svg viewBox="0 0 24 24"><use href="#g-search" /></svg>
@@ -117,14 +144,16 @@
       </button>
     {/if}
 
-    <p class="sidebar-group-title">{variant === "finder" ? "Favourites" : "Quick access"}</p>
+    {#if variant !== "ios-files"}
+      <p class="sidebar-group-title">{variant === "finder" ? "Favourites" : "Quick access"}</p>
+    {/if}
     {#each dedupedRoots as place, i (place.path)}
       <button
         type="button"
         class="place-item"
         class:active={currentPath === place.path}
-        aria-current={variant === "finder" && currentPath === place.path ? "location" : undefined}
-        title={variant === "finder" ? place.label : undefined}
+        aria-current={variant !== "explorer" && currentPath === place.path ? "location" : undefined}
+        title={variant !== "explorer" ? place.label : undefined}
         data-drop-dir={place.path}
         onclick={() => onNavigate(place.path)}
       >
@@ -151,7 +180,7 @@
             type="button"
             class="place-item"
             class:active={currentPath === bm.path}
-            aria-current={variant === "finder" && currentPath === bm.path ? "location" : undefined}
+            aria-current={variant !== "explorer" && currentPath === bm.path ? "location" : undefined}
             data-drop-dir={bm.path}
             title={bm.path}
             onclick={() => onNavigate(bm.path)}
@@ -175,31 +204,12 @@
       {/each}
     {/if}
 
-    {#if variant !== "explorer"}
-    <p class="sidebar-group-title">Workspace</p>
-    {#if onToggleSplit}
-      <button type="button" class="place-item" class:active={splitOpen} aria-pressed={splitOpen} onclick={onToggleSplit}>
-        <span class="place-glyph" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" />
-          </svg>
-        </span>
-        <span class="place-label">Split View</span>
-      </button>
-    {/if}
-    {#if onOpenCommandPalette}
-      <button type="button" class="place-item" onclick={onOpenCommandPalette}>
-        <span class="place-glyph" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><use href="#g-sliders" /></svg>
-        </span>
-        <span class="place-label">Commands</span>
-        <span class="sidebar-kbd">Ctrl+Shift+P</span>
-      </button>
-    {/if}
-
+    {#if variant === "finder"}
+      <p class="sidebar-group-title">Workspace</p>
+      {@render workspaceActions()}
     {/if}
     <p class="sidebar-group-title">Locations</p>
-    <div class="sidebar-usage" data-disk-usage>
+    <div class="sidebar-usage" data-disk-usage={variant === "ios-files" ? undefined : ""}>
       <div class="usage-head">
         <button
           type="button"
@@ -210,7 +220,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-disk" /></svg>
           <span>{variant === "explorer" ? "This PC" : "This VPS"}</span>
         </button>
-        {#if onRefreshUsage}
+        {#if variant !== "ios-files" && onRefreshUsage}
           <button
             type="button"
             class="usage-refresh-btn"
@@ -223,12 +233,14 @@
           </button>
         {/if}
       </div>
-      {#if usagePct !== null}
-        <div class="usage-track" role="progressbar" aria-label="Disk usage" aria-valuenow={usagePct} aria-valuemin={0} aria-valuemax={100}>
-          <div class="usage-fill" style={`width: ${usagePct}%`}></div>
-        </div>
+      {#if variant !== "ios-files"}
+        {#if usagePct !== null}
+          <div class="usage-track" role="progressbar" aria-label="Disk usage" aria-valuenow={usagePct} aria-valuemin={0} aria-valuemax={100}>
+            <div class="usage-fill" style={`width: ${usagePct}%`}></div>
+          </div>
+        {/if}
+        <p class="usage-text">{usageLabel}</p>
       {/if}
-      <p class="usage-text">{usageLabel}</p>
     </div>
 
     {#if onToggleShelf}
