@@ -113,7 +113,7 @@ export async function handlePostAssistant(req: Request): Promise<Response> {
   if (implicit && selected && !selected.apiKey && !selected.bundle) {
     return Response.json({ error: `no_api_key:${provider}` }, { status: 501 });
   }
-  if (!selected || !allowed(cfg, selected, model, implicit ? selected.revision : body.modelRevision)) return denied();
+  if (!selected || !(await allowed(cfg, selected, model, implicit ? selected.revision : body.modelRevision).catch(() => false))) return denied();
   const stillAllowed = async () => {
     const latest = await readConfig(undefined, true);
     return allowed(latest, await ownerConnection(latest, provider), model, selected.revision);

@@ -79,20 +79,25 @@ async function codexExchange(code: string, codeVerifier: string): Promise<OAuthB
 async function codexRefresh(bundle: OAuthBundle): Promise<OAuthBundle> {
   if (!bundle.refresh) throw new Error("codex: no refresh token — sign in again");
   const r = await fetch(CODEX.tokenUrl, {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: bundle.refresh, client_id: CODEX.clientId }),
   });
   if (!r.ok) throw new Error(`codex refresh HTTP ${r.status}`);
   const j = await r.json();
-  const access = String(j.access_token);
+  const access = j.access_token;
+  if (typeof access !== "string" || !access) throw new Error("codex: missing refreshed access token");
+  const accountId = decodeAccountId(access);
+  if (!accountId || (bundle.accountId !== undefined && accountId !== bundle.accountId)) {
+    throw new Error("codex: invalid refreshed account");
+  }
   return {
     ...bundle,
     access,
     // the refresh token can be single-use → keep the new one when rotated.
     refresh: j.refresh_token ? String(j.refresh_token) : bundle.refresh,
     expires: Date.now() + (Number(j.expires_in) || 3600) * 1000,
-    accountId: decodeAccountId(access) ?? bundle.accountId,
+    accountId,
   };
 }
 
@@ -106,10 +111,13 @@ export async function ensureFreshCodex(bundle: OAuthBundle): Promise<OAuthBundle
 // claim; the Responses backend requires it as a header.
 export function decodeAccountId(accessToken: string): string | undefined {
   try {
-    const seg = accessToken.split(".")[1];
-    if (!seg) return undefined;
+    const parts = accessToken.split(".");
+    if (parts.length !== 3 || parts.some(part => !/^[a-zA-Z0-9_-]+$/.test(part))) return undefined;
+    const seg = parts[1];
     const payload = JSON.parse(Buffer.from(seg, "base64url").toString("utf8"));
-    return payload?.["https://api.openai.com/auth"]?.chatgpt_account_id;
+    const id = payload?.["https://api.openai.com/auth"]?.chatgpt_account_id;
+    if (payload?.exp !== undefined && (!Number.isSafeInteger(payload.exp) || payload.exp * 1000 <= Date.now())) return undefined;
+    return typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id) ? id : undefined;
   } catch {
     return undefined;
   }
@@ -118,10 +126,13 @@ export function decodeAccountId(accessToken: string): string | undefined {
 // Best-effort model list for the account; the picker falls back to a default.
 export async function codexModels(bundle: OAuthBundle): Promise<string[]> {
   try {
+    // The server authenticates the bearer. This local consistency check keeps
+    // a listing for one account from being attributed to another.
+    if (!Number.isFinite(bundle.expires) || bundle.expires <= Date.now()
+        || !bundle.accountId || decodeAccountId(bundle.access) !== bundle.accountId) return [];
     const r = await fetch(`${CODEX.apiBase}/models?client_version=1.0.0`, {
       redirect: "error", signal: AbortSignal.timeout(10_000),
-      headers: { authorization: `Bearer ${bundle.access}`, accept: "application/json", originator: "codex_cli_rs",
-        ...(bundle.accountId ? { "ChatGPT-Account-Id": bundle.accountId } : {}) },
+      headers: { authorization: `Bearer ${bundle.access}`, accept: "application/json", originator: "codex_cli_rs" },
     });
     if (!r.ok) return [];
     const j = await r.json();

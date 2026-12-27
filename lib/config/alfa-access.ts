@@ -1,15 +1,12 @@
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { parseModelBinding } from "@/lib/ai/model-binding";
+import { accountKeys, currentRevision, revisionFor, supported } from "./alfa-identity";
 import type { OsConfig } from "./store-types";
 
 // Proofs are short-lived, in-memory and owner-only. A restart needs explicit
 // re-verification. Neither an environment variable nor the public registry is proof.
-const processKey = randomBytes(32);
 const listings = new Map<string, { revision: string; models: string[]; expiresAt: number }>();
 const probes = new Map<string, string>();
-const supported = ["openai", "anthropic", "openai-codex"];
-const digest = (key: string | Buffer, data: unknown[]) =>
-  createHmac("sha256", key).update(JSON.stringify(data)).digest("hex");
 
 export function withCredentialEpochs(current: OsConfig, patch: OsConfig): OsConfig {
   if (!("keys" in patch || "oauthTokens" in patch || "customProviders" in patch || "anthropicApiKey" in patch)) return patch;
@@ -25,15 +22,17 @@ export function withCredentialEpochs(current: OsConfig, patch: OsConfig): OsConf
 
 export function connection(cfg: OsConfig, provider: string, envKey?: string | null) {
   const bundle = cfg.oauthTokens?.[provider];
-  const apiKey = cfg.keys?.[provider] || (provider === "anthropic" && cfg.anthropicApiKey) || envKey || "";
+  const key = cfg.keys?.[provider] || (provider === "anthropic" && cfg.anthropicApiKey) || envKey || "";
+  const apiKey = typeof key === "string" ? key : "";
   const codex = provider === "openai-codex";
-  const eligible = supported.includes(provider) && !cfg.customProviders?.[provider]
-    && (codex ? !!bundle?.access && Number.isFinite(bundle.expires) && typeof bundle.accountId === "string"
-      && !!bundle.accountId.trim() && bundle.accountId === bundle.accountId.trim() : !bundle && !!apiKey.trim());
-  const revision = digest(processKey, [provider, cfg.alfaEpochs?.[provider], codex ? bundle : apiKey, eligible]);
-  // This identifier is never returned by the config route. Only a keyed digest
-  // under the local preferences seed is persisted, separate from the revision.
-  const account = (seed: string) => digest(seed, [provider, codex ? bundle?.accountId : apiKey]);
+  const eligible = supported.some(id => id === provider) && !cfg.customProviders?.[provider]
+    && (codex ? typeof bundle?.access === "string" && !!bundle.access.trim() && Number.isFinite(bundle.expires)
+      && typeof bundle.accountId === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(bundle.accountId)
+      : !bundle && !!apiKey.trim());
+  const revision = revisionFor(provider, [cfg.alfaEpochs?.[provider], codex ? bundle : apiKey, eligible]);
+  const identity = codex ? bundle?.accountId ?? "" : apiKey;
+  const account = (seed: string, accounts: Record<string, string[]>) =>
+    accountKeys(provider, revision, identity, seed, accounts);
   return { provider, revision, eligible, account, apiKey, bundle };
 }
 export type AlfaConnection = ReturnType<typeof connection>;
@@ -44,27 +43,37 @@ export function validPreferences(cfg: OsConfig): boolean {
   return (cfg.disabledAlfaModels === undefined || strings(cfg.disabledAlfaModels))
     && (prefs === undefined || !!prefs && typeof prefs.seed === "string" && /^[a-f0-9]{64}$/.test(prefs.seed)
       && !!prefs.accounts && typeof prefs.accounts === "object" && !Array.isArray(prefs.accounts)
-      && Object.values(prefs.accounts).every(strings));
+      && Object.entries(prefs.accounts).every(([key, refs]) => /^(?:s1:)?[a-f0-9]{64}$/.test(key) && strings(refs)));
 }
 
-function hidden(cfg: OsConfig, c: AlfaConnection) {
-  const prefs = cfg.alfaPreferences;
-  return prefs?.accounts[c.account(prefs.seed)] ?? cfg.disabledAlfaModels?.filter(ref => ref.startsWith(c.provider + "/")) ?? [];
+function verified(cfg: OsConfig, c: AlfaConnection) {
+  const hit = listings.get(c.provider);
+  return validPreferences(cfg) && c.eligible && currentRevision(c.provider, c.revision)
+    && hit?.revision === c.revision && hit.expiresAt > Date.now() ? hit : undefined;
 }
 
-export function alfaStatus(cfg: OsConfig, c: AlfaConnection) {
+const defaults = (cfg: OsConfig, provider: string) =>
+  cfg.disabledAlfaModels?.filter(ref => ref.startsWith(provider + "/")) ?? [];
+
+export async function alfaStatus(cfg: OsConfig, c: AlfaConnection) {
   const { revision, eligible, provider } = c;
-  const hit = listings.get(provider);
-  const verified = validPreferences(cfg) && eligible && hit?.revision === revision && hit.expiresAt > Date.now();
-  if (!verified || !hit) return { revision, status: eligible ? "unverified" : "unsupported",
+  const hit = verified(cfg, c);
+  const empty = { revision, status: eligible ? "unverified" : "unsupported",
     models: [] as string[], disabled: [] as string[], expiresAt: 0 };
-  const disabled = hidden(cfg, c);
+  if (!hit) return empty;
+  const prefs = cfg.alfaPreferences;
+  let disabled = defaults(cfg, provider);
+  if (prefs) {
+    const { id, legacy } = await c.account(prefs.seed, prefs.accounts);
+    if (hit !== verified(cfg, c)) return empty;
+    disabled = prefs.accounts[legacy ?? id] ?? disabled;
+  }
   return { revision, status: "verified", models: [...hit.models], expiresAt: hit.expiresAt,
     disabled: hit.models.filter(id => disabled.includes(provider + "/" + id)) };
 }
 
 export function beginListing(c: AlfaConnection) {
-  if (!c.eligible) throw new Error("Unsupported provider");
+  if (!c.eligible || !currentRevision(c.provider, c.revision)) throw new Error("Unsupported provider");
   const nonce = randomUUID();
   probes.set(c.provider, nonce);
   listings.delete(c.provider);
@@ -72,7 +81,7 @@ export function beginListing(c: AlfaConnection) {
 }
 
 export function finishListing(c: AlfaConnection, nonce: string, ids: string[]) {
-  if (!c.eligible || probes.get(c.provider) !== nonce) return false;
+  if (!c.eligible || !currentRevision(c.provider, c.revision) || probes.get(c.provider) !== nonce) return false;
   probes.delete(c.provider);
   const models = [...new Set(ids.filter(id => {
     if (typeof id !== "string" || !id || id !== id.trim()) return false;
@@ -88,20 +97,28 @@ export function finishListing(c: AlfaConnection, nonce: string, ids: string[]) {
   return true;
 }
 
-export function allowed(cfg: OsConfig, c: AlfaConnection, model: string, revision: unknown) {
-  const status = alfaStatus(cfg, c);
-  return revision === c.revision && status.models.includes(model) && !status.disabled.includes(model);
+export async function allowed(cfg: OsConfig, c: AlfaConnection, model: string, revision: unknown) {
+  const hit = verified(cfg, c);
+  if (!hit || revision !== c.revision) return false;
+  const status = await alfaStatus(cfg, c);
+  return hit === verified(cfg, c) && status.models.includes(model) && !status.disabled.includes(model);
 }
 
-export function preferencePatch(cfg: OsConfig, c: AlfaConnection, model: string, enabled: boolean, revision: string): OsConfig {
+export async function preferencePatch(cfg: OsConfig, c: AlfaConnection, model: string, enabled: boolean, revision: string): Promise<OsConfig> {
   if (!validPreferences(cfg)) throw new Error("Invalid model preferences");
-  if (revision !== c.revision || !alfaStatus(cfg, c).models.includes(model)) throw new StaleConnection();
-  const refs = new Set(hidden(cfg, c));
+  const hit = verified(cfg, c);
+  if (revision !== c.revision || !hit?.models.includes(model)) throw new StaleConnection();
+  const seed = cfg.alfaPreferences?.seed ?? randomBytes(32).toString("hex");
+  const accounts = { ...cfg.alfaPreferences?.accounts };
+  const { id, legacy } = await c.account(seed, accounts);
+  if (hit !== verified(cfg, c)) throw new StaleConnection();
+  const refs = new Set(accounts[legacy ?? id] ?? defaults(cfg, c.provider));
+  if (legacy) delete accounts[legacy];
   const ref = c.provider + "/" + model;
   if (enabled) refs.delete(ref);
   else refs.add(ref);
-  const seed = cfg.alfaPreferences?.seed ?? randomBytes(32).toString("hex");
-  return { alfaPreferences: { seed, accounts: { ...cfg.alfaPreferences?.accounts, [c.account(seed)]: [...refs].sort() } } };
+  accounts[id] = [...refs].sort();
+  return { alfaPreferences: { seed, accounts } };
 }
 
 export class StaleConnection extends Error {}

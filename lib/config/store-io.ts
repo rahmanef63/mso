@@ -39,10 +39,10 @@ async function replaceConfigFile(file: string, next: OsConfig): Promise<void> {
 let writeChain: Promise<unknown> = Promise.resolve();
 
 /** Merge the patch computed from the CURRENT file contents, one writer at a time. */
-export function mutateConfigFile(file: string, patch: (current: OsConfig) => OsConfig): Promise<void> {
+export function mutateConfigFile(file: string, patch: (current: OsConfig) => OsConfig | Promise<OsConfig>): Promise<void> {
   const run = writeChain.then(async () => {
     const current = await readConfigFile(file);
-    await replaceConfigFile(file, { ...current, ...patch(current) });
+    await replaceConfigFile(file, { ...current, ...await patch(current) });
   });
   writeChain = run.catch(() => undefined);
   return run;

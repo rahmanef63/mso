@@ -51,7 +51,7 @@ export async function handleGetConfig(): Promise<Response> {
   const ids = new Set([...Object.keys(keys), ...Object.keys(custom), ...Object.keys(oauth),
     ...Object.keys(connected).filter((id) => connected[id])]);
   const providers = await Promise.all([...ids].sort().map(async (id) => ({
-    alfa: alfaStatus(cfg, await ownerConnection(cfg, id)),
+    alfa: await alfaStatus(cfg, await ownerConnection(cfg, id)),
     id,
     kind: oauth[id] ? "oauth" : isBuiltinProvider(id) ? "builtin" : "custom",
     hasKey: !!keys[id] || !!oauth[id] || connected[id] === true,
@@ -59,7 +59,8 @@ export async function handleGetConfig(): Promise<Response> {
     baseUrl: custom[id]?.baseUrl,
     protocol: custom[id]?.protocol,
     models: custom[id]?.models,
-  })));
+  }))).catch(() => null);
+  if (!providers) return MsoResponse.json({ error: "Model preferences unavailable" }, { status: 503 });
 
   return MsoResponse.json({
     provider,

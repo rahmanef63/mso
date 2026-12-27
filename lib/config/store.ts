@@ -81,8 +81,8 @@ export async function readConfig(tenant?: string, strict = false): Promise<OsCon
   }
 }
 
-async function mutateConfig(patch: (current: OsConfig) => OsConfig, tenant?: string): Promise<void> {
-  await mutateConfigFile(configPath(tenant), current => withCredentialEpochs(current, patch(current)));
+async function mutateConfig(patch: (current: OsConfig) => OsConfig | Promise<OsConfig>, tenant?: string): Promise<void> {
+  await mutateConfigFile(configPath(tenant), async current => withCredentialEpochs(current, await patch(current)));
 }
 
 export async function ownerConnection(cfg: OsConfig, provider: string) {
