@@ -1,6 +1,9 @@
 /* The app supplies the middle actions and large title. The shell retains the
    existing Back, Assistant and Close buttons, home gesture and safe areas. */
-.ios-shell[data-sheet-app="files"] {
+.ios-shell:is(
+  [data-sheet-app="files"],
+  [data-sheet-app="settings"]:has(.settings-root[data-settings-active="models"])
+) {
   --touch-rail: 0px;
   --touch-target: max(44px, 2.75rem);
   --touch-rail-bg: color-mix(in srgb, var(--grouped) 86%, var(--label) 14%);
@@ -81,36 +84,36 @@
     height: 37px;
     top: 14px;
   }
-}
 
-.ios-shell.is-pad-mode.is-framed[data-sheet-app="files"] {
-  --touch-rail: clamp(256px, 32%, 320px);
-  --touch-leading: 10px;
-  --touch-trailing: 22px;
-  --touch-sheet-bg: var(--card);
-  --touch-split-bg: linear-gradient(to right, var(--touch-rail-bg) var(--touch-rail), var(--touch-sheet-bg) var(--touch-rail));
-  /* A live tablet app fills the available screen, independent of the Home bezel. */
-  padding: 0;
-  & .ios-device-screen.is-pad-mode {
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-    box-shadow: none;
+  &.is-pad-mode.is-framed {
+    --touch-rail: clamp(256px, calc(32 * var(--sheet-width-unit, 1%)), 320px);
+    --touch-leading: 10px;
+    --touch-trailing: 22px;
+    --touch-sheet-bg: var(--card);
+    --touch-split-bg: linear-gradient(to right, var(--touch-rail-bg) var(--touch-rail), var(--touch-sheet-bg) var(--touch-rail));
+    /* A live tablet app fills the available screen, independent of the Home bezel. */
+    padding: 0;
+    & .ios-device-screen.is-pad-mode {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    & .ios-device-screen .ios-status-bar.workspace-header.is-app-open.is-pad:not(.is-fluid) {
+      min-height: 32px;
+      height: 32px;
+      padding-inline: 16px;
+      background: var(--touch-split-bg);
+    }
+    & .ios-status-bar .ios-time { font-size: .875rem; line-height: 1rem; }
+    & .mab-actions { gap: 12px; }
+    & .ios-sheet-footer { background: var(--touch-split-bg); }
   }
-  & .ios-device-screen .ios-status-bar.workspace-header.is-app-open.is-pad:not(.is-fluid) {
-    min-height: 32px;
-    height: 32px;
-    padding-inline: 16px;
-    background: var(--touch-split-bg);
-  }
-  & .ios-status-bar .ios-time { font-size: .875rem; line-height: 1rem; }
-  & .mab-actions { gap: 12px; }
-  & .ios-sheet-footer { background: var(--touch-split-bg); }
-}
 
-@media (max-height: 500px) {
-  .ios-shell[data-sheet-app="files"] .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
-    min-height: 0;
-    height: 0;
+  @media (max-height: 500px) {
+    & .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
+      min-height: 0;
+      height: 0;
+    }
   }
 }

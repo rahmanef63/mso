@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import "./finder-window.css";
+  import "./settings-form-window.css";
   import SnapLayoutMenu from "./SnapLayoutMenu.svelte";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import { trackWindowPointer } from "./window-pointer.ts";
