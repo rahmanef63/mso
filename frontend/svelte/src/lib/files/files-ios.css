@@ -45,7 +45,7 @@
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ops-search button:focus-visible,
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .transfer-panel input:focus-visible,
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .transfer-panel select:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: var(--focus-width) solid var(--tint);
   outline-offset: 2px;
 }
 
@@ -86,7 +86,7 @@
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .entry-row:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: var(--focus-width) solid var(--tint);
   outline-offset: -2px;
 }
 

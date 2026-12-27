@@ -53,8 +53,6 @@ export async function runSurfaceChecks({ check, browser, base }) {
         if (mobile) {
           const target = profile === "ios" ? 44 : 48;
           assert.ok(Math.min(sizes.fieldHeight, sizes.buttonHeight) >= target);
-        }
-        if (mobile) {
           await frame.getByRole("checkbox", { name: "Auto refresh" }).uncheck();
           await frame.getByRole("combobox", { name: "Sort by" }).selectOption("mem");
           await frame.getByRole("button", { name: "Details for fixture" }).click();
@@ -84,6 +82,31 @@ export async function runSurfaceChecks({ check, browser, base }) {
       }
     });
   }
+  await check("keyboard focus clears the title bar in a scrolling device list", async () => {
+    const page = await browser.newPage({ viewport: { width: 1512, height: 982 }, reducedMotion: "reduce" });
+    const time = Date.UTC(2026, 11, 8);
+    const count = 36;
+    const approved = Object.fromEntries(Array.from({ length: count }, (_, i) =>
+      [`browser-${i}`, { label: `Device ${i}`, approvedAt: time - i, role: "viewer" }]));
+    try {
+      await page.route("**/api/auth/devices", (route) => route.fulfill({ json: { approved, pending: {} } }));
+      await page.goto(`${base}/devices`);
+      const win = page.locator('[data-win-app="devices"][data-chrome="macos"]');
+      const rows = win.locator(".access-layout.split .access-row");
+      await rows.last().focus({ timeout: 7_000 });
+      assert.equal(await rows.count(), count);
+      const title = await win.locator(".win-bar").boundingBox();
+      for (let i = count - 1; i >= 0; i--) {
+        if (i < count - 1) await page.keyboard.press("Shift+Tab");
+        const box = await rows.nth(i).evaluate((node) => ({
+          focused: document.activeElement === node, y: node.getBoundingClientRect().y,
+        }));
+        assert.ok(box.focused && box.y >= title.y + title.height - 0.5, `Device ${i} must clear title`);
+      }
+    } finally {
+      await page.close();
+    }
+  });
   await check("changing a device role requires confirmation", async () => {
     const page = await browser.newPage();
     const writes = [];

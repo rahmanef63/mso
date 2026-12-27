@@ -2,7 +2,7 @@
    styling while keeping its own hierarchy and expand/collapse controls. */
 .files-shell.is-finder :is(.explorer-table, [data-view-mode="tree"]) {
   --view-row: 1.75rem;
-  --view-type: calc(.8125rem * var(--text-zoom, 1));
+  --view-type: var(--compact-body);
   --view-small: calc(.75rem * var(--text-zoom, 1));
   --view-inset: .5rem;
   --view-radius: var(--ui-control-radius);
@@ -135,7 +135,7 @@
     & .folder-glyph { color: inherit; fill: currentColor; }
   }
   & :is(.tree-open-btn, .exp-open, .exp-sort-btn, .tree-twist):focus-visible {
-    outline: 2px solid currentColor;
+    outline: var(--focus-width) solid currentColor;
     outline-offset: -2px;
   }
 

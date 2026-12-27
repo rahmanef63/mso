@@ -195,7 +195,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 .win-frame[data-chrome="macos"] .assistant-shell .chat-header strong {
-  font-size: calc(.8125rem * var(--text-zoom, 1));
+  font-size: var(--compact-body);
   line-height: calc(15 / 13);
   letter-spacing: normal;
   flex-direction: row;
@@ -225,7 +225,7 @@
   }
   .win-frame[data-chrome="ios"] .assistant-shell .chat-header strong span {
     max-width: 100%;
-    font-size: calc(2.125rem * var(--text-zoom, 1));
+    font-size: var(--touch-large-title);
     line-height: calc(41 / 34);
     letter-spacing: 0.025rem;
   }
@@ -249,7 +249,7 @@
     }
     & > strong span {
       max-width: 100%;
-      font-size: calc(2.125rem * var(--text-zoom, 1));
+      font-size: var(--touch-large-title);
       line-height: calc(41 / 34);
       letter-spacing: .025rem;
     }

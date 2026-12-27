@@ -5,7 +5,7 @@
   padding: 0;
   --tile: 6.5rem;
   --art: 4.75rem;
-  --caption: calc(.8125rem * var(--text-zoom, 1));
+  --caption: var(--compact-body);
   --icon-target: 1.5rem;
   --icon-offset: .5rem;
   --icon-shadow: 0 .125rem .25rem color-mix(in srgb, var(--text) 16%, transparent);

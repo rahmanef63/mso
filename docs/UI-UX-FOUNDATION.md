@@ -38,6 +38,24 @@ export const SHELL_DESIGN_PROFILES: Readonly<Record<ChromeProfile, ShellDesignPr
 `designProfileFor(chrome)` falls back to `macos` for an unknown profile. There is no
 per-window metric override object and no settings editor for layout metrics.
 
+### Shared workspace themes
+
+The workspace maps the active preset to semantic text, grouped surfaces, cards and
+separators. Stock mode removes the preset stylesheet. Keep accessibility overrides
+and the system preference for reduced motion effective. Use `--focus-width` for
+focus indicators. The shell owns safe-area padding and window scroll clearance.
+
+Use `--compact-body` for compact labels and `--touch-body`, `--touch-line-ratio`,
+`--touch-tracking` and `--touch-large-title` for matching iOS and iPadOS roles.
+Virtual rows need the resolved length `--touch-line`. Finder and the desktop menu
+share `--command-menu-*`. Keep toolbar targets and local content geometry distinct.
+Keep embedded applications behind their own frame policy.
+
+After a frontend build, run `node tests/workspace-review.mjs --apple --theme=light`
+and repeat with `--theme=dark` from `frontend/svelte`. The offline demo chooses
+Modern Minimal in Settings, samples each feature root or runtime host, then resets
+the preset. Inspect the recorded screenshots separately for visual comparison.
+
 ### Control geometry and tokens
 
 `frontend/svelte/src/styles.css:47` declares `--ui-control-height: 2.5rem` once at `:root`,

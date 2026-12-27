@@ -6,7 +6,7 @@
       --place-inset: 4px;
       --rail-type: .6875rem;
       --place-indent: calc(var(--place-inset) + 28px);
-      --rail-secondary: color-mix(in srgb, var(--label) 75%, transparent);
+      --rail-secondary: var(--rail-muted);
       gap: 0;
       padding-inline: 10px;
       padding-bottom: 8px;
@@ -106,7 +106,7 @@
     .files-shell.is-finder .files-sidebar .sidebar-dropzone:is(.is-hover, .has-items),
     .files-shell.is-finder .files-sidebar .place-item.is-drop-target {
       background: color-mix(in srgb, var(--tint) 14%, transparent);
-      outline: 2px solid var(--tint);
+      outline: var(--focus-width) solid var(--tint);
       outline-offset: -2px;
     }
   }

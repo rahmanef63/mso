@@ -98,6 +98,34 @@ function cssBlock(selector: string, rules: string[]): string {
   return `${selector} {\n  ${rules.join("\n  ")}\n}`;
 }
 
+// Resolve aliases on the active workspace so theme changes and shell switches
+// reuse the same palette. High contrast keeps the stock label and separator set.
+const appleWorkspace = '.workspace:where([data-chrome="macos"], [data-chrome="ios"])';
+const applePalette = [
+  cssBlock(appleWorkspace, [
+    "--bg: var(--panel-solid, var(--surface));",
+    "--card: var(--bg);",
+    "--elev: var(--bg);",
+    "--grouped: var(--surface, var(--bg));",
+    "--sidebar: var(--panel, var(--bg));",
+  ]),
+  cssBlock(`:root:not([data-high-contrast="true"]) ${appleWorkspace}`, [
+    "--label: var(--text);",
+    "--label2: var(--muted, var(--text));",
+    "--sep: var(--border);",
+  ]),
+  cssBlock(`:root[data-high-contrast="true"] ${appleWorkspace}`, [
+    "--muted: var(--label2);",
+    "--border: var(--sep);",
+  ]),
+  cssBlock(`:root[data-reduce-glass="true"] ${appleWorkspace}`, [
+    "--panel: var(--bg);",
+    "--window-bg: var(--bg);",
+    "--window-head: var(--bg);",
+    "--glass-card: var(--bg);",
+  ]),
+];
+
 export function buildThemePresetCss(preset: ThemePreset): string {
   const lightRules = modeVars(preset.light);
   const darkRules = modeVars(preset.dark);
@@ -106,6 +134,7 @@ export function buildThemePresetCss(preset: ThemePreset): string {
     cssBlock(":root[data-theme=\"light\"]", lightRules),
     `@media (prefers-color-scheme: dark) {\n${cssBlock(":root:not([data-theme=\"light\"])", darkRules)}\n}`,
     cssBlock(":root[data-theme=\"dark\"]", darkRules),
+    ...applePalette,
   ].join("\n\n");
 }
 

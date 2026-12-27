@@ -6,7 +6,7 @@
   import { entryBadgeText, entryKindLabel, formatMtime } from "./files-meta.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import { focusEntryAction } from "./files-entry-focus.ts";
-  import FileThumbnail from "./FileThumbnail.svelte";
+  import FileThumbnail, { thumbnailFolder } from "./FileThumbnail.svelte";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
     LIST_WINDOW_THRESHOLD, isScrolledToBottom, rebaseToPitch, scrollMetrics, scrollToBottom,
@@ -77,6 +77,7 @@
   // Row height fallback for the list before the first row is measured.
   const ROW_H_FALLBACK = 38;
 
+  let folder = $derived(thumbnailFolder(dirPath));
   let listEl = $state<HTMLUListElement | undefined>(undefined);
   let rowH = $state(ROW_H_FALLBACK);
   let metrics = $state<ScrollMetrics>({ scrollTop: 0, viewportH: 0 });
@@ -199,7 +200,7 @@
                 <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
               {:else if isFinder && visual.kind === "image"}
                 <span class="list-thumbnail" aria-hidden="true">
-                  <FileThumbnail {dirPath} name={entry.name}>
+                  <FileThumbnail {folder} name={entry.name}>
                     <span class="list-media-dot" style:background={visual.gradient}></span>
                   </FileThumbnail>
                 </span>

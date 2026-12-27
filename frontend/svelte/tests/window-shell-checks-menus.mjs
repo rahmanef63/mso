@@ -79,6 +79,8 @@ async function syntheticFiles(page, shell) {
   const root = "/home/fixture";
   const requests = [];
   const names = ["beach.png", "very-long-unbroken-file-name-that-does-not-fit.png", "error.png"];
+  // Trust the filename the raw endpoint uses, even if a listing has stale PNG metadata.
+  if (shell === "macos") names.push("vector.SVG", "bitmap.bmp", "site.ico");
   await page.route("**/api/v1/fs/list**", (route) => route.fulfill({ json: {
     path: root, parent: "/home", roots: [{ label: "Home", path: root }],
     entries: names.map((name) => ({ name, ext: "png", kind: "file", mime: "image/png", size: 500, mtime: 1700000000000 })),
@@ -87,7 +89,7 @@ async function syntheticFiles(page, shell) {
     const params = new URL(route.request().url()).searchParams;
     const name = params.get("path").split("/").pop();
     const thumb = params.has("thumb");
-    requests.push([name, thumb]);
+    requests.push([name, thumb, params.get("w")]);
     if (name === names[2] || (name === names[1] && thumb)) return route.fulfill({ status: 404, body: "" });
     return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96"><rect width="160" height="96" fill="#247aac"/></svg>' });
   });
@@ -119,7 +121,9 @@ async function exercise(ctx, shell) {
       const dimensions = await loaded.evaluate((img) =>
         [img.parentElement.offsetWidth, img.parentElement.offsetHeight, img.offsetWidth, img.offsetHeight]);
       assert.deepEqual(dimensions, [18, 18, 14, 14]);
-      assert.ok(requests.every(([, thumb]) => thumb), "The list only requests small thumbnails");
+      assert.ok(requests.every(([, thumb, w]) => thumb && w === "32"), "Only small list previews");
+      assert.deepEqual([...new Set(requests.map(([path]) => path))].sort(), names.slice(0, 3).sort(),
+        "Formats without server thumbnails must render badges without a network request");
       const trigger = files.getByRole("button", { name: "Actions for " + names[0], exact: true });
       await trigger.click();
       const menu = files.locator(".entry-menu-wrap .files-popover:popover-open");
@@ -132,7 +136,7 @@ async function exercise(ctx, shell) {
     const switchView = (name) => modes.getByRole("button", { name, exact: true }).click();
     await switchView("Icons");
     const tiles = files.locator(".icon-cell");
-    await expect(tiles).toHaveCount(3);
+    await expect(tiles).toHaveCount(names.length);
     for (const name of names.slice(0, 2)) {
       const img = files.locator('[data-entry-row="' + name + '"] .apple-img-thumb');
       await expect(img).toBeVisible();
@@ -148,7 +152,7 @@ async function exercise(ctx, shell) {
     if (!desktop) {
       for (const size of [phone, small, pad]) {
         await page.setViewportSize(size);
-        await expect(tiles).toHaveCount(3);
+        await expect(tiles).toHaveCount(names.length);
         await expect(check).toBeChecked();
         await expect.poll(() => files.locator(".icon-grid").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       }

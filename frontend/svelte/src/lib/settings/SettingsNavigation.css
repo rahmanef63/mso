@@ -22,13 +22,13 @@
   & .ios-root-pane {
     width: min(100%, 40.5rem);
     margin-inline: auto;
-    --settings-group-radius: 1.625rem;
+    --settings-group-radius: var(--touch-group-radius, var(--feature-panel-radius));
   }
 
   & :is(.ios-search-input, .ios-row-label) {
-    font-size: calc(1.0625rem * var(--text-zoom, 1));
-    line-height: calc(22 / 17);
-    letter-spacing: -.0253em;
+    font-size: var(--touch-body);
+    line-height: var(--touch-line-ratio);
+    letter-spacing: var(--touch-tracking);
     font-weight: 400;
   }
 

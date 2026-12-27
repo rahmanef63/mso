@@ -2,7 +2,7 @@
   import "./files-icon-view.css";
   import { untrack } from "svelte";
   import type { FsEntryMeta } from "./files-api.ts";
-  import FileThumbnail from "./FileThumbnail.svelte";
+  import FileThumbnail, { thumbnailFolder } from "./FileThumbnail.svelte";
   import { entryBadgeText } from "./files-meta.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { joinFsPath } from "./files-path-utils.ts";
@@ -74,6 +74,7 @@
   const ROW_H_FALLBACK = 148;
   const COLS_FALLBACK = 4;
 
+  let folder = $derived(thumbnailFolder(dirPath));
   let gridEl = $state<HTMLUListElement | undefined>(undefined);
   let rowH = $state(ROW_H_FALLBACK);
   let columns = $state(COLS_FALLBACK);
@@ -196,7 +197,7 @@
             {#if visual.kind === "folder"}
               <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
             {:else if visual.kind === "image"}
-              <FileThumbnail {dirPath} name={entry.name} allowOriginal>
+              <FileThumbnail {folder} name={entry.name} allowOriginal>
                 <span class="apple-media-tile" style:background={visual.gradient}>
                   <svg viewBox="0 0 24 24"><use href="#g-photo" /></svg>
                 </span>

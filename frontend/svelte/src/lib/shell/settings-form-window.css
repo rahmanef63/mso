@@ -3,7 +3,7 @@
 @media (hover: hover) and (pointer: fine) {
   .win-frame.floating[data-chrome="macos"][data-win-app="settings"]:not(.frameless-mobile):has(.settings-root[data-settings-active="models"]) {
     --form-title-height: max(31px, calc(1.9375rem * var(--text-zoom, 1)));
-    --form-title-size: calc(.8125rem * var(--text-zoom, 1));
+    --form-title-size: var(--compact-body);
     border: 0;
     outline: 1px solid var(--border);
     background: var(--card);
