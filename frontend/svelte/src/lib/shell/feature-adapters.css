@@ -23,6 +23,32 @@
   --command-radius: calc(var(--ui-control-radius) + .375rem);
   --selection-bg: color-mix(in srgb, var(--accent) 11%, var(--panel-solid));
 }
+
+/* A wide iPad presents the desktop panes with touch controls. Keep their
+   hit areas independent of the desktop row density and the text scale. */
+.win-frame[data-chrome="ios"] .win-body {
+  & :is(.ide-root, .image-editor-root) .path-form input,
+  & .ide-root .explorer :is(.root-pill, .tree-row),
+  & .image-editor-root .slider-row input[type="range"],
+  & .int-nav .int-nav-btn,
+  & .wf-search-field input {
+    min-block-size: var(--ui-control-height);
+  }
+  & .wf-pill-btn,
+  & [data-workflows-state] .feature-header .actions button {
+    min-inline-size: var(--ui-control-height);
+  }
+  & .wf-subtabs {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  & .wf-subtabs .wf-subtab {
+    flex: 1 0 min-content;
+    overflow-wrap: normal;
+    padding-inline: .25rem;
+  }
+}
+
 .win-frame[data-chrome="android"] {
   --command-bg: color-mix(in srgb, var(--accent) 6%, var(--panel-solid));
   --command-radius: 1.5rem;
