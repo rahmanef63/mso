@@ -15,7 +15,7 @@ vi.mock("@/lib/demo", () => ({ get IS_DEMO() { return mocks.demo; } }));
 vi.mock("@/lib/auth/require-session", () => ({ requireSession: mocks.session }));
 vi.mock("@/lib/ai/alfa-listing", () => ({ verifyAlfaListing: mocks.verify }));
 vi.mock("@/lib/config/store", async importOriginal => ({
-  ...await importOriginal<typeof import("@/lib/config/store")>(),
+  ...(await importOriginal() as typeof import("@/lib/config/store")),
   setAlfaModelEnabled: mocks.toggle,
   hostCredentialStore: mocks.credentials,
   writeConfig: mocks.write,
