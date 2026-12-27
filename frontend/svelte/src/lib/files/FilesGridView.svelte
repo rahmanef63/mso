@@ -2,12 +2,8 @@
   import "./files-icon-view.css";
   import { untrack } from "svelte";
   import type { FsEntryMeta } from "./files-api.ts";
-  import {
-    DEFAULT_THUMB_WIDTH,
-    buildRawFileUrl,
-    buildThumbnailUrl,
-  } from "./files-extended-api.ts";
-  import { entryBadgeText, mediaKindFor } from "./files-meta.ts";
+  import FileThumbnail from "./FileThumbnail.svelte";
+  import { entryBadgeText } from "./files-meta.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import { focusEntryAction } from "./files-entry-focus.ts";
@@ -82,9 +78,6 @@
   let rowH = $state(ROW_H_FALLBACK);
   let columns = $state(COLS_FALLBACK);
   let metrics = $state<ScrollMetrics>({ scrollTop: 0, viewportH: 0 });
-  // Per-entry image load fallback: thumbnail -> raw file -> icon badge.
-  let thumbFallback = $state<Record<string, "raw" | "broken">>({});
-
   let windowed = $derived(entries.length > GRID_WINDOW_THRESHOLD);
   let range = $derived(
     windowed
@@ -104,11 +97,6 @@
   );
   let padTop = $derived(windowed ? range.padTop : 0);
   let padBottom = $derived(windowed ? range.padBottom : 0);
-
-  $effect(() => {
-    void dirPath;
-    thumbFallback = {};
-  });
 
   function sync() {
     const el = gridEl;
@@ -130,24 +118,6 @@
     if (!windowed || !gridEl) return;
     return watchScroll(gridEl, () => untrack(sync));
   });
-
-  function thumbUrl(entry: FsEntryMeta): string {
-    if (entry.kind !== "file" || mediaKindFor(entry) !== "image") return "";
-    const stage = thumbFallback[entry.name];
-    if (stage === "broken") return "";
-    try {
-      const fullPath = joinFsPath(dirPath, entry.name);
-      return stage === "raw" ? buildRawFileUrl(fullPath) : buildThumbnailUrl(fullPath, DEFAULT_THUMB_WIDTH);
-    } catch {
-      return "";
-    }
-  }
-
-  function handleThumbError(name: string) {
-    const current = thumbFallback[name];
-    if (current === "broken") return;
-    thumbFallback = { ...thumbFallback, [name]: current === "raw" ? "broken" : "raw" };
-  }
 </script>
 
 <ul
@@ -160,7 +130,6 @@
 >
   {#each mounted as entry (entry.name)}
     {@const checked = selectedNames.has(entry.name)}
-    {@const thumb = thumbUrl(entry)}
     {@const visual = entryVisualFor(entry)}
     <li
       class="icon-cell" class:selected={checked || (selectedNames.size === 0 && previewName === entry.name)} class:menu-open={openMenuName === entry.name}
@@ -226,19 +195,12 @@
           <span class="icon-stage" aria-hidden="true" data-drag-handle>
             {#if visual.kind === "folder"}
               <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
-            {:else if visual.kind === "image" && thumb}
-              <img
-                class="apple-img-thumb" draggable="false"
-                src={thumb}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                onerror={() => handleThumbError(entry.name)}
-              />
             {:else if visual.kind === "image"}
-              <span class="apple-media-tile" style:background={visual.gradient}>
-                <svg viewBox="0 0 24 24"><use href="#g-photo" /></svg>
-              </span>
+              <FileThumbnail {dirPath} name={entry.name} allowOriginal>
+                <span class="apple-media-tile" style:background={visual.gradient}>
+                  <svg viewBox="0 0 24 24"><use href="#g-photo" /></svg>
+                </span>
+              </FileThumbnail>
             {:else if visual.kind === "audio"}
               <span class="apple-media-tile is-audio" style:background={visual.gradient}>
                 <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" /></svg>

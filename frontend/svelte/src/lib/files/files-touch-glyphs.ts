@@ -15,4 +15,7 @@ export const touchGlyphs = {
   undo: "M9 5l-6 6 6 6M3 11h11q7 0 7 8",
   redo: "M15 5l6 6-6 6M21 11H10q-7 0-7 8",
   hidden: "M3 4l18 16M4 9l-2 3q8 11 16 4M8 6q8-4 14 6l-2 3",
+  rename: "M4 16 16 4l4 4L8 20H4zM13 7l4 4M13 20h7",
+  zip: "M4 8h16v13H4zM3 3h18v5H3zM10 11h4M12 14v4m-2-2 2 2 2-2",
+  delete: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
 } as const;

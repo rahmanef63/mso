@@ -81,6 +81,17 @@ try {
       // Allow the offline fixtures to populate tables and the initial canvas.
       await page.waitForTimeout(390);
       const layout = await body.evaluate(inspectWindow);
+      if (apple && app === "devices") {
+        const [railWidth, rowWidth, rowHeight] = {
+          macos: [240, 212, 40],
+          ipad: [320, 300, 44],
+          ios: [362, 362, 68],
+        }[profile];
+        const rail = await body.locator(".access-groups").boundingBox();
+        const row = await body.locator(".access-row").first().boundingBox();
+        assert.deepEqual([rail?.width, row?.width, row?.height], [railWidth, rowWidth, rowHeight], profile);
+        assert.equal(await body.locator(".access-layout.split").count(), profile === "ios" ? 0 : 1);
+      }
       const unnamedButtons = await body.getByRole("button", { name: "", exact: true }).evaluateAll(
         (buttons) => buttons.filter(b => b.getClientRects().length).map(b => b.outerHTML.slice(0, 100)),
       );

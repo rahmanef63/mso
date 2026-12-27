@@ -132,6 +132,7 @@ export const WINDOW_ROLES: Readonly<Record<string, WindowRole>> = {
 const MACOS_OPENING_SIZES: Readonly<Partial<Record<string, readonly [number, number]>>> = {
   files: [1200, 600],
   settings: [750, 600],
+  devices: [900, 600],
 };
 
 export function initialWindowRect(app: string, bounds: { width: number; height: number }, chrome?: ChromeProfile) {

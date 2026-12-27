@@ -1,7 +1,7 @@
 /* Both desktop panes share one title row. A hidden or collapsed sidebar
    restores the regular title bar, including all drag and resize controls. */
 @media (hover: hover) and (pointer: fine) {
-  .win-frame.floating[data-chrome="macos"]:not(.frameless-mobile):is([data-win-app="assistant"], [data-win-app="processes"]) {
+  .win-frame.floating[data-chrome="macos"]:not(.frameless-mobile):is([data-win-app="assistant"], [data-win-app="processes"], [data-win-app="devices"]) {
     container: panel-window / inline-size;
     border: 0;
     outline: 1px solid var(--border);
@@ -11,7 +11,8 @@
   @container panel-window (min-width: 840px) {
     .win-frame.floating[data-chrome="macos"]:has(
       .assistant-shell .has-threads:not(.overlayThreads),
-      [data-processes-state] .process-kpis
+      [data-processes-state] .process-kpis,
+      .devices .access-layout.split
     ) {
       & > .win-body {
         --panel-title-height: 52px;

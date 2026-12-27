@@ -46,9 +46,10 @@
   & button.danger { color: var(--danger); }
   & button[aria-expanded=true], & button:active { background: var(--fill); }
   & button[aria-pressed=true] { background: transparent; color: var(--feature-action); }
-  & button:focus-visible { outline: 2px solid var(--feature-action); outline-offset: -2px; }
+  & :is(button, a:has(.entry-action-glyph)):focus-visible { outline: 2px solid var(--feature-action); outline-offset: -2px; }
   & button:not(:disabled):hover { background: var(--fill); }
-  & button svg {
+  & .entry-action-glyph { display: block; }
+  & button svg, & a .entry-action-glyph {
     flex: none;
     width: var(--menu-icon);
     height: 20px;

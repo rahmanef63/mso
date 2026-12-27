@@ -187,3 +187,28 @@
     .files-shell.is-finder .finder-toolbar .finder-extra-actions { display: grid; }
   }
 }
+
+/* Match the desktop command menu while retaining the existing file actions. */
+@media (hover: hover) and (pointer: fine) {
+  .files-shell.is-finder .entry-menu-wrap .files-popover[popover] {
+    width: min(var(--command-menu-width), 100vw - 16px);
+    padding: var(--command-menu-padding);
+    border: 0;
+    border-radius: var(--command-menu-radius);
+    background: var(--command-menu-bg);
+    color: var(--label);
+    font: var(--command-menu-type);
+    letter-spacing: normal;
+    & :is(button, a) {
+      min-height: var(--command-menu-height);
+      gap: 8px;
+      padding: 4px 0;
+      border-radius: 8px;
+      font: inherit;
+      overflow-wrap: anywhere;
+    }
+    & .entry-action-glyph { display: block; width: 16px; height: 16px; flex: none; stroke-width: 1.75; }
+    & :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    & :is(button, a):hover { background: var(--accent); color: var(--accent-text); }
+  }
+}

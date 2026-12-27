@@ -45,3 +45,152 @@
 }
 .access-detail .utility-toolbar, .access-detail dl { width: 100%; }
 .access-detail h3 { margin: 0; }
+
+/* Share the existing device list and detail across both Apple presentations. */
+.win-frame[data-chrome="ios"] .win-body > .utility-panel.devices[data-devices-state],
+.win-frame[data-chrome="macos"] .win-body > .utility-panel.devices:has(.access-layout.split) {
+  --device-inset: 1.25rem;
+  padding: var(--device-inset);
+  gap: 0;
+  & > .utility-toolbar { border: 0; padding: 0; }
+  & .access-groups { gap: 0; grid-template-columns: minmax(0, 1fr); }
+  & .access-groups section { padding: 0; background: transparent; }
+  & .utility-heading { margin: 0; overflow-wrap: anywhere; }
+  & .utility-heading small { flex: none; }
+  & .access-row {
+    gap: .5rem;
+    border: 0;
+    line-height: calc(22 / 17);
+    letter-spacing: -.0253em;
+    font-size: calc(1.0625rem * var(--text-zoom, 1));
+  }
+  & .access-row[aria-current="true"] { background: var(--selection-bg); }
+  & .access-row .access-level { font-size: inherit; }
+  & .access-name { gap: 0; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  & .access-name strong { font-weight: 400; }
+  & .access-meta {
+    font-size: calc(.9375rem * var(--text-zoom, 1));
+    line-height: calc(20 / 15);
+    letter-spacing: -.01533em;
+  }
+  & .access-symbol { justify-content: center; }
+  & .utility-group > li { border: 0; }
+  & .access-detail {
+    border: 0;
+    border-radius: 0;
+    padding: 1.25rem;
+    background: transparent;
+    align-content: start;
+  }
+  & .access-detail h3 { flex: 1; min-width: 0; }
+  & .access-detail .utility-properties dt { flex-shrink: 1; }
+}
+
+/* 754:63381 inset rows with a subtitle. Section labels follow 754:63509. */
+.win-frame[data-chrome="ios"] .devices .access-layout:not(.split) {
+  padding-top: 1rem;
+  & .utility-heading {
+    padding: .5rem 1rem .5625rem;
+    font-size: calc(1.0625rem * var(--text-zoom, 1));
+    font-weight: 590;
+    line-height: calc(22 / 17);
+    letter-spacing: -.0253em;
+  }
+  & .utility-group {
+    border-radius: calc(var(--feature-panel-radius) + .75rem);
+    overflow: clip;
+  }
+  & .access-row { min-height: 4.25rem; padding: .8125rem 1rem; border-radius: 0; }
+  & li + li { position: relative; }
+  & li + li::before {
+    content: "";
+    position: absolute;
+    inset: 0 1rem auto;
+    border-top: var(--feature-rule);
+    pointer-events: none;
+  }
+}
+
+/* Subgrid keeps the search field in the same DOM position and lets the
+   toolbar grow with text size without masking the device preview. */
+.win-frame:is([data-chrome="macos"], [data-chrome="ios"]) .win-body > .utility-panel.devices:has(.access-layout.split) {
+  --device-inset: .625rem;
+  --device-rail: 20rem;
+  grid-template-columns: calc(var(--device-rail) - var(--device-inset)) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  min-height: 100%;
+  & > .utility-toolbar { grid-area: 1 / 1; z-index: 1; margin-right: var(--device-inset); }
+  & > .feedback { grid-area: 2 / 1; z-index: 1; }
+  & .access-layout.split {
+    grid-area: 1 / 1 / 4 / 3;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: 0;
+    align-items: stretch;
+  }
+  & .access-groups {
+    grid-area: 3 / 1;
+    margin-inline-start: calc(-1 * var(--device-inset));
+    margin-bottom: calc(-1 * var(--device-inset));
+    padding: 0 var(--device-inset) var(--device-inset);
+    overflow-wrap: anywhere;
+  }
+  & .access-detail { grid-area: 1 / 2 / 4 / 3; margin-inline-end: calc(-1 * var(--device-inset)); }
+  & .utility-group { background: transparent; }
+  & .access-row { min-height: var(--ui-control-height); }
+}
+
+/* Sidebar 754:64697. The status bar and app navigation belong to the shell. */
+.win-frame[data-chrome="ios"] .win-body > .utility-panel.devices:has(.access-layout.split) {
+  & .access-groups { padding-top: 1.25rem; }
+  & .utility-heading small { font-size: inherit; }
+  & .utility-heading {
+    padding: 1.3125rem .75rem .6875rem;
+    font-size: calc(1.0625rem * var(--text-zoom, 1));
+    font-weight: 400;
+    line-height: calc(22 / 17);
+  }
+  & .access-row { gap: .25rem; padding: 0 .5rem 0 .625rem; border-radius: 100px; }
+  & .access-symbol { width: 2.125rem; }
+}
+
+/* Sidebar 4440:8164. Preserve a second text line for device identity. */
+.win-frame[data-chrome="macos"] .win-body > .utility-panel.devices:has(.access-layout.split) {
+  --device-inset: .875rem;
+  --device-rail: var(--feature-sidebar-width);
+  & > .utility-toolbar {
+    grid-area: 1 / 2;
+    min-height: 3.25rem;
+    gap: .5rem;
+    margin: calc(-1 * var(--device-inset)) calc(-1 * var(--device-inset)) 0 0;
+    padding: .5rem .5rem .5rem 1.125rem;
+  }
+  & > .utility-toolbar :is(input, button) { min-height: max(2.25rem, var(--ui-control-height)); }
+  & > .feedback { grid-area: 2 / 2; }
+  & .access-groups {
+    grid-area: 1 / 1 / 4 / 2;
+    margin-top: calc(-1 * var(--device-inset));
+    padding-top: var(--panel-title-height, 0px);
+    background: var(--feature-panel);
+  }
+  & .access-detail { grid-area: 3 / 2; }
+  & .utility-heading {
+    padding: 1.0625rem 0 .5rem .25rem;
+    letter-spacing: normal;
+    font-size: calc(.6875rem * var(--text-zoom, 1));
+    font-weight: 700;
+    line-height: calc(14 / 11);
+  }
+  & .utility-heading small { font-size: inherit; }
+  & .access-row {
+    padding: .25rem .125rem .25rem 0;
+    gap: .25rem;
+    font-size: calc(.6875rem * var(--text-zoom, 1));
+    line-height: calc(16 / 11);
+    letter-spacing: normal;
+  }
+  & .access-symbol { width: 1.5rem; }
+  & .access-symbol svg { height: 1rem; }
+  & .access-name strong { font-weight: 510; }
+  & .access-meta { font: inherit; }
+}

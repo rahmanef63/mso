@@ -51,7 +51,31 @@ async function checkModels({ browser, base }, shell) {
 
     const sections = settings.getByRole("button", { name: "Sections", exact: true });
     if (!ios && await sections.isVisible()) await sections.click();
-    await navigation.click();
+    if (ios) {
+      const filter = settings.getByRole("searchbox", { name: "Search settings" });
+      await filter.fill("AI Models");
+      for (const viewport of [tablet, phone, tablet]) {
+        await page.setViewportSize(viewport);
+        const width = Math.min(648, viewport.width - 40);
+        await expect(filter).toHaveValue("AI Models");
+        await expect(filter).toHaveCSS("width", width + "px");
+        await expect(navigation).toHaveCSS("width", width + "px");
+        await expect(navigation).toHaveCSS("height", "52px");
+        await expect(navigation).toHaveCSS("border-top-left-radius", "26px");
+        await expect.poll(async () => (await navigation.boundingBox())?.x).toBeCloseTo((viewport.width - width) / 2, 0);
+        const label = navigation.locator(".ios-row-label");
+        await expect(label).toHaveCSS("font-size", "17px");
+        await expect(label).toHaveCSS("line-height", "22px");
+      }
+      await filter.press("Tab");
+      await expect(navigation).toBeFocused();
+      await navigation.press("Shift+Tab");
+      await expect(filter).toBeFocused();
+      await filter.press("Enter");
+      await expect(settings.locator(".ios-detail-pane")).toBeFocused();
+    } else {
+      await navigation.click();
+    }
     await expect(section).toHaveCount(1);
     await expect(items).toHaveCount(2);
     await expect(model).toHaveValue(catalog[0].id);

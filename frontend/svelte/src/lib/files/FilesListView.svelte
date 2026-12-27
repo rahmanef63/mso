@@ -6,6 +6,7 @@
   import { entryBadgeText, entryKindLabel, formatMtime } from "./files-meta.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import { focusEntryAction } from "./files-entry-focus.ts";
+  import FileThumbnail from "./FileThumbnail.svelte";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
     LIST_WINDOW_THRESHOLD, isScrolledToBottom, rebaseToPitch, scrollMetrics, scrollToBottom,
@@ -196,6 +197,12 @@
             <span class="entry-name" data-drag-handle>
               {#if visual.kind === "folder"}
                 <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
+              {:else if isFinder && visual.kind === "image"}
+                <span class="list-thumbnail" aria-hidden="true">
+                  <FileThumbnail {dirPath} name={entry.name}>
+                    <span class="list-media-dot" style:background={visual.gradient}></span>
+                  </FileThumbnail>
+                </span>
               {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
                 <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
               {:else}

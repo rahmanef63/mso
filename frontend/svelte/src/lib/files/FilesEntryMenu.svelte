@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { touchGlyphs } from "./files-touch-glyphs.ts";
   import FilesPopover from "./FilesPopover.svelte";
   import { buildRawFileUrl } from "./files-extended-api.ts";
   import { joinFsPath } from "./files-path-utils.ts";
@@ -37,6 +38,12 @@
 
 </script>
 
+{#snippet actionLabel(icon: keyof typeof touchGlyphs, label: string)}
+  <svg class="entry-action-glyph" display="none" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={touchGlyphs[icon]} /></svg>
+  <span>{label}</span>
+{/snippet}
+
 <div class="entry-menu-wrap">
   <button
     type="button"
@@ -53,22 +60,22 @@
 
   {#if open}
     <FilesPopover {onClose} label={`Actions menu for ${entry.name}`}>
-      <button type="button" onclick={onOpen}>Open</button>
+      <button type="button" onclick={onOpen}>{@render actionLabel("jump", "Open")}</button>
       {#if entry.kind === "file"}
-        <button type="button" onclick={onPreview}>Preview</button>
+        <button type="button" onclick={onPreview}>{@render actionLabel("preview", "Preview")}</button>
       {/if}
-      <button type="button" onclick={onRename}>Rename</button>
-      <button type="button" onclick={onCopyPath}>Copy path</button>
+      <button type="button" onclick={onRename}>{@render actionLabel("rename", "Rename")}</button>
+      <button type="button" onclick={onCopyPath}>{@render actionLabel("copy", "Copy path")}</button>
       {#if entry.kind === "file"}
         <a
           href={downloadHref}
           download={entry.name}
         >
-          Download
+          {@render actionLabel("shelf", "Download")}
         </a>
       {/if}
-      <button type="button" onclick={onZip}>Download as Zip</button>
-      <button type="button" class="danger" data-delete-entry={entry.name} onclick={onDelete}>Delete</button>
+      <button type="button" onclick={onZip}>{@render actionLabel("zip", "Download as Zip")}</button>
+      <button type="button" class="danger" data-delete-entry={entry.name} onclick={onDelete}>{@render actionLabel("delete", "Delete")}</button>
     </FilesPopover>
   {/if}
 </div>
