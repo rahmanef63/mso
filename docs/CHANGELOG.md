@@ -14,6 +14,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `cli` preserve the command hint in deep validation worktrees
+- `release` restore frozen Svelte dependencies before ship finalization
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
