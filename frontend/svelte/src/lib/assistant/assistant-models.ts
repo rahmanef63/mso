@@ -1,16 +1,43 @@
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
-import { ApiError, readModels, type AssistantModel } from "./assistant-api.ts";
+import { ApiError, type AssistantModel } from "./assistant-api.ts";
 
 export type HostModels = {
   models: AssistantModel[];
   /** The model this host is configured to use; empty when it cannot be determined. */
   defaultRef: string;
-  /** False only when the host positively reports that no AI provider is connected. */
+  /** At least one unexpired listing, even if every model is hidden. */
   providerReady: boolean;
 };
 
 const CONFIG_TIMEOUT_MS = 10_000;
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+export type AlfaListing = {
+  revision: string;
+  status: "verified" | "unsupported" | "unverified" | "sample";
+  models: string[];
+  disabled: string[];
+  expiresAt: number;
+};
+
+export function parseAlfaListing(input: unknown, id: string, offline: boolean): AlfaListing | undefined {
+  if (!isRecord(input) || typeof input.revision !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return;
+  const { revision, status, disabled, models, expiresAt } = input;
+  const sample = offline && id === "demo" && status === "sample" && revision === "offline";
+  if (!sample && (offline || id === "demo" || !/^[a-f0-9]{64}$/.test(revision))) return;
+  const unavailable = { revision, models: [], disabled: [], expiresAt: 0 };
+  if (status === "unsupported" || status === "unverified") return { ...unavailable, status };
+  if (!sample && status !== "verified") return;
+  const valid = (ids: unknown): ids is string[] => Array.isArray(ids) && ids.length <= 500 && ids.every(v =>
+    typeof v === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,199}$/.test(v) && !v.includes(".."));
+  if (!valid(models) || !valid(disabled) || disabled.some(v => !models.includes(v))
+      || !models.length || (sample && models.some(v => v !== "alfa"))) return;
+  if (!sample && (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || expiresAt <= Date.now())) {
+    return { ...unavailable, status: "unverified" };
+  }
+  return { revision, status: sample ? "sample" : "verified", models: [...new Set(models)], disabled: [...new Set(disabled)],
+    expiresAt: sample ? 0 : Number(expiresAt) };
+}
 
 async function readHostConfig(signal: AbortSignal, fetcher: typeof fetch, bridge: ShellBridge) {
   const response = await fetcher(resolveApiUrl("/api/config", bridge), {
@@ -20,45 +47,44 @@ async function readHostConfig(signal: AbortSignal, fetcher: typeof fetch, bridge
   });
   const body: unknown = response.ok ? await response.json().catch(() => null) : null;
   if (!isRecord(body) || !Array.isArray(body.providers) || typeof body.provider !== "string") return null;
-  const connected = body.providers.filter(isRecord)
-    .filter((p) => typeof p.id === "string" && (p.hasKey === true || p.kind === "custom"))
-    .map((p) => String(p.id));
-  if (body.hasApiKey === true && !connected.includes(body.provider)) connected.unshift(body.provider);
+  if (body.disabledAlfaModels !== undefined && (!Array.isArray(body.disabledAlfaModels)
+      || body.disabledAlfaModels.some(ref => typeof ref !== "string"))) return null;
+  const models: AssistantModel[] = [];
+  let providerReady = false;
+  const rows = body.providers.filter(isRecord);
+  for (const row of rows) {
+    const provider = row.id;
+    if (typeof provider !== "string" || rows.filter(other => other.id === provider).length !== 1) continue;
+    const proof = parseAlfaListing(row.alfa, provider, body.offlineDemo === true);
+    if (!proof || !(proof.status === "sample" || (row.hasKey === true && proof.status === "verified"))) continue;
+    providerReady = true;
+    for (const id of proof.models) {
+      if (proof.disabled.includes(id)) continue;
+      models.push({ provider, id, name: id, ref: provider + "/" + id, revision: proof.revision, expiresAt: proof.expiresAt });
+    }
+  }
   const model = typeof body.model === "string" ? body.model.trim() : "";
-  return { connected, defaultRef: model && connected.includes(body.provider) ? `${body.provider}/${model}` : "" };
+  return { models, providerReady, defaultRef: model && body.provider ? body.provider + "/" + model : "" };
 }
 
 /**
- * A saved ref survives a catalog refresh even when the new list (another provider, a
- * custom endpoint that changed) no longer offers it: it is the model the route actually
- * streams, so rewriting it here would switch providers behind the owner's back. A bare id
- * from an older snapshot is upgraded to its canonical ref, because the route requires
- * `provider/model`. When two providers expose the same bare id there is no evidence which
- * one the owner meant, so it stays and the route answers an explicit error.
+ * Retain an unavailable saved ref internally so it cannot redirect to another provider.
+ * The composer shows a prompt to choose again and blocks sending until then.
  */
 export function pickModel(saved: string, { models, defaultRef }: Pick<HostModels, "models" | "defaultRef">): string {
-  if (!saved) return defaultRef || models[0]?.ref || "";
+  if (!saved) return defaultRef ? (models.some(m => m.ref === defaultRef) ? defaultRef : "") : models[0]?.ref || "";
   if (models.some((m) => m.ref === saved)) return saved;
   const byId = models.filter((m) => m.id === saved);
-  return byId.length === 1 ? byId[0]!.ref : saved;
+  // A fully qualified retired ref must not match a different provider's nested ID.
+  return !saved.includes("/") && byId.length === 1 ? byId[0]!.ref : saved;
 }
 
-/**
- * Offers only models the host can actually call. The unfiltered catalog lists every
- * known provider, so its first entry is usually one this host holds no key for.
- */
+/** Read one atomic account listing. Never use public catalog rows as evidence of access. */
 export async function readHostModels(
   signal: AbortSignal, fetcher: typeof fetch = fetch, bridge: ShellBridge = detectShellBridge(),
 ): Promise<HostModels> {
   const config = await readHostConfig(signal, fetcher, bridge);
   signal.throwIfAborted();
-  if (!config) return { models: await readModels(signal, fetcher, bridge), defaultRef: "", providerReady: true };
-  if (!config.connected.length) return { models: [], defaultRef: "", providerReady: false };
-  const lists = await Promise.allSettled(config.connected.map((id) => readModels(signal, fetcher, bridge, id)));
-  const failed = lists.find((list) => list.status === "rejected");
-  if (failed && lists.every((list) => list.status === "rejected")) {
-    throw failed.reason instanceof ApiError ? failed.reason : new ApiError("Could not load models. Check the backend and retry.", 502);
-  }
-  const byRef = new Map(lists.flatMap((list) => list.status === "fulfilled" ? list.value : []).map((m) => [m.ref, m]));
-  return { models: [...byRef.values()], defaultRef: config.defaultRef, providerReady: true };
+  if (!config) throw new ApiError("Could not verify connected providers. Refresh AI Models.", 502);
+  return config;
 }

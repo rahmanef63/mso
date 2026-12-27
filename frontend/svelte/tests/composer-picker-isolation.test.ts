@@ -19,7 +19,10 @@ function harness() {
   const calls: { method: string; url: string }[] = [];
   const fetcher: typeof fetch = async (input, init) => {
     calls.push({ method: String(init?.method ?? "GET"), url: String(input) });
-    if (String(input) === "/api/models") return Response.json({ models: MODELS });
+    if (String(input) === "/api/config") return Response.json({ provider: "provider-a",
+      providers: MODELS.map(m => ({ id: m.provider, hasKey: true, alfa: { status: "verified", revision: "a".repeat(64), expiresAt: Date.now() + 120_000, disabled: [], models: [m.id] } })) });
+    const provider = new URL(String(input), "https://example.invalid").searchParams.get("provider");
+    if (provider) return Response.json({ models: MODELS.filter(m => m.provider === provider) });
     return Response.json({ error: "unexpected endpoint" }, { status: 404 });
   };
   return { calls, fetcher };
@@ -42,8 +45,8 @@ test("a picker selection is not committed on close and reopen starts from the co
   assert.equal(reopened.getState().selectedModel, "provider-a/model-a");
   reopened.dispose();
 
-  // No surface wrote config: only the config and catalog reads happened.
-  const reads = [{ method: "GET", url: "/api/config" }, { method: "GET", url: "/api/models" }];
+  // One masked config read, no provider catalog calls or writes.
+  const reads = [{ method: "GET", url: "/api/config" }];
   assert.deepEqual(first.calls, reads);
   assert.deepEqual(second.calls, reads);
 });

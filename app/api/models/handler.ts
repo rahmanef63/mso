@@ -2,7 +2,9 @@ import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 import { listModels } from "@/lib/models";
 import { isFreeModel, providerCatalogId } from "@/lib/models/discovery.js";
-import { readConfig, readOAuthBundle, safeProviderId, writeOAuthBundle } from "@/lib/config/store";
+import { connection } from "@/lib/config/alfa-access";
+import { IS_DEMO } from "@/lib/demo";
+import { readConfig, safeProviderId, commitCodexRefresh } from "@/lib/config/store";
 import { codexModels, ensureFreshCodex } from "@/lib/ai/oauth/codex";
 
 export async function handleGetModels(req: MsoRequest): Promise<Response> {
@@ -15,17 +17,20 @@ export async function handleGetModels(req: MsoRequest): Promise<Response> {
   // OAuth account models are account-scoped rather than models.dev-scoped. Their
   // pricing is unknown here, so they are never advertised as free.
   if (provider === "openai-codex") {
-    const bundle = await readOAuthBundle(provider);
-    if (!bundle) return MsoResponse.json({ models: [] });
-    let fresh = bundle;
+    if (freeOnly || IS_DEMO) return MsoResponse.json({ models: [] });
+    const snapshot = async () => connection(await readConfig(undefined, true), provider);
+    let ids: string[];
     try {
-      fresh = await ensureFreshCodex(bundle);
-      if (fresh !== bundle) await writeOAuthBundle(provider, fresh);
+      const { bundle, revision, eligible } = await snapshot();
+      if (!bundle || !eligible) return MsoResponse.json({ models: [] });
+      const fresh = await ensureFreshCodex(bundle);
+      const expected = fresh !== bundle ? await commitCodexRefresh(revision, fresh) : revision;
+      if ((await snapshot()).revision !== expected) return MsoResponse.json({ models: [] });
+      ids = await codexModels(fresh);
+      if ((await snapshot()).revision !== expected) return MsoResponse.json({ models: [] });
     } catch {
-      // Revoked/offline refresh degrades to an empty catalog rather than breaking Settings.
+      return MsoResponse.json({ models: [] });
     }
-    if (freeOnly) return MsoResponse.json({ models: [] });
-    const ids = await codexModels(fresh);
     return MsoResponse.json({
       models: ids.map((id) => ({
         ref: `${provider}/${id}`,

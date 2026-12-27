@@ -32,9 +32,12 @@ describe("saved profile model binding", () => {
   });
   it("uses the existing Codex authority with the explicitly saved account model", async () => {
     const bundle = { kind: "oauth", access: "fixture-access", expires: 100 };
-    mock.oauth.mockResolvedValue(bundle); mock.refresh.mockResolvedValue(bundle);
+    mock.config.mockResolvedValue({ oauthTokens: { "openai-codex": bundle } });
+    mock.refresh.mockResolvedValue(bundle);
     expect(await prepareSelectedModel({ provider: "openai-codex", model: "account/model" })).toEqual({ kind: "codex", provider: "openai-codex", model: "account/model", bundle });
-    expect(mock.oauth).toHaveBeenCalledWith("openai-codex"); expect(mock.key).not.toHaveBeenCalled();
+    expect(mock.oauth).not.toHaveBeenCalled();
+    expect(mock.config).toHaveBeenCalledWith(undefined, true);
+    expect(mock.key).not.toHaveBeenCalled();
   });
   it("does not fall back to another provider when the saved connection is absent", async () => {
     mock.key.mockResolvedValue(null);

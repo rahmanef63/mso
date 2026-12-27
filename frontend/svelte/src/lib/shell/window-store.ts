@@ -9,6 +9,18 @@ export type WindowState = {
 export type ShellLayoutState = { windows: Record<WinId, WindowState>; order: WinId[]; focused: WinId | null };
 export type AppSlugMap = Record<string, string>;
 
+export function windowLayer(win: WindowState): number {
+  return (win.pinned ? 200 : 10) + win.z;
+}
+
+export function windowsFrontToBack(layout: ShellLayoutState): WindowState[] {
+  return layout.order
+    .map((id) => layout.windows[id])
+    .filter((win): win is WindowState => Boolean(win))
+    .reverse() // Later frames paint above earlier siblings at the same layer.
+    .sort((a, b) => windowLayer(b) - windowLayer(a));
+}
+
 const RESERVED_PREFIXES = ["/api", "/_next", "/mcp", "/oauth", "/.well-known", "/a2a"];
 const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MIN_W = 240, MIN_H = 180;
@@ -284,6 +296,14 @@ export function createWindowStore(initial?: ShellLayoutState) {
       const cur = state.windows[id];
       if (!cur || cur.payload === payload) return;
       patch(id, { payload });
+    },
+    revealSettingsFromAssistant(id: WinId) {
+      const source = state.windows[id];
+      const destination = state.focused && state.windows[state.focused];
+      if (destination && destination.app === "settings" && source?.app === "assistant" && source.pinned
+          && !source.minimized && windowLayer(source) > windowLayer(destination)) {
+        patch(id, { minimized: true });
+      }
     },
     minimizeWindow(id: WinId) {
       const cur = state.windows[id];

@@ -119,7 +119,9 @@ export function decodeAccountId(accessToken: string): string | undefined {
 export async function codexModels(bundle: OAuthBundle): Promise<string[]> {
   try {
     const r = await fetch(`${CODEX.apiBase}/models?client_version=1.0.0`, {
-      headers: { authorization: `Bearer ${bundle.access}`, accept: "application/json", originator: "codex_cli_rs" },
+      redirect: "error", signal: AbortSignal.timeout(10_000),
+      headers: { authorization: `Bearer ${bundle.access}`, accept: "application/json", originator: "codex_cli_rs",
+        ...(bundle.accountId ? { "ChatGPT-Account-Id": bundle.accountId } : {}) },
     });
     if (!r.ok) return [];
     const j = await r.json();

@@ -205,7 +205,7 @@
   <div
     bind:this={menuEl}
     class="ctx-menu"
-    data-chrome={chrome === "windows" ? "windows" : "macos"}
+    data-chrome={chrome}
     role="menu"
     aria-label={menu.title ?? "Context menu"}
     tabindex="-1"
@@ -224,7 +224,7 @@
     <div
       bind:this={subEl}
       class="ctx-menu"
-      data-chrome={chrome === "windows" ? "windows" : "macos"}
+      data-chrome={chrome}
       role="menu"
       aria-label={submenu.label}
       tabindex="-1"

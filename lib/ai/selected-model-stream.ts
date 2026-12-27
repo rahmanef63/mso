@@ -3,13 +3,13 @@ import {
   DEFAULT_PROVIDER,
   hostCredentialStore,
   readConfig,
-  readOAuthBundle,
   resolveModelRef,
   safeProviderId,
   selectedCustomConn,
-  writeOAuthBundle,
+  commitCodexRefresh,
   type OAuthBundle,
 } from "@/lib/config/store";
+import { connection, type AlfaConnection } from "@/lib/config/alfa-access";
 import { resolveModel } from "@/lib/models";
 import { safeProviderFetch } from "@/lib/host/ssrf";
 import { ensureFreshCodex } from "@/lib/ai/oauth/codex";
@@ -57,18 +57,24 @@ export class SelectedModelConfigError extends Error {
   }
 }
 
-export async function prepareSelectedModel(binding?: { provider: string; model: string }): Promise<PreparedSelectedModel> {
+export async function prepareSelectedModel(binding?: { provider: string; model: string }, pinned?: AlfaConnection): Promise<PreparedSelectedModel> {
+  if (pinned && (!pinned.eligible || pinned.provider !== binding?.provider)) throw new SelectedModelConfigError("model_disabled", 403);
   const cfg = await readConfig();
   const provider = binding ? safeProviderId(binding.provider) : cfg.provider || DEFAULT_PROVIDER;
   const model = binding?.model ?? cfg.model;
   if (binding && (!model || model.length > 200 || /\s|\0/.test(model))) throw new SelectedModelConfigError("invalid_model_binding", 400);
   if (provider === "openai-codex") {
-    const existing = await readOAuthBundle("openai-codex");
+    const snapshot = pinned ?? connection(cfg, provider);
+    const existing = snapshot.bundle;
     if (!existing)
       throw new SelectedModelConfigError(`no_api_key:${provider}`, 501);
     try {
-      const bundle = await ensureFreshCodex(existing);
-      if (bundle !== existing) await writeOAuthBundle("openai-codex", bundle);
+      // A verified Alfa snapshot never silently refreshes or rebinds to a different account.
+      const bundle = pinned ? existing : await ensureFreshCodex(existing);
+      const revision = bundle !== existing ? await commitCodexRefresh(snapshot.revision, bundle) : snapshot.revision;
+      if (connection(await readConfig(undefined, true), provider).revision !== revision) {
+        throw new SelectedModelConfigError("model_disabled", 403);
+      }
       if (!model)
         throw new SelectedModelConfigError("model_not_selected", 400);
       return { kind: "codex", provider, model, bundle };
@@ -79,9 +85,9 @@ export async function prepareSelectedModel(binding?: { provider: string; model: 
   }
 
   try {
-    const custom = binding ? Object.entries(cfg.customProviders ?? {}).find(([id]) => id === provider)?.[1] ?? null : await selectedCustomConn();
+    const custom = pinned ? null : binding ? Object.entries(cfg.customProviders ?? {}).find(([id]) => id === provider)?.[1] ?? null : await selectedCustomConn();
     const resolved = await resolveModel(binding ? `${provider}/${model}` : await resolveModelRef(), {
-      store: hostCredentialStore(),
+      store: pinned ? { getKey: async (_tenant: string | undefined, id: string) => id === provider ? pinned.apiKey : null } : hostCredentialStore(),
       baseUrl: custom?.baseUrl,
       protocol: custom?.protocol,
     });

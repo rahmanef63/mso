@@ -95,7 +95,7 @@
 
 .win-body .feature-header button.primary,
 .win-body .actions button.primary {
-  background: var(--feature-action);
+  background: var(--accent);
   border-color: transparent;
   color: var(--accent-text);
 }

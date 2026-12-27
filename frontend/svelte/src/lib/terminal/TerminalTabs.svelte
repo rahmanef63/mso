@@ -119,8 +119,8 @@
     {/each}
   </div>
   {#if activeTab}
-    <button type="button" class="tab-x" aria-label={`Close ${activeTab.title}`}
-      title={`Close ${activeTab.title} (Delete)`} onclick={() => onclose(activeId)}>×</button>
+    <button type="button" class="tab-x" aria-label={`Close tab ${activeTab.title}`}
+      title={`Close tab ${activeTab.title} (Delete)`} onclick={() => onclose(activeId)}>×</button>
   {/if}
   <button
     type="button"

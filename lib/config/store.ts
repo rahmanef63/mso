@@ -4,6 +4,7 @@ import path from "path";
 import { envCredentialStore, PROVIDERS } from "@/lib/models";
 import { DEFAULT_PROVIDER, defaultModelFor } from "@/lib/models/defaults";
 import { mutateConfigFile, readConfigFile } from "./store-io";
+import { connection, preferencePatch, StaleConnection, withCredentialEpochs } from "./alfa-access";
 import type { CustomProviderConn, OAuthBundle, OsConfig } from "./store-types";
 
 export type { CustomProviderConn, OAuthBundle, OsConfig } from "./store-types";
@@ -71,7 +72,8 @@ function recordDelete<T>(record: Record<string, T> | undefined, key: string): Re
 }
 
 /** Reads degrade to "nothing configured"; writes refuse a damaged store instead. */
-export async function readConfig(tenant?: string): Promise<OsConfig> {
+export async function readConfig(tenant?: string, strict = false): Promise<OsConfig> {
+  if (strict) return readConfigFile(configPath(tenant));
   try {
     return await readConfigFile(configPath(tenant));
   } catch {
@@ -80,7 +82,38 @@ export async function readConfig(tenant?: string): Promise<OsConfig> {
 }
 
 async function mutateConfig(patch: (current: OsConfig) => OsConfig, tenant?: string): Promise<void> {
-  await mutateConfigFile(configPath(tenant), patch);
+  await mutateConfigFile(configPath(tenant), current => withCredentialEpochs(current, patch(current)));
+}
+
+export async function ownerConnection(cfg: OsConfig, provider: string) {
+  const id = safeProviderId(provider);
+  const fallback = isBuiltinProvider(id) && !cfg.keys?.[id] ? await envCredentialStore().getKey(undefined, id) : null;
+  return connection(cfg, id, fallback);
+}
+
+export async function setAlfaModelEnabled(ref: string, enabled: boolean, revision: string): Promise<void> {
+  const cut = ref.indexOf("/");
+  const id = safeProviderId(ref.slice(0, cut));
+  const fallback = isBuiltinProvider(id) ? await envCredentialStore().getKey(undefined, id) : null;
+  await mutateConfig(current => preferencePatch(current, connection(current, id, fallback), ref.slice(cut + 1), enabled, revision));
+}
+
+// Compare inside the same queue as login and logout. A refresh for a previous
+// connection cannot re-create a removed credential or overwrite a new one.
+export async function commitCodexRefresh(expected: string, fresh: OAuthBundle): Promise<string> {
+  const id = "openai-codex";
+  let written = "";
+  await mutateConfigFile(configPath(), current => {
+    const before = connection(current, id);
+    if (!before.bundle?.access || before.revision !== expected || !fresh.access
+        || !Number.isFinite(fresh.expires) || fresh.expires <= Date.now()
+        || (before.bundle?.accountId && fresh.accountId !== before.bundle.accountId)) throw new StaleConnection();
+    const patch = withCredentialEpochs(current, { oauthTokens: recordSet(current.oauthTokens, id, fresh) });
+    written = connection({ ...current, ...patch }, id).revision;
+    return patch;
+  });
+  if (connection(await readConfig(undefined, true), id).revision !== written) throw new StaleConnection();
+  return written;
 }
 
 export async function writeConfig(patch: OsConfig, tenant?: string): Promise<void> {

@@ -100,8 +100,8 @@ test("assistant-controller supports loadModels, stopStreaming abort, newChat rac
   let abortedCount = 0, callNum = 0;
 
   const fetcher: typeof fetch = async (input, init) => {
-    if (String(input) === "/api/config") return new Response(null, { status: 404 });
-    if (String(input) === "/api/models") {
+    if (String(input) === "/api/config") return Response.json({ provider: "openai", providers: [{ id: "openai", hasKey: true, alfa: { status: "verified", revision: "a".repeat(64), expiresAt: Date.now() + 120_000, disabled: [], models: ["gpt-4o"] } }] });
+    if (String(input) === "/api/models?provider=openai") {
       return Response.json({ models: [{ ref: "openai/gpt-4o", provider: "openai", id: "gpt-4o", name: "GPT-4o" }] });
     }
     callNum++;

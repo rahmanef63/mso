@@ -23,6 +23,7 @@
     onClose?: () => void;
   } = $props();
 
+  const uid = $props.id();
   const demo = getContext<boolean>("mso-demo");
   let { profiles, profilesStatus, profilesNote, activeProfileId, activePlaybookId, tools, toolsScope,
     toolsStatus, toolsNote, sessions, sessionsStatus, sessionsNote, cockpit } = $derived(view);
@@ -46,7 +47,7 @@
 
 <svelte:window onkeydown={handleKeys} />
 {#if !compact}<InspectorResize bind:width />{/if}
-<aside bind:this={drawer} class="drawer-pane" aria-label="Inspector" style:flex-basis={compact ? undefined : width + "px"}>
+<aside bind:this={drawer} role={compact ? "dialog" : undefined} class="drawer-pane" aria-label="Inspector" style:flex-basis={compact ? undefined : width + "px"}>
   <div class="drawer-head">
     <h3>Inspector</h3>
     <div class="drawer-head-actions">
@@ -67,14 +68,14 @@
 
   <div class="drawer-tabs" role="tablist" aria-label="Inspector sections">
     {#each ["summary", "profiles", "playbooks", "tools", "sessions"] as id}
-      <button type="button" role="tab" class="tab-btn" aria-selected={tab === id}
+      <button type="button" role="tab" id={`${uid}-${id}`} aria-controls={`${uid}-content`} class="tab-btn" aria-selected={tab === id}
         tabindex={tab === id ? 0 : -1} onclick={() => { tab = id as DrawerTab; }}>
         {id[0].toUpperCase() + id.slice(1)}
       </button>
     {/each}
   </div>
 
-  <div class="drawer-body" role="tabpanel">
+  <div class="drawer-body" role="tabpanel" id={`${uid}-content`} aria-labelledby={`${uid}-${tab}`}>
     {#if tab === "summary"}
       <WorkInspector {view} {messageId} />
     {:else if tab === "profiles"}

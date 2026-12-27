@@ -85,10 +85,13 @@ function sessionRead(params: URLSearchParams): Response | undefined {
   return json({ sessions: sessions.slice(0, limit) });
 }
 
-export function demoAssistantGet(url: URL): Response | undefined {
+export function demoAssistantGet(url: URL, disabledAlfaModels: string[] = []): Response | undefined {
   const params = url.searchParams;
   switch (url.pathname) {
-    case "/api/config": return json(config);
+    case "/api/config": return json({ ...config, offlineDemo: true, disabledAlfaModels,
+      providers: config.providers.map(p => ({ ...p, alfa: { revision: "offline", status: "sample",
+        models: ["alfa"], disabled: disabledAlfaModels.includes("demo/alfa") ? ["alfa"] : [], expiresAt: 0 } })),
+    });
     case "/api/threads": {
       const id = params.get("id");
       if (!id) return json({ threads: [summary] });

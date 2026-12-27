@@ -23,7 +23,7 @@ export async function roomFixture() {
     for await (const chunk of req) body += chunk;
     const input = body ? JSON.parse(body) : {};
     if (pathname === "/api/auth/me") return json({ authenticated: true, role: state.role, deviceId: "demo", deviceLabel: "Synthetic" });
-    if (pathname === "/api/config") return json({ provider: "fixture", model: "alfa", providers: [{ id: "fixture", hasKey: true }] });
+    if (pathname === "/api/config") return json({ provider: "fixture", model: "alfa", providers: [{ id: "fixture", hasKey: true, alfa: { status: "verified", revision: "a".repeat(64), expiresAt: Date.now() + 120_000, disabled: [], models: ["alfa"] } }] });
     if (pathname === "/api/models") return json({ models: [{ id: "alfa", provider: "fixture", name: "Test model" }] });
     if (pathname === "/api/threads") {
       if (req.method === "POST") {
