@@ -189,7 +189,7 @@
 }
 
 /* Match the desktop command menu while retaining the existing file actions. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .files-shell.is-finder .entry-menu-wrap .files-popover[popover] {
     width: min(var(--command-menu-width), 100vw - 16px);
     padding: var(--command-menu-padding);

@@ -16,6 +16,7 @@
     ) {
       & > .win-body {
         --panel-title-height: 52px;
+        scroll-padding-block-start: max(var(--panel-title-height), var(--feature-gap));
         grid-row: 1 / -1;
       }
       & > .win-bar {
