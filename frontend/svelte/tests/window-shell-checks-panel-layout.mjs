@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { expect } from "@playwright/test";
+
+const desktop = { width: 1512, height: 982 };
+const tablet = { width: 1210, height: 834 };
+const phone = { width: 402, height: 874 };
+
+async function panel(ctx, app, shell, verify) {
+  const touch = shell === "ios";
+  const page = await ctx.browser.newPage({
+    baseURL: ctx.base, viewport: touch ? tablet : desktop, hasTouch: touch,
+    colorScheme: "dark", reducedMotion: "reduce", serviceWorkers: "block",
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.setDefaultTimeout(7000);
+  try {
+    await page.addInitScript((override) => {
+      localStorage.setItem("mso:onboarding:v1", "done");
+      localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios", override }));
+    }, shell);
+    if (app === "processes") await page.route("**/api/v1/sys/processes", (route) => route.fulfill({ json: [
+      { pid: 101, name: "fixture", status: "running", cpu: 1, mem: 2 },
+      { pid: 102, name: "worker", status: "sleeping", cpu: 5, mem: 1 },
+    ] }));
+    await page.goto("/" + app);
+    const frame = page.locator('[data-win-app="' + app + '"][data-chrome="' + shell + '"]');
+    await expect(frame).toBeVisible();
+    await verify(frame, async (width) => {
+      if (touch) await page.setViewportSize(width === phone.width ? phone : tablet);
+      else await frame.evaluate((el, w) => {
+        el.style.width = w + "px";
+        el.style.height = "600px";
+      }, width);
+      await expect(frame).toHaveCount(1);
+      if (!touch) await expect(frame).toHaveCSS("width", width + "px");
+    }, touch);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
+async function fits(frame, selectors) {
+  for (const selector of [".win-body", ...selectors]) {
+    const item = frame.locator(selector);
+    await expect(item).toHaveCount(1);
+    await expect(item).toBeVisible();
+    await expect.poll(() => item.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const body = el.closest(".win-body").getBoundingClientRect();
+      return Math.max(el.scrollWidth - el.clientWidth, body.left - box.left, box.right - body.right);
+    }), { message: selector + " fits the window horizontally" }).toBeLessThanOrEqual(1);
+  }
+}
+
+async function alfa(frame, resize, touch) {
+  const sidebar = frame.locator(".threads-pane");
+  const chat = frame.locator(".chat-pane");
+  const input = frame.locator(".composer-input");
+  const wide = async () => {
+    await resize(touch ? tablet.width : 900);
+    await expect(sidebar).toHaveCSS("width", touch ? "320px" : "240px");
+    await expect(frame.locator(".chat-header")).toHaveCSS("height", touch ? "131px" : "52px");
+    await expect(frame.locator(".room-backdrop")).toHaveCount(0);
+    await expect(chat).not.toHaveAttribute("inert", "");
+    await fits(frame, [".assistant-shell", ".chat-header", ".composer-shell", ".threads-pane"]);
+    const rail = await sidebar.boundingBox();
+    const content = await chat.boundingBox();
+    assert.ok(Math.abs(rail.x + rail.width - content.x) <= 1, "sidebar and chat meet without overlap");
+  };
+  await wide();
+  const toggle = frame.locator(".tools-toggle");
+  const checkInspector = async () => {
+    await toggle.click();
+    const close = frame.getByRole("button", { name: "Close inspector", exact: true });
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(close).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+    await expect(input).toHaveValue("Unsaved fixture draft");
+  };
+  await input.fill("Unsaved fixture draft");
+  await checkInspector();
+  await resize(touch ? phone.width : 600);
+  await checkInspector();
+  await frame.locator(".show-chats").click();
+  await expect(frame.locator(".room-backdrop")).toHaveCount(1);
+  await expect(chat).toHaveJSProperty("inert", true);
+  await fits(frame, [".threads-pane", ".pane-head"]);
+  if (touch) {
+    await expect(sidebar).toHaveCSS("width", "402px");
+    await expect(sidebar.locator(".pane-head")).toHaveCSS("height", "125px");
+    await expect(sidebar.locator("nav button").first()).toHaveCSS("height", "52px");
+  }
+  await sidebar.locator(".hide-chats").click();
+  await expect(input).toHaveValue("Unsaved fixture draft");
+  await wide();
+  await expect(input).toHaveValue("Unsaved fixture draft");
+}
+
+async function processes(frame, resize, touch) {
+  const rows = frame.locator(".process-table tr[data-selected]");
+  const detail = rows.first().locator(".detail-btn");
+  for (const width of touch ? [tablet.width, phone.width, tablet.width] : [1200, 600, 900]) {
+    await resize(width);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().locator("td")).toHaveCount(6);
+    await fits(frame, ["[data-processes-state]", ".process-table", ".process-scroll"]);
+    if (width === phone.width) await expect(rows.first()).toHaveCSS("height", "68px");
+    else if (width > 600) {
+      await expect(rows.first()).toHaveCSS("height", touch ? "52px" : "20px");
+      await expect(frame.locator(".process-table thead th").first()).toHaveCSS("height", touch ? "48px" : "28px");
+      if (touch) await expect(frame.locator(".process-scroll")).toHaveCSS("width", "648px");
+    }
+    await detail.click();
+    const region = frame.getByRole("region", { name: "Process detail" });
+    await expect(region).toBeVisible();
+    await detail.click();
+    await expect(region).toHaveCount(0);
+  }
+}
+
+async function finder(frame, resize) {
+  const toolbar = frame.locator(".finder-toolbar");
+  await expect(frame.locator('.files-shell[data-files-state="ready"]')).toHaveCount(1);
+  for (const width of [900, 600, 1200, 900]) {
+    await resize(width);
+    await fits(frame, [".files-shell", ".finder-toolbar", ".files-tools"]);
+    if (width === 600) continue;
+    const compact = width === 900;
+    await expect(toolbar).toHaveCSS("height", compact ? "40px" : "55px");
+    const rail = frame.locator(".files-sidebar");
+    await expect(rail).toHaveCSS("width", "240px");
+    const bar = await toolbar.boundingBox();
+    const side = await rail.boundingBox();
+    assert.ok(Math.abs(side.y - bar.y - (compact ? 40 : 52)) <= 1, "wide toolbar includes a 3px lower gap");
+    assert.ok(Math.abs(side.x + side.width - bar.x) <= 1, "toolbar starts beside the sidebar");
+  }
+}
+
+export async function runPanelLayoutChecks(ctx) {
+  for (const shell of ["macos", "ios"]) {
+    await ctx.check(shell + " Alfa keeps a draft across sidebar and overlay layouts", () => panel(ctx, "assistant", shell, alfa));
+    await ctx.check(shell + " Processes keeps six fields and one detail after resize", () => panel(ctx, "processes", shell, processes));
+  }
+  await ctx.check("Finder restores its compact toolbar and sidebar after resizing", () => panel(ctx, "files", "macos", finder));
+}

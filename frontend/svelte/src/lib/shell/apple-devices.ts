@@ -99,6 +99,12 @@ export function appleModeFromProp(prop?: string | null): AppleDeviceMode {
 /** Below this height the Settings and Files panes have no usable room. */
 export const IPAD_SPLIT_MIN_HEIGHT_PX = 600;
 
+/** The iOS shell can remain selected on a wide tablet or external display.
+ * The upper desktop cutoff applies to automatic device choice only. */
+export function usesPadLayout(width: number, height: number, phone: boolean): boolean {
+  return !phone && width >= APPLE_DEVICE_BY_ID.ios.maxW && height >= IPAD_SPLIT_MIN_HEIGHT_PX;
+}
+
 export function resolveAppleDevice(viewportWidth: number): AppleDeviceId {
   const autoDevices = APPLE_DEVICES.filter((d) => d.auto).sort((a, b) => a.maxW - b.maxW);
   for (const device of autoDevices) {

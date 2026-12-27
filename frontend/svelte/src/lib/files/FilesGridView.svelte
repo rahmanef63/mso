@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "./files-icon-view.css";
   import { untrack } from "svelte";
   import type { FsEntryMeta } from "./files-api.ts";
   import {

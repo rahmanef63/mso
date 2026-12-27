@@ -1,0 +1,173 @@
+/* The window owns rail visibility, bounds and backdrop. The status bar sits above it. */
+.ios-shell[data-device-form="ipad"] .files-shell.is-ios-files .files-sidebar {
+  --rail-secondary: color-mix(in srgb, var(--label) 75%, transparent);
+  container: touch-rail / inline-size;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 0 10px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--label);
+  font-size: var(--touch-body);
+  line-height: var(--touch-line);
+  letter-spacing: var(--touch-tracking);
+
+  & > * { flex-shrink: 0; }
+
+  & button {
+    min-height: var(--touch-target);
+    letter-spacing: inherit;
+    font: inherit;
+    color: inherit;
+  }
+
+  & button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  & :is(.place-item, .usage-host-btn) {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 8px 0 10px;
+    gap: 4px;
+    border-radius: 100px;
+    background: transparent;
+  }
+
+  & .place-glyph,
+  & .usage-host-btn svg {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 22px;
+    color: var(--tint);
+    stroke: currentColor;
+  }
+
+  & .place-glyph svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  & .sidebar-kbd { display: none; }
+
+  & .sidebar-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+  }
+
+  & .sidebar-actions .place-item {
+    width: auto;
+    padding-inline: 12px;
+    gap: 6px;
+    background: var(--glass-bg);
+    box-shadow: 0 1px 4px var(--fill);
+    font-weight: 510;
+  }
+
+  & .sidebar-actions .place-glyph {
+    width: 20px;
+    color: inherit;
+  }
+
+  @container touch-rail (width < 18rem) {
+    & .sidebar-actions .place-item:last-child {
+      width: var(--touch-target);
+      justify-content: center;
+      padding: 0;
+    }
+    & .sidebar-actions .place-item:last-child .place-label {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+  }
+
+  & .folder-jump {
+    margin-bottom: 20px;
+    padding-inline: 11px;
+    gap: 8px;
+    color: var(--rail-secondary);
+    background: var(--fill);
+    letter-spacing: -.005em;
+  }
+
+  & .folder-jump .place-glyph {
+    width: 21px;
+    color: inherit;
+  }
+
+  & .sidebar-group-title {
+    margin: 0;
+    padding: 21px 12px 11px;
+    color: var(--rail-secondary);
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: none;
+  }
+
+  & .sidebar-bm-row .place-item {
+    padding-right: var(--touch-target);
+  }
+
+  & .sidebar-bm-row .sidebar-bm-remove {
+    right: 0;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    opacity: 1;
+    pointer-events: auto;
+    color: var(--rail-secondary);
+    border-radius: 50%;
+    font-size: 1.375rem;
+  }
+
+  & .sidebar-usage {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  & .sidebar-dropzone {
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: transparent;
+    border: 0;
+    border-radius: 16px;
+  }
+
+  & .dropzone-head { font: inherit; }
+  & .dropzone-hint {
+    color: var(--rail-secondary);
+    font-size: .875rem;
+    letter-spacing: normal;
+  }
+
+  & button:active,
+  & .place-item.active {
+    color: var(--label);
+    background: color-mix(in srgb, var(--label) 8%, transparent);
+  }
+
+  & .sidebar-actions .place-item.active,
+  & .sidebar-dropzone:is(.is-hover, .has-items),
+  & .place-item.is-drop-target {
+    background: color-mix(in srgb, var(--tint) 16%, transparent);
+  }
+
+  @media (hover: hover) {
+    & button:hover:not(.active) { background: var(--fill); }
+  }
+}

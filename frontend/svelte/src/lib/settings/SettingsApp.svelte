@@ -1,6 +1,8 @@
 <script lang="ts">
   import "./SettingsApp.css";
   import "./SettingsNavigation.css";
+  import "./SettingsTouch.css";
+  import ModelsNavigation from "./ModelsNavigation.svelte";
   import { onMount, tick, untrack } from "svelte";
   import NoMatches from "../shell/NoMatches.svelte";
   import { fly } from "svelte/transition";
@@ -175,7 +177,12 @@
     if (!settingsRoot) return;
     settingsRoot.querySelector(".split-detail")?.scrollTo(0, 0);
     if (navMode === "dashboard-tabs") settingsRoot.closest(".win-body")?.scrollTo(0, 0);
-    if (fromNarrowNav) settingsRoot.querySelector<HTMLElement>(".narrow-nav-toggle")?.focus();
+    if (navMode === "macos-sidebar") {
+      // A section can switch between split and single-pane without resizing the window.
+      const toggle = settingsRoot.querySelector<HTMLButtonElement>(".narrow-nav-toggle");
+      if (toggle?.getClientRects().length) toggle.focus();
+      else if (fromNarrowNav) settingsRoot.querySelector<HTMLElement>('[data-settings-section][aria-current="page"]')?.focus();
+    }
     if (isMobileStack) {
       const target = next ? ".ios-detail-pane,.m3-detail-pane" : `[data-settings-section="${previous}"]`;
       if (next) settingsRoot.closest(".win-body")?.scrollTo(0, 0);
@@ -661,42 +668,49 @@
   bind:this={settingsRoot}
   data-settings-state={view.kind}
   data-settings-variant={navMode}
+  data-settings-active={isMobileStack ? activeSection : effectiveDesktopSection}
   data-shell-family={design.family}
   aria-label="Settings"
   aria-busy={view.kind === "loading"}
 >
   {#if navMode === "ios-stack"}
-    <!-- iOS: two-level inset grouped stack; shell MobileAppBar owns title & Back -->
-    <div class="ios-settings-wrap">
-      {#key activeSection}
-        {#if activeSection === null}
-          <div class="ios-root-pane" in:fly={paneSlide(-24)}>
-            <!-- The shell MobileAppBar owns the title; a second large title here shipped as
-                 "Settings" twice on a phone. -->
-            <div class="ios-search-wrap">
-              <label class="sr-only" for="ios-settings-search">Search settings</label>
-              <input id="ios-settings-search" class="ios-search-input" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search" />
-            </div>
-            <nav class="ios-inset-group" aria-label="Settings sections">
-              {#each filteredSections as sec (sec.id)}
-                {#if !query.trim() && groupTitles[sec.id]}
-                  <p class="settings-group-heading">{groupTitles[sec.id]}</p>
-                {/if}
-                <button type="button" class="ios-group-row" data-settings-section={sec.id} onclick={() => selectSection(sec.id)}>
-                  <span class="ios-row-icon" style:background={sec.tint} aria-hidden="true">
-                    <svg class="ios-row-glyph" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
-                  </span>
-                  <span class="ios-row-label">{sec.label}</span>
-                  {#if sectionValues[sec.id]}<span class="settings-current">{sectionValues[sec.id]}</span>{/if}
-                  <span class="ios-row-chevron" aria-hidden="true">&#8250;</span>
-                </button>
-              {:else}
-                <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
-              {/each}
-            </nav>
+    <!-- Keep the same search and section list when a tablet shows the detail beside it. -->
+    <div class="ios-settings-wrap" class:has-detail={activeSection !== null}>
+      {#if activeSection === null || activeSection === "models"}
+        <div class="ios-root-pane" in:fly={paneSlide(-24)}>
+          {#if activeSection === "models"}<h2 class="settings-rail-title">Settings</h2>{/if}
+          <div class="ios-search-wrap">
+            {#if activeSection === "models"}
+              <svg class="settings-search-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
+            {/if}
+            <label class="sr-only" for="ios-settings-search">Search settings</label>
+            <input id="ios-settings-search" class="ios-search-input" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search" />
           </div>
-        {:else}
+          <nav class="ios-inset-group" aria-label="Settings sections">
+            {#each filteredSections as sec (sec.id)}
+              {#if !query.trim() && groupTitles[sec.id]}
+                <p class="settings-group-heading">{groupTitles[sec.id]}</p>
+              {/if}
+              <button type="button" class="ios-group-row" data-settings-section={sec.id}
+                aria-current={sec.id === activeSection ? "page" : undefined} onclick={() => selectSection(sec.id)}>
+                <span class="ios-row-icon" style:background={sec.tint} aria-hidden="true">
+                  <svg class="ios-row-glyph" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
+                </span>
+                <span class="ios-row-label">{sec.label}</span>
+                {#if sectionValues[sec.id]}<span class="settings-current">{sectionValues[sec.id]}</span>{/if}
+                <span class="ios-row-chevron" aria-hidden="true">&#8250;</span>
+              </button>
+            {:else}
+              <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
+            {/each}
+          </nav>
+        </div>
+      {/if}
+      {#if activeSection === "models"}<ModelsNavigation />{/if}
+      {#key activeSection}
+        {#if activeSection !== null}
           <div class="ios-detail-pane" tabindex="-1" in:fly={paneSlide(28)}>
+            {#if activeSection === "models"}<h2 class="ios-detail-title">{activeMeta.label}</h2>{/if}
             {@render sectionContent(activeSection)}
           </div>
         {/if}

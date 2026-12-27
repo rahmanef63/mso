@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
+  import { canShowChoices, measureMenuBar, positionMenu } from "./menubar-layout.ts";
   import { CHROME_PROFILES, type ChromeChoice, type ChromeProfile } from "./chrome-profile.ts";
   import MacosMenubarAiUsage from "./MacosMenubarAiUsage.svelte";
   import MacosMenubarStatusItems from "./MacosMenubarStatusItems.svelte";
@@ -81,52 +83,26 @@
 
   let openMenu = $state<MenuId | null>(null);
   let barEl = $state<HTMLElement | null>(null);
-  // Trailing menus drop out when the bar cannot hold them next to the status cluster, the way
-  // macOS does. The order is lowest value first; a hidden group stays in the DOM with its real
-  // width so the calculation does not depend on the previous result (no flapping).
-  const MENU_HIDE_ORDER = ["help", "window", "view", "edit", "file", "app"] as const;
   let hiddenMenus = $state<string[]>([]);
+  let choicesOpen = $state(false);
 
-  const menuWidthCache = new Map<string, number>();
-
-  // Hiding order when the bar is too narrow, lowest value first. Status extras drop before
-  // menus, the way macOS drops status items instead of painting over them.
-  const FIT_HIDE_ORDER = ["telemetry", "help", "window", "view", "edit", "file", "app"] as const;
-
-  function fitMenus(bar: HTMLElement) {
-    const left = Array.from(bar.querySelectorAll<HTMLElement>(".menubar-left .menu-group"));
-    const status = Array.from(bar.querySelectorAll<HTMLElement>(".menubar-right > *"));
-    const parts = [
-      ...left.map((el) => ({ key: el.dataset.menu ?? "", el })),
-      ...status.map((el, index) => ({ key: el.dataset.status ?? `status-${index}`, el })),
-    ];
-    const widths = new Map<string, number>();
-    let needed = 0;
-    for (const part of parts) {
-      if (!part.key) continue;
-      const laidOut = getComputedStyle(part.el).visibility !== "hidden";
-      const measured = part.el.getBoundingClientRect().width;
-      if (laidOut && measured > 0) menuWidthCache.set(part.key, measured);
-      const width = laidOut ? measured : (menuWidthCache.get(part.key) ?? measured);
-      widths.set(part.key, width);
-      needed += width;
+  function fitMenus(bar: HTMLElement, right: HTMLElement) {
+    const fit = measureMenuBar(bar, right);
+    bar.dataset.menuFit = JSON.stringify(fit);
+    if (openMenu && fit.hidden.includes(openMenu)) closeMenus();
+    if (choicesOpen) {
+      const panel = bar.querySelector<HTMLElement>(".menubar-left .menu-dropdown");
+      if (panel && !canShowChoices(panel.offsetWidth, document.documentElement.clientWidth)) closeChoices();
     }
-    // Child widths exclude the 1px menu gaps and the 10px status gaps.
-    needed += left.length + status.length * 10;
-    const available = bar.clientWidth - 24;
-    const next: string[] = [];
-    for (const key of FIT_HIDE_ORDER) {
-      if (needed <= available) break;
-      const width = widths.get(key);
-      if (!width) continue;
-      next.push(key);
-      needed -= width;
-    }
-    bar.dataset.menuFit = JSON.stringify({ needed: Math.round(needed), available: Math.round(available), hidden: next });
-    if (next.length !== hiddenMenus.length || next.some((key, index) => key !== hiddenMenus[index])) {
-      hiddenMenus = next;
-    }
+    if (fit.hidden.join() !== hiddenMenus.join()) hiddenMenus = fit.hidden;
   }
+
+  $effect(() => {
+    if (!barEl || !openMenu) return;
+    const panel = barEl.querySelector<HTMLElement>(".menubar-left .menu-dropdown");
+    if (!panel) return;
+    return positionMenu(barEl, panel, choicesOpen);
+  });
 
   $effect(() => {
     const bar = barEl;
@@ -136,11 +112,12 @@
     let frame = 0;
     const run = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => fitMenus(bar));
+      frame = requestAnimationFrame(() => fitMenus(bar, right));
     };
     const observer = new ResizeObserver(run);
     observer.observe(bar);
     observer.observe(right);
+    for (const group of bar.querySelectorAll(".menu-group")) observer.observe(group);
     run();
     return () => {
       cancelAnimationFrame(frame);
@@ -161,6 +138,7 @@
     if (restore) {
       barEl?.querySelector<HTMLButtonElement>('.menu-trigger[aria-expanded="true"]')?.focus({ preventScroll: true });
     }
+    choicesOpen = false;
     openMenu = null;
   }
 
@@ -171,10 +149,12 @@
 
   function toggleMenu(id: MenuId) {
     aiPopoverOpen = false;
+    choicesOpen = false;
     openMenu = openMenu === id ? null : id;
   }
 
   function toggleAiPopover() {
+    choicesOpen = false;
     openMenu = null;
     aiPopoverOpen = !aiPopoverOpen;
   }
@@ -182,6 +162,7 @@
 
   function hoverMenu(id: MenuId) {
     if (openMenu !== null && openMenu !== id) {
+      choicesOpen = false;
       openMenu = id;
     }
   }
@@ -210,10 +191,45 @@
     closeAiPopover(false);
   }
 
+  function openChoices(event: MouseEvent) {
+    const trigger = event.currentTarget as HTMLButtonElement;
+    if (!canShowChoices(trigger.parentElement!.offsetWidth, document.documentElement.clientWidth)) {
+      if (event.type === "click") runAction(() => onShellMenu(event));
+      return;
+    }
+    choicesOpen = true;
+    if (event.type !== "pointerenter") {
+      void tick().then(() => barEl?.querySelector<HTMLButtonElement>(".shell-choices button")?.focus());
+    }
+  }
+
+  function closeChoices() {
+    choicesOpen = false;
+    barEl?.querySelector<HTMLButtonElement>(".shell-choices-trigger")?.focus({ preventScroll: true });
+  }
+
+  function leaveChoices(event: PointerEvent) {
+    if (!choicesOpen || !(event.target instanceof Element)) return;
+    if (event.target.closest(".menu-dropdown:not(.shell-choices) button:not(.shell-choices-trigger)")) {
+      choicesOpen = false;
+    }
+  }
+
   function handleWindowKeydown(event: KeyboardEvent) {
     if (event.isComposing || event.defaultPrevented) return;
+    if (choicesOpen && (event.key === "Escape" || event.key === "ArrowLeft")) {
+      event.preventDefault();
+      closeChoices();
+      return;
+    }
+    if (openMenu && event.key === "ArrowRight" && event.target instanceof HTMLButtonElement &&
+        event.target.matches(".shell-choices-trigger")) {
+      event.preventDefault();
+      event.target.click();
+      return;
+    }
     if (openMenu && ["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-      const panel = barEl?.querySelector<HTMLElement>(".menubar-left .menu-dropdown");
+      const panel = barEl?.querySelector<HTMLElement>(choicesOpen ? ".shell-choices" : ".menubar-left .menu-dropdown");
       if (!panel || !(event.target instanceof Node) || !panel.parentElement?.contains(event.target)) return;
       const items = [...panel.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]:not(:disabled)')];
       if (!items.length) return;
@@ -241,11 +257,38 @@
   let hasWindows = $derived(openWindows.length > 0);
 </script>
 
-<svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeydown} />
+{#snippet shellTrigger()}
+  <button type="button" role="menuitem" class="shell-choices-trigger" aria-haspopup="menu"
+    aria-expanded={choicesOpen} onpointerenter={(e) => { if (e.pointerType === "mouse") openChoices(e); }} onclick={openChoices}>
+    <span>Switch Shell</span>
+    <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-right" /></svg>
+  </button>
+{/snippet}
+
+{#snippet shellChoices()}
+  {#if choicesOpen}
+    <div class="menu-dropdown shell-choices" role="menu" aria-label="Switch Shell">
+      <button type="button" role="menuitem" aria-current={chromeChoice === "auto" ? "true" : undefined}
+        onclick={() => runAction(() => onChromeChange("auto"))}>
+        <span class="menu-check" aria-hidden="true">{chromeChoice === "auto" ? "✓" : ""}</span>
+        <span>Auto ({resolvedChrome})</span>
+      </button>
+      {#each CHROME_PROFILES as profile (profile.id)}
+        <button type="button" role="menuitem" aria-current={chromeChoice === profile.id ? "true" : undefined}
+          onclick={() => runAction(() => onChromeChange(profile.id))}>
+          <span class="menu-check" aria-hidden="true">{chromeChoice === profile.id ? "✓" : ""}</span>
+          <span>{profile.label}</span>
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
+<svelte:window onpointerover={leaveChoices} onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeydown} />
 
 <header class="macos-menubar workspace-header" bind:this={barEl}>
   <div class="menubar-left" role="menubar" aria-label="Application menus">
-    <div class="menu-group">
+    <div class="menu-group" data-menu="mso">
       <button
         type="button"
         role="menuitem"
@@ -258,19 +301,13 @@
         onclick={() => toggleMenu("mso")}
         onmouseenter={() => hoverMenu("mso")}
       >
-        <svg viewBox="0 0 24 24" width="15" height="15" class="brand-glyph" fill="currentColor" aria-hidden="true">
-          <path
-            d="M15.9 12.7c0-2 1.5-2.9 1.6-3-0.9-1.3-2.2-1.4-2.7-1.5-1.1-0.1-2.2 0.7-2.8 0.7-0.6 0-1.5-0.6-2.4-0.6-1.2 0-2.4 0.7-3 1.8-1.3 2.2-0.3 5.5 0.9 7.3 0.6 0.9 1.3 1.9 2.2 1.8 0.9 0 1.2-0.6 2.3-0.6s1.4 0.6 2.4 0.5c1 0 1.6-0.9 2.2-1.8 0.7-1 1-2 1-2-0.1 0-1.9-0.7-1.9-2.9z"
-          />
-          <path
-            d="M14.2 6.9c0.5-0.6 0.8-1.4 0.7-2.3-0.7 0-1.6 0.5-2.1 1.1-0.5 0.5-0.9 1.4-0.8 2.2 0.8 0.1 1.6-0.4 2.2-1z"
-          />
-        </svg>
+        <img class="brand-glyph" src="/icon.svg" alt="" width="17" height="17" />
       </button>
 
       {#if openMenu === "mso"}
         <div class="menu-dropdown" role="menu" aria-label="MSO">
           <button type="button" role="menuitem" onclick={() => runAction(() => onOpenApp("settings", "Settings"))}>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-info" /></svg>
             <span>About This MSO</span>
             {#if authenticated && role}
               <kbd class="role-kbd">{role}</kbd>
@@ -278,18 +315,16 @@
           </button>
           <div class="menu-sep" role="separator"></div>
           <button type="button" role="menuitem" onclick={() => runAction(() => onOpenApp("settings", "Settings"))}>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-gear" /></svg>
             <span>System Settings...</span>
             <kbd>Cmd+,</kbd>
           </button>
           <button type="button" role="menuitem" onclick={() => runAction(() => onOpenApp("store", "App Store"))}>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-grid" /></svg>
             <span>App Store...</span>
           </button>
           <div class="menu-sep" role="separator"></div>
-          {#if hiddenMenus.includes("view")}
-            <button type="button" role="menuitem" onclick={(event) => runAction(() => onShellMenu(event))}>
-              <span>Switch Shell...</span>
-            </button>
-          {/if}
+          {@render shellTrigger()}
           {#if hiddenMenus.includes("help")}
             <button type="button" role="menuitem" onclick={() => runAction(onShortcuts)}>
               <span>Keyboard Shortcuts</span><kbd>?</kbd>
@@ -313,6 +348,7 @@
             <span>{signingOut ? "Signing out..." : "Sign out"}</span>
           </button>
         </div>
+        {@render shellChoices()}
       {/if}
     </div>
 
@@ -464,14 +500,17 @@
         <div class="menu-dropdown" role="menu" aria-label="View">
           <button type="button" role="menuitem" onclick={() => runAction(() => onThemeChange("light"))}>
             <span class="menu-check" aria-hidden="true">{themeMode === "light" ? "✓" : ""}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-sun" /></svg>
             <span>Use Light Appearance</span>
           </button>
           <button type="button" role="menuitem" onclick={() => runAction(() => onThemeChange("dark"))}>
             <span class="menu-check" aria-hidden="true">{themeMode === "dark" ? "✓" : ""}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-moon" /></svg>
             <span>Use Dark Appearance</span>
           </button>
           <button type="button" role="menuitem" onclick={() => runAction(() => onThemeChange("system"))}>
             <span class="menu-check" aria-hidden="true">{themeMode === "system" ? "✓" : ""}</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-clock" /></svg>
             <span>Auto Appearance</span>
           </button>
           <div class="menu-sep" role="separator"></div>
@@ -483,17 +522,7 @@
               <span>Hot Corners {hotCorners ? "(on)" : "(off)"}</span>
             </button>
           {/if}
-          <div class="menu-section-label">Switch Shell</div>
-          <button type="button" role="menuitem" onclick={() => runAction(() => onChromeChange("auto"))}>
-            <span class="menu-check" aria-hidden="true">{chromeChoice === "auto" ? "✓" : ""}</span>
-            <span>Auto ({resolvedChrome})</span>
-          </button>
-          {#each CHROME_PROFILES as profile (profile.id)}
-            <button type="button" role="menuitem" onclick={() => runAction(() => onChromeChange(profile.id))}>
-              <span class="menu-check" aria-hidden="true">{chromeChoice === profile.id ? "✓" : ""}</span>
-              <span>{profile.label}</span>
-            </button>
-          {/each}
+          {@render shellTrigger()}
           <div class="menu-sep" role="separator"></div>
           <button type="button" role="menuitem" onclick={() => runAction(onLaunchpad)}>
             <span>Launchpad</span>
@@ -505,6 +534,7 @@
             <span>Change Wallpaper</span>
           </button>
         </div>
+        {@render shellChoices()}
       {/if}
     </div>
 
@@ -620,54 +650,57 @@
     align-items: center;
     justify-content: space-between;
     gap: 2px;
+    flex: 0 0 var(--macos-menubar-height);
     height: var(--macos-menubar-height);
     min-height: var(--macos-menubar-height);
-    padding: 0 12px;
-    color: var(--label, #1c1c1e);
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 1;
-    background: var(--menubar, rgba(255, 255, 255, 0.42));
-    border-bottom: 0.5px solid var(--sep, rgba(60, 60, 67, 0.14));
-    -webkit-backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
-    backdrop-filter: blur(var(--blur, 26px)) saturate(180%);
+    padding: 5px 20px 5px 10px;
+    color: var(--label);
+    font-size: calc(.8125rem * var(--text-zoom, 1));
+    font-weight: 590;
+    line-height: calc(1rem * var(--text-zoom, 1));
+    letter-spacing: normal;
+    background: var(--menubar);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+    backdrop-filter: blur(var(--blur)) saturate(180%);
     user-select: none;
     flex-wrap: nowrap;
     max-width: 100%;
-    letter-spacing: -0.01em;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .macos-menubar.workspace-header {
-      color: var(--label, #ffffff);
-      background: var(--menubar, rgba(0, 0, 0, 0.3));
-      border-bottom-color: var(--sep, rgba(255, 255, 255, 0.1));
-    }
+  /* A filtered ancestor isolates its descendants from the desktop. Let each
+     open menu sample its own backdrop, including over the monitor widgets. */
+  .macos-menubar.workspace-header:has(.menu-dropdown) {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .macos-menubar:has(.menu-dropdown)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--menubar);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+    backdrop-filter: blur(var(--blur)) saturate(180%);
   }
 
-  :global(:root[data-theme="dark"]) .macos-menubar.workspace-header {
-    color: var(--label, #ffffff);
-    background: var(--menubar, rgba(0, 0, 0, 0.3));
-    border-bottom-color: var(--sep, rgba(255, 255, 255, 0.1));
-  }
-
-  .menubar-left {
+  .menubar-left, .menubar-right.session-actions, .menu-group {
     display: flex;
     align-items: center;
-    gap: 1px;
-    min-width: 0;
+    flex: none;
     flex-wrap: nowrap;
+    gap: 0;
   }
 
-  .menu-group {
-    position: relative;
-    display: flex;
-    align-items: center;
+  .menubar-right.session-actions {
+    gap: 10px;
+    font-weight: 510;
+    white-space: nowrap;
   }
 
-  /* A menu that does not fit is taken out of the flow but keeps its measured width, so the
-     next measurement reaches the same verdict. display:none would report 0 and the group
-     would come back on the following frame. */
+  .menu-group { position: relative; }
+
+  /* Retain the intrinsic width for the next fit after a window resize. */
   .macos-menubar .is-hidden {
     position: absolute;
     visibility: hidden;
@@ -675,245 +708,143 @@
   }
 
   .macos-menubar .menu-trigger {
-    min-height: 19px;
-    height: 19px;
-    padding: 0 9px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: inherit;
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 1;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    min-height: 24px;
+    padding: 4px 9px;
+    border: 0;
+    border-radius: 100px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     white-space: nowrap;
     cursor: default;
   }
 
-  .macos-menubar .menu-brand-trigger {
-    padding: 0 8px;
-  }
+  .macos-menubar .menu-brand-trigger { padding: 0 8px; }
+  .macos-menubar .menu-app-trigger { padding-left: 11px; font-weight: 860; }
 
-  .brand-glyph {
-    display: block;
-    color: inherit;
-  }
-
-  .macos-menubar .menu-app-trigger {
-    font-weight: 600;
-  }
-
-  .app-title-text {
+  .app-title-text, .menu-win-title {
     max-width: 11rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .macos-menubar .menu-trigger:hover,
-  .macos-menubar .menu-trigger.open {
-    background: var(--fill, rgba(118, 118, 128, 0.12));
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .macos-menubar .menu-trigger:hover,
-    :global(:root:not([data-theme="light"])) .macos-menubar .menu-trigger.open {
-      background: var(--fill, rgba(120, 120, 128, 0.24));
-    }
-  }
-
-  :global(:root[data-theme="dark"]) .macos-menubar .menu-trigger:hover,
-  :global(:root[data-theme="dark"]) .macos-menubar .menu-trigger.open {
-    background: var(--fill, rgba(120, 120, 128, 0.24));
+  .macos-menubar .menu-trigger:is(:hover, .open) {
+    background: var(--fill);
   }
 
   .macos-menubar .menu-trigger:focus-visible {
-    outline: 2px solid var(--tint, var(--accent, #007aff));
+    outline: 2px solid var(--tint);
     outline-offset: -1px;
   }
 
   .menu-dropdown {
     position: absolute;
-    top: 24px;
+    top: calc(100% + 6px);
     left: 0;
     z-index: 20;
-    min-width: 220px;
-    max-width: calc(100vw - 16px);
-    max-height: 70vh;
-    overflow-y: auto;
-    padding: 5px;
-    border-radius: 10px;
-    color: var(--label, #1c1c1e);
-    background: var(--glass-bg, rgba(252, 252, 254, 0.62));
-    border: 0.5px solid transparent;
-    box-shadow:
-      0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.18)),
-      inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.95));
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    backdrop-filter: blur(28px) saturate(180%);
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+    width: 260px;
+    max-width: calc(100vw - 10px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: 5px 12px;
+    border-radius: 12px;
+    color: var(--label);
+    background: color-mix(in srgb, var(--glass-bg) 32%, var(--panel-solid));
+    box-shadow: 0 0 0 1px var(--sep), 0 14px 44px var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+    backdrop-filter: blur(var(--blur)) saturate(180%);
+    font-weight: 510;
   }
 
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .menu-dropdown {
-      color: var(--label, #ffffff);
-      background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-      border-color: transparent;
-      box-shadow:
-        0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
-        inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
-    }
-  }
+  .menu-dropdown.shell-choices { width: 228px; z-index: 21; }
+  .shell-choices-trigger svg { margin-left: auto; flex: none; }
 
-  :global(:root[data-theme="dark"]) .menu-dropdown {
-    color: var(--label, #ffffff);
-    background: var(--glass-bg, rgba(44, 44, 50, 0.55));
-    border-color: transparent;
-    box-shadow:
-      0 14px 44px var(--glass-shadow, rgba(0, 0, 0, 0.55)),
-      inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
-  }
-
+  /* The row highlight extends 7px on each side of its 236px content area. */
   .macos-menubar .menu-dropdown [role="menuitem"],
   .macos-menubar .menu-dropdown .status-signout-btn {
+    position: relative;
+    display: flex;
     width: 100%;
     min-height: 24px;
-    height: auto;
-    padding: 4px 10px;
+    isolation: isolate;
+    padding: 4px 0 4px 24px;
+    gap: 8px;
+    align-items: center;
     border: 0;
-    border-radius: 5px;
+    border-radius: 8px;
     background: transparent;
     color: inherit;
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 1.25;
+    font: inherit;
     text-align: left;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    justify-content: flex-start;
+    overflow-wrap: anywhere;
     cursor: default;
   }
 
-  .macos-menubar .menu-dropdown [role="menuitem"]:hover:not(:disabled),
-  .macos-menubar .menu-dropdown [role="menuitem"]:focus-visible:not(:disabled) {
-    background: var(--tint, var(--accent, #007aff));
-    color: #ffffff;
+  .menu-dropdown [role="menuitem"]::before {
+    content: "";
+    position: absolute;
+    inset: 0 -7px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--menu-highlight, transparent);
+  }
+
+  .macos-menubar .menu-dropdown [role="menuitem"]:is(:hover, :focus-visible):not(:disabled) {
+    --menu-highlight: var(--accent);
+    color: var(--accent-text);
     outline: none;
   }
 
+  .macos-menubar .menu-dropdown .shell-choices-trigger[aria-expanded="true"]:not(:disabled) {
+    --menu-highlight: var(--fill);
+    color: var(--label);
+  }
+
   .macos-menubar .menu-dropdown [role="menuitem"]:disabled {
-    opacity: 0.42;
+    opacity: .42;
     cursor: default;
   }
 
   .menu-dropdown kbd {
+    flex: none;
     margin-left: auto;
-    padding-left: 16px;
-    font-family: inherit;
-    font-size: 12px;
-    opacity: 0.55;
+    font: inherit;
+    opacity: .72;
   }
 
-  .role-kbd {
+  .menu-dropdown .role-kbd {
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-size: 10.5px;
+    letter-spacing: .04em;
+    font-size: .83em;
     font-weight: 600;
   }
 
-  .menu-dropdown [role="menuitem"]:hover:not(:disabled) kbd,
-  .menu-dropdown [role="menuitem"]:focus-visible:not(:disabled) kbd {
-    opacity: 0.92;
-  }
+  .menu-dropdown [role="menuitem"]:is(:hover, :focus-visible) kbd { opacity: 1; }
 
   .menu-check {
+    position: absolute;
+    left: 4px;
     width: 14px;
     text-align: center;
-    flex-shrink: 0;
-    font-size: 11px;
-  }
-
-  .menu-win-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: .92em;
   }
 
   .menu-sep {
-    height: 0.5px;
-    margin: 5px 8px;
-    background: var(--sep, rgba(60, 60, 67, 0.16));
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .menu-sep {
-      background: var(--sep, rgba(255, 255, 255, 0.1));
-    }
-  }
-
-  :global(:root[data-theme="dark"]) .menu-sep {
-    background: var(--sep, rgba(255, 255, 255, 0.1));
-  }
-
-  .menu-section-label {
-    padding: 3px 10px 2px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--label2, rgba(60, 60, 67, 0.6));
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"])) .menu-section-label {
-      color: var(--label2, rgba(235, 235, 245, 0.6));
-    }
-  }
-
-  :global(:root[data-theme="dark"]) .menu-section-label {
-    color: var(--label2, rgba(235, 235, 245, 0.6));
-  }
-
-  .menubar-right.session-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: nowrap;
-    min-width: 0;
-    font-size: 12.5px;
-    font-weight: 500;
-    white-space: nowrap;
+    height: 1px;
+    margin: 5px -1px;
+    background: var(--sep);
   }
 
   @media (max-width: 52rem) {
-
-    .menubar-right.session-actions {
-      gap: 6px;
-    }
+    .menubar-right.session-actions { gap: 6px; }
+    .macos-menubar.workspace-header { padding-inline: 6px; }
+    .app-title-text { max-width: 6.5rem; }
   }
 
-  @media (max-width: 40rem) {
-    .macos-menubar.workspace-header {
-      padding: 0 6px;
-      gap: 4px;
-    }
-
-    .menubar-right.session-actions {
-      width: auto;
-      justify-content: flex-end;
-    }
-
-    .app-title-text {
-      max-width: 6.5rem;
-    }
-
-    .macos-menubar .menu-group:nth-child(n + 4) {
-      display: none;
-    }
+  @media (pointer: coarse) {
+    .macos-menubar .menu-dropdown [role="menuitem"] { min-height: 44px; }
   }
 </style>

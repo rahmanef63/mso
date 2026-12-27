@@ -2,3 +2,13 @@
 @import "./files-atlas.css";
 @import "./files-toolbar.css";
 @import "./files-rows.css";
+@import "./finder-layout.css";
+@import "./finder-toolbar.css";
+@import "./finder-compact.css";
+@import "./finder-sidebar.css";
+@import "./finder-rows.css";
+@import "./files-ios.css";
+@import "./files-touch-layout.css";
+@import "./files-touch-sidebar.css";
+@import "./files-touch-list.css";
+@import "./files-touch-toolbar.css";

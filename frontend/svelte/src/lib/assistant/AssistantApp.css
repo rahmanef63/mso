@@ -34,11 +34,11 @@
 .assistant-shell .drawer-body { flex: none; overflow: visible; }
 .assistant-shell .drawer-tabs { display: flex; flex-wrap: wrap; }
 .assistant-shell .compact .drawer-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.assistant-shell .compact :is(.threads-pane, .drawer-pane) {
+.assistant-shell .overlayThreads .threads-pane, .assistant-shell .compact .drawer-pane {
   width: min(90%, 23rem); position: absolute; inset-block: 0; background: var(--panel-solid); z-index: 3;
 }
 .assistant-shell .compact .drawer-pane { inset-inline-end: 0; }
-.assistant-shell .compact .threads-pane { inset-inline-start: 0; }
+.assistant-shell .overlayThreads .threads-pane { inset-inline-start: 0; }
 .assistant-shell .room-backdrop {
   position: absolute; inset: 0; border-radius: 0; border: none; z-index: 2; background: var(--glass-bar);
 }
@@ -174,3 +174,85 @@
   .assistant-shell .alfa-start button { padding: .5rem .75rem; }
   .assistant-shell .alfa-start button:not(:first-child) { display: none; }
 }
+
+/* 4440:8164. Keep the macOS toolbar local to the conversation. */
+.win-frame:is([data-chrome="macos"], [data-chrome="ios"]) .assistant-shell .chat-header strong span {
+  font-weight: 700;
+}
+.win-frame[data-chrome="macos"] .assistant-shell .threads-pane { padding-bottom: 0.625rem; }
+.win-frame[data-chrome="macos"] .assistant-shell .chat-header {
+  flex: none;
+  min-height: 3.25rem;
+  border-block-end: 0;
+  box-shadow: inset 0 -1px var(--border);
+  padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+  gap: 0.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.win-frame[data-chrome="macos"] .assistant-shell .chat-header > div { gap: 0.5rem; }
+.win-frame[data-chrome="macos"] .has-threads .chat-header > div:first-child { display: none; }
+.win-frame[data-chrome="macos"] .assistant-shell .has-threads .chat-header {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.win-frame[data-chrome="macos"] .assistant-shell .chat-header strong {
+  font-size: calc(.8125rem * var(--text-zoom, 1));
+  line-height: calc(15 / 13);
+  letter-spacing: normal;
+  flex-direction: row;
+  justify-content: start;
+  gap: 0.5rem;
+}
+.win-frame[data-chrome="macos"] .assistant-shell .chat-header button {
+  width: max(2.25rem, var(--ui-control-height));
+  min-height: max(2.25rem, var(--ui-control-height));
+}
+
+/* 754:64697. The shell supplies the status bar above the feature. */
+@container feature (min-width: 840px) {
+  .win-frame[data-chrome="ios"] .assistant-shell .chat-header {
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-content: start;
+    min-height: 8.1875rem;
+    padding: 0 0.625rem 0.625rem;
+    gap: 0.625rem;
+  }
+  .win-frame[data-chrome="ios"] .assistant-shell .chat-header strong {
+    grid-area: 2 / 1 / 3 / 3;
+    align-items: start;
+    padding: 0.25rem 0.625rem 0;
+  }
+  .win-frame[data-chrome="ios"] .assistant-shell .chat-header strong span {
+    max-width: 100%;
+    font-size: calc(2.125rem * var(--text-zoom, 1));
+    line-height: calc(41 / 34);
+    letter-spacing: 0.025rem;
+  }
+}
+
+/* The app bar retains Back and Close. Keep a clear target at both edges. */
+.ios-shell[data-sheet-app="assistant"] .chat-header {
+  & > div:first-child { padding-inline-start: calc(var(--touch-target) + 1rem); }
+  & > div:last-child { padding-inline-end: calc(var(--touch-target) + 1rem); }
+  & > strong { justify-content: flex-start; }
+}
+@container feature (max-width: 839.99px) {
+  .ios-shell[data-sheet-app="assistant"] .assistant-shell .chat-header {
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    padding: 0;
+    & > strong {
+      grid-area: 2 / 1 / 3 / 3;
+      align-items: flex-start;
+      padding: 0.625rem 1rem;
+    }
+    & > strong span {
+      max-width: 100%;
+      font-size: calc(2.125rem * var(--text-zoom, 1));
+      line-height: calc(41 / 34);
+      letter-spacing: .025rem;
+    }
+  }
+}
+.assistant-shell .compact:not(.overlayThreads) .threads-pane { box-shadow: none; }

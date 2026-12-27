@@ -1,3 +1,5 @@
+@import "./AiModelsForm.css";
+
   .ai-models-section .form-stack { display: grid; gap: 0.625rem; }
   .ai-models-section .field-grid {
     display: grid;

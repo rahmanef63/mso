@@ -1,0 +1,59 @@
+/* macOS Files shares its title row with the folder tools. The existing frame
+   still owns move, resize, pin, zoom and snap, including in compact windows. */
+@media (hover: hover) and (pointer: fine) {
+  .win-frame.floating[data-chrome="macos"][data-win-app="files"]:not(.frameless-mobile) {
+    --finder-rail: var(--feature-sidebar-width);
+    --finder-controls: var(--finder-rail);
+    container: finder-window / inline-size;
+    border: 0;
+    border-radius: 16px;
+    outline: 1px solid var(--border);
+  }
+
+  .win-frame[data-chrome="macos"][data-win-app="files"]:has(.finder-rail-toggle[aria-expanded="false"]) {
+    --finder-controls: 166px;
+  }
+
+  @container finder-window (min-width: 800px) {
+    .win-frame.floating[data-chrome="macos"][data-win-app="files"]:has(.files-shell.is-finder) {
+      & > .win-body.edge-to-edge {
+        grid-row: 1 / -1;
+        overflow: hidden;
+      }
+
+      & > .win-bar {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: calc(var(--finder-controls) - 44px);
+        height: 52px;
+        min-height: 52px;
+        padding-inline: 14px 6px;
+        background: transparent;
+        gap: 0;
+        border: 0;
+      }
+
+      & > .win-bar .win-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+      }
+
+      & > .win-bar .win-controls > :is(.win-btn-min, .win-max-wrap) { margin-left: -1px; }
+
+      & > .win-bar .win-btn {
+        padding: 5px;
+      }
+
+      & > .win-bar .win-pin-btn:not(:hover, :focus-visible, .active) { opacity: .55; }
+    }
+  }
+
+  @container finder-window (800px <= width < 1050px) {
+    .win-frame.floating[data-chrome="macos"][data-win-app="files"]:has(.files-shell.is-finder) > .win-bar {
+      height: 40px;
+      min-height: 40px;
+    }
+  }
+}

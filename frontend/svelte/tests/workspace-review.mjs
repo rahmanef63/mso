@@ -18,7 +18,14 @@ const axePath = process.argv.includes("--axe")
   ? createRequire(require.resolve("@axe-core/playwright")).resolve("axe-core/axe.min.js")
   : undefined;
 const compact = process.argv.includes("--compact");
-const profiles = ["macos", "ios", "android", "windows", "dashboard"];
+const apple = process.argv.includes("--apple");
+assert.ok(!(compact && apple), "Use either --compact or --apple to select the viewport sizes");
+const appleViewports = {
+  macos: { width: 1512, height: 982 },
+  ipad: { width: 1210, height: 834 },
+  ios: { width: 402, height: 874 },
+};
+const profiles = apple ? Object.keys(appleViewports) : ["macos", "ios", "android", "windows", "dashboard"];
 const results = [];
 const failures = [];
 const host = "127.0.0.1";
@@ -33,12 +40,14 @@ let browser;
 console.log(dir);
 try {
   browser = await launchChromium();
-  async function review(shell) {
+  async function review(profile) {
+    const shell = profile === "ipad" ? "ios" : profile;
     const phone = shell === "ios" || shell === "android";
+    const viewport = compact
+      ? (phone ? { width: 320, height: 640 } : { width: 1024, height: 768 })
+      : (phone ? { width: 390, height: 844 } : { width: 1366, height: 850 });
     const page = await browser.newPage({
-      viewport: compact
-        ? (phone ? { width: 320, height: 640 } : { width: 1024, height: 768 })
-        : (phone ? { width: 390, height: 844 } : { width: 1366, height: 850 }),
+      viewport: apple ? appleViewports[profile] : viewport,
       hasTouch: phone,
       reducedMotion: "reduce", serviceWorkers: "block",
       colorScheme: (shell === "android" || shell === "windows") !== compact ? "dark" : "light",
@@ -53,6 +62,7 @@ try {
     await page.goto(origin + "/?demo=1");
     await page.locator('.workspace[data-build-mode="demo"] [data-app-icon="files"]').first().waitFor();
     await chooseShell(page, shell, { force: true });
+    if (profile === "ipad") await page.locator('.ios-shell[data-device-form="ipad"]').waitFor();
     if (axePath) await page.addScriptTag({ path: axePath });
     for (const { app } of DOCK_APPS) {
       const slug = APP_SLUGS[app];
@@ -74,9 +84,9 @@ try {
       const unnamedButtons = await body.getByRole("button", { name: "", exact: true }).evaluateAll(
         (buttons) => buttons.filter(b => b.getClientRects().length).map(b => b.outerHTML.slice(0, 100)),
       );
-      await page.screenshot({ path: join(dir, `${shell}-${app}.jpg`), quality: 78 });
+      await page.screenshot({ path: join(dir, `${profile}-${app}.jpg`), quality: 78 });
       const axe = axePath ? await frame.evaluate(inspectAccessibility) : undefined;
-      const result = { shell, app, viewport: page.viewportSize(), ...layout, unnamedButtons, errors: errors.splice(0), axe };
+      const result = { platform: profile, shell, app, viewport: page.viewportSize(), ...layout, unnamedButtons, errors: errors.splice(0), axe };
       results.push(result);
       if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
           || layout.workspace !== shell || layout.frame !== shell || unnamedButtons.length
@@ -87,7 +97,7 @@ try {
     }
     assert.deepEqual(errors, []);
     await page.close();
-    console.log(shell, DOCK_APPS.length, "apps captured");
+    console.log(profile, DOCK_APPS.length, "apps captured");
   }
   for (let i = 0; i < profiles.length; i += 3) {
     await Promise.all(profiles.slice(i, i + 3).map(review));

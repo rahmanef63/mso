@@ -106,6 +106,7 @@ test("demo /api/prefs persists only in session memory and stays isolated per ins
 
   const initial = await readPrefs(SIG(), demoA, BRIDGE);
   assert.equal(initial.tweaks?.theme, "system");
+  assert.equal(initial.tweaks?.fontScale, 1, "demo uses a multiplier, not a percent");
 
   await savePrefs(
     {

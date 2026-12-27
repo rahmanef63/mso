@@ -129,9 +129,15 @@ export const WINDOW_ROLES: Readonly<Record<string, WindowRole>> = {
   camoufox: "canvas", n8n: "canvas", t3: "canvas",
 };
 
-export function initialWindowRect(app: string, bounds: { width: number; height: number }) {
+const MACOS_OPENING_SIZES: Readonly<Partial<Record<string, readonly [number, number]>>> = {
+  files: [1200, 600],
+  settings: [750, 600],
+};
+
+export function initialWindowRect(app: string, bounds: { width: number; height: number }, chrome?: ChromeProfile) {
   const role = Object.hasOwn(WINDOW_ROLES, app) ? WINDOW_ROLES[app] : "workspace";
-  const [preferredWidth, preferredHeight] = WINDOW_SIZES[role];
+  const preferred = chrome === "macos" && Object.hasOwn(MACOS_OPENING_SIZES, app) ? MACOS_OPENING_SIZES[app] : undefined;
+  const [preferredWidth, preferredHeight] = preferred ?? WINDOW_SIZES[role];
   const inset = role === "canvas" ? 12 : 24;
   const w = Math.min(preferredWidth, Math.max(340, bounds.width - inset * 2));
   const h = Math.min(preferredHeight, Math.max(320, bounds.height - inset * 2));

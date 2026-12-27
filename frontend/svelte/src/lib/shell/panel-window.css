@@ -1,0 +1,41 @@
+/* Both desktop panes share one title row. A hidden or collapsed sidebar
+   restores the regular title bar, including all drag and resize controls. */
+@media (hover: hover) and (pointer: fine) {
+  .win-frame.floating[data-chrome="macos"]:not(.frameless-mobile):is([data-win-app="assistant"], [data-win-app="processes"]) {
+    container: panel-window / inline-size;
+    border: 0;
+    outline: 1px solid var(--border);
+    &:not(.maximized) { border-radius: 1rem; }
+  }
+
+  @container panel-window (min-width: 840px) {
+    .win-frame.floating[data-chrome="macos"]:has(
+      .assistant-shell .has-threads:not(.overlayThreads),
+      [data-processes-state] .process-kpis
+    ) {
+      & > .win-body {
+        --panel-title-height: 52px;
+        grid-row: 1 / -1;
+      }
+      & > .win-bar {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: var(--feature-sidebar-width);
+        height: 52px;
+        padding: 0 8px 0 14px;
+        gap: 8px;
+        background: var(--feature-panel);
+        backdrop-filter: none;
+        border: 0;
+      }
+      & > .win-bar .win-title {
+        font-size: calc(.8125rem * var(--text-zoom, 1));
+        font-weight: 700;
+        letter-spacing: normal;
+        line-height: calc(15 / 13);
+      }
+      & > .win-bar .win-controls > :is(.win-btn-min, .win-max-wrap) { margin-left: -1px; }
+      & > .win-bar .win-btn { padding: 5px; }
+    }
+  }
+}

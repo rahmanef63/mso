@@ -1,0 +1,116 @@
+/* The window owns the controls and drag surface. Settings supplies one title
+   and the existing section picker. Its detail pane owns vertical scrolling. */
+@media (hover: hover) and (pointer: fine) {
+  .win-frame.floating[data-chrome="macos"][data-win-app="settings"]:not(.frameless-mobile):has(.settings-root[data-settings-active="models"]) {
+    --form-title-height: max(31px, calc(1.9375rem * var(--text-zoom, 1)));
+    --form-title-size: calc(.8125rem * var(--text-zoom, 1));
+    border: 0;
+    outline: 1px solid var(--border);
+    background: var(--card);
+
+    &:not(.maximized) { border-radius: 16px; }
+    & > .win-body.edge-to-edge {
+      grid-row: 1 / -1;
+      overflow: hidden;
+      background: var(--card);
+    }
+
+    & > .win-bar {
+      position: absolute;
+      inset: 0 0 auto;
+      min-height: var(--form-title-height);
+      height: var(--form-title-height);
+      padding-inline: 13px 8px;
+      gap: 0;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      pointer-events: none;
+    }
+    & .win-bar > :is(.win-controls, .win-title, .win-pin-slot) { pointer-events: auto; }
+    & .win-bar .win-controls > :is(.win-btn-min, .win-max-wrap) { margin-left: -1px; }
+    & .win-bar .win-btn { padding: 5px; }
+    & .win-title {
+      margin: 0 7.25rem 0 19px;
+      display: flex;
+      align-items: center;
+      height: 100%;
+      font-size: var(--form-title-size);
+      font-weight: 700;
+      line-height: 1.15385;
+      letter-spacing: normal;
+      opacity: 0;
+    }
+    &:has(.nav-open) .win-title { opacity: 1; }
+    & .settings-root {
+      height: 100%;
+      min-height: 0;
+      background: var(--card);
+      color: var(--label);
+      font-family: var(--font-sans);
+    }
+    & .split-settings.is-macos {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    & .split-settings.is-macos .settings-sidebar { display: none; }
+    & .split-settings.is-macos .settings-sidebar.open {
+      display: flex;
+      padding-top: calc(var(--form-title-height) + .5rem);
+      grid-area: 1 / 1;
+    }
+    & .sidebar-narrow-close { display: inline-flex; }
+    & .split-settings.is-macos .settings-main {
+      grid-area: 1 / 1;
+      border: 0;
+      background: transparent;
+    }
+    & .split-settings.is-macos.nav-open .settings-main { display: none; }
+    & .split-settings.is-macos .split-header {
+      flex: 0 0 var(--form-title-height);
+      padding: 0 44px 0 102px;
+      box-shadow: inset 0 -1px color-mix(in srgb, var(--label) 4%, transparent);
+      background: transparent;
+    }
+    & .split-title-group { flex: 1; }
+    & .macos-section-title {
+      font-size: var(--form-title-size);
+      font-weight: 700;
+      line-height: 1.15385;
+      letter-spacing: normal;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & .narrow-nav-toggle {
+      display: inline-flex;
+      order: 1;
+      margin-inline-start: auto;
+      gap: 3px;
+      min-height: 24px;
+      padding: 0 .375rem;
+      align-items: center;
+      border: 0;
+      border-radius: .375rem;
+      background: transparent;
+      color: var(--muted);
+      font-size: var(--form-title-size);
+      font-weight: 510;
+    }
+    & .narrow-nav-toggle:hover { background: var(--fill); color: var(--text); }
+    & .narrow-nav-toggle svg { width: 12px; height: 12px; }
+    & .split-detail {
+      padding: 20px 0;
+      scrollbar-width: thin;
+      scroll-padding-block: 20px;
+      min-width: 0;
+    }
+    & .split-detail > .detail-body {
+      /* Keep the visual gutters equal with overlay or classic scrollbars. */
+      width: min(710px, 100cqi - 40px);
+      margin-inline-start: max(20px, 50cqi - 355px);
+    }
+  }
+}

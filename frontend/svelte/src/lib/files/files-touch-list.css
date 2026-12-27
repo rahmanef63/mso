@@ -1,0 +1,144 @@
+/* The same list renders in the phone and tablet Files panes. Keep the
+   scroll ancestor and the padding reserved for virtual rows intact. */
+.ios-shell .files-shell.is-ios-files .finder-table-shell > .entry-list[data-view-mode="list"] {
+  --list-radius: var(--touch-group-radius, var(--feature-panel-radius));
+  --list-inset: 16px;
+  --list-pitch: max(52px, var(--touch-target), calc(var(--touch-line) + 20px));
+  width: 100%;
+  overflow: clip;
+  background: var(--card);
+  border: 0;
+  border-radius: var(--list-radius);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+
+  & .entry-item {
+    position: relative;
+    min-height: var(--list-pitch);
+    /* A 20px check centered in its 44px label starts at the list inset. */
+    padding-inline: max(0px, var(--list-inset) - (var(--touch-target) - 20px) / 2);
+    border: 0;
+    color: var(--text);
+  }
+  & .entry-item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--list-inset) 0;
+    border-bottom: 1px solid var(--sep);
+    pointer-events: none;
+  }
+  & .entry-item:not(.selected, .is-drop-target):hover { background: transparent; }
+  @media (hover: hover) {
+    & .entry-item:not(.selected, .is-drop-target):hover { background: var(--fill); }
+  }
+  & .entry-item:is(.selected, :has(.entry-row:active)) {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  & .entry-row {
+    gap: 8px;
+    min-height: var(--list-pitch);
+    padding: 0;
+    color: inherit;
+  }
+  & .entry-name { gap: 8px; }
+  & .entry-label, & .entry-trailing :is(.size-badge, .kind-col-badge) {
+    font-size: var(--touch-body);
+    line-height: var(--touch-line);
+    font-weight: 400;
+    letter-spacing: var(--touch-tracking);
+  }
+  & .entry-trailing {
+    max-width: 44%;
+    flex-wrap: nowrap;
+    gap: 16px;
+  }
+  & .entry-trailing :is(.size-badge, .kind-col-badge, .mtime-badge) {
+    flex-shrink: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 0;
+    color: var(--muted);
+  }
+  & .entry-row .folder-glyph { fill: var(--accent); }
+  & :is(.folder-glyph, .doc-card, .list-media-dot) {
+    width: 24px;
+    min-width: 0;
+    height: 24px;
+    flex: none;
+  }
+  & .doc-card-ext {
+    padding: 3px 2px;
+    font-size: .5625rem;
+    letter-spacing: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  & .ios-chev {
+    flex: none;
+    display: grid;
+    align-items: center;
+    width: 8px;
+    height: var(--touch-line);
+    font-size: 0;
+  }
+  & .ios-chev::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border: solid var(--muted);
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+    margin-left: -3px;
+  }
+  & .file-selection, & .entry-menu-btn {
+    min-width: var(--touch-target);
+    min-height: var(--list-pitch);
+  }
+  & .entry-menu-btn { color: var(--accent); }
+  & .entry-menu-btn svg { width: 24px; height: 24px; }
+  & .entry-check {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  @media (forced-colors: none) {
+    & .entry-check {
+      appearance: none;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      border: 1.5px solid var(--muted);
+      border-radius: 50%;
+    }
+    & .entry-check:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    & .entry-check:checked::after {
+      content: "";
+      width: 5px;
+      height: 9px;
+      border: solid var(--accent-text);
+      border-width: 0 2px 2px 0;
+      transform: translateY(-1px) rotate(45deg);
+    }
+  }
+  & .entry-check:focus-visible { outline-offset: 2px; }
+  & .entry-item:has(.entry-actions > .danger) { flex-wrap: wrap; }
+  & .entry-actions:has(> .danger) {
+    flex-basis: 100%;
+    padding-inline: 12px;
+  }
+  & .rename-inline-row { padding: 4px 12px 4px 0; }
+
+  /* Prioritize file names in a narrow pane, including split view. */
+  @container file-table (max-width: 32rem) {
+    & .kind-col-badge, & .mtime-badge { display: none; }
+  }
+  @container file-table (max-width: 18rem) {
+    & .size-badge { display: none; }
+  }
+}

@@ -1,0 +1,180 @@
+/* The compact Finder list uses the window width for density and the actual
+   table width for column visibility when preview or split panes are open. */
+@media (hover: hover) and (pointer: fine) {
+  @container files-shell (min-width: 800px) {
+    .files-shell.is-finder .finder-table-shell.is-finder-table {
+      --finder-pitch: max(20px, 1.25rem);
+      --finder-head: max(28px, 1.75rem);
+      --finder-stripe: color-mix(in srgb, var(--text) 5%, var(--bg));
+      --finder-corner: .5rem;
+      --finder-meta: max(140px, 8.75rem);
+      --file-columns: minmax(0, 1fr) repeat(3, var(--finder-meta));
+      --file-action: var(--finder-pitch);
+      --file-check: 21px;
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      border: 0;
+      border-radius: 0;
+      background: var(--bg);
+      /* files-window measures the scrolling ancestor of the ul. */
+      overflow: auto;
+      scroll-padding-top: var(--finder-head);
+
+      & .finder-list-head, & .entry-row {
+        grid-template-columns: var(--file-columns);
+        padding: 0;
+        gap: 0;
+      }
+      & .finder-list-head {
+        flex: none;
+        min-height: var(--finder-head);
+        background: var(--bg);
+        border: 0;
+        margin-bottom: 3px;
+        box-shadow: inset 0 -1px color-mix(in srgb, var(--sep) 45%, transparent);
+      }
+      & .finder-col-btn {
+        position: relative;
+        min-height: var(--finder-head);
+        padding-inline: 8px 20px;
+        border-radius: 0;
+        text-align: left;
+        color: var(--muted);
+        font-size: .6875rem;
+        font-weight: 510;
+        line-height: 1.2727;
+      }
+      & .finder-col-btn.is-name { padding-left: 50px; }
+      & .finder-col-btn:not(.is-name)::before {
+        content: "";
+        position: absolute;
+        inset: 4px auto 4px 0;
+        width: 1px;
+        background: var(--sep);
+      }
+      & .finder-col-btn:is(:hover, .is-sorted) { color: var(--text); }
+      & .finder-col-btn.is-sorted { font-weight: 700; }
+      & .sort-direction {
+        position: absolute;
+        right: 10px;
+        top: calc(50% - 2px);
+        width: 6px;
+        height: 6px;
+        border: solid var(--muted);
+        border-width: 1px 1px 0 0;
+        transform: rotate(-45deg);
+        font-size: 0;
+      }
+      & .sort-direction.descending { transform: translateY(-2px) rotate(135deg); }
+
+      & .entry-list {
+        display: flex;
+        flex-direction: column;
+        flex: 1 0 auto;
+        gap: 0;
+        overflow: visible;
+        background: transparent;
+      }
+      & .entry-item {
+        flex: none;
+        gap: 0;
+        border: 0;
+        min-height: var(--finder-pitch);
+        padding-inline: 10px 0;
+      }
+      /* The inset is visual only. Keep the content grid aligned to the header. */
+      & .entry-list > .entry-item[data-entry-row]:not(.is-drop-target) {
+        background: transparent;
+      }
+      & .entry-item::before {
+        content: "";
+        position: absolute;
+        inset: 0 10px;
+        border-radius: var(--finder-corner);
+        pointer-events: none;
+        background: var(--row-fill, transparent);
+      }
+      & .entry-item.finder-stripe { --row-fill: var(--finder-stripe); }
+      & .entry-item:hover { --row-fill: color-mix(in srgb, var(--text) 9%, var(--bg)); }
+      & .entry-item.selected { --row-fill: var(--accent); }
+      & .entry-item > * { position: relative; }
+      & .entry-item > .entry-actions:not(:has(> .danger)) {
+        position: absolute;
+        right: 10px;
+      }
+      & .entry-actions:has(> .danger) { flex-basis: 100%; padding-right: 10px; }
+      & .file-selection, & .entry-menu-btn, & .entry-row {
+        min-height: var(--finder-pitch);
+        min-width: 0;
+      }
+      & :is(.finder-cell-date, .finder-cell-size, .finder-cell-kind) { padding-inline: 8px; }
+      & .finder-cell-size { padding-right: 16px; }
+      @container file-table (max-width: 38rem) {
+        & .finder-cell-size { padding-right: 34px; }
+        & .entry-row, & .finder-list-head { --file-columns: minmax(0, 1fr) 7rem; }
+      }
+      @container file-table (max-width: 24rem) {
+        & .entry-row, & .finder-list-head { --file-columns: minmax(0, 1fr); }
+        & .entry-row .entry-name { padding-right: 34px; }
+      }
+      & .entry-check { width: 13px; height: 13px; }
+      & .entry-name { gap: 6px; padding-right: 8px; }
+      & :is(.folder-glyph, .list-media-dot, .doc-card) {
+        width: 14px;
+        height: 14px;
+        min-width: 0;
+        flex: none;
+      }
+      & .doc-card-ext {
+        width: 12px;
+        height: 14px;
+        border-radius: 0;
+        font-size: 0;
+        padding: 0;
+        border: 1px solid var(--border);
+        background: linear-gradient(var(--panel-solid) 60%, var(--badge-color) 60%);
+        clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
+      }
+      & :is(.entry-label, .finder-cell-date, .finder-cell-size, .finder-cell-kind) {
+        font-size: .8125rem;
+        line-height: 1.2308;
+        font-weight: 510;
+      }
+      & .finder-cell-kind { padding-right: 34px; }
+
+      /* Paint empty space without adding rows to selection or virtualization. */
+      & .entry-list::after {
+        content: "";
+        flex: 1;
+        margin-inline: 10px;
+        pointer-events: none;
+        --period: calc(2 * var(--finder-pitch));
+        --end: var(--finder-stripe) 94%, transparent 100%;
+        background-image:
+          radial-gradient(ellipse 8px calc(var(--finder-pitch) / 2) at right 25%, var(--end)),
+          linear-gradient(var(--finder-stripe) 50%, transparent 50%),
+          radial-gradient(ellipse 8px calc(var(--finder-pitch) / 2) at left 25%, var(--end));
+        background-repeat: repeat-y;
+        background-size: 8px var(--period), calc(100% - 16px) var(--period), 8px var(--period);
+        background-position: left top, center top, right top;
+      }
+      & .entry-list:has(> .finder-stripe:last-child)::after {
+        background-position-y: var(--finder-pitch);
+      }
+    }
+    @supports selector(::-webkit-scrollbar) {
+      .files-shell.is-finder .finder-table-shell.is-finder-table {
+        scrollbar-gutter: stable;
+      }
+      .files-shell.is-finder .is-finder-table::-webkit-scrollbar { width: 12px; }
+      .files-shell.is-finder .is-finder-table::-webkit-scrollbar-thumb {
+        border: 3px solid var(--bg);
+        border-radius: var(--ui-control-radius);
+        background: var(--muted);
+      }
+    }
+  }
+}

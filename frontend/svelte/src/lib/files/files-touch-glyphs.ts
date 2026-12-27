@@ -1,0 +1,18 @@
+export const touchGlyphs = {
+  upload: "M12 15V4M7 9l5-5 5 5M4 16v4h16v-4",
+  direction: "M6 4v16m-4-5 4 5 4-5M18 20V4m-4 5 4-5 4 5",
+  copy: "M8 8h12v13H8zM4 16H3V3h12v2",
+  refresh: "M20 5v6h-6M20 11a8 8 0 1 0-1 5",
+  preview: "M2 12q10-14 20 0-10 14-20 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+  split: "M3 4h18v16H3zM12 4v16",
+  transfer: "M3 8h17l-5-5M21 16H4l5 5",
+  storage: "M4 5h16l2 11v3H2v-3zM3 14h18M6 17h2",
+  shelf: "M3 10v10h18V10M12 3v11m-4-4 4 4 4-4",
+  commands: "M5 7l5 5-5 5M13 17h6",
+  tab: "M3 5h18v14H3zM8 12h8m-4-4v8",
+  jump: "M5 5h5M5 5v14h14M9 15 20 4M13 4h7v7",
+  bookmark: "M6 3h12v18l-6-4-6 4z",
+  undo: "M9 5l-6 6 6 6M3 11h11q7 0 7 8",
+  redo: "M15 5l6 6-6 6M21 11H10q-7 0-7 8",
+  hidden: "M3 4l18 16M4 9l-2 3q8 11 16 4M8 6q8-4 14 6l-2 3",
+} as const;

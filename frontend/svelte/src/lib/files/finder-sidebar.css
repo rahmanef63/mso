@@ -1,0 +1,113 @@
+/* The window owns the rail geometry and the space above its first action. */
+@media (hover: hover) and (pointer: fine) {
+  @container files-shell (min-width: 800px) {
+    .files-shell.is-finder .files-sidebar {
+      --place-height: 24px;
+      --place-inset: 4px;
+      --rail-type: .6875rem;
+      --place-indent: calc(var(--place-inset) + 28px);
+      --rail-secondary: color-mix(in srgb, var(--label) 75%, transparent);
+      gap: 0;
+      padding-inline: 10px;
+      padding-bottom: 8px;
+    }
+
+    .files-shell.is-finder .files-sidebar > * {
+      flex-shrink: 0;
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-group-title {
+      margin: 0;
+      padding: 17px 0 8px 8px;
+      font-size: var(--rail-type);
+      line-height: .875rem;
+      font-weight: 700;
+      letter-spacing: normal;
+      color: var(--rail-secondary);
+    }
+
+    .files-shell.is-finder .files-sidebar :is(.place-item, .usage-host-btn) {
+      margin: 0;
+      padding: 4px 8px 4px var(--place-inset);
+      min-height: var(--place-height);
+      gap: 4px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--label);
+      font-size: var(--rail-type);
+      line-height: 1rem;
+      font-weight: 510;
+    }
+
+    .files-shell.is-finder .files-sidebar :is(.place-item, .usage-host-btn, .sidebar-dropzone):hover {
+      background: color-mix(in srgb, var(--fill) 55%, transparent);
+    }
+
+    .files-shell.is-finder .files-sidebar .place-item.active {
+      background: color-mix(in srgb, var(--label) 7%, transparent);
+      color: var(--label);
+      font-weight: 510;
+    }
+
+    .files-shell.is-finder .files-sidebar .place-glyph,
+    .files-shell.is-finder .files-sidebar .place-item.active .place-glyph,
+    .files-shell.is-finder .files-sidebar .usage-host-btn svg {
+      width: 24px;
+      height: 16px;
+      justify-content: center;
+      color: var(--tint);
+      stroke: currentColor;
+    }
+
+    .files-shell.is-finder .files-sidebar .place-glyph svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-bm-row .place-item {
+      padding-right: calc(var(--place-height) + 4px);
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-bm-remove {
+      width: var(--place-height);
+      height: var(--place-height);
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-bm-row .place-item.active + .sidebar-bm-remove {
+      color: var(--label);
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-usage {
+      padding: 0 var(--place-inset) 0 0;
+      gap: 2px;
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-usage .usage-refresh-btn {
+      min-height: var(--place-height);
+      color: var(--label);
+    }
+
+    .files-shell.is-finder .files-sidebar :is(.usage-track, .usage-text) {
+      margin-left: var(--place-indent);
+    }
+
+    .files-shell.is-finder .files-sidebar :is(.usage-text, .sidebar-kbd, .dropzone-hint) {
+      font-family: inherit;
+      font-size: var(--rail-type);
+      color: var(--rail-secondary);
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-dropzone {
+      border: 0;
+      padding: 8px;
+      background: transparent;
+    }
+
+    .files-shell.is-finder .files-sidebar .sidebar-dropzone:is(.is-hover, .has-items),
+    .files-shell.is-finder .files-sidebar .place-item.is-drop-target {
+      background: color-mix(in srgb, var(--tint) 14%, transparent);
+      outline: 2px solid var(--tint);
+      outline-offset: -2px;
+    }
+  }
+}

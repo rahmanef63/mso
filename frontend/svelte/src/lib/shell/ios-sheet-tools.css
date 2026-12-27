@@ -1,0 +1,179 @@
+/* The app supplies the middle actions and large title. The shell retains the
+   existing Back, Assistant and Close buttons, home gesture and safe areas. */
+.ios-shell:is(
+  [data-sheet-app="files"],
+  [data-sheet-app="assistant"]:has(.assistant-shell .cockpit-grid),
+  [data-sheet-app="processes"],
+  [data-sheet-app="settings"]:has(.settings-root[data-settings-active="models"])
+) {
+  --touch-rail: 0px;
+  --touch-target: max(44px, 2.75rem);
+  --touch-rail-bg: color-mix(in srgb, var(--grouped) 86%, var(--label) 14%);
+  --touch-sheet-bg: var(--grouped);
+  --touch-leading: clamp(12px, 6.22%, 25px);
+  --touch-trailing: 10px;
+
+  & .ios-home-stage[hidden] { display: none; }
+  & .ios-sheet-stage {
+    position: relative;
+    background: var(--touch-sheet-bg);
+  }
+
+  & .ios-sheet-stage > .mobile-app-bar.is-ios {
+    position: absolute;
+    inset: 0 0 auto var(--touch-rail);
+    margin: 0;
+    padding: 0 var(--touch-trailing) 0 var(--touch-leading);
+    min-height: var(--touch-target);
+    height: var(--touch-target);
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+    overflow: visible;
+  }
+  & .mobile-app-bar .mab-title,
+  & .mobile-app-bar .mab-back-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  & .mobile-app-bar .mab-btn {
+    position: relative;
+    display: grid;
+    place-content: center;
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+    min-height: var(--touch-target);
+    padding: 0;
+    margin: 0;
+    color: var(--label);
+    background: var(--glass-bg);
+    border-radius: 50%;
+    box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    pointer-events: auto;
+  }
+  & .mobile-app-bar .mab-btn:active { background: var(--fill); }
+  & .mobile-app-bar .mab-btn:focus-visible { outline-offset: -3px; }
+  & .mab-actions { display: flex; gap: 8px; }
+  & .ios-sheet-footer { background: var(--touch-sheet-bg); }
+
+  /* A real phone supplies its native safe area. Only the simulated status
+     bar receives preview dimensions. */
+  & .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
+    height: 62px;
+    min-height: 62px;
+    padding: 0 clamp(16px, 10%, 50px);
+    background: var(--touch-sheet-bg);
+  }
+  & .ios-status-bar .ios-time {
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 590;
+    letter-spacing: normal;
+  }
+  & .ios-status-bar .ios-dynamic-island {
+    width: 125px;
+    height: 37px;
+    top: 14px;
+  }
+
+  &.is-pad-mode.is-framed {
+    container-type: inline-size;
+    --touch-rail: clamp(256px, 32cqi, 320px);
+    &[data-sheet-app="processes"],
+    &[data-sheet-app="assistant"]:not(:has(.has-threads:not(.overlayThreads))) { --touch-rail: 0px; }
+    --touch-leading: 10px;
+    --touch-trailing: 22px;
+    --touch-sheet-bg: var(--card);
+    --touch-split-bg: linear-gradient(to right, var(--touch-rail-bg) var(--touch-rail), var(--touch-sheet-bg) var(--touch-rail));
+    /* A live tablet app fills the available screen, independent of the Home bezel. */
+    padding: 0;
+    & .ios-device-screen.is-pad-mode {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    & .ios-device-screen .ios-status-bar.workspace-header.is-app-open.is-pad:not(.is-fluid) {
+      min-height: 32px;
+      height: 32px;
+      padding-inline: 16px;
+      background: var(--touch-split-bg);
+    }
+    & .ios-status-bar .ios-time { font-size: .875rem; line-height: 1rem; }
+    & .mab-actions { gap: 12px; }
+    & .ios-sheet-footer { background: var(--touch-split-bg); }
+  }
+
+  @media (max-height: 500px) {
+    & .ios-device-screen .ios-status-bar.workspace-header.is-app-open:not(.is-fluid) {
+      min-height: 0;
+      height: 0;
+    }
+  }
+}
+
+/* The monitor has no rail. Alfa releases its leading column when Chats closes. */
+.ios-shell.is-app-open[data-sheet-app]:is([data-sheet-app="processes"], [data-sheet-app="assistant"]) {
+  --touch-leading: 16px;
+  --touch-trailing: 16px;
+  --touch-title-inset: 16px;
+  --touch-title-y: 54px;
+
+  &.is-pad-mode {
+    --touch-leading: 10px;
+    --touch-trailing: 10px;
+    --touch-title-inset: 20px;
+    --touch-title-y: 58px;
+  }
+  &[data-sheet-app="assistant"] {
+    & .mobile-app-bar .mab-ai { display: none; }
+    /* Keep the shell's close button clear in both overlay and docked layouts. */
+    & .drawer-pane { margin-block-start: var(--touch-target); }
+    &.is-pad-mode:has(.has-threads:not(.overlayThreads)) {
+      --touch-rail: 20rem;
+      --touch-trailing: 22px;
+      --touch-rail-bg: var(--sidebar);
+    }
+  }
+  &[data-sheet-app="processes"] {
+    & .ios-sheet-stage > .mobile-app-bar.is-ios {
+      position: relative;
+      inset: auto;
+      align-items: flex-start;
+      flex: none;
+      height: auto;
+      min-height: calc(var(--touch-title-y) + max(41px, 2.5625rem * var(--text-zoom, 1)) + 10px);
+    }
+    & .mobile-app-bar.is-ios .mab-title {
+      top: var(--touch-title-y);
+      left: var(--touch-title-inset);
+      width: calc(100% - 2 * var(--touch-title-inset));
+      height: auto;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      clip-path: none;
+      text-align: left;
+      font-size: calc(2.125rem * var(--text-zoom, 1));
+      font-weight: 700;
+      line-height: calc(41 / 34);
+      letter-spacing: .025rem;
+    }
+    &:not(.is-pad-mode) .mobile-app-bar.is-ios { min-height: max(125px, 7.8125rem * var(--text-zoom, 1)); }
+    @media (max-height: 500px) {
+      & .ios-sheet-stage > .mobile-app-bar.is-ios { min-height: var(--touch-target); }
+      & .mobile-app-bar.is-ios .mab-title { clip-path: inset(50%); }
+    }
+  }
+}
