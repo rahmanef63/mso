@@ -176,6 +176,9 @@
 }
 
 /* 4440:8164. Keep the macOS toolbar local to the conversation. */
+.win-frame:is([data-chrome="macos"], [data-chrome="ios"]) .assistant-shell .chat-header strong span {
+  font-weight: 700;
+}
 .win-frame[data-chrome="macos"] .assistant-shell .threads-pane { padding-bottom: 0.625rem; }
 .win-frame[data-chrome="macos"] .assistant-shell .chat-header {
   flex: none;
@@ -224,7 +227,6 @@
     max-width: 100%;
     font-size: calc(2.125rem * var(--text-zoom, 1));
     line-height: calc(41 / 34);
-    font-weight: 700;
     letter-spacing: 0.025rem;
   }
 }

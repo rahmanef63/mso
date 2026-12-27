@@ -6,15 +6,15 @@ const phone = { width: 402, height: 874 };
 const desktop = { width: 1512, height: 982 };
 
 const catalog = [
-  { id: "fixture-basic", name: "Basic" },
+  { id: "alfa", name: "Basic" },
   { id: "fixture-orbit", name: "Orbit", reasoning: true, vision: true },
-].map((entry) => ({ ...entry, provider: "anthropic", ref: "anthropic/" + entry.id }));
+].map((entry) => ({ ...entry, provider: "demo", ref: "demo/" + entry.id }));
 const responses = new Map([
-  ["/api/config", { provider: "anthropic", model: catalog[0].id, offlineDemo: true,
-    providers: [{ id: "anthropic", name: "Anthropic", hasKey: false,
+  ["/api/config", { provider: "demo", model: catalog[0].id, offlineDemo: true,
+    providers: [{ id: "demo", name: "Demo", hasKey: false,
       alfa: { status: "sample", revision: "offline", models: [catalog[0].id], disabled: [], expiresAt: 0 } }],
     hasApiKey: false, tokenSaver: "off" }],
-  ["/api/models/providers", { providers: [{ id: "anthropic", name: "Anthropic", modelCount: catalog.length }] }],
+  ["/api/models/providers", { providers: [{ id: "demo", name: "Demo", modelCount: catalog.length }] }],
   ["/api/models", { models: catalog }],
 ]);
 
