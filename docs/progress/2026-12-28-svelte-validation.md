@@ -1,0 +1,9 @@
+# Svelte validation on a clean release snapshot
+
+The Bun server routes API requests and serves the static SvelteKit shell. The Rust host owns selected routes. None of the three locked dependency trees on #596 resolves Next.js, React or React DOM. The old client manifest parser had one test caller. Its replacement exercises the emitted Svelte entry graph, checks compression totals and lazy-engine exclusion, and rejects invalid or escaping references. Keep migration, retired-route, process safety, proxy, SDK and authorization checks.
+
+The full preflight previously ran the checkout's Svelte checks, build and browser suite when selected, then ran them again on an archive. It now runs the shared core, strict audits and one mandatory archived Svelte suite. The archive installs frozen dependencies, verifies the build revision, checks the bundle budget, and exercises browser journeys. Release checks must start and finish on the same clean commit. Standalone verification, the smart selector and updater export remain separate. The served-asset probe requires a Svelte JS entry and rejects incomplete graphs over its existing limit.
+
+For reproducibility, compare clean full-history clones with the same frozen dependencies and MSO_VERIFY_FULL=1 using bun run pr:local. Keep scanner preflight and the remote matrix separate. Eight alternating pairs against the same #596 tree and production assets gave identical verbose architecture and complete bundle reports. Median local wall times were 527 to 472 ms and 67 to 58 ms respectively. These are component measurements. The full candidate gate and hosted CI need their own receipts.
+
+Revert the scoped commits through review if validation regresses. Preserve the same security scans, build budget, browser journeys and private updater rollback checks.
