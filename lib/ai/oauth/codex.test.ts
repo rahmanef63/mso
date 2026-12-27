@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { codexModels, decodeAccountId, ensureFreshCodex } from "./codex";
+import { CODEX, codexModels, decodeAccountId, ensureFreshCodex } from "./codex";
 
 describe("decodeAccountId", () => {
   it("reads chatgpt_account_id from the token JWT payload", () => {
@@ -31,11 +31,23 @@ it("sends only the bound bearer and fixed public headers to the models endpoint"
   const bundle = stored();
   expect(await codexModels(bundle)).toEqual(["first", "second", "third"]);
   expect(await codexModels(bundle)).toEqual(["alternate"]);
-  for (const [url, init] of fetch.mock.calls) {
-    expect(url).toBe("https://chatgpt.com/backend-api/codex/models?client_version=1.0.0");
-    expect(init).toEqual({ redirect: "error", signal: expect.any(AbortSignal), headers: {
+  expect(Object.isFrozen(CODEX)).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const call of fetch.mock.calls) {
+    expect(call).toHaveLength(1);
+    const [request] = call;
+    expect(request).toBeInstanceOf(Request);
+    expect(request.url).toBe("https://chatgpt.com/backend-api/codex/models?client_version=1.0.0");
+    expect(request.method).toBe("GET");
+    expect(request.signal).toBeInstanceOf(AbortSignal);
+    expect(request.redirect).toBe("error");
+    expect(request.credentials).toBe("omit");
+    expect(request.referrerPolicy).toBe("no-referrer");
+    expect(request.cache).toBe("no-store");
+    expect(request.body).toBeNull();
+    expect(Object.fromEntries(request.headers)).toEqual({
       authorization: "Bearer " + bundle.access, accept: "application/json", originator: "codex_cli_rs",
-    } });
+    });
   }
 });
 
@@ -85,4 +97,37 @@ it("binds legacy refreshes only when the new token has a valid account claim", a
   }
   fetch.mockResolvedValueOnce(Response.json({ access_token: jwt("acct_123") }));
   expect(await ensureFreshCodex(legacy)).toMatchObject({ accountId: "acct_123", refresh: legacy.refresh });
+});
+
+
+it("rejects non-OAuth, inherited, accessor and coercible credentials without sending anything", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const bundle = stored();
+  const read = vi.fn(() => bundle.access);
+  const stringify = vi.fn(() => bundle.access);
+  const masquerading = { split: () => bundle.access.split("."), toString: stringify };
+  for (const bad of [
+    Object.create(bundle),
+    { ...bundle, kind: "key" },
+    { ...bundle, get access() { return read(); } },
+    { ...bundle, access: masquerading },
+    { ...bundle, access: bundle.access + "\n" },
+    { ...bundle, access: bundle.access + ".extra" },
+  ]) expect(await codexModels(bad)).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
+  expect(stringify).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("refuses a response marked as redirected even if it reports success", async () => {
+  const response = Response.json({ models: ["other"] });
+  Object.defineProperty(response, "redirected", { value: true });
+  const changed = Response.json({ data: ["other"] });
+  Object.defineProperty(changed, "url", { value: "https://invalid.example/models" });
+  const fetch = vi.fn().mockResolvedValueOnce(response).mockResolvedValueOnce(changed);
+  vi.stubGlobal("fetch", fetch);
+  expect(await codexModels(stored())).toEqual([]);
+  expect(await codexModels(stored())).toEqual([]);
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
