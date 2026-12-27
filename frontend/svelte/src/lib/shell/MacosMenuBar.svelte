@@ -745,18 +745,18 @@
     top: calc(100% + 6px);
     left: 0;
     z-index: 20;
-    width: 260px;
+    width: var(--command-menu-width);
     max-width: calc(100vw - 10px);
     overflow: hidden auto;
     overscroll-behavior: contain;
-    padding: 5px 12px;
-    border-radius: 12px;
+    padding: var(--command-menu-padding);
+    border-radius: var(--command-menu-radius);
     color: var(--label);
-    background: color-mix(in srgb, var(--glass-bg) 32%, var(--panel-solid));
+    background: var(--command-menu-bg);
     box-shadow: 0 0 0 1px var(--sep), 0 14px 44px var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
     -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
     backdrop-filter: blur(var(--blur)) saturate(180%);
-    font-weight: 510;
+    font: var(--command-menu-type);
   }
 
   .menu-dropdown.shell-choices { width: 228px; z-index: 21; }
@@ -768,7 +768,7 @@
     position: relative;
     display: flex;
     width: 100%;
-    min-height: 24px;
+    min-height: var(--command-menu-height);
     isolation: isolate;
     padding: 4px 0 4px 24px;
     gap: 8px;

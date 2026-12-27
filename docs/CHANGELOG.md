@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `shell` align device lists, settings search and file actions across responsive layouts
 - `shell` align assistant and process panes, compact Files and settings focus
 
 **Fixed**

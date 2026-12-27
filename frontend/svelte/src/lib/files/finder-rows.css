@@ -1,3 +1,17 @@
+.files-shell.is-finder .list-thumbnail {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+}
+.files-shell.is-finder .list-thumbnail :is(.list-img-thumb, .list-media-dot) {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
 /* The compact Finder list uses the window width for density and the actual
    table width for column visibility when preview or split panes are open. */
 @media (hover: hover) and (pointer: fine) {

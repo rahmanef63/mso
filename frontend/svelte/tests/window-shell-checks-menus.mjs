@@ -109,8 +109,25 @@ async function exercise(ctx, shell) {
   page.setDefaultTimeout(7000);
   try {
     const { files, requests, names } = await syntheticFiles(page, shell);
-    if (desktop) await desktopMenu(page);
-    else await touchMenu(page);
+    if (desktop) {
+      await desktopMenu(page);
+      const previews = files.locator(".list-thumbnail");
+      await expect(previews).toHaveCount(names.length);
+      const loaded = previews.locator("img");
+      await expect(loaded).toHaveCount(1);
+      await expect.poll(() => loaded.evaluate((img) => img.naturalWidth)).toBe(160);
+      const dimensions = await loaded.evaluate((img) =>
+        [img.parentElement.offsetWidth, img.parentElement.offsetHeight, img.offsetWidth, img.offsetHeight]);
+      assert.deepEqual(dimensions, [18, 18, 14, 14]);
+      assert.ok(requests.every(([, thumb]) => thumb), "The list only requests small thumbnails");
+      const trigger = files.getByRole("button", { name: "Actions for " + names[0], exact: true });
+      await trigger.click();
+      const menu = files.locator(".entry-menu-wrap .files-popover:popover-open");
+      await expect(menu).toHaveCSS("width", "260px");
+      await expect(menu.locator("a")).toHaveCSS("height", "24px");
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    } else await touchMenu(page);
     const modes = files.locator(desktop ? ".file-modes" : ".touch-modes");
     const switchView = (name) => modes.getByRole("button", { name, exact: true }).click();
     await switchView("Icons");

@@ -8,6 +8,39 @@
 .settings-root .sidebar-nav .settings-group-heading { font-size: 12px; }
 .settings-root .sidebar-item .sidebar-label { flex: 1; min-width: 0; }
 .settings-root .sidebar-item .sidebar-chevron { display: none; }
+@media (any-pointer: coarse) {
+  .split-settings.is-macos .sidebar-search input {
+    min-height: var(--ui-control-height);
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* Standalone inset lists use the same 648px limit on tablet and 20px gutters on phone. */
+.ios-settings-wrap:not(.has-detail) {
+  padding-inline: 1.25rem;
+
+  & .ios-root-pane {
+    width: min(100%, 40.5rem);
+    margin-inline: auto;
+    --settings-group-radius: 1.625rem;
+  }
+
+  & :is(.ios-search-input, .ios-row-label) {
+    font-size: calc(1.0625rem * var(--text-zoom, 1));
+    line-height: calc(22 / 17);
+    letter-spacing: -.0253em;
+    font-weight: 400;
+  }
+
+  & .ios-group-row {
+    min-height: max(var(--ui-control-height), 3.25rem);
+    padding-inline: 1rem;
+  }
+
+  & .ios-group-row:focus-visible { outline-offset: -3px; }
+  & .settings-current { min-width: 0; max-width: 38%; overflow-wrap: anywhere; }
+}
+
 .settings-root .ios-inset-group {
   border: 0;
   box-shadow: none;
@@ -16,10 +49,16 @@
 }
 .settings-root .ios-group-row { background: var(--card); }
 .settings-group-heading + .ios-group-row,
-.ios-group-row:first-child { border-radius: 12px 12px 0 0; }
+.ios-group-row:first-child {
+  border-start-start-radius: var(--settings-group-radius, 12px);
+  border-start-end-radius: var(--settings-group-radius, 12px);
+}
 .ios-group-row:has(+ .settings-group-heading),
-.ios-group-row:last-child { border-radius: 0 0 12px 12px; border: 0; }
-.settings-root .ios-group-row:only-child { border-radius: 12px; }
+.ios-group-row:last-child {
+  border-end-start-radius: var(--settings-group-radius, 12px);
+  border-end-end-radius: var(--settings-group-radius, 12px);
+  border: 0;
+}
 .settings-current { font-size: 0.75rem; color: var(--muted); }
 .settings-root .m3-settings-list .settings-group-heading { color: var(--text); }
 .settings-root .appearance-summary { gap: 1rem; }

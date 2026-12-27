@@ -314,6 +314,12 @@
 
 /* 1. macOS: Liquid Glass Aurora mesh, Sonoma/Tahoe widgets, 12px floating windows */
 .workspace[data-chrome="macos"] {
+  --command-menu-width: 260px;
+  --command-menu-padding: 5px 12px;
+  --command-menu-radius: 12px;
+  --command-menu-height: 24px;
+  --command-menu-type: 510 calc(.8125rem * var(--text-zoom, 1)) / calc(1rem * var(--text-zoom, 1)) var(--font-sans);
+  --command-menu-bg: color-mix(in srgb, var(--glass-bg) 32%, var(--panel-solid));
   background-image:
     url("/wallpapers/aurora.webp"),
     radial-gradient(120% 90% at 12% 8%, #bcdcff 0%, transparent 55%),
