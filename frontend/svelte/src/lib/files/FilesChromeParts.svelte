@@ -123,6 +123,8 @@
         type="button"
         class="place-item"
         class:active={currentPath === place.path}
+        aria-current={variant === "finder" && currentPath === place.path ? "location" : undefined}
+        title={variant === "finder" ? place.label : undefined}
         data-drop-dir={place.path}
         onclick={() => onNavigate(place.path)}
       >
@@ -149,6 +151,7 @@
             type="button"
             class="place-item"
             class:active={currentPath === bm.path}
+            aria-current={variant === "finder" && currentPath === bm.path ? "location" : undefined}
             data-drop-dir={bm.path}
             title={bm.path}
             onclick={() => onNavigate(bm.path)}
@@ -175,7 +178,7 @@
     {#if variant !== "explorer"}
     <p class="sidebar-group-title">Workspace</p>
     {#if onToggleSplit}
-      <button type="button" class="place-item" class:active={splitOpen} onclick={onToggleSplit}>
+      <button type="button" class="place-item" class:active={splitOpen} aria-pressed={splitOpen} onclick={onToggleSplit}>
         <span class="place-glyph" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M12 4v16" />

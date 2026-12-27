@@ -121,6 +121,11 @@
     onToggleMenu(entry.name);
   }
 
+  const finderColumns = [
+    ["name", "Name", "is-name"], ["mtime", "Date Modified", "is-date"],
+    ["size", "Size", "is-size"], ["kind", "Kind", "is-kind"],
+  ] as const;
+
   const sortArrow = (field: "name" | "size" | "mtime" | "kind") =>
     (sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 </script>
@@ -136,10 +141,14 @@
     </div>
   {:else if isFinder}
     <div class="finder-list-head" role="group" aria-label="Sort files">
-      <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn?.("name")}>Name{sortArrow("name")}</button>
-      <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn?.("mtime")}>Date Modified{sortArrow("mtime")}</button>
-      <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn?.("size")}>Size{sortArrow("size")}</button>
-      <button type="button" class="finder-col-btn is-kind" onclick={() => onSortColumn?.("kind")}>Kind{sortArrow("kind")}</button>
+      {#each finderColumns as [field, label, column]}
+        {@const active = sortField === field}
+        <button type="button" class="finder-col-btn {column}" class:is-sorted={active}
+          aria-label={active ? `${label}, sorted ${sortDir === "asc" ? "ascending" : "descending"}` : label}
+          onclick={() => onSortColumn?.(field)}>
+          {label}{#if active}<span class="sort-direction" class:descending={sortDir === "desc"} aria-hidden="true">{sortArrow(field)}</span>{/if}
+        </button>
+      {/each}
     </div>
   {/if}
   <ul
@@ -150,11 +159,12 @@
     style:padding-top={`${padTop}px`}
     style:padding-bottom={`${padBottom}px`}
   >
-    {#each mounted as entry (entry.name)}
+    {#each mounted as entry, index (entry.name)}
       {@const visual = entryVisualFor(entry)}
       {@const isRowSelected = selectedNames.has(entry.name) || (selectedNames.size === 0 && (selectedName === entry.name || previewName === entry.name))}
       <li
         class="entry-item"
+        class:finder-stripe={isFinder && (range.start + index) % 2 === 0}
         class:selected={isRowSelected}
         class:menu-open={openMenuName === entry.name || confirmDeleteName === entry.name}
         draggable={!busy && renamingName !== entry.name}

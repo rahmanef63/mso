@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FinderRailToggle from "./FinderRailToggle.svelte";
   import FilesLocation from "./FilesLocation.svelte";
   import FilesMenu from "./FilesMenu.svelte";
   import FilesTypeFilter from "./FilesTypeFilter.svelte";
@@ -143,7 +144,8 @@
   <FilesLocation bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
 {/snippet}
 
-<header class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={variant === "ios-files"}>
+{#if finder}<FinderRailToggle />{/if}
+<header data-window-grip={finder || undefined} class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={variant === "ios-files"}>
   <div class="files-nav">{@render history()}</div>
   <div class="files-tools">
     {#if explorer}
@@ -184,6 +186,14 @@
     {@render more()}
   </div>
   <div class="folder-search">
+    {#if finder}
+      <svg class="finder-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/>
+      </svg>
+      <svg class="finder-filter-icon" class:active={fileType !== "all"} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 6h18M6 12h12M10 18h4"/>
+      </svg>
+    {/if}
     <input bind:this={filter} aria-label={`Search ${folderTitle}`} type="search" bind:value={filterText} placeholder="Search" />
     <FilesTypeFilter bind:fileType />
   </div>

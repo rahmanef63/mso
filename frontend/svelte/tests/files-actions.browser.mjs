@@ -3,10 +3,12 @@ import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
 
 const fixture = await startFixture();
 try {
-  for (const shell of ["macos", "windows", "dashboard", "ios", "android"]) {
+  for (const profile of ["macos", "macos-touch", "windows", "dashboard", "ios", "android"]) {
+    const shell = profile === "macos-touch" ? "macos" : profile;
     const phone = shell === "ios" || shell === "android";
     const page = await fixture.browser.newPage({
       viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 850 },
+      hasTouch: phone || profile === "macos-touch",
       reducedMotion: "reduce", serviceWorkers: "block",
       colorScheme: shell === "windows" || shell === "android" ? "dark" : "light",
     });
@@ -82,8 +84,19 @@ try {
     const check = files.getByRole("checkbox", { name: "Select file.txt" });
     const label = files.locator("label").filter({ has: page.getByRole("checkbox", { name: "Select file.txt" }) });
     const hit = await label.boundingBox();
-    const target = shell === "android" ? 48 : 44;
-    assert.ok(hit.width >= target && hit.height >= target);
+    if (profile === "macos") {
+      // Finder uses tightly spaced rows when the primary input is a precise pointer.
+      const row = await files.locator('[data-entry-row="file.txt"]').boundingBox();
+      assert.equal(row.height, 20);
+      assert.equal(hit.height, row.height);
+      assert.ok(hit.width >= 21 && hit.y === row.y);
+      assert.equal((await files.locator(".finder-list-head").boundingBox()).height, 28);
+      assert.equal((await files.locator(".files-sidebar").boundingBox()).width, 240);
+      assert.equal((await files.getByRole("searchbox").boundingBox()).width, 130);
+    } else {
+      const target = shell === "android" ? 48 : 44;
+      assert.ok(hit.width >= target && hit.height >= target);
+    }
     await label.click({ position: { x: 4, y: 4 } });
     assert.ok(await check.isChecked());
     await button("Clear").click();
@@ -115,7 +128,7 @@ try {
     assert.ok(await files.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     assert.deepEqual(errors, []);
     await page.close();
-    console.log(`PASS Files ${shell} creation, focus, validation, permission, retry, row actions and filters`);
+    console.log(`PASS Files ${profile} creation, focus, validation, permission, retry, row actions and filters`);
   }
 } finally {
   await fixture.stop();

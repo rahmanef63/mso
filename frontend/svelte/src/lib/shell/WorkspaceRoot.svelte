@@ -392,7 +392,7 @@
 
   function openApp(app: string, title: string, payload?: unknown, multi = false) {
     closeShellOverlays();
-    const { w, h, x, y } = initialWindowRect(app, desktopBounds);
+    const { w, h, x, y } = initialWindowRect(app, desktopBounds, resolvedChrome);
     const before = winStore.getState().order.length;
     const id = winStore.openWindow(app, title, { w, h }, payload, multi ? { multi: true } : undefined);
     const next = winStore.getState();

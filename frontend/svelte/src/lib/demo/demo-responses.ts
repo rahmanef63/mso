@@ -1,3 +1,4 @@
+import { DEFAULT_FONT_SCALE } from "../shell/desktop-font-scale.ts";
 import { buildStaticGetMap, HOME, TS, EPOCH } from "./demo-fixtures.ts";
 import { demoAssistantGet } from "./demo-assistant.ts";
 import { demoInfraGet } from "./demo-infra.ts";
@@ -39,7 +40,7 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
   const fs = createVirtualFs(), staticGet = buildStaticGetMap();
   const devices = demoDevices(EPOCH);
   let prefs: Record<string, unknown> = {
-    tweaks: { theme: "system", reducedMotion: false, reduceGlass: false, highContrast: false, fontScale: 100, shell: { desktop: "macos", mobile: "ios" }, wallpaper: "auto" },
+    tweaks: { theme: "system", reducedMotion: false, reduceGlass: false, highContrast: false, fontScale: DEFAULT_FONT_SCALE, shell: { desktop: "macos", mobile: "ios" }, wallpaper: "auto" },
     quicklinks: [{ id: "ql-docs", title: "MSO Docs", url: "https://example.com/mso-docs" }], updates: { auto: false, channel: "stable" }, updatedAt: EPOCH,
   };
   let account: Record<string, unknown> = { name: "Demo Operator", icon: { type: "preset", id: "spark" } };

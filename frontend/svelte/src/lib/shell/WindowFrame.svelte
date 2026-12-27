@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import "./finder-window.css";
   import SnapLayoutMenu from "./SnapLayoutMenu.svelte";
   import AppSquircleIcon from "./AppSquircleIcon.svelte";
   import { trackWindowPointer } from "./window-pointer.ts";
@@ -188,6 +189,12 @@
     return Boolean(target.closest("button, .win-controls, .snap-popover, .win-pin-btn"));
   }
 
+  // Toolbars can lend their empty space to the frame without moving app controls.
+  function isToolbarGrip(target: EventTarget | null) {
+    return target instanceof Element && !!target.closest("[data-window-grip]")
+      && !target.closest("button, input, select, label, a, form, nav, [role=dialog], [role=menu]");
+  }
+
   function finishInteraction() {
     activeCleanup = null;
     liveRect = null;
@@ -346,7 +353,13 @@
   aria-label={win.title}
   tabindex="-1"
   style={framelessMobile ? "" : frameStyle}
-  onpointerdown={() => onFocus(win.id)}
+  onpointerdown={(event) => {
+    if (floating && !framelessMobile && isToolbarGrip(event.target)) startTitlebarDrag(event);
+    else onFocus(win.id);
+  }}
+  ondblclick={(event) => {
+    if (floating && !framelessMobile && isToolbarGrip(event.target)) handleTitlebarDblClick(event);
+  }}
 >
   {#if !framelessMobile}
   <div

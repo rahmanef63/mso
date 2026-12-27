@@ -65,3 +65,12 @@ test("each launcher has an opening size that fits the available work area", () =
   assert.ok(initialWindowRect("workflows", bounds).w > initialWindowRect("files", bounds).w);
   assert.ok(initialWindowRect("files", bounds).w > initialWindowRect("clipboard", bounds).w);
 });
+
+test("Files opens at the desktop reference size only on macOS and still fits smaller work areas", () => {
+  const bounds = { width: 1512, height: 880 };
+  const desktop = initialWindowRect("files", bounds, "macos");
+  assert.deepEqual(desktop, { w: 1200, h: 600, x: 156, y: 140 });
+  assert.deepEqual(initialWindowRect("files", bounds, "windows"), initialWindowRect("files", bounds));
+  assert.deepEqual(initialWindowRect("files", { width: 720, height: 480 }, "macos"), { w: 672, h: 432, x: 24, y: 24 });
+  assert.deepEqual(initialWindowRect("settings", bounds, "macos"), initialWindowRect("settings", bounds));
+});
