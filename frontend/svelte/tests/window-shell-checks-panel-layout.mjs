@@ -70,8 +70,20 @@ async function alfa(frame, resize, touch) {
     assert.ok(Math.abs(rail.x + rail.width - content.x) <= 1, "sidebar and chat meet without overlap");
   };
   await wide();
+  const toggle = frame.locator(".tools-toggle");
+  const checkInspector = async () => {
+    await toggle.click();
+    const close = frame.getByRole("button", { name: "Close inspector", exact: true });
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect(close).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+    await expect(input).toHaveValue("Unsaved fixture draft");
+  };
   await input.fill("Unsaved fixture draft");
+  await checkInspector();
   await resize(touch ? phone.width : 600);
+  await checkInspector();
   await frame.locator(".show-chats").click();
   await expect(frame.locator(".room-backdrop")).toHaveCount(1);
   await expect(chat).toHaveJSProperty("inert", true);

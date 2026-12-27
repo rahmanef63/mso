@@ -138,7 +138,8 @@
   }
   &[data-sheet-app="assistant"] {
     & .mobile-app-bar .mab-ai { display: none; }
-    & .compact .drawer-pane { inset-block-start: var(--touch-target); }
+    /* Keep the shell's close button clear in both overlay and docked layouts. */
+    & .drawer-pane { margin-block-start: var(--touch-target); }
     &.is-pad-mode:has(.has-threads:not(.overlayThreads)) {
       --touch-rail: 20rem;
       --touch-trailing: 22px;
