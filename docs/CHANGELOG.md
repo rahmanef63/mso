@@ -8,11 +8,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
 - `shell` align assistant and process panes, compact Files and settings focus
 
 **Fixed**
 
+- `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
 - `shell` align Alfa title weight and use the supported offline model fixture
