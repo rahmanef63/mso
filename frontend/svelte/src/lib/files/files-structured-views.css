@@ -20,7 +20,7 @@
   --view-type: var(--touch-body);
   --view-small: calc(.875rem * var(--text-zoom, 1));
   --view-inset: .5rem;
-  --view-radius: 1.625rem;
+  --view-radius: var(--touch-group-radius, var(--feature-panel-radius));
   --view-check: var(--touch-target);
   --view-surface: var(--card);
   --view-selected: color-mix(in srgb, var(--accent) 12%, var(--card));

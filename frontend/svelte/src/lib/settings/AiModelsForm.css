@@ -18,7 +18,7 @@
   --model-row: 3.25rem;
   --model-inset: 1rem;
   --model-group: var(--card);
-  --model-radius: 1.625rem;
+  --model-radius: var(--touch-group-radius, var(--feature-panel-radius));
   --model-size: calc(1.0625rem * var(--text-zoom, 1));
   --model-note: calc(.9375rem * var(--text-zoom, 1));
   --model-control: var(--touch-target, max(44px, 2.75rem));

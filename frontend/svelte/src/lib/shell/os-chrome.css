@@ -28,7 +28,10 @@
 /* Direct feature roots use the window surface. Files owns its grouped surface. */
 .workspace[data-chrome="windows"] { --shell-radius-ui: 4px; }
 .workspace[data-chrome="macos"],
-.workspace[data-chrome="ios"] { --shell-radius-ui: 10px; }
+.workspace[data-chrome="ios"] {
+  --shell-radius-ui: 10px;
+  --touch-group-radius: 1.625rem;
+}
 .workspace[data-chrome="android"] { --shell-radius-ui: 16px; }
 .workspace[data-chrome="dashboard"] { --shell-radius-ui: 8px; }
 

@@ -105,7 +105,7 @@
     max-width: 648px;
     margin-inline: auto;
   }
-  .win-frame[data-chrome="ios"] .process-scroll { border-radius: 1.625rem; }
+  .win-frame[data-chrome="ios"] .process-scroll { border-radius: var(--touch-group-radius, var(--feature-panel-radius)); }
   .win-frame[data-chrome="ios"] .process-table tbody::before {
     height: 10px;
     background: var(--bg);

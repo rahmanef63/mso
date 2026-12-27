@@ -1,7 +1,7 @@
 /* The same list renders in the phone and tablet Files panes. Keep the
    scroll ancestor and the padding reserved for virtual rows intact. */
 .ios-shell .files-shell.is-ios-files .finder-table-shell > .entry-list[data-view-mode="list"] {
-  --list-radius: 1.625rem;
+  --list-radius: var(--touch-group-radius, var(--feature-panel-radius));
   --list-inset: 16px;
   --list-pitch: max(52px, var(--touch-target), calc(var(--touch-line) + 20px));
   width: 100%;
