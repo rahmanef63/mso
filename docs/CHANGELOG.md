@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `alfa` verify account model access and improve Rust shell request handling
 
+**Fixed**
+
+- `alfa` isolate credential revisions and bind Codex model discovery to the token account
+
 **Tests**
 
 - `alfa` exercise first run with and without verified model access
