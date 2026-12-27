@@ -14,6 +14,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` share grouped touch corners across Files, Settings and Processes
 
+**Docs**
+
+- `progress` describe responsive Files and app shell changes
+
 ## 2026-12-27
 
 **Added**
