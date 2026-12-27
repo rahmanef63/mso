@@ -5,7 +5,7 @@ import type { OAuthBundle } from "@/lib/config/store";
 // The access token authenticates against the ChatGPT *consumer* backend (see
 // codex-stream.ts): a ChatGPT Plus/Pro subscription is required, and this is an
 // unofficial endpoint that can change without notice.
-export const CODEX = {
+export const CODEX = Object.freeze({
   clientId: "app_EMoamEEZ73f0CkXaXp7hrann",
   usercodeUrl: "https://auth.openai.com/api/accounts/deviceauth/usercode",
   pollUrl: "https://auth.openai.com/api/accounts/deviceauth/token",
@@ -13,7 +13,10 @@ export const CODEX = {
   deviceRedirect: "https://auth.openai.com/deviceauth/callback",
   verificationUrl: "https://auth.openai.com/codex/device",
   apiBase: "https://chatgpt.com/backend-api/codex",
-} as const;
+} as const);
+
+const MODELS_URL = `${CODEX.apiBase}/models?client_version=1.0.0`;
+const COMPACT_JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 const REFRESH_MARGIN_MS = 120_000;
 
@@ -110,10 +113,13 @@ export async function ensureFreshCodex(bundle: OAuthBundle): Promise<OAuthBundle
 // chatgpt_account_id lives in the access-token JWT payload under the OpenAI auth
 // claim; the Responses backend requires it as a header.
 export function decodeAccountId(accessToken: string): string | undefined {
+  if (typeof accessToken !== "string" || !COMPACT_JWT.test(accessToken)) return undefined;
+  return accountIdFromPayload(accessToken);
+}
+
+function accountIdFromPayload(accessToken: string): string | undefined {
   try {
-    const parts = accessToken.split(".");
-    if (parts.length !== 3 || parts.some(part => !/^[a-zA-Z0-9_-]+$/.test(part))) return undefined;
-    const seg = parts[1];
+    const seg = accessToken.split(".")[1];
     const payload = JSON.parse(Buffer.from(seg, "base64url").toString("utf8"));
     const id = payload?.["https://api.openai.com/auth"]?.chatgpt_account_id;
     if (payload?.exp !== undefined && (!Number.isSafeInteger(payload.exp) || payload.exp * 1000 <= Date.now())) return undefined;
@@ -126,15 +132,24 @@ export function decodeAccountId(accessToken: string): string | undefined {
 // Best-effort model list for the account; the picker falls back to a default.
 export async function codexModels(bundle: OAuthBundle): Promise<string[]> {
   try {
-    // The server authenticates the bearer. This local consistency check keeps
-    // a listing for one account from being attributed to another.
-    if (!Number.isFinite(bundle.expires) || bundle.expires <= Date.now()
-        || !bundle.accountId || decodeAccountId(bundle.access) !== bundle.accountId) return [];
-    const r = await fetch(`${CODEX.apiBase}/models?client_version=1.0.0`, {
-      redirect: "error", signal: AbortSignal.timeout(10_000),
-      headers: { authorization: `Bearer ${bundle.access}`, accept: "application/json", originator: "codex_cli_rs" },
+    // Stored OAuth records are plain JSON. Reject inherited or computed fields
+    // and use the same primitive values for validation and dispatch.
+    for (const field of ["kind", "access", "accountId", "expires"]) {
+      const descriptor = Object.getOwnPropertyDescriptor(bundle, field);
+      if (!descriptor || !Object.hasOwn(descriptor, "value")) return [];
+    }
+    const { kind, access, accountId, expires } = bundle;
+    if (kind !== "oauth" || !Number.isFinite(expires) || expires <= Date.now()) return [];
+    if (typeof access !== "string" || !COMPACT_JWT.test(access)) return [];
+    // The provider authenticates the bearer. Locally bind it to this account.
+    if (typeof accountId !== "string" || accountIdFromPayload(access) !== accountId) return [];
+    const request = new Request(MODELS_URL, {
+      method: "GET", credentials: "omit", redirect: "error", cache: "no-store",
+      referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10_000),
+      headers: { authorization: `Bearer ${access}`, accept: "application/json", originator: "codex_cli_rs" },
     });
-    if (!r.ok) return [];
+    const r = await fetch(request);
+    if (!r.ok || r.redirected || (r.url && r.url !== request.url)) return [];
     const j = await r.json();
     const list: unknown[] = Array.isArray(j?.models) ? j.models : Array.isArray(j?.data) ? j.data : [];
     return list
