@@ -22,15 +22,21 @@ const graph = { id: "check", name: "Daily checks", description: "", status: "act
   edges: [{ id: "e1", source: "start", target: "review" }, { id: "e2", source: "review", target: "done" }],
   metadata: { intent: "check the host", provenance: "user" }, createdAt: date, updatedAt: date, revision: "r1" };
 
-async function fixture(context, calls) {
+const revision = "b".repeat(64);
+async function fixture(context, calls, account) {
   let runReads = 0;
   await context.route("**/api/**", async (route) => {
     const request = route.request(), url = new URL(request.url());
     const respond = (json, status = 200) => route.fulfill({ json, status });
     if (url.pathname === "/api/auth/me") return respond({ authenticated: true, deviceId: "agent-surfaces-01", deviceLabel: "Fixture", role: "owner" });
-    if (url.pathname === "/api/config") return respond({ provider: "anthropic", model: "claude-sonnet", hasApiKey: false, providers: [] });
+    if (url.pathname === "/api/config") {
+      const alfa = { status: "verified", revision, expiresAt: Date.now() + 120_000, models: ["alfa"], disabled: [] };
+      const providers = account.verified ? [{ id: "fixture", hasKey: true, alfa }] : [];
+      return respond({ provider: "fixture", model: "alfa", hasApiKey: account.verified, providers });
+    }
     if (url.pathname === "/api/models") return respond({ models: [] });
     if (url.pathname === "/api/assistant") {
+      account.turns.push(request.postDataJSON());
       const text = `${"A long answer line.\n\n".repeat(60)}\`\`\`bash\nuptime\n\`\`\``;
       return route.fulfill({ body: `event: delta\ndata: ${JSON.stringify(text)}\n\nevent: done\ndata: {}\n\n`, contentType: "text/event-stream" });
     }
@@ -62,7 +68,8 @@ try {
   for (const [width, height, colorScheme] of [[1280, 860, "light"], [390, 844, "dark"]]) {
     const calls = [], errors = [];
     const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: "reduce" });
-    await fixture(context, calls);
+    const account = { verified: false, turns: [] };
+    await fixture(context, calls, account);
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(error.message));
     page.setDefaultTimeout(10_000);
@@ -107,14 +114,29 @@ try {
 
     await page.goto(`${base}/assistant`);
     const alfa = page.getByRole("region", { name: "Alfa Assistant" });
-    await expect(alfa.getByText("Alfa needs an AI provider")).toBeVisible();
+    const setup = alfa.getByRole("status").filter({ hasText: "Verify a connected provider in Settings" });
+    await expect(setup).toBeVisible();
     await shot("alfa");
     const overflow = await alfa.evaluate((el) => el.scrollWidth - el.clientWidth);
     assert.ok(overflow <= 1, `assistant overflows by ${overflow}px at ${width}`);
+    await setup.getByRole("button", { name: "Open Settings" }).click();
+    await expect(page).toHaveURL(/\/settings/);
+    await shot("settings");
+    await expect(page.getByText("AI Models").filter({ visible: true }).first()).toBeVisible();
+
+    await page.goto(`${base}/assistant`);
+    await expect(setup).toBeVisible();
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
     await alfa.getByRole("textbox", { name: /Message/ }).fill("How long has it been up?");
-    await alfa.getByRole("button", { name: "Send message" }).click();
+    const send = alfa.getByRole("button", { name: "Send message" });
+    await expect(send).toBeDisabled();
+    assert.deepEqual(account.turns, []);
+    account.verified = true;
+    await setup.getByRole("button", { name: "Check again" }).click();
+    await expect(send).toBeEnabled();
+    await send.click();
     await alfa.locator(".md-copy-btn").click();
+    assert.deepEqual(account.turns.map(t => [t.model, t.modelRevision]), [["fixture/alfa", revision]]);
     await expect(alfa.getByRole("button", { name: "Copy failed" })).toBeVisible();
     const log = alfa.getByRole("log");
     const gap = () => log.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
@@ -123,10 +145,7 @@ try {
     await expect.poll(gap).toBeLessThan(2);
     await page.setViewportSize({ width, height });
     await alfa.getByRole("button", { name: "New chat" }).filter({ visible: true }).first().click();
-    await alfa.getByRole("button", { name: "Open Settings" }).click();
-    await expect(page).toHaveURL(/\/settings/);
-    await shot("settings");
-    await expect(page.getByText("AI Models").filter({ visible: true }).first()).toBeVisible();
+    await expect(alfa.locator(".md-copy-btn")).toHaveCount(0);
     assert.deepEqual(errors, []);
     await context.close();
   }
