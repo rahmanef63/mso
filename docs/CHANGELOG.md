@@ -18,6 +18,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` align Alfa title weight and use the supported offline model fixture
 - `shell` keep the docked inspector clear of tablet window controls
 
+**Faster**
+
+- `ci` verify the committed Svelte release once and retire obsolete fixtures
+
 **Changed**
 
 - `shell` share grouped touch corners across Files, Settings and Processes
