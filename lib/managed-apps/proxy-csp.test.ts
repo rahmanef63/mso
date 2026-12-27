@@ -110,12 +110,8 @@ describe("contentSecurityPolicy intersected with the live OpenClaw policy", () =
     expect(csp).not.toContain("unsafe-eval");
   });
 
-  it("keeps frame-ancestors ours, and lets the upstream tighten base-uri", () => {
-    // `frame-ancestors 'none'` is why the proxy exists at all, so it can never win.
-    // base-uri IS the upstream's now: nothing injects a <base> any more, so OpenClaw's
-    // `base-uri 'none'` is honoured — strictly tighter than naming our own origin.
-    expect(directive(csp, "base-uri")).toBe("base-uri 'none'");
-    expect(directive(csp, "frame-ancestors")).toBe(`frame-ancestors 'self' ${COCKPIT}`);
+  it("preserves the upstream ban on framing and tighter base-uri", () => {
+    expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'none'");
     expect(directive(csp, "form-action")).toBe(`form-action ${PREFIX_URL}`);
   });
 
@@ -128,6 +124,18 @@ describe("contentSecurityPolicy intersected with the live OpenClaw policy", () =
 });
 
 describe("contentSecurityPolicy refuses to be widened by the upstream", () => {
+  it.each([
+    ["SAMEORIGIN", undefined, "'self'"],
+    ["DENY", "frame-ancestors *", "'none'"],
+    ["unknown", undefined, "'none'"],
+    [undefined, "frame-ancestors https://another.example.test", "'none'"],
+    [undefined, "frame-ancestors 'self', frame-ancestors 'none'", "'none'"],
+    [undefined, "frame-ancestors https://mso.example.com", COCKPIT],
+  ])("enforces XFO %s and all framing policies %s", (frameOptions, policy, result) => {
+    const csp = contentSecurityPolicy(PREFIX_URL, policy, { ...MOUNT, frameOptions });
+    expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors " + result);
+  });
+
   it("never honours our own origin — that is the /api/v1/exec hole itself", () => {
     const csp = contentSecurityPolicy(
       PREFIX_URL,

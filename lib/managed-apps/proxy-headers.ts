@@ -35,13 +35,10 @@ const APP_REQUEST_HEADERS: Record<string, readonly string[]> = {
   t3: ["x-t3-orchestration-protocol"],
 };
 
-// Frame-blocking and policy headers are absent by construction: no
-// `x-frame-options`, `content-security-policy` or `permissions-policy` entry, so
-// an upstream cannot un-frame itself (OpenClaw sends `X-Frame-Options: DENY` +
-// `frame-ancestors 'none'`) nor override the policy the route sets itself. The
-// upstream policy is not echoed but it is not ignored either — proxy-csp.ts
-// intersects it into ours, so its hardening survives without its frame rules.
+// The route intersects the CSP and translates any explicit XFO limit into
+// frame-ancestors as well. The browser must honor both sides of the boundary.
 const RESPONSE_HEADERS = [
+  "x-frame-options",
   "content-type", "cache-control", "etag", "last-modified",
   "content-range", "accept-ranges", "content-disposition", "vary",
 ];

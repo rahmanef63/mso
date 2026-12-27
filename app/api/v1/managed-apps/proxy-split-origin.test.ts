@@ -198,8 +198,8 @@ describe("root-mounted policy", () => {
     // Injecting nothing means the upstream's own base-uri can win — tighter, and
     // the policy OpenClaw's own deployment already runs under.
     expect(directive(csp, "base-uri")).toBe("base-uri 'none'");
-    // And being framed by the cockpit stays ours: 'none' would defeat the window.
-    expect(directive(csp, "frame-ancestors")).toBe(`frame-ancestors 'self' ${COCKPIT}`);
+    // A prohibited frame still has the existing separate dashboard link.
+    expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'none'");
   });
 
   // CSP matches the scheme literally, so naming only the https origin let the frame

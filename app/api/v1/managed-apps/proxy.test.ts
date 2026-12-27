@@ -176,9 +176,23 @@ describe("managed-app proxy cookie isolation", () => {
     expect(sentHeaders().has("authorization")).toBe(false);
   });
 
+  it.each([
+    ["camera=*, microphone=(self)", "clipboard-write=(self)"],
+    ["clipboard-write=(), fullscreen=()", "clipboard-write=()"],
+  ])("never widens the MSO permissions for %s", async (policy, expected) => {
+    fetchMock.mockResolvedValueOnce(new Response("ok", { headers: { "permissions-policy": policy } }));
+    const { GET } = await import("./[id]/proxy/[[...path]]/route");
+    const response = await GET(req("chat"), ctx(["chat"]));
+    const out = response.headers.get("permissions-policy");
+    for (const name of ["camera", "microphone", "geolocation", "usb", "hid", "serial", "payment"]) {
+      expect(out).toContain(name + "=()");
+    }
+    expect(out).toContain(expected);
+    if (policy.includes("fullscreen")) expect(out).toContain("fullscreen=()");
+  });
+
   it("feeds the upstream policy into ours instead of only dropping it", async () => {
-    // The allowlist still refuses to echo it (frame-ancestors 'none' would un-frame
-    // the app), but its hardening has to survive — see proxy-csp.test.ts.
+    // Keep script hash restrictions together with the upstream framing ban.
     fetchMock.mockResolvedValueOnce(
       new Response("ok", {
         status: 200,
@@ -193,11 +207,9 @@ describe("managed-app proxy cookie isolation", () => {
     const res = await GET(req("chat", { headers: { host: "mso.example.com", "x-forwarded-proto": "https" } }), ctx(["chat"]));
     const csp = res.headers.get("content-security-policy")!;
     const appUrl = "https://hermes.mso.example.com/";
-    expect(res.headers.get("x-frame-options")).toBeNull();
-    // The upstream's hash pin survives; its frame-ancestors 'none' does not, or the
-    // cockpit could not display the dashboard it is proxying.
+    expect(res.headers.get("x-frame-options")).toBe("DENY");
     expect(csp).toContain(`script-src ${appUrl} 'sha256-abc='`);
-    expect(csp).toContain("frame-ancestors 'self' https://mso.example.com");
+    expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain(`connect-src ${appUrl} wss://hermes.mso.example.com/ https://api.openai.com`);
     expect(csp).not.toContain("'unsafe-inline'");
   });

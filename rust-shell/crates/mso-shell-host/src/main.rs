@@ -121,7 +121,11 @@ fn main() {
         canonical
     });
     let auth_me = (native_session && api_origin.is_some()).then(|| session_handler(session_env)).flatten();
-    let managed_hosts = ManagedHostConfig::from_template(managed_host_template.as_deref());
+    let managed_hosts = ManagedHostConfig::from_template(managed_host_template.as_deref())
+        .with_embeds(
+            env::var("CAMOUFOX_VIEWER_ORIGIN").ok().as_deref(),
+            env::var("N8N_PUBLIC_URL").ok().as_deref(),
+        );
 
     let server = start_loopback_server_with(ServerConfig {
         port,

@@ -97,7 +97,7 @@ fn policy_follows_proxied_documents_and_errors_without_becoming_a_host_default()
 }
 
 #[test]
-fn same_fields_have_distinct_cockpit_and_managed_boundaries() {
+fn both_host_modes_preserve_explicit_frame_and_permission_restrictions() {
     let (server, _) = host(
         "HTTP/1.1 200 OK\r\nContent-Security-Policy: sandbox\r\n\
          X-Frame-Options: SAMEORIGIN\r\nPermissions-Policy: clipboard-write=(self)\r\n\r\nok",
@@ -110,8 +110,8 @@ fn same_fields_have_distinct_cockpit_and_managed_boundaries() {
     }
     assert!(api.contains("\r\nPermissions-Policy: clipboard-write=(self)\r\n"));
     assert!(api.contains("\r\nX-Frame-Options: SAMEORIGIN\r\n"));
-    let managed = managed.to_ascii_lowercase();
-    assert!(!managed.contains("permissions-policy:") && !managed.contains("x-frame-options:"));
+    assert!(managed.contains("\r\nPermissions-Policy: clipboard-write=(self)\r\n"));
+    assert!(managed.contains("\r\nX-Frame-Options: SAMEORIGIN\r\n"));
 }
 
 #[test]
@@ -188,4 +188,14 @@ fn an_impossible_chunk_size_is_a_bad_gateway() {
         let out = send(&server, "GET /api/prefs HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
         assert!(out.starts_with("HTTP/1.1 502"), "{out:?}");
     }
+}
+
+#[test]
+fn managed_requests_refuse_ambiguous_fields_before_dispatch() {
+    let (server, seen) = host("HTTP/1.1 200 OK\r\n\r\n");
+    for field in ["Cookie", "Origin", "Sec-Fetch-Dest", "Sec-Fetch-Site", "Authorization", "X-Hermes-Session-Token", "X-T3-Orchestration-Protocol"] {
+        let request = format!("POST /__mso_app_auth HTTP/1.1\r\nHost: hermes.apps.example.test\r\n{field}: a\r\n{field}: b\r\nContent-Length: 0\r\n\r\n");
+        assert!(send(&server, &request).starts_with("HTTP/1.1 400"), "{field}");
+    }
+    assert!(seen.try_recv().is_err());
 }

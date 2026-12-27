@@ -2,7 +2,7 @@ mod workers;
 
 use crate::asset_response::serve_file;
 use crate::assets::{AssetError, AssetRoot};
-use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
+use crate::csp::{shell_csp, generate_nonce, inject_script_nonces};
 use crate::csrf::{is_cross_origin_mutation, skips_browser_csrf};
 use crate::fs_jail;
 use crate::http::{
@@ -15,7 +15,7 @@ use crate::managed::{
 use crate::origin::HostOrigin;
 use crate::ownership::AUTH_ME;
 use crate::proxy::{
-    forward_api_request, forward_api_request_with_mcp, forward_managed_app_request,
+    forward_api_request, forward_api_request_with_mcp, forward_managed_http,
     match_route_policy, ForwardRequest, ProxyResponse, GLOBAL_MAX_BODY_BYTES,
 };
 use crate::sse::{
@@ -584,7 +584,7 @@ fn handle_managed_app(stream: &mut TcpStream, cfg: &ServerConfig, req: &ParsedRe
         let _ = tunnel_websocket(stream, upstream, &to_ws_req(req, Some(app_id)));
         return;
     }
-    let proxied = forward_managed_app_request(upstream, app_id, &to_forward_req(req));
+    let proxied = forward_managed_http(upstream, app_id, &to_forward_req(req), Some(req));
     let _ = write_managed_response(
         stream,
         proxied.status,
@@ -880,7 +880,7 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
             // HEAD must report the length after nonce injection.
             let nonce = generate_nonce();
             let headers = [
-                ("Content-Security-Policy".into(), build_csp_header(&nonce)),
+                ("Content-Security-Policy".into(), shell_csp(&nonce, &cfg.managed_hosts)),
                 ("X-Nonce".into(), nonce.clone()),
                 ("Cache-Control".into(), "no-store".into()),
             ];
