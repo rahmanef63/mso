@@ -11,16 +11,20 @@
 
   onMount(() => {
     const trigger = panel.previousElementSibling as HTMLButtonElement;
-    const items = () => Array.from(panel.querySelectorAll<HTMLElement>("button:enabled, a[href]")).filter((item) => item.getClientRects().length);
+    const touch = !!panel.closest(".is-ios-files");
+    function items() {
+      const scope = touch && panel.querySelector(".touch-branch:popover-open") || panel;
+      return Array.from(scope.querySelectorAll<HTMLElement>("button:enabled, a[href]")).filter((item) => item.getClientRects().length);
+    }
     function position() {
       const rect = trigger.getBoundingClientRect();
-      const margin = 8;
+      const margin = touch ? 16 : 8;
       const spaceBelow = window.innerHeight - rect.bottom - margin;
       const spaceAbove = rect.top - margin;
       const up = spaceBelow < panel.scrollHeight + margin && spaceAbove > spaceBelow;
       panel.style.maxHeight = `${Math.max(0, (up ? spaceAbove : spaceBelow) - 4)}px`;
       panel.style.top = `${up ? rect.top - panel.offsetHeight - 4 : rect.bottom + 4}px`;
-      panel.style.left = `${Math.max(margin, Math.min(rect.left, window.innerWidth - margin - panel.offsetWidth))}px`;
+      panel.style.left = `${Math.max(margin, Math.min(touch ? rect.right - panel.offsetWidth : rect.left, window.innerWidth - margin - panel.offsetWidth))}px`;
     }
     function dismiss(event: Event) {
       if (event.target instanceof Node && !panel.contains(event.target) && !trigger.contains(event.target)) onClose();
@@ -43,6 +47,7 @@
     }
     function choose(event: MouseEvent) {
       if (!(event.target instanceof Element) || !event.target.closest("button, a")) return;
+      if (touch && event.target.closest("[data-branch], [data-branch-back]")) return;
       trigger.focus({ preventScroll: true });
       onClose();
     }

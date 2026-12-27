@@ -340,7 +340,6 @@
 }
 
 /* Keep the desktop at its final offset while the menu chunk loads. */
-.workspace[data-chrome="macos"] { --macos-menubar-height: 28px; }
 .menubar-reserve { flex: 0 0 var(--macos-menubar-height); }
 
 .workspace[data-chrome="macos"] .desktop-backdrop-layer {

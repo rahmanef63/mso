@@ -280,6 +280,7 @@
   // Reserve the largest resting Dock plus its padding and edge clearance.
   let sideDockWidth = $derived(resolvedChrome === "macos" && activeSession?.authenticated
     && shellPrefs.dockPosition !== "bottom" && shellPrefs.dockVisibility === "always" ? 90 : 0);
+  const MACOS_MENUBAR_PX = 34;
   let stageWidth = $state(0);
   let stageHeight = $state(0);
   let desktopBounds = $derived<DesktopBounds>({
@@ -287,7 +288,7 @@
     height: stageHeight || Math.max(
       320,
       viewportHeight - (resolvedChrome === "macos"
-        ? (shellPrefs.dockPosition === "bottom" && shellPrefs.dockVisibility === "always" ? 106 : 36)
+        ? MACOS_MENUBAR_PX + (shellPrefs.dockPosition === "bottom" && shellPrefs.dockVisibility === "always" ? 78 : 8)
         : 48),
     ),
     top: 0,
@@ -936,6 +937,7 @@
   data-build-sha={BUILD_SHA}
   data-build-mode={DEMO_ACTIVE ? "demo" : BUILD_MODE}
   style:background-image={wallpaperBg}
+  style:--macos-menubar-height={resolvedChrome === "macos" ? `${MACOS_MENUBAR_PX}px` : undefined}
   style:--mso-visual-vh={DEMO_ACTIVE ? `calc(100dvh - ${bannerHeight}px)` : undefined}
   style:--tint={accentColor}
   style:--accent={accentColor}

@@ -50,7 +50,7 @@
     padding-inline-end: var(--search-size);
     margin-inline-end: 32px;
   }
-  & .files-tools button { min-height: var(--file-action); }
+  & .files-tools > button, & .touch-modes button { min-height: var(--file-action); }
   & .files-tools > button, & .touch-modes > button {
     padding: 0;
     border-radius: 999px;
@@ -61,7 +61,7 @@
   & .files-tools > button[aria-label="View"] svg { flex-shrink: 1; min-width: 0; }
   & .files-tools > button[aria-label="Actions"] { width: var(--file-action); }
   & .files-tools > button svg, & .folder-search svg { width: 20px; height: 20px; }
-  & .touch-modes, & .files-tools .files-popover fieldset.touch-view-menu { display: none; }
+  & .touch-modes { display: none; }
 
   & .folder-search {
     display: grid;
@@ -105,7 +105,6 @@
 
   @container touch-header (width < 25rem) {
     & .files-tools > button[aria-label="View"] { display: none; }
-    & .files-tools .files-popover fieldset.touch-view-menu { display: grid; }
   }
   @container touch-header (width >= 25rem) {
     & .files-tools, & .folder-search { --tool-size: min(var(--pill-size), 214px); }

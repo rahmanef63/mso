@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "./files-structured-views.css";
   import type { FsEntryMeta } from "./files-api.ts";
   import { groupByRecency } from "./files-date-groups.ts";
   import { joinFsPath } from "./files-path-utils.ts";

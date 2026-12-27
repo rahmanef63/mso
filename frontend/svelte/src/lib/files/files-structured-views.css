@@ -1,0 +1,156 @@
+/* Details is a sortable table. Tree uses the same density and disclosure
+   styling while keeping its own hierarchy and expand/collapse controls. */
+.files-shell.is-finder :is(.explorer-table, [data-view-mode="tree"]) {
+  --view-row: 1.75rem;
+  --view-type: calc(.8125rem * var(--text-zoom, 1));
+  --view-small: calc(.75rem * var(--text-zoom, 1));
+  --view-inset: .5rem;
+  --view-radius: var(--ui-control-radius);
+  --view-check: 1.5rem;
+  --view-surface: var(--bg);
+  --view-selected: var(--accent);
+  --view-ink: var(--accent-text);
+  & :is(.exp-row, .tree-item):nth-child(even):not(.selected, :hover, .is-drop-target) {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  & :is(.exp-row, .tree-item) { border-radius: var(--view-radius); }
+}
+.files-shell.is-ios-files :is(.explorer-table, [data-view-mode="tree"]) {
+  --view-row: max(3.25rem, var(--touch-target));
+  --view-type: var(--touch-body);
+  --view-small: calc(.875rem * var(--text-zoom, 1));
+  --view-inset: .5rem;
+  --view-radius: 1.625rem;
+  --view-check: var(--touch-target);
+  --view-surface: var(--card);
+  --view-selected: color-mix(in srgb, var(--accent) 12%, var(--card));
+  --view-ink: var(--text);
+  & :is(.exp-row, .tree-item):not(:last-child) {
+    box-shadow: inset 0 -1px var(--sep);
+  }
+}
+@media (pointer: coarse) {
+  .files-shell.is-finder :is(.explorer-table, [data-view-mode="tree"]) {
+    --view-row: max(3.25rem, 44px);
+    --view-check: max(2.75rem, 44px);
+  }
+}
+
+.files-shell:is(.is-finder, .is-ios-files) :is(.explorer-table, .finder-table-shell[data-view-mode="tree"]) {
+  --file-action: var(--view-check);
+  --file-check: var(--view-check);
+  --file-gap: .5rem;
+  background: var(--view-surface);
+  border: 0;
+  border-radius: var(--view-radius);
+  overflow: clip;
+  align-content: start;
+  font-size: var(--view-type);
+
+  & :is(.exp-head, .finder-list-head) {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    color: var(--muted);
+    background: var(--view-surface);
+    border-bottom: 1px solid var(--sep);
+  }
+  & :is(.exp-row, .exp-head, .tree-row-grid, .finder-list-head) {
+    min-height: var(--view-row);
+    padding: 0 var(--view-inset);
+    gap: var(--file-gap);
+    font-size: var(--view-type);
+  }
+  & :is(.exp-row, .tree-item) {
+    border: 0;
+    padding-block: 0;
+    color: var(--text);
+  }
+  & .tree-item { padding-inline: 0; }
+  & .finder-tree-list { gap: 0; border: 0; background: transparent; }
+  & :is(.exp-sort-btn, .finder-col-btn) {
+    font-size: var(--view-small);
+    line-height: 1.2;
+    min-width: 0;
+    min-height: var(--view-check);
+    padding-inline: 0;
+    text-align: start;
+    color: var(--muted);
+  }
+  & :is(.exp-sort-btn, .finder-col-btn):hover { color: var(--text); }
+  & :is(.exp-open, .tree-open-btn) {
+    min-height: var(--view-row);
+    min-width: 0;
+    gap: .375rem;
+    padding: 0;
+    font-size: inherit;
+    background: transparent;
+    color: inherit;
+  }
+  & .tree-open-btn { height: max(var(--view-row), calc(1.5 * var(--view-type) + .25rem)); }
+  & :is(.exp-name, .entry-label, .exp-glyph) {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & :is(.exp-name, .entry-label) { font-size: var(--view-type); font-weight: 450; }
+  & .exp-glyph { flex: none; max-width: 3.25rem; line-height: 1.2; }
+  & .exp-glyph.dir {
+    width: 1.25em;
+    height: .95em;
+    font-size: var(--view-type);
+    color: transparent;
+    background: var(--accent);
+    clip-path: polygon(0 0, 36% 0, 47% 16%, 100% 16%, 100% 100%, 0 100%);
+  }
+  & :is(.exp-type, .exp-size, .exp-mtime, .finder-cell-size, .finder-cell-date, .finder-cell-kind) {
+    min-width: 0;
+    font-size: var(--view-small);
+    color: var(--muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+  & :is(.exp-size, .exp-col-size, .finder-col-btn.is-size) { text-align: end; }
+  & :is(.entry-menu-btn, .tree-twist) {
+    width: var(--view-check);
+    min-width: var(--view-check);
+    height: var(--view-check);
+    min-height: var(--view-check);
+    color: var(--muted);
+  }
+  & .tree-twist-spacer { width: var(--view-check); }
+  & .tree-name-cell { padding-inline-start: min(35%, calc(var(--tree-depth, 0) * 1rem)); }
+  & .finder-col-btn.is-name { padding-inline-start: calc(var(--view-check) + .5rem); }
+  & .entry-check { margin: 0; }
+  & :is(.tree-item, .exp-row):hover:not(.selected, .is-drop-target) { background: var(--fill); }
+  & :is(.tree-item, .exp-row).selected {
+    background: var(--view-selected);
+    color: var(--view-ink);
+    & :is(.tree-twist, .entry-menu-btn, .exp-type, .exp-size, .exp-mtime,
+      .finder-cell-size, .finder-cell-date, .finder-cell-kind) { color: inherit; }
+    & .exp-glyph.dir { background: var(--view-ink); }
+    & .folder-glyph { color: inherit; fill: currentColor; }
+  }
+  & :is(.tree-open-btn, .exp-open, .exp-sort-btn, .tree-twist):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+
+  /* Compact tables keep size sortable as long as a usable name fits. */
+  @container file-table (max-width: 38rem) {
+    & :is(.exp-row, .exp-head) {
+      grid-template-columns: var(--view-check) minmax(0, 1fr) 4.5rem var(--view-check);
+      gap: .25rem;
+    }
+    & .exp-row:not(:has(.rename-inline-row)) .exp-size, & .exp-col-size { display: block; }
+  }
+  @container file-table (max-width: 19rem) {
+    & :is(.exp-row, .exp-head) {
+      grid-template-columns: var(--view-check) minmax(0, 1fr) var(--view-check);
+    }
+    & .exp-row:not(:has(.rename-inline-row)) .exp-size, & .exp-col-size { display: none; }
+  }
+}

@@ -1,0 +1,103 @@
+/* Both panels use the native top layer so the Files scroller cannot clip them. */
+.ios-shell .files-shell.is-ios-files :is(.ios-files-top .files-tools, .icon-cell .entry-menu-wrap, .entry-pane .entry-menu-wrap) .files-popover[popover] {
+  --menu-inset: 16px;
+  --menu-icon: 28px;
+  --menu-radius: 2.125rem;
+  --menu-label: calc(1.0625rem * var(--text-zoom, 1));
+  --menu-line: calc(1.25rem * var(--text-zoom, 1));
+  --menu-tracking: -.0253em;
+
+  &, & .touch-branch {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 10px var(--menu-inset);
+    width: min(250px, calc(100vw - 32px));
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: none;
+    border-radius: var(--menu-radius);
+    color: var(--text);
+    background: color-mix(in srgb, var(--card) 92%, var(--fill));
+    backdrop-filter: blur(var(--blur)) saturate(145%);
+    box-shadow: inset 0 1px 2px var(--glass-hi), 0 0 0 1px var(--border), 0 10px 36px var(--glass-shadow);
+    font-size: var(--menu-label);
+    line-height: var(--menu-line);
+    letter-spacing: var(--menu-tracking);
+    font-weight: 400;
+  }
+  & .touch-branch:popover-open { display: grid; }
+  &:has(.touch-branch.inline:popover-open) { visibility: hidden; }
+  & .touch-branch.inline:popover-open { visibility: visible; }
+
+  & :is(button, a) {
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 8px 8px 6px;
+    font: inherit;
+    letter-spacing: inherit;
+    border-radius: var(--feature-panel-radius);
+    overflow-wrap: anywhere;
+    color: inherit;
+  }
+  & button.danger { color: var(--danger); }
+  & button[aria-expanded=true], & button:active { background: var(--fill); }
+  & button[aria-pressed=true] { background: transparent; color: var(--feature-action); }
+  & button:focus-visible { outline: 2px solid var(--feature-action); outline-offset: -2px; }
+  & button:not(:disabled):hover { background: var(--fill); }
+  & button svg {
+    flex: none;
+    width: var(--menu-icon);
+    height: 20px;
+    stroke-width: 1.75;
+  }
+  & button .touch-disclosure { width: 14px; margin-inline-start: auto; stroke-width: 2; }
+  & hr {
+    border: 0;
+    height: 1px;
+    background: var(--sep);
+    margin: 10px 8px;
+  }
+
+  & .touch-quick {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-inline: calc(10px - var(--menu-inset));
+  }
+  & .touch-quick button {
+    min-height: 56px;
+    gap: 5px;
+    padding: 6px 1px 5px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(.75rem * var(--text-zoom, 1));
+    line-height: 1.5;
+    font-weight: 510;
+    letter-spacing: normal;
+    text-align: center;
+    border-radius: calc(var(--menu-radius) - .875rem);
+  }
+  & .touch-quick svg { width: 22px; height: 22px; }
+  & .touch-branch legend { display: none; }
+  & button[aria-pressed]:not(:has(svg))::before {
+    content: "";
+    width: var(--menu-icon);
+    flex: none;
+    text-align: center;
+  }
+  & button[aria-pressed=true]:not(:has(svg))::before { content: "✓" / ""; }
+}
+
+.ios-shell[data-device-form="ipad"] .files-shell.is-ios-files :is(.ios-files-top .files-tools, .icon-cell .entry-menu-wrap, .entry-pane .entry-menu-wrap) .files-popover[popover] {
+  --menu-inset: 8px;
+  --menu-label: calc(.9375rem * var(--text-zoom, 1));
+  --menu-line: calc(1.125rem * var(--text-zoom, 1));
+  --menu-tracking: .01333em;
+  & :is(button, a) { gap: 12px; }
+  & .touch-quick button { gap: 5px; }
+}

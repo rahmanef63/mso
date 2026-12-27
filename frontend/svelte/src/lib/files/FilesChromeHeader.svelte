@@ -1,6 +1,8 @@
 <script lang="ts">
   import FinderRailToggle from "./FinderRailToggle.svelte";
   import FilesLocation from "./FilesLocation.svelte";
+  import { touchGlyphs } from "./files-touch-glyphs.ts";
+  import FilesTouchMenu from "./FilesTouchMenu.svelte";
   import FilesMenu from "./FilesMenu.svelte";
   import FilesTypeFilter from "./FilesTypeFilter.svelte";
   import type { FileTypeFilter } from "./files-entry-meta.ts";
@@ -16,8 +18,7 @@
     onCopyPath, variant, path, folderTitle, pathSegments, canGoParent,
     canGoBack = false, canGoForward = false, loading, busy, viewMode,
     previewOpen = false, splitOpen = false, opsOpen = false, storageOpen = false,
-    bookmarked = false, shelfCount = 0,
-    canUndo = false, canRedo = false,
+    bookmarked = false, shelfCount = 0, canUndo = false, canRedo = false,
     fileType = $bindable<FileTypeFilter>("all"), filterText = $bindable(""), sidebarOpen = $bindable(false), creatingFolder,
     sortField = "name", sortDir = "asc", showHidden = true,
     onSortField, onToggleSortDir, onToggleHidden,
@@ -38,18 +39,14 @@
     onGoForward?: () => void; onNavigate: (p: string) => void;
     onViewMode: (m: FilesViewMode) => void; onTogglePreview?: () => void;
     onTriggerUpload?: () => void; onToggleNewFolder: () => void; onRefresh: () => void;
-    onToggleBookmark?: () => void;
-    onNewTab?: () => void; onToggleSplit?: () => void; onToggleOps?: () => void;
-    onToggleShelf?: () => void; onToggleStorage?: () => void;
-    onOpenQuickJump?: () => void; onOpenCommandPalette?: () => void;
+    onToggleBookmark?: () => void; onNewTab?: () => void; onToggleSplit?: () => void; onToggleOps?: () => void;
+    onToggleShelf?: () => void; onToggleStorage?: () => void; onOpenQuickJump?: () => void; onOpenCommandPalette?: () => void;
     onUndo?: () => void; onRedo?: () => void;
   } = $props();
 
-  let explorer = $derived(variant === "explorer");
-  let finder = $derived(variant === "finder");
+  let explorer = $derived(variant === "explorer"), finder = $derived(variant === "finder");
   let ios = $derived(variant === "ios-files"), mobile = $derived(ios || variant === "android-files");
-  let filter: HTMLInputElement;
-  let location: FilesLocation;
+  let filter: HTMLInputElement, location: FilesLocation;
 
   export function focusAddressBar() { void location?.focusAddressBar(); }
   export function focusFilterInput() { filter?.focus(); filter?.select(); }
@@ -58,16 +55,17 @@
 {#snippet newFolder(icon = false)}
   <button type="button" class:file-command={icon} title="New folder" aria-label="New folder"
     aria-haspopup="dialog" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
-    {#if icon}
+    {#if icon || ios}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v12H3zM12 10v6m-3-3h6"/></svg>
-    {:else}New folder{/if}
+    {/if}{#if !icon}New folder{/if}
   </button>
 {/snippet}
-
-{#snippet upload()}
-  <button type="button" disabled={loading || busy} onclick={onTriggerUpload}>Upload files</button>
+{#snippet glyph(name: keyof typeof touchGlyphs)}
+  {#if ios}<svg viewBox="0 0 24 24" aria-hidden="true"><path d={touchGlyphs[name]}/></svg>{/if}
 {/snippet}
-
+{#snippet upload()}
+  <button type="button" disabled={loading || busy} onclick={onTriggerUpload}>{@render glyph("upload")}Upload files</button>
+{/snippet}
 {#snippet sorting()}
   <fieldset>
     <legend>Sort by</legend>
@@ -76,22 +74,30 @@
     {/each}
   </fieldset>
   <hr />
-  <button type="button" onclick={onToggleSortDir}>Sort {sortDir === "asc" ? "descending" : "ascending"}</button>
+  <button type="button" onclick={onToggleSortDir}>{@render glyph("direction")}Sort {sortDir === "asc" ? "descending" : "ascending"}</button>
 {/snippet}
-
 {#snippet views()}
   {#each VIEW_MODES as mode}
     <button type="button" aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>{viewModeLabel(mode)}</button>
   {/each}
 {/snippet}
-
+{#snippet mobileCommands()}
+  {#if ios}{@render newFolder()}{/if}
+  <button type="button" onclick={() => onCopyPath(path)}>{@render glyph("copy")}Copy path</button>
+  <button type="button" disabled={loading || busy} onclick={onRefresh}>{@render glyph("refresh")}Refresh</button>
+{/snippet}
+{#snippet tools()}
+  <button type="button" disabled={loading} aria-pressed={previewOpen} onclick={onTogglePreview}>{@render glyph("preview")}Preview</button>
+  <button type="button" aria-pressed={splitOpen} onclick={onToggleSplit}>{@render glyph("split")}Split view</button>
+  <button type="button" aria-pressed={opsOpen} onclick={onToggleOps}>{@render glyph("transfer")}Search and transfer</button>
+  <button type="button" aria-pressed={storageOpen} onclick={onToggleStorage}>{@render glyph("storage")}Storage usage</button>
+  <button type="button" onclick={onToggleShelf}>{@render glyph("shelf")}Drop zone{shelfCount ? ` (${shelfCount})` : ""}</button>
+  <button type="button" onclick={onOpenCommandPalette}>{@render glyph("commands")}File commands</button>
+{/snippet}
 {#snippet more()}
   <FilesMenu label={mobile ? "Actions" : "More commands"} iconOnly>
-    {#if ios}{@render newFolder()}<fieldset class="touch-view-menu"><legend>View</legend>{@render views()}</fieldset>{/if}
-    {#if mobile}
-      <button type="button" onclick={() => onCopyPath(path)}>Copy path</button>
-      <button type="button" disabled={loading || busy} onclick={onRefresh}>Refresh</button>
-    {/if}
+    {#if ios}<FilesTouchMenu {views} {sorting} {tools}>{@render mobileCommands()}</FilesTouchMenu>
+    {:else if mobile}{@render mobileCommands()}{/if}
     {#if finder}
       <div class="finder-extra-actions">
         {@render upload()}
@@ -99,29 +105,23 @@
       </div>
     {/if}
     {#if !explorer && !finder}{@render upload()}{/if}
-    <button type="button" onclick={onNewTab}>New tab</button>
-    <button type="button" onclick={onOpenQuickJump}>Quick jump</button>
-    <button type="button" aria-pressed={bookmarked} onclick={onToggleBookmark}>{bookmarked ? "Remove bookmark" : "Bookmark folder"}</button>
-    <button type="button" disabled={loading} aria-pressed={previewOpen} onclick={onTogglePreview}>Preview</button>
-    <button type="button" aria-pressed={splitOpen} onclick={onToggleSplit}>Split view</button>
-    <button type="button" aria-pressed={opsOpen} onclick={onToggleOps}>Search and transfer</button>
-    <button type="button" aria-pressed={storageOpen} onclick={onToggleStorage}>Storage usage</button>
-    <button type="button" onclick={onToggleShelf}>Drop zone{shelfCount ? ` (${shelfCount})` : ""}</button>
-    <button type="button" onclick={onOpenCommandPalette}>File commands</button>
+    <button type="button" onclick={onNewTab}>{@render glyph("tab")}New tab</button>
+    <button type="button" onclick={onOpenQuickJump}>{@render glyph("jump")}Quick jump</button>
+    <button type="button" aria-pressed={bookmarked} onclick={onToggleBookmark}>{@render glyph("bookmark")}{bookmarked ? "Remove bookmark" : "Bookmark folder"}</button>
+    {#if !ios}{@render tools()}{/if}
     {#if canUndo || canRedo}
       <hr />
-      <button type="button" disabled={!canUndo || busy} onclick={onUndo}>Undo</button>
-      <button type="button" disabled={!canRedo || busy} onclick={onRedo}>Redo</button>
+      <button type="button" disabled={!canUndo || busy} onclick={onUndo}>{@render glyph("undo")}Undo</button>
+      <button type="button" disabled={!canRedo || busy} onclick={onRedo}>{@render glyph("redo")}Redo</button>
     {/if}
     {#if !explorer}
       <hr />
-      <button type="button" aria-pressed={showHidden} onclick={onToggleHidden}>Hidden files</button>
-      {@render sorting()}
+      <button type="button" aria-pressed={showHidden} onclick={onToggleHidden}>{@render glyph("hidden")}Hidden files</button>
+      {#if !ios}{@render sorting()}{/if}
       {#if finder}<fieldset class="compact-views"><legend>View</legend>{@render views()}</fieldset>{/if}
     {/if}
   </FilesMenu>
 {/snippet}
-
 {#snippet history()}
   {#if explorer || finder}
     <button type="button" class="file-command sidebar-switch" title="Toggle sidebar" aria-label="Toggle sidebar"
