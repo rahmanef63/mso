@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `alfa` verify account model access and improve Rust shell request handling
 
+**Tests**
+
+- `alfa` keep the config store mock parseable in strict Semgrep
+
 ## 2026-12-26
 
 **Fixed**
