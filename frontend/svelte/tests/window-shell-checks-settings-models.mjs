@@ -81,6 +81,7 @@ async function checkModels({ browser, base }, shell) {
     if (ios) {
       const nav = settings.getByRole("navigation", { name: "AI Models sections" });
       await expect(nav).toHaveCSS("width", "491px");
+      await expect.poll(async () => (await card.boundingBox()).x).toBeCloseTo(441, 0);
       await nav.getByRole("button", { name: "Find a model" }).click();
       await expect(search).toBeFocused();
       await nav.getByRole("button", { name: "Active", exact: true }).click();
@@ -103,11 +104,14 @@ async function checkModels({ browser, base }, shell) {
     await expect(model).toHaveValue(catalog[1].id);
 
     if (ios) {
-      for (const [viewport, device, sidebar] of [[phone, "iphone", false], [tablet, "ipad", true]]) {
+      for (const [viewport, device, sidebar] of [[phone, "iphone", false], [{ width: 820, height: 1000 }, "ipad", true], [tablet, "ipad", true]]) {
         await page.setViewportSize(viewport);
         await page.locator(`.ios-shell[data-device-form^="${device}"]`).waitFor();
         await assertLayout(sidebar);
-        await expect(card).toHaveCSS("width", sidebar ? "648px" : "362px");
+        const pane = await settings.locator(".ios-detail-pane").boundingBox();
+        const box = await card.boundingBox();
+        assert.ok(Math.abs(box.width - Math.min(648, pane.width - 40)) < 1);
+        assert.ok(Math.abs(box.x + box.width / 2 - pane.x - pane.width / 2) < 1);
         await expect(search).toHaveValue("Orbit");
         await expect(items).toHaveCount(1);
         await expect(items).toContainText("Orbit");

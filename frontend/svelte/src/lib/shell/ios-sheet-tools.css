@@ -86,7 +86,8 @@
   }
 
   &.is-pad-mode.is-framed {
-    --touch-rail: clamp(256px, calc(32 * var(--sheet-width-unit, 1%)), 320px);
+    container-type: inline-size;
+    --touch-rail: clamp(256px, 32cqi, 320px);
     --touch-leading: 10px;
     --touch-trailing: 22px;
     --touch-sheet-bg: var(--card);

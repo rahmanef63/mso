@@ -23,7 +23,6 @@
   & .ios-detail-pane {
     margin-top: var(--touch-target);
     /* The settings container spans both columns, even with classic scrollbars. */
-    --sheet-width-unit: 1cqi;
     --pane-width: calc(100cqi - var(--touch-rail));
     padding: .625rem 0 2rem;
     scrollbar-width: thin;
