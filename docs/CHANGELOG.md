@@ -27,6 +27,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` share grouped touch corners across Files, Settings and Processes
 
+**Tests**
+
+- `macos` keep breakpoint assertions with the existing geometry probes
+
 **Docs**
 
 - `progress` describe responsive Files and app shell changes
