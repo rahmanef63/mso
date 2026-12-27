@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cellWidth } from "./tui/cells.mjs";
 import { footerRows } from "./mso-agent-footer.mjs";
 import { composeComposerLines, draftRowBudget, overlayFrame } from "./mso-agent-overlay.mjs";
 import { commandDialogItems } from "./mso-agent-command-dialog.mjs";
@@ -33,6 +34,21 @@ describe("footer rows", () => {
     expect(plain(bottom)).toContain("13k tokens"); // 12 500 rounds to 13k
     expect(plain(bottom)).toMatch(/context \d+%/); // measured from history via contextStatus
     expect(plain(bottom)).toContain("^P commands");
+  });
+
+  it("keeps the command hint visible in deeply nested worktrees", () => {
+    const colors = { dim: "\x1b[2m", reset: "\x1b[0m" };
+    for (const cwd of ["/" + "d".repeat(92), "/工作區".repeat(40)]) {
+      for (const columns of [20, 60, 100]) {
+        const [, row] = footerRows({ session: { cwd }, colors, columns });
+        expect(cellWidth(row)).toBeLessThan(columns);
+        expect(plain(row)).toMatch(/\^P commands$/);
+        expect(plain(row)).toContain("…");
+      }
+      const [, row] = footerRows({ session: { ...session, cwd, queue: { items: ["one", "two"] } }, colors, columns: 100 });
+      expect(cellWidth(row)).toBeLessThan(100);
+      expect(plain(row)).toMatch(/13k tokens.*context \d+%.*2 queued.*\^P commands$/);
+    }
   });
 
   it("says thinking off when the session disabled it, rather than assuming on", () => {
