@@ -20,11 +20,13 @@
     winId,
     appId = "jellykit",
     initialCategory,
+    onCategoryPathChange,
     onOpenCategoryWindow,
   }: {
     winId?: string;
     appId?: string;
     initialCategory?: unknown;
+    onCategoryPathChange?: (category: string) => void;
     onOpenCategoryWindow?: (view: JellykitViewMeta) => void;
   } = $props();
 
@@ -63,6 +65,7 @@
 
   function switchCategory(viewId: JellykitViewId | null) {
     if (fixedView) return;
+    if (onCategoryPathChange) return onCategoryPathChange(viewId ?? "");
     activeView = viewId;
     query = "";
     selectedSlug = null;

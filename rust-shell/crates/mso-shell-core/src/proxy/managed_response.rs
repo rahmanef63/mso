@@ -8,6 +8,9 @@ use std::net::TcpStream;
 use std::time::Instant;
 
 const MAX_HEAD: usize = 65536;
+const MALFORMED: &str = "upstream_malformed_response";
+const OVERSIZED: &str = "upstream_response_too_large";
+const READ_FAILED: &str = "upstream_read_failed";
 
 struct Deadline<'a>(&'a mut TcpStream, Instant);
 impl Read for Deadline<'_> {
@@ -59,18 +62,22 @@ pub(super) fn read(
     socket: &mut TcpStream,
     method: &str,
     mode: UpstreamMode<'_>,
-) -> Option<ProxyResponse> {
+) -> Result<ProxyResponse, &'static str> {
     let mut reader = Deadline(socket, Instant::now() + std::time::Duration::from_secs(60));
     receive(&mut reader, method, mode)
 }
 
-fn receive(reader: &mut impl Read, method: &str, mode: UpstreamMode<'_>) -> Option<ProxyResponse> {
+fn receive(
+    reader: &mut impl Read,
+    method: &str,
+    mode: UpstreamMode<'_>,
+) -> Result<ProxyResponse, &'static str> {
     let mut buf = [0; 8192];
     let mut raw = Vec::new();
     let sep = loop {
-        let n = reader.read(&mut buf).ok()?;
+        let n = reader.read(&mut buf).map_err(|_| READ_FAILED)?;
         if n == 0 {
-            return None;
+            return Err(MALFORMED);
         }
         let search = raw.len().saturating_sub(3);
         raw.extend_from_slice(&buf[..n]);
@@ -78,24 +85,27 @@ fn receive(reader: &mut impl Read, method: &str, mode: UpstreamMode<'_>) -> Opti
             break search + i;
         }
         if raw.len() >= MAX_HEAD {
-            return None;
+            return Err(OVERSIZED);
         }
     };
     if sep + 4 > MAX_HEAD {
-        return None;
+        return Err(OVERSIZED);
     }
-    let head = std::str::from_utf8(&raw[..sep]).ok()?;
-    let (mut response, _) = parse_headers(head, mode, false, None)?;
+    let head = std::str::from_utf8(&raw[..sep]).map_err(|_| MALFORMED)?;
+    let (mut response, _) = parse_headers(head, mode, false, None).ok_or(MALFORMED)?;
     if !(200..600).contains(&response.status) {
-        return None;
+        return Err(MALFORMED);
     }
-    let budget = MAX_UPSTREAM_BYTES.checked_sub(sep + 4)?;
+    let budget = MAX_UPSTREAM_BYTES.checked_sub(sep + 4).ok_or(OVERSIZED)?;
     let no_body = method == "HEAD" || matches!(response.status, 204 | 304);
-    response.body = match framing(head, no_body)? {
+    response.body = match framing(head, no_body).ok_or(MALFORMED)? {
         Framing::Fixed(len) => {
             let start = &raw[sep + 4..];
-            if start.len() > len || len > budget {
-                return None;
+            if len > budget {
+                return Err(OVERSIZED);
+            }
+            if start.len() > len {
+                return Err(MALFORMED);
             }
             // Fill exactly one body allocation directly. Don't wait for the
             // upstream to close a complete fixed-length reply.
@@ -103,9 +113,13 @@ fn receive(reader: &mut impl Read, method: &str, mode: UpstreamMode<'_>) -> Opti
             bytes.extend_from_slice(start);
             let remaining = len - start.len();
             if remaining != 0
-                && reader.take(remaining as u64).read_to_end(&mut bytes).ok()? != remaining
+                && reader
+                    .take(remaining as u64)
+                    .read_to_end(&mut bytes)
+                    .map_err(|_| READ_FAILED)?
+                    != remaining
             {
-                return None;
+                return Err(MALFORMED);
             }
             bytes
         }
@@ -113,66 +127,20 @@ fn receive(reader: &mut impl Read, method: &str, mode: UpstreamMode<'_>) -> Opti
             // Connection: close delimits replies of unknown length. Retain
             // the wire+header cap and compact chunk framing in the same Vec.
             loop {
-                let n = reader.read(&mut buf).ok()?;
+                let n = reader.read(&mut buf).map_err(|_| READ_FAILED)?;
                 if n == 0 {
                     break;
                 }
                 if n > MAX_UPSTREAM_BYTES - raw.len() {
-                    return None;
+                    return Err(OVERSIZED);
                 }
                 raw.extend_from_slice(&buf[..n]);
             }
-            body::into_body(raw, sep + 4, encoding == Framing::Chunked)?
+            body::into_body(raw, sep + 4, encoding == Framing::Chunked).ok_or(MALFORMED)?
         }
     };
-    Some(response)
+    Ok(response)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn get(msg: &str, method: &str) -> Option<ProxyResponse> {
-        receive(
-            &mut msg.as_bytes(),
-            method,
-            UpstreamMode::ManagedApp("orca", None),
-        )
-    }
-    #[test]
-    fn accepts_complete_response_without_reading_again() {
-        struct OneRead(bool);
-        impl Read for OneRead {
-            fn read(&mut self, d: &mut [u8]) -> io::Result<usize> {
-                assert!(!self.0);
-                self.0 = true;
-                (&b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ndone"[..]).read(d)
-            }
-        }
-        let r = receive(
-            &mut OneRead(false),
-            "GET",
-            UpstreamMode::ManagedApp("orca", None),
-        )
-        .unwrap();
-        assert_eq!(r.body, b"done");
-    }
-    #[test]
-    fn requires_unambiguous_complete_responses() {
-        for fields in [
-            "Content-Length: 2",
-            "Content-Length: 0",
-            "Content-Length: 1\r\nContent-Length: 1",
-            "Transfer-Encoding: chunked\r\nContent-Length: 1",
-            "Transfer-Encoding: notchunked",
-            "Invalid name: 1",
-            "X-Value: a\nb",
-            "Content-Length: 99999999",
-        ] {
-            assert!(get(&format!("HTTP/1.1 200 OK\r\n{fields}\r\n\r\nx"), "GET").is_none());
-        }
-        for (method, status) in [("HEAD", 200), ("GET", 304), ("POST", 204)] {
-            let wire = format!("HTTP/1.1 {status} OK\r\nContent-Length: 5\r\n\r\n");
-            assert!(get(&wire, method).unwrap().body.is_empty());
-        }
-    }
-}
+mod tests;

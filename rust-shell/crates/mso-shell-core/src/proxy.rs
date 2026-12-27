@@ -364,7 +364,7 @@ fn forward_upstream(
 
     if matches!(mode, UpstreamMode::ManagedApp(..)) {
         return managed_response::read(&mut stream, method, mode)
-            .unwrap_or_else(|| json_error(502, "upstream_malformed_response"));
+            .unwrap_or_else(|code| json_error(502, code));
     }
     let mut raw = Vec::new();
     let mut buf = [0u8; 8192];

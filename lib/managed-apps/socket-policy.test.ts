@@ -66,3 +66,23 @@ it("rejects managed-app and Camoufox WebSocket upgrades after their parent deadl
     expect(await socketPolicy(managed)).toBeNull(); expect(await socketPolicy(viewer)).toBeNull();
   } finally {vi.useRealTimers();}
 });
+
+it("requires exactly one managed session for socket upgrades", async () => {
+  const id = "e".repeat(32);
+  await devices.approveDevice(id, "fixture", "owner");
+  const policy = await devices.currentSessionPolicy("host");
+  const now = Date.now();
+  const signed = createManagedAppCookie("t3", {
+    device_id: id, issued_at: now, expires_at: now + 60_000, cookie_scope: policy.scope, cookie_epoch: policy.epoch,
+  }, process.env.OS_SESSION_SECRET!);
+  const host = "t3.mso.example.com";
+  const request = (cookie: string) => new MsoRequest(`https://${host}/socket`, {
+    headers: { host, origin: `https://${host}`, upgrade: "websocket", cookie },
+  });
+  const valid = `__Host-mso-managed-app=${signed}`;
+  const invalid = "__Host-mso-managed-app=bad";
+  expect((await socketPolicy(request(valid)))?.identity).toBe(id);
+  for (const pair of [[valid, invalid], [invalid, valid], [valid, valid]]) {
+    expect(await socketPolicy(request(pair.join("; ")))).toBeNull();
+  }
+});

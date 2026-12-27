@@ -1,3 +1,4 @@
+import { assertCreditAndNoAside, checkJellykitHistory, openViaPalette } from "./jellykit-history.browser.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -30,29 +31,10 @@ async function openPage(shell, viewport, colorScheme) {
   return { page, errors, jellykitReqs, artcraftReqs };
 }
 
-async function openViaPalette(page, query, optionText) {
-  await page.keyboard.press("Control+k");
-  const input = page.locator("#shell-command-input");
-  await input.waitFor({ timeout: 10000 });
-  await input.fill(query);
-  await page.locator("#shell-command-listbox button", { hasText: optionText }).first().click();
-}
-
-async function assertCreditAndNoAside(root) {
-  assert.equal(await root.locator("aside").count(), 0, "catalog must not render any sidebar <aside>");
-  const credit = root.locator('[data-jellykit-credit="true"]');
-  await credit.waitFor({ timeout: 10000 });
-  const text = await credit.innerText();
-  assert.ok(text.includes("Jellykit by Abhinav Jha"), `missing credit label: ${text}`);
-  assert.ok(!text.includes("X-Frame-Options"), "footer should stay concise without XFO header jargon");
-  assert.ok(!text.includes("Snapshot"), "footer should stay concise without snapshot jargon");
-  const aboutHref = await credit.locator('a[href="https://jellykit.site/about/"]').getAttribute("rel");
-  const devHref = await credit.locator('a[href="https://x.com/AbhinavXJ"]').getAttribute("rel");
-  assert.equal(aboutHref, "noopener noreferrer");
-  assert.equal(devHref, "noopener noreferrer");
-}
 
 try {
+  await checkJellykitHistory(await openPage("macos", { width: 1280, height: 800 }, "light"), fixture.base);
+
   // 1. Desktop macOS Light: concurrent PDF + Images windows, isolated search, keyboard, empty state, unique IDs
   {
     const { page, errors, jellykitReqs, artcraftReqs } = await openPage("macos", { width: 1280, height: 800 }, "light");

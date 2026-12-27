@@ -36,7 +36,7 @@ export function readJellykitWinState(
   winId: string | undefined,
   fallbackView: JellykitViewId | null,
 ): JellykitWindowBucket {
-  return getWinState<JellykitWindowBucket>(winId, STATE_KEY, {
+  return getWinState<JellykitWindowBucket>(winId, STATE_KEY + ":" + (fallbackView ?? "hub"), {
     activeView: fallbackView,
     query: "",
     selectedSlug: null,
@@ -47,7 +47,7 @@ export function writeJellykitWinState(
   winId: string | undefined,
   bucket: JellykitWindowBucket,
 ): void {
-  setWinState(winId, STATE_KEY, bucket);
+  setWinState(winId, STATE_KEY + ":" + (bucket.activeView ?? "hub"), bucket);
 }
 
 export function nextKeyboardIndex(
