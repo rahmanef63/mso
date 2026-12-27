@@ -226,6 +226,9 @@
   transition: background var(--durF);
 }
 
+/* A localized label may wrap. Keep both lines and their padding in the row. */
+.split-settings.is-macos .sidebar-nav { grid-auto-rows: max-content; }
+
 .split-settings.is-macos .sidebar-item {
   border-radius: 8px;
   margin: 0 2px;

@@ -6,7 +6,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { preview } from "vite";
-import { APP_SLUGS, DOCK_APPS } from "../src/lib/shell/shell-registry.ts";
+import { closeApp, inspectTheme, navigateToApp, selectPreset } from "./workspace-theme.mjs";
+import { DOCK_APPS } from "../src/lib/shell/shell-registry.ts";
 import { launchChromium } from "./_browser-launch.mjs";
 import { freeLoopbackPort } from "./window-shell-fixtures.mjs";
 
@@ -20,6 +21,8 @@ const axePath = process.argv.includes("--axe")
 const compact = process.argv.includes("--compact");
 const apple = process.argv.includes("--apple");
 assert.ok(!(compact && apple), "Use either --compact or --apple to select the viewport sizes");
+const theme = process.argv.find(arg => arg.startsWith("--theme="))?.split("=")[1];
+if (theme !== undefined) assert.ok(apple && ["light", "dark"].includes(theme), "Use --apple with --theme=light or --theme=dark");
 const appleViewports = {
   macos: { width: 1512, height: 982 },
   ipad: { width: 1210, height: 834 },
@@ -50,7 +53,7 @@ try {
       viewport: apple ? appleViewports[profile] : viewport,
       hasTouch: phone,
       reducedMotion: "reduce", serviceWorkers: "block",
-      colorScheme: (shell === "android" || shell === "windows") !== compact ? "dark" : "light",
+      colorScheme: theme ?? ((shell === "android" || shell === "windows") !== compact ? "dark" : "light"),
     });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -64,14 +67,9 @@ try {
     await chooseShell(page, shell, { force: true });
     if (profile === "ipad") await page.locator('.ios-shell[data-device-form="ipad"]').waitFor();
     if (axePath) await page.addScriptTag({ path: axePath });
+    if (theme) await selectPreset(page, phone, theme);
     for (const { app } of DOCK_APPS) {
-      const slug = APP_SLUGS[app];
-      assert.ok(slug, `Missing deep link for ${app}`);
-      await page.evaluate((path) => {
-        history.pushState({}, "", "/" + path);
-        dispatchEvent(new PopStateEvent("popstate"));
-      }, slug);
-      const frame = page.locator(`[data-win-app="${app}"]`).first();
+      const frame = await navigateToApp(page, app);
       const body = frame.locator(".win-body");
       await body.locator(":scope > :not(.lazy-progress):not(.slice-loading)").first().waitFor({ state: "attached" });
       await page.evaluate(async () => {
@@ -97,15 +95,15 @@ try {
       );
       await page.screenshot({ path: join(dir, `${profile}-${app}.jpg`), quality: 78 });
       const axe = axePath ? await frame.evaluate(inspectAccessibility) : undefined;
-      const result = { platform: profile, shell, app, viewport: page.viewportSize(), ...layout, unnamedButtons, errors: errors.splice(0), axe };
+      const palette = theme ? await inspectTheme(body, app, theme) : undefined;
+      const result = { platform: profile, palette, shell, app, viewport: page.viewportSize(), ...layout, unnamedButtons, errors: errors.splice(0), axe };
       results.push(result);
-      if (layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
+      if (palette?.issues.length || layout.bodyOverflow || layout.pageOverflow || !layout.visible || result.errors.length
           || layout.workspace !== shell || layout.frame !== shell || unnamedButtons.length
           || axe?.issues.length || layout.clipped.length || layout.compactTargets.length || layout.splitWords.length) failures.push(result);
-      const close = phone ? page.locator(".mab-close") : frame.locator(".win-close");
-      await close.first().evaluate((button) => button.click());
-      await frame.waitFor({ state: "detached" });
+      await closeApp(page, frame, phone);
     }
+    if (theme) await selectPreset(page, phone, theme, true);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(profile, DOCK_APPS.length, "apps captured");

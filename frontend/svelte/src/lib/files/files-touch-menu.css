@@ -3,9 +3,9 @@
   --menu-inset: 16px;
   --menu-icon: 28px;
   --menu-radius: 2.125rem;
-  --menu-label: calc(1.0625rem * var(--text-zoom, 1));
+  --menu-label: var(--touch-body);
   --menu-line: calc(1.25rem * var(--text-zoom, 1));
-  --menu-tracking: -.0253em;
+  --menu-tracking: var(--touch-tracking);
 
   &, & .touch-branch {
     position: fixed;
@@ -46,7 +46,7 @@
   & button.danger { color: var(--danger); }
   & button[aria-expanded=true], & button:active { background: var(--fill); }
   & button[aria-pressed=true] { background: transparent; color: var(--feature-action); }
-  & :is(button, a:has(.entry-action-glyph)):focus-visible { outline: 2px solid var(--feature-action); outline-offset: -2px; }
+  & :is(button, a:has(.entry-action-glyph)):focus-visible { outline: var(--focus-width) solid var(--feature-action); outline-offset: -2px; }
   & button:not(:disabled):hover { background: var(--fill); }
   & .entry-action-glyph { display: block; }
   & button svg, & a .entry-action-glyph {

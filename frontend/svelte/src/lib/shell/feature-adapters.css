@@ -154,7 +154,7 @@
 }
 .win-frame .win-body :is(a[href],button,select,input:not([type="checkbox"],[type="radio"]),textarea,summary,[role="tab"]):focus-visible,
 .win-frame :is(.win-pin-btn,.win-btn):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-inset);
   scroll-margin-block: var(--row-gap);
 }
@@ -162,7 +162,7 @@
   outline-color: var(--accent-text);
 }
 @media (forced-colors: active) {
-  .win-frame .win-body :focus-visible { outline: 2px solid Highlight; }
+  .win-frame .win-body :focus-visible { outline: var(--focus-width) solid Highlight; }
 }
 @media (hover: hover) {
   .win-body :is(.data-table,.process-table,.up-table) tbody tr:not([aria-selected="true"]):hover {
@@ -220,6 +220,6 @@
   .ctx-menu[data-chrome="dashboard"] .ctx-item { min-height: 44px; }
 }
 .ctx-menu[data-chrome] .ctx-item:focus-visible {
-  outline: 2px solid currentColor;
+  outline: var(--focus-width) solid currentColor;
   outline-offset: -3px;
 }

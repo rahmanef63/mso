@@ -31,7 +31,7 @@
         border: 0;
       }
       & > .win-bar .win-title {
-        font-size: calc(.8125rem * var(--text-zoom, 1));
+        font-size: var(--compact-body);
         font-weight: 700;
         letter-spacing: normal;
         line-height: calc(15 / 13);
