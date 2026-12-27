@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` align assistant and process panes, compact Files and settings focus
 
+**Changed**
+
+- `shell` share grouped touch corners across Files, Settings and Processes
+
 ## 2026-12-27
 
 **Added**
