@@ -12,6 +12,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `shell` align Alfa title weight and use the supported offline model fixture
 - `shell` keep the docked inspector clear of tablet window controls
 
 **Changed**
