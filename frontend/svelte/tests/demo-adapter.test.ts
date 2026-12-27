@@ -3,6 +3,11 @@ import test from "node:test";
 import { readAgentGroups } from "../src/lib/agent-group/agent-group-api.ts";
 import { readAgentVault, syncAgentVault } from "../src/lib/agent-vault/agent-vault-api.ts";
 import { readModels } from "../src/lib/assistant/assistant-api.ts";
+import { readMcpStatus } from "../src/lib/settings/settings-mcp-api.ts";
+import { inspectProjectMcp } from "../src/lib/settings/settings-project-mcp-api.ts";
+import { readMcpInstallations } from "../src/lib/catalog/catalog-mcp-api.ts";
+import { readA2AState } from "../src/lib/settings/settings-a2a-api.ts";
+import { readMemories, readMemoryBackupHistory, readMemoryBackupPreview } from "../src/lib/settings/settings-mem-api.ts";
 import { readAccountProfile, updateAccountProfile } from "../src/lib/auth/account-api.ts";
 import { readAppCatalog, readModularFeatures, readSkills } from "../src/lib/catalog/catalog-api.ts";
 import { readShellApps } from "../src/lib/create-app/create-app-api.ts";
@@ -13,8 +18,12 @@ import { copyFsEntry, moveFsEntry, searchFs } from "../src/lib/files/files-ops-a
 import { readDevices, readSession, readStats } from "../src/lib/host-api.ts";
 import { readInfraProviders } from "../src/lib/infra/infra-api.ts";
 import { readChannels, readIntegrations, testChannel } from "../src/lib/integrations/integrations-api.ts";
+import { readPreflight, readUpdateStatus, readLogs, readBackups, readJobs } from "../src/lib/managed-apps/appdeck-api.ts";
 import { readManagedApps, readPackages } from "../src/lib/managed-apps/managed-apps-api.ts";
 import { readMemoryGraph } from "../src/lib/memory-graph/memory-graph-api.ts";
+import { readWorkflowGraphDetails, readWorkflowRunDetailApi } from "../src/lib/workflows/workflow-studio-api.ts";
+import { readLocalAgentQueue, readLocalInbox } from "../src/lib/workflows/task-workspace-api.ts";
+import { readServiceLogs } from "../src/lib/monitor/services-logs-api.ts";
 import { readProcesses } from "../src/lib/monitor/processes-api.ts";
 import { readServices, runServiceAction } from "../src/lib/monitor/services-api.ts";
 import { readOrganization } from "../src/lib/organization/org-api.ts";
@@ -231,4 +240,98 @@ test("viewport preview uses available space on a narrow device", () => {
   assert.equal(previewWidth("tablet", 390), 390);
   assert.equal(previewWidth("tablet", 1366), 820);
   assert.equal(previewWidth("phone", 1366), 390);
+});
+
+test("demo service actions reject unknown units, scopes and actions without changing inventory", async () => {
+  const f = createDemoFetch();
+  const before = await readServices(SIG(), f, BRIDGE);
+  for (const input of [{ scope: "system", unit: "unknown.service" }, { scope: "user", unit: "mso.service" }] as const) {
+    await assert.rejects(runServiceAction({ ...input, action: "stop" }, SIG(), f, BRIDGE), { status: 400 });
+    assert.deepEqual(await readServices(SIG(), f, BRIDGE), before);
+  }
+  const body = JSON.stringify({ unit: "mso.service", scope: "system", action: "invalid" });
+  assert.equal((await f("/api/v1/sys/services", { method: "POST", body })).status, 400);
+  assert.deepEqual(await readServices(SIG(), f, BRIDGE), before);
+});
+
+test("demo journal explicitly reports unavailable only for the scoped demo unit", async () => {
+  const f = createDemoFetch();
+  const logs = await readServiceLogs("system", "mso.service", SIG(), f, BRIDGE);
+  assert.equal(logs.available, false);
+  assert.deepEqual(logs.entries, []);
+  assert.match(logs.diagnostic ?? "", /offline demo/);
+  await assert.rejects(readServiceLogs("user", "mso.service", SIG(), f, BRIDGE), { status: 400 });
+  await assert.rejects(readServiceLogs("system", "unknown.service", SIG(), f, BRIDGE), { status: 400 });
+});
+
+test("workflow summary, detail, graph and local inbox agree in one offline workspace", async () => {
+  const demo = installDemoFetch(async () => assert.fail("host access"));
+  try {
+    const { runs } = await readWorkflowRuns(SIG(), demo, BRIDGE);
+    const detail = await readWorkflowRunDetailApi(runs[0]!.id, SIG(), demo, BRIDGE);
+    const { nodes, error, ...summary } = detail;
+    assert.deepEqual(summary, runs[0]);
+    assert.equal(error, null);
+    const [graph] = await readWorkflowGraphDetails(SIG(), demo, BRIDGE);
+    assert.equal(graph!.id, detail.graphId);
+    assert.equal(graph!.revision, detail.graphRevision);
+    assert.deepEqual(nodes.map(n => [n.id, n.name, n.type, n.state]),
+      graph!.nodes.map(n => [n.id, n.name, n.type, "completed"]));
+    assert.deepEqual(nodes[1]?.output, { cpuPercent: 18, cores: 4, simulated: true });
+    await assert.rejects(readWorkflowRunDetailApi("other", SIG(), demo, BRIDGE), { status: 404 });
+    const agents = await readLocalAgentQueue(SIG());
+    const inbox = await readLocalInbox(agents[0]!.id, SIG());
+    assert.equal(inbox.length, 1);
+    await assert.rejects(readLocalInbox("demo-ops", SIG()), { status: 404 });
+  } finally { uninstallDemoFetch(); }
+});
+
+test("all six managed entries explain offline limits without granting a dashboard or claiming an update", async () => {
+  const f = createDemoFetch(async () => assert.fail("host access"));
+  const [app] = await readManagedApps(SIG(), f, BRIDGE);
+  assert.deepEqual(app?.supportedActions, []);
+  for (const id of ["n8n", "t3", "hermes", "openclaw", "9router", "orca"]) {
+    const p = await readPreflight(id, SIG(), f, BRIDGE);
+    assert.equal(p.appId, id);
+    assert.equal(p.installed, id === app?.id);
+    assert.equal(p.ready, false);
+    assert.match(p.summary, /Offline demo/);
+    const u = await readUpdateStatus(id, SIG(), f, BRIDGE);
+    assert.equal(u.currentVersion, id === app?.id ? app!.version : null);
+    assert.equal(u.updateAvailable, null);
+    assert.deepEqual(u.capabilities, { check: false, apply: false, uninstall: false });
+    assert.deepEqual(await readJobs(id, SIG(), f, BRIDGE), []);
+    assert.deepEqual(await readBackups(id, SIG(), f, BRIDGE), []);
+    assert.equal((await readLogs(id, SIG(), f, BRIDGE)).available, false);
+    assert.equal((await f("/api/v1/managed-apps/" + id + "/session")).status, 503);
+    assert.equal((await f("/api/v1/managed-apps/" + id + "/update", { method: "POST" })).status, 501);
+  }
+  assert.equal((await f("/api/v1/managed-apps/opencode/preflight")).status, 404);
+});
+
+test("demo settings expose no peer, memory, credential or project operations", async () => {
+  const f = createDemoFetch(async () => assert.fail("host access"));
+  const peer = await readA2AState(SIG(), f, BRIDGE);
+  assert.equal(peer.inbound.enabled, false);
+  assert.deepEqual(peer.agents, []);
+  assert.deepEqual(peer.inboundTokens, []);
+  const mcp = await readMcpStatus(SIG(), f, BRIDGE);
+  assert.equal(mcp.enabled, false);
+  assert.equal(mcp.toolset.count, 0);
+  assert.deepEqual(await readMemories(SIG(), f, BRIDGE), []);
+  assert.equal((await readMemoryBackupPreview(SIG(), f, BRIDGE)).files, 0);
+  assert.deepEqual((await readMemoryBackupHistory(SIG(), f, BRIDGE)).items, []);
+  for (const project of ["@host", "demo-project"]) {
+    const snapshot = await readMcpInstallations(project, SIG(), f, BRIDGE);
+    assert.equal(snapshot.project, project);
+    assert.deepEqual(snapshot.servers, []);
+    assert.deepEqual(await inspectProjectMcp(project, SIG(), f, BRIDGE), snapshot);
+  }
+  const post = async (body: object) => (await f("/api/v1/project-mcp", { method: "POST", body: JSON.stringify(body) })).status;
+  assert.equal(await post({ project: "other", action: "inspect" }), 403);
+  assert.equal(await post({ project: "@host", action: "inspect", server: "other" }), 501);
+  for (const action of ["upsert", "delete", "call"]) assert.equal(await post({ project: "demo-project", action }), 501);
+  for (const path of ["/api/v1/a2a", "/api/mcp/tokens", "/api/memory", "/api/v1/sys/memory-backup"]) {
+    assert.equal((await f(path, { method: "POST", body: "{}" })).status, 501);
+  }
 });

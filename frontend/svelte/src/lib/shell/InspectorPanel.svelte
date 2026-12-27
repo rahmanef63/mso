@@ -2,7 +2,7 @@
   import UtilityIcon from "./UtilityIcon.svelte";
   import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
   import { CHROME_PROFILES, type ChromeProfile } from "./chrome-profile.ts";
-  import type { ShellLayoutState, WindowState } from "./window-store.ts";
+  import { windowLayer, windowsFrontToBack, type ShellLayoutState, type WindowState } from "./window-store.ts";
 
   let {
     layout,
@@ -21,12 +21,7 @@
     refreshCount: 0,
   });
 
-  let rows = $derived<WindowState[]>(
-    layout.order
-      .map((id) => layout.windows[id])
-      .filter((win): win is WindowState => Boolean(win))
-      .sort((a, b) => b.z - a.z),
-  );
+  let rows = $derived(windowsFrontToBack(layout));
   let focusedWindow = $derived<WindowState | null>(
     layout.focused ? (layout.windows[layout.focused] ?? null) : null,
   );
@@ -79,7 +74,7 @@
           <li class:focused={layout.focused === win.id}>
             <div>
               <strong>{win.title}</strong>
-              <p class="utility-caption"><code>{win.id}</code> · Layer {win.z}</p>
+              <p class="utility-caption"><code>{win.id}</code> · Layer {windowLayer(win)}</p>
             </div>
             <span>{windowFlags(win)}</span>
           </li>

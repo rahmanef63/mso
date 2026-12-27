@@ -6,11 +6,11 @@
   import type { EndpointStatus, ThreadSummary, RoomPage } from "./assistant-types";
 
   let {
-    page, onPage, onSettings, threads, activeThreadId,
+    compact = false, page, onPage, onSettings, threads, activeThreadId,
     status, note, inert = false,
     onSelect, onNew, onRename, onDelete, onReload, onClose,
   }: {
-    page: RoomPage; onPage: (p: RoomPage) => void; onSettings: () => void; threads: ThreadSummary[];
+    compact?: boolean; page: RoomPage; onPage: (p: RoomPage) => void; onSettings: () => void; threads: ThreadSummary[];
     activeThreadId: string | null;
     inert?: boolean; status: EndpointStatus;
     note: string | null;
@@ -84,9 +84,9 @@
 </script>
 
 <svelte:window onkeydown={(event) => { if (sidebar?.contains(event.target as Node)) handleKey(event); }} />
-<aside {inert} bind:this={sidebar} class="threads-pane" aria-label="Conversation threads">
+<aside {inert} bind:this={sidebar} role={compact ? "dialog" : undefined} class="threads-pane" aria-label="Conversation threads">
   <div class="pane-head">
-    <strong>AI Alfa</strong>
+    <strong>Chats</strong>
     <button type="button" class="find-chat" aria-label="Search chats" title="Search chats" aria-expanded={searchOpen}
       onclick={async () => {
         searchOpen = !searchOpen;
@@ -193,7 +193,7 @@
     <button type="button" disabled={status === "loading"} onclick={onReload}>Reload chats</button>
   {/if}
   <button type="button" class="room-owner" onclick={onSettings} title="Open Settings">
-    <span>Owner</span><small>Workspace settings</small>
+    <span>Owner</span><small>AI Models</small>
     <svg width="18" height="18" aria-hidden="true"><use href="#g-gear" /></svg>
   </button>
 </aside>

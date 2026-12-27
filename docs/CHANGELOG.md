@@ -4,40 +4,20 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
-## 2026-12-28
-
-**Added**
-
-- `shell` align assistant and process panes, compact Files and settings focus
-
-**Fixed**
-
-- `shell` keep the docked inspector clear of tablet window controls
-
-**Changed**
-
-- `shell` share grouped touch corners across Files, Settings and Processes
-
-**Docs**
-
-- `progress` describe responsive Files and app shell changes
-
 ## 2026-12-27
 
 **Added**
 
-- `shell` align desktop and touch menus and refine existing Files views
-- `settings` adapt the shared AI Models form to macOS, iPad and iPhone
-- `files` adapt the shared touch shell to iPad and iPhone layouts
-- `files` align macOS window, toolbar and list with Finder
+- `alfa` verify account model access and improve Rust shell request handling
 
 **Fixed**
 
-- `settings` center the tablet form against the visible detail pane
+- `alfa` isolate credential revisions and bind Codex model discovery to the token account
 
 **Tests**
 
-- `files` exercise desktop selection and activation in the PDF handoff
+- `alfa` exercise first run with and without verified model access
+- `alfa` keep the config store mock parseable in strict Semgrep
 
 ## 2026-12-26
 
@@ -1566,3 +1546,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `deps` pin vite 8.2.4 to clear GHSA-587h-7wmj-h5pm
+
+## 2026-10-20
+
+**Fixed**
+
+- `assistant` accept OpenAI-shaped {content} messages and harden recall
+- `build` keep convex CLI config path out of asset tracing

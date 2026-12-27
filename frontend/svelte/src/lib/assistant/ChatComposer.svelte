@@ -15,7 +15,7 @@
   let {
     draft = $bindable(""), textareaEl = $bindable(), sessionKey, recipients = [defaultRecipient],
     models, modelsLoading, selectedModel, streaming, activeModeLabel, activeProfileId, profileModel,
-    onSelectModel, onClearMode, onSubmit, onStop, prompts = [], onPick,
+    alfaSetup, onSelectModel, onClearMode, onSubmit, onStop, prompts = [], onPick,
   }: ComposerProps = $props();
   const uid = $props.id();
   const alfa = recipientKey(defaultRecipient);
@@ -40,7 +40,8 @@
   let text = $derived(messageText(content, file));
   let problem = $derived(submissionProblem(recipient, text, !!file));
   let fingerprint = $derived(JSON.stringify([scope, recipient, selectedModel, activeModeLabel, profileModel, text]));
-  let canSend = $derived(!!text && !addressed && !problem && !streaming && !pending && !reading);
+  let modelUnavailable = $derived(target === alfa && (modelsLoading || !models.some(m => m.ref === selectedModel)));
+  let canSend = $derived(!modelUnavailable && !!text && !addressed && !problem && !streaming && !pending && !reading);
 
   $effect.pre(() => {
     void scope;
@@ -140,6 +141,7 @@
   }
 </script>
 
+{#if target === alfa}{@render alfaSetup?.()}{/if}
 <form class="composer-shell" aria-label="Message composer" aria-busy={pending || reading}
   onsubmit={(event) => { event.preventDefault(); void submit(); }}
   use:fileDrop={{ anywhere: true, accepts: () => !pending, onFiles: (drag) => { edit([content.trimEnd(), ...fileDragPaths(drag)].filter(Boolean).join("\n")); textareaEl?.focus(); } }}>

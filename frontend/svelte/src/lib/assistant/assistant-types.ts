@@ -125,6 +125,7 @@ export type AssistantState = {
   /** False once the host reports that no AI provider is connected. */
   providerReady: boolean;
   selectedModel: string;
+  selectedRevision?: string;
   messages: AssistantMessage[];
   streaming: boolean;
   error: string | null;

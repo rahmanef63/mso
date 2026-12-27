@@ -22,6 +22,7 @@ vi.mock("@/lib/auth/require-session", () => ({
 // the request signal before the route reaches the stream loop.
 vi.mock("@/lib/config/store", () => ({
   DEFAULT_PROVIDER: "anthropic",
+  ownerConnection: async (cfg: import("@/lib/config/store-types").OsConfig, id: string) => (await import("@/lib/config/alfa-access")).connection(cfg, id),
   readConfig: vi.fn(async () => ({})), // provider undefined → non-codex path
   resolveModelRef: vi.fn(async () => "anthropic/claude-test"),
   hostCredentialStore: vi.fn(() => ({

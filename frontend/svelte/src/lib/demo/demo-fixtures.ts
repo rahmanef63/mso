@@ -17,6 +17,8 @@ export function buildStaticGetMap(): Record<string, unknown> {
   const memNodes = [{ id: "n-home", title: "Workspace Overview", kind: "note", group: "docs", degree: 1, path: `${HOME}/README.md` },
     { id: "n-status", title: "MSO Status", kind: "memory", group: "projects", degree: 1, path: `${HOME}/projects/mso-status.md` }];
   return {
+    "/api/mcp/tokens": { enabled: false, maxScope: "read", origin: "", tokens: [], toolset: { toolCount: 0 } },
+    "/api/memory": { memories: [] },
     "/api/auth/me": { authenticated: true, deviceId: "demo-visitor", deviceLabel: "MSO Interactive Demo", role: "owner" },
     "/api/v1/sys/stats": { cpu: { pct: 18, cores: 4 }, mem: { used: 2_450_000_000, total: 8_589_934_592 }, disk: { used: 28_400_000_000, total: 85_899_345_920 }, net: { rx: 42_000, tx: 18_500 }, uptime: 412_380 },
     "/api/v1/sys/ai-usage": {
@@ -39,7 +41,7 @@ export function buildStaticGetMap(): Record<string, unknown> {
     "/api/v1/workflows": { graphs: [wf] },
     "/api/v1/managed-apps/discover": { checkedAt: TS, dockerAvailable: false, apps: [] },
     "/api/v1/managed-apps/tunnels": { sshAvailable: false, tunnels: [] },
-    "/api/v1/managed-apps": { apps: [{ id: "n8n", name: "n8n", description: "Workflow runtime", installed: true, installationType: "docker", state: "running", healthy: true, version: "1.82.0", dashboardAvailable: false, publicDashboardUrl: null, supportedActions: ["restart"], diagnostic: "Offline demo mode." }] },
+    "/api/v1/managed-apps": { apps: [{ id: "n8n", name: "n8n", description: "Workflow runtime", installed: true, installationType: "docker", state: "running", healthy: true, version: "1.82.0", dashboardAvailable: false, publicDashboardUrl: null, supportedActions: [], diagnostic: "Offline demo mode." }] },
     "/api/v1/integrations": { version: 2, user: "demo", resolution: "default", users: [{ id: "demo", label: "Demo Profile", isDefault: true, connectionCount: 2 }], connections: [conn("gh-demo", "GitHub Demo", "github", "oauth"), conn("cx-demo", "Convex Demo", "convex", "token")] },
     "/api/v1/channels": { version: 1, revision: 1, providers: [{ id: "telegram", title: "Telegram", inbound: "webhook", sendText: true, inboundEvents: true }], channels: [chan] },
     "/api/v1/infra/providers": { providers: [{ id: "dokploy", label: "Dokploy", configured: true, fields: ["endpoint"], missing: [] }, { id: "cloudflare", label: "Cloudflare", configured: true, fields: ["zone"], missing: [] }, { id: "convex", label: "Convex", configured: true, fields: ["project"], missing: [] }] },
@@ -54,7 +56,7 @@ export function buildStaticGetMap(): Record<string, unknown> {
     "/api/v1/shell-apps": { schemaVersion: 1, revision: "1", configurable: false, apps: [] },
     "/api/v1/features": { schemaVersion: 1, features: [{ id: "demo-pack", title: "Offline Demo Pack", version: "1.0.0", description: "Synthetic modular feature." }] },
     "/api/skills": { skills: [{ id: "host-health", name: "Host Health", description: "Inspect host metrics.", source: "builtin", trust: "verified" }], recipes: [{ id: "rec-1", intent: "Check host health", summary: "Reads stats and services.", successes: 3 }] },
-    "/api/models": { models: [{ id: "demo-alfa", ref: "demo/alfa", provider: "demo", name: "Alfa Offline Demo", free: true, agentReady: true }] },
+    "/api/models": { models: [{ id: "alfa", ref: "demo/alfa", provider: "demo", name: "Alfa Offline Demo", free: true, agentReady: true }] },
     "/api/v1/camoufox/service": { running: false, enabled: false, installed: false, viewerReady: false, activeState: "inactive", detail: "Offline demo mode." },
     "/api/v1/camoufox/session": { password: null, viewerOrigin: null, viewerPathPrefix: null },
     "/api/v1/desktop/containers": { containers: [] },

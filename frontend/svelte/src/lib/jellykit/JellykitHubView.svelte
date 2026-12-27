@@ -44,7 +44,7 @@
 <header class="jk-head">
   <div class="jk-head-main">
     <h2 class="jk-title">Jellykit Tools</h2>
-    <span class="jk-badge">{meta.officialCategoryCount} categories</span>
+    <span class="jk-badge">{meta.officialCategoryCount} official categories</span>
   </div>
 </header>
 
@@ -72,7 +72,7 @@
       <button type="button" class="jk-btn" onclick={clearSearch}>Clear</button>
     {/if}
   </div>
-  <p class="jk-status" role="status">Showing {filteredViews.length} of {allViews.length}</p>
+  <p class="jk-status" role="status">Showing {filteredViews.length} of {allViews.length} directory views</p>
 </div>
 
 {#if filteredViews.length === 0}

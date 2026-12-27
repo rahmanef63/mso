@@ -1,7 +1,6 @@
 import { createRoomDelivery } from "./room-delivery.ts";
 import { detectShellBridge, type ShellBridge } from "../shell-bridge.ts";
-import { ApiError } from "./assistant-api.ts";
-import { pickModel, readHostModels } from "./assistant-models.ts";
+import { createModelSelection } from "./assistant-model-selection.ts";
 import { composeSystemPrompt } from "./assistant-presets.ts";
 import { toWireHistory, markInterruption } from "./assistant-thread-identity.ts";
 import type { AssistantMessage, AssistantState } from "./assistant-types.ts";
@@ -12,6 +11,7 @@ export type { AssistantMessage, AssistantState };
 export { initialAssistantState } from "./assistant-initial-state.ts";
 import { initialAssistantState } from "./assistant-initial-state.ts";
 export type AssistantControllerOptions = FrameScheduler & {
+  onModelRejected?: (id: string, prompt: string) => void;
   fetcher?: typeof fetch; bridge?: ShellBridge; initialModel?: string; system?: string; restored?: Partial<AssistantState>;
 };
 export function createAssistantController(
@@ -23,8 +23,8 @@ export function createAssistantController(
   let state: AssistantState = { ...initialAssistantState(options.initialModel ?? ""), ...options.restored };
   // True from the moment a turn starts until its conversation is written to history.
   let unsavedTurn = Boolean(state.messages.at(-1)?.error);
-  let disposed = false, seq = 0, chatGen = 0, streamGen = 0, modelsGen = 0;
-  let streamAbort: AbortController | undefined, modelsAbort: AbortController | undefined;
+  let disposed = false, seq = 0, chatGen = 0, streamGen = 0;
+  let streamAbort: AbortController | undefined;
   const messagePrefix = `asst-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const nextId = () => `${messagePrefix}-${++seq}`;
   const emit = (patch: Partial<AssistantState>) => {
@@ -91,48 +91,35 @@ export function createAssistantController(
     beginStream: () => {
       const chat = abortActiveStream();
       const run = ++streamGen;
+      const prior = unsavedTurn;
       unsavedTurn = true;
-      return { run, chatGen, chat };
+      return { run, chatGen, chat, reject: (id: string, prompt: string) => {
+        unsavedTurn = prior;
+        options.onModelRejected?.(id, prompt);
+      } };
     },
     setStreamAbort: (ctrl) => { streamAbort = ctrl; },
     isStale: (run, chat, ctrl) => disposed || run !== streamGen || chat !== chatGen || ctrl.signal.aborted,
   };
-  async function loadModels(): Promise<void> {
-    if (disposed) return;
-    const run = ++modelsGen;
-    modelsAbort?.abort();
-    const ctrl = (modelsAbort = new AbortController());
-    emit({ modelsLoading: true });
-    try {
-      const host = await readHostModels(ctrl.signal, fetcher, getBridge());
-      if (disposed || run !== modelsGen) return;
-      emit({
-        models: host.models, providerReady: host.providerReady, selectedModel: pickModel(state.selectedModel.trim(), host),
-        modelsLoading: false, error: null,
-      });
-    } catch (error) {
-      if (disposed || run !== modelsGen || ctrl.signal.aborted) return;
-      emit({
-        modelsLoading: false,
-        error: error instanceof ApiError ? error.message : "Could not load models. Check the backend and retry.",
-      });
-    } finally {
-      if (modelsAbort === ctrl) modelsAbort = undefined;
-    }
-  }
-  const { submit, peer } = createRoomDelivery(sendCtx);
+  const models = createModelSelection({
+    fetcher, getBridge, getState: () => state, isDisposed: () => disposed, emit,
+    hasRestoredSelection: !!options.restored?.selectedModel,
+  });
+  const { loadModels, selectModel, canUseModel } = models;
+  const { submit: deliver, peer } = createRoomDelivery(sendCtx);
+  const submit = (input: Parameters<typeof deliver>[0]) =>
+    (input.recipient.kind !== "alfa" || canUseModel()) && deliver(input);
   const refreshInspector = () => Promise.all([workspace.refreshInspector(), peer.refresh()]);
   async function loadWorkspace(): Promise<void> {
     if (!disposed) await Promise.all([workspace.loadThreads(), refreshInspector()]);
   }
-  const selectModel = (model: string): void => { if (!disposed) emit({ selectedModel: model }); };
   const selectProfile = (id: string | null): void => {
     if (!disposed) emit({ activeProfileId: id, ...(id ? { activePlaybookId: null } : {}) });
   };
   const selectPlaybook = (id: string | null): void => {
     if (!disposed) emit({ activePlaybookId: id, ...(id ? { activeProfileId: null } : {}) });
   };
-  const sendMessage = (rawPrompt: string): Promise<void> => sendAssistantMessage(sendCtx, rawPrompt);
+  const sendMessage = (rawPrompt: string): Promise<void> => state.activeProfileId || canUseModel() ? sendAssistantMessage(sendCtx, rawPrompt) : Promise.resolve();
   function stopStreaming(): void {
     if (disposed || !state.streaming) return;
     haltStream();
@@ -162,6 +149,7 @@ export function createAssistantController(
     if (lastUserIdx < 0) return;
     const message = state.messages[lastUserIdx];
     if ((message.recipient && message.recipient.kind !== "alfa") || state.messages.at(-1)?.profileName || state.activeProfileId) return;
+    if (!canUseModel()) return;
     const prompt = message.text;
     emit({ messages: state.messages.slice(0, lastUserIdx), error: null });
     await sendMessage(prompt);
@@ -182,10 +170,9 @@ export function createAssistantController(
     batcher.cancel();
     chatGen++;
     streamGen++;
-    modelsGen++;
+    models.dispose();
     streamAbort?.abort();
-    modelsAbort?.abort();
-    streamAbort = modelsAbort = undefined;
+    streamAbort = undefined;
     peer.dispose();
     workspace.dispose();
   }

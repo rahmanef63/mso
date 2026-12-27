@@ -87,9 +87,18 @@ impl ManagedHostConfig {
 /// True when a URL parser would resolve part of the path away. Bun reads `%2e` as a dot
 /// and a backslash as a slash, so checking for `..` alone lets a prefix rule be left.
 pub fn has_dot_segment(target: &str) -> bool {
+    fn strip_dot(s: &str) -> Option<&str> {
+        s.strip_prefix('.').or_else(|| s.strip_prefix("%2e")).or_else(|| s.strip_prefix("%2E"))
+    }
+    if !target.contains('.') && !target.contains('%') {
+        return false;
+    }
     let path = target.split(['?', '#']).next().unwrap_or(target);
-    path.split(['/', '\\'])
-        .any(|segment| matches!(segment.to_ascii_lowercase().replace("%2e", ".").as_str(), "." | ".."))
+    path.split(['/', '\\']).any(|segment| match strip_dot(segment) {
+        Some("") => true,
+        Some(rest) => strip_dot(rest) == Some(""),
+        None => false,
+    })
 }
 
 pub fn is_blocked_managed_path(target: &str) -> bool {

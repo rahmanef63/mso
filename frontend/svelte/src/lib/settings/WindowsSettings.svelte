@@ -17,6 +17,8 @@
 
   let {
     activeSection = null,
+    query = $bindable(""),
+    navOpen = $bindable(false),
     role = null,
     deviceLabel = null,
     themeMode = "system",
@@ -35,6 +37,8 @@
     preferenceStatus,
   }: {
     activeSection?: SettingsSectionId | null;
+    query?: string;
+    navOpen?: boolean;
     role?: "viewer" | "operator" | "owner" | null;
     deviceLabel?: string | null;
     themeMode?: "system" | "light" | "dark";
@@ -53,14 +57,23 @@
     preferenceStatus?: Snippet;
   } = $props();
 
-  const initialPage = untrack(() => activeSection && WIN_PAGES.find(
-    (page) => page.rows.some((row) => row.section === activeSection),
-  ));
-  const initialRow = untrack(() => initialPage && initialPage.rows.find((row) => row.section === activeSection));
-  let pageId = $state<WinPageId>((initialPage && initialPage.id) || "home");
-  let openRow = $state<WinRow | null>(initialRow || null);
-  let query = $state("");
-  let navOpen = $state(false);
+  let pageId = $state<WinPageId>("home");
+  let openRow = $state<WinRow | null>(null);
+
+  // Alfa can navigate here after mount. Keep the user's current page when
+  // multiple Windows pages link to the same settings section.
+  $effect(() => {
+    const section = activeSection;
+    untrack(() => {
+      if (!section || openRow?.section === section) return;
+      const destination = WIN_PAGES.find((item) => item.rows.some((row) => row.section === section));
+      if (!destination) return;
+      pageId = destination.id;
+      openRow = destination.rows.find((row) => row.section === section) ?? null;
+      query = "";
+      navOpen = false;
+    });
+  });
   let now = $state(new Date());
   let canEdit = $derived(role === "owner" && !saving);
   let root: HTMLDivElement;

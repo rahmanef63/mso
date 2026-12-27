@@ -1,0 +1,129 @@
+/* Keep the primary action adjacent to the draft, even when panels are open. */
+.assistant-shell .chat-header {
+  flex: none;
+  border-block-end: var(--feature-rule);
+  background: var(--command-bg);
+}
+.assistant-shell .chat-header strong {
+  font-size: var(--feature-type);
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.assistant-shell .welcome { margin-block: auto var(--feature-gap); }
+.assistant-shell .welcome h2 {
+  margin: .625rem 0 .35rem;
+  font-weight: 600;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.assistant-shell .welcome p {
+  line-height: 1.5;
+  font-size: var(--feature-command-type);
+}
+.assistant-shell .alfa-identity {
+  color: var(--text);
+  font-size: 1.125rem;
+  gap: .625rem;
+}
+.assistant-shell .alfa-identity img { flex: none; }
+.assistant-shell .alfa-start button {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  gap: .5rem;
+  background-color: var(--feature-panel);
+  border-color: transparent;
+  font-size: var(--feature-command-type);
+}
+.assistant-shell .alfa-start svg { flex: none; color: var(--feature-action); }
+.assistant-shell .alfa-start button:is(:hover,:focus-visible) {
+  background: var(--selection-bg);
+  border-color: var(--accent);
+}
+.assistant-shell .composer-shell {
+  background: var(--panel-solid);
+  border-color: color-mix(in srgb, var(--muted) 58%, transparent);
+  border-radius: calc(var(--feature-panel-radius) + .375rem);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.win-frame .win-body .assistant-shell .composer-shell:focus-within .composer-input:focus-visible {
+  outline-color: transparent;
+}
+.assistant-shell .room-owner { border-block-start: var(--feature-rule); }
+.assistant-shell :is(.drawer-tabs,.drawer-head-actions) { gap: var(--menu-gap); }
+.assistant-shell .compact .drawer-tabs { grid-template-columns: repeat(auto-fit,minmax(min(6rem,100%),1fr)); }
+.assistant-shell .compact .drawer-tabs button { min-width: 0; overflow-wrap: anywhere; }
+.assistant-shell .compact :is(.threads-pane,.drawer-pane) { box-shadow: var(--shadow-pop); }
+.win-frame[data-chrome="macos"] .assistant-shell :is(.threads-pane,.drawer-pane) {
+  background: color-mix(in srgb,var(--fill) 55%,var(--panel-solid));
+}
+.win-frame[data-chrome="windows"] .assistant-shell .chat-header button {
+  border-radius: var(--ui-control-radius);
+}
+.win-frame[data-chrome="windows"] .assistant-shell .alfa-start button {
+  background: var(--panel-solid);
+  border: var(--feature-rule);
+  border-block-end-width: 2px;
+}
+.win-frame[data-chrome="ios"] .assistant-shell .alfa-start button:not(:hover,:focus-visible) {
+  background: color-mix(in srgb,var(--accent) 6%,var(--panel-solid));
+  border-color: color-mix(in srgb,var(--accent) 16%,transparent);
+}
+.win-frame[data-chrome="android"] .assistant-shell .composer-shell {
+  border-color: transparent;
+  background: var(--feature-panel);
+  box-shadow: none;
+}
+.win-frame[data-chrome="dashboard"] .assistant-shell .alfa-start button {
+  flex-direction: row;
+  padding: var(--feature-gap);
+}
+.win-frame[data-chrome="dashboard"] .assistant-shell .composer-shell {
+  box-shadow: none;
+  border-radius: var(--ui-control-radius);
+}
+@container conversation (max-width: 31rem) {
+  .assistant-shell .alfa-start { grid-template-columns: minmax(0,1fr); margin-block-start: var(--feature-gap); }
+  .assistant-shell .alfa-start button { flex-direction: row; align-items: center; padding: .5rem .75rem; }
+  .assistant-shell .welcome { margin-block-end: var(--feature-gap); }
+  .assistant-shell .alfa-identity img { inline-size: 2rem; block-size: 2rem; }
+}
+@container conversation (min-height: 32rem) and (max-width: 31rem) {
+  .assistant-shell .alfa-start button:not(:first-child) { display: flex; }
+}
+@container conversation (max-height: 22rem) {
+  .assistant-shell .chat-header { padding-block: 0; }
+  .assistant-shell .welcome { display: none; }
+  .assistant-shell .entry-chat .composer-shell { margin-block: auto; }
+}
+/* Text can grow to 200% while icon targets reserve space for the draft. */
+@container conversation (max-width: 18rem) {
+  .assistant-shell :is(.chat-header,.composer-shell) {
+    --ui-control-height: 48px;
+    --composer-target: 48px;
+  }
+  .assistant-shell .composer-shell {
+    width: calc(100% - 1rem);
+    padding: .25rem;
+    border-radius: .625rem;
+  }
+  .assistant-shell .composer-shell .composer-bar {
+    grid-template-columns: 48px minmax(0,1fr) 48px;
+  }
+  .assistant-shell .composer-shell .composer-bar .composer-input {
+    grid-area: 2 / 1 / 3 / -1;
+    padding-inline: .125rem;
+    min-height: 1.75em;
+  }
+  .assistant-shell .composer-shell .composer-bar .attach-file { grid-area: 3 / 1; }
+  .assistant-shell .composer-shell .composer-bar .send-action { grid-area: 3 / 3; }
+  .assistant-shell .composer-shell .composer-bar :is(.send-action,.attach-file,.choose-recipient,.add-prompt) {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+  .assistant-shell .chat-header strong span { text-align: center; }
+}
+@media (forced-colors: active) {
+  .assistant-shell .alfa-start button { border-color: ButtonText; }
+}

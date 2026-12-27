@@ -1,5 +1,4 @@
 <script lang="ts">
-  import AlfaMark from "./AlfaMark.svelte";
   import UtilityIcon from "../shell/UtilityIcon.svelte";
   let { title, showThreads, showInspector, onHistory, onNew, onTools, onRefresh, busy }: {
     title: string | null;
@@ -24,7 +23,7 @@
       </button>
     {/if}
   </div>
-  <strong tabindex="-1" title={title ?? "AI Alfa"}><AlfaMark size={32} /><span>{title || "AI Alfa"}</span></strong>
+  <strong tabindex="-1" title={title || "New chat"}><span>{title || "New chat"}</span></strong>
   <div>
     <button type="button" aria-label="Refresh workspace" title="Refresh workspace" disabled={busy} onclick={onRefresh}>
       <UtilityIcon name="refresh"/>
@@ -53,6 +52,12 @@
   @container conversation (max-width: 30rem) {
     header { padding: 0.25rem; border-bottom: var(--feature-rule); }
     strong span { max-width: min(34cqi, calc(100cqi - 4 * var(--ui-control-height) - 1.125rem)); }
-    strong :global(svg) { display: none; }
+    strong { overflow: hidden; }
+  }
+  @container conversation (max-width: 18rem) {
+    header { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0; }
+    strong span { max-width: 100%; }
+    div { flex-wrap: wrap; max-width: calc(2 * min(48px, 22cqi)); }
+    button { width: min(var(--ui-control-height), max(44px, 22cqi)); }
   }
 </style>

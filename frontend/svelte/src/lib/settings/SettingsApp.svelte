@@ -109,6 +109,13 @@
 
   let isOwner = $derived(role === "owner");
   let tweaks = $derived<PrefTweaks>(view.kind === "ready" ? (view.prefs.tweaks ?? {}) : {});
+  // Evaluate on every push/pop so a changed preference takes effect immediately.
+  function paneSlide(x: number) {
+    const reduce = document.documentElement.dataset.reducedMotion === "true"
+      || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return { x: reduce ? 0 : x, duration: reduce ? 0 : 220 };
+  }
+
   let themeMode = $derived<ThemeMode>(
     tweaks.theme === "light" || tweaks.theme === "dark" ? tweaks.theme : "system",
   );
@@ -343,6 +350,14 @@
 
   onMount(() => {
     mounted = true;
+    const followAlfa = () => {
+      if (location.pathname === "/settings" && history.state?.settingsSection === "models") {
+        query = "";
+        void selectSection("models");
+      }
+    };
+    window.addEventListener("popstate", followAlfa);
+    followAlfa();
     controller = createPrefsController((next) => {
       if (next.kind !== "ready") confirmRemoveId = null;
       else if (next.prefs.tweaks?.theme) notifyTheme(next.prefs.tweaks.theme);
@@ -350,6 +365,7 @@
     });
     void controller.refresh();
     return () => {
+      window.removeEventListener("popstate", followAlfa);
       mounted = false;
       onMobileNavChange?.(null);
       controller?.dispose();
@@ -379,7 +395,9 @@
   {:else if section === "audit"}
     <div class="detail-body"><AuditLogCard {role} /></div>
   {:else if section === "models"}
-    <div class="detail-body"><AiModelsSection {role} /></div>
+    <div class="detail-body">
+      {#key role}<AiModelsSection {role} />{/key}
+    </div>
   {:else if section === "mcp"}
     <div class="detail-body"><McpSection {role} /></div>
   {:else if section === "memory"}
@@ -659,7 +677,7 @@
     <!-- Keep the same search and section list when a tablet shows the detail beside it. -->
     <div class="ios-settings-wrap" class:has-detail={activeSection !== null}>
       {#if activeSection === null || activeSection === "models"}
-        <div class="ios-root-pane" in:fly={{ x: -24, duration: 220 }}>
+        <div class="ios-root-pane" in:fly={paneSlide(-24)}>
           {#if activeSection === "models"}<h2 class="settings-rail-title">Settings</h2>{/if}
           <div class="ios-search-wrap">
             {#if activeSection === "models"}
@@ -691,7 +709,7 @@
       {#if activeSection === "models"}<ModelsNavigation />{/if}
       {#key activeSection}
         {#if activeSection !== null}
-          <div class="ios-detail-pane" tabindex="-1" in:fly={{ x: 28, duration: 220 }}>
+          <div class="ios-detail-pane" tabindex="-1" in:fly={paneSlide(28)}>
             {#if activeSection === "models"}<h2 class="ios-detail-title">{activeMeta.label}</h2>{/if}
             {@render sectionContent(activeSection)}
           </div>
@@ -732,6 +750,8 @@
     </div>
   {:else if navMode === "windows-rail"}
     <WindowsSettings
+      bind:query
+      bind:navOpen={sidebarOpen}
       {role}
       {deviceLabel}
       {themeMode}

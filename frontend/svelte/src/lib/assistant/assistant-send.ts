@@ -1,5 +1,5 @@
 import { newThreadId } from "./assistant-thread-identity.ts";
-import { ApiError, streamAssistant, type AssistantWireMessage } from "./assistant-api.ts";
+import { ApiError, ModelRejected, streamAssistant, type AssistantWireMessage } from "./assistant-api.ts";
 import { runSavedProfile } from "./assistant-cockpit-api.ts";
 import type { AssistantMessage, AssistantState, AssistantToolCall } from "./assistant-types.ts";
 import type { ShellBridge } from "../shell-bridge.ts";
@@ -18,7 +18,7 @@ export type SendContext = {
   readonly flushStream: (extra?: Partial<AssistantState>) => void;
   readonly toWireHistory: (messages: AssistantMessage[]) => AssistantWireMessage[];
   readonly buildSystemPrompt: () => string | undefined;
-  readonly beginStream: () => { run: number; chatGen: number; chat: number };
+  readonly beginStream: () => { run: number; chatGen: number; chat: number; reject: (id: string, prompt: string) => void };
   readonly setStreamAbort: (ctrl: AbortController | undefined) => void;
   readonly isStale: (run: number, chat: number, ctrl: AbortController) => boolean;
 };
@@ -28,7 +28,7 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string, 
   const prompt = rawPrompt.trim();
   if (!prompt) return;
 
-  const { run, chat: activeChat } = ctx.beginStream();
+  const { run, chat: activeChat, reject } = ctx.beginStream();
   const now = Date.now();
   const profileId = target ? (target.kind === "agent" ? target.id : null) : ctx.state.activeProfileId;
   const activeProfile = profileId ? ctx.state.profiles.find(p => p.id === profileId && p.enabled) : null;
@@ -85,7 +85,7 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string, 
     await streamAssistant(
       {
         messages: wireMessages,
-        ...(ctx.state.selectedModel ? { model: ctx.state.selectedModel } : {}),
+        ...(ctx.state.selectedModel ? { model: ctx.state.selectedModel, modelRevision: ctx.state.selectedRevision } : {}),
         ...(system ? { system } : {}),
       },
       {
@@ -119,6 +119,13 @@ export async function sendAssistantMessage(ctx: SendContext, rawPrompt: string, 
     );
   } catch (error) {
     if (stale()) return;
+    if (!activeProfile && error instanceof ModelRejected) {
+      reject(assistantId, prompt);
+      ctx.emit({ messages: ctx.state.messages.filter(m => m.id !== userMsg.id && m.id !== assistantId),
+        selectedModel: "", selectedRevision: "", models: [], providerReady: false,
+        streaming: false, error: error.message, liveActivity: null });
+      return;
+    }
     const message = error instanceof ApiError ? error.message : "Could not reach Alfa Assistant. Check the backend and retry.";
     ctx.patchMessage(assistantId, (m) => ({ ...m, error: message, status: "failed", updatedAt: Date.now() }), {
       streaming: false, error: message, liveActivity: { label: "Turn failed", state: "error", toolCount: 0 },

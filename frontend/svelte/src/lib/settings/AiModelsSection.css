@@ -37,7 +37,7 @@
     flex-wrap: wrap;
     padding: 0.5rem 0.625rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     text-align: left;
   }
@@ -65,15 +65,128 @@
     flex-wrap: wrap;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
   }
   .ai-models-section .item-copy { display: grid; gap: 0.15rem; min-width: 0; flex: 1 1 11rem; }
   .ai-models-section .meta-line { font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
   .ai-models-section .item-actions { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-  @media (max-width: 640px) {
+  @container feature (max-width: 40rem) {
     .ai-models-section .catalog-list {
       max-height: none;
       overflow: visible;
     }
   }
+
+.ai-models-section .model-visibility {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: stretch;
+}
+.ai-models-section .model-visibility .catalog-item { flex: 1 1 14rem; min-width: 0; }
+.ai-models-section .provider-head {
+  align-items: center;
+  gap: var(--row-gap);
+}
+.ai-models-section .provider-choice select {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+}
+.ai-models-section :is(.field, .field input, .field-grid, .card-head-row) {
+  min-inline-size: 0;
+}
+.ai-models-section .field-hint {
+  font-size: var(--feature-command-type);
+  line-height: 1.45;
+  margin: 0;
+}
+.ai-models-section .alfa-list {
+  container: alfa-list / inline-size;
+  gap: var(--row-gap);
+}
+.ai-models-section .alfa-list .catalog-list {
+  gap: 0;
+  scroll-padding-block: var(--row-gap);
+}
+.ai-models-section .alfa-list .model-visibility {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-block-start: var(--feature-rule);
+  padding-block: var(--menu-gap);
+}
+.ai-models-section .model-id { overflow-wrap: anywhere; font-weight: 500; }
+.ai-models-section .model-visibility [role="switch"] {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  min-height: max(44px, var(--ui-control-height));
+  gap: .625rem;
+  padding: .25rem;
+  background: transparent;
+  color: var(--text);
+  border-radius: var(--ui-control-radius);
+  border: 0;
+}
+.ai-models-section .model-state { font-size: var(--feature-command-type); }
+.ai-models-section .visibility-track {
+  display: inline-flex;
+  flex: none;
+  inline-size: 2.625rem;
+  block-size: 1.5rem;
+  padding: .1875rem;
+  border-radius: 999px;
+  background: var(--muted);
+  align-items: center;
+}
+.ai-models-section .visibility-track::before {
+  content: "";
+  display: block;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 50%;
+  background: var(--panel-solid);
+}
+.ai-models-section [aria-checked="true"] .visibility-track { background: var(--accent); }
+.ai-models-section [aria-checked="true"] .visibility-track::before {
+  margin-inline-start: auto;
+  background: var(--accent-text);
+}
+.win-frame[data-chrome="windows"] .ai-models-section .visibility-track {
+  inline-size: 2.5rem;
+  block-size: 1.25rem;
+}
+.win-frame[data-chrome="windows"] .ai-models-section .visibility-track::before {
+  inline-size: .875rem;
+  block-size: .875rem;
+}
+.win-frame[data-chrome="android"] .ai-models-section .visibility-track {
+  inline-size: 3.25rem;
+  block-size: 2rem;
+  padding: .25rem;
+}
+.win-frame[data-chrome="android"] .ai-models-section .visibility-track::before {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.win-frame[data-chrome="dashboard"] .ai-models-section .settings-card {
+  border: var(--feature-rule);
+  background-color: var(--panel-solid);
+}
+@container feature (min-width: 42rem) {
+  .ai-models-section .provider-head { grid-template-columns: minmax(0,1fr) minmax(12rem, 46%); }
+  .ai-models-section .provider-head .card-head-row { justify-content: start; }
+}
+@container feature (max-width: 28rem) {
+  .ai-models-section .action-row > button { flex: 1 1 100%; }
+}
+@container alfa-list (max-width: 14rem) {
+  .ai-models-section .alfa-list .model-visibility { grid-template-columns: minmax(0, 1fr); }
+  .ai-models-section .model-visibility [role="switch"] { justify-content: space-between; }
+}
+@media (forced-colors: active) {
+  .ai-models-section .visibility-track { border: 1px solid ButtonText; }
+  .ai-models-section .visibility-track::before { background: ButtonText; }
+}

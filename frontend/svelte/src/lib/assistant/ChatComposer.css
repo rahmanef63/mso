@@ -56,7 +56,7 @@
   padding: 0;
 }
 .composer-shell .attach-file { background: transparent; color: var(--text); }
-.composer-shell .send-action { color: var(--accent-text); background: var(--feature-action); }
+.composer-shell .send-action { color: var(--accent-text); background: var(--accent); }
 .composer-shell .send-action:disabled { opacity: 0.55; cursor: default; }
 .composer-shell .stop-square { width: 0.85rem; height: 0.85rem; background: currentColor; }
 .composer-shell .mode-clear {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import "./AssistantApp.css";
+  import "./conversation-chrome.css";
+  import { trapFocus } from "../shell/focus-scope";
   import { tick, untrack } from "svelte";
   import { createAssistantController, initialAssistantState, type AssistantState } from "./assistant-controller";
   import type { DrawerTab, RoomPage } from "./assistant-types";
@@ -7,7 +9,7 @@
   import type { ComposerSubmission } from "./composer";
   import AgentBoard from "./AgentBoard.svelte";
   import ActivityHistory from "./ActivityHistory.svelte";
-  import { chatKey, syncDraft } from "./assistant-drafts";
+  import { chatKey, recoverRejectedDraft, rejectedKey, restoreRejectedDraft, syncDraft } from "./assistant-drafts";
   import ChatHeader from "./ChatHeader.svelte";
   import RoomConversation from "./RoomConversation.svelte";
   import InspectorDrawer from "./InspectorDrawer.svelte";
@@ -36,9 +38,10 @@
   let showThreads = $derived(overlayThreads ? historyPage && !showInspector : (threadsPreference ?? true));
   let panelOpen = $derived((overlayThreads && showThreads) || (compact && showInspector));
   let root: HTMLElement;
+  let recoverable: string | undefined;
   let textareaEl = $state<HTMLTextAreaElement>();
   let controller = $state.raw<ReturnType<typeof createAssistantController>>();
-  const refresh = () => { void controller?.refreshInspector(); };
+  const refresh = () => { void controller?.refreshInspector(); void controller?.loadModels(); };
 
   $effect(() => {
     const id = winId;
@@ -54,20 +57,34 @@
     const restored = getWinState<Partial<AssistantState>>(id, "assistant.conversation", {});
     view = { ...initialAssistantState(), ...restored };
     const nextController = createAssistantController((next) => {
+      if (next.streaming && !view.streaming) recoverable = next.messages.at(-1)?.id;
       syncDraft(drafts, view, next);
       view = next;
-      const { activeThreadId, activeThreadTitle, activeThreadCreatedAt, activePlaybookId, selectedModel, messages, streaming } = next;
+      const { activeThreadId, activeThreadTitle, activeThreadCreatedAt, activePlaybookId, selectedModel, selectedRevision, messages, streaming } = next;
       const retained = streaming ? markInterruption(messages, "Response interrupted. Review the message before retrying.") : messages;
       setWinState(id, "assistant.conversation", {
-        activeThreadId, activeThreadTitle, activeThreadCreatedAt, activePlaybookId, selectedModel, messages: retained,
+        activeThreadId, activeThreadTitle, activeThreadCreatedAt, activePlaybookId, selectedModel, selectedRevision, messages: retained,
       });
-    }, { restored });
+    }, { restored, onModelRejected(id, prompt) {
+      const key = chatKey(view.activeThreadId);
+      if (role === "owner" && view.messages.at(-1)?.id === id) {
+        recoverRejectedDraft(drafts, key, prompt, recoverable === id);
+      }
+      recoverable = undefined;
+    } });
     controller = nextController;
     if (autoLoadModels) untrack(() => {
       void nextController.loadModels();
       void nextController.loadWorkspace();
     });
-    return () => { nextController.dispose(); controller = undefined; };
+    const reloadModels = () => { if (autoLoadModels) void nextController.loadModels(); };
+    window.addEventListener("mso:alfa-models", reloadModels);
+    window.addEventListener("focus", reloadModels);
+    return () => {
+      window.removeEventListener("mso:alfa-models", reloadModels);
+      window.removeEventListener("focus", reloadModels);
+      nextController.dispose(); controller = undefined;
+    };
   });
 
   $effect(() => {
@@ -79,7 +96,8 @@
     if (role !== "owner" || !controller?.submit(payload)) return false;
     if (payload.recipient.kind === "alfa") drafts[key] = "";
     messageId = null;
-    if (!matchMedia("(pointer: coarse)").matches) textareaEl?.focus();
+    if (!matchMedia("(pointer: coarse)").matches && document.hasFocus() && textareaEl?.isConnected
+      && !textareaEl.closest("[inert]") && textareaEl.form?.contains(document.activeElement)) textareaEl.focus({ preventScroll: true });
     return true;
   }
 
@@ -91,6 +109,28 @@
     await tick();
     textareaEl?.focus();
   }
+
+  $effect(() => {
+    if (!panelOpen || role !== "owner") return;
+    const panel = root?.querySelector<HTMLElement>(showInspector ? ".drawer-pane" : ".threads-pane");
+    if (!panel) return;
+    const frame = panel.closest(".win-frame");
+    let release: (() => void) | undefined;
+    const dismiss = () => {
+      panel.removeAttribute("aria-modal");
+      release?.();
+      release = undefined;
+    };
+    const sync = () => {
+      if (frame && !frame.matches('[data-focused="true"]:not([hidden])')) return dismiss();
+      panel.setAttribute("aria-modal", "true");
+      release ??= trapFocus(panel);
+    };
+    const observer = new MutationObserver(sync);
+    if (frame) observer.observe(frame, { attributes: true, attributeFilter: ["data-focused", "hidden"] });
+    sync();
+    return () => { observer.disconnect(); dismiss(); };
+  });
 
   async function togglePanel(history: boolean, open: boolean) {
     if (history) {
@@ -111,8 +151,11 @@
 
   // The shell maps a popped URL to its app, so this opens or focuses the Settings window in place.
   function openSettings() {
-    history.pushState({ msoPath: "/settings" }, "", "/settings");
-    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    // A hidden compact drawer must never keep trapping Tab behind Settings.
+    historyPage = mobileInspector = false;
+    const path = "/settings" + (new URLSearchParams(location.search).get("demo") === "1" ? "?demo=1" : "");
+    history.pushState({ msoPath: "/settings", settingsSection: "models" }, "", path);
+    dispatchEvent(new PopStateEvent("popstate", { state: { ...history.state, fromAlfa: winId } }));
   }
 
   function inspect(id: string) {
@@ -158,7 +201,7 @@
       <button class="room-backdrop" type="button" tabindex="-1" aria-label="Close panel" onclick={() => togglePanel(!showInspector, false)}></button>
     {/if}
     {#if showThreads}
-      <ThreadsSidebar {page} onPage={selectPage} onSettings={openSettings}
+      <ThreadsSidebar compact={overlayThreads} {page} onPage={selectPage} onSettings={openSettings}
         inert={compact && showInspector} threads={view.threads} activeThreadId={view.activeThreadId}
         status={view.threadsStatus} note={view.threadsNote}
         onSelect={openChat} onNew={() => openChat()}
@@ -167,6 +210,7 @@
         onDelete={async (id) => {
           if (!await controller?.deleteThread(id)) return false;
           delete drafts[chatKey(id)];
+          delete drafts[rejectedKey(chatKey(id))];
           return true;
         }}
         onClose={() => togglePanel(true, false)}
@@ -184,7 +228,14 @@
       {:else if page === "activity"}
         <ActivityHistory {view} onRefresh={refresh} onInspect={inspect} />
       {:else if controller}
-        <RoomConversation {view} {controller} {draftKey} bind:draft={drafts[draftKey]} bind:textareaEl
+        <RoomConversation {view} {controller} {draftKey} bind:draft={() => drafts[draftKey] ?? "", (value) => { recoverable = undefined; drafts[draftKey] = value; }} bind:textareaEl
+          hasUnsent={!!drafts[rejectedKey(draftKey)]}
+          restoreUnsent={() => {
+            if (role !== "owner") return;
+            recoverable = undefined;
+            restoreRejectedDraft(drafts, draftKey);
+            textareaEl?.focus();
+          }}
           hidden={panelOpen} {openSettings} {pickStarter} {submitDraft} onInspect={inspect} />
       {/if}
     </div>

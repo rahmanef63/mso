@@ -129,13 +129,56 @@ try {
       await expect(log.getByText("Studio acknowledged the request.")).toBeVisible();
       assert.equal(state.sends.length, 1);
       assert.equal(state.profiles.length, 2);
+      // A real HTTP rejection after submit must not steal focus or erase later work.
+      const status = width < 600 ? 503 : 403;
+      const edit = colorScheme === "dark";
+      const prompt = `Synthetic rejection ${status} ${colorScheme}`;
+      const endpoint = base + "/api/assistant";
+      const originalCount = state.assistant.length;
+      let calls = 0, release;
+      const gate = new Promise(resolve => { release = resolve; });
+      const reject = async route => {
+        calls++;
+        await gate;
+        await route.fulfill({ status, json: { error: status === 403 ? "model_disabled" : "model_preferences_unavailable" } });
+      };
+      await page.route(endpoint, reject);
+      try {
+        await type(prompt);
+        await expect.poll(() => calls).toBe(1);
+        await expect(input).toBeEditable();
+        await expect(input).toHaveValue("");
+        if (edit) {
+          await input.fill("A newer draft");
+          await input.fill("");
+        }
+        await button("Refresh workspace").focus();
+        await expect(button("Refresh workspace")).toBeFocused();
+        release();
+        await expect(button("Check again")).toBeVisible();
+        await expect(input).toHaveValue(edit ? "" : prompt);
+        await expect(button("Refresh workspace")).toBeFocused();
+        await expect(log.getByText(prompt, { exact: true })).toHaveCount(0);
+        await expect(button("Send message")).toBeDisabled();
+        if (edit) {
+          await button("Restore unsent draft").click();
+          await expect(input).toHaveValue(prompt);
+          await expect(button("Restore unsent draft")).toHaveCount(0);
+        }
+        assert.equal(calls, 1);
+        assert.equal(state.assistant.length, originalCount);
+        await capture("rejected-draft");
+      } finally {
+        release();
+        await page.unroute(endpoint, reject);
+      }
       state.role = "viewer";
       const denied = await page.request.get(base + "/api/v1/alfa/peers");
       assert.equal(denied.status(), 403);
       assert(!JSON.stringify(await denied.json()).includes("grant"));
       assert.equal(state.sends.length, 1);
       assert.deepEqual(errors, []);
-      console.log("PASS Rust /assistant", width, colorScheme, "multi-turn, 2 assignments, 5 reports, task response, isolated history, 7 scoped axe checks");
+      console.log("PASS Rust /assistant", width, colorScheme, "multi-turn, 2 assignments, 5 reports, task response, isolated history, 8 scoped axe checks");
     } catch (error) {
       if (out) await page.screenshot({ path: out + "/failure.png" });
       console.error("room errors", errors.slice(0, 3));

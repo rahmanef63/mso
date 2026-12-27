@@ -694,7 +694,15 @@
     mq.addEventListener("change", onScheme);
     const onResize = () => { viewportWidth = window.innerWidth; windowHeight = window.innerHeight; phoneScreen = readPhoneScreen(); };
     window.addEventListener("resize", onResize, { passive: true });
-    const onPopState = () => { restoreFromLocation(window.location.pathname); };
+    const onPopState = (event: PopStateEvent) => {
+      const before = winStore.getState().focused;
+      restoreFromLocation(window.location.pathname);
+      // Only an explicit jump from the active pinned chat may tuck it away.
+      // Back/forward and unrelated pinned windows retain their usual behavior.
+      if (before && event.state?.fromAlfa === before && event.state?.settingsSection === "models") {
+        winStore.revealSettingsFromAssistant(before);
+      }
+    };
     window.addEventListener("popstate", onPopState);
     const clockTimer = setInterval(() => { clockNow = new Date(); }, 30_000);
 

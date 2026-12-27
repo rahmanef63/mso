@@ -19,7 +19,8 @@ export function wrapIndex(count: number, active: number, backwards: boolean): nu
 
 function tabbable(node: HTMLElement): HTMLElement[] {
   return [...node.querySelectorAll<HTMLElement>(TABBABLE)]
-    .filter((item) => item.tabIndex >= 0 && item.getClientRects().length > 0);
+    .filter((item) => item.tabIndex >= 0 && !item.matches(":disabled")
+      && !item.closest("[inert], [hidden]") && item.getClientRects().length > 0);
 }
 
 /**
@@ -39,10 +40,15 @@ export function trapFocus(node: HTMLElement) {
     if (event.key !== "Tab" || event.defaultPrevented || scopes[scopes.length - 1] !== scope) return;
     const current = document.activeElement;
     if (current?.closest("dialog[open]")) return;
+    const other = current?.closest('[aria-modal="true"]');
+    if (other && other !== node && !node.contains(current)) return;
     const items = tabbable(node);
-    const next = wrapIndex(items.length, items.indexOf(current as HTMLElement), event.shiftKey);
-    // A focused element inside the modal that is not tabbable moves on by itself.
-    if (next === null || (node.contains(current) && !items.includes(current as HTMLElement))) return;
+    const index = items.indexOf(current as HTMLElement);
+    // A sheet can take initial focus to avoid opening the software keyboard.
+    // Only its non-tabbable descendants should keep native Tab behavior.
+    if (index < 0 && current !== node && node.contains(current)) return;
+    const next = wrapIndex(items.length, index, event.shiftKey);
+    if (next === null) return;
     event.preventDefault();
     items[next].focus();
   };
@@ -53,7 +59,10 @@ export function trapFocus(node: HTMLElement) {
     scopes.splice(scopes.indexOf(scope), 1);
     const current = document.activeElement;
     if (current && current !== document.body && !node.contains(current)) return;
-    if (scopes.length === 0 && trigger?.isConnected) trigger.focus({ preventScroll: true });
+    if (scopes.length === 0 && trigger?.isConnected &&
+        !trigger.closest('[data-focused="false"], [hidden], [inert]')) {
+      trigger.focus({ preventScroll: true });
+    }
   };
 }
 

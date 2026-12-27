@@ -17,7 +17,7 @@ export type SectionMeta = {
 export const SETTINGS_SECTIONS: readonly SectionMeta[] = [
   { id: "appearance", label: "Appearance & Shell", subtitle: "OS shell, theme, wallpaper, accessibility", icon: "g-moon", tint: "#2563eb" },
   { id: "quicklinks", label: "Quicklinks", subtitle: "Saved bookmarks and workspace shortcuts", icon: "g-share", tint: "#0e7490" },
-  { id: "models", label: "AI Models", subtitle: "Providers, BYOK keys, catalog, and connection tests", icon: "g-sliders", tint: "#db2777" },
+  { id: "models", label: "AI Models", subtitle: "Choose providers, test connections, and show models in Alfa", icon: "g-sliders", tint: "#db2777" },
   { id: "mcp", label: "MCP Servers", subtitle: "Model Context Protocol servers, toolsets, and scopes", icon: "g-globe", tint: "#0f766e" },
   { id: "a2a", label: "Agent-to-Agent", subtitle: "Inbound server, peer agents, credentials, and activity", icon: "g-people", tint: "#c2410c" },
   { id: "memory", label: "Memory", subtitle: "Agent memory stores, retention, and retrieval", icon: "g-clock", tint: "#9333ea" },

@@ -66,7 +66,7 @@ try {
       { timeout: 20_000 },
     );
 
-  // 1. Picker selection survives a provider catalog refresh, as the current option.
+  // 1. Keep private intent across refresh without offering unavailable models.
   await page.goto(`${base}/index.html?scenario=switch`);
   await waitModels(2);
   assert.equal(await text('[data-testid="selected"]'), "anthropic/claude-opus-4-8");
@@ -75,25 +75,21 @@ try {
   await page.click('[data-testid="refresh-b"]');
   await waitModels(1);
   assert.equal(await text('[data-testid="selected"]'), "openai/gpt-4o", "saved ref must survive the refresh");
-  assert.equal(await page.$eval(".composer-model", (el) => el.value), "openai/gpt-4o");
-  assert.equal(
-    await page.$eval(".composer-model", (el) => el.selectedOptions[0]?.textContent?.trim()),
-    "openai/gpt-4o (current)",
-  );
+  assert.equal(await page.$eval(".composer-model", (el) => el.value), "");
+  assert.equal(await page.locator('.composer-model option[value="openai/gpt-4o"]').count(), 0);
+  assert.equal(await page.locator(".composer-model option:checked").textContent(), "Choose a model");
   const switchOptions = await page.$$eval(".composer-model option", (els) => els.map((el) => el.value));
   assert.ok(switchOptions.includes("google/gemini-2.0-flash"), "fresh catalog option still listed");
   assert.notEqual(await page.$eval(".composer-model", (el) => el.value), "google/gemini-2.0-flash");
-  passed.push("switch: picker keeps openai/gpt-4o after catalog becomes google-only, shown as (current)");
+  passed.push("switch: stale model is hidden and no replacement is selected");
 
   // 2. A bare id that two providers expose is never redirected to one of them.
   await page.goto(`${base}/index.html?scenario=ambiguous`);
   await waitModels(2);
   assert.equal(await text('[data-testid="selected"]'), "gpt-4o");
-  assert.equal(await page.$eval(".composer-model", (el) => el.value), "gpt-4o");
-  assert.equal(
-    await page.$eval(".composer-model", (el) => el.selectedOptions[0]?.textContent?.trim()),
-    "gpt-4o (current)",
-  );
+  assert.equal(await page.$eval(".composer-model", (el) => el.value), "");
+  assert.equal(await page.locator('.composer-model option[value="gpt-4o"]').count(), 0);
+  assert.equal(await page.locator(".composer-model option:checked").textContent(), "Choose a model");
   await page.click('[data-testid="refresh-ambiguous"]');
   await waitModels(2);
   assert.equal(await text('[data-testid="selected"]'), "gpt-4o", "ambiguous bare id must stay unresolved");

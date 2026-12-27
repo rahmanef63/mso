@@ -7,24 +7,25 @@
     disabled: boolean;
     onSelectModel: (model: string) => void;
   } = $props();
+  let available = $derived(models.some(m => m.ref === selectedModel));
 </script>
 
 <label class="model-picker">
   <span class="sr-only">Model</span>
-  <select class="composer-model" value={selectedModel}
-    title={selectedModel || "Default host model"}
+  <select class="composer-model" value={available ? selectedModel : ""}
+    title={available ? selectedModel : "Choose an enabled model in AI Models"}
     disabled={modelsLoading || disabled || !models.length}
     onchange={(event) => onSelectModel(event.currentTarget.value)}>
     {#if modelsLoading}
       <option value="">Loading models...</option>
     {:else if !models.length}
-      <option value="">Default host model</option>
+      <option value="">No models enabled</option>
     {:else}
-      {#if selectedModel && !models.some((model) => model.ref === selectedModel)}
-        <option value={selectedModel}>{selectedModel} (current)</option>
+      {#if !available}
+        <option value="" disabled>Choose a model</option>
       {/if}
       {#each models as model (model.ref)}
-        <option value={model.ref}>{model.name}</option>
+        <option value={model.ref}>{model.provider} · {model.name}</option>
       {/each}
     {/if}
   </select>

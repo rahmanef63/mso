@@ -1,6 +1,8 @@
 import { MsoRequest, MsoResponse } from "@/lib/http/mso-fetch";
 import { requireSession } from "@/lib/auth/require-session";
 import {
+  ownerConnection,
+  setAlfaModelEnabled,
   DEFAULT_MODEL,
   DEFAULT_PROVIDER,
   readConfig,
@@ -13,10 +15,13 @@ import {
   removeOAuthBundle,
   safeProviderId,
 } from "@/lib/config/store";
+import { alfaStatus, StaleConnection, validPreferences } from "@/lib/config/alfa-access";
+import { IS_DEMO } from "@/lib/demo";
 import { PROVIDERS } from "@/lib/models";
 import { defaultModelFor } from "@/lib/models/defaults";
 import { errorMessage } from "@/lib/host/error-message";
 import { resolveSafeProviderEndpoint } from "@/lib/host/ssrf";
+import { assertConfigBody } from "./config-body";
 
 // GET → masked config + the list of connected providers (built-in-with-key +
 // custom). POST → set a built-in provider/model/key, OR add a custom provider.
@@ -25,13 +30,14 @@ import { resolveSafeProviderEndpoint } from "@/lib/host/ssrf";
 
 const mask = (k: string) => (k ? `${k.slice(0, 6)}…${k.slice(-4)}` : "");
 
-type CustomBody = { name?: string; baseURL?: string; baseUrl?: string; apiKey?: string; protocol?: string; models?: string[] };
-
 export async function handleGetConfig(): Promise<Response> {
   if (!(await requireSession("owner"))) {
     return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const cfg = await readConfig();
+  const cfg = await readConfig(undefined, true).catch(() => null);
+  if (!cfg || !validPreferences(cfg)) {
+    return MsoResponse.json({ error: "Model preferences unavailable" }, { status: 503 });
+  }
   const provider = cfg.provider || DEFAULT_PROVIDER;
   const keys = cfg.keys ?? {};
   const custom = cfg.customProviders ?? {};
@@ -44,7 +50,8 @@ export async function handleGetConfig(): Promise<Response> {
     [id, Boolean(await hostCredentialStore().getKey(undefined, id))] as const)));
   const ids = new Set([...Object.keys(keys), ...Object.keys(custom), ...Object.keys(oauth),
     ...Object.keys(connected).filter((id) => connected[id])]);
-  const providers = [...ids].sort().map((id) => ({
+  const providers = await Promise.all([...ids].sort().map(async (id) => ({
+    alfa: await alfaStatus(cfg, await ownerConnection(cfg, id)),
     id,
     kind: oauth[id] ? "oauth" : isBuiltinProvider(id) ? "builtin" : "custom",
     hasKey: !!keys[id] || !!oauth[id] || connected[id] === true,
@@ -52,7 +59,8 @@ export async function handleGetConfig(): Promise<Response> {
     baseUrl: custom[id]?.baseUrl,
     protocol: custom[id]?.protocol,
     models: custom[id]?.models,
-  }));
+  }))).catch(() => null);
+  if (!providers) return MsoResponse.json({ error: "Model preferences unavailable" }, { status: 503 });
 
   return MsoResponse.json({
     provider,
@@ -68,34 +76,29 @@ export async function handlePostConfig(req: MsoRequest): Promise<Response> {
   if (!(await requireSession("owner"))) {
     return MsoResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  let body: {
-    apiKey?: string;
-    anthropicApiKey?: string;
-    model?: string;
-    provider?: string;
-    customProvider?: CustomBody;
-    tokenSaver?: string;
-    // Provider credential management can be separated from active model selection.
-    // Existing callers default to select=true; CLI `mso models add` sends false.
-    select?: boolean;
-  };
+  let body: unknown;
   try {
     body = await req.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)
-      || [body.provider, body.model, body.apiKey, body.anthropicApiKey, body.tokenSaver].some((v) => v !== undefined && typeof v !== "string")
-      || (body.select !== undefined && typeof body.select !== "boolean")
-      || (body.model !== undefined && !body.model.trim())) throw new Error("invalid");
-    if (body.provider !== undefined) safeProviderId(body.provider.trim());
-    if (body.customProvider !== undefined) {
-      const c = body.customProvider;
-      if (!c || typeof c !== "object" || Array.isArray(c)
-        || [c.name, c.baseURL, c.baseUrl, c.apiKey].some((v) => v !== undefined && typeof v !== "string")
-        || (c.protocol !== undefined && c.protocol !== "anthropic" && c.protocol !== "openai")
-        || (c.models !== undefined && (!Array.isArray(c.models) || c.models.some((m) => typeof m !== "string")))) throw new Error("invalid");
-      slugifyProvider(c.name ?? "");
-    }
+    assertConfigBody(body);
   } catch {
     return MsoResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  if (body.alfaModel || body.alfaVerify) {
+    if (IS_DEMO) return MsoResponse.json({ error: "Offline demo" }, { status: 403 });
+    try {
+      if (body.alfaVerify) {
+        const { verifyAlfaListing } = await import("@/lib/ai/alfa-listing");
+        await verifyAlfaListing(body.alfaVerify.provider, body.alfaVerify.revision);
+      } else if (body.alfaModel) {
+        await setAlfaModelEnabled(body.alfaModel.ref, body.alfaModel.enabled, body.alfaModel.revision);
+      }
+      return MsoResponse.json({ ok: true });
+    } catch (error) {
+      if (error instanceof StaleConnection) return MsoResponse.json({ error: "Connection changed. Refresh AI Settings." }, { status: 409 });
+      if (body.alfaVerify) return MsoResponse.json({ error: "No verified chat models. Check access and try again." }, { status: 503 });
+      return MsoResponse.json({ error: "Model preferences unavailable" }, { status: 503 });
+    }
   }
 
   // Token-saver-only update (independent of provider — don't touch the selection).

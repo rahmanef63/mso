@@ -1,3 +1,5 @@
+mod workers;
+
 use crate::asset_response::serve_file;
 use crate::assets::{AssetError, AssetRoot};
 use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
@@ -110,6 +112,7 @@ pub fn start_loopback_server_with(
     let shared_cfg = Arc::new(config);
 
     let join = thread::spawn(move || {
+        let workers = workers::Workers::default();
         for incoming in listener.incoming() {
             if stop_flag.load(Ordering::SeqCst) {
                 break;
@@ -128,7 +131,7 @@ pub fn start_loopback_server_with(
             let handlers = handlers.clone();
             let slot = ConnectionSlot(Arc::clone(&active));
             // A failed spawn drops the closure, which closes the socket and frees the slot.
-            let _ = thread::Builder::new().spawn(move || {
+            let _ = workers.dispatch(move || {
                 let _slot = slot;
                 handle_connection(&mut stream, &cfg, &handlers);
             });

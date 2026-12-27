@@ -106,17 +106,17 @@
   }
   & .field-hint { margin: 0 0 .25rem; }
   & .action-row { justify-content: flex-end; }
-  & button:not(.catalog-item) {
+  & button:not(.catalog-item, [role="switch"]) {
     min-height: var(--model-control);
     padding: .125rem 1rem;
     font-size: var(--model-size);
     letter-spacing: inherit;
     overflow-wrap: anywhere;
   }
-  & button:not(.primary, .danger, .catalog-item) {
+  & button:not(.primary, .danger, .catalog-item, [role="switch"]) {
     background: color-mix(in srgb, var(--text) 8%, transparent);
   }
-  & button:not(.primary, .danger, .catalog-item):hover:not(:disabled) {
+  & button:not(.primary, .danger, .catalog-item, [role="switch"]):hover:not(:disabled) {
     background: color-mix(in srgb, var(--text) 14%, transparent);
   }
   & .feedback { margin-block: .5rem; }

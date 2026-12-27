@@ -8,9 +8,12 @@ const desktop = { width: 1512, height: 982 };
 const catalog = [
   { id: "fixture-basic", name: "Basic" },
   { id: "fixture-orbit", name: "Orbit", reasoning: true, vision: true },
-];
+].map((entry) => ({ ...entry, provider: "anthropic", ref: "anthropic/" + entry.id }));
 const responses = new Map([
-  ["/api/config", { provider: "anthropic", model: catalog[0].id, providers: [], hasApiKey: false, tokenSaver: "off" }],
+  ["/api/config", { provider: "anthropic", model: catalog[0].id, offlineDemo: true,
+    providers: [{ id: "anthropic", name: "Anthropic", hasKey: false,
+      alfa: { status: "sample", revision: "offline", models: [catalog[0].id], disabled: [], expiresAt: 0 } }],
+    hasApiKey: false, tokenSaver: "off" }],
   ["/api/models/providers", { providers: [{ id: "anthropic", name: "Anthropic", modelCount: catalog.length }] }],
   ["/api/models", { models: catalog }],
 ]);
@@ -44,7 +47,7 @@ async function checkModels({ browser, base }, shell) {
     const section = settings.locator("[data-ai-settings-state]");
     const search = section.getByRole("searchbox", { name: "Search models" });
     const model = section.getByLabel("Model ID", { exact: true });
-    const items = section.getByRole("listbox", { name: "Available models" }).getByRole("button");
+    const items = section.getByRole("list", { name: "Available models" }).getByRole("button");
 
     const sections = settings.getByRole("button", { name: "Sections", exact: true });
     if (!ios && await sections.isVisible()) await sections.click();
@@ -52,6 +55,9 @@ async function checkModels({ browser, base }, shell) {
     await expect(section).toHaveCount(1);
     await expect(items).toHaveCount(2);
     await expect(model).toHaveValue(catalog[0].id);
+    const toggle = section.getByRole("switch", { name: "Show " + catalog[0].ref + " in Alfa" });
+    await expect(toggle).toBeChecked();
+    await expect.poll(async () => (await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     const originalForm = await model.evaluateHandle((input) => input.form);
     const originalSearch = await search.elementHandle();
     const assertLayout = async (sidebar) => {
