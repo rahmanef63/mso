@@ -14,6 +14,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `macos` honor the compact menubar breakpoint and test resizing in both directions
+- `embedded-apps` restore Jellykit visits and align socket sessions and Rust response errors
+- `embedded-apps` restore managed launches and bound Rust proxy responses
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
