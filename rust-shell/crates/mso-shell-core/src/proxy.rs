@@ -1,4 +1,5 @@
 mod alfa;
+mod index;
 
 use crate::http::{is_integration_setup, McpRoutingHeaders};
 use crate::managed::{has_dot_segment, is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
@@ -211,20 +212,7 @@ pub fn match_route_policy(target: &str) -> Option<RoutePolicy> {
             return None;
         }
     }
-    // Exact policies win over families, and a longer family wins over a shorter one,
-    // so "/api/v1/managed-apps/discover" never falls back to the "/api/v1/managed-apps/"
-    // family allowance that exists for [id] children.
-    ROUTE_POLICIES
-        .iter()
-        .copied()
-        .filter(|p| if p.prefix { path.starts_with(p.path) } else { p.path == path })
-        .fold(None::<RoutePolicy>, |best, candidate| match best {
-            None => Some(candidate),
-            Some(current) => {
-                let rank = |p: &RoutePolicy| (if p.prefix { 0 } else { 1 }, p.path.len());
-                if rank(&candidate) >= rank(&current) { Some(candidate) } else { Some(current) }
-            }
-        })
+    index::lookup(path)
 }
 
 pub fn forward_api_request(upstream: &HostOrigin, req: &ForwardRequest<'_>) -> ProxyResponse {

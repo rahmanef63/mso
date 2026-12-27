@@ -32,15 +32,18 @@
   let controller: ReturnType<typeof createAssistantController> | undefined;
 
   const fetcher: typeof fetch = async (input) => {
-    // This fixture exercises the legacy catalog path when provider discovery is unavailable.
-    if (String(input) === "/api/config") return new Response(null, { status: 404 });
-    calls++;
-    if (String(input) !== "/api/models") throw new Error(`unexpected fetch ${String(input)}`);
-    if (failNext) {
-      failNext = false;
-      throw new Error("synthetic catalog outage");
+    if (String(input) === "/api/config") {
+      calls++;
+      if (failNext) {
+        failNext = false;
+        throw new Error("synthetic catalog outage");
+      }
+      return Response.json({ provider: catalog[0]?.provider, providers: [...new Set(catalog.map(m => m.provider))]
+        .map(id => ({ id, hasKey: true, alfa: { status: "verified", revision: "a".repeat(64), expiresAt: Date.now() + 120_000, disabled: [], models: catalog.filter(m => m.provider === id).map(m => m.id) } })) });
     }
-    return Response.json({ models: catalog });
+    const provider = new URL(String(input), window.location.origin).searchParams.get("provider");
+    if (!provider) throw new Error("unscoped model request");
+    return Response.json({ models: catalog.filter(m => m.provider === provider) });
   };
 
   onMount(() => {

@@ -7,7 +7,7 @@ import { toWireHistory } from "../src/lib/assistant/assistant-thread-identity.ts
 import { roomRecipients } from "../src/lib/assistant/room-delivery.ts";
 import { demoAssistantGet } from "../src/lib/demo/demo-assistant.ts";
 import { createDemoFetch } from "../src/lib/demo/demo-adapter.ts";
-import { readAiConfig } from "../src/lib/settings/settings-ai-api.ts";
+import { readAiConfig, saveAiConfig } from "../src/lib/settings/settings-ai-api.ts";
 
 const url = (path: string) => new URL(path, "http://demo.local");
 const bridge = { surface: "web" as const, apiBaseOrigin: null };
@@ -95,4 +95,28 @@ test("project searches, session variants and unsupported routes stay distinct", 
   assert.deepEqual(await read(cockpit + "?view=projects").json(), search);
   assert.equal(read(cockpit + "?project=missing").status, 404);
   assert.deepEqual(await read("/api/v1/alfa/peers").json(), { peers: [] });
+});
+
+test("AI Models off/on is scoped to this offline workspace and blocks stale sends", async t => {
+  const offline = createDemoFetch(async () => assert.fail("host request"));
+  const other = createDemoFetch(async () => assert.fail("host request"));
+  const ctrl = createAssistantController(() => {}, { fetcher: offline, bridge });
+  t.after(ctrl.dispose);
+  const signal = new AbortController().signal;
+  const toggle = (enabled: boolean) =>
+    saveAiConfig({ alfaModel: { ref: "demo/alfa", enabled, revision: "offline" } }, signal, offline, bridge);
+  await ctrl.loadModels();
+  assert.equal(ctrl.getState().selectedModel, "demo/alfa");
+  await toggle(false);
+  await ctrl.loadModels();
+  assert.deepEqual(ctrl.getState().models, []);
+  assert.deepEqual((await readAiConfig(signal, offline, bridge)).disabledAlfaModels, ["demo/alfa"]);
+  assert.deepEqual((await readAiConfig(signal, other, bridge)).disabledAlfaModels, []);
+  const stale = await offline("/api/assistant", { method: "POST", body: JSON.stringify({ model: "demo/alfa" }) });
+  assert.equal(stale.status, 403);
+  const body = JSON.stringify({ alfaModel: { ref: "demo/alfa", enabled: true }, model: "other" });
+  assert.equal((await offline("/api/config", { method: "POST", body })).status, 501);
+  await toggle(true);
+  await ctrl.loadModels();
+  assert.deepEqual(ctrl.getState().models.map(m => m.ref), ["demo/alfa"]);
 });

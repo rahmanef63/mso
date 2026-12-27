@@ -19,3 +19,22 @@ export function syncDraft(
   }
   drafts[key] ??= "";
 }
+
+export const rejectedKey = (key: string) => "unsent:" + key;
+
+// A second draft or a deliberate edit-and-clear must survive a late response.
+// Hold the rejected text separately in the same window and conversation only.
+export function recoverRejectedDraft(drafts: Record<string, string>, key: string, text: string, untouched: boolean) {
+  if (untouched && drafts[key] === "") drafts[key] = text;
+  else {
+    const backup = rejectedKey(key);
+    drafts[backup] = [drafts[backup], text].filter(Boolean).join("\n\n");
+  }
+}
+
+export function restoreRejectedDraft(drafts: Record<string, string>, key: string) {
+  const backup = rejectedKey(key);
+  if (!drafts[backup]) return;
+  drafts[key] = [drafts[key], drafts[backup]].filter(Boolean).join("\n\n");
+  delete drafts[backup];
+}

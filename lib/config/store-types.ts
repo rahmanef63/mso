@@ -15,6 +15,11 @@ export interface OAuthBundle {
 }
 
 export interface OsConfig {
+  /** Owner-level Alfa visibility only. Keys are canonical runtime provider/model refs. */
+  disabledAlfaModels?: string[];
+  /** Server-only. Replacing a credential invalidates even an A → B → A request. */
+  alfaEpochs?: Record<string, string>;
+  alfaPreferences?: { seed: string; accounts: Record<string, string[]> };
   keys?: Record<string, string>;
   provider?: string;
   model?: string;

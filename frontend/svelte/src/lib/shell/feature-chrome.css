@@ -2,6 +2,7 @@
 @import "./feature-surface.css";
 @import "./feature-controls.css";
 @import "./feature-utilities.css";
+@import "./feature-adapters.css";
 
 /* Hide only a repeated app title. Nested section headings still identify their own content. */
 .win-frame:is([data-chrome="macos"], [data-chrome="windows"]) .win-body > section > .feature-header h2.app-title,
@@ -49,7 +50,7 @@
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame
   .terminal-shell button.primary {
-  background: var(--feature-action);
+  background: var(--accent);
   color: var(--accent-text);
   border-radius: var(--ui-control-radius);
 }

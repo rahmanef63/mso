@@ -3,6 +3,7 @@ import type { ShellBridge } from "../shell-bridge.ts";
 export type TokenSaverMode = "off" | "caveman" | "ponytail";
 
 export type ConnectedProvider = {
+  alfa?: import("../assistant/assistant-models.ts").AlfaListing;
   id: string;
   kind: "builtin" | "custom" | "oauth";
   hasKey: boolean;
@@ -13,6 +14,8 @@ export type ConnectedProvider = {
 };
 
 export type AiConfig = {
+  disabledAlfaModels?: string[];
+  offlineDemo?: boolean;
   provider: string;
   model: string;
   hasApiKey: boolean;
@@ -87,6 +90,8 @@ export function parseTokenSaver(raw: unknown): TokenSaverMode {
 }
 
 export type SaveAiConfigPayload = {
+  alfaModel?: { ref: string; enabled: boolean; revision: string };
+  alfaVerify?: { provider: string; revision: string };
   provider?: string;
   model?: string;
   apiKey?: string;

@@ -82,3 +82,44 @@ test("deleting a chat waits for its pending save and keeps it visible when delet
   assert.deepEqual(ctrl.getState().threads, []);
   ctrl.dispose();
 });
+
+for (const [status, error] of [[403, "model_disabled"], [503, "model_preferences_unavailable"]] as const) {
+  test(`Alfa ${status} restores once and excludes the rejected prompt on manual resend`, async () => {
+    const requests: string[][] = [], restored: string[] = [];
+    const ctrl = createAssistantController(() => {}, {
+      onModelRejected: (_, prompt) => restored.push(prompt),
+      fetcher: async (url, init) => {
+        if (String(url) === "/api/threads") return Response.json({ threads: [] });
+        assert.equal(String(url), "/api/assistant");
+        requests.push(JSON.parse(String(init?.body)).messages.map((m: { text: string }) => m.text));
+        return requests.length === 1 ? Response.json({ error }, { status })
+          : sse(['event: delta\ndata: "OK"\n\nevent: done\ndata: {}\n\n']);
+      },
+    });
+    await ctrl.sendMessage("Original");
+    assert.deepEqual(restored, ["Original"]);
+    assert.deepEqual(requests, [["Original"]]);
+    assert.deepEqual(ctrl.getState().messages, []);
+    assert.ok(ctrl.getState().error);
+    assert.equal(ctrl.getState().streaming, false);
+    await ctrl.sendMessage(`${restored[0]} edited`);
+    assert.deepEqual(requests, [["Original"], ["Original edited"]]);
+    ctrl.dispose();
+  });
+}
+
+test("a late rejection cannot restore into a different chat", async () => {
+  let finish!: (r: Response) => void;
+  const restored: string[] = [];
+  const ctrl = createAssistantController(() => {}, {
+    onModelRejected: (_, text) => restored.push(text),
+    fetcher: async () => new Promise<Response>(resolve => { finish = resolve; }),
+  });
+  const turn = ctrl.sendMessage("Old");
+  ctrl.newChat();
+  finish(Response.json({ error: "model_disabled" }, { status: 403 }));
+  await turn;
+  assert.deepEqual(restored, []);
+  assert.equal(ctrl.getState().activeThreadId, null);
+  ctrl.dispose();
+});

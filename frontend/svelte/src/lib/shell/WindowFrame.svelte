@@ -8,6 +8,7 @@
   import { setWindowVisibilityContext } from "../window-visibility.ts";
   import {
     computeSnapRect,
+    windowLayer,
     type DesktopBounds,
     type SnapZone,
     type WindowRect,
@@ -76,7 +77,7 @@
   let activeCleanup: (() => void) | null = null;
   let snapCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
-  let zIndex = $derived(win.pinned ? 200 + win.z : 10 + win.z);
+  let zIndex = $derived(windowLayer(win));
   let frameHidden = $derived(win.minimized || (framelessMobile && !focused));
   // Changing the work area must not overwrite the user's preferred size or position.
   function fitWindow(rect: WindowRect): WindowRect {
@@ -347,6 +348,10 @@
   tabindex="-1"
   style={framelessMobile ? "" : frameStyle}
   onpointerdown={() => onFocus(win.id)}
+  onfocusin={(event) => {
+    if (floating && !locked && !frameHidden && !focused &&
+      event.target instanceof HTMLElement && event.target.matches(":focus-visible")) onFocus(win.id);
+  }}
 >
   {#if !framelessMobile}
   <div

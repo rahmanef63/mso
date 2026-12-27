@@ -35,11 +35,12 @@
         </button>
       {:else}
         {@const unit = row as OrganizationUnit}
+        {@const count = seats.filter((seat) => seat.unitId === unit.id).length}
         <button type="button" class="org-row" onclick={() => onselectunit(unit.id)}>
           <span class="org-row-title">{unit.name}</span>
           <span class="org-row-sub">{unit.kind} · {unit.key}</span>
           <span class="pill" data-tone={statusTone(unit.status)}>{unit.status}</span>
-          <span class="pill">{seats.filter((seat) => seat.unitId === unit.id).length} seats</span>
+          <span class="pill">{count} {count === 1 ? "seat" : "seats"}</span>
         </button>
       {/if}
     </li>

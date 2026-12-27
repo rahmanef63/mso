@@ -2,13 +2,15 @@ import { ApiError } from "../host-api.ts";
 import { detectShellBridge, resolveApiUrl, type ShellBridge } from "../shell-bridge.ts";
 
 export { ApiError };
+export class ModelRejected extends ApiError {}
 export type { ShellBridge };
 export type AssistantModel = {
   id: string; ref: string; provider: string; name: string;
+  revision?: string; expiresAt?: number;
   free?: boolean; reasoning?: boolean; agentReady?: boolean;
 };
 export type AssistantWireMessage = { role: "user" | "assistant"; text: string };
-export type StreamAssistantInput = { messages: AssistantWireMessage[]; model?: string; system?: string };
+export type StreamAssistantInput = { messages: AssistantWireMessage[]; model?: string; modelRevision?: string; system?: string };
 export type StreamDonePayload = { stopReason: string | null };
 export type StreamToolUsePayload = { id: string; name: string; input?: unknown };
 export type StreamAssistantHandlers = {
@@ -18,12 +20,14 @@ export type StreamAssistantHandlers = {
   onDone?: (payload: StreamDonePayload) => void;
   onError?: (message: string) => void;
 };
-const MODELS_TIMEOUT_MS = 10_000, PROVIDER_RE = /^[a-z0-9._-]{1,40}$/i;
+const MODELS_TIMEOUT_MS = 10_000, PROVIDER_RE = /^[a-z0-9._-]{1,64}$/i;
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const KNOWN_CODES: Record<string, string> = {
   unauthorized: "Your session is unavailable or expired. Sign in to use Alfa Assistant.",
   owner_role_required: "Owner role is required to use Alfa Assistant.",
   rate_limited: "Too many assistant requests. Wait a moment and retry.",
+  model_disabled: "This model is off or its access changed. Check AI Models before resending.",
+  model_preferences_unavailable: "Could not check model settings. Refresh and try again.",
   model_not_selected: "No AI model is selected on this host. Configure one in Settings.",
   oauth_refresh_failed: "Could not refresh provider sign-in. Reconnect it in Settings.",
   provider_unavailable: "The AI provider is temporarily unavailable. Retry shortly.",
@@ -142,6 +146,7 @@ export async function streamAssistant(
   const payload: Record<string, unknown> = {
     messages: messages.map((m) => ({ role: m.role, text: m.text })),
     ...(input.model?.trim() ? { model: input.model.trim() } : {}),
+    ...(input.modelRevision ? { modelRevision: input.modelRevision } : {}),
     ...(input.system?.trim() ? { system: input.system.trim() } : {}),
   };
   const response = await fetcher(resolveApiUrl("/api/assistant", bridge), {
@@ -152,7 +157,10 @@ export async function streamAssistant(
   const ct = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (!response.ok) {
     const body = ct.includes("application/json") ? await response.json().catch(() => null) : null;
-    throw new ApiError(statusMessage(response.status, isRecord(body) && typeof body.error === "string" ? body.error : undefined), response.status);
+    const code = isRecord(body) && typeof body.error === "string" ? body.error : undefined;
+    const Failure = (response.status === 403 && code === "model_disabled")
+      || (response.status === 503 && code === "model_preferences_unavailable") ? ModelRejected : ApiError;
+    throw new Failure(statusMessage(response.status, code), response.status);
   }
   if (!ct.includes("text/event-stream")) throw new ApiError("MSO API is unavailable. Configure the local backend before retrying.", 502);
   if (!response.body) throw new ApiError("Assistant stream body is unavailable.", 502);

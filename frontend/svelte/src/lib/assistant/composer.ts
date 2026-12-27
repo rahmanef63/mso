@@ -18,6 +18,7 @@ export type ComposerSubmission = {
 };
 
 export type ComposerProps = {
+  alfaSetup?: import("svelte").Snippet;
   draft: string;
   textareaEl?: HTMLTextAreaElement;
   sessionKey: string;

@@ -125,7 +125,7 @@
     top: 0;
     z-index: 39;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(90px, 1fr) minmax(0, auto) minmax(90px, 1fr);
     align-items: center;
     gap: 6px;
     min-height: 46px;
@@ -194,7 +194,7 @@
 
   .mobile-app-bar.is-android {
     grid-template-columns: auto minmax(0, 1fr) auto;
-    min-height: 3.5rem;
+    min-height: clamp(56px, 3.5rem, 76px);
     padding-inline: 0.5rem;
     background: var(--panel-solid);
     border-bottom: 1px solid var(--border);
@@ -223,13 +223,13 @@
 
   .mab-btn:focus-visible {
     outline: 2px solid var(--tint, var(--accent));
-    outline-offset: 2px;
+    outline-offset: -3px;
   }
 
   .mobile-app-bar.is-android .mab-btn {
     gap: 0.25rem;
-    min-width: 3rem;
-    min-height: 3rem;
+    min-width: clamp(48px, 3rem, 56px);
+    min-height: clamp(48px, 3rem, 56px);
     padding: 0.25rem 0.5rem;
     color: var(--text);
     font-size: 0.9375rem;
@@ -245,7 +245,7 @@
   .mab-back {
     justify-self: start;
     max-width: 100%;
-    min-width: 0;
+    min-width: 44px;
     overflow: hidden;
   }
 

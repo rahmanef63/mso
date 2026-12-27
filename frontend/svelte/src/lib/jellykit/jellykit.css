@@ -417,7 +417,7 @@
 }
 
 @media (pointer: coarse) {
-  .jk-credit-link { min-height: 44px; }
+  .jk-credit-link { min-height: max(44px, var(--ui-control-height)); }
 }
 
 .jk-credit-note {

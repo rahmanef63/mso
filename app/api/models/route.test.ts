@@ -8,6 +8,9 @@ const writeOAuthBundle = vi.fn();
 const readConfig = vi.fn();
 const codexModels = vi.fn();
 const ensureFreshCodex = vi.fn();
+const commitCodexRefresh = vi.fn();
+const demo = vi.hoisted(() => ({ active: false }));
+vi.mock("@/lib/demo", () => ({ get IS_DEMO() { return demo.active; } }));
 
 vi.mock("@/lib/auth/require-session", () => ({ requireSession: vi.fn(async () => true) }));
 vi.mock("@/lib/models", () => ({ listModels: (...args: unknown[]) => listModels(...args) }));
@@ -16,6 +19,7 @@ vi.mock("@/lib/config/store", () => ({
   writeOAuthBundle: (...args: unknown[]) => writeOAuthBundle(...args),
   readConfig: (...args: unknown[]) => readConfig(...args),
   safeProviderId: (value: string) => value,
+  commitCodexRefresh: (...args: unknown[]) => commitCodexRefresh(...args),
 }));
 vi.mock("@/lib/ai/oauth/codex", () => ({
   codexModels: (...args: unknown[]) => codexModels(...args),
@@ -54,6 +58,8 @@ describe("/api/models dynamic pricing and provider mapping", () => {
     readConfig.mockReset().mockResolvedValue({});
     codexModels.mockReset();
     ensureFreshCodex.mockReset();
+    commitCodexRefresh.mockReset();
+    demo.active = false;
   });
 
   it("maps a runtime provider through catalogId and preserves the runtime slug in results", async () => {
@@ -121,6 +127,47 @@ describe("/api/models dynamic pricing and provider mapping", () => {
     const res = await GET(new MsoRequest("http://localhost/api/models?provider=glm"));
     expect((await res.json()).models).toHaveLength(3);
     expect(listModels).toHaveBeenCalled();
+  });
+
+  const request = (extra = "") => new MsoRequest("http://localhost/api/models?provider=openai-codex" + extra);
+  const oauth = (accountId: string) => ({ oauthTokens: { "openai-codex": {
+    kind: "oauth", accountId, access: "synthetic", expires: Date.now() + 300_000,
+  } } });
+
+  it("avoids OAuth access for free, demo and accountless listings", async () => {
+    const { GET } = await import("./route");
+    expect((await (await GET(request("&free=1"))).json()).models).toEqual([]);
+    demo.active = true;
+    expect((await (await GET(request())).json()).models).toEqual([]);
+    expect(readConfig).not.toHaveBeenCalled();
+    demo.active = false;
+    readConfig.mockResolvedValue(oauth(""));
+    expect((await (await GET(request())).json()).models).toEqual([]);
+    expect(ensureFreshCodex).not.toHaveBeenCalled();
+    expect(codexModels).not.toHaveBeenCalled();
+  });
+
+  it("drops a listing when the account changes during discovery", async () => {
+    const { GET } = await import("./route");
+    readConfig.mockResolvedValue(oauth("account_A"));
+    ensureFreshCodex.mockImplementation(async b => b);
+    codexModels.mockImplementationOnce(async () => {
+      readConfig.mockResolvedValue(oauth("account_B"));
+      return ["old-model"];
+    });
+    expect((await (await GET(request())).json()).models).toEqual([]);
+    codexModels.mockResolvedValue(["current-model"]);
+    expect((await (await GET(request())).json()).models).toMatchObject([{ id: "current-model", free: false }]);
+  });
+
+  it("does not list when refresh cannot be committed", async () => {
+    const { GET } = await import("./route");
+    readConfig.mockResolvedValue(oauth("account_A"));
+    ensureFreshCodex.mockImplementation(async b => ({ ...b, access: "synthetic-new" }));
+    commitCodexRefresh.mockRejectedValueOnce(new Error("changed"));
+    expect((await (await GET(request())).json()).models).toEqual([]);
+    expect(commitCodexRefresh).toHaveBeenCalledOnce();
+    expect(codexModels).not.toHaveBeenCalled();
   });
 
   it.each(["openai-codex", "glm", ""])("requires an owner before any provider access (%s)", async (provider) => {

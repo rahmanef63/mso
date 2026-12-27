@@ -102,7 +102,9 @@ export async function requestProxyFrame(
     throw new ApiError("This deployment does not serve app dashboards on their own host. Set the managed app host template to embed them.", 404);
   }
   if (response.status === 401 || response.status === 403) {
-    throw new ApiError("Your session is unavailable, or this device is not an operator.", 401);
+    throw new ApiError(response.status === 401
+      ? "Your session is unavailable. Sign in again."
+      : "This dashboard requires owner access.", response.status);
   }
   if (response.status === 503) {
     throw new ApiError("The app runtime is not ready on this host. Start it, then retry.", 503);

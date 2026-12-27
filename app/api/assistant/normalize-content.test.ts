@@ -3,7 +3,15 @@
 // so the prompt was dropped before recall() and before the streamer. PR #133 fixed
 // the route by normalizing at the trust boundary; this test locks that behavior at
 // the boundary rather than only inside recall().
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beginListing, connection, finishListing } from "@/lib/config/alfa-access";
+import type { OsConfig } from "@/lib/config/store-types";
+
+const account = { provider: "anthropic", model: "claude-test", keys: { anthropic: "synthetic-only" } };
+beforeEach(() => {
+  const c = connection(account, account.provider);
+  expect(finishListing(c, beginListing(c), [account.model])).toBe(true);
+});
 
 const stableContext = {
   session: { device_id: "normalize-content-device", issued_at: 1, expires_at: 2, cookie_scope: "host", cookie_epoch: "epoch-0000000000000000" },
@@ -17,7 +25,8 @@ vi.mock("@/lib/auth/require-session", () => ({
 
 vi.mock("@/lib/config/store", () => ({
   DEFAULT_PROVIDER: "anthropic",
-  readConfig: vi.fn(async () => ({})),
+  readConfig: vi.fn(async () => account),
+  ownerConnection: async (cfg: OsConfig, id: string) => connection(cfg, id),
   resolveModelRef: vi.fn(async () => "anthropic/claude-test"),
   hostCredentialStore: vi.fn(() => ({ getKey: async () => "", setKey: async () => {}, deleteKey: async () => {} })),
   selectedCustomConn: vi.fn(async () => null),
@@ -32,7 +41,7 @@ const streamed: unknown[][] = [];
 const systems: string[] = [];
 vi.mock("@/lib/ai/selected-model-stream", () => ({
   SelectedModelConfigError: class SelectedModelConfigError extends Error {},
-  prepareSelectedModel: vi.fn(async () => ({ ref: "test/model" })),
+  prepareSelectedModel: vi.fn(async () => ({ provider: account.provider, model: account.model })),
   streamPreparedSelectedModel: vi.fn(
     async ({ messages, system, emit }: { messages: unknown[]; system: string; emit: (event: string, data: unknown) => void }) => {
       streamed.push(messages);

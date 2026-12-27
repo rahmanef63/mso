@@ -1,3 +1,4 @@
+import { parseAlfaListing } from "../assistant/assistant-models.ts";
 import { ApiError } from "../host-api.ts";
 import { detectShellBridge } from "../shell-bridge.ts";
 import type { ShellBridge } from "../shell-bridge.ts";
@@ -25,12 +26,14 @@ export async function readAiConfig(
   const providers: ConnectedProvider[] = Array.isArray(raw.providers)
     ? raw.providers.flatMap((item): ConnectedProvider[] => {
         if (!isRecord(item) || typeof item.id !== "string") return [];
+        const alfa = parseAlfaListing(item.alfa, item.id, raw.offlineDemo === true);
         const kind = item.kind === "custom" || item.kind === "oauth" ? item.kind : "builtin";
         const protocol = item.protocol === "anthropic" ? "anthropic" : item.protocol === "openai" ? "openai" : undefined;
         return [{
           id: item.id,
           kind,
-          hasKey: Boolean(item.hasKey),
+          ...(alfa ? { alfa } : {}),
+          hasKey: item.hasKey === true,
           masked: typeof item.masked === "string" ? item.masked : "",
           ...(typeof item.baseUrl === "string" ? { baseUrl: item.baseUrl } : {}),
           ...(protocol ? { protocol } : {}),
@@ -41,6 +44,9 @@ export async function readAiConfig(
   return {
     provider: raw.provider,
     model: raw.model,
+    ...(raw.offlineDemo === true ? { offlineDemo: true } : {}),
+    ...(Array.isArray(raw.disabledAlfaModels)
+      ? { disabledAlfaModels: raw.disabledAlfaModels.filter((v): v is string => typeof v === "string") } : {}),
     hasApiKey: Boolean(raw.hasApiKey),
     apiKeyMasked: typeof raw.apiKeyMasked === "string" ? raw.apiKeyMasked : "",
     providers,

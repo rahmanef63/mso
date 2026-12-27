@@ -164,7 +164,9 @@ test("requestProxyFrame fetches the session route and maps refusal statuses", as
   const notServed: typeof fetch = async () => Response.json({ error: "unavailable" }, { status: 404 });
   await assert.rejects(requestProxyFrame("hermes", signal, notServed), /does not serve app dashboards on their own host/);
   const denied: typeof fetch = async () => Response.json({ error: "unauthorized" }, { status: 401 });
-  await assert.rejects(requestProxyFrame("hermes", signal, denied), /device is not an operator/);
+  await assert.rejects(requestProxyFrame("hermes", signal, denied), { status: 401, message: /session is unavailable/ });
+  const forbidden: typeof fetch = async () => Response.json({ error: "forbidden" }, { status: 403 });
+  await assert.rejects(requestProxyFrame("hermes", signal, forbidden), { status: 403, message: /owner access/ });
   const notReady: typeof fetch = async () => Response.json({ error: "unavailable", reason: "not installed" }, { status: 503 });
   await assert.rejects(requestProxyFrame("orca", signal, notReady), /runtime is not ready/);
   const broken: typeof fetch = async () => Response.json({ origin: 1 }, { status: 200 });

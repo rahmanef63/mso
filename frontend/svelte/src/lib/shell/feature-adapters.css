@@ -1,0 +1,199 @@
+/* Platform treatments for controls inside apps. Leave canvas coordinates, editor themes
+   and media viewports to the features that own them. */
+.win-frame {
+  --command-bg: var(--panel-solid);
+  --command-hover: var(--fill);
+  --selection-bg: color-mix(in srgb, var(--accent) 13%, var(--panel-solid));
+  --row-gap: calc(var(--feature-gap) * .5);
+  --command-radius: var(--ui-control-radius);
+  --menu-gap: .25rem;
+  --focus-inset: -3px;
+}
+.win-frame[data-chrome="macos"] {
+  --command-bg: color-mix(in srgb, var(--panel-solid) 84%, transparent);
+  --command-radius: calc(var(--ui-control-radius) + .2rem);
+  --selection-bg: color-mix(in srgb, var(--accent) 16%, var(--panel-solid));
+}
+.win-frame[data-chrome="windows"] {
+  --command-bg: color-mix(in srgb, var(--fill) 42%, var(--panel-solid));
+  --selection-bg: var(--fill);
+}
+.win-frame[data-chrome="ios"] {
+  --command-bg: var(--panel-solid);
+  --command-radius: calc(var(--ui-control-radius) + .375rem);
+  --selection-bg: color-mix(in srgb, var(--accent) 11%, var(--panel-solid));
+}
+.win-frame[data-chrome="android"] {
+  --command-bg: color-mix(in srgb, var(--accent) 6%, var(--panel-solid));
+  --command-radius: 1.5rem;
+  --selection-bg: color-mix(in srgb, var(--accent) 19%, var(--panel-solid));
+}
+.win-frame[data-chrome="dashboard"] {
+  --command-bg: var(--panel-solid);
+  --row-gap: .25rem;
+  --menu-gap: .125rem;
+}
+
+.win-frame .win-body :is(.feature-header, .utility-toolbar, .jk-toolbar, .chat-header) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  row-gap: var(--row-gap);
+}
+.win-frame .win-body :is(.feature-header, .utility-toolbar, .jk-toolbar) {
+  padding-block: var(--row-gap);
+  border-block-end: var(--feature-rule);
+}
+.win-frame[data-chrome="macos"] .win-body :is(.feature-header,.utility-toolbar,.jk-toolbar)
+  :where(button:not(.primary,.danger,[aria-pressed="true"])) {
+  border-radius: var(--command-radius);
+  background: var(--command-bg);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 10%, transparent);
+}
+.win-frame[data-chrome="windows"] .win-body :is(.feature-header, .utility-toolbar, .jk-toolbar) {
+  padding-inline: var(--row-gap);
+  background: var(--command-bg);
+  border-radius: var(--ui-control-radius);
+}
+.win-frame[data-chrome="dashboard"] .win-body :is(.feature-header,.utility-toolbar,.jk-toolbar) {
+  column-gap: var(--row-gap);
+  padding-block: var(--row-gap);
+}
+.win-frame .win-body :where(.actions, .action-row, .head-actions, .feature-header, .utility-toolbar, .jk-toolbar)
+  :is(button, select, input[type="search"]) {
+  max-inline-size: 100%;
+  min-block-size: var(--ui-control-height);
+}
+.win-frame .win-body :where(.feature-header,.utility-toolbar,.jk-toolbar,.settings-root,.field)
+  :where(input[type="search"],select,input[type="text"],input[type="password"]) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border-radius: var(--ui-control-radius);
+}
+.win-frame:is([data-chrome="macos"],[data-chrome="ios"]) .win-body input[type="search"] {
+  border-radius: var(--command-radius);
+  background-color: var(--fill);
+}
+.win-frame[data-chrome="android"] .win-body :is(.feature-header,.utility-toolbar,.jk-toolbar,.action-row)
+  :is(button, input[type="search"]) {
+  border-radius: var(--command-radius);
+}
+.win-frame[data-chrome="windows"] .win-body :is(.field, .settings-root) :is(input:not([type="checkbox"],[type="radio"]),select) {
+  border-block-end: 1px solid var(--muted);
+}
+.win-frame .win-body :where(.sidebar-nav,.win-nav-list,.threads-pane nav,.drawer-tabs)
+  button:is([aria-current="page"],[aria-selected="true"]) {
+  background: var(--selection-bg);
+  color: var(--text);
+  font-weight: 600;
+}
+.win-frame[data-chrome="windows"] .win-body :is(.threads-pane nav,.win-nav-list,.sidebar-nav)
+  button[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.win-frame[data-chrome="android"] .win-body :is(.threads-pane nav,.drawer-tabs) button {
+  border-radius: var(--command-radius);
+}
+.win-frame[data-chrome="dashboard"] .win-body :is(.threads-pane nav,.drawer-tabs) button:is([aria-current="page"],[aria-selected="true"]) {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+/* Retain dense local tables with a perceptible reading line and aligned figures. */
+.win-body :is(.data-table,.process-table,.up-table, .finder-table-shell table) {
+  font-variant-numeric: tabular-nums;
+}
+.win-body :is(.data-table,.process-table,.up-table) thead th {
+  background-color: var(--feature-panel);
+  color: var(--muted);
+  font-weight: 600;
+  border-block-end: var(--feature-rule);
+}
+.win-body :is(.data-table,.process-table,.up-table) tbody tr:focus-within {
+  background-color: var(--selection-bg);
+}
+.win-frame .win-body dialog.feature-dialog {
+  overflow: auto;
+  scroll-padding-block: var(--feature-gap);
+  overflow-wrap: anywhere;
+}
+.win-frame[data-chrome="ios"] .win-body dialog.feature-dialog {
+  margin-block: auto max(.625rem, env(safe-area-inset-bottom));
+  border-radius: calc(var(--feature-panel-radius) + .5rem);
+}
+.win-frame[data-chrome="android"] .win-body dialog.feature-dialog {
+  background: var(--feature-panel);
+  padding: calc(1.25 * var(--feature-gap));
+}
+.win-frame[data-chrome="dashboard"] .win-body dialog.feature-dialog {
+  border: var(--feature-rule);
+}
+.win-frame .win-body :is(a[href],button,select,input:not([type="checkbox"],[type="radio"]),textarea,summary,[role="tab"]):focus-visible,
+.win-frame :is(.win-pin-btn,.win-btn):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: var(--focus-inset);
+  scroll-margin-block: var(--row-gap);
+}
+.win-frame .win-body .primary:focus-visible {
+  outline-color: var(--accent-text);
+}
+@media (forced-colors: active) {
+  .win-frame .win-body :focus-visible { outline: 2px solid Highlight; }
+}
+@media (hover: hover) {
+  .win-body :is(.data-table,.process-table,.up-table) tbody tr:not([aria-selected="true"]):hover {
+    background-color: var(--command-hover);
+  }
+  .win-frame .win-body :is(.utility-toolbar,.feature-header,.jk-toolbar)
+    button:enabled:not(.danger,.primary,[aria-pressed="true"]):hover { background-color: var(--command-hover); }
+}
+@container feature (max-width: 28rem) {
+  .win-body :is(.utility-toolbar,.jk-toolbar,.head-actions,.action-row) {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+  .win-body :is(.utility-toolbar,.jk-toolbar,.head-actions,.action-row) > :is(button,select) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+:root:is([data-reduce-glass="true"],[data-high-contrast="true"]) .win-frame {
+  --command-bg: var(--panel-solid);
+}
+:root[data-high-contrast="true"] .win-frame .win-body :is(.utility-group,.settings-card,.action-row button) {
+  border: var(--feature-rule);
+}
+
+/* A contextual menu remains a menu on a phone, with inline submenus and room for touch. */
+.ctx-menu:is([data-chrome="ios"],[data-chrome="android"]) {
+  min-width: min(16rem, calc(100dvw - 1rem));
+  overscroll-behavior: contain;
+  border-radius: 1rem;
+  scroll-padding-block: .5rem;
+}
+.ctx-menu[data-chrome="ios"] .ctx-item { min-height: 44px; }
+.ctx-menu[data-chrome="android"] .ctx-item { min-height: 48px; }
+.ctx-menu[data-chrome="android"] .ctx-item,
+.ctx-menu[data-chrome="ios"] .ctx-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: .75rem;
+}
+:root .ctx-menu[data-chrome="android"],
+:root .ctx-menu[data-chrome="dashboard"],
+:root[data-reduce-glass="true"] .ctx-menu[data-chrome] {
+  background: var(--panel-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border);
+}
+.ctx-menu[data-chrome="dashboard"] { border-radius: .375rem; }
+.ctx-menu[data-chrome="dashboard"] .ctx-item {
+  min-height: 2rem;
+  padding-block: .25rem;
+}
+@media (any-pointer: coarse) {
+  .ctx-menu[data-chrome="dashboard"] .ctx-item { min-height: 44px; }
+}
+.ctx-menu[data-chrome] .ctx-item:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}

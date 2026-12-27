@@ -121,3 +121,56 @@
   .assistant-shell .welcome { display: none; }
   .assistant-shell .entry-chat .composer-shell { margin-block: auto; }
 }
+
+/* The conversation owns these colors. Keep OS chrome and light/dark theme tokens intact. */
+.assistant-shell .chat-pane {
+  background: var(--panel-solid);
+  color: var(--text);
+}
+.assistant-shell :is(.threads-pane, .drawer-pane) {
+  background: color-mix(in srgb, var(--text) 3%, var(--panel-solid));
+}
+.assistant-shell .welcome {
+  box-sizing: border-box;
+  width: min(100% - 1.5rem, 40rem);
+  padding: 0;
+  text-align: start;
+}
+.assistant-shell .alfa-identity {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .95rem;
+  font-weight: 650;
+  letter-spacing: normal;
+}
+.assistant-shell .alfa-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .5rem;
+  margin-top: 1.25rem;
+}
+.assistant-shell .alfa-start button {
+  min-width: 0;
+  min-height: max(44px, var(--ui-control-height, 44px));
+  text-align: start;
+  padding: .75rem;
+  line-height: 1.4;
+  color: var(--text);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border: var(--feature-rule);
+  border-radius: var(--feature-panel-radius);
+}
+.assistant-shell .alfa-start button:is(:hover, :focus-visible) { background: var(--fill); }
+.assistant-shell .setup-note { flex: none; padding: .75rem; border-radius: var(--feature-panel-radius); }
+.assistant-shell .setup-note button { min-height: max(44px, var(--ui-control-height, 44px)); }
+.assistant-shell .composer-shell:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--muted));
+}
+@container conversation (max-height: 33rem) or (max-width: 23rem) {
+  .assistant-shell .alfa-start { margin-top: .5rem; grid-template-columns: minmax(0, 1fr); }
+  .assistant-shell .alfa-start button { padding: .5rem .75rem; }
+  .assistant-shell .alfa-start button:not(:first-child) { display: none; }
+}

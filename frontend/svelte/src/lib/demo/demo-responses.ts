@@ -38,6 +38,7 @@ async function parseBody(input: RequestInfo | URL, init?: RequestInit): Promise<
 export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
   const fs = createVirtualFs(), staticGet = buildStaticGetMap();
   const devices = demoDevices(EPOCH);
+  let disabledAlfaModels: string[] = [];
   let prefs: Record<string, unknown> = {
     tweaks: { theme: "system", reducedMotion: false, reduceGlass: false, highContrast: false, fontScale: 100, shell: { desktop: "macos", mobile: "ios" }, wallpaper: "auto" },
     quicklinks: [{ id: "ql-docs", title: "MSO Docs", url: "https://example.com/mso-docs" }], updates: { auto: false, channel: "stable" }, updatedAt: EPOCH,
@@ -52,9 +53,61 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
     if (method === "GET" && p === "/api/v1/agent-sessions" && url.searchParams.get("view") === "resources") {
       return demoResources(url.searchParams);
     }
+    if (method === "POST" && p === "/api/config") {
+      const b = await parseBody(input, init);
+      const visibility = b.alfaModel as { ref?: unknown; enabled?: unknown; revision?: unknown } | undefined;
+      if (Object.keys(b).length !== 1 || visibility?.ref !== "demo/alfa" || typeof visibility.enabled !== "boolean"
+        || visibility.revision !== "offline" || Object.keys(visibility).length !== 3) return json({ error: "Unsupported offline setting" }, 501);
+      disabledAlfaModels = visibility.enabled ? [] : ["demo/alfa"];
+      return json({ ok: true });
+    }
+    if (p === "/api/assistant" && disabledAlfaModels.length) return json({ error: "model_disabled" }, 403);
     if (method === "GET") {
-      const fixture = demoAssistantGet(url) ?? demoInfraGet(url);
+      const fixture = demoAssistantGet(url, disabledAlfaModels) ?? demoInfraGet(url);
       if (fixture) return fixture;
+    }
+    if (method === "GET" && p === "/api/v1/a2a" && url.search === "?action=state") {
+      return json({ inbound: { enabled: false, reason: "Peer delivery is unavailable in the offline demo." },
+        agents: [], credentials: [], inboundTokens: [], tasks: [], activity: [] });
+    }
+    if (method === "GET" && p === "/api/v1/sys/memory-backup") {
+      return json(url.searchParams.get("view") === "history"
+        ? { items: [], nextOffset: null }
+        : { files: 0, bytes: 0, missing: 0, rejected: 0, excluded: 0, truncated: false });
+    }
+    if (method === "POST" && p === "/api/v1/project-mcp") {
+      const body = await parseBody(input, init);
+      if (body.action !== "inspect" || Object.keys(body).length !== 2) {
+        return json({ error: "MCP changes are unavailable in the offline demo." }, 501);
+      }
+      if (body.project !== "@host" && body.project !== "demo-project") return json({ error: "Unknown demo scope." }, 403);
+      const host = body.project === "@host";
+      return json({ project: body.project, installationScope: host ? "host" : "project",
+        revision: host ? "demo-host-1" : "demo-project-1", servers: [] });
+    }
+    if (method === "GET" && p.startsWith("/api/v1/managed-apps/")) {
+      const parts = p.split("/");
+      if (parts.length === 6) {
+        const [, , , , id, operation] = parts;
+        const names = new Map([["n8n", "n8n"], ["t3", "T3 Code"], ["hermes", "Hermes Agent"],
+          ["openclaw", "OpenClaw"], ["9router", "9Router"], ["orca", "Orca"]]);
+        const appName = names.get(id ?? "");
+        if (!appName) return json({ error: "Unknown demo app." }, 404);
+        const installed = id === "n8n";
+        const reason = "Offline demo. Installation, updates and private dashboards are unavailable.";
+        if (operation === "preflight") return json({ appId: id, appName, installed, ready: false,
+          backend: installed ? "docker" : null, checkedAt: TS, summary: reason,
+          checks: [{ id: "offline", label: "Host access", status: "fail", detail: reason }] });
+        if (operation === "update") return json({ currentVersion: installed ? "1.82.0" : null,
+          latestVersion: null, updateAvailable: null, detail: reason, installKind: installed ? "docker" : null,
+          checkedAt: null, error: null, capabilities: { check: false, apply: false, uninstall: false },
+          channel: { value: null, kind: null, available: [], switchable: false, reason } });
+        if (operation === "jobs") return json({ jobs: [] });
+        if (operation === "backups") return json({ backups: [] });
+        if (operation === "logs") return json({ entries: [], available: false });
+        if (operation === "session") return json({ error: reason }, 503);
+        return json({ error: reason }, 404);
+      }
     }
     if (p === "/api/auth/devices") {
       const status = method === "POST" ? devices.update(await parseBody(input, init)) : 200;
@@ -81,12 +134,53 @@ export function createDemoResponder(baseFetch?: typeof fetch): typeof fetch {
       if (p === "/api/v1/fs/delete") return fs.remove(String(b.path ?? ""));
       return fs.transfer(String(b.from ?? ""), String(b.to ?? ""), p === "/api/v1/fs/move");
     }
+    if (p === "/api/v1/sys/services/logs" && method === "GET") {
+      const unit = url.searchParams.get("unit"), scope = url.searchParams.get("scope");
+      if (!services.some(s => s.controllable && s.scope === scope && s.unit === unit)) {
+        return json({ error: "Unknown demo service." }, 400);
+      }
+      return json({ unit, scope, entries: [], available: false, diagnostic: "The offline demo has no system journal." });
+    }
     if (p === "/api/v1/sys/services") {
       if (method !== "POST") return json({ services, diagnostics: [], truncated: false, controlAllowlistConfigured: true, generatedAt: TS });
-      const b = await parseBody(input, init), target = services.find((s) => s.unit === b.unit) ?? services[0];
+      const b = await parseBody(input, init);
+      const target = services.find(s => s.controllable && s.scope === b.scope && s.unit === b.unit);
+      if (!target || (b.action !== "start" && b.action !== "stop" && b.action !== "restart")) {
+        return json({ error: "Invalid demo service action." }, 400);
+      }
       target.active = b.action === "stop" ? "inactive" : "active"; target.sub = b.action === "stop" ? "dead" : "running"; return json(target);
     }
-    if (p === "/api/v1/workflows" && url.searchParams.get("runs") === "1") return json({ runs: [{ id: "run-demo-1", graphId: "wf-health", graphRevision: "1", graphName: "Host Health Check", state: "completed", startedAt: TS, updatedAt: TS, finishedAt: TS, failedNodeId: null, failedNodeName: null, trigger: { type: "manual" } }], total: 1 });
+    if (method === "GET" && p === "/api/v1/workflows") {
+      const q = url.searchParams;
+      const run = { id: "run-demo-1", graphId: "wf-health", graphRevision: "1", graphName: "Host Health Check",
+        state: "completed", startedAt: TS, updatedAt: TS, finishedAt: TS, failedNodeId: null, failedNodeName: null,
+        trigger: { type: "manual" } };
+      if (q.has("run_id")) {
+        if (q.getAll("run_id").length !== 1 || !q.get("run_id")?.trim()) return json({ error: "run_id_required" }, 400);
+        if (q.get("run_id") !== run.id) return json({ error: "run_not_found" }, 404);
+        const step = { state: "completed", startedAt: TS, finishedAt: TS, logs: [] };
+        return json({ ...run, error: null, nodes: [
+          { ...step, id: "n-0", name: "Trigger", type: "manual" },
+          { ...step, id: "n-1", name: "Output", type: "output", output: { cpuPercent: 18, cores: 4, simulated: true } },
+        ] });
+      }
+      if (q.get("runs") === "1") return json({ runs: [run], total: 1 });
+    }
+    if (method === "GET" && p === "/api/v1/local-agents") {
+      const q = url.searchParams;
+      const agent = { id: "demo-cli-alfa", label: "Alfa (Demo)", status: "offline", queuedCount: 1,
+        consumerConnected: false, standbyArmed: false };
+      if (q.has("stream")) return json({ error: "stream_unavailable" }, 404);
+      if (q.has("inbox")) {
+        if (q.get("inbox") !== "1" || q.getAll("session").length !== 1 || !q.get("session")?.trim()) {
+          return json({ error: "session_required" }, 400);
+        }
+        if (q.get("session") !== agent.id) return json({ error: "session_not_found" }, 404);
+        return json({ messages: [{ id: "demo-msg-1", senderLabel: "Platform Ops (Demo)", intent: "notify",
+          text: "Sample Host Health Check report available. No action was sent.", state: "queued", createdAt: TS }] });
+      }
+      return json({ agents: q.get("includeOffline") === "1" ? [agent] : [] });
+    }
     if (p === "/api/v1/channels" && method === "POST") return json({ ok: true, detail: CHANNEL_CHECK, channel: { lastCheck: { at: TS, ok: true, detail: CHANNEL_CHECK } } });
     if (p === "/api/v1/agent-vault" && method === "POST") return json({ ...(staticGet["/api/v1/agent-vault"] as Record<string, unknown>), changed: false });
     if (p === "/api/v1/agent-groups" && method === "POST") return json({ id: "run-demo", groupId: "grp-ops", prompt: "Demo run", turns: [], state: "completed", startedAt: TS, updatedAt: TS });
