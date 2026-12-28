@@ -5,6 +5,34 @@ const desktop = { width: 1512, height: 982 };
 const tablet = { width: 1210, height: 834 };
 const phone = { width: 402, height: 874 };
 
+export function mockProcesses(page) {
+  return page.route("**/api/v1/sys/processes", (route) => route.fulfill({ json: [
+    { pid: 101, name: "fixture", status: "running", cpu: 1, mem: 2 },
+    { pid: 102, name: "worker", status: "sleeping", cpu: 5, mem: 1 },
+  ] }));
+}
+
+export async function measureProcessToolbar(frame, mobile) {
+  await frame.locator('[data-processes-state="ready"]').waitFor();
+  return frame.evaluate((el, narrow) => {
+    // Resize and measure in the same layout pass once the summary pane exists.
+    if (narrow) el.style.width = "312px";
+    const body = el.querySelector(".win-body");
+    const header = body.querySelector(".feature-header");
+    const field = header.querySelector('input[type="search"]').getBoundingClientRect();
+    const button = header.querySelector("button").getBoundingClientRect();
+    return {
+      width: el.getBoundingClientRect().width,
+      container: getComputedStyle(body).containerName,
+      padding: getComputedStyle(body).padding,
+      overflow: body.scrollWidth - body.clientWidth,
+      secondRow: field.bottom <= button.top,
+      fieldHeight: field.height, buttonHeight: button.height,
+      inset: field.left - body.getBoundingClientRect().left,
+    };
+  }, !mobile);
+}
+
 async function panel(ctx, app, shell, verify) {
   const touch = shell === "ios";
   const page = await ctx.browser.newPage({
@@ -19,10 +47,7 @@ async function panel(ctx, app, shell, verify) {
       localStorage.setItem("mso:onboarding:v1", "done");
       localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios", override }));
     }, shell);
-    if (app === "processes") await page.route("**/api/v1/sys/processes", (route) => route.fulfill({ json: [
-      { pid: 101, name: "fixture", status: "running", cpu: 1, mem: 2 },
-      { pid: 102, name: "worker", status: "sleeping", cpu: 5, mem: 1 },
-    ] }));
+    if (app === "processes") await mockProcesses(page);
     await page.goto("/" + app);
     const frame = page.locator('[data-win-app="' + app + '"][data-chrome="' + shell + '"]');
     await expect(frame).toBeVisible();
