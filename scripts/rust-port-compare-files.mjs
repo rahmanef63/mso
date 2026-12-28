@@ -111,7 +111,7 @@ async function withServers(name, env, run) {
   const origin = `http://127.0.0.1:${bunPort}`;
   const settings = { OS_SESSION_SECRET: SECRET, OS_PUBLIC_ORIGIN: "https://mso.example.com", ...env };
   const start = (command, args, cwd, own = {}) => children.push(spawn(command, args, {
-    cwd, stdio: ["ignore", "ignore", process.env.DEBUG ? "inherit" : "ignore"], env: { PATH: process.env.PATH, HOME: home, LANG: "C.UTF-8", NODE_ENV: "production", ...own },
+    cwd, stdio: "ignore", env: { PATH: process.env.PATH, HOME: home, LANG: "C.UTF-8", NODE_ENV: "production", ...own },
   }));
   start("bun", ["scripts/server.mjs", "--hostname", "127.0.0.1", "--port", String(bunPort)], root, settings);
   const host = ["--assets", path.join(dir, "assets"), "--api-origin", origin];
