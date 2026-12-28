@@ -4,6 +4,7 @@ use crate::asset_response::serve_file;
 use crate::assets::{AssetError, AssetRoot};
 use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
 use crate::csrf::{is_cross_origin_mutation, skips_browser_csrf};
+use crate::fs_files;
 use crate::fs_jail;
 use crate::http::{
     read_request_with_limit, write_managed_response, write_native_response,
@@ -98,6 +99,8 @@ pub struct HostHandlers {
     pub peers: Option<Arc<PeerHandler>>,
     /// `GET /api/auth/me`.
     pub auth_me: Option<Arc<NativeHandler>>,
+    /// File reads (`fs_files`).
+    pub files: Option<Arc<NativeHandler>>,
 }
 
 pub fn start_loopback_server_with(
@@ -776,6 +779,19 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
         }
         if try_handle_native_api(stream, cfg, &req) {
             return;
+        }
+        if fs_files::is_file_read(req_path) {
+            let answer = handlers.files.as_ref().and_then(|handle| handle(&to_forward_req(&req)));
+            if let Some(mut reply) = answer {
+                if reply.status == 502 {
+                    // The proxy's own refusal, written as the proxy writes it below.
+                    reply.extra_headers.push(("Cache-Control".into(), "no-store".into()));
+                    let _ = write_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
+                } else {
+                    let _ = write_native_response(stream, reply.status, &reply.content_type, &reply.extra_headers, &reply.body);
+                }
+                return;
+            }
         }
         if let Some(upstream) = &cfg.api_origin {
             if match_route_policy(&req.target).is_some() {
