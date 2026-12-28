@@ -10,6 +10,6 @@ description = "Read-only cockpit session check for the MSO Rust port, and GET /a
 # and the device store. All three were already in Cargo.lock through mso-infra and mso-vault.
 [dependencies]
 mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
-base64 = "0.22"
+base64 = "0.23"
 ring = "0.17"
 serde_json = "1"
