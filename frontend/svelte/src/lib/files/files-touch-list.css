@@ -142,3 +142,31 @@
     & .size-badge { display: none; }
   }
 }
+
+/* The same media slot follows the filename through List, Tree and Columns. */
+.ios-shell .files-shell.is-ios-files {
+  & .list-thumbnail {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+  }
+  & .list-thumbnail :is(.list-img-thumb, .list-media-dot) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  & :is(.tree-open-btn, .column-item) :is(.folder-glyph, .doc-card, .list-media-dot) {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    min-width: 0;
+  }
+  & :is(.tree-open-btn, .column-item) .doc-card-ext {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: .5625rem;
+    padding-inline: 2px;
+  }
+}

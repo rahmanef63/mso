@@ -1,0 +1,132 @@
+/* Column lists scroll independently. The pane owns the horizontal strip. */
+.files-shell:is(.is-finder, .is-ios-files) {
+  & .files-main:not(.has-split, .has-preview):has(> .entry-pane > .folder-columns) {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    align-content: stretch;
+  }
+  & .entry-pane:has(> .folder-columns) {
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  & .folder-columns {
+    --column-row: 1.75rem;
+    --column-size: var(--compact-body, var(--feature-command-type));
+    --column-selected: var(--accent);
+    --column-ink: var(--accent-text);
+    --column-width: var(--feature-sidebar-width);
+    container: column-strip / inline-size;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    background: var(--panel-solid);
+    color: var(--text);
+    font-size: var(--column-size);
+    line-height: 1.35;
+  }
+  & .folder-column {
+    flex: 0 0 min(100%, var(--column-width));
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    scroll-snap-align: start;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    background: transparent;
+  }
+  & .folder-column + .folder-column { border-inline-start: var(--feature-rule); }
+  & .folder-column header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    border-bottom: var(--feature-rule);
+    padding-inline: .25rem;
+  }
+  & .folder-column button, & .folder-column .column-title {
+    display: flex;
+    gap: .375rem;
+    align-items: center;
+    min-width: var(--column-row);
+    min-height: var(--column-row);
+    padding: .25rem .5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    border: 0;
+    border-radius: var(--ui-control-radius);
+    text-align: start;
+  }
+  & .folder-column header .column-title {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .column-body {
+    min-height: 0;
+    flex: 1;
+    padding: .25rem;
+    overflow-y: auto;
+    overscroll-behavior-block: contain;
+  }
+  & .folder-column .column-item { width: 100%; }
+  & .folder-column .entry-label {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    font: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  & .folder-column :is(.column-next, header svg) {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+  }
+  & .folder-column .folder-glyph { width: 1.125em; height: 1.125em; flex: none; }
+  & .folder-column .folder-glyph { fill: var(--accent); }
+  & .folder-column .selected .folder-glyph { fill: currentColor; }
+  & .folder-column button:hover { background: var(--fill); }
+  & .folder-column .column-item.selected {
+    background: var(--column-selected);
+    color: var(--column-ink);
+  }
+  & .folder-column button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+  & .folder-column .column-status { color: var(--muted); padding: .5rem; }
+}
+.files-shell.is-ios-files .folder-columns {
+  --column-row: max(3.25rem, var(--touch-target));
+  --column-size: var(--touch-body);
+  --column-selected: var(--touch-row-active);
+  --column-ink: var(--text);
+  scroll-snap-type: x mandatory;
+  border-radius: var(--touch-group-radius, var(--feature-panel-radius));
+  & .folder-column { flex-basis: 100%; }
+  @container column-strip (min-width: 30rem) {
+    & .folder-column { flex-basis: 50%; }
+  }
+  @container column-strip (min-width: 45rem) {
+    & .folder-column { flex-basis: calc(100% / 3); }
+  }
+}
+@media (any-pointer: coarse) {
+  .files-shell.is-finder .folder-columns { --column-row: max(44px, 2.75rem); }
+}

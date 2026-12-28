@@ -5,7 +5,7 @@ import type { createFilesController } from "./files-controller-impl.ts";
 type FilesController = ReturnType<typeof createFilesController>;
 import type { UploadProgressState } from "./files-extended-api.ts";
 import type { FsUsageInfo } from "./files-extended-api.ts";
-import type { FilesViewMode } from "./FilesChromeHeader.svelte";
+import type { FilesViewMode } from "./files-view-modes.ts";
 import type { SortDir, SortField, UploadItem } from "./files-types.ts";
 
 export type FilesActionsDeps = {

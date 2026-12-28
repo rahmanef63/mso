@@ -60,7 +60,7 @@
   & .files-tools > button[aria-label="View"] { flex: 1; }
   & .files-tools > button[aria-label="View"] svg { flex-shrink: 1; min-width: 0; }
   & .files-tools > button[aria-label="Actions"] { width: var(--file-action); }
-  & .files-tools > button svg, & .folder-search svg { width: 20px; height: 20px; }
+  & .files-tools > button svg, & .touch-modes svg, & .folder-search svg { width: 20px; height: 20px; }
   & .touch-modes { display: none; }
 
   & .folder-search {
@@ -174,4 +174,11 @@
     & .folder-search { margin-inline-start: calc(var(--tool-size) - var(--search-size)); }
     & .folder-search:has(input:focus) { margin-inline: 0; }
   }
+}
+
+/* The transparent window controls sit above the embedded Files toolbar.
+   A glass filter here obscures all six view icons although clicks pass through. */
+.ios-shell[data-sheet-app="files"] .ios-sheet-stage > .mobile-app-bar.is-ios.is-pad {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

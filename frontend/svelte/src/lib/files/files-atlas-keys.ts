@@ -1,5 +1,5 @@
 import { getWinState, setWinState } from "../shell/window-feature-state.ts";
-import type { FilesViewMode } from "./FilesChromeHeader.svelte";
+import type { FilesViewMode } from "./files-view-modes.ts";
 import type { FsEntryMeta } from "./files-api.ts";
 import type { FilesState } from "./files-controller-types.ts";
 import { normalizeShelfItems, type ShelfItem } from "./files-shelf.ts";

@@ -193,7 +193,7 @@
           title={entry.name} data-entry-open={entry.name}
           onclick={(e) => onActivate(entry, e)}
         >
-          <span class="icon-stage" aria-hidden="true" data-drag-handle>
+          <span class="icon-stage" data-visual={visual.kind} aria-hidden="true" data-drag-handle>
             {#if visual.kind === "folder"}
               <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
             {:else if visual.kind === "image"}

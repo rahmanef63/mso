@@ -1,5 +1,4 @@
-import type { FilesViewMode } from "./FilesChromeHeader.svelte";
-import { normalizeViewMode } from "./files-select-actions.ts";
+import { normalizeViewMode, type FilesViewMode } from "./files-view-modes.ts";
 import { pathBaseName } from "./files-path-utils.ts";
 
 export type FilesTab = {

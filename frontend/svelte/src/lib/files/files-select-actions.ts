@@ -4,26 +4,10 @@ import type { SortDir, SortField } from "./files-meta.ts";
 import { decodeFileText } from "./files-text-format.ts";
 import { joinFsPath } from "./files-path-utils.ts";
 import type { FilesActionsDeps } from "./files-actions-types.ts";
-import type { FilesViewMode } from "./FilesChromeHeader.svelte";
+import { normalizeViewMode, type FilesViewMode } from "./files-view-modes.ts";
 import { pickAction, rangeKeys } from "../shell/pick-gesture.ts";
 
-// The third mode is presented as "Details" but keeps the legacy persisted value
-// "columns". "tree" adds Atlas-style inline folder expansion. Normalising on read
-// keeps saved window state resolving to a real view instead of falling through.
-const VIEW_MODES: readonly FilesViewMode[] = ["list", "grid", "columns", "tree"];
-
-export function normalizeViewMode(raw: unknown): FilesViewMode {
-  return VIEW_MODES.includes(raw as FilesViewMode) ? (raw as FilesViewMode) : "list";
-}
-
-/** Presentation label for a stored mode. Kept next to normalizeViewMode so the
- *  "columns" -> "Details" rename cannot drift from its persisted key. */
-export function viewModeLabel(mode: FilesViewMode): "Icons" | "List" | "Details" | "Tree" {
-  if (mode === "grid") return "Icons";
-  if (mode === "columns") return "Details";
-  if (mode === "tree") return "Tree";
-  return "List";
-}
+export { normalizeViewMode, viewModeLabel } from "./files-view-modes.ts";
 
 export function isDraftDirty(view: FilesState, editing: boolean, editPath: string | null, draft: string): boolean {
   return editing && view.kind === "ready" && view.preview.kind === "ready"

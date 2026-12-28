@@ -102,10 +102,12 @@ test("FilesGridView wires virtual windowing, server thumbnails, lazy loading, an
   assert.match(view, /watchScroll/, "FilesGridView must attach watchScroll");
   assert.match(view, /data-windowed=/, "FilesGridView must expose data-windowed attribute");
   const list = readFileSync(new URL("../src/lib/files/FilesListView.svelte", import.meta.url), "utf8");
+  const label = readFileSync(new URL("../src/lib/files/FilesEntryLabel.svelte", import.meta.url), "utf8");
   const thumb = readFileSync(new URL("../src/lib/files/FileThumbnail.svelte", import.meta.url), "utf8");
   assert.match(view, /<FileThumbnail [^>]*allowOriginal>/);
-  assert.match(list, /<FileThumbnail [^>]*>/);
-  assert.doesNotMatch(list, /allowOriginal/);
+  assert.match(list, /<FilesEntryLabel [^>]*thumbnails=/);
+  assert.match(label, /<FileThumbnail [^>]*>/);
+  assert.doesNotMatch(list + label, /allowOriginal/);
   assert.match(thumb, /buildThumbnailUrl/, "FilesGridView must request server-resized thumbnails");
   assert.match(thumb, /loading="lazy"/, "FilesGridView thumbnails must use loading=lazy");
   assert.match(thumb, /onerror=/, "FilesGridView thumbnails must handle fallback on error");

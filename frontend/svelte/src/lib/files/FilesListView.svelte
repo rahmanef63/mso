@@ -1,12 +1,13 @@
 <script lang="ts">
+  import FilesSortHeader from "./FilesSortHeader.svelte";
   import { untrack } from "svelte";
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
-  import { entryVisualFor } from "./files-icon-theme.ts";
-  import { entryBadgeText, entryKindLabel, formatMtime } from "./files-meta.ts";
+  import FilesEntryLabel from "./FilesEntryLabel.svelte";
+  import { entryKindLabel, formatMtime } from "./files-meta.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import { focusEntryAction } from "./files-entry-focus.ts";
-  import FileThumbnail, { thumbnailFolder } from "./FileThumbnail.svelte";
+  import { thumbnailFolder } from "./FileThumbnail.svelte";
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
   import {
     LIST_WINDOW_THRESHOLD, isScrolledToBottom, rebaseToPitch, scrollMetrics, scrollToBottom,
@@ -123,11 +124,6 @@
     onToggleMenu(entry.name);
   }
 
-  const finderColumns = [
-    ["name", "Name", "is-name"], ["mtime", "Date Modified", "is-date"],
-    ["size", "Size", "is-size"], ["kind", "Kind", "is-kind"],
-  ] as const;
-
   const sortArrow = (field: "name" | "size" | "mtime" | "kind") =>
     (sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 </script>
@@ -142,16 +138,7 @@
       <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn?.("size")}>Size{sortArrow("size")}</button>
     </div>
   {:else if isFinder}
-    <div class="finder-list-head" role="group" aria-label="Sort files">
-      {#each finderColumns as [field, label, column]}
-        {@const active = sortField === field}
-        <button type="button" class="finder-col-btn {column}" class:is-sorted={active}
-          aria-label={active ? `${label}, sorted ${sortDir === "asc" ? "ascending" : "descending"}` : label}
-          onclick={() => onSortColumn?.(field)}>
-          {label}{#if active}<span class="sort-direction" class:descending={sortDir === "desc"} aria-hidden="true">{sortArrow(field)}</span>{/if}
-        </button>
-      {/each}
-    </div>
+    <FilesSortHeader {sortField} {sortDir} {onSortColumn} />
   {/if}
   <ul
     class="entry-list"
@@ -162,7 +149,6 @@
     style:padding-bottom={`${padBottom}px`}
   >
     {#each mounted as entry, index (entry.name)}
-      {@const visual = entryVisualFor(entry)}
       {@const isRowSelected = selectedNames.has(entry.name) || (selectedNames.size === 0 && (selectedName === entry.name || previewName === entry.name))}
       <li
         class="entry-item"
@@ -196,22 +182,7 @@
         {:else}
           <button type="button" class="entry-row" class:is-dir={entry.kind === "dir"} class:selected={isRowSelected} disabled={busy} title={entry.name} data-entry-open={entry.name} onclick={(e) => onActivate(entry, e)}>
             <span class="entry-name" data-drag-handle>
-              {#if visual.kind === "folder"}
-                <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
-              {:else if isFinder && visual.kind === "image"}
-                <span class="list-thumbnail" aria-hidden="true">
-                  <FileThumbnail {folder} name={entry.name}>
-                    <span class="list-media-dot" style:background={visual.gradient}></span>
-                  </FileThumbnail>
-                </span>
-              {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
-                <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
-              {:else}
-                <span class="doc-card" aria-hidden="true">
-                  <span class="doc-card-ext" style:--badge-color={visual.color}>{visual.badge || entryBadgeText(entry)}</span>
-                </span>
-              {/if}
-              <span class="entry-label">{entry.name}</span>
+              <FilesEntryLabel {entry} {folder} thumbnails={isFinder || variant === "ios-files"} />
             </span>
             {#if isFinder}
               <span class="finder-cell-date">{entry.mtime ? formatMtime(entry.mtime) : "-"}</span>

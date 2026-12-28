@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
+import { checkFileViews } from "./window-shell-files-views.mjs";
 
 const mac = { width: 1512, height: 982 };
 const pad = { width: 1210, height: 834 };
@@ -169,6 +170,10 @@ async function exercise(ctx, shell) {
 }
 
 export async function runMenuChecks(ctx) {
+  for (const viewport of [mac, pad, phone]) {
+    await ctx.check(`Files views keep selection, keyboard focus and folder context at ${viewport.width}px`,
+      () => checkFileViews(ctx, viewport));
+  }
   await ctx.check("MSO menu fits wide and compact desktops, restores focus and reuses the Files views", () => exercise(ctx, "macos"));
   await ctx.check("Files Actions opens a tablet submenu and a compact phone view with thumbnail fallback", () => exercise(ctx, "ios"));
 }

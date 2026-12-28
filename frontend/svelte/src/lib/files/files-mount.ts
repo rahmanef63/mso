@@ -1,6 +1,6 @@
 import { createFilesController, type FilesState } from "./files-controller.ts";
 import { getWinState, setWinState } from "../shell/window-feature-state.ts";
-import type { FilesViewMode } from "./FilesChromeHeader.svelte";
+import type { FilesViewMode } from "./files-view-modes.ts";
 
 export type FilesController = ReturnType<typeof createFilesController>;
 
