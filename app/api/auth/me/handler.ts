@@ -2,9 +2,17 @@ import { MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { requiredRoleForRequest } from "@/lib/agent/server";
 import { roleAtLeast } from "@/lib/auth/roles";
+import { NATIVE_FILE_ROUTES, nativeFileGrant } from "@/lib/host/fs-api";
 
 export async function handleGetMe(req?: Request): Promise<Response> {
   const context = await getSessionContext();
+  const files = req?.headers.get("x-mso-native-files");
+  if (files != null) {
+    if (!NATIVE_FILE_ROUTES.has(files)) return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+    const minimum = requiredRoleForRequest(new Request(new URL(files, "http://localhost")));
+    const reader = context && roleAtLeast(context.role, minimum) ? context.session.device_id : null;
+    return nativeFileGrant(files, req?.headers.get("x-mso-native-view") ?? null, reader ?? null);
+  }
   const route = req?.headers.get("x-mso-native-route");
   if (route != null) {
     const headers = new Headers({ "Cache-Control": "no-store" });

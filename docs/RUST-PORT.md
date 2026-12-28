@@ -5,16 +5,19 @@ last application route group has moved. The [hybrid shell plan](./RUST-SHELL-PLA
 explains why the cockpit moved first. [Migration status](./MIGRATION-STATUS.md) keeps
 the route-module, method and proxy counts separate from that historical milestone.
 
-**What has actually moved?** Two route groups. On Linux,
-[`mso-shell-host`](../rust-shell/crates/mso-shell-host/src/main.rs) answers both in Rust by default:
+**What has actually moved?** Three route groups. On Linux,
+[`mso-shell-host`](../rust-shell/crates/mso-shell-host/src/main.rs) answers them in Rust by default:
 
 - **Host metrics:** `GET /api/v1/sys/stats` and `GET /api/v1/sys/processes`. Bun still decides
   whether the session may read them. `--no-native-metrics` sends them back to Bun.
 - **Who is signed in:** `GET /api/auth/me`. Rust checks the session cookie itself and passes what
   only Bun can answer to Bun ([details](./CUTOVER-RUNBOOK.md#32-session-check)).
   `--no-native-session` sends all of it back to Bun.
+- **File reads:** `GET /api/v1/fs/read` and `GET /api/v1/fs/usage`. Bun checks the session, counts
+  the read and names the read roots; Rust opens the file ([details](./CUTOVER-RUNBOOK.md#33-file-reads)).
+  `--no-native-files` sends them back to Bun. `fs/list`, `fs/search` and `fs/raw` are still Bun's.
 
-An install that serves Bun directly, without the shell host, still gets both groups from Bun, so
+An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
 
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
@@ -25,7 +28,7 @@ process and the installer uses it to prove that Bun restarted. The default
 [service](../scripts/install/service.sh) still starts Bun. No TypeScript route module has been deleted.
 
 The separate [Rust cockpit host](../rust-shell/crates/mso-shell-core/src/server.rs)
-does real work: static assets, its own `/healthz`, the two groups above and the
+does real work: static assets, its own `/healthz`, the groups above and the
 [Alfa peer adapter](../rust-shell/crates/mso-shell-host/src/peers/mod.rs). The adapter
 validates consent and receipts in Rust but asks Bun for identity, registration and A2A
 delivery. Neither a cockpit feature nor a forwarding rule gives `mso-server` ownership of a route.
@@ -34,7 +37,7 @@ delivery. Neither a cockpit feature nor a forwarding rule gives `mso-server` own
 
 | Path | Role |
 |---|---|
-| `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Static cockpit host and bounded proxy. Holds the route ownership table (`ownership.rs`) and the handlers that both servers use (`sys_api.rs`) |
+| `rust-shell/crates/mso-shell-core`, `mso-shell-host` | Static cockpit host and bounded proxy. Holds the route ownership table (`ownership.rs`) and the handlers that both servers use (`sys_api.rs`, `fs_files.rs`) |
 | `rust-shell/crates/mso-session` | Read-only session check from `lib/auth/`, and the `auth/me` answer that both servers use. It writes nothing; sign-in, sign-out and device approval are still TypeScript |
 | `rust-shell/crates/mso-server` | The port: axum server, state directory resolver, test home |
 | `rust-shell/crates/mso-infra` | Provider clients for step 4. Starts with a Dokploy client that is safe to retry ([`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md)); no route uses it yet |
@@ -94,6 +97,8 @@ hyper, serde, rustls and portable-pty.
    host metrics, where most values change between two calls and a recording cannot be replayed
    byte for byte, and [`rust-port-compare-auth-me.mjs`](../scripts/rust-port-compare-auth-me.mjs)
    for `auth/me`, where the device store also changes between requests.
+   [`rust-port-compare-files.mjs`](../scripts/rust-port-compare-files.mjs) covers file reads: roots,
+   links, credential paths, sizes and the shared read limit, under six settings.
 4. A passing gate only covers recorded inputs. Add Rust tests for auth refusals, error paths
    and file writes. Exec, PTY and child processes need their own tests (environment scrub,
    credential deny list, timeouts), because rust-anything does not describe how it checks them.
@@ -111,7 +116,7 @@ services on a live host.
 | Step | Scope | Source today | Audit items folded in | Status |
 |---|---|---|---|---|
 | 0. Setup | Workspace, crate policy, test home, Rust CI, first route | `rust-shell/` | Tests in CI | In progress |
-| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Host metrics (`sys/stats`, `sys/processes`) and `auth/me` in the shell host. Host metrics still ask Bun to check the session. Health in development Axum only |
+| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Host metrics (`sys/stats`, `sys/processes`) `auth/me`, `fs/read` and `fs/usage` in the shell host. Host metrics and file reads still ask Bun to check the session. `fs/list`, `fs/search` and `fs/raw` are next. Health in development Axum only |
 | 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE and the planned v3 MCP surface | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Keep the [current MCP catalog](./generated/MCP-CATALOG.md) distinct from the port target | Policy and vault crates exist, and the read-only session check from step 1; nothing that signs, writes or approves has moved |
 | 3. Host operations | Exec, jobs, PTY, file writes, terminal SSE | `lib/host` | Environment scrub, credential limits | Sandbox crate exists; exec/jobs/PTY cutover pending |
 | 4. Infra and integrations | Dokploy, Cloudflare, GitHub, Vercel, Convex and the rest; setup pages in Svelte | `lib/infra`, `app/integrations` | Idempotent Dokploy calls (client in `mso-infra`, not wired yet), no compressed code ([`COMPRESSED-CODE.md`](./COMPRESSED-CODE.md)) | Started: catalog data in `mso-integrations` |

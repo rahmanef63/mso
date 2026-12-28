@@ -57,6 +57,7 @@ fn me(addr: SocketAddr, id: &str, host: &str) {
 fn handler(host: &'static str, before: impl Fn(&str) + Send + Sync + 'static) -> HostHandlers {
     HostHandlers {
         peers: None,
+        files: None,
         auth_me: Some(Arc::new(move |req| {
             let id = match req.cookie {
                 Some("session=A") => "A",

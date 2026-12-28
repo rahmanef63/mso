@@ -4,7 +4,8 @@
 //! group by route group. Each group is recorded against Bun with rust-anything, ported
 //! here, and only switched over once its gate passes. See `docs/RUST-PORT.md`.
 //!
-//! Native today: `GET /api/health`, the host metrics group in [`sys`] and [`auth_me`]. [`routes`] has
+//! Native today: `GET /api/health`, the host metrics group in [`sys`], and
+//! [`auth_me`] with the file reads. [`routes`] has
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
 
@@ -22,7 +23,7 @@ use axum::{
     Router,
 };
 use mso_session::SessionSource;
-use mso_shell_core::{ownership::AUTH_ME, sys_api};
+use mso_shell_core::{fs_files, ownership::AUTH_ME, sys_api};
 
 /// Build the HTTP application. Unported paths answer `404 not_ported`.
 pub fn app(
@@ -33,6 +34,10 @@ pub fn app(
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
         .with_state((sessions, bun.clone()));
+    let files = Router::new()
+        .route(fs_files::READ, any(auth_me::read_file))
+        .route(fs_files::USAGE, any(auth_me::read_file))
+        .with_state(bun.clone());
     let host_metrics = Router::new()
         .route(sys_api::STATS, any(sys::read))
         .route(sys_api::PROCESSES, any(sys::read))
@@ -40,6 +45,7 @@ pub fn app(
     Router::new()
         .merge(host_metrics)
         .merge(identity)
+        .merge(files)
         .route("/api/health", get(health::get_health))
         .fallback(routes::not_ported)
         .with_state(runtime)
