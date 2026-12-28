@@ -26,6 +26,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` share grouped touch corners across Files, Settings and Processes
 
+**Tests**
+
+- `rust` keep the file comparison free of extra settings
+
 **Docs**
 
 - `progress` describe responsive Files and app shell changes
