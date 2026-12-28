@@ -227,23 +227,20 @@ impl PathPolicy {
         policy
     }
 
-    /// The rule of the installed file API, `isCredentialPath` with its default settings. It
-    /// leaves out `AGENT_EXTRA_HIDDEN`, and a protected location that cannot be resolved
-    /// keeps its own path only, as `resolveCanonicalRoots` does.
-    pub fn for_file_api(home: &Path) -> Self {
-        let mut roots = Vec::with_capacity(SENSITIVE_HOME.len() + 1);
-        for root in [".mso"]
-            .iter()
-            .chain(SENSITIVE_HOME)
-            .map(|name| home.join(name))
-        {
+    /// The rule of the installed file API, `isCredentialPath`. It leaves out
+    /// `AGENT_EXTRA_HIDDEN`, and a protected location that cannot be resolved keeps its own
+    /// path only, as `resolveCanonicalRoots` does. `allow_sensitive` as in [`PathPolicy::new`].
+    pub fn for_file_api(home: &Path, allow_sensitive: bool) -> Self {
+        let sensitive = if allow_sensitive { &[] } else { SENSITIVE_HOME };
+        let mut roots = Vec::with_capacity(sensitive.len() + 1);
+        for root in [".mso"].iter().chain(sensitive).map(|name| home.join(name)) {
             roots.extend(root.canonicalize().ok().filter(|target| *target != root));
             roots.push(root);
         }
         Self {
             roots,
             unresolved: false,
-            allow_sensitive: false,
+            allow_sensitive,
         }
     }
 

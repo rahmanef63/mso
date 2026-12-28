@@ -10,5 +10,5 @@ export { sha256Text, utf8Bytes } from "./hash";
 export { writeFileGuarded } from "./guarded-write";
 export { assertDelegatedWritePath } from "./delegated-write";
 export { readFileBytes } from "./fs-read-bytes";
-export { fileReadLimited, NATIVE_FILE_ROUTES, nativeFileGrant } from "./native-file-grant";
+export { fileReadLimited, fileScanLimited, NATIVE_FILE_ROUTES, nativeFileGrant } from "./native-file-grant";
 export { withIsolatedFilesystem } from "./fs-isolation";
