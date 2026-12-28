@@ -44,6 +44,7 @@ fn a_declined_request_goes_to_bun() {
                     body: b"{\"from\":\"rust\"}".to_vec(),
                 })
             })),
+            files: None,
         },
     )
     .unwrap();

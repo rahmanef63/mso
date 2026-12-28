@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` answer file reads and disk usage in the shell host
 - `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
 - `shell` align assistant and process panes, compact Files and settings focus
@@ -24,6 +25,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Changed**
 
 - `shell` share grouped touch corners across Files, Settings and Processes
+
+**Tests**
+
+- `rust` keep the file comparison free of extra settings
 
 **Docs**
 
