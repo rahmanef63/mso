@@ -7,8 +7,7 @@
   import { clearSessionClipboard } from "./clipboard-store.ts";
   import Monitor from "../Monitor.svelte";
   import { createDockMotion } from "./genie-motion.ts";
-  import WindowFrame from "./WindowFrame.svelte";
-  import LazyWindowBody from "./LazyWindowBody.svelte";
+  import WorkspaceWindows from "./WorkspaceWindows.svelte";
   import LazyProgress from "./LazyProgress.svelte";
   import LazyModals from "./LazyModals.svelte";
   import NotificationToast from "./NotificationToast.svelte";
@@ -20,8 +19,6 @@
   import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
-  import WindowsSnapAssist from "./WindowsSnapAssist.svelte";
-  import { assistCandidates, remainderZone } from "./snap-assist";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
   import { CHROME_PROFILES, readPhoneScreen, shellSurfaceWidth, type ChromeChoice } from "./chrome-profile";
   import { designProfileFor, initialWindowRect, type MobileNavSpec } from "./shell-design";
@@ -51,7 +48,6 @@
     stateToUrl,
     type DesktopBounds,
     type ShellLayoutState,
-    computeSnapRect,
     type SnapZone,
     type WindowState,
   } from "./window-store";
@@ -836,85 +832,39 @@
 {/snippet}
 
 {#snippet windowsSnippet(floating: boolean)}
-  {#if activeSession?.authenticated && layout.order.length > 0}
-    <div class="window-area" class:floating-layer={floating} data-open-windows={layout.order.length}>
-      {#each layout.order as id (id)}
-        {@const win = layout.windows[id]}
-        {#if win}
-          <WindowFrame
-            {win}
-            focused={layout.focused === id}
-            {locked}
-            {floating}
-            framelessMobile={isMobileShell}
-            edgeToEdge={activeDesign.edgeToEdgeApps.includes(win.app)}
-            chrome={resolvedChrome}
-            {desktopBounds}
-            onFocus={(w) => winStore.focusWindow(w)}
-            onMinimize={(w) => winStore.minimizeWindow(w)}
-            onMaximize={(w) => winStore.toggleMaximize(w)}
-            onClose={closeWindowSafely}
-            onMove={(w, x, y) => winStore.moveWindow(w, x, y)}
-            onResize={(w, width, height) => winStore.resizeWindow(w, width, height)}
-            onSnap={(w, zone: SnapZone) => {
-              winStore.snapWindow(w, zone, desktopBounds);
-              const next = remainderZone(zone);
-              snapAssist = resolvedChrome === "windows" && next ? { id: w, zone } : null;
-            }}
-            onTogglePin={(w) => winStore.togglePin(w)}
-            onContextMenu={openWindowContextMenu}
-          >
-            <LazyWindowBody
-              {win}
-              session={activeSession ?? null}
-              {layout}
-              {chromeChoice}
-              {resolvedChrome}
-              viewportWidth={effectiveViewportWidth}
-              {shellPrefs}
-              {wallpaper}
-              onFilesPathChange={(winId, p) => winStore.setWindowPayload(winId, p)}
-              onThemeChange={applyTheme}
-              onAccentChange={(accent) => { accentColor = accent; }}
-              onChromeChange={setChrome}
-              onShellPrefsChange={(next) => setShellPrefs(next, true)}
-              onWallpaperChange={setWallpaper}
-              onEditorDirtyChange={handleEditorDirtyChange}
-              onOpenManagedApps={() => openApp("apps", "Managed Apps")}
-              demo={DEMO_ACTIVE}
-              onOpenApp={(id) => {
-                const app = dockApps.find((item) => item.app === id);
-                if (!app) return false;
-                focusOrOpenApp(app);
-                return true;
-              }}
-              onOpenCategoryWindow={(view) => {
-                if (view.appId !== "jellykit") {
-                  openApp(view.appId, view.title);
-                  return;
-                }
-                openApp("jellykit", `Jellykit: ${view.title}`, view.id, true);
-              }}
-              onOpenInEditor={(p) => openApp("editor", "Code Editor", p, true)}
-              onOpenInMediaViewer={(p) => openApp("media", "Media Viewer", p)}
-              onMobileNavChange={handleMobileNavChange}
-            />
-          </WindowFrame>
-        {/if}
-      {/each}
-      {#if floating && resolvedChrome === "windows" && snapAssist}
-        {@const nextZone = remainderZone(snapAssist.zone)}
-        {#if nextZone}
-          <WindowsSnapAssist
-            rect={computeSnapRect(nextZone, desktopBounds)}
-            windows={assistCandidates(layout, snapAssist.id)}
-            onPick={(id) => { winStore.snapWindow(id, nextZone, desktopBounds); snapAssist = null; }}
-            onDismiss={() => { snapAssist = null; }}
-          />
-        {/if}
-      {/if}
-    </div>
-  {/if}
+  <WorkspaceWindows
+    {floating}
+    {layout}
+    {locked}
+    {isMobileShell}
+    edgeToEdgeApps={activeDesign.edgeToEdgeApps}
+    {resolvedChrome}
+    {chromeChoice}
+    {desktopBounds}
+    store={winStore}
+    bind:snapAssist
+    session={activeSession ?? null}
+    viewportWidth={effectiveViewportWidth}
+    {shellPrefs}
+    {wallpaper}
+    demo={DEMO_ACTIVE}
+    onCloseWindow={closeWindowSafely}
+    onWindowContextMenu={openWindowContextMenu}
+    onThemeChange={applyTheme}
+    onAccentChange={(accent) => { accentColor = accent; }}
+    onChromeChange={setChrome}
+    onShellPrefsChange={(next) => setShellPrefs(next, true)}
+    onWallpaperChange={setWallpaper}
+    onEditorDirtyChange={handleEditorDirtyChange}
+    onOpenDockApp={(id) => {
+      const app = dockApps.find((item) => item.app === id);
+      if (!app) return false;
+      focusOrOpenApp(app);
+      return true;
+    }}
+    {openApp}
+    onMobileNavChange={handleMobileNavChange}
+  />
 {/snippet}
 
 {#snippet stackedWindowsSnippet()}

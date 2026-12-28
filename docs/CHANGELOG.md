@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` list, search and stream files in the shell host
 - `rust` answer file reads and disk usage in the shell host
 - `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
@@ -24,10 +25,16 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `shell` move the Control Center session card into its own component
+- `shell` move the window controls out of WindowFrame
+- `shell` move the window area out of WorkspaceRoot
+- `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
 
+- `shell` press a drag handle only after its layout settles
+- `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
 
 **Docs**

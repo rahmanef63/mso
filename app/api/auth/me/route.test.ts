@@ -164,7 +164,7 @@ describe("Native authorization", () => {
     expect(revoked.headers.has("x-mso-native-files-policy")).toBe(false);
   });
 
-  it.each(["/api/v1/fs/write", "/api/v1/fs/raw", "/api/v1/fs/read/x", "http://", ""])("grants nothing for %j", async (route) => {
+  it.each(["/api/v1/fs/write", "/api/v1/fs/zip", "/api/v1/fs/read/x", "http://", ""])("grants nothing for %j", async (route) => {
     mocks.getSessionContext.mockResolvedValueOnce({ ...viewer, role: "owner" });
     const denied = await files(route);
     expect(denied.status).toBe(403);
