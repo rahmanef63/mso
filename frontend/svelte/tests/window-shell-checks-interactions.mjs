@@ -13,12 +13,47 @@ async function assertSelection(page) {
   assert.ok(result, "selected command is in view with focus on search");
 }
 
+async function describeGesture(page, sx, sy) {
+  return page.evaluate(({ sx, sy }) => {
+    const label = (el) => el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${String(el.className).replace(/\s*svelte-[a-z0-9]+/g, "").trim().replace(/\s+/g, ".")}` : "none";
+    const chain = [];
+    for (let el = document.elementFromPoint(sx, sy); el && chain.length < 6; el = el.parentElement) chain.push(label(el));
+    const frames = [...document.querySelectorAll(".win-frame")].map((f) => {
+      const r = f.getBoundingClientRect();
+      return `${f.getAttribute("data-win-app")} [${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)}] ${label(f)} max=${f.getAttribute("data-maximized")}`;
+    });
+    return {
+      point: [Math.round(sx), Math.round(sy)], chain, frames,
+      chrome: document.querySelector(".workspace")?.getAttribute("data-chrome"),
+      viewport: [innerWidth, innerHeight, devicePixelRatio],
+      events: window.__msoGestureLog ?? [],
+      overlays: [...document.querySelectorAll("[role=dialog], [role=menu], .snap-popover, [data-snap-zone]")].map(label),
+    };
+  }, { sx, sy });
+}
+
 async function drag(page, handle, x, y) {
   const start = await handle.boundingBox();
-  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  const sx = start.x + start.width / 2;
+  const sy = start.y + start.height / 2;
+  await page.evaluate(() => {
+    const log = window.__msoGestureLog = [];
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"]) {
+      window.addEventListener(type, (e) => {
+        if (log.length < 24) log.push(`${type}#${e.pointerId} ${Math.round(e.clientX)},${Math.round(e.clientY)} ${e.target?.tagName?.toLowerCase()}.${String(e.target?.className ?? "").split(" ")[0]} prevented=${e.defaultPrevented}`);
+      }, { capture: true });
+    }
+  });
+  await page.mouse.move(sx, sy);
   await page.mouse.down();
   await page.mouse.move(x, y, { steps: 4 });
-  await page.locator(".win-frame.interacting").waitFor({ timeout: 3000 });
+  try {
+    await page.locator(".win-frame.interacting").waitFor({ timeout: 3000 });
+  } catch (error) {
+    const state = await describeGesture(page, sx, sy).catch((e) => ({ unavailable: String(e) }));
+    error.message += `\ngesture state: ${JSON.stringify(state)}`;
+    throw error;
+  }
 }
 
 export async function runInteractionChecks({ check, openSeededPage }) {
