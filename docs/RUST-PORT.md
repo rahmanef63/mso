@@ -13,9 +13,10 @@ the route-module, method and proxy counts separate from that historical mileston
 - **Who is signed in:** `GET /api/auth/me`. Rust checks the session cookie itself and passes what
   only Bun can answer to Bun ([details](./CUTOVER-RUNBOOK.md#32-session-check)).
   `--no-native-session` sends all of it back to Bun.
-- **File reads:** `GET /api/v1/fs/read` and `GET /api/v1/fs/usage`. Bun checks the session, counts
-  the read and names the read roots; Rust opens the file ([details](./CUTOVER-RUNBOOK.md#33-file-reads)).
-  `--no-native-files` sends them back to Bun. `fs/list`, `fs/search` and `fs/raw` are still Bun's.
+- **File reads:** `GET /api/v1/fs/read`, `usage`, `list`, `search` and `raw`. Bun checks the session,
+  counts the request and names the read roots; Rust opens the file or folder
+  ([details](./CUTOVER-RUNBOOK.md#33-file-reads)). Bun still makes the thumbnails of `fs/raw`.
+  `--no-native-files` sends all of them back to Bun.
 
 An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
@@ -116,7 +117,7 @@ services on a live host.
 | Step | Scope | Source today | Audit items folded in | Status |
 |---|---|---|---|---|
 | 0. Setup | Workspace, crate policy, test home, Rust CI, first route | `rust-shell/` | Tests in CI | In progress |
-| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Host metrics (`sys/stats`, `sys/processes`) `auth/me`, `fs/read` and `fs/usage` in the shell host. Host metrics and file reads still ask Bun to check the session. `fs/list`, `fs/search` and `fs/raw` are next. Health in development Axum only |
+| 1. Read API | Health, sys, file reads, `auth/me` | `app/api/health`, `app/api/v1/sys`, `app/api/v1/fs`, `lib/host` | Compare outcomes, including denials | Host metrics (`sys/stats`, `sys/processes`) `auth/me` and the file reads (`fs/read`, `usage`, `list`, `search`, `raw`) in the shell host. Host metrics and file reads still ask Bun to check the session, and thumbnails are still Bun's. Health in development Axum only |
 | 2. Auth, OAuth, MCP | Sessions, devices, OAuth PKCE and the planned v3 MCP surface | `lib/auth`, `app/oauth`, `app/mcp`, `lib/mcp/v3`, `lib/capabilities` | Keep the [current MCP catalog](./generated/MCP-CATALOG.md) distinct from the port target | Policy and vault crates exist, and the read-only session check from step 1; nothing that signs, writes or approves has moved |
 | 3. Host operations | Exec, jobs, PTY, file writes, terminal SSE | `lib/host` | Environment scrub, credential limits | Sandbox crate exists; exec/jobs/PTY cutover pending |
 | 4. Infra and integrations | Dokploy, Cloudflare, GitHub, Vercel, Convex and the rest; setup pages in Svelte | `lib/infra`, `app/integrations` | Idempotent Dokploy calls (client in `mso-infra`, not wired yet), no compressed code ([`COMPRESSED-CODE.md`](./COMPRESSED-CODE.md)) | Started: catalog data in `mso-integrations` |

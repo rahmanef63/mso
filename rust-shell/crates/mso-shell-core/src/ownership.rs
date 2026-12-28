@@ -23,6 +23,10 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (AUTH_ME, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),
+    (crate::fs_files::LIST, Owner::Rust),
+    (crate::fs_files::SEARCH, Owner::Rust),
+    // Thumbnails (`thumb=1`) are still made by Bun.
+    (crate::fs_files::RAW, Owner::Rust),
 ];
 
 /// The runtime that serves `path` today.
@@ -58,7 +62,5 @@ pub fn native_session_by_default() -> bool {
 /// Linux descriptors; other systems keep the Bun path.
 pub fn native_files_by_default() -> bool {
     cfg!(target_os = "linux")
-        && [crate::fs_files::READ, crate::fs_files::USAGE]
-            .iter()
-            .all(|path| owner_of(path) == Owner::Rust)
+        && crate::fs_files::ROUTES.iter().all(|path| owner_of(path) == Owner::Rust)
 }
