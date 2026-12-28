@@ -14,7 +14,9 @@ const SHELL_FILES = [
   "../src/lib/shell/MacosMenubarAiUsage.svelte",
   "../src/lib/shell/MacosDock.svelte",
   "../src/lib/shell/ControlCenter.svelte",
+  "../src/lib/shell/ControlCenterSession.svelte",
   "../src/lib/shell/WindowFrame.svelte",
+  "../src/lib/shell/WindowControls.svelte",
   "../src/lib/shell/AppleSegmented.svelte",
   "../src/lib/shell/app-icons.ts",
   "../src/lib/shell/desktop-icons-data.ts",
@@ -101,11 +103,13 @@ test("Command Center resolves dark mode from a prop instead of normalizedTheme",
     "normalizedTheme must not decide dark mode",
   );
   assert.equal(src.includes("prefers-color-scheme: dark"), true, "fallback must read the media query");
-  assert.equal(src.includes("AppleSegmented"), true, "theme picker must use AppleSegmented");
+  const session = readRel("../src/lib/shell/ControlCenterSession.svelte");
+  assert.equal(src.includes("<ControlCenterSession"), true, "the session card renders inside Command Center");
+  assert.equal(session.includes("AppleSegmented"), true, "theme picker must use AppleSegmented");
   assert.equal(src.includes("applyAppearanceToDom"), true, "Reduce Glass and High Contrast must hit the DOM");
   assert.equal(src.includes("navigator.clipboard.writeText"), true, "Share must copy the workspace URL");
   assert.equal(src.includes('role="status"'), true, "every safe action needs a real toast");
-  assert.equal(src.includes('aria-label="Shell chrome"'), true, "keep the Shell chrome select reachable");
+  assert.equal(session.includes('aria-label="Shell chrome"'), true, "keep the Shell chrome select reachable");
 });
 
 test("Command Center toggle reads the derived darkActive, never the raw isDark prop", () => {
@@ -148,9 +152,10 @@ test("window frame offers a titlebar toolbar slot and dims unfocused traffic lig
   const src = readRel("../src/lib/shell/WindowFrame.svelte");
   assert.equal(src.includes("toolbarActions?: Snippet"), true, "WindowFrame must accept toolbarActions");
   assert.equal(src.includes("{@render toolbarActions()}"), true, "toolbarActions must render in the title bar");
+  assert.match(src, /<WindowControls\b/, "the title bar renders the window controls");
   assert.match(
-    src,
-    /\.win-frame\[data-chrome="macos"\]:not\(\.focused\) \.win-btn\s*\{[^}]*opacity:\s*0?\.\d+/,
+    readRel("../src/lib/shell/WindowControls.svelte"),
+    /:global\(\.win-frame\[data-chrome="macos"\]:not\(\.focused\)\) \.win-btn\s*\{[^}]*opacity:\s*0?\.\d+/,
     "unfocused traffic lights must be visibly dimmed",
   );
 });
