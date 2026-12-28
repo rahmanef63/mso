@@ -108,8 +108,13 @@ test("Android shell stays one screen tall and parks desktop controls in the shad
   assert.match(src, /class:is-app-open=\{showingWindows\}/);
   assert.match(src, /height:\s*100dvh/);
   assert.match(src, /\.android-shell\.is-app-open \.android-window-list/);
-  assert.match(src, /class="android-shade-account"/);
-  assert.equal(src.includes("\u2014"), false);
+  const shade = readFileSync(
+    new URL("../src/lib/shell/AndroidQuickShade.svelte", import.meta.url),
+    "utf8",
+  );
+  assert.match(src, /<AndroidQuickShade\b/);
+  assert.match(shade, /class="android-shade-account"/);
+  assert.equal(src.includes("\u2014") || shade.includes("\u2014"), false);
   const headerStart = src.indexOf('class="workspace-header android-status-bar"');
   const headerEnd = src.indexOf("</header>", headerStart);
   const header = src.slice(headerStart, headerEnd);
