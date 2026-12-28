@@ -16,20 +16,15 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `install` pin the public installer to v0.3.1
-- `cli` preserve the command hint in deep validation worktrees
-- `release` restore frozen Svelte dependencies before ship finalization
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
 - `shell` align Alfa title weight and use the supported offline model fixture
 - `shell` keep the docked inspector clear of tablet window controls
 
-**Faster**
-
-- `ci` verify the committed Svelte release once and retire obsolete fixtures
-
 **Changed**
 
+- `shell` move the window area out of WorkspaceRoot
 - `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
