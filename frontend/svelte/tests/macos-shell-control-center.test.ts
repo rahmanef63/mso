@@ -15,6 +15,7 @@ const SHELL_FILES = [
   "../src/lib/shell/MacosDock.svelte",
   "../src/lib/shell/ControlCenter.svelte",
   "../src/lib/shell/WindowFrame.svelte",
+  "../src/lib/shell/WindowControls.svelte",
   "../src/lib/shell/AppleSegmented.svelte",
   "../src/lib/shell/app-icons.ts",
   "../src/lib/shell/desktop-icons-data.ts",
@@ -148,9 +149,10 @@ test("window frame offers a titlebar toolbar slot and dims unfocused traffic lig
   const src = readRel("../src/lib/shell/WindowFrame.svelte");
   assert.equal(src.includes("toolbarActions?: Snippet"), true, "WindowFrame must accept toolbarActions");
   assert.equal(src.includes("{@render toolbarActions()}"), true, "toolbarActions must render in the title bar");
+  assert.match(src, /<WindowControls\b/, "the title bar renders the window controls");
   assert.match(
-    src,
-    /\.win-frame\[data-chrome="macos"\]:not\(\.focused\) \.win-btn\s*\{[^}]*opacity:\s*0?\.\d+/,
+    readRel("../src/lib/shell/WindowControls.svelte"),
+    /:global\(\.win-frame\[data-chrome="macos"\]:not\(\.focused\)\) \.win-btn\s*\{[^}]*opacity:\s*0?\.\d+/,
     "unfocused traffic lights must be visibly dimmed",
   );
 });
