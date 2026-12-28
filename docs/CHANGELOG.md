@@ -14,6 +14,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `install` pin the public installer to v0.3.1
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
@@ -27,6 +28,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `progress` describe responsive Files and app shell changes
+
+**Chores**
+
+- `release` MSO 0.3.1
 
 ## 2026-12-27
 
