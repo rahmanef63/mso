@@ -11,7 +11,8 @@ sengaja tidak ditulis di sini. Tanyakan ke pemilik (Rahman) bila perlu.
 - `main` di `52a12c26` (26 Des 2026, 02.57 WIB, merge #590). Tidak ada PR terbuka saat ini ditulis.
 - Semua kerja fitur dihentikan atas permintaan pemilik. Tunggu arahan sebelum memulai fitur baru.
 - UI sudah Svelte 5. Server masih Bun, dan dipindah ke Rust bertahap. Host metrics, `auth/me`,
-  `fs/read` dan `fs/usage` sudah dijawab host Rust.
+  dan baca file (`fs/read`, `usage`, `list`, `search`, `raw`) sudah dijawab host Rust. Gambar kecil
+  (thumbnail) masih dibuat Bun.
 - #590 sudah di `main` tetapi belum dipasang. Instalasi pemilik masih di `7f7630c9`.
 - Issue terbuka: [#584](https://github.com/rahmanef63/mso/issues/584) dan
   [#582](https://github.com/rahmanef63/mso/issues/582).

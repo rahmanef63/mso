@@ -4,14 +4,13 @@ import { HostError } from "@/lib/host/host-error";
 const mocks = vi.hoisted(() => ({
   verifyAuth: vi.fn(async () => true),
   getSessionActor: vi.fn(async (): Promise<string | null> => "test-actor"),
-  rateLimited: vi.fn(() => false),
+  limited: vi.fn((_actor: string) => false),
   listDir: vi.fn(async () => []),
 }));
 
 vi.mock("@/lib/agent/server", () => ({ verifyAuth: mocks.verifyAuth }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionActor: mocks.getSessionActor }));
-vi.mock("@/lib/host/limits-api", () => ({ rateLimited: mocks.rateLimited }));
-vi.mock("@/lib/host/fs-api", () => ({ listDir: mocks.listDir }));
+vi.mock("@/lib/host/fs-api", () => ({ listDir: mocks.listDir, fileScanLimited: mocks.limited }));
 
 import { GET } from "./route";
 
@@ -21,7 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.verifyAuth.mockResolvedValue(true);
   mocks.getSessionActor.mockResolvedValue("test-actor");
-  mocks.rateLimited.mockReturnValue(false);
+  mocks.limited.mockReturnValue(false);
   mocks.listDir.mockResolvedValue([]);
 });
 
@@ -43,7 +42,7 @@ describe("GET /api/v1/fs/list", () => {
   });
 
   it("returns 429 when rate limited and does not call listDir", async () => {
-    mocks.rateLimited.mockReturnValue(true);
+    mocks.limited.mockReturnValue(true);
     const res = await get();
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "rate_limited" });
