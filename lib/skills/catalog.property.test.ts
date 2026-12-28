@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it } from "vitest";
 import { catalogSkillsDetailed, decodeSkillCursor, encodeSkillCursor, resolveSkill, SKILL_SCAN_LIMITS, type SkillInfo } from "./catalog";
 import { checkedSkillCursor } from "./catalog-cursor";
@@ -17,7 +17,7 @@ const row = (i: number, description: string): SkillInfo => ({
 });
 
 it("consumes sparse project windows once, including runs of empty projects", async () => {
-  await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 400 }), async n => {
+  await fc.assert(fc.property(fc.integer({ min: 0, max: 400 }), async n => {
     const projects = Array.from({ length: n }, (_, i) => project(i));
     const pages = Math.max(1, Math.ceil(n / SKILL_SCAN_LIMITS.maxProjects));
     let cursor: string | undefined, consumed = 0;
@@ -37,8 +37,8 @@ it("consumes sparse project windows once, including runs of empty projects", asy
   }), { ...opts, numRuns: 12, examples: [0, 59, 60, 61, 119, 120, 121, 150, 400].map(n => [n] as [number]) });
 }, 60_000);
 
-it("round-trips host continuation plus large offsets and rejects damaged tokens", () => {
-  fc.assert(fc.property(fc.nat(100_000), fc.string({ maxLength: 90 }), (projectOffset, projectCursor) => {
+it("round-trips host continuation plus large offsets and rejects damaged tokens", async () => {
+  await fc.assert(fc.property(fc.nat(100_000), fc.string({ maxLength: 90 }), (projectOffset, projectCursor) => {
     const position = { projectOffset, projectCursor, doneRoots: [root] };
     const encoded = encodeSkillCursor(position);
     assert.deepEqual(decodeSkillCursor(encoded), position);
@@ -48,9 +48,9 @@ it("round-trips host continuation plus large offsets and rejects damaged tokens"
   }), opts);
 });
 
-it("returns each row once within the wire byte cap, including multibyte and control strings", () => {
+it("returns each row once within the wire byte cap, including multibyte and control strings", async () => {
   const chars = fc.constantFrom("x", "漢", "🙂", "\n", "\u0000", '"');
-  fc.assert(fc.property(fc.nat(95), fc.integer({ min: 1, max: 100 }), chars, fc.nat(1010), (count, limit, c, len) => {
+  await fc.assert(fc.property(fc.nat(95), fc.integer({ min: 1, max: 100 }), chars, fc.nat(1010), (count, limit, c, len) => {
     const rows = Array.from({ length: count }, (_, i) => row(i, c.repeat(len)));
     if (count) rows[0].provenance = { registry: "a".repeat(40_000) };
     const result: string[] = [];
@@ -70,8 +70,8 @@ it("returns each row once within the wire byte cap, including multibyte and cont
   }), opts);
 });
 
-it("cannot select by a shared bare name across project roots", () => {
-  fc.assert(fc.property(fc.uniqueArray(fc.nat(), { minLength: 2, maxLength: 20 }), keys => {
+it("cannot select by a shared bare name across project roots", async () => {
+  await fc.assert(fc.property(fc.uniqueArray(fc.nat(), { minLength: 2, maxLength: 20 }), keys => {
     const rows = keys.map(k => row(k, ""));
     assert.deepEqual(resolveSkill(rows, "demo/deploy").ambiguous, rows.map(r => r.id));
     for (const candidate of rows) assert.equal(resolveSkill(rows, candidate.id).skill, candidate);
