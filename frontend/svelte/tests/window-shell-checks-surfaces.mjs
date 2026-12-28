@@ -30,13 +30,16 @@ export async function runSurfaceChecks({ check, browser, base }) {
         const frame = page.locator(`[data-chrome="${profile}"][data-win-app="processes"]`);
         const search = frame.locator('input[type="search"]');
         await search.waitFor({ state: "visible", timeout: 20_000 });
-        if (!mobile) await frame.evaluate((el) => { el.style.width = "312px"; });
-        const sizes = await frame.evaluate((el) => {
+        await frame.locator('[data-processes-state="ready"]').waitFor();
+        const sizes = await frame.evaluate((el, narrow) => {
+          // Resize and measure in the same layout pass once the summary pane exists.
+          if (narrow) el.style.width = "312px";
           const body = el.querySelector(".win-body");
           const header = body.querySelector(".feature-header");
           const field = header.querySelector('input[type="search"]').getBoundingClientRect();
           const button = header.querySelector("button").getBoundingClientRect();
           return {
+            width: el.getBoundingClientRect().width,
             container: getComputedStyle(body).containerName,
             padding: getComputedStyle(body).padding,
             overflow: body.scrollWidth - body.clientWidth,
@@ -44,7 +47,8 @@ export async function runSurfaceChecks({ check, browser, base }) {
             fieldHeight: field.height, buttonHeight: button.height,
             inset: field.left - body.getBoundingClientRect().left,
           };
-        });
+        }, !mobile);
+        if (!mobile) assert.equal(sizes.width, 312);
         assert.equal(sizes.container, "feature");
         assert.equal(sizes.padding, "0px");
         assert.ok(sizes.inset >= 8 && sizes.inset <= 20, `${profile} search inset is ${sizes.inset}px`);
