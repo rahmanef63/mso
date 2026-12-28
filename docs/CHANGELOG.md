@@ -26,6 +26,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Changed**
 
 - `files` keep shell input types with the mount contract
+- `shell` move the window area out of WorkspaceRoot
 - `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
