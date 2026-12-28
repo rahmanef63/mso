@@ -105,7 +105,7 @@ fn only_regular_files_up_to_the_limit() {
     nix::unistd::mkfifo(&projects.join("pipe"), nix::sys::stat::Mode::S_IRUSR).unwrap();
     fs::File::create(projects.join("over")).unwrap().set_len(MAX_READ_BYTES + 1).unwrap();
     fs::write(projects.join("locked"), "x").unwrap();
-    fs::set_permissions(projects.join("locked"), fs::Permissions::from_mode(0)).unwrap();
+    fs::set_permissions(projects.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
     symlink("loop", projects.join("loop")).unwrap();
     let policy = home.policy(&["projects"]);
     let read = |name: &str| outcome(read_text(&policy, &format!("~/projects/{name}")));
