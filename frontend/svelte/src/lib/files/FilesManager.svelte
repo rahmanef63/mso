@@ -5,7 +5,7 @@
   import { createAtlasActions, type AtlasUiBag } from "./files-atlas-actions.ts";
   import { type FilesState } from "./files-controller.ts";
   import { modesFor, normalizeViewMode, type FilesViewMode } from "./files-view-modes.ts";
-  import { mountFilesWorkspace, type SavedFilesDraft } from "./files-mount.ts";
+  import { mountFilesWorkspace, type FilesManagerProps, type SavedFilesDraft } from "./files-mount.ts";
   import { type FsUsageInfo, type UploadProgressState } from "./files-extended-api.ts";
   import { filterAndSortEntries, visibleFileSelection, type FileTypeFilter, type SortDir, type SortField } from "./files-meta.ts";
   import { buildPathSegments } from "./files-path-utils.ts";
@@ -27,15 +27,10 @@
   import FilesWorkspaceBars from "./FilesWorkspaceBars.svelte";
   import FilesSplitPane from "./FilesSplitPane.svelte";
   import { setWinState } from "../shell/window-feature-state.ts";
-  import type { ChromeProfile } from "../shell/chrome-profile.ts";
-  import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
+  import { designProfileFor } from "../shell/shell-design.ts";
   import { dragEntries, fileDrop, forwardRowClick, marqueeSelect } from "./files-row-gestures.ts";
   import "./files.css";
-  let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: {
-    winId?: string; initialPath?: string; resolvedChrome?: ChromeProfile;
-    onPathChange?: (path: string) => void; onDirtyChange?: (dirty: boolean) => void;
-    onOpenInMediaViewer?: (path: string) => void; onMobileNavChange?: (nav: MobileNavSpec | null) => void;
-  } = $props();
+  let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: FilesManagerProps = $props();
   const uid = $props.id();
   let design = $derived(designProfileFor(resolvedChrome)), variant = $derived(design.filesVariant);
   let isMobileVariant = $derived(variant === "ios-files" || variant === "android-files");
