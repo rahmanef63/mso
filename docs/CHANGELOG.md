@@ -24,6 +24,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `shell` move the window area out of WorkspaceRoot
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
