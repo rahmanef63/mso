@@ -4,7 +4,7 @@ use crate::asset_response::serve_file;
 use crate::assets::{AssetError, AssetRoot};
 use crate::csp::{build_csp_header, generate_nonce, inject_script_nonces};
 use crate::csrf::{is_cross_origin_mutation, skips_browser_csrf};
-use crate::fs_files;
+use crate::fs_files::{self, FileAnswer};
 use crate::fs_jail;
 use crate::http::{
     read_request_with_limit, write_managed_response, write_native_response,
@@ -100,7 +100,7 @@ pub struct HostHandlers {
     /// `GET /api/auth/me`.
     pub auth_me: Option<Arc<NativeHandler>>,
     /// File reads (`fs_files`).
-    pub files: Option<Arc<NativeHandler>>,
+    pub files: Option<Arc<fs_files::FileReads>>,
 }
 
 pub fn start_loopback_server_with(
@@ -780,9 +780,21 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
         if try_handle_native_api(stream, cfg, &req) {
             return;
         }
-        if fs_files::is_file_read(req_path) {
-            let answer = handlers.files.as_ref().and_then(|handle| handle(&to_forward_req(&req)));
-            if let Some(mut reply) = answer {
+        // Held until Bun has answered, when it makes a thumbnail.
+        let mut _slot = None;
+        if let Some(files) = handlers.files.as_ref().filter(|_| fs_files::is_file_read(req_path)) {
+            let reply = match files.respond(&to_forward_req(&req), req.range.as_deref()) {
+                FileAnswer::Reply(reply) => Some(reply),
+                FileAnswer::Stream(file) => {
+                    let _ = file.send(stream);
+                    return;
+                }
+                FileAnswer::Bun(slot) => {
+                    _slot = slot;
+                    None
+                }
+            };
+            if let Some(mut reply) = reply {
                 if reply.status == 502 {
                     // The proxy's own refusal, written as the proxy writes it below.
                     reply.extra_headers.push(("Cache-Control".into(), "no-store".into()));

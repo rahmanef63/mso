@@ -9,6 +9,46 @@ const CREDENTIALS = [".env", ".env.local", ".env.example", ".env/inside", ".envr
 const HOME_FILES = [".ssh/known_hosts", ".aws/config", ".bashrc", ".bashrc.d/x", ".config/gh/hosts.yml", ".config/other/x", ".docker/config.json", "vault/x", "vault2/x", ".claude/x", ".claude.json",
   ".git-credentials", "openbot-credentials/x", ".cloudflared/x", ".local/share/camoufox/x", ".local/share/other/x", "id_dsa", "notes.txt"];
 
+const FOLDERS = `
+import os, sys
+root = sys.argv[1]
+def folder(name, names, make=lambda path: open(path, "w").close()):
+    os.makedirs(os.path.join(root, name), exist_ok=True)
+    for item in names: make(os.path.join(root, name, item))
+times = os.path.join(root, "vendor/times")
+folder("vendor/times", map(str, range(40)))
+for n, ns in enumerate([0, 1, 999, 1000, 500_000, 999_999, 1_000_000, 1_500_000, 999_999_999, 10**9, 1_700_000_000_123_456_789, 1_700_000_000_999_999_999, 1_766_900_000_000_000_001, -1_000, -500_000, -1_500_000_000, 4_000_000_000_333_333_333]):
+    os.utime(os.path.join(times, str(n)), ns=(ns, ns))
+for n in range(17, 40): os.utime(os.path.join(times, str(n)), ns=(0, 1_700_000_000_000_000_000 + n * 7_654_321_987_654_321 % 10**17))
+os.makedirs(os.path.join(root, "vendor/many-times"))
+for n in range(900):
+    path = os.path.join(root, "vendor/many-times", str(n)); open(path, "w").close()
+    ns = 1_798_462_986_000_000_000 + n * 1_953_125 if n % 2 else 1_500_000_000_000_000_000 + n * 333_333_333_777_777
+    os.utime(path, ns=(ns, ns))
+os.truncate(os.path.join(times, "0"), 7 * 10**9)
+folder("vendor/exactly-1000", map(str, range(1000)))
+folder("vendor/over-1000", map(str, range(1001)))
+folder("vendor/over-10000", map(str, range(10050)))
+folder("vendor/hidden-over-1000", list(map(str, range(995))) + [f"{n}.pem" for n in range(20)])
+folder("vendor/long-names", [f"{n:03}" + "n" * 240 for n in range(900)])
+folder("vendor/quoted-names", [f"{n:03}" + "\\x01" * 200 for n in range(250)])
+folder("vendor/many-folders", [f"part{n}" for n in range(45)], os.mkdir)
+folder("vendor/dots", ["a.", ".b", "c..d", "e.tar.gz", "..f", "g. h", "no", ".env.example"])
+folder("find", ["Hit", "hit.d", "xHITx", ".hit", "STRASSE", "Straße", "ΟΔΟΣ", "İstanbul", "a.b", "a*b", "a b", "vault", ".ssh", ".config"], os.mkdir)
+for path in ["1/2/3/4/5/hit6", "1/2/3/4/5/6/hit7", "node_modules/hit8", "dist/hit9", ".cache/hit10", ".turbo/hit11", ".open/hit12", "vault/hit13", ".ssh/hit14", "vendor-hit/hit15", "build/deep/hit16"]:
+    os.makedirs(os.path.join(root, "find", path))
+open(os.path.join(root, "find", "hit.txt"), "w").close()
+os.symlink("Hit", os.path.join(root, "find", "hit-link"))
+os.makedirs(os.path.join(root, "find", "locked-hit", "hit17")); os.chmod(os.path.join(root, "find", "locked-hit"), 0)
+folder("alias/mso", ["inside"])
+folder("alias-file", ["mso"])
+folder("alias-link", ["os-vps"], os.mkdir); os.symlink("../alias/mso", os.path.join(root, "alias-link", "mso"))
+folder("alias-out", ["my-osvps"], os.mkdir); os.symlink("../../outside", os.path.join(root, "alias-out", "mso"))
+`;
+
+/** Rust leaves these to Bun, because `/proc/self` means the process that reads it. */
+export const inProc = (name) => name.split("/").includes("proc");
+
 /** What to write and ask for below `home`, with Bun running in `root`. */
 export function fileCases(home, root) {
   const at = (name) => path.join(home, name);
@@ -59,6 +99,20 @@ export function fileCases(home, root) {
     put("projects/kube-real/config");
     link(".kube", at("projects/kube-real"));
     link("root-link", at("projects"));
+    writeFolders();
+  }
+
+  /** Folders whose listing or search is hard to get right: order, times, sizes and budgets. The
+   * large ones are below `vendor`, which a search of ~/projects does not enter. */
+  function writeFolders() {
+    execFileSync("python3", ["-I", "-c", FOLDERS, at("projects")]);
+    const random = (() => { let seed = 11; return (below) => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >> 8) % below; }; })();
+    const letters = [..."aAbBzZ09 _-.,;!?'\"()[]{}@*&#%`^+<=>|~$éÉèêëñÑçßæÆøØåÅäöÿœłđðþıİşğžčšřαΑβωΩςσабвяЯёЁїאבاب中文字日本ひらがなカタカナハﾊ한글각ไทยกขहि१२٣٤①②½ﬁﬂ＠Ａａ—–‐€£¥©™🙂🚀👩🏽‍💻\u0301\u0308\u0323\u200d\u00a0\u3000\u0001\u007f"];
+    for (let folder = 0; folder < 8; folder += 1) {
+      const names = new Set(folder === 0 ? letters.filter((name) => name !== ".") : []);
+      while (names.size < 700) names.add(Array.from({ length: 1 + random(7) }, () => letters[random(folder % 2 ? 24 : letters.length)]).join(""));
+      for (const name of names) if (name !== "." && name !== "..") put(`projects/vendor/order/${folder}/${name}`, "");
+    }
   }
 
   /** Paths as a client writes them. */
@@ -78,6 +132,7 @@ export function fileCases(home, root) {
     for (const name of ["inside", "dir", "dir/readme.txt", "broken", "loop", "loop/x", "outside", "outside-dir/file.txt", "outside-dir/../app/readme.txt", "system", "plain-name", "key", "devices", ".env"]) cases[`links/${name}`] = `~/projects/links/${name}`;
     for (const name of CREDENTIALS) cases[`credential ${name}`] = `~/projects/${name.includes("/") ? "nested" : "flat"}/${name}`;
     for (const name of HOME_FILES) cases[`home ${name}`] = `~/${name}`;
+    for (const name of [".ssh", ".aws", ".config", ".config/gh", ".docker", "vault", ".claude", ".mso", ".mso/../.ssh", "projects/flat", "projects/nested/.ssh", ".kube", "projects/kube-real"]) cases[`folder ${name}`] = `~/${name}`;
     return cases;
   }
 
@@ -92,5 +147,19 @@ export function fileCases(home, root) {
     "longer than the host takes": `?path=~/projects/${"n/".repeat(9000)}`, "slashes in query": "?path=~/projects/app/readme.txt?x",
   };
 
-  return { at, writeTree, paths, QUERIES };
+  /** Folders to list, below ~/projects. */
+  const FOLDER_NAMES = [...Array.from({ length: 8 }, (_, n) => `vendor/order/${n}`), "names", "links", "flat", "nested", ...["times", "many-times", "exactly-1000", "over-1000", "over-10000", "hidden-over-1000", "long-names", "quoted-names", "dots", "order", "order/"].map((name) => `vendor/${name}`),
+    "find", "find/vault", "find/.ssh", "find/hit-link", "find/hit.txt", "find/locked-hit", "find/../vendor/dots", "links/dir", "links/outside-dir", "links/broken", "alias-out/mso"];
+
+  /** `q` and `root` of searches. */
+  const SEARCHES = [
+    ...["hit", " HIT ", "\ufeffhit\u3000", "\u0085", "\u0085hit", "", " ", "\t\n", "İ", "i̇", "ß", "SS", "οδοσ", "ΟΔΟΣ", "ς", ".", "a.b", "a*b", ".*", "a b", "\0", "\ud800", "nothing like it", "x".repeat(3000)].map((q) => [q, "~/projects/find"]),
+    ["part", "~/projects/vendor/many-folders"], ["part4", "~/projects/vendor/many-folders"], ["none", "~/projects/vendor/over-10000"], ["part", "~/projects/vendor"], ["app", undefined], ["hit", undefined], ["none", undefined],
+    ...["os-vps", "OS VPS", "os_vps!", "Manef Shell OS", "manef-shell-os", "msovps", "mso vps", "mso", "osvpş", "OSVPS\u212a"].flatMap((q) => ["alias", "alias-file", "alias-link", "alias-out"].map((root) => [q, `~/projects/${root}`])), ["os-vps", undefined],
+    ["file", "~/outside"], ["x", ""], ["x", "~"], ["known", "~/.ssh"], ["x", "~/projects/app/readme.txt"], ["x", "~/projects/nowhere"], ["hit", "projects/find"],
+  ];
+  const QUERY_STRINGS = ["", "?", "?root=~/projects/find", "?q", "?q=", "?q=hit&q=x&root=~/projects/find", "?q=h%69t&root=~/projects/find", "?q=a+b&root=~/projects/find", "?q=a%2Bb&root=~/projects/find", "?q=%ff&root=~/projects/find", "?q=%zz&root=~/projects/find",
+    "?Q=hit&root=~/projects/find", "?q=hit&path=~/projects/find", "?q=hit&root=~/projects/find&max=1&maxDepth=0"];
+
+  return { at, writeTree, paths, QUERIES, FOLDER_NAMES, SEARCHES, QUERY_STRINGS };
 }

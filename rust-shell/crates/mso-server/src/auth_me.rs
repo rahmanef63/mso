@@ -11,7 +11,7 @@ use axum::{
 };
 use mso_session::SessionSource;
 use mso_shell_core::{
-    fs_files,
+    fs_files::{FileAnswer, FileReads},
     origin::HostOrigin,
     proxy::{forward_api_request, ForwardRequest, ProxyResponse},
 };
@@ -32,12 +32,33 @@ pub async fn read(
 }
 
 pub async fn read_file(
-    State(bun): State<BunOrigin>,
+    State(files): State<Arc<FileReads>>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
-    answer(bun, method, uri.to_string(), headers, fs_files::respond).await
+    let ranges: Vec<_> = headers
+        .get_all(header::RANGE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .collect();
+    let range = (!ranges.is_empty()).then(|| ranges.join(", "));
+    let bun = files.bun().cloned();
+    answer(
+        bun,
+        method,
+        uri.to_string(),
+        headers,
+        move |bun, request| {
+            match files.respond(request, range.as_deref()) {
+                FileAnswer::Reply(reply) => Some(reply),
+                FileAnswer::Stream(file) => file.into_reply().ok(),
+                // Here and not by the caller, so that a thumbnail keeps its slot.
+                FileAnswer::Bun(_slot) => Some(forward_api_request(bun?, request)),
+            }
+        },
+    )
+    .await
 }
 
 async fn answer(
