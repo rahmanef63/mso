@@ -25,6 +25,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `files` keep shell input types with the mount contract
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
