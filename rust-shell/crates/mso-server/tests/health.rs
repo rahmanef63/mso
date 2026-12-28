@@ -83,7 +83,7 @@ async fn demo_health_hides_uptime() {
 
 #[tokio::test]
 async fn unported_paths_say_bun_still_owns_them() {
-    let (status, cache, body) = get(runtime(&[]), "/api/v1/fs/read").await;
+    let (status, cache, body) = get(runtime(&[]), "/api/v1/fs/zip").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(cache.as_deref(), Some("no-store"));
     assert!(body.contains(r#""error":"not_ported""#), "{body}");

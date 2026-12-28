@@ -3,9 +3,12 @@ mod peers;
 mod update_restart;
 
 use mso_shell_core::assets::AssetRoot;
+use mso_shell_core::fs_files::FileReads;
 use mso_shell_core::managed::ManagedHostConfig;
 use mso_shell_core::origin::parse_loopback_origin;
-use mso_shell_core::ownership::{native_metrics_by_default, native_session_by_default};
+use mso_shell_core::ownership::{
+    native_files_by_default, native_metrics_by_default, native_session_by_default,
+};
 use mso_shell_core::server::{
     start_loopback_server_with, HostHandlers, NativeHandler, ServerConfig,
 };
@@ -20,9 +23,10 @@ use std::time::Duration;
 
 fn usage() -> ! {
     eprintln!(
-        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--no-native-session] [--session-env <file>] [--native-fs-root <dir>]\n\
+        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--no-native-session] [--no-native-files] [--session-env <file>] [--native-fs-root <dir>]\n\
          On Linux the host answers /api/v1/sys/stats and /api/v1/sys/processes itself; --no-native-metrics forwards them to Bun.\n\
          It also answers GET /api/auth/me with the session settings in --session-env; --no-native-session forwards it to Bun.\n\
+         It reads files itself (/api/v1/fs/read, usage, list, search and raw) once Bun has checked the session; --no-native-files forwards them to Bun.\n\
          Defaults: --assets frontend/svelte/build --port 4174 --session-env .env.local (env: MSO_SVELTE_API_ORIGIN, NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE)"
     );
     process::exit(2);
@@ -64,6 +68,7 @@ fn main() {
         .filter(|v| !v.is_empty());
     let mut native_metrics: Option<bool> = None;
     let mut native_session = native_session_by_default();
+    let mut native_files = native_files_by_default();
     let mut session_env = PathBuf::from(".env.local");
     let mut native_fs_root_raw: Option<String> = None;
 
@@ -85,6 +90,7 @@ fn main() {
             "--native-metrics" => native_metrics = Some(true),
             "--no-native-metrics" => native_metrics = Some(false),
             "--no-native-session" => native_session = false,
+            "--no-native-files" => native_files = false,
             "--session-env" => session_env = args.next().unwrap_or_else(|| usage()).into(),
             "--native-fs-root" => {
                 native_fs_root_raw = Some(args.next().unwrap_or_else(|| usage()));
@@ -121,6 +127,7 @@ fn main() {
         canonical
     });
     let auth_me = (native_session && api_origin.is_some()).then(|| session_handler(session_env)).flatten();
+    let files = api_origin.clone().filter(|_| native_files).map(|bun| Arc::new(FileReads::new(Some(bun))));
     let managed_hosts = ManagedHostConfig::from_template(managed_host_template.as_deref())
         .with_embeds(
             env::var("CAMOUFOX_VIEWER_ORIGIN").ok().as_deref(),
@@ -134,7 +141,7 @@ fn main() {
         managed_hosts,
         native_metrics,
         native_fs_root,
-    }, HostHandlers { peers: Some(peers::handler()), auth_me })
+    }, HostHandlers { peers: Some(peers::handler()), auth_me, files })
     .unwrap_or_else(|err| {
         eprintln!("mso-shell-host: bind failed on 127.0.0.1:{port}: {err}");
         process::exit(1);

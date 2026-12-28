@@ -10,8 +10,9 @@ sengaja tidak ditulis di sini. Tanyakan ke pemilik (Rahman) bila perlu.
 
 - `main` di `52a12c26` (26 Des 2026, 02.57 WIB, merge #590). Tidak ada PR terbuka saat ini ditulis.
 - Semua kerja fitur dihentikan atas permintaan pemilik. Tunggu arahan sebelum memulai fitur baru.
-- UI sudah Svelte 5. Server masih Bun, dan dipindah ke Rust bertahap. Host metrics dan `auth/me`
-  sudah dijawab host Rust.
+- UI sudah Svelte 5. Server masih Bun, dan dipindah ke Rust bertahap. Host metrics, `auth/me`,
+  dan baca file (`fs/read`, `usage`, `list`, `search`, `raw`) sudah dijawab host Rust. Gambar kecil
+  (thumbnail) masih dibuat Bun.
 - #590 sudah di `main` tetapi belum dipasang. Instalasi pemilik masih di `7f7630c9`.
 - Issue terbuka: [#584](https://github.com/rahmanef63/mso/issues/584) dan
   [#582](https://github.com/rahmanef63/mso/issues/582).
@@ -59,7 +60,8 @@ node scripts/gen-changelog.mjs   # setelah commit terakhir, lalu commit hasilnya
   `.github/workflows/rust.yml`.
 - Pemasangan memakai `mso update` atau Settings, Update MSO. `mso update status` menunjukkan versi
   yang terpasang. Pembaruan otomatis mati di instalasi pemilik.
-- Bila jalur Rust bermasalah, `--no-native-metrics` dan `--no-native-session` mengembalikannya ke Bun.
+- Bila jalur Rust bermasalah, `--no-native-metrics`, `--no-native-session` dan
+  `--no-native-files` mengembalikannya ke Bun.
   Caranya ada di [`CUTOVER-RUNBOOK.md`](./CUTOVER-RUNBOOK.md).
 - Jangan melewati tes, jangan memakai `--no-verify`, dan jangan push langsung ke `main` (dilindungi).
 
@@ -108,8 +110,8 @@ Pemindaian ZAP terjadwal masih gagal (#584). #590 memperbaiki sebagian. Sisanya 
 
 ### Rilis
 
-`scripts/install.sh` masih mematok `v0.3.0`, yaitu tag terakhir. Untuk `v0.3.1`: PR rilis yang
-menaikkan versi, merge, tag, lalu `cargo run -p mso-release -- pin v0.3.1` dari `rust-shell/`.
+`scripts/install.sh` mematok `v0.3.1`. Rilis berikutnya: PR rilis yang
+menaikkan versi, merge, tag `vX.Y.Z`, lalu `cargo run -p mso-release -- pin vX.Y.Z` dari `rust-shell/`.
 
 ## Belum pernah diuji
 

@@ -123,9 +123,9 @@ node scripts/bench-hybrid-same-host.mjs
 
 ## 3. Native handlers
 
-On Linux, `mso-shell-host` answers the host metrics routes and `GET /api/auth/me` itself. The
-filesystem handler is **disabled by default**. Everything else goes to `--api-origin`. The metrics and
-filesystem handlers require a live session checked on **every request** with Bun at
+On Linux, `mso-shell-host` answers the host metrics routes, `GET /api/auth/me` and two file reads
+itself. The older filesystem jail (3.4) is **disabled by default**. Everything else goes to `--api-origin`. The metrics and
+jail handlers require a live session checked on **every request** with Bun at
 `GET /api/auth/me` over loopback HTTP. Rust accepts only a 204 with an exact route echo.
 Missing or revoked sessions receive 401, denied routes receive 403 and an unavailable or
 incompatible authority returns 503. The probe has a two-second deadline and an 8 KiB
@@ -164,7 +164,37 @@ rejection (`403` on cross-site requests).
 - `X-Mso-Native-Handler: session` marks an answer from Rust.
 - `bun scripts/rust-port-compare-auth-me.mjs` compares the route with Bun on a synthetic home.
 
-### 3.3 `--native-fs-root <dir>`
+### 3.3 File reads
+
+- **Default:** on for Linux when `--api-origin` is set. To send `GET /api/v1/fs/read`,
+  `usage`, `list`, `search` and `raw` back to Bun, add `--no-native-files` to the host's command line
+  and restart it. No state changes either way.
+- Rust asks Bun about every request. Bun checks the session and its role, counts the request against
+  the 60 reads or 30 listings and searches a minute that a device has whichever runtime answers,
+  writes the audit line for a refused read, and names the read roots. Nothing is configured twice, and
+  Rust keeps none of it.
+- Rust then applies the rules of `resolveReadable` and `openReadableHandle` in the same order: the
+  credential rule and the roots on the path as written, on its real path, and once more on the file
+  that was opened. The refusal texts are Bun's.
+- `OS_FS_ALLOW_SENSITIVE=1` works as in Bun: it opens the owner's own keys, shell files and tool
+  logins, and nothing of MSO's store, `.env*`, `*.pem`, `.npmrc` and the like. Without it they stay
+  refused. Bun passes the setting on with each request; the host has no switch for it.
+- Scans have the budgets of `listDir` and `searchFs`: two at a time, 10,000 entries, 256 KB and five
+  seconds. The two places are per process, so scans that MCP starts in Bun do not take up those of the
+  cockpit, and the other way round.
+- `fs/raw` sends up to 32 MB, or the part that `Range` asks for, to four open files for each device and
+  sixteen in all. Forwarded to Bun, the host drops `Range` and refuses more than 4 MB, so with
+  `--no-native-files` larger media does not play.
+- **Bun still answers** thumbnails (`thumb=1`), and every request when `OS_AGENT_PROFILES_DIR` or
+  `OS_INFRA_STORE` is set, when the host runs as another user or in another mount namespace than Bun,
+  for a path with a part named `proc`, for any method but `GET`, and when the reply to the question is
+  not clear. It also lists folders itself when its locale does not sort names as English does. An
+  older Bun does not know the question and an older host does not know the sensitive setting; both
+  leave the request to Bun, so updating one half first is safe.
+- `X-MSO-Native-Handler: fs_files` marks an answer from Rust.
+- `bun scripts/rust-port-compare-files.mjs` compares these routes with Bun on a synthetic home.
+
+### 3.4 `--native-fs-root <dir>`
 
 **Leave this flag off in production.** The Bun authority denies native filesystem requests
 until the native handler can enforce the same root, scope and rate limits. With the flag off,
@@ -188,7 +218,7 @@ fall back to Bun after a denial.
     `.gnupg`, `.aws`, `.kube`, `.mso`, `id_rsa`, `id_ed25519`, `credentials.json`, `*.pem`,
     `*.key`, `secrets.*`, and `tokens.*` (including symlinks targeting denied paths).
 
-### 3.4 Hard-blocked endpoints & host security invariants
+### 3.5 Hard-blocked endpoints & host security invariants
 
 Regardless of whether Stage R4 flags are enabled or omitted, `mso-shell-host` preserves these
 non-negotiable invariants:

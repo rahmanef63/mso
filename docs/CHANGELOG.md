@@ -8,15 +8,15 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` list, search and stream files in the shell host
+- `rust` answer file reads and disk usage in the shell host
 - `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
 - `shell` align assistant and process panes, compact Files and settings focus
 
 **Fixed**
 
-- `macos` honor the compact menubar breakpoint and test resizing in both directions
-- `embedded-apps` restore Jellykit visits and align socket sessions and Rust response errors
-- `embedded-apps` restore managed launches and bound Rust proxy responses
+- `install` pin the public installer to v0.3.1
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
@@ -25,15 +25,25 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `shell` move the Control Center session card into its own component
+- `shell` move the window controls out of WindowFrame
+- `shell` move the window area out of WorkspaceRoot
+- `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
 
-- `macos` keep breakpoint assertions with the existing geometry probes
+- `shell` press a drag handle only after its layout settles
+- `shell` report the pointer target and window state when a drag never starts
+- `rust` keep the file comparison free of extra settings
 
 **Docs**
 
 - `progress` describe responsive Files and app shell changes
+
+**Chores**
+
+- `release` MSO 0.3.1
 
 ## 2026-12-27
 

@@ -10,6 +10,12 @@ description = "Rust hybrid shell core: origin guards, static asset jail, CSP non
 # handlers, the TypeScript host and the sandbox.
 mso-credential-policy = { version = "0.1.0", path = "../mso-credential-policy" }
 
-# statfs for the root disk size. Already in the workspace through mso-sandbox.
+# statfs for disk sizes, and the open flags and mount type for file reads. Already in the workspace through mso-sandbox.
 [target.'cfg(target_os = "linux")'.dependencies]
 nix = { version = "0.32", features = ["fs"] }
+# The order of file names in a folder, as `localeCompare` gives it in Bun. From the ICU4X
+# project, like the other icu_* crates that `url` already brings.
+icu_collator = { version = "2.4", default-features = false, features = ["compiled_data"] }
+
+[dev-dependencies]
+serde_json = "1.0"

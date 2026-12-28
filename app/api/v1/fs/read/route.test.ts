@@ -4,15 +4,13 @@ import { HostError } from "@/lib/host/host-error";
 const mocks = vi.hoisted(() => ({
   verifyAuth: vi.fn(async () => true),
   actor: vi.fn(async () => "dev-1" as string | null),
-  rateLimited: vi.fn(() => false),
+  limited: vi.fn((_actor: string | null) => false),
   readFile: vi.fn(async () => "file-content"),
 }));
 
 vi.mock("@/lib/agent/server", () => ({ verifyAuth: mocks.verifyAuth }));
-vi.mock("@/lib/host/fs-api", () => ({ readFile: mocks.readFile }));
+vi.mock("@/lib/host/fs-api", () => ({ readFile: mocks.readFile, fileReadLimited: mocks.limited }));
 vi.mock("@/lib/auth/require-session", () => ({ getSessionActor: mocks.actor }));
-vi.mock("@/lib/host/limits-api", () => ({ rateLimited: mocks.rateLimited }));
-vi.mock("@/lib/host/audit-api", () => ({ audit: vi.fn() }));
 
 import { GET } from "./route";
 
@@ -22,7 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.verifyAuth.mockResolvedValue(true);
   mocks.actor.mockResolvedValue("dev-1");
-  mocks.rateLimited.mockReturnValue(false);
+  mocks.limited.mockReturnValue(false);
   mocks.readFile.mockResolvedValue("file-content");
 });
 
@@ -58,9 +56,10 @@ describe("GET /api/v1/fs/read", () => {
   });
 
   it("returns 429 when rate limited and does not read", async () => {
-    mocks.rateLimited.mockReturnValue(true);
+    mocks.limited.mockReturnValue(true);
     const res = await get();
     expect(res.status).toBe(429);
+    expect(mocks.limited).toHaveBeenCalledWith("dev-1");
     expect(mocks.readFile).not.toHaveBeenCalled();
   });
 
