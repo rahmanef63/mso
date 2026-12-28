@@ -12,7 +12,9 @@ const read = (relative: string): string =>
   readFileSync(fileURLToPath(new URL(`../src/lib/${relative}`, import.meta.url)), "utf8");
 
 test("WorkspaceRoot opens the reusable media window with the handed-off path", () => {
-  const workspace = read("shell/WorkspaceRoot.svelte");
+  // The window bodies render in WorkspaceWindows, which gets openApp from WorkspaceRoot.
+  assert.match(read("shell/WorkspaceRoot.svelte"), /<WorkspaceWindows[\s\S]*?\{openApp\}/);
+  const workspace = read("shell/WorkspaceWindows.svelte");
   const handler = /onOpenInMediaViewer=\{\(p\) => openApp\("media", "Media Viewer", p\)\}/g;
   assert.equal(workspace.match(handler)?.length, 1, "exactly one media handoff handler");
   assert.doesNotMatch(

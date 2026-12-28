@@ -7,7 +7,10 @@ import { homeDir, readRootList } from "./path-roots";
 import { rateLimited } from "./rate-limit";
 
 const READ = "/api/v1/fs/read";
-export const NATIVE_FILE_ROUTES: ReadonlySet<string> = new Set([READ, "/api/v1/fs/usage"]);
+const LIST = "/api/v1/fs/list";
+const SEARCH = "/api/v1/fs/search";
+const RAW = "/api/v1/fs/raw";
+export const NATIVE_FILE_ROUTES: ReadonlySet<string> = new Set([READ, "/api/v1/fs/usage", LIST, SEARCH, RAW]);
 
 // Read is the cheapest way to pull bytes off the host, and it was the one fs route with no
 // ceiling: every sibling (write, delete, list, search) is rate-limited, while this one could be
@@ -23,30 +26,44 @@ export function fileReadLimited(actor: string | null): boolean {
   return true;
 }
 
+/** Listing and searching share one budget as well. */
+export function fileScanLimited(actor: string): boolean {
+  return rateLimited(`fs.enumerate:${actor}`, 30, 60_000);
+}
+
+/** Rust sorts names by the root rules of Unicode, which English and Indonesian use unchanged. */
+function sortsByRootRules(): boolean {
+  const { locale, collation } = new Intl.Collator().resolvedOptions();
+  return collation === "default" && /^(?:en|id)(?:-|$)/.test(locale);
+}
+
 /** The user and mount namespace that a process reads files with. */
 export function fileView(): string | null {
   try { return `${process.geteuid?.()}:${readlinkSync("/proc/self/ns/mnt")}`; }
   catch { return null; }
 }
 
-/** Settings for one read, or null when Bun has to answer it. Rust only knows the strict
- * credential rule, and must see the same files as this process. */
+/** Settings for one read, or null when Bun has to answer it. Rust must see the same files as
+ * this process, and does not know a store that was moved. */
 export function nativeFileSettings(view: string | null): string | null {
   const own = fileView();
   if (process.platform !== "linux" || !own || view !== own) return null;
-  if (process.env.OS_FS_ALLOW_SENSITIVE === "1") return null;
   if (process.env.OS_AGENT_PROFILES_DIR !== undefined || process.env.OS_INFRA_STORE !== undefined) return null;
   return new URLSearchParams([
-    ["home", homeDir()], ["cwd", process.cwd()], ...readRootList().map((root) => ["root", root]),
+    // Another name, so that a host from before this setting was ported hands the request back.
+    [process.env.OS_FS_ALLOW_SENSITIVE === "1" ? "home-with-sensitive" : "home", homeDir()],
+    ["cwd", process.cwd()], ...readRootList().map((root) => ["root", root]),
   ]).toString();
 }
 
 export function nativeFileGrant(route: string, view: string | null, actor: string | null): Response {
   const headers = new Headers({ "Cache-Control": "no-store", "X-MSO-Native-Files": route });
   if (!actor) return new Response(null, { status: 401, headers });
-  const settings = nativeFileSettings(view);
+  const settings = route === LIST && !sortsByRootRules() ? null : nativeFileSettings(view);
   if (!settings) return new Response(null, { status: 403 });
   if (route === READ && fileReadLimited(actor)) return new Response(null, { status: 429, headers });
-  headers.set("X-MSO-Native-Files-Policy", settings);
+  if ((route === LIST || route === SEARCH) && fileScanLimited(actor)) return new Response(null, { status: 429, headers });
+  // Open files are counted per device where they are opened, so that needs a name for the device.
+  headers.set("X-MSO-Native-Files-Policy", route === RAW ? `${settings}&${new URLSearchParams({ reader: actor })}` : settings);
   return new Response(null, { status: 204, headers });
 }
