@@ -29,6 +29,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
 
 **Docs**
