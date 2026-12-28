@@ -108,8 +108,8 @@ Pemindaian ZAP terjadwal masih gagal (#584). #590 memperbaiki sebagian. Sisanya 
 
 ### Rilis
 
-`scripts/install.sh` masih mematok `v0.3.0`, yaitu tag terakhir. Untuk `v0.3.1`: PR rilis yang
-menaikkan versi, merge, tag, lalu `cargo run -p mso-release -- pin v0.3.1` dari `rust-shell/`.
+`scripts/install.sh` mematok `v0.3.1`. Rilis berikutnya: PR rilis yang
+menaikkan versi, merge, tag `vX.Y.Z`, lalu `cargo run -p mso-release -- pin vX.Y.Z` dari `rust-shell/`.
 
 ## Belum pernah diuji
 
