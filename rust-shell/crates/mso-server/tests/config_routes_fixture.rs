@@ -48,7 +48,10 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/v1/sys/services"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/fs/read"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/usage"), Owner::Rust);
-    assert_eq!(owner_of("/api/v1/fs/list"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/fs/list"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/fs/search"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/fs/raw"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/fs/zip"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/fs/write"), Owner::Bun);
     assert_eq!(owner_of("/mcp"), Owner::Bun);
 }

@@ -22,12 +22,12 @@ export const freePort = () => new Promise((resolve, reject) => {
   probe.listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
 });
 
-export function send(port, target, { method = "GET", headers = {}, body } = {}) {
+export function send(port, target, { method = "GET", headers = {}, body, encoding = "utf8" } = {}) {
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port, path: target, method, headers: { Host: "mso.example.com", ...headers } }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString(encoding) }));
     });
     req.setTimeout(8000, () => req.destroy(new Error(`timeout: ${method} ${target}`)));
     req.once("error", reject);
@@ -66,6 +66,21 @@ export const comparable = ({ status, headers, body }) => {
   const { date, "x-mso-native-handler": handler, ...rest } = headers;
   return JSON.stringify({ status, headers: Object.fromEntries(Object.entries(rest).sort()), body });
 };
+
+/** The part of each text around the first difference. */
+export function around(one, other) {
+  let at = 0;
+  while (at < one.length && one[at] === other[at]) at += 1;
+  return [one, other].map((text) => `…${text.slice(Math.max(0, at - 80), at + 200)}`);
+}
+
+/** Bun scans two folders at a time, so three requests that all end there go one by one. */
+export async function inTurn(from, run, wait) {
+  if (!wait) return Promise.all(from.map(run));
+  const replies = [];
+  for (const port of from) replies.push(await run(port));
+  return replies;
+}
 
 /** Values that are hard to get right in `ps`: odd names, a nice level, a zombie, over 100% CPU. */
 export function startOddProcesses(home, start) {
