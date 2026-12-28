@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` share thumbnails and folder navigation across Gallery, Columns and Tree
 - `rust` answer file reads and disk usage in the shell host
 - `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
