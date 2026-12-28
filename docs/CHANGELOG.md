@@ -24,11 +24,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
-- `shell` move the window area out of WorkspaceRoot
+- `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
 
+- `shell` press a drag handle only after its layout settles
+- `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
 
 **Docs**
