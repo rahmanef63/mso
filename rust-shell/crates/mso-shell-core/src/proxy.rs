@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
-const MAX_UPSTREAM_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const MAX_UPSTREAM_BYTES: usize = 4 * 1024 * 1024;
 const UPSTREAM_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub const GLOBAL_MAX_BODY_BYTES: usize = 1024 * 1024;
@@ -381,7 +381,7 @@ fn push_header_if_safe(wire: &mut String, name: &str, value: Option<&str>) {
     }
 }
 
-fn json_error(status: u16, code: &str) -> ProxyResponse {
+pub(crate) fn json_error(status: u16, code: &str) -> ProxyResponse {
     ProxyResponse {
         status,
         content_type: "application/json; charset=utf-8".into(),

@@ -9,6 +9,7 @@ vi.mock("@/lib/auth/require-session", () => ({
   getSessionContext: mocks.getSessionContext,
 }));
 
+import { fileView } from "@/lib/host/native-file-grant";
 import { GET } from "./route";
 
 beforeEach(() => {
@@ -146,4 +147,27 @@ describe("Native authorization", () => {
       expect(denied.headers.has("x-mso-native-authorized")).toBe(false);
     },
   );
+
+  const files = (route: string) => GET(new Request("http://localhost/api/auth/me", {
+    headers: { "X-MSO-Native-Files": route, "X-MSO-Native-View": fileView() ?? "" },
+  }));
+
+  it.runIf(process.platform === "linux").each(["read", "usage"])("grants one fs/%s to a live session", async (name) => {
+    const route = "/api/v1/fs/" + name;
+    mocks.getSessionContext.mockResolvedValueOnce(viewer);
+    const allowed = await files(route);
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get("x-mso-native-files")).toBe(route);
+    expect(allowed.headers.has("x-mso-native-files-policy")).toBe(true);
+    const revoked = await files(route);
+    expect(revoked.status).toBe(401);
+    expect(revoked.headers.has("x-mso-native-files-policy")).toBe(false);
+  });
+
+  it.each(["/api/v1/fs/write", "/api/v1/fs/raw", "/api/v1/fs/read/x", "http://", ""])("grants nothing for %j", async (route) => {
+    mocks.getSessionContext.mockResolvedValueOnce({ ...viewer, role: "owner" });
+    const denied = await files(route);
+    expect(denied.status).toBe(403);
+    expect(denied.headers.has("x-mso-native-files")).toBe(false);
+  });
 });

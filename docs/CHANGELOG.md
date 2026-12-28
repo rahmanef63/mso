@@ -8,12 +8,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` answer file reads and disk usage in the shell host
 - `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
 - `shell` align assistant and process panes, compact Files and settings focus
 
 **Fixed**
 
+- `install` pin the public installer to v0.3.1
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
@@ -25,9 +27,17 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
+**Tests**
+
+- `rust` keep the file comparison free of extra settings
+
 **Docs**
 
 - `progress` describe responsive Files and app shell changes
+
+**Chores**
+
+- `release` MSO 0.3.1
 
 ## 2026-12-27
 
