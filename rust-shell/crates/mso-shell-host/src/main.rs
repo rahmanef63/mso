@@ -3,13 +3,12 @@ mod peers;
 mod update_restart;
 
 use mso_shell_core::assets::AssetRoot;
-use mso_shell_core::fs_files;
+use mso_shell_core::fs_files::FileReads;
 use mso_shell_core::managed::ManagedHostConfig;
 use mso_shell_core::origin::parse_loopback_origin;
 use mso_shell_core::ownership::{
     native_files_by_default, native_metrics_by_default, native_session_by_default,
 };
-use mso_shell_core::proxy::ForwardRequest;
 use mso_shell_core::server::{
     start_loopback_server_with, HostHandlers, NativeHandler, ServerConfig,
 };
@@ -27,7 +26,7 @@ fn usage() -> ! {
         "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--no-native-session] [--no-native-files] [--session-env <file>] [--native-fs-root <dir>]\n\
          On Linux the host answers /api/v1/sys/stats and /api/v1/sys/processes itself; --no-native-metrics forwards them to Bun.\n\
          It also answers GET /api/auth/me with the session settings in --session-env; --no-native-session forwards it to Bun.\n\
-         It reads /api/v1/fs/read and /api/v1/fs/usage itself once Bun has checked the session; --no-native-files forwards them to Bun.\n\
+         It reads files itself (/api/v1/fs/read, usage, list, search and raw) once Bun has checked the session; --no-native-files forwards them to Bun.\n\
          Defaults: --assets frontend/svelte/build --port 4174 --session-env .env.local (env: MSO_SVELTE_API_ORIGIN, NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE)"
     );
     process::exit(2);
@@ -128,9 +127,7 @@ fn main() {
         canonical
     });
     let auth_me = (native_session && api_origin.is_some()).then(|| session_handler(session_env)).flatten();
-    let files = api_origin.clone().filter(|_| native_files).map(|bun| {
-        Arc::new(move |request: &ForwardRequest<'_>| fs_files::respond(Some(&bun), request)) as Arc<NativeHandler>
-    });
+    let files = api_origin.clone().filter(|_| native_files).map(|bun| Arc::new(FileReads::new(Some(bun))));
     let managed_hosts = ManagedHostConfig::from_template(managed_host_template.as_deref());
 
     let server = start_loopback_server_with(ServerConfig {
