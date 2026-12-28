@@ -17,6 +17,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `install` pin the public installer to v0.3.1
+- `macos` honor the compact menubar breakpoint and test resizing in both directions
+- `embedded-apps` restore Jellykit visits and align socket sessions and Rust response errors
+- `embedded-apps` restore managed launches and bound Rust proxy responses
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
@@ -36,6 +39,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` press a drag handle only after its layout settles
 - `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
+- `macos` keep breakpoint assertions with the existing geometry probes
 
 **Docs**
 
