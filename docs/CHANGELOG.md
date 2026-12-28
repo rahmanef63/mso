@@ -26,12 +26,15 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Changed**
 
 - `files` keep shell input types with the mount contract
+- `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
 
 - `shell` share the process fixture and toolbar measurements
 - `shell` measure loaded panels before dragging or resizing their windows
+- `shell` press a drag handle only after its layout settles
+- `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
 
 **Docs**
