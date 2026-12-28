@@ -30,6 +30,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `shell` share the process fixture and toolbar measurements
 - `shell` measure loaded panels before dragging or resizing their windows
 - `rust` keep the file comparison free of extra settings
 
