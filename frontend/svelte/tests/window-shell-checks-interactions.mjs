@@ -32,8 +32,24 @@ async function describeGesture(page, sx, sy) {
   }, { sx, sy });
 }
 
+// Panels measure their own width with a resize observer, so the Devices
+// title bar can shrink to the sidebar a few frames after a maximize. Press
+// only once the box is stable and its centre really hits the handle.
+async function settledBox(page, handle) {
+  let box = await handle.boundingBox();
+  for (let i = 0; i < 40; i++) {
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const next = await handle.boundingBox();
+    const hits = await handle.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)),
+      [next.x + next.width / 2, next.y + next.height / 2]);
+    if (hits && JSON.stringify(next) === JSON.stringify(box)) return box;
+    box = next;
+  }
+  return box;
+}
+
 async function drag(page, handle, x, y) {
-  const start = await handle.boundingBox();
+  const start = await settledBox(page, handle);
   const sx = start.x + start.width / 2;
   const sy = start.y + start.height / 2;
   await page.evaluate(() => {
