@@ -6,6 +6,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 ## 2026-12-29
 
+**Fixed**
+
+- `ci` preserve verification coverage for mixed changes and renames
+
 **Faster**
 
 - `shell` load the demo banner only in demo mode
