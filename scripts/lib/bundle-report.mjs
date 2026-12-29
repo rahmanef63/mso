@@ -18,11 +18,16 @@ const HEAVY_SIGNATURES = {
   Monaco: 'monaco-editor',
 };
 
-function measureFiles(baseDir, relPaths) {
+function readAsset(baseDir, file) {
+  const resolved = path.resolve(baseDir, file);
+  if (!resolved.startsWith(baseDir + path.sep)) throw new Error('Bundle asset escaped static build root');
+  return fs.readFileSync(resolved);
+}
+
+function measureFiles(baseDir, relPaths, sources) {
   return [...new Set(relPaths)].map(file => {
-    const resolved = path.resolve(baseDir, file);
-    if (!resolved.startsWith(baseDir + path.sep)) throw new Error('Bundle asset escaped static build root');
-    const data = fs.readFileSync(resolved);
+    const data = sources?.get(file) ?? readAsset(baseDir, file);
+    sources?.set(file, data);
     return {
       path: file,
       bytes: data.length,
@@ -34,14 +39,6 @@ function measureFiles(baseDir, relPaths) {
 
 const SVELTE_BUILD = 'frontend/svelte/build';
 const IMMUTABLE = '_app/immutable/';
-
-// Kept because the Next client-manifest parser is still referenced by its unit test; the
-// production path below never calls it. Delete both together once the test drops it.
-export function parseClientManifest(source) {
-  const match = source.match(/globalThis\.__RSC_MANIFEST\["[^" ]+"\]\s*=\s*(\{[\s\S]*\});?\s*$/);
-  if (!match) throw new Error('Unsupported client manifest format; update the parser, do not skip the budget');
-  return JSON.parse(match[1]);
-}
 
 /** Assets the browser loads before the app shell can render, read from the emitted index.html. */
 function entryRefs(html) {
@@ -55,8 +52,7 @@ function entryRefs(html) {
  * their CSS as a relative sibling reference inside the chunk, so this is where the eager shell
  * stylesheet comes from; without it the CSS budget would silently measure nothing.
  */
-function staticRefs(buildDir, relPath) {
-  const source = fs.readFileSync(path.join(buildDir, relPath), 'utf8');
+function staticRefs(source, relPath) {
   const dir = path.posix.dirname(relPath);
   const rows = [];
   for (const match of source.matchAll(/["'](\.{1,2}\/[^"']+\.(?:js|css|woff2?))["']/g)) {
@@ -80,19 +76,24 @@ export function readBundleReport(root = process.cwd()) {
   const eagerJs = new Set(jsRefs);
   const eagerCss = new Set(refs.filter(p => p.endsWith('.css')));
   const fonts = new Set(refs.filter(p => /\.woff2?$/.test(p)));
-  for (const rel of [...jsRefs]) {
-    for (const ref of staticRefs(build, rel)) {
+  // Each entry is also an eager chunk. Read and compress each unique file once.
+  const sources = new Map();
+  for (const rel of jsRefs) {
+    const data = readAsset(build, rel);
+    sources.set(rel, data);
+    for (const ref of staticRefs(data.toString('utf8'), rel)) {
       if (ref.endsWith('.css')) eagerCss.add(ref);
       else if (/\.woff2?$/.test(ref)) fonts.add(ref);
       else eagerJs.add(ref);
     }
   }
 
-  const chunks = measureFiles(build, [...eagerJs]);
-  const entry = measureFiles(build, jsRefs);
+  const chunks = measureFiles(build, eagerJs, sources);
+  const entries = new Set(jsRefs);
+  const entry = chunks.filter(row => entries.has(row.path));
   const styles = measureFiles(build, [...eagerCss]);
   const fontFiles = measureFiles(build, [...fonts]);
-  const contents = chunks.map(row => fs.readFileSync(path.join(build, row.path), 'utf8'));
+  const contents = [...sources.values()];
   const initialHeavyModules = Object.entries(HEAVY_SIGNATURES)
     .filter(([, marker]) => contents.some(text => text.includes(marker)))
     .map(([name]) => name);

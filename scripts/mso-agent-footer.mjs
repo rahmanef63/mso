@@ -99,15 +99,23 @@ export function footerRows({ session, colors = {}, columns = 100 } = {}) {
 
   const bottomParts = [];
   const dir = shortPath(session?.cwd || process.cwd());
-  if (dir) bottomParts.push(`${dim}${dir}${reset}`);
   if (tokens !== null) bottomParts.push(`${dim}${tokens} tokens${reset}`);
   if (pct) bottomParts.push(`${dim}${pct}${reset}`);
   // Queued prompts are held in memory and drained per turn. Showing the count is the only way a user can
   // see that their follow-up was accepted, and it must not reorder anything.
   const queued = queueList(session?.queue).length;
   if (queued) bottomParts.push(`${warn}${queued} queued${reset}`);
-  bottomParts.push(`${dim}^P commands${reset}`);
-  const bottom = clamp(bottomParts.join(`${dim}  ·  ${reset}`), cols);
+  // Reserve the shortcut before clipping directory or status text. A deep
+  // worktree path must never push the shortcut off the terminal.
+  const gap = `${dim}  ·  ${reset}`;
+  const hint = `${dim}^P commands${reset}`;
+  // writeFrameAt leaves the final cell empty to prevent autowrap.
+  const available = cols - 1 - width(gap) - width(hint);
+  const status = bottomParts.join(gap);
+  const dirBudget = available - (status ? width(status) + width(gap) : 0);
+  if (dir && dirBudget > 0) bottomParts.unshift(`${dim}${clamp(dir, dirBudget)}${reset}`);
+  const left = clamp(bottomParts.join(gap), available);
+  const bottom = left ? `${left}${gap}${hint}` : hint;
 
   return [top, bottom];
 }

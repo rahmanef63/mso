@@ -18,11 +18,17 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `rust` fill peer grant keys through the getrandom 0.4 API
 - `install` pin the public installer to v0.3.1
+- `cli` preserve the command hint in deep validation worktrees
+- `release` restore frozen Svelte dependencies before ship finalization
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
 - `shell` align Alfa title weight and use the supported offline model fixture
 - `shell` keep the docked inspector clear of tablet window controls
+
+**Faster**
+
+- `ci` verify the committed Svelte release once and retire obsolete fixtures
 
 **Changed**
 
@@ -35,6 +41,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Tests**
 
 - await every property check for fast-check 5
+- `rust` use octal zero for the locked file fixture
 - `shell` press a drag handle only after its layout settles
 - `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings

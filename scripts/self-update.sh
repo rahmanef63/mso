@@ -74,6 +74,12 @@ if [ "$SHIP_FINALIZE" -eq 1 ]; then
     || die "origin/main no longer matches the release SHA"
   [ -z "$(git status --porcelain)" ] \
     || die "checkout changed after verification; refusing to build uncommitted bytes"
+  # The full gate installs in its archive. Finalization builds from this checkout
+  # under the updater lock and must resolve the same frozen UI dependencies.
+  [ -f "$ROOT/frontend/svelte/bun.lock" ] || die "missing Svelte lockfile for ship finalization"
+  step "installing frozen Svelte dependencies before ship finalization"
+  (cd "$ROOT/frontend/svelte" && bun install --frozen-lockfile) \
+    || die "Svelte UI bun install --frozen-lockfile failed"
 fi
 
 if [ "$REBUILD_ONLY" -eq 0 ]; then

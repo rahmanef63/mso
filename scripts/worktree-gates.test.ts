@@ -40,33 +40,10 @@ function fixture(script: string) {
     expect(result.status, result.stderr).toBe(0);
     return result.stdout.trim();
   };
-  mkdirSync(path.join(repo, "scripts/e2e"), { recursive: true });
-  writeFileSync(
-    path.join(repo, "scripts/e2e/release.mjs"),
-    "import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe E2E fixture'); console.log('isolated E2E fixture passed');",
-  );
-  writeFileSync(
-    path.join(repo, "scripts/e2e/integrations-shell.mjs"),
-    "import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe shell fixture'); console.log('isolated shell fixture passed');",
-  );
-  writeFileSync(
-    path.join(repo, "scripts/e2e/shell-status.mjs"),
-    "import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe status fixture'); console.log('isolated shell status fixture passed');",
-  );
   writeFileSync(
     path.join(repo, "scripts/check-bundle.mjs"),
     "import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe bundle fixture'); if (process.env.MSO_BUNDLE_BUILD_IS_CURRENT !== '1') throw Error('missing authoritative build marker'); console.log('isolated bundle budget fixture passed');",
   );
-  for (const [file, label] of [
-    ["scripts/e2e/google-integrations.mjs", "native Google UI"],
-    ["scripts/e2e/integrations.mjs", "credential actions"],
-    ["scripts/e2e/assistant-chat-ux.mjs", "Assistant chat UX"],
-    ["scripts/e2e/macos-figma.mjs", "macOS chrome"],
-    ["scripts/e2e/ios-lock.mjs", "iOS lock"],
-  ]) {
-    writeFileSync(path.join(repo, file),
-      `import fs from 'node:fs'; if (!fs.existsSync('.build-verified') || fs.existsSync('.env.local')) throw Error('unsafe bundle fixture'); console.log('isolated ${label} fixture passed');`);
-  }
   writeFileSync(
     path.join(repo, "package.json"),
     JSON.stringify({
@@ -112,11 +89,6 @@ describe("isolated worktree release guards", () => {
   it("builds a committed archive with copied dependency contents and no local secrets", () => {
     const { root, repo } = fixture("verify-build.sh");
     const modules = path.join(root, "modules");
-    mkdirSync(path.join(modules, ".bin"), { recursive: true });
-    writeFileSync(
-      path.join(modules, ".bin/next"),
-      `const fs=require('node:fs'); if(fs.lstatSync('node_modules').isSymbolicLink()) throw Error('outside-root symlink'); if(fs.existsSync('.env.local')) throw Error('secret copied'); fs.writeFileSync('.build-verified','ok'); console.log('isolated build fixture passed');`,
-    );
     const playwrightTest = path.join(modules, "@playwright/test");
     mkdirSync(playwrightTest, { recursive: true });
     writeFileSync(
@@ -136,8 +108,8 @@ describe("isolated worktree release guards", () => {
       path.join(repo, ".env.local"),
       "# synthetic local configuration\n",
     );
-    mkdirSync(path.join(repo, ".next"));
-    writeFileSync(path.join(repo, ".next/keep"), "live marker");
+    mkdirSync(path.join(repo, "frontend/svelte/build"), { recursive: true });
+    writeFileSync(path.join(repo, "frontend/svelte/build/keep"), "live marker");
     const run = spawnSync("bash", ["scripts/verify-build.sh"], {
       cwd: repo,
       encoding: "utf8",
@@ -149,7 +121,7 @@ describe("isolated worktree release guards", () => {
     expect(run.stdout).toContain("isolated bundle budget fixture passed");
     expect(run.stdout).toContain("Playwright Chromium ready");
     expect(run.stdout).toContain("isolated E2E fixture passed");
-    expect(readFileSync(path.join(repo, ".next/keep"), "utf8")).toBe(
+    expect(readFileSync(path.join(repo, "frontend/svelte/build/keep"), "utf8")).toBe(
       "live marker",
     );
     expect(existsSync(path.join(repo, ".env.local"))).toBe(true);

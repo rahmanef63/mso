@@ -31,17 +31,33 @@ const crossDomain = structural.filter(({ ring }) => new Set(ring.slice(0, -1).ma
 // Component file counts stay out of the `filesOver*` ratchets; the extension list below is the
 // one the ratchet has always measured.
 const sourceFiles = walkSource(ROOT, ["app", "frontend", "lib", "scripts", "bin"], [".ts", ".tsx", ".mjs", ".js", ".sh"]);
-const lineCount = (file) => readFileSync(file, "utf8").split("\n").filter((line) => line.trim() && !line.trim().startsWith("//")).length;
-const physicalLines = (file) => readFileSync(file, "utf8").split("\n").length;
-const filesOver220 = sourceFiles.filter((file) => physicalLines(file) > 220).length;
-const filesOver500 = sourceFiles.filter((file) => physicalLines(file) > 500).length;
+// Keep the graphs and ratchets distinct, but collect per-file facts in a single read.
+let filesOver220 = 0, filesOver500 = 0;
+let hostFacadeImports = 0, legacyHostMockSeams = 0, osShellAppShellProxyExports = 0;
+for (const file of sourceFiles) {
+  const source = readFileSync(file, "utf8");
+  const lines = source.split("\n").length;
+  if (lines > 220) filesOver220++;
+  if (lines > 500) filesOver500++;
+  hostFacadeImports += (source.match(/from\s+["']@\/lib\/host["']/g)?.length ?? 0);
+  legacyHostMockSeams += (source.match(/vi\.(?:doMock|mock)\(["']@\/lib\/host["']/g)?.length ?? 0);
+  if (rel(ROOT, file).startsWith("frontend/slices/os-shell/")) {
+    osShellAppShellProxyExports += (source.match(/export\s+\*\s+from\s+["']@\/features\/appshell["']/g)?.length ?? 0);
+  }
+}
 // Svelte components have their own size ratchets (the TS ones above keep their meaning), and the
 // only <iframe> allowed in the app is the shared EmbeddedFrame primitive with its policy table.
 const svelteSources = extended.files.filter((file) => file.endsWith(".svelte"));
-const svelteOver500 = svelteSources.filter((file) => physicalLines(file) > 500).length;
-const svelteOver800 = svelteSources.filter((file) => physicalLines(file) > 800).length;
-const rawIframeElements = svelteSources.filter((file) => rel(ROOT, file) !== "frontend/svelte/src/lib/shell/EmbeddedFrame.svelte")
-  .reduce((count, file) => count + (readFileSync(file, "utf8").replace(/<!-{2}[\s\S]*?-{2}>/g, "").match(/<iframe\b/gi)?.length ?? 0), 0);
+let svelteOver500 = 0, svelteOver800 = 0, rawIframeElements = 0;
+for (const file of svelteSources) {
+  const source = readFileSync(file, "utf8");
+  const lines = source.split("\n").length;
+  if (lines > 500) svelteOver500++;
+  if (lines > 800) svelteOver800++;
+  if (rel(ROOT, file) !== "frontend/svelte/src/lib/shell/EmbeddedFrame.svelte") {
+    rawIframeElements += (source.replace(/<!-{2}[\s\S]*?-{2}>/g, "").match(/<iframe\b/gi)?.length ?? 0);
+  }
+}
 const serverFrontendImports = imports.filter((row) => rel(ROOT, row.from).startsWith("lib/") && row.spec.startsWith("@/features/")).length;
 const appshellSelfBarrelImports = imports.filter((row) => rel(ROOT, row.from).startsWith("frontend/slices/appshell/") && row.spec === "@/features/appshell").length;
 const nonMcpMcpImports = imports.filter((row) => {
@@ -52,20 +68,6 @@ const legacyWorkflowFacadeImports = imports.filter((row) => {
   const from = rel(ROOT, row.from);
   return row.spec === "@/lib/skills/memory" && from !== "lib/skills/memory-compat.test.ts";
 }).length;
-const hostFacadeImports = sourceFiles.reduce((count, file) => {
-  const source = readFileSync(file, "utf8");
-  return count + (source.match(/from\s+["']@\/lib\/host["']/g)?.length ?? 0);
-}, 0);
-const legacyHostMockSeams = sourceFiles.reduce((count, file) => {
-  const source = readFileSync(file, "utf8");
-  return count + (source.match(/vi\.(?:doMock|mock)\(["']@\/lib\/host["']/g)?.length ?? 0);
-}, 0);
-const osShellAppShellProxyExports = sourceFiles.reduce((count, file) => {
-  const relPath = rel(ROOT, file);
-  if (!relPath.startsWith("frontend/slices/os-shell/")) return count;
-  const source = readFileSync(file, "utf8");
-  return count + (source.match(/export\s+\*\s+from\s+["']@\/features\/appshell["']/g)?.length ?? 0);
-}, 0);
 const cliEntrypointLines = readFileSync(pathResolve(ROOT, "bin/mso"), "utf8").split("\n").length;
 const installerCoreLines = readFileSync(pathResolve(ROOT, "scripts/install-core.sh"), "utf8").split("\n").length;
 const crossProtocol = structural.filter(({ ring }) => {

@@ -53,8 +53,6 @@ case "$1" in
 esac
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(repo, "bin/mso"), '#!/bin/sh\nVERSION="1.3.0"\n', { mode: 0o755 });
-  fs.mkdirSync(path.join(repo, "node_modules/next/dist/bin"), { recursive: true });
-  fs.writeFileSync(path.join(repo, "node_modules/next/dist/bin/next"), "fixture\n");
   git(repo, "init", "-q", "-b", "main"); git(repo, "config", "user.name", "MSO Test"); git(repo, "config", "user.email", "mso@example.invalid");
   git(repo, "add", "."); git(repo, "commit", "-q", "-m", "initial"); const old = git(repo, "rev-parse", "HEAD");
   git(root, "init", "--bare", "-q", remote); git(repo, "remote", "add", "origin", remote); git(repo, "push", "-q", "-u", "origin", "main");
