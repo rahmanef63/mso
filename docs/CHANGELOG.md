@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-29
+
+**Faster**
+
+- `shell` load the demo banner only in demo mode
+
 ## 2026-12-28
 
 **Added**
@@ -1595,14 +1601,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `git` isolate remote-authority assertions from operator git config
 - `env` list ORCA_BIN as a bridge-only knob
-
-## 2026-10-21
-
-**Added**
-
-- `cli` print the mso ai reply text instead of SSE frames
-- `infra` add Linear provider and route Composio key kinds by header
-
-**Fixed**
-
-- `deps` pin vite 8.2.4 to clear GHSA-587h-7wmj-h5pm
