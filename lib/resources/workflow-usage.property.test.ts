@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it } from "vitest";
 import { sanitizeStoredStep } from "@/lib/workflow/sanitize";
 import { projectMcpRequestSent, requestUsage, workflowUsage } from "./workflow-usage";
@@ -8,7 +8,7 @@ const opts = { seed: 52404, numRuns: 100 };
 const step = { tool: "project_mcp_tools", ts: new Date(0).toISOString(), id: "i", state: "completed" as const };
 
 it("attributes concurrent upstream requests once even on thrown calls", async () => {
-  await fc.assert(fc.asyncProperty(fc.array(fc.nat(8), { maxLength: 40 }), async counts => {
+  await fc.assert(fc.property(fc.array(fc.nat(8), { maxLength: 40 }), async counts => {
     projectMcpRequestSent();
     const steps = await Promise.all(counts.map(async (n, i) => {
       const usage = { projectMcpHttpRequests: 0 };
@@ -35,8 +35,8 @@ it("attributes concurrent upstream requests once even on thrown calls", async ()
   }), opts);
 });
 
-it("drops invalid counts and preserves compatibility with old workflow steps", () => {
-  fc.assert(fc.property(fc.oneof(fc.string(), fc.integer({ max: -1 }), fc.constantFrom(Infinity, NaN, 0.5, null, undefined)), n => {
+it("drops invalid counts and preserves compatibility with old workflow steps", async () => {
+  await fc.assert(fc.property(fc.oneof(fc.string(), fc.integer({ max: -1 }), fc.constantFrom(Infinity, NaN, 0.5, null, undefined)), n => {
     const sanitized = sanitizeStoredStep({ ...step, projectMcpHttpRequests: n });
     assert.ok(sanitized && !("projectMcpHttpRequests" in sanitized));
     assert.equal(workflowUsage([sanitized], true, true).projectMcpHttpRequests, 0);

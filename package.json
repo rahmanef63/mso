@@ -107,7 +107,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "@xterm/xterm": "^6.0.0",
     "eslint": "^10.17.0",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.1",
     "parse5": "8.1.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0",
