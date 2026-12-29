@@ -39,13 +39,13 @@ function execStep(label, cmd, cmdArgs, extraEnv = {}, cwd = ROOT) {
   }
 }
 
-function affectedVitestDirs(files, isDocsOnly) {
+function affectedVitestDirs(files, classification) {
   const targets = new Set();
-  if (isDocsOnly) {
+  if (classification.docs) {
     for (const docTest of DOCS_CONTRACT_TESTS) {
       if (existsSync(path.join(ROOT, docTest))) targets.add(docTest);
     }
-    return [...targets].sort();
+    if (classification.docsOnly) return [...targets].sort();
   }
   for (const file of files) {
     if (!existsSync(path.join(ROOT, file))) continue;
@@ -67,7 +67,7 @@ function affectedVitestDirs(files, isDocsOnly) {
 function runRustWorkspaceTests() {
   const rustDir = path.join(ROOT, "rust-shell");
   if (!existsSync(path.join(rustDir, "Cargo.toml"))) return;
-  execStep("rust workspace tests (cargo test --workspace)", "cargo", ["test", "--workspace"], {}, rustDir);
+  execStep("rust workspace tests (cargo test --workspace --locked)", "cargo", ["test", "--workspace", "--locked"], {}, rustDir);
 }
 
 const modeLabel = docsMain ? `${plan.mode}/docs-main` : prFast ? `${plan.mode}/pr-fast` : plan.mode;
@@ -114,7 +114,7 @@ for (const check of plan.steps.staticChecks) {
 }
 
 if ((prFast && !nothingKnown) || docsMain) {
-  const fastTests = affectedVitestDirs(changedFiles, plan.classification.docsOnly);
+  const fastTests = affectedVitestDirs(changedFiles, plan.classification);
   if (fastTests.length > 0) {
     execStep(
       `vitest (${fastTests.length} affected target(s))`,

@@ -27,6 +27,43 @@ describe("change-aware modular gate planner", () => {
     expect(plan.steps.rust).toBe(false);
   });
 
+  it.each([
+    "frontend/svelte/src/lib/files/FilesManager.svelte",
+    "rust-shell/crates/mso-shell-core/src/server.rs",
+    "lib/workflow/store.ts",
+  ])("keeps both documentation and code checks alongside %s", file => {
+    const code = buildGatePlan([file]).steps;
+    const docs = buildGatePlan(["docs/CHANGELOG.md"]).steps;
+    const mixed = buildGatePlan([file, "docs/CHANGELOG.md", "docs/progress/work.md"]).steps;
+    expect(mixed).toEqual({
+      ...code,
+      staticChecks: expect.arrayContaining([...code.staticChecks, ...docs.staticChecks]),
+      vitestTargets: [...code.vitestTargets, ...DOCS_CONTRACT_TESTS],
+    });
+    expect(new Set(mixed.staticChecks).size).toBe(mixed.staticChecks.length);
+  });
+
+  it("keeps the deleted code path for a rename into docs, including staged and committed ranges", () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "mso-rename-"));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", ...args], { cwd: repo });
+    try {
+      git("init", "-q", "-b", "feature");
+      fs.writeFileSync(path.join(repo, "proxy.ts"), "export {};");
+      git("add", "."); git("commit", "-qm", "base");
+      git("mv", "proxy.ts", "notes.md");
+      expect(detectChangedFiles({ cwd: repo, base: "HEAD" })).toEqual(["notes.md", "proxy.ts"]);
+      git("commit", "-qm", "rename");
+      const paths = detectChangedFiles({ cwd: repo, range: "HEAD^..HEAD" });
+      expect(paths).toEqual(["notes.md", "proxy.ts"]);
+      expect(buildGatePlan(paths).mode).toBe("full");
+      const oddName = "notes\ncopy.md ";
+      fs.writeFileSync(path.join(repo, oddName), "extra");
+      const untracked = detectChangedFiles({ cwd: repo, base: "HEAD" });
+      expect(untracked).toEqual([oddName]);
+      expect(buildGatePlan(untracked).mode).toBe("full");
+    } finally { fs.rmSync(repo, { recursive: true, force: true }); }
+  });
+
   it("isolates rust-shell changes to rust-only workspace tests", () => {
     const plan = buildGatePlan(["rust-shell/crates/mso-shell-core/src/server.rs"]);
     expect(plan.mode).toBe("rust-only");
