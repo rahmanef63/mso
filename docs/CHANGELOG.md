@@ -16,6 +16,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `shell` load the demo banner only in demo mode
 
+**Changed**
+
+- `ci` isolate Cargo artifact selection from the cutover drill
+
 ## 2026-12-28
 
 **Added**
