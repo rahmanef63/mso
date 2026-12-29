@@ -14,11 +14,17 @@ export function shellHostArtifact(output) {
 
 export function drillBinary(repoRoot) {
   const cwd = path.join(repoRoot, "rust-shell");
-  const local = path.join(cwd, "target/release/mso-shell-host");
-  if (!process.env.CARGO_TARGET_DIR && (existsSync(local) || existsSync(`${local}.exe`))) return local;
   // Cargo resolves shared target directories and target triples. Use the artifact it actually built.
-  const output = execFileSync("cargo", [
-    "build", "--locked", "--release", "--bin", "mso-shell-host", "--message-format=json-render-diagnostics",
-  ], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  return shellHostArtifact(output);
+  try {
+    const output = execFileSync("cargo", [
+      "build", "--locked", "--release", "--bin", "mso-shell-host", "--message-format=json-render-diagnostics",
+    ], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+    return shellHostArtifact(output);
+  } catch (error) {
+    // A host without Cargo can use a prebuilt binary. Never hide a failed build.
+    if (error.code !== "ENOENT") throw error;
+    const local = path.join(cwd, "target/release/mso-shell-host");
+    if (existsSync(local) || existsSync(`${local}.exe`)) return local;
+    throw error;
+  }
 }

@@ -18,6 +18,8 @@ With `CARGO_TARGET_DIR` set, Cargo built the host outside the checkout.
 Both the API and CLI drills looked in the default directory and selected
 Bun with `missing_rust_binary`. The drill now takes the executable path
 from Cargo's locked build output. An explicit binary still takes priority.
+Cargo chooses the target directory. A host without Cargo can use a local
+prebuilt binary, while an actual build failure stops the drill.
 The test covers unrelated artifacts and missing executables. Run
 `node --experimental-strip-types --test frontend/svelte/tests/cutover-drill.test.ts`
 on Linux with an external Cargo target directory to exercise both real drills.
