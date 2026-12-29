@@ -743,7 +743,7 @@ dependencies = [
 name = "mso-session"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "mso-shell-core",
  "ring",
  "serde_json",
@@ -774,7 +774,7 @@ dependencies = [
 name = "mso-vault"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "chacha20poly1305",
  "getrandom 0.4.4",
  "libc",
