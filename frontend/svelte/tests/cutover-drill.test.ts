@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { shellHostArtifact } from "../../../scripts/lib/cutover-host.mjs";
 import { runCutoverDrill } from "../../../scripts/cutover-drill.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -14,6 +15,19 @@ const skipWithoutCargo = CARGO_MISSING ? "cargo is not installed on this host" :
 // Live native stats read Linux /proc. macOS and Windows keep the suite green
 // without pretending those hosts published a Linux snapshot.
 const skipDrill = process.platform === "linux" ? skipWithoutCargo : "native metrics drill runs on Linux";
+
+test("the cutover drill uses Cargo's shell executable even outside the checkout", () => {
+  const artifact = { reason: "compiler-artifact", target: { name: "mso-shell-host", kind: ["bin"] } };
+  const unrelated = [
+    { ...artifact, target: { name: "other", kind: ["bin"] }, executable: "/tmp/other" },
+    { ...artifact, executable: null },
+    { reason: "build-finished", success: true },
+  ];
+  const output = unrelated.map(row => JSON.stringify(row)).join("\n");
+  assert.throws(() => shellHostArtifact(output), /mso-shell-host/);
+  const executable = "/shared target/release/mso-shell-host";
+  assert.equal(shellHostArtifact(`${JSON.stringify({ ...artifact, executable })}\n${output}\n`), executable);
+});
 
 test("runCutoverDrill verifies hybrid cutover, native endpoints, rollback, fail-safe, and state immutability", { skip: skipDrill }, async () => {
   const result = await runCutoverDrill({ repoRoot: REPO_ROOT });

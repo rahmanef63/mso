@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { drillBinary } from "./lib/cutover-host.mjs";
 import { buildRollbackPlan, selectRuntime } from "./hybrid-runtime.mjs";
 
 const MODULE_PATH = fileURLToPath(import.meta.url);
@@ -124,12 +125,7 @@ async function verifyEndpoints(hostOrigin, upstreamCalls) {
 
 export async function runCutoverDrill(opts = {}) {
   const repoRoot = opts.repoRoot ? path.resolve(opts.repoRoot) : DEFAULT_REPO_ROOT;
-  const rustBin = opts.rustBin ?? path.join(repoRoot, "rust-shell/target/release/mso-shell-host");
-  if (!opts.rustBin && !existsSync(rustBin) && !existsSync(`${rustBin}.exe`)) {
-    execFileSync("cargo", ["build", "--release", "--bin", "mso-shell-host"], {
-      cwd: path.join(repoRoot, "rust-shell"), stdio: "ignore",
-    });
-  }
+  const rustBin = opts.rustBin ?? drillBinary(repoRoot);
   const { stateDir, jailDir, fallbackAssetsDir } = seedFixtures();
   const defaultAssets = path.join(repoRoot, "frontend/svelte/build");
   const assetsDir = opts.assetsDir ?? (existsSync(path.join(defaultAssets, "index.html")) ? defaultAssets : fallbackAssetsDir);

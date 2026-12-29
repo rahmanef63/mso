@@ -8,11 +8,18 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `ci` let Cargo select the target directory for cutover checks
+- `ci` run the shell executable reported by a locked Cargo build
+- `ci` exercise native file reads in the Linux shell matrix
 - `ci` preserve verification coverage for mixed changes and renames
 
 **Faster**
 
 - `shell` load the demo banner only in demo mode
+
+**Changed**
+
+- `ci` isolate Cargo artifact selection from the cutover drill
 
 ## 2026-12-28
 

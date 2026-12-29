@@ -423,7 +423,8 @@ export async function openAppFromShell(page, shell, accessibleName) {
   }
 }
 
-export async function runDeepLinkSuite(browser, origin, label, fixtureState, storageState) {
+export async function runDeepLinkSuite(browser, origin, label, fixtureState, storageState, filesRoot = "/home/demo") {
+  const filesPath = `/files${filesRoot.split("/").map(encodeURIComponent).join("/")}`;
   if (fixtureState) {
     fixtureState.role = "owner";
     fixtureState.prefs = { tweaks: {}, quicklinks: [], updates: { auto: true, channel: "stable" }, updatedAt: Date.now() };
@@ -431,7 +432,7 @@ export async function runDeepLinkSuite(browser, origin, label, fixtureState, sto
   const checks = {};
   for (const target of [
     { path: "/settings", waitFor: "[data-settings-variant]" },
-    { path: "/files/home/demo", waitFor: "[data-files-variant]" },
+    { path: filesPath, waitFor: "[data-files-variant]" },
     { path: "/devices", waitFor: "text=Devices & Approvals" },
   ]) {
     const ctx = await browser.newContext({ storageState, viewport: { width: 1440, height: 900 } });
@@ -443,7 +444,7 @@ export async function runDeepLinkSuite(browser, origin, label, fixtureState, sto
     const bodyText = await page.evaluate(() => document.body.innerText);
     assert.ok(!bodyText.includes("404 Not Found"), `${label} ${target.path} rendered 404 Not Found`);
     await page.locator(target.waitFor).first().waitFor({ state: "visible", timeout: 8_000 });
-    if (target.path === "/files/home/demo") {
+    if (target.path === filesPath) {
       await page.locator("button[data-entry-open='notes.txt']").waitFor({ state: "visible", timeout: 8_000 });
       await page.locator("button[data-entry-open='projects']").waitFor({ state: "visible", timeout: 8_000 });
     }
@@ -479,11 +480,12 @@ export async function runDeepLinkSuite(browser, origin, label, fixtureState, sto
   assert.ok(!reloadText.includes("404 Not Found"), `${label} reload on /devices showed 404`);
 
   // Also verify nested Files deep-link reload after subfolder navigation
-  await page.goto(`${origin}/files/home/demo`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${origin}${filesPath}`, { waitUntil: "domcontentloaded" });
   await waitWorkspaceReady(page);
   await page.locator('button[data-entry-open="projects"]').dblclick();
   await page.locator('button[data-entry-open="app.ts"]').waitFor({ state: "visible", timeout: 8_000 });
-  await page.waitForFunction(() => window.location.pathname === "/files/home/demo/projects", undefined, { timeout: 5_000 });
+  const nestedFilesReload = `${filesPath}/projects`;
+  await page.waitForFunction(expected => window.location.pathname === expected, nestedFilesReload, { timeout: 5_000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitWorkspaceReady(page);
   await page.locator('button[data-entry-open="app.ts"]').waitFor({ state: "visible", timeout: 8_000 });
@@ -491,5 +493,5 @@ export async function runDeepLinkSuite(browser, origin, label, fixtureState, sto
   assert.deepEqual(errors, [], `${label} back/forward errors: ${errors.join("; ")}`);
   await ctx.close();
 
-  return { origin, coldLinks: checks, backForwardReload: { routePair: ["/settings", "/devices"], nestedFilesReload: "/files/home/demo/projects", status: "ok" } };
+  return { origin, coldLinks: checks, backForwardReload: { routePair: ["/settings", "/devices"], nestedFilesReload, status: "ok" } };
 }

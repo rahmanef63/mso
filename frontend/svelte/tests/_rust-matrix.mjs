@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -14,7 +14,7 @@ const authority = fileURLToPath(new URL("../../../scripts/test-support/rust-matr
 const linux = process.platform === "linux";
 const stats = "/api/v1/sys/stats";
 const devices = "/api/auth/devices";
-const files = "/api/v1/fs/list?path=/home/demo";
+const listRoute = dir => `/api/v1/fs/list?path=${encodeURIComponent(dir)}`;
 
 function waitForLine(lines, pattern) {
   return new Promise((resolve, reject) => {
@@ -48,8 +48,11 @@ async function stop(proc) {
 export async function startRustMatrix() {
   if (!existsSync(RUST_BIN)) return null;
   const home = mkdtempSync(path.join(tmpdir(), "mso-matrix-auth-"));
+  const filesRoot = linux ? path.join(home, "files") : "/home/demo";
+  const files = listRoute(filesRoot);
   const env = {
     PATH: process.env.PATH, HOME: home, NODE_ENV: "production",
+    ...(linux ? { OS_FS_READ_ROOTS: filesRoot } : {}),
     OS_DEVICE_STORE: path.join(home, ".mso", "auth-devices.json"),
     OS_SESSION_SECRET: randomBytes(32).toString("hex"),
   };
@@ -63,6 +66,11 @@ export async function startRustMatrix() {
     rmSync(home, { recursive: true, force: true });
   }
   try {
+    if (linux) {
+      mkdirSync(path.join(filesRoot, "projects"), { recursive: true, mode: 0o700 });
+      writeFileSync(path.join(filesRoot, "notes.txt"), "matrix notes\n", { mode: 0o600 });
+      writeFileSync(path.join(filesRoot, "projects", "app.ts"), "export {};\n", { mode: 0o600 });
+    }
     writeFileSync(path.join(home, "session.env"), "", { mode: 0o600 });
     bun = spawn("bun", ["--no-env-file", "--no-install", authority], {
       cwd: root, stdio: ["pipe", "pipe", "inherit"],
@@ -88,6 +96,11 @@ export async function startRustMatrix() {
         });
         assert.equal(res.status(), expected, name);
         checks[name] = res.status();
+        if (linux && expected === 200 && route === files) {
+          assert.equal(res.headers()["x-mso-native-handler"], "fs_files");
+          assert.match(res.headers()["cache-control"], /no-store/);
+          assert.equal((await res.json()).path, filesRoot);
+        }
         if (linux && expected === 200 && route === stats) {
           assert.equal(res.headers()["x-mso-native-handler"], "sys_metrics");
           assert.match(res.headers()["cache-control"], /no-store/);
@@ -115,6 +128,11 @@ export async function startRustMatrix() {
         await identity(owner, "owner", "owner", ownerId);
         await check(owner, "ownerStats", stats, 200);
         await check(owner, "ownerFiles", files, 200);
+        if (linux) {
+          const denied = await check(owner, "ownerOutsideRoot", listRoute(home), 400);
+          assert.equal(denied.headers()["x-mso-native-handler"], "fs_files");
+          assert.equal((await denied.json()).error, "Path outside readable roots");
+        }
         await check(owner, "ownerDevices", devices, 200);
         const pending = await login(viewer, "viewerPending", viewerId, 403);
         assert.equal((await pending.json()).error, "device_pending");
@@ -139,7 +157,7 @@ export async function startRustMatrix() {
         assert.equal((await sessionCookie(owner))?.sameSite, "Strict");
         const beforeBrowser = probes.length;
         if (linux) assert.deepEqual(probes, [204, 204, 401], "owner, viewer, then revoked native probes");
-        const links = await runDeepLinkSuite(browser, origin, "rust-host", null, await owner.storageState());
+        const links = await runDeepLinkSuite(browser, origin, "rust-host", null, await owner.storageState(), filesRoot);
         const browserProbes = probes.slice(beforeBrowser);
         if (linux) {
           assert.ok(browserProbes.length > 0 && browserProbes.every(s => s === 204), "authorize every browser probe");
