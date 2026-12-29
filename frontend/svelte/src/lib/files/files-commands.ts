@@ -1,12 +1,11 @@
+import type { FilesPresentation } from "../shell/shell-design.ts";
+import { FILE_VIEWS, modesFor, type FilesViewMode } from "./files-view-modes.ts";
 import { fuzzyScore } from "./files-shortcuts.ts";
 
 export type FilesCommandGroup = "View" | "Workspace" | "Navigation" | "Actions";
 
 export type FilesCommandId =
-  | "view:grid"
-  | "view:list"
-  | "view:columns"
-  | "view:tree"
+  | `view:${FilesViewMode}`
   | "view:toggleHidden"
   | "ws:newTab"
   | "ws:closeTab"
@@ -41,6 +40,7 @@ export type FilesCommandItem = {
 };
 
 export type FilesCommandContext = {
+  variant?: FilesPresentation;
   showHidden: boolean;
   splitOpen: boolean;
   splitDirection: "horizontal" | "vertical";
@@ -57,10 +57,9 @@ export type FilesCommandContext = {
 
 export function buildFilesCommands(ctx: FilesCommandContext): FilesCommandItem[] {
   return [
-    { id: "view:grid", group: "View", label: "View: Icons", detail: "Icon grid layout" },
-    { id: "view:list", group: "View", label: "View: List", detail: "macOS Finder 4-column list" },
-    { id: "view:columns", group: "View", label: "View: Details", detail: "Full details table with sortable headers" },
-    { id: "view:tree", group: "View", label: "View: Tree", detail: "Expand folders inline in place" },
+    ...modesFor(ctx.variant).map((mode): FilesCommandItem => ({
+      id: `view:${mode}`, group: "View", label: `View: ${FILE_VIEWS[mode].label}`, detail: FILE_VIEWS[mode].detail,
+    })),
     { id: "view:toggleHidden", group: "View", label: ctx.showHidden ? "Hide Dotfiles" : "Show Dotfiles", shortcut: "Ctrl+." },
     { id: "ws:splitHorizontal", group: "Workspace", label: ctx.splitOpen && ctx.splitDirection === "horizontal" ? "Close Split Pane" : "Split Side by Side", shortcut: "Ctrl+Shift+S" },
     { id: "ws:splitVertical", group: "Workspace", label: ctx.splitOpen && ctx.splitDirection === "vertical" ? "Close Split Pane" : "Split Top and Bottom", shortcut: "Ctrl+Alt+S" },
@@ -109,7 +108,7 @@ export function filterFilesCommands(
 }
 
 export type FilesCommandDispatchDeps = {
-  setMode: (mode: "grid" | "list" | "columns" | "tree") => void;
+  setMode: (mode: FilesViewMode) => void;
   toggleHidden: () => void;
   openNewTab: () => void;
   closeActiveTab: () => void;
@@ -138,6 +137,8 @@ export function dispatchFilesCommand(id: FilesCommandId, deps: FilesCommandDispa
     "view:grid": () => deps.setMode("grid"),
     "view:list": () => deps.setMode("list"),
     "view:columns": () => deps.setMode("columns"),
+    "view:browser": () => deps.setMode("browser"),
+    "view:gallery": () => deps.setMode("gallery"),
     "view:tree": () => deps.setMode("tree"),
     "view:toggleHidden": deps.toggleHidden,
     "ws:newTab": deps.openNewTab,

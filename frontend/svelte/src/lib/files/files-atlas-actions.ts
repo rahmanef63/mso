@@ -1,7 +1,7 @@
 import type { FsEntryMeta } from "./files-api.ts";
 import type { FilesState } from "./files-controller-types.ts";
 import type { createFilesController } from "./files-controller-impl.ts";
-import type { FilesViewMode } from "./FilesChromeHeader.svelte";
+import type { FilesViewMode } from "./files-view-modes.ts";
 import { batchTransferFsEntries } from "./files-batch-api.ts";
 import { buildSafeRenameSteps, type BatchRenameRow } from "./files-batch-rename.ts";
 import { executeBatchRename, executeShelfTransfer, executeUndoEntry } from "./files-atlas-ops.ts";

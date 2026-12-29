@@ -4,6 +4,9 @@
   import { groupByRecency } from "./files-date-groups.ts";
   import { joinFsPath } from "./files-path-utils.ts";
   import FilesExplorerTable from "./FilesExplorerTable.svelte";
+  import type { FilesPresentation } from "../shell/shell-design.ts";
+  import type { FilesViewMode } from "./files-view-modes.ts";
+  import FilesGalleryView from "./FilesGalleryView.svelte";
   import FilesGridView from "./FilesGridView.svelte";
   import FilesListView from "./FilesListView.svelte";
   import FilesTreeView from "./FilesTreeView.svelte";
@@ -11,6 +14,7 @@
 
   let {
     mode,
+    listing,
     variant = "finder",
     uid = "files",
     entries,
@@ -46,8 +50,9 @@
     onConfirmDelete,
     onCancelDelete,
   }: {
-    mode: "grid" | "table" | "list" | "tree";
-    variant?: string;
+    mode: FilesViewMode;
+    listing: readonly FsEntryMeta[];
+    variant?: FilesPresentation;
     uid?: string;
     showHidden?: boolean;
     selectedName: string | null;
@@ -87,7 +92,10 @@
   let iconGroups = $derived(variant === "explorer" ? groupByRecency(entries) : [{ id: "all", label: "", entries: [...entries] }]);
 </script>
 
-{#if mode === "grid"}
+{#if mode === "gallery"}
+  <FilesGalleryView {entries} {dirPath} {busy} {selectedName} {selectedNames} {previewName}
+    {onSelectNames} {onActivate} {onPreview} />
+{:else if mode === "grid"}
   {#each iconGroups as group (group.id)}
     <section class="icon-group" aria-label={group.label || "Files"}>
       {#if group.label}<h3 class="icon-group-title">{group.label}</h3>{/if}
@@ -102,16 +110,20 @@
       />
     </section>
   {/each}
-{:else if mode === "tree"}
-  <FilesTreeView
-    {entries} {dirPath} {busy} {showHidden}
-    {selectedName} {selectedNames} {previewName} {sortField} {sortDir}
-    onSortColumn={onSortColumn}
-    onActivate={onActivate}
-    onNavigatePath={(p) => onNavigatePath?.(p)}
-    onPreviewPath={(p) => onPreviewPath?.(p)}
-    {onSelectNames} {tapOpens}
-  />
+{:else if mode === "tree" || mode === "browser"}
+  <!-- Replace cached children when the controller supplies a fresh folder listing.
+       Sorting, filtering and switching between both views keep the current snapshot. -->
+  {#key listing}
+    <FilesTreeView {variant} columns={mode === "browser"}
+      {entries} {dirPath} {busy} {showHidden}
+      {selectedName} {selectedNames} {previewName} {sortField} {sortDir}
+      onSortColumn={onSortColumn}
+      onActivate={onActivate}
+      onNavigatePath={(p) => onNavigatePath?.(p)}
+      onPreviewPath={(p) => onPreviewPath?.(p)}
+      {onSelectNames} {tapOpens}
+    />
+  {/key}
 {:else if mode === "list"}
   <FilesListView
     {entries} {dirPath} {busy} {variant} {uid}

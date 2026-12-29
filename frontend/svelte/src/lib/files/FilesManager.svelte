@@ -4,8 +4,8 @@
   import { createFilesActions, isDraftDirty, type FilesActionsDeps } from "./files-actions.ts";
   import { createAtlasActions, type AtlasUiBag } from "./files-atlas-actions.ts";
   import { type FilesState } from "./files-controller.ts";
-  import { normalizeViewMode } from "./files-select-actions.ts";
-  import { mountFilesWorkspace, type SavedFilesDraft } from "./files-mount.ts";
+  import { modesFor, normalizeViewMode, type FilesViewMode } from "./files-view-modes.ts";
+  import { mountFilesWorkspace, type FilesManagerProps, type SavedFilesDraft } from "./files-mount.ts";
   import { type FsUsageInfo, type UploadProgressState } from "./files-extended-api.ts";
   import { filterAndSortEntries, visibleFileSelection, type FileTypeFilter, type SortDir, type SortField } from "./files-meta.ts";
   import { buildPathSegments } from "./files-path-utils.ts";
@@ -14,7 +14,7 @@
   import { createInitialAtlasUi, hydrateAtlasUi, persistAtlasUi } from "./files-atlas-keys.ts";
   import { canTabGoBack, canTabGoForward, getActiveTab, recordTabNavigation, setActivePane } from "./files-workspace-state.ts";
   import FilesOpsPanel from "./FilesOpsPanel.svelte";
-  import FilesChromeHeader, { type FilesViewMode } from "./FilesChromeHeader.svelte";
+  import FilesChromeHeader from "./FilesChromeHeader.svelte";
   import FilesChromeParts from "./FilesChromeParts.svelte";
   import FilesSortBar from "./FilesSortBar.svelte";
   import FilesUploadBar from "./FilesUploadBar.svelte";
@@ -27,19 +27,15 @@
   import FilesWorkspaceBars from "./FilesWorkspaceBars.svelte";
   import FilesSplitPane from "./FilesSplitPane.svelte";
   import { setWinState } from "../shell/window-feature-state.ts";
-  import type { ChromeProfile } from "../shell/chrome-profile.ts";
-  import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
+  import { designProfileFor } from "../shell/shell-design.ts";
   import { dragEntries, fileDrop, forwardRowClick, marqueeSelect } from "./files-row-gestures.ts";
   import "./files.css";
-  let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: {
-    winId?: string; initialPath?: string; resolvedChrome?: ChromeProfile;
-    onPathChange?: (path: string) => void; onDirtyChange?: (dirty: boolean) => void;
-    onOpenInMediaViewer?: (path: string) => void; onMobileNavChange?: (nav: MobileNavSpec | null) => void;
-  } = $props();
+  let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: FilesManagerProps = $props();
   const uid = $props.id();
   let design = $derived(designProfileFor(resolvedChrome)), variant = $derived(design.filesVariant);
   let isMobileVariant = $derived(variant === "ios-files" || variant === "android-files");
   let view = $state<FilesState>({ kind: "loading", path: "~" }), viewMode = $state<FilesViewMode>("list");
+  let displayedMode = $derived(modesFor(variant).includes(viewMode) ? viewMode : "list");
   let sortField = $state<SortField>("name"), sortDir = $state<SortDir>("asc"), showHidden = $state(true);
   let fileType = $state<FileTypeFilter>("all"), filterText = $state(""), selectedName = $state<string | null>(null), selectedNames = $state<Set<string>>(new Set());
   let sidebarOpen = $state(false), openMenuName = $state<string | null>(null), dragActive = $state(false);
@@ -89,10 +85,14 @@
     ui: atlasUi, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = v; },
     get controller() { return controller; }, get headerApi() { return headerApi; },
     navigateTo: actions.navigateTo, closePreview: actions.closePreview, toggleQuickLook: actions.toggleQuickLook,
-    draftHeld: actions.draftHeld, goParent: actions.goParent, toggleHidden: () => { showHidden = !showHidden; }, startRename: actions.startRename, handleActivateEntry: actions.handleActivateEntry, setMode: actions.setMode,
+    draftHeld: actions.draftHeld, goParent: actions.goParent, toggleHidden: () => { showHidden = !showHidden; }, startRename: renameSelected, handleActivateEntry: actions.handleActivateEntry, setMode: actions.setMode,
   });
   const follower = createPathFollower(untrack(() => initialPath), actions.navigateTo);
   $effect(() => { const next = initialPath; untrack(() => follower.changed(next, view.path)); });
+  function renameSelected(name: string) {
+    actions.startRename(name);
+    if (renamingName === name && ["browser", "tree", "gallery"].includes(displayedMode)) atlas.setModeAndTab("list");
+  }
   const openStorage = () => { atlasUi.storageOpen = !atlasUi.storageOpen; if (atlasUi.storageOpen && view.kind === "ready") void actions.loadUsage(view.path); };
   const runCommand = (id: FilesCommandId) => dispatchFilesCommand(id, {
     setMode: atlas.setModeAndTab, toggleHidden: () => { showHidden = !showHidden; }, openNewTab: atlas.openNewTab,
@@ -132,7 +132,7 @@
   ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={{ onUpload: actions.uploadInto, onFiles: (drag, dest, mode) => void atlas.transferAcrossPanes(mode, drag.dirPath, drag.entries.map((e) => e.name), dest) }}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
   <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
-    canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} {viewMode}
+    canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} viewMode={displayedMode}
     previewOpen={view.kind === "ready" && view.preview.kind !== "idle"} splitOpen={atlasUi.workspace.splitOpen} opsOpen={atlasUi.opsOpen} storageOpen={atlasUi.storageOpen}
     bookmarked={currentBookmarked} shelfCount={atlasUi.shelfItems.length} canUndo={atlasUi.undoStack.undo.length > 0} canRedo={atlasUi.undoStack.redo.length > 0}
     bind:filterText bind:fileType bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
@@ -144,7 +144,7 @@
     onToggleSplit={() => atlas.toggleSplit()} onToggleOps={() => { atlasUi.opsOpen = !atlasUi.opsOpen; }} onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }}
     onToggleStorage={openStorage} onOpenQuickJump={() => { atlasUi.quickJumpOpen = !atlasUi.quickJumpOpen; }}
     onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = !atlasUi.commandPaletteOpen; }} onUndo={() => void atlas.runUndoOrRedo("undo")} onRedo={() => void atlas.runUndoOrRedo("redo")} />
-  <FilesWorkspaceBars {uid} {view} {folderTitle} {filteredEntries} {diskUsage} {usageLoading} {showHidden} bookmarked={currentBookmarked} {atlasUi} selectedNames={[...visibleSelection]} {atlas}
+  <FilesWorkspaceBars {variant} {uid} {view} {folderTitle} {filteredEntries} {diskUsage} {usageLoading} {showHidden} bookmarked={currentBookmarked} {atlasUi} selectedNames={[...visibleSelection]} {atlas}
     onJump={actions.navigateTo} onRunCommand={runCommand} onRefreshUsage={() => { if (view.kind === "ready") void actions.loadUsage(view.path); }} onPreviewEntry={(e) => actions.openFile(e)} />
   <FilesUploadBar bind:this={uploadBar} {uid} currentPath={view.path} {dragActive} {uploading} {uploadCount} progress={uploadProgress} clash={uploadClash?.names ?? null}
     onPickFiles={(items) => void actions.handleUpload(items)} onResolveClash={(choice) => void actions.resolveUploadClash(choice)} />
@@ -176,7 +176,7 @@
             <FolderOverview {variant} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
               onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
             {#if filteredEntries.length > 0}
-              <FilesEntryPane mode={viewMode === "grid" ? "grid" : viewMode === "tree" ? "tree" : viewMode === "columns" ? "table" : "list"} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
+              <FilesEntryPane mode={displayedMode} listing={ready.entries} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}
                 onActivate={actions.handleActivateEntry} onSelectNames={actions.selectNames} tapOpens={isMobileVariant} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => actions.openFile(p)} onPreview={(e) => actions.openFile(e)}

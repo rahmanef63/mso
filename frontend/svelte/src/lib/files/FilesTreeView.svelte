@@ -1,35 +1,22 @@
 <script lang="ts">
+  import FilesSortHeader from "./FilesSortHeader.svelte";
   import { bytes } from "../format.ts";
-  import { listDirectory, type FsEntryMeta } from "./files-api.ts";
-  import { entryVisualFor } from "./files-icon-theme.ts";
-  import { entryBadgeText, entryKindLabel, filterAndSortEntries, formatMtime, type SortDir, type SortField } from "./files-meta.ts";
+  import type { FsEntryMeta } from "./files-api.ts";
+  import FilesEntryLabel from "./FilesEntryLabel.svelte";
+  import { entryKindLabel, filterAndSortEntries, formatMtime, type SortDir, type SortField } from "./files-meta.ts";
   import { pickAction } from "../shell/pick-gesture.ts";
-  import { joinFsPath } from "./files-path-utils.ts";
-
-  type FlatTreeRow = {
-    entry: FsEntryMeta;
-    parentPath: string;
-    fullPath: string;
-    depth: number;
-  };
+  import type { FilesPresentation } from "../shell/shell-design.ts";
+  import { SvelteSet } from "svelte/reactivity";
+  import { folderBranches, type BranchRow } from "./files-branches.ts";
+  import FilesColumns from "./FilesColumns.svelte";
 
   let {
-    entries,
-    dirPath,
-    busy,
-    selectedName,
-    selectedNames,
-    previewName,
-    showHidden,
-    sortField,
-    sortDir,
-    onSortColumn,
-    onActivate,
-    onNavigatePath,
-    onPreviewPath,
-    onSelectNames,
-    tapOpens = false,
+    entries, columns = false, variant, dirPath, busy, selectedName, selectedNames, previewName,
+    showHidden, sortField, sortDir, onSortColumn, onActivate, onNavigatePath, onPreviewPath,
+    onSelectNames, tapOpens = false,
   }: {
+    columns?: boolean;
+    variant?: FilesPresentation;
     entries: readonly FsEntryMeta[];
     dirPath: string;
     busy: boolean;
@@ -47,72 +34,68 @@
     tapOpens?: boolean;
   } = $props();
 
-  let expanded = $state<Record<string, boolean>>({});
-  let childrenMap = $state<Record<string, FsEntryMeta[]>>({});
-  let loadingMap = $state<Record<string, boolean>>({});
-  let errorMap = $state<Record<string, string>>({});
+  const apple = $derived(variant === "finder" || variant === "ios-files");
+  const branches = $derived(folderBranches(dirPath));
+  const expanded = new SvelteSet<string>();
   let activePath = $state<string | null>(null);
-  let activeController: AbortController | undefined;
+  let tree = $state<HTMLUListElement>();
 
   $effect(() => {
-    void dirPath;
-    activeController?.abort();
-    expanded = {};
-    childrenMap = {};
-    loadingMap = {};
-    errorMap = {};
+    const current = branches;
+    expanded.clear();
     activePath = null;
+    return current.dispose;
   });
 
-  async function toggleExpand(fullPath: string) {
-    if (expanded[fullPath]) {
-      const next = { ...expanded };
-      delete next[fullPath];
-      expanded = next;
-      return;
-    }
-    expanded = { ...expanded, [fullPath]: true };
-    if (childrenMap[fullPath]) return;
-    loadingMap = { ...loadingMap, [fullPath]: true };
-    const nextErr = { ...errorMap };
-    delete nextErr[fullPath];
-    errorMap = nextErr;
-    const ctrl = new AbortController();
-    activeController = ctrl;
-    try {
-      const listing = await listDirectory(fullPath, ctrl.signal);
-      if (ctrl.signal.aborted) return;
-      childrenMap = { ...childrenMap, [fullPath]: listing.entries };
-    } catch {
-      if (ctrl.signal.aborted) return;
-      errorMap = { ...errorMap, [fullPath]: "Could not expand folder" };
-    } finally {
-      const nextLoad = { ...loadingMap };
-      delete nextLoad[fullPath];
-      loadingMap = nextLoad;
-    }
+  function rowsFor(path: string, depth: number) {
+    const items = depth === 0 ? entries : filterAndSortEntries(branches.folders.get(path)?.entries ?? [],
+      { showHidden, sort: { field: sortField, dir: sortDir } });
+    return branches.rows(path, items, depth);
   }
 
-  let rows = $derived.by(() => {
-    const out: FlatTreeRow[] = [];
-    const walk = (items: readonly FsEntryMeta[], parent: string, depth: number) => {
-      for (const entry of items) {
-        const fullPath = joinFsPath(parent, entry.name);
-        out.push({ entry, parentPath: parent, fullPath, depth });
-        if (entry.kind === "dir" && expanded[fullPath] && depth < 5) {
-          const kids = childrenMap[fullPath];
-          if (kids && kids.length > 0) {
-            const sorted = filterAndSortEntries(kids, { query: "", showHidden, sort: { field: sortField, dir: sortDir } });
-            walk(sorted, fullPath, depth + 1);
-          }
-        }
+  const rows = $derived.by(() => {
+    const result: BranchRow[] = [];
+    function walk(path: string, depth: number) {
+      for (const row of rowsFor(path, depth)) {
+        result.push(row);
+        if (row.entry.kind === "dir" && expanded.has(row.fullPath) && (apple || depth < 5)) walk(row.fullPath, depth + 1);
       }
-    };
-    walk(entries, dirPath, 0);
-    return out;
+    }
+    walk(dirPath, 0);
+    return result;
   });
 
-  function handleRowClick(row: FlatTreeRow, event: MouseEvent) {
+  function toggleExpand(path: string) {
+    if (busy || expanded.delete(path)) return;
+    expanded.add(path);
+    void branches.load(path);
+  }
+
+  function treeKey(event: KeyboardEvent, row: BranchRow, index: number) {
+    if (!apple || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    let target = index;
+    if (event.key === "ArrowDown") target++;
+    else if (event.key === "ArrowUp") target--;
+    else if (event.key === "Home") target = 0;
+    else if (event.key === "End") target = rows.length - 1;
+    else if (event.key === "ArrowRight" && row.entry.kind === "dir") {
+      if (!expanded.has(row.fullPath)) toggleExpand(row.fullPath);
+      else if (rows[index + 1]?.parentPath === row.fullPath) target++;
+    } else if (event.key === "ArrowLeft") {
+      if (expanded.has(row.fullPath)) toggleExpand(row.fullPath);
+      else target = rows.findIndex(item => item.fullPath === row.parentPath);
+    } else return;
+    event.preventDefault();
+    if (target !== index) tree?.children[target]?.querySelector<HTMLElement>(".tree-open-btn")?.focus();
+  }
+
+  function selected(row: BranchRow) {
+    const name = row.entry.name;
+    return row.depth ? activePath === row.fullPath : selectedNames.has(name)
+      || (!selectedNames.size && !activePath && (selectedName === name || previewName === name));
+  }
+
+  function handleRowClick(row: BranchRow, event: MouseEvent) {
     const again = activePath === row.fullPath;
     if (row.depth === 0) {
       activePath = null;
@@ -125,33 +108,32 @@
     if (row.entry.kind === "dir") onNavigatePath(row.fullPath);
     else onPreviewPath(row.fullPath);
   }
-
-  const sortArrow = (field: SortField) => (sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 </script>
 
-<div class="finder-table-shell" data-view-mode="tree">
-  <div class="finder-list-head" role="group" aria-label="Sort files">
-    <button type="button" class="finder-col-btn is-name" onclick={() => onSortColumn("name")}>Name{sortArrow("name")}</button>
-    <button type="button" class="finder-col-btn is-date" onclick={() => onSortColumn("mtime")}>Date Modified{sortArrow("mtime")}</button>
-    <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn("size")}>Size{sortArrow("size")}</button>
-    <button type="button" class="finder-col-btn is-kind" onclick={() => onSortColumn("kind")}>Kind{sortArrow("kind")}</button>
-  </div>
-  <ul class="entry-list finder-tree-list" role="tree" aria-label="Folder tree">
-    {#each rows as row (row.fullPath)}
-      {@const visual = entryVisualFor(row.entry)}
-      {@const isSelected = (row.depth > 0 && activePath === row.fullPath) || (row.depth === 0 && (selectedNames.has(row.entry.name) || (selectedNames.size === 0 && !activePath && (selectedName === row.entry.name || previewName === row.entry.name))))}
-      {@const isExpanded = Boolean(expanded[row.fullPath])}
-      {@const isLoading = Boolean(loadingMap[row.fullPath])}
-      <li class="entry-item tree-item" class:selected={isSelected} role="treeitem" aria-selected={isSelected} aria-expanded={row.entry.kind === "dir" ? isExpanded : undefined}
+{#if columns && apple}
+  {#key dirPath}
+    <FilesColumns root={dirPath} {branches} {rowsFor} {busy} {selected}
+      activate={handleRowClick} {onNavigatePath} onSelectNames={(names) => { activePath = null; onSelectNames(names); }} />
+  {/key}
+{:else}
+<div class="finder-table-shell" class:is-finder-table={variant === "finder"} data-view-mode="tree">
+  <FilesSortHeader {sortField} {sortDir} {onSortColumn} />
+  <ul class="entry-list finder-tree-list" bind:this={tree} role="tree" aria-multiselectable="true" aria-label="Folder tree">
+    {#each rows as row, index (row.fullPath)}
+      {@const isSelected = selected(row)}
+      {@const isExpanded = expanded.has(row.fullPath)}
+      {@const status = isExpanded ? branches.folders.get(row.fullPath)?.status : undefined}
+      <li aria-level={row.depth + 1} aria-busy={status === "loading"} class="entry-item tree-item" class:finder-stripe={variant === "finder" && index % 2 === 0} class:selected={isSelected} role="treeitem" aria-selected={isSelected} aria-expanded={row.entry.kind === "dir" ? isExpanded : undefined}
         draggable={!busy} data-entry-row={row.depth === 0 ? row.entry.name : undefined} data-entry-name={row.entry.name} data-entry-dir={row.parentPath} data-entry-kind={row.entry.kind}
-        data-drop-dir={row.entry.kind === "dir" ? row.fullPath : undefined}>
+        data-drop-dir={row.entry.kind === "dir" ? row.fullPath : row.parentPath}>
         <div class="tree-row-grid" style:--tree-depth={row.depth}>
           <div class="tree-name-cell">
             {#if row.entry.kind === "dir"}
               <button
                 type="button"
                 class="tree-twist"
-                class:is-open={isExpanded}
+                class:is-open={isExpanded} disabled={busy} aria-expanded={isExpanded}
+                onkeydown={(event) => treeKey(event, row, index)}
                 aria-label={isExpanded ? `Collapse ${row.entry.name}` : `Expand ${row.entry.name}`}
                 onclick={(e) => { e.stopPropagation(); void toggleExpand(row.fullPath); }}
               >
@@ -167,29 +149,23 @@
               class:selected={isSelected}
               disabled={busy}
               data-entry-open={row.depth === 0 ? row.entry.name : undefined}
+              title={row.entry.name} onkeydown={(event) => treeKey(event, row, index)}
               onclick={(e) => handleRowClick(row, e)}
             >
               <span class="tree-drag" data-drag-handle>
-              {#if visual.kind === "folder"}
-                <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
-              {:else if visual.kind === "image" || visual.kind === "audio" || visual.kind === "video"}
-                <span class="list-media-dot" style:background={visual.gradient} aria-hidden="true"></span>
-              {:else}
-                <span class="doc-card" aria-hidden="true">
-                  <span class="doc-card-ext" style:--badge-color={visual.color}>{visual.badge || entryBadgeText(row.entry)}</span>
-                </span>
-              {/if}
-              <span class="entry-label">{row.entry.name}</span>
+                <FilesEntryLabel entry={row.entry} folder={row.folder} thumbnails={apple} />
               </span>
-              {#if isLoading}<span class="tree-meta-note">Loading...</span>{/if}
-              {#if errorMap[row.fullPath]}<span class="tree-meta-err">{errorMap[row.fullPath]}</span>{/if}
             </button>
           </div>
           <span class="finder-cell-date">{row.entry.mtime ? formatMtime(row.entry.mtime) : "-"}</span>
           <span class="finder-cell-size">{row.entry.kind === "file" ? bytes(row.entry.size) : "-"}</span>
           <span class="finder-cell-kind">{entryKindLabel(row.entry)}</span>
         </div>
+        {#if status === "loading" || status === "error"}
+          <span class="tree-status" role="status">{status === "loading" ? "Loading folder…" : "Could not expand folder"}</span>
+        {/if}
       </li>
     {/each}
   </ul>
 </div>
+{/if}

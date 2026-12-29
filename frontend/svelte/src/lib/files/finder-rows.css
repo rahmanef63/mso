@@ -37,7 +37,7 @@
       overflow: auto;
       scroll-padding-top: var(--finder-head);
 
-      & .finder-list-head, & .entry-row {
+      & .finder-list-head, & .entry-row, & .tree-row-grid {
         grid-template-columns: var(--file-columns);
         padding: 0;
         gap: 0;
@@ -128,10 +128,10 @@
       & .finder-cell-size { padding-right: 16px; }
       @container file-table (max-width: 38rem) {
         & .finder-cell-size { padding-right: 34px; }
-        & .entry-row, & .finder-list-head { --file-columns: minmax(0, 1fr) 7rem; }
+        & .entry-row, & .finder-list-head, & .tree-row-grid { --file-columns: minmax(0, 1fr) 7rem; }
       }
       @container file-table (max-width: 24rem) {
-        & .entry-row, & .finder-list-head { --file-columns: minmax(0, 1fr); }
+        & .entry-row, & .finder-list-head, & .tree-row-grid { --file-columns: minmax(0, 1fr); }
         & .entry-row .entry-name { padding-right: 34px; }
       }
       & .entry-check { width: 13px; height: 13px; }
@@ -158,6 +158,37 @@
         font-weight: 510;
       }
       & .finder-cell-kind { padding-right: 34px; }
+
+      /* Outline shares the list grid and header. Its disclosure replaces the checkbox. */
+      &[data-view-mode="tree"] {
+        --view-row: var(--finder-pitch);
+        --view-check: var(--finder-pitch);
+        --tree-open-height: var(--finder-pitch);
+        --tree-open-padding: 0;
+        --file-gap: 0;
+        & .finder-list-head { min-height: var(--finder-head); }
+        & .finder-col-btn.is-name { padding-left: 50px; }
+        & .finder-col-btn.is-size, & .finder-cell-size { text-align: start; }
+        & .tree-item { padding: 0; }
+        & .finder-tree-list > .tree-item:not(.is-drop-target) { background: transparent; }
+        & .tree-name-cell {
+          gap: 0;
+          padding-inline-start: calc(10px + clamp(0px, var(--tree-depth) * 1rem, 40%));
+        }
+        & .tree-open-btn {
+          height: auto;
+          gap: 5px;
+          color: inherit;
+          background: transparent;
+        }
+        & .list-thumbnail { margin-inline: -1px; }
+        & .tree-open-btn :is(.folder-glyph, .doc-card) { margin-inline: 1px; }
+        & .entry-label, & :is(.finder-cell-date, .finder-cell-size, .finder-cell-kind) {
+          line-height: var(--finder-pitch);
+          font-size: var(--compact-body);
+          font-weight: 510;
+        }
+      }
 
       /* Paint empty space without adding rows to selection or virtualization. */
       & .entry-list::after {

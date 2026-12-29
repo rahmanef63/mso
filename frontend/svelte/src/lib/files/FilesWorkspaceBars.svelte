@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { FilesPresentation } from "../shell/shell-design.ts";
   import type { FsEntryMeta } from "./files-api.ts";
   import type { FilesState } from "./files-controller-types.ts";
   import type { FsUsageInfo } from "./files-extended-api.ts";
@@ -15,6 +16,7 @@
   type AtlasActions = ReturnType<typeof createAtlasActions>;
 
   let {
+    variant,
     uid,
     view,
     folderTitle = "Files",
@@ -31,6 +33,7 @@
     onRefreshUsage,
     onPreviewEntry,
   }: {
+    variant: FilesPresentation;
     uid: string;
     view: FilesState;
     folderTitle?: string;
@@ -51,6 +54,7 @@
   let busy = $derived(view.kind === "ready" && view.busy);
   let activeTab = $derived(getActiveTab(atlasUi.workspace));
   let commands = $derived(buildFilesCommands({
+    variant,
     showHidden,
     splitOpen: atlasUi.workspace.splitOpen,
     splitDirection: atlasUi.workspace.splitDirection,

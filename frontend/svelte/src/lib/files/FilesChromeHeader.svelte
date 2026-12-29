@@ -7,12 +7,10 @@
   import FilesTypeFilter from "./FilesTypeFilter.svelte";
   import type { FileTypeFilter } from "./files-entry-meta.ts";
   import type { FilesPresentation } from "../shell/shell-design.ts";
-  import { viewModeLabel } from "./files-select-actions.ts";
+  import { FILE_VIEWS, modesFor, viewModeLabel, type FilesViewMode } from "./files-view-modes.ts";
 
-  export type FilesViewMode = "list" | "grid" | "columns" | "tree";
   export type PathCrumb = { label: string; path: string };
   const SORT_FIELDS = { name: "Name", mtime: "Date modified", kind: "Kind", size: "Size" };
-  const VIEW_MODES: readonly FilesViewMode[] = ["grid", "list", "columns", "tree"];
 
   let {
     onCopyPath, variant, path, folderTitle, pathSegments, canGoParent,
@@ -44,6 +42,7 @@
     onUndo?: () => void; onRedo?: () => void;
   } = $props();
 
+  let modes = $derived(modesFor(variant));
   let explorer = $derived(variant === "explorer"), finder = $derived(variant === "finder");
   let ios = $derived(variant === "ios-files"), mobile = $derived(ios || variant === "android-files");
   let filter: HTMLInputElement, location: FilesLocation;
@@ -76,9 +75,14 @@
   <hr />
   <button type="button" onclick={onToggleSortDir}>{@render glyph("direction")}Sort {sortDir === "asc" ? "descending" : "ascending"}</button>
 {/snippet}
-{#snippet views()}
-  {#each VIEW_MODES as mode}
-    <button type="button" aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>{viewModeLabel(mode)}</button>
+{#snippet views(icons = false)}
+  {#each modes as mode}
+    <button type="button" class:file-command={icons && finder} title={viewModeLabel(mode)} aria-label={viewModeLabel(mode)}
+      aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>
+      {#if icons}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={FILE_VIEWS[mode].path}/></svg>
+      {:else}{viewModeLabel(mode)}{/if}
+    </button>
   {/each}
 {/snippet}
 {#snippet mobileCommands()}
@@ -157,18 +161,10 @@
     {:else}
       {#if finder}
         <div class="file-modes" role="group" aria-label="Finder view mode">
-          {#each VIEW_MODES as mode, i}
-            <button type="button" class="file-command" title={viewModeLabel(mode)} aria-label={viewModeLabel(mode)}
-              aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={["M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z","M4 6h16M4 12h16M4 18h16",
-                  "M4 5h16v14H4zM10 5v14M4 12h16","M5 5v14M5 9h5M5 15h5M10 9h9M10 15h9"][i]}/>
-              </svg>
-            </button>
-          {/each}
+          {@render views(true)}
         </div>
       {:else}
-        {#if ios}<div class="touch-modes" role="group" aria-label="View">{@render views()}</div>{/if}
+        {#if ios}<div class="touch-modes" role="group" aria-label="View">{@render views(true)}</div>{/if}
         <FilesMenu label="View">{@render views()}</FilesMenu>
       {/if}
       {#if !ios}{@render newFolder(finder || mobile)}{/if}

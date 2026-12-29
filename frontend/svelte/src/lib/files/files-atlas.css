@@ -736,8 +736,8 @@
   gap: 8px;
   flex: 1 1 auto;
   min-width: 0;
-  padding: 2px 4px !important;
-  min-height: 28px !important;
+  padding: var(--tree-open-padding, 2px 4px) !important;
+  min-height: var(--tree-open-height, 28px) !important;
   text-align: left !important;
 }
 

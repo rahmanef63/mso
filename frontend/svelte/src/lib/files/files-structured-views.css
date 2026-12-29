@@ -87,7 +87,7 @@
     background: transparent;
     color: inherit;
   }
-  & .tree-open-btn { height: max(var(--view-row), calc(1.5 * var(--view-type) + .25rem)); }
+  & .tree-open-btn { flex-basis: 0; height: max(var(--view-row), calc(1.5 * var(--view-type) + .25rem)); }
   & :is(.exp-name, .entry-label, .exp-glyph) {
     min-width: 0;
     white-space: nowrap;
@@ -122,7 +122,18 @@
     color: var(--muted);
   }
   & .tree-twist-spacer { width: var(--view-check); }
-  & .tree-name-cell { padding-inline-start: min(35%, calc(var(--tree-depth, 0) * 1rem)); }
+  & .tree-name-cell {
+    /* Keep the disclosure and filename reachable even in a deep, narrow pane. */
+    padding-inline-start: clamp(0px, calc(var(--tree-depth, 0) * 1rem), min(40%, 100% - var(--view-check) - 6rem));
+  }
+  & .tree-twist svg { width: 1rem; height: 1rem; }
+  & .tree-item { flex-wrap: wrap; gap: 0; }
+  & .tree-status {
+    flex: 1 0 100%;
+    padding-inline: var(--view-inset);
+    font-size: var(--view-small);
+    overflow-wrap: anywhere;
+  }
   & .finder-col-btn.is-name { padding-inline-start: calc(var(--view-check) + .5rem); }
   & .entry-check { margin: 0; }
   & :is(.tree-item, .exp-row):hover:not(.selected, .is-drop-target) { background: var(--fill); }

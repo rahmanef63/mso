@@ -1,0 +1,143 @@
+.files-shell .files-main:not(.has-preview, .has-split):has(> .entry-pane > .files-gallery) {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.files-shell .files-main > .entry-pane:has(> .files-gallery) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.files-shell .files-gallery {
+  --gallery-type: var(--feature-command-type);
+  container: files-gallery / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(6rem, 1fr) auto auto;
+  gap: var(--feature-gap);
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+.files-shell.is-ios-files .files-gallery {
+  --gallery-type: var(--touch-body);
+}
+
+.files-shell .files-gallery :is(.gallery-stage, .gallery-item) {
+  display: grid;
+  place-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  border-radius: var(--feature-panel-radius);
+  box-shadow: none;
+}
+
+.files-shell .files-gallery .gallery-stage {
+  position: relative;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--muted) 6%, transparent);
+}
+
+.files-shell .gallery-art {
+  position: absolute;
+  inset: 6px;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  container-type: size;
+  pointer-events: none;
+}
+
+.files-shell .gallery-art .list-img-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-width: 0;
+  min-height: 0;
+}
+
+.files-shell .gallery-art svg {
+  width: min(90cqmin, 14rem);
+  height: min(90cqmin, 14rem);
+}
+
+.files-shell .gallery-document {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: min(72cqmin, 11rem);
+  aspect-ratio: 4 / 5;
+  background: var(--panel-solid);
+  color: var(--text);
+  font-size: min(20cqmin, 2rem);
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-top-width: min(9cqmin, 1rem);
+  border-radius: min(10cqmin, var(--feature-panel-radius));
+}
+
+.files-shell .gallery-caption {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2em var(--feature-gap);
+  color: var(--muted);
+  font-size: var(--gallery-type);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.files-shell .gallery-caption strong {
+  flex-basis: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.files-shell .gallery-strip {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+
+.files-shell .gallery-track {
+  position: relative;
+  height: 68px;
+  margin-inline: auto;
+}
+
+.files-shell .files-gallery .gallery-item {
+  position: absolute;
+  top: 4px;
+  width: 68px;
+  height: 60px;
+}
+
+.files-shell .files-gallery .gallery-item:is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.files-shell .files-gallery .gallery-item[aria-current="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.files-shell .files-gallery button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+@container files-gallery (max-width: 24rem) {
+  .files-shell .gallery-caption {
+    column-gap: 0.5em;
+    font-size: var(--feature-command-type);
+  }
+}

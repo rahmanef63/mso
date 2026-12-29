@@ -157,6 +157,9 @@ export async function runInteractionChecks({ check, openSeededPage }) {
         const frame = page.locator('[data-win-app="devices"]');
         const title = frame.locator(".win-bar");
         const corner = frame.locator('[data-resize-dir="se"]');
+        // The title bar shrinks to the sidebar once Devices loads its split layout.
+        const split = frame.locator(".access-layout.split");
+        await split.waitFor();
         await title.waitFor();
         const original = await frame.boundingBox();
         for (const dir of ["nw", "n", "ne"]) {
@@ -187,6 +190,7 @@ export async function runInteractionChecks({ check, openSeededPage }) {
 
         await title.dblclick();
         assert.equal(await frame.getAttribute("data-maximized"), "true");
+        await split.waitFor();
         const maximized = await frame.boundingBox();
         await drag(page, title, 300, 245);
         await page.keyboard.press("Escape");

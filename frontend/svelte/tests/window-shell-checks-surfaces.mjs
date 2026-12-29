@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
+import { measureProcessToolbar, mockProcesses } from "./window-shell-checks-panel-layout.mjs";
 import { checkDashboardWindows } from "./window-shell-checks-dashboard.mjs";
 
-const profiles = ["macos", "windows", "ios", "android", "dashboard"];
-
 export async function runSurfaceChecks({ check, browser, base }) {
-  for (const profile of profiles) {
+  for (const profile of ["macos", "windows", "ios", "android", "dashboard"]) {
     await check(`${profile} feature toolbar adapts to its own width`, async () => {
       const mobile = profile === "ios" || profile === "android";
       const page = await browser.newPage({
@@ -20,31 +19,13 @@ export async function runSurfaceChecks({ check, browser, base }) {
           localStorage.setItem("mso:onboarding:v1", "done");
           localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios", override }));
         }, profile);
-        await page.route("**/api/v1/sys/processes", (route) => route.fulfill({
-          json: [
-            { pid: 101, name: "fixture", status: "running", cpu: 1, mem: 2 },
-            { pid: 102, name: "worker", status: "sleeping", cpu: 5, mem: 1 },
-          ],
-        }));
+        await mockProcesses(page);
         await page.goto(`${base}/processes`);
         const frame = page.locator(`[data-chrome="${profile}"][data-win-app="processes"]`);
         const search = frame.locator('input[type="search"]');
         await search.waitFor({ state: "visible", timeout: 20_000 });
-        if (!mobile) await frame.evaluate((el) => { el.style.width = "312px"; });
-        const sizes = await frame.evaluate((el) => {
-          const body = el.querySelector(".win-body");
-          const header = body.querySelector(".feature-header");
-          const field = header.querySelector('input[type="search"]').getBoundingClientRect();
-          const button = header.querySelector("button").getBoundingClientRect();
-          return {
-            container: getComputedStyle(body).containerName,
-            padding: getComputedStyle(body).padding,
-            overflow: body.scrollWidth - body.clientWidth,
-            secondRow: field.bottom <= button.top,
-            fieldHeight: field.height, buttonHeight: button.height,
-            inset: field.left - body.getBoundingClientRect().left,
-          };
-        });
+        const sizes = await measureProcessToolbar(frame, mobile);
+        if (!mobile) assert.equal(sizes.width, 312);
         assert.equal(sizes.container, "feature");
         assert.equal(sizes.padding, "0px");
         assert.ok(sizes.inset >= 8 && sizes.inset <= 20, `${profile} search inset is ${sizes.inset}px`);
