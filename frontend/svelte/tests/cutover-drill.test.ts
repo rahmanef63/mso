@@ -3,7 +3,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { runCutoverDrill, shellHostArtifact } from "../../../scripts/cutover-drill.mjs";
+import { shellHostArtifact } from "../../../scripts/lib/cutover-host.mjs";
+import { runCutoverDrill } from "../../../scripts/cutover-drill.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DRILL_SCRIPT = path.join(REPO_ROOT, "scripts/cutover-drill.mjs");
