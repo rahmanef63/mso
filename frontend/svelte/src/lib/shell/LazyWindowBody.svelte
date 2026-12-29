@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Component } from "svelte";
+  import { rememberJellykitWindow } from "../jellykit/jellykit-history";
   import LazyProgress from "./LazyProgress.svelte";
   import { hasOperatorAccess } from "./shell-registry";
   import type { Session } from "../host-api";
@@ -40,6 +41,10 @@
     onOpenInMediaViewer?: (path: string) => void;
     onMobileNavChange?: (winId: string, nav: MobileNavSpec | null) => void;
   } = $props();
+
+  $effect(() => {
+    if (win.app === "jellykit" && layout.focused === win.id) rememberJellykitWindow(win.id, win.payload);
+  });
 
   type AnySliceComponent = Component<Record<string, unknown>>;
   type Loader = () => Promise<{ default: unknown }>;
@@ -174,6 +179,8 @@
         winId: win.id,
         appId: win.app,
         initialCategory: win.payload,
+        // WorkspaceRoot supplies its generic setWindowPayload callback under this legacy prop.
+        onCategoryPathChange: (path: string) => onFilesPathChange(win.id, path),
         onOpenCategoryWindow,
       };
     }

@@ -25,6 +25,12 @@ it("exchanges a fresh ticket for a host-only cookie and rechecks revocation and 
   const cookie = exchange!.headers.getSetCookie()[0]; expect(cookie).toContain("__Host-mso-managed-app="); expect(cookie).not.toMatch(/Domain=/i); expect(cookie).toContain("Secure"); expect(cookie).toContain("HttpOnly");
   const request = new Request("https://hermes.mso.example.com/", { headers: { cookie: cookie.split(";")[0] } });
   expect(await auth.managedAppSession(request, "hermes")).not.toBeNull();
+  const pair = cookie.split(";")[0];
+  expect(await auth.managedAppSession(new Request(request.url, { headers: { cookie: pair + "; " + pair } }), "hermes")).toBeNull();
+  const repeat = new Request(request.url + "?__mso_app_launch=1", { headers: { cookie: pair, "sec-fetch-dest": "iframe" } });
+  const bootstrap = await auth.gateManagedApp(repeat, "hermes");
+  expect(await bootstrap?.text()).toContain("__mso_app_bootstrap.js");
+  expect(await auth.gateManagedApp(request, "hermes")).toBeNull();
   device.role = "operator"; expect(await auth.managedAppSession(request, "hermes")).toBeNull();
   expect((await auth.gateManagedApp(new MsoRequest("https://hermes.mso.example.com/__mso_app_auth", { method: "POST", headers: { origin: "https://hermes.mso.example.com", authorization: "Bearer " + ticket } }), "hermes"))?.status).toBe(401);
   // Operator remains allowed on non-terminal managed apps (e.g. n8n).

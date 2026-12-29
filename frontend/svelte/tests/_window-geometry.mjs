@@ -129,3 +129,20 @@ export const measureMenubar = (page) => page.evaluate(() => {
     overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
 });
+
+export async function checkMenubarResize(page, height) {
+  // Exercise the same bar across the 52rem breakpoint, including re-expansion.
+  const telemetry = page.locator('.macos-menubar [data-status="telemetry"]');
+  for (const nextWidth of [832, 768, 1440]) {
+    await page.setViewportSize({ width: nextWidth, height });
+    await telemetry.waitFor({ state: nextWidth === 1440 ? "visible" : "hidden" });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const resized = await measureMenubar(page);
+    assert.ok(resized, `${nextWidth} menubar missing after resize`);
+    assert.equal(resized.telemetryVisible, nextWidth === 1440, `${nextWidth} telemetry after resize`);
+    assert.deepEqual(resized.collisions, [], `${nextWidth} status collision after resize`);
+    assert.equal(resized.overflowX, false, `${nextWidth} overflow after resize`);
+    if (nextWidth === 1440) assert.equal(resized.menus.length, 7);
+  }
+  console.log("PASS menubar resize 1440 → 832 → 768 → 1440");
+}

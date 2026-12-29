@@ -3,6 +3,7 @@
 // session route in app/api/v1/managed-apps/[id]/session/handler.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { APP_BRANDS } from "../src/lib/managed-apps/appdeck-catalog.ts";
 import { buildProbeRequest, initialProbeDraft, parseProbeResult } from "../src/lib/managed-apps/appdeck-probe.ts";
 import { parseProxyFrame, proxyFrameUrl, requestProxyFrame } from "../src/lib/managed-apps/appdeck-proxy.ts";
 import { signal } from "./managed-apps-refactor-fixtures.ts";
@@ -82,10 +83,10 @@ test("probe parser refuses foreign shapes instead of rendering them", () => {
 test("proxy frame URL is the app host root with the ticket in the fragment", () => {
   assert.equal(
     proxyFrameUrl("https://hermes.mso.example.com", TICKET),
-    `https://hermes.mso.example.com/#app_ticket=${TICKET}`,
+    `https://hermes.mso.example.com/?__mso_app_launch=1#app_ticket=${TICKET}`,
   );
-  assert.equal(proxyFrameUrl("https://hermes.mso.example.com:8443", TICKET), `https://hermes.mso.example.com:8443/#app_ticket=${TICKET}`);
-  assert.equal(proxyFrameUrl("https://hermes.mso.example.com/", TICKET), `https://hermes.mso.example.com/#app_ticket=${TICKET}`);
+  assert.equal(proxyFrameUrl("https://hermes.mso.example.com:8443", TICKET), `https://hermes.mso.example.com:8443/?__mso_app_launch=1#app_ticket=${TICKET}`);
+  assert.equal(proxyFrameUrl("https://hermes.mso.example.com/", TICKET), `https://hermes.mso.example.com/?__mso_app_launch=1#app_ticket=${TICKET}`);
   for (const [origin, ticket] of [
     ["http://hermes.mso.example.com", TICKET],
     ["https://u:p@hermes.mso.example.com", TICKET],
@@ -110,6 +111,7 @@ test("only Orca and T3 may frame a pairing document, and only their own canonica
   const framed = new URL(proxyFrameUrl("https://orca.mso.example.com", TICKET, undefined, "orca", pairing)!);
   assert.equal(framed.origin, "https://orca.mso.example.com");
   assert.equal(framed.pathname, "/web-index.html");
+  assert.equal(framed.search, "?__mso_app_launch=1");
   // The pairing token survives; the ticket joins it in the same fragment.
   assert.equal(framed.hash, `#pairing=abc123&app_ticket=${TICKET}`);
 
@@ -119,6 +121,7 @@ test("only Orca and T3 may frame a pairing document, and only their own canonica
   const cases: [string, string | undefined, unknown][] = [
     // A non-pairing app may not redirect its own frame.
     ["hermes.mso.example.com", "hermes", "https://hermes.mso.example.com/web-index.html#pairing=abc"],
+    ["t3.mso.example.com", "t3", "https://demo@t3.mso.example.com/pair#token=test"],
     // Another origin, another path, a query, an empty token, or no app id.
     ["orca.mso.example.com", "orca", "https://evil.example.com/web-index.html#pairing=abc"],
     ["orca.mso.example.com", "orca", "https://orca.mso.example.com/web-index.html?x=1#pairing=abc"],
@@ -136,7 +139,7 @@ test("only Orca and T3 may frame a pairing document, and only their own canonica
 
 test("proxy frame parser refuses an origin the route would never have issued", () => {
   assert.deepEqual(parseProxyFrame({ origin: "https://orca.mso.example.com", ticket: TICKET }), {
-    origin: "https://orca.mso.example.com", url: `https://orca.mso.example.com/#app_ticket=${TICKET}`,
+    origin: "https://orca.mso.example.com", url: `https://orca.mso.example.com/?__mso_app_launch=1#app_ticket=${TICKET}`,
   });
   for (const bad of [
     null, {}, { origin: "https://orca.mso.example.com" }, { ticket: TICKET },
@@ -159,7 +162,7 @@ test("requestProxyFrame fetches the session route and maps refusal statuses", as
   assert.equal(seen[0]!.url, "/api/v1/managed-apps/t3/session");
   assert.equal(seen[0]!.init?.method, "GET");
   assert.equal(seen[0]!.init?.cache, "no-store");
-  assert.equal(frame.url, `https://t3.mso.example.com/pair#token=xyz&app_ticket=${TICKET}`);
+  assert.equal(frame.url, `https://t3.mso.example.com/pair?__mso_app_launch=1#token=xyz&app_ticket=${TICKET}`);
 
   const notServed: typeof fetch = async () => Response.json({ error: "unavailable" }, { status: 404 });
   await assert.rejects(requestProxyFrame("hermes", signal, notServed), /does not serve app dashboards on their own host/);
@@ -171,4 +174,8 @@ test("requestProxyFrame fetches the session route and maps refusal statuses", as
   await assert.rejects(requestProxyFrame("orca", signal, notReady), /runtime is not ready/);
   const broken: typeof fetch = async () => Response.json({ origin: 1 }, { status: 200 });
   await assert.rejects(requestProxyFrame("hermes", signal, broken), /authorization response is invalid/);
+});
+
+test("Orca fallback matches the documented local dashboard endpoint", () => {
+  assert.equal(APP_BRANDS.orca.port, 6769);
 });

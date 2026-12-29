@@ -266,13 +266,19 @@ export async function proxy(request: MsoRequest) {
     // that reach is exactly what the origin split exists to remove.
     if (MUTATING.has(request.method) && crossOriginMutation(request))
       return blocked();
-    if (pathname === "/_next" || pathname.startsWith("/_next/"))
+    // Rust may already have applied the prefix. A marker is only a routing hint:
+    // the authoritative host above chooses the app and the session gate still runs.
+    const prefix = proxyPrefix(managedApp);
+    const prefixed = request.headers.get(MANAGED_APP_HOST_HEADER) === managedApp &&
+      (pathname === prefix || pathname.startsWith(prefix + "/"));
+    const appPath = prefixed ? pathname.slice(prefix.length) || "/" : pathname;
+    if (appPath === "/_next" || appPath.startsWith("/_next/"))
       return notFound();
 
     // The production server owns upgrades and validates live authority in both
     // directions. Stock Next rewrites cannot revoke an already-open socket.
     if (WEBSOCKET_UPGRADE.test(request.headers.get("upgrade") ?? "")) return notFound();
-    const gate = await gateManagedApp(request, managedApp);
+    const gate = await gateManagedApp(request, managedApp, appPath);
     if (gate) return gate;
 
     const headers = new Headers(request.headers);
@@ -284,12 +290,10 @@ export async function proxy(request: MsoRequest) {
     // the request can carry an https loopback origin while the socket is plain HTTP.
     // A different origin is fetched upstream instead of served here, and the marker
     // is stripped on the way back.
-    const path = `${proxyPrefix(managedApp)}${pathname.replace(/\/+$/, "")}`;
+    const path = `${prefix}${appPath.replace(/\/+$/, "")}`;
     return MsoResponse.rewrite(
       new URL(`${path}${request.msoUrl.search}`, request.msoUrl.origin),
-      {
-        request: { headers },
-      },
+      { request: { headers } },
     );
   }
 

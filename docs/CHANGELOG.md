@@ -4,12 +4,17 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-29
+
+**Faster**
+
+- `shell` load the demo banner only in demo mode
+
 ## 2026-12-28
 
 **Added**
 
 - `rust` list, search and stream files in the shell host
-- `files` share thumbnails and folder navigation across Gallery, Columns and Tree
 - `rust` answer file reads and disk usage in the shell host
 - `shell` share workspace palette, typography and focus across desktop and touch layouts
 - `shell` align device lists, settings search and file actions across responsive layouts
@@ -17,29 +22,39 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `rust` fill peer grant keys through the getrandom 0.4 API
 - `install` pin the public installer to v0.3.1
+- `macos` honor the compact menubar breakpoint and test resizing in both directions
+- `embedded-apps` restore Jellykit visits and align socket sessions and Rust response errors
+- `embedded-apps` restore managed launches and bound Rust proxy responses
+- `cli` preserve the command hint in deep validation worktrees
+- `release` restore frozen Svelte dependencies before ship finalization
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
 - `shell` preserve touch targets and workflow tabs in wide iOS windows
 - `shell` align Alfa title weight and use the supported offline model fixture
 - `shell` keep the docked inspector clear of tablet window controls
 
+**Faster**
+
+- `ci` verify the committed Svelte release once and retire obsolete fixtures
+
 **Changed**
 
 - `shell` move the Control Center session card into its own component
 - `shell` move the window controls out of WindowFrame
 - `shell` move the window area out of WorkspaceRoot
-- `files` keep shell input types with the mount contract
 - `shell` move the Android quick settings shade into its own component
 - `shell` share grouped touch corners across Files, Settings and Processes
 
 **Tests**
 
-- `shell` share the process fixture and toolbar measurements
-- `shell` measure loaded panels before dragging or resizing their windows
+- await every property check for fast-check 5
+- `rust` use octal zero for the locked file fixture
 - `shell` press a drag handle only after its layout settles
 - `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
+- `macos` keep breakpoint assertions with the existing geometry probes
 
 **Docs**
 
@@ -1586,14 +1601,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `git` isolate remote-authority assertions from operator git config
 - `env` list ORCA_BIN as a bridge-only knob
-
-## 2026-10-21
-
-**Added**
-
-- `cli` print the mso ai reply text instead of SSE frames
-- `infra` add Linear provider and route Composio key kinds by header
-
-**Fixed**
-
-- `deps` pin vite 8.2.4 to clear GHSA-587h-7wmj-h5pm

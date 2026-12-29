@@ -38,6 +38,23 @@ pub fn build_csp_header(nonce: &str) -> String {
     )
 }
 
+/// Only named managed hosts and the opt-in T3 workspace may be framed externally.
+pub(crate) fn shell_csp(nonce: &str, config: &crate::managed::ManagedHostConfig) -> String {
+    let mut policy = build_csp_header(nonce);
+    policy.push_str("; frame-src 'self' https://app.t3.codes");
+    let managed = crate::managed::MANAGED_APP_IDS.iter().filter_map(|id| config.managed_app_host(id));
+    for host in managed.chain(config.extra_frame_hosts.iter().cloned()) {
+        if host.len() <= 253 && host.contains('.') && host.split('.').all(|label| {
+            !label.is_empty() && label.len() <= 63 && !label.starts_with('-') && !label.ends_with('-')
+                && label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        }) {
+            policy.push_str(" https://");
+            policy.push_str(&host);
+        }
+    }
+    policy
+}
+
 /// Injects a per-request CSP `nonce` attribute into HTML `<script>` opening tags
 /// so SvelteKit's static bootstrap script executes without `'unsafe-inline'`.
 pub fn inject_script_nonces(html: &str, nonce: &str) -> String {
@@ -95,6 +112,27 @@ mod tests {
         let out = inject_script_nonces(html, "abc123");
         assert!(out.contains("<script nonce=\"abc123\">boot()</script>"));
         assert!(out.contains("<script nonce=\"abc123\" type=\"module\" src=\"/a.js\"></script>"));
+    }
+
+    #[test]
+    fn shell_allows_named_frames_while_refusing_to_be_framed() {
+        use crate::managed::ManagedHostConfig;
+        let template = ManagedHostConfig::from_template(Some("{id}.apps.example.test"));
+        let policy = shell_csp("abc", &template);
+        assert!(policy.contains("frame-ancestors 'none'; frame-src 'self' https://app.t3.codes "));
+        assert!(policy.contains(" https://hermes.apps.example.test "));
+        assert_eq!(policy.matches("https://").count(), 7);
+        let explicit = template.clone().with_embeds(
+            Some("https://browser.example.test/"), Some("https://flow.example.test/editor"),
+        );
+        let p = shell_csp("abc", &explicit);
+        assert!(p.ends_with(" https://browser.example.test https://flow.example.test"));
+        let bad = template.with_embeds(Some("https://abc.example.test/a"), Some("https://a@bad.test/x"));
+        assert_eq!(shell_csp("abc", &bad), policy);
+        for invalid in ["{id}.*.test", "{id}.example.test; script-src *", "{id}.example.test/path"] {
+            let hosts = ManagedHostConfig::from_template(Some(invalid));
+            assert_eq!(shell_csp("abc", &hosts), shell_csp("abc", &ManagedHostConfig::default()));
+        }
     }
 
     #[test]

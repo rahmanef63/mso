@@ -9,17 +9,25 @@ bound to loopback `127.0.0.1:3773` by default.
 
 ## 1. Split-origin framing & CSP containment
 
-T3 Code sends `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on
-its HTTP responses. MSO serves T3 Code strictly through its dedicated split-origin host
-(`https://t3.<managed-app-host>` from `NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE`):
+MSO offers a dedicated managed host and a separate opt-in T3 Connect window.
+The parent permits only named HTTPS frame origins. An upstream denying framing
+still controls its own document. Use the provided dashboard link or the official
+T3 Connect link in a separate tab when the browser refuses an embed.
 
-- **Response header allowlist**: `lib/managed-apps/proxy-headers.ts` strips upstream
-  `X-Frame-Options` and rewrites `Set-Cookie` / `Location` headers to the isolated app origin.
-- **CSP intersection**: `lib/managed-apps/proxy-csp.ts` overrides `frame-ancestors` to the
-  cockpit origin while preserving T3 Code's asset, WebSocket (`wss://`), worker, and
-  `'wasm-unsafe-eval'` requirements.
+- The Rust host and managed route preserve upstream X-Frame-Options and tighten
+  frame-ancestors. DENY or a disjoint ancestor list prevents framing.
+- The managed launch flag forces the bootstrap even for a returning user. The
+  short-lived app ticket travels in the fragment, never in the query. Only the
+  exact same-origin ticket exchange receives its bearer. The vendor receives no
+  cockpit cookies, Authorization header or app ticket from the proxy.
+- Rust handles bounded HTTP replies up to 4 MiB including headers. It waits at
+  most 10 seconds per idle read and 60 seconds in total for the response.
+  This is not an unbounded event-stream transport.
+- The optional CAMOUFOX_VIEWER_ORIGIN and N8N_PUBLIC_URL only add their own
+  configured HTTPS host to the shell CSP. Application and cookie-scope checks
+  still apply. Wildcard and arbitrary runtime registry domains are not granted.
 - **WebSocket relay**: `lib/managed-apps/socket-policy.ts` gates upgrades on a live MSO
-  Operator/Owner device session and continuously re-authorizes open sockets.
+  authorized device session and continuously re-authorizes open sockets.
 
 ## 2. Lifecycle & supply-chain verification
 
@@ -39,9 +47,9 @@ its HTTP responses. MSO serves T3 Code strictly through its dedicated split-orig
 
 ## 3. Roles & operational boundaries
 
-- **Roles**: Viewer is denied; Operator and Owner are allowed (`lib/auth/app-access.ts`).
+- **Roles**: Viewer is denied. Operator and Owner may open T3 Connect. The managed server requires Owner (`lib/auth/app-access.ts`).
 - **T3 authentication**: T3 Code keeps its own authentication/pairing model (`t3 pair`,
-  `t3 auth`) behind MSO's outer Operator/Owner device session gate.
+  `t3 auth`) behind MSO's managed session gate.
 - **DNS / tunnel prerequisite**: embedded iframe access requires routing `t3.<managed-app-host>`
   (for example `t3-mso.example.com`) to the MSO server port with `Host` preserved.
 

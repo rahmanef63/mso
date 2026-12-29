@@ -78,7 +78,7 @@ describe("gateManagedApp actual bootstrap JS execution in isolated VM", () => {
     const sandbox = {
       location: {
         pathname: "/editor",
-        search: "",
+        search: "?__mso_app_launch=1",
         hash: "#pairing=enc_v1_secret_code_xyz&app_ticket=bearer_ticket_token_123",
         reload: reloadMock,
       },

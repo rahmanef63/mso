@@ -32,6 +32,7 @@ pub struct ParsedRequest {
     pub cookie: Option<String>,
     pub authorization: Option<String>,
     pub mcp: McpRoutingHeaders,
+    pub(crate) app_headers: crate::proxy::managed_http::AppHeaders,
     pub accept: Option<String>,
     pub accept_encoding: Option<String>,
     pub if_none_match: Option<String>,
@@ -72,7 +73,7 @@ fn append_header(header: &mut Option<String>, value: &str) {
     combined.push_str(value);
 }
 
-fn set_mcp_header(slot: &mut Option<String>, value: &str) -> Result<(), ReadError> {
+fn set_single_header(slot: &mut Option<String>, value: &str) -> Result<(), ReadError> {
     if slot.is_some() || value.chars().any(char::is_control) {
         return Err(ReadError::BadRequest);
     }
@@ -91,7 +92,7 @@ fn read_before(stream: &mut TcpStream, buf: &mut [u8], deadline: Instant) -> Res
     }
 }
 
-fn is_token(name: &str) -> bool {
+pub(crate) fn is_token(name: &str) -> bool {
     !name.is_empty()
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
 }
@@ -144,6 +145,8 @@ where
     let mut authorization = None;
     let is_mcp = target.split('?').next() == Some("/mcp");
     let mut mcp = McpRoutingHeaders::default();
+    let mut app_headers = crate::proxy::managed_http::AppHeaders::default();
+    let app_exchange = method == "POST" && target == "/__mso_app_auth";
     let mut accept = None;
     let mut accept_encoding = None;
     let mut if_none_match = None;
@@ -176,26 +179,26 @@ where
                 "host" if host.is_some() => return Err(ReadError::BadRequest),
                 "host" => host = Some(val.to_string()),
                 "x-forwarded-host" => x_forwarded_host = Some(val.to_string()),
-                "cookie" => cookie = Some(val.to_string()),
-                "authorization" if authorization.is_some() && is_integration_setup(&method, &target) => {
+                "cookie" => set_single_header(&mut cookie, val)?,
+                "authorization" if authorization.is_some() && (app_exchange || is_integration_setup(&method, &target)) => {
                     return Err(ReadError::BadRequest);
                 }
                 "authorization" => authorization = Some(val.to_string()),
-                "mcp-protocol-version" if is_mcp => set_mcp_header(&mut mcp.protocol_version, val)?,
-                "mcp-method" if is_mcp => set_mcp_header(&mut mcp.method, val)?,
-                "mcp-name" if is_mcp => set_mcp_header(&mut mcp.name, val)?,
+                "mcp-protocol-version" if is_mcp => set_single_header(&mut mcp.protocol_version, val)?,
+                "mcp-method" if is_mcp => set_single_header(&mut mcp.method, val)?,
+                "mcp-name" if is_mcp => set_single_header(&mut mcp.name, val)?,
                 "accept" => accept = Some(val.to_string()),
                 "accept-encoding" => append_header(&mut accept_encoding, val),
                 "if-none-match" => append_header(&mut if_none_match, val),
                 "range" => append_header(&mut range, val),
                 "if-range" => has_if_range = true,
                 "last-event-id" => last_event_id = Some(val.to_string()),
-                "origin" if origin.is_some() && crate::setup_cors::is_setup(&target) => {
-                    return Err(ReadError::BadRequest);
-                }
-                "origin" => origin = Some(val.to_string()),
-                "sec-fetch-site" => sec_fetch_site = Some(val.to_string()),
-                "sec-fetch-dest" => sec_fetch_dest = Some(val.to_string()),
+                "origin" => set_single_header(&mut origin, val)?,
+                "sec-fetch-site" => set_single_header(&mut sec_fetch_site, val)?,
+                "sec-fetch-dest" => set_single_header(&mut sec_fetch_dest, val)?,
+                "x-forwarded-proto" => append_header(&mut app_headers.proto, val),
+                "x-t3-orchestration-protocol" => set_single_header(&mut app_headers.t3, val)?,
+                "x-hermes-session-token" => set_single_header(&mut app_headers.hermes, val)?,
                 "content-type" => content_type = Some(val.to_string()),
                 "upgrade" => upgrade = Some(val.to_string()),
                 "connection" => connection = Some(val.to_string()),
@@ -251,6 +254,7 @@ where
         cookie,
         authorization,
         mcp,
+        app_headers,
         accept,
         accept_encoding,
         if_none_match,

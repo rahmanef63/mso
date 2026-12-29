@@ -13,6 +13,7 @@ pub enum HostClass {
 pub struct ManagedHostConfig {
     template: Option<String>,
     app_ids: Vec<String>,
+    pub(crate) extra_frame_hosts: Vec<String>,
 }
 
 impl Default for ManagedHostConfig {
@@ -29,8 +30,24 @@ impl ManagedHostConfig {
             .map(ToString::to_string);
         Self {
             template: parsed,
+            extra_frame_hosts: Vec::new(),
             app_ids: MANAGED_APP_IDS.iter().map(|id| (*id).to_string()).collect(),
         }
+    }
+
+    /// Only origins explicitly named at startup. Do not infer any parent
+    /// domain or fetch configuration on the request path.
+    pub fn with_embeds(mut self, viewer: Option<&str>, n8n: Option<&str>) -> Self {
+        for (raw, root_only) in [(viewer, true), (n8n, false)] {
+            let Some(url) = raw.and_then(|s| s.trim().strip_prefix("https://")) else { continue };
+            if url.contains(['?', '#', '\\']) || url.chars().any(char::is_whitespace) { continue; }
+            let (host, path) = url.split_once('/').unwrap_or((url, ""));
+            if root_only && !path.is_empty() || path.starts_with('/') || path.split('/').any(|s| matches!(s, "." | "..")) {
+                continue;
+            }
+            self.extra_frame_hosts.push(host.to_ascii_lowercase());
+        }
+        self
     }
 
     pub fn split_origin_enabled(&self) -> bool {

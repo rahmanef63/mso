@@ -1,8 +1,11 @@
 mod alfa;
 mod index;
+mod body;
+mod managed_response;
+pub(crate) mod managed_http;
 
 use crate::http::{is_integration_setup, McpRoutingHeaders};
-use crate::managed::{has_dot_segment, is_blocked_managed_path, managed_app_proxy_target, MANAGED_APP_HOST_HEADER};
+use crate::managed::{has_dot_segment, is_blocked_managed_path, managed_app_proxy_target};
 use crate::origin::HostOrigin;
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -199,7 +202,7 @@ pub struct ProxyResponse {
 #[derive(Debug, Clone, Copy)]
 enum UpstreamMode<'a> {
     Api { forward_authorization: bool },
-    ManagedApp(&'a str),
+    ManagedApp(&'a str, Option<&'a crate::http::ParsedRequest>),
 }
 
 pub fn match_route_policy(target: &str) -> Option<RoutePolicy> {
@@ -259,6 +262,15 @@ pub fn forward_managed_app_request(
     app_id: &str,
     req: &ForwardRequest<'_>,
 ) -> ProxyResponse {
+    forward_managed_http(upstream, app_id, req, None)
+}
+
+pub(crate) fn forward_managed_http(
+    upstream: &HostOrigin,
+    app_id: &str,
+    req: &ForwardRequest<'_>,
+    incoming: Option<&crate::http::ParsedRequest>,
+) -> ProxyResponse {
     if is_blocked_managed_path(req.target) {
         return ProxyResponse {
             status: 404,
@@ -274,7 +286,7 @@ pub fn forward_managed_app_request(
         return json_error(413, "request_too_large");
     }
     let rewritten = managed_app_proxy_target(app_id, req.target);
-    forward_upstream(upstream, req.method, &rewritten, req, UpstreamMode::ManagedApp(app_id), None)
+    forward_upstream(upstream, req.method, &rewritten, req, UpstreamMode::ManagedApp(app_id, incoming), None)
 }
 
 fn forward_upstream(
@@ -305,14 +317,14 @@ fn forward_upstream(
         .unwrap_or(&upstream.host);
     let default_accept = match mode {
         UpstreamMode::Api { .. } => "application/json",
-        UpstreamMode::ManagedApp(_) => "*/*",
+        UpstreamMode::ManagedApp(..) => "*/*",
     };
     let accept = req.accept.filter(|v| !v.is_empty()).unwrap_or(default_accept);
 
     let mut wire = format!("{method} {target} HTTP/1.1\r\nHost: {host_header}\r\nConnection: close\r\n");
     push_header_if_safe(&mut wire, "Accept", Some(accept));
     let setup = matches!(mode, UpstreamMode::Api { .. }) && crate::setup_cors::is_setup(target);
-    if !setup {
+    if !setup && matches!(mode, UpstreamMode::Api { .. }) {
         push_header_if_safe(&mut wire, "Cookie", req.cookie);
     }
     push_header_if_safe(&mut wire, "Origin", req.origin);
@@ -333,9 +345,7 @@ fn forward_upstream(
             push_header_if_safe(&mut wire, "Authorization", req.authorization);
         }
         UpstreamMode::Api { forward_authorization: false } => {}
-        UpstreamMode::ManagedApp(app_id) => {
-            push_header_if_safe(&mut wire, MANAGED_APP_HOST_HEADER, Some(app_id));
-        }
+        UpstreamMode::ManagedApp(app_id, incoming) => managed_http::append(&mut wire, app_id, req, incoming),
     }
     if !req.body.is_empty() {
         let ct = req.content_type.unwrap_or("application/json");
@@ -352,6 +362,10 @@ fn forward_upstream(
         return json_error(502, "upstream_write_failed");
     }
 
+    if matches!(mode, UpstreamMode::ManagedApp(..)) {
+        return managed_response::read(&mut stream, method, mode)
+            .unwrap_or_else(|code| json_error(502, code));
+    }
     let mut raw = Vec::new();
     let mut buf = [0u8; 8192];
     loop {
@@ -395,6 +409,12 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: 
     let head = std::str::from_utf8(&raw[..sep]).ok()?;
     let body_raw = &raw[sep + 4..];
 
+    let (mut response, chunked) = parse_headers(head, mode, is_mcp, setup)?;
+    response.body = if chunked { decode_chunked(body_raw)? } else { body_raw.to_vec() };
+    Some(response)
+}
+
+fn parse_headers(head: &str, mode: UpstreamMode<'_>, is_mcp: bool, setup: Option<&ForwardRequest<'_>>) -> Option<(ProxyResponse, bool)> {
     let mut lines = head.split("\r\n");
     let status_line = lines.next()?;
     let mut parts = status_line.split_whitespace();
@@ -434,8 +454,7 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: 
                 }
                 // Bun decides how its own documents, shared files and feature assets are
                 // sandboxed. Dropping one of these serves them as plain cockpit pages.
-                "content-security-policy" | "x-frame-options" | "permissions-policy"
-                    if matches!(mode, UpstreamMode::Api { .. }) =>
+                "content-security-policy" | "x-frame-options" | "permissions-policy" =>
                 {
                     extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
@@ -445,9 +464,9 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: 
                 "location" if (300..400).contains(&status) => {
                     extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
-                "location" | "cache-control" | "content-security-policy" | "etag"
-                | "last-modified" | "vary"
-                    if matches!(mode, UpstreamMode::ManagedApp(_)) =>
+                "cache-control" | "etag" | "last-modified" | "vary"
+                | "accept-ranges" | "content-range" | "cdn-cache-control" | "cloudflare-cdn-cache-control"
+                    if matches!(mode, UpstreamMode::ManagedApp(..)) =>
                 {
                     extra_headers.push((name.trim().to_string(), v.to_string()));
                 }
@@ -455,8 +474,7 @@ fn parse_http_response(raw: &[u8], mode: UpstreamMode<'_>, is_mcp: bool, setup: 
             }
         }
     }
-    let body = if chunked { decode_chunked(body_raw)? } else { body_raw.to_vec() };
-    Some(ProxyResponse { status, content_type, extra_headers, body })
+    Some((ProxyResponse { status, content_type, extra_headers, body: Vec::new() }, chunked))
 }
 
 pub(crate) fn decode_chunked(mut input: &[u8]) -> Option<Vec<u8>> {
@@ -515,8 +533,11 @@ mod tests {
                     Content-Security-Policy: sandbox\r\n\
                     PERMISSIONS-POLICY: clipboard-write=(), usb=()\r\n\
                     X-Frame-Options: SAMEORIGIN\r\n\r\n";
-        for forward_authorization in [false, true] {
-            let mode = UpstreamMode::Api { forward_authorization };
+        for mode in [
+            UpstreamMode::Api { forward_authorization: false },
+            UpstreamMode::Api { forward_authorization: true },
+            UpstreamMode::ManagedApp("hermes", None),
+        ] {
             let absent = parse_http_response(b"HTTP/1.1 200 OK\r\n\r\n", mode, false, None).unwrap();
             assert!(absent.extra_headers.is_empty());
             let response = parse_http_response(raw, mode, false, None).unwrap();
@@ -530,8 +551,6 @@ mod tests {
                 ]
             );
         }
-        let managed = parse_http_response(raw, UpstreamMode::ManagedApp("hermes"), false, None).unwrap();
-        assert_eq!(managed.extra_headers, vec![("Content-Security-Policy".into(), "sandbox".into())]);
     }
 
     #[test]

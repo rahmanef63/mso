@@ -1,3 +1,5 @@
+import { jellykitHistoryWindow, jellykitRoute } from "../jellykit/jellykit-history.ts";
+
 export type WinId = string;
 export type WindowRect = { x: number; y: number; w: number; h: number };
 export type SnapZone = "left" | "right" | "top" | "bottom" | "tl" | "tr" | "bl" | "br" | "full";
@@ -283,13 +285,18 @@ export function createWindowStore(initial?: ShellLayoutState) {
     /** Prefers the window already showing this path. `exact` refuses to retarget another one. */
     focusApp(app: string, payload?: unknown, exact = false): boolean {
       const all = state.order.filter((id) => state.windows[id]?.app === app);
-      const path = extractPathPayload(payload);
-      const same = path === null ? [] : all.filter((id) => extractPathPayload(state.windows[id].payload) === path);
-      if (exact && path !== null && same.length === 0) return false;
+      const path = routePath(app, payload);
+      const same = path === null ? [] : all.filter((id) => routePath(app, state.windows[id].payload) === path);
+      // A visit may refer to one of several instances, or an in-window hub switch.
+      const visit = app === "jellykit" ? jellykitHistoryWindow() : undefined;
+      const prior = visit && all.includes(visit) ? visit : undefined;
+      if (!prior && (exact || app === "jellykit") && path !== null && same.length === 0) return false;
       const ids = same.length ? same : all;
       if (ids.length === 0) return false;
-      const top = ids.reduce((a, b) => (state.windows[a].z >= state.windows[b].z ? a : b));
-      patch(top, { minimized: false, z: topZ(state) + 1, payload: payload !== undefined ? payload : state.windows[top].payload }, top);
+      const top = prior ?? ids.reduce((a, b) => (state.windows[a].z >= state.windows[b].z ? a : b));
+      const current = state.windows[top].payload;
+      const next = app === "jellykit" ? (same.includes(top) ? current : path) : (payload !== undefined ? payload : current);
+      patch(top, { minimized: false, z: topZ(state) + 1, payload: next }, top);
       return true;
     },
     setWindowPayload(id: WinId, payload: unknown) {
@@ -341,6 +348,12 @@ export function extractPathPayload(payload: unknown): string | null {
   return isRecord(payload) && typeof payload.path === "string" && payload.path.trim() ? payload.path : null;
 }
 
+// The palette uses a bare category, while history supplies a slash-prefixed route.
+// An empty category denotes the hub. File paths remain case- and slash-sensitive.
+function routePath(app: string, payload: unknown): string | null {
+  return app === "jellykit" ? jellykitRoute(payload) : extractPathPayload(payload);
+}
+
 /** Files opens at `~` and then reports the real folder. That is one visit, not two. */
 export function resolvesHomePath(previous: ShellLayoutState, next: ShellLayoutState): boolean {
   if (!next.focused || previous.focused !== next.focused || next.windows[next.focused].app !== "files") return false;
@@ -352,7 +365,7 @@ export function stateToUrl(state: ShellLayoutState, slugs: AppSlugMap): string {
   const win = state.focused ? state.windows[state.focused] : undefined;
   if (!win || win.minimized) return "/";
   const slug = encodeURIComponent(slugs[win.app] ?? win.app);
-  const rawPath = extractPathPayload(win.payload);
+  const rawPath = routePath(win.app, win.payload);
   if (!rawPath) return `/${slug}`;
   const encoded = rawPath.replace(/^\/+/, "").split("/").filter(Boolean).map(encodeURIComponent).join("/");
   return encoded ? `/${slug}/${encoded}` : `/${slug}`;

@@ -1,12 +1,8 @@
 // The containment policy the managed-app proxy puts on the iframe, and the merge
 // that keeps the upstream's own hardening instead of replacing it with ours.
-// Ours is the only policy the browser sees: the response allowlist in
-// proxy-headers.ts never copies the upstream `content-security-policy` (it carries
-// `frame-ancestors 'none'`, which would un-frame the app). Dropping it wholesale
-// also threw away real hardening — live OpenClaw pins its two inline scripts by
-// sha256 and grants no 'unsafe-inline' at all — so the upstream policy is now
-// INTERSECTED into ours per directive: a source survives only if BOTH policies
-// allow it, and the emitted directive is the tighter of the two.
+// Rebuild the CSP from the bounded app policy and the upstream restrictions.
+// Upstream restrictions on framing still apply, including when the only
+// authorized way to use the app is in a separate browser tab.
 // Server-only (pins injected shim by hash via node:crypto). proxy-headers.ts must not import it.
 
 type Policy = Map<string, string[]>;
@@ -25,41 +21,13 @@ export interface PolicyMount {
   cockpitOrigin?: string | null;
   /** App ID for app-scoped capability adjustments (e.g. wasm-unsafe-eval for Orca). */
   appId?: string | null;
+  frameOptions?: string | null;
 }
 
-// Containment for the iframe: it runs on the mso origin with
-// allow-same-origin, so without this any JS the upstream serves could fetch
-// /api/v1/exec with the cockpit session. CSP source expressions match fetch
-// directives by PATH PREFIX when the source ends in "/", so scoping every
-// directive to the app's absolute proxy URL leaves the rest of the origin —
-// /api/v1/exec, /api/v1/fs, /api/v1/term — outside the policy.
-// 'self' is deliberately absent everywhere: it would re-open the whole origin,
-// and a nested <iframe src="/"> would then run cockpit JS under its own CSP.
-// script/style/media stay permissive in KIND (inline, data:, blob:) because an
-// upstream with no policy of its own (Hermes) needs it — but never in ORIGIN.
-// Three deliberate calls:
-//   • no 'unsafe-eval' — grepped both installed bundles: zero `eval(`, zero
-//     `new Function(`, so it bought nothing and paid for a JIT-string sink.
-//   • worker-src is blob:-ONLY, dropping the prefix. Neither bundle constructs a
-//     Worker from a URL (every "Worker" hit is i18n copy), and worker-src also
-//     governs serviceWorker.register — which no blob: URL is eligible for — so
-//     this is what actually stops an upstream SW from outliving the window.
-//   • img-src drops `https:` root-mounted. The session cookie is Domain-widened to
-//     reach the app hosts, so a credentialed `new Image().src =
-//     "<cockpit>/api/v1/fs/raw?path=…"` fires with it and onload/onerror is an
-//     existence oracle over OS_FS_READ_ROOTS. Bytes stay unreadable and every
-//     side-effecting endpoint is POST/DELETE (CSRF-gated), but the wildcard buys
-//     nothing here: neither installed bundle references an external image host
-//     (grepped — Hermes has none at all), and one an upstream DECLARES still
-//     survives the intersection. Single-origin keeps it: there the frame is
-//     same-origin and could read the bytes outright, so the oracle is moot.
-//   • font-src keeps `https:`: webfont fetches are CORS-anonymous, so they carry no
-//     cookie and cannot be an oracle — and fonts.gstatic.com breaks visibly.
-//   • img-src/font-src carry `https:`: chat avatars and remote webfont files are
-//     inert bytes, and blocking them broke visibly. connect-src names no foreign
-//     HOST beyond what the upstream itself declares.
-//     Its one addition is the ws:// twin of the prefix (root-mounted only), which
-//     is the same origin under a scheme CSP will not match implicitly.
+// Restrict fetches to the isolated app origin, not the cockpit API. Fonts
+// are CORS-anonymous. Script, style and worker exceptions are app-specific.
+// Keep the WebSocket scheme explicit and service worker scripts blocked by
+// the proxy. A hash pin may tighten our script list but no nonce can add a host.
 // Who may frame us. The cockpit is a different origin now, so it has to be named —
 // plus 'self', because an app page nested inside another app page needs EVERY
 // ancestor allowed.
@@ -93,12 +61,13 @@ function ourPolicy(prefixUrl: string, mount: PolicyMount): Policy {
   ]);
 }
 
-// One directive is ours no matter what the upstream says: being framed by the cockpit
-// is the reason this proxy exists, so an upstream `frame-ancestors 'none'` can never
-// win. base-uri is NOT ours — nothing injects `<base href>` any more, so OpenClaw's
-// `base-uri 'none'` is honoured: strictly tighter, and the policy its own deployment
-// already runs under.
-const oursWin = (name: string): boolean => name === "frame-ancestors";
+// Preserve only already authorized exact parents. Unsupported patterns fail
+// closed. A CSP frame-ancestors can override XFO in a browser, so cover both.
+function restrictParents(mine: string[], parents?: string[]): string[] {
+  if (!parents || parents.includes("*")) return mine;
+  const kept = mine.filter((src) => parents.includes(src));
+  return kept.length ? kept : ["'none'"];
+}
 
 // Fetch directives fall back to default-src when absent (CSP3 §6.1), so OpenClaw's
 // `default-src 'self'` constrains our frame-src too. form-action/base-uri/
@@ -206,11 +175,17 @@ export function contentSecurityPolicy(
   mount: PolicyMount = {},
 ): string {
   let policy = ourPolicy(prefixUrl, mount);
+  if (mount.frameOptions != null) {
+    const allowed = mount.frameOptions.trim().toUpperCase() === "SAMEORIGIN" ? ["'self'"] : [];
+    policy.set("frame-ancestors", restrictParents(frameAncestors(mount), allowed));
+  }
   for (const theirs of upstream ? parsePolicies(upstream) : []) {
     policy = new Map(
       [...policy].map(([name, sources]) => [
         name,
-        oursWin(name) ? sources : intersect(name, sources, theirs, prefixUrl, mount),
+        name === "frame-ancestors"
+          ? restrictParents(sources, theirs.get(name))
+          : intersect(name, sources, theirs, prefixUrl, mount),
       ]),
     );
   }

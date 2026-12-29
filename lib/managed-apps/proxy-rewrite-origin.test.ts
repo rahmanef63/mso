@@ -45,6 +45,23 @@ afterEach(() => {
 });
 
 describe("the app-host rewrite keeps msoUrl's exact origin", () => {
+  it.each([
+    ["orca", "/web-index.html", "/web-index.html"],
+    ["orca", "", ""],
+    ["orca", "-other", "/api/v1/managed-apps/orca/proxy-other"],
+    ["hermes", "/x", "/api/v1/managed-apps/orca/proxy/x"],
+  ])("normalizes a single exact prefix only for the resolved app (%s, %s)", async (marker, suffix, expected) => {
+    const proxy = await loadProxy(TEMPLATE);
+    const prefix = "/api/v1/managed-apps/orca/proxy";
+    const res = await proxy(proxyReq("orca.mso.example.com", prefix + suffix + "?tab=1", {
+      headers: { [APP_HOST_HEADER]: marker },
+    }));
+    expect(stampedHost(res)).toBe("orca");
+    const url = new URL(rewriteOf(res)!);
+    expect(url.pathname).toBe(prefix + expected);
+    expect(url.search).toBe("?tab=1");
+  });
+
   it("classifies the rewrite as same-origin instead of downgrading to http", async () => {
     const proxy = await loadProxy(TEMPLATE);
     const request = proxyReq("orca.mso.example.com", "/web-index.html?tab=1");

@@ -44,7 +44,7 @@ export const APP_BRANDS: Record<string, ManagedAppBrand> = {
     id: "orca",
     name: "Orca",
     tagline: "Orchestrated worker agents and terminals",
-    port: 3781,
+    port: 6769,
     gradient: "linear-gradient(160deg,#0284c7,#1e3a8a)",
     glyph: "R",
   },

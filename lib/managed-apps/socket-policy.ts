@@ -1,5 +1,4 @@
-import { liveSessionAuthorized } from "@/lib/auth/live-authorization";
-import { MANAGED_APP_SESSION_COOKIE, verifyManagedAppSession } from "./session";
+import { managedAppSession } from "./session";
 import { CAMOUFOX_VIEWER_COOKIE, verifyCamoufoxViewerCookie } from "@/lib/camoufox/viewer-auth";
 import { getApprovedDevice } from "@/lib/auth/device-store";
 import { deviceSessionValid } from "@/lib/auth/live-session";
@@ -7,7 +6,7 @@ import { roleAtLeast } from "@/lib/auth/roles";
 import { isCamoufoxViewerHost } from "@/lib/camoufox/origin";
 import { camoufoxViewerUpstreamPath } from "@/lib/camoufox/viewer-gate";
 import { managedAppIdForHost, managedAppOrigin } from "./origin";
-import { getManagedAppDefinition, managedAppMinRole } from "./catalog";
+import { getManagedAppDefinition } from "./catalog";
 import { managedAppUpstream } from "./upstream-target";
 import { upstreamSocketHeaders } from "./proxy-headers";
 import { IS_DEMO } from "@/lib/demo";
@@ -59,16 +58,20 @@ export async function socketPolicy(request: Request, deps: SocketPolicyDeps = {}
     if (!expected) return null;
     try { if (new URL(origin).origin.toLowerCase() !== expected.toLowerCase()) return null; } catch { return null; }
   }
-  const secret = process.env.OS_SESSION_SECRET ?? "";
   let identity: string | undefined;
-  for (const value of cookieValues(request, viewer ? CAMOUFOX_VIEWER_COOKIE : MANAGED_APP_SESSION_COOKIE)) {
-    const session = viewer ? verifyCamoufoxViewerCookie(value, secret) : verifyManagedAppSession(app!, value, secret);
-    if (!session?.device_id) continue;
-    if (viewer) {
+  if (viewer) {
+    const secret = process.env.OS_SESSION_SECRET ?? "";
+    for (const value of cookieValues(request, CAMOUFOX_VIEWER_COOKIE)) {
+      const session = verifyCamoufoxViewerCookie(value, secret);
+      if (!session?.device_id) continue;
       const device = await getApprovedDevice(session.device_id);
       if (!deviceSessionValid(session, device) || !roleAtLeast(device.role, "operator")) continue;
-    } else if (!await liveSessionAuthorized(session, managedAppMinRole(app!))) continue;
-    identity = session.device_id; break;
+      identity = session.device_id;
+      break;
+    }
+  } else if (app) {
+    // The HTTP and upgrade paths must agree on a single, live app session.
+    identity = (await managedAppSession(request, app))?.device_id;
   }
   if (!identity) return null;
   let socketIdentity = identity;
