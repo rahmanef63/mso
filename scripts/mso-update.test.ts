@@ -37,7 +37,7 @@ describe("mso update without a running web API", () => {
     expect(status).not.toContain("deployment verification/restart is pending");
   });
 
-  it("refuses an offline build before dependency or .next mutation when the selected origin is unowned", () => {
+  it("refuses an offline build before dependency or Svelte build mutation when the selected origin is unowned", () => {
     const f = fixture();
     fs.rmSync(path.join(f.home, ".mso/private/gateway"), { recursive: true, force: true });
     const out = spawnSync(SCRIPT, [], { env: { ...f.env, MSO_TEST_UNOWNED_RUNTIME: "1" }, encoding: "utf8" });

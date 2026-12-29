@@ -75,13 +75,22 @@ if [ "${MSO_GATE_FULL:-0}" != "1" ] && [ "${CI:-}" != "true" ] && { [ "$CURRENT_
   fi
 fi
 
+# The full gate checks the working tree and the same committed snapshot in isolation.
+HEAD_SHA="$(git rev-parse --verify HEAD)" || fail "cannot resolve release HEAD."
+require_snapshot() {
+  local state
+  state="$(git status --porcelain --untracked-files=normal)" || fail "cannot verify release tree."
+  [ -z "$state" ] || fail "full gate requires a clean tree." "commit changes or run bun run verify for local edits."
+  [ "$(git rev-parse --verify HEAD)" = "$HEAD_SHA" ] || fail "HEAD changed during verification."
+}
+require_snapshot
+
 # Reuse a passing full-gate receipt ONLY for the exact clean HEAD SHA + unchanged gate scripts
 # (prevents losing a 10-minute gate pass when an idle SSH socket drops before push transfer).
 GATE_RECEIPT="$(git rev-parse --git-path mso-gate-verified 2>/dev/null || true)"
 GATE_KEY=""
-if [ "${CI:-}" != "true" ] && [ "${MSO_GATE_NO_CACHE:-0}" != "1" ] && [ -n "$GATE_RECEIPT" ] && [ -z "$(git status --porcelain 2>/dev/null)" ]; then
-  HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
-  GATE_HASH="$(sha256sum scripts/gates.sh scripts/verify-build.sh 2>/dev/null | sha256sum | cut -d' ' -f1 || true)"
+if [ "${CI:-}" != "true" ] && [ "${MSO_GATE_NO_CACHE:-0}" != "1" ] && [ -n "$GATE_RECEIPT" ]; then
+  GATE_HASH="$(set -o pipefail; sha256sum scripts/gates.sh scripts/verify-build.sh package.json frontend/svelte/package.json | sha256sum | cut -d' ' -f1)" || GATE_HASH=""
   if [ -n "$HEAD_SHA" ] && [ -n "$GATE_HASH" ]; then
     GATE_KEY="${HEAD_SHA}:${GATE_HASH}"
     if [ -f "$GATE_RECEIPT" ] && [ "$(cat "$GATE_RECEIPT" 2>/dev/null || true)" = "$GATE_KEY" ]; then
@@ -94,12 +103,10 @@ if [ "${CI:-}" != "true" ] && [ "${MSO_GATE_NO_CACHE:-0}" != "1" ] && [ -n "$GAT
 fi
 
 # ── Guard 1 — typecheck + lint + test + architecture/docs/features/contrast checks.
-# MSO is self-contained: a fresh clone must never depend on a sibling/private repo
-# to decide whether it is safe to push. `bun run verify` is the canonical in-repo gate.
-# (check-cycles, check-architecture, check-features, check-docs, check-contrast already
-# run inside `bun run verify` -> `bun run check`, so they are not duplicated below.)
-echo "▶ running MSO verify"
-bun run verify || fail "verify failed." "reproduce: bun run verify"
+# Standalone verify retains its change-aware Svelte path. The full gate always runs
+# the Svelte suite once in the isolated, revision-checked archive below.
+echo "▶ running MSO core verification"
+bun run verify:core || fail "core verification failed." "reproduce: bun run verify:core"
 
 # ── Guard 1b — changelog freshness guard (explicitly retained for direct `git push`).
 # NOTE: check-slices.mjs used to run here. It and all 20 slice.json were deleted on
@@ -110,13 +117,14 @@ node scripts/gen-changelog.mjs --check || fail "changelog stale — run: node sc
 # Must live HERE rather than rely on an external CI wrapper. The audit wrapper
 # can skip locally, but a release gate must fail closed on missing evidence.
 node scripts/audit.mjs --strict || fail "audit: high/critical advisory or incomplete registry evidence."
+bun run svelte:audit:strict || fail "Svelte audit: high/critical advisory or incomplete evidence."
 
-# ── Guard 1d — build. Never build in THIS directory: `next build` wipes .next
-# before compiling, while the live :4005 process may be serving from it.
-# verify-build.sh compiles a throwaway copy of HEAD instead.
+# ── Guard 1d — never overwrite the Svelte build served by an active checkout.
+require_snapshot
 MSO_GATE_BUILD_LOG="$(mktemp)"
-if bash scripts/verify-build.sh >"$MSO_GATE_BUILD_LOG" 2>&1; then
+if bash scripts/verify-build.sh --release "$HEAD_SHA" >"$MSO_GATE_BUILD_LOG" 2>&1; then
   rm -f "$MSO_GATE_BUILD_LOG"
+  require_snapshot
   echo "build: HEAD compiles (out-of-tree)."
   echo "browser: required release journeys passed (synthetic stores)."
   if [ -n "$GATE_KEY" ] && [ -n "$GATE_RECEIPT" ]; then
@@ -125,5 +133,5 @@ if bash scripts/verify-build.sh >"$MSO_GATE_BUILD_LOG" 2>&1; then
 else
   tail -n 60 "$MSO_GATE_BUILD_LOG" >&2
   rm -f "$MSO_GATE_BUILD_LOG"
-  fail "build or browser journey failed." "reproduce: bash scripts/verify-build.sh"
+  fail "build or browser journey failed." "reproduce: bash scripts/verify-build.sh --release $HEAD_SHA"
 fi
