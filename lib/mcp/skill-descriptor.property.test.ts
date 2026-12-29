@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it } from "vitest";
 import { TOOLS } from "./tools";
 import { V3_TOOLS } from "./v3/catalog";
@@ -19,9 +19,9 @@ function checkFields(full: Schema, compact: Schema) {
   if (full.items) checkFields(full.items, compact.items!);
 }
 
-it("preserves required user fields that resemble schema keywords at any object level", () => {
+it("preserves required user fields that resemble schema keywords at any object level", async () => {
   const names = fc.uniqueArray(fc.constantFrom("title", "description", "required", "type", "items", "properties", "additionalProperties"), { minLength: 1 });
-  fc.assert(fc.property(names, fc.nat(4), (fields, depth) => {
+  await fc.assert(fc.property(names, fc.nat(4), (fields, depth) => {
     let schema: Schema = { properties: Object.fromEntries(fields.map(k => [k, { type: "string" }])), required: fields };
     for (let i = 0; i < depth; i++) schema = { properties: { rows: { items: schema } }, required: ["rows"] };
     const inputSchema = { type: "object" as const, properties: schema.properties!, required: schema.required };
@@ -56,10 +56,10 @@ it("checks every legacy descriptor and all three V3 action projections against t
   }
 });
 
-it("does not leak capabilities through fallback or re-enable a negated mutation", () => {
+it("does not leak capabilities through fallback or re-enable a negated mutation", async () => {
   const scope = fc.constantFrom("read" as const, "write" as const, "exec" as const);
   const allowed = fc.subarray(TOOLS.map(t => t.name), { maxLength: 50 });
-  fc.assert(fc.property(scope, allowed, (scope, allowedTools) => {
+  await fc.assert(fc.property(scope, allowed, (scope, allowedTools) => {
     const c = { scope, allowedTools, toolProfile: "chatgpt" as const };
     const safe = searchTools(TOOLS, c, true);
     assert.ok(safe.every(t => t.scope === "read" && t.annotations?.readOnlyHint && allowedTools.includes(t.name)));
@@ -72,8 +72,8 @@ it("does not leak capabilities through fallback or re-enable a negated mutation"
   }), opts);
 });
 
-it("invalidates vectors on account, project, visibility, document, identity, TTL and eviction", () => {
-  fc.assert(fc.property(fc.string({ maxLength: 70 }), fc.string({ minLength: 1, maxLength: 25 }), (body, user) => {
+it("invalidates vectors on account, project, visibility, document, identity, TTL and eviction", async () => {
+  await fc.assert(fc.property(fc.string({ maxLength: 70 }), fc.string({ minLength: 1, maxLength: 25 }), (body, user) => {
     let now = 0;
     const index = createVectorIndex(8, () => now);
     const ctx = { actor: user, scope: "read" as const, allowedTools: ["skills_search"] };

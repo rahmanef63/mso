@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it } from "vitest";
 import { normalizeIntent, officialCue, rankCandidates, restrictToReads } from "./intent";
 import { guidePlan } from "./guide-plan";
@@ -13,8 +13,8 @@ const fixture = (id: string): SkillInfo => ({
     routing: { use_when: ["testing"], do_not_use_when: ["production"] }, lifecycle: { verify: ["check-" + id] } },
 });
 
-it("exact authorized IDs win regardless of semantic scores, array order or recipe quality", () => {
-  fc.assert(fc.property(fc.array(unit, { minLength: 1, maxLength: 25 }), fc.nat(), (scores, n) => {
+it("exact authorized IDs win regardless of semantic scores, array order or recipe quality", async () => {
+  await fc.assert(fc.property(fc.array(unit, { minLength: 1, maxLength: 25 }), fc.nat(), (scores, n) => {
     const hits = scores.map((score, i) => ({ kind: "tool", id: "tool_" + i, score }));
     const target = hits[n % hits.length];
     const mixed = [...hits, { kind: "recipe", id: target.id, score: 1 }];
@@ -27,8 +27,8 @@ it("exact authorized IDs win regardless of semantic scores, array order or recip
   }), opts);
 });
 
-it("never assigns aliases to untrusted skills or guesses a deployment target", () => {
-  fc.assert(fc.property(unit, unit, (a, b) => {
+it("never assigns aliases to untrusted skills or guesses a deployment target", async () => {
+  await fc.assert(fc.property(unit, unit, (a, b) => {
     const hits = [{ kind: "skill", trust: "official", id: "mso-agent-bootstrap", score: a },
       { kind: "skill", trust: "untrusted", id: "bootstrap", score: b }];
     assert.equal(rankCandidates(hits, "bootstrap", false).selection.status, "alias");
@@ -38,18 +38,18 @@ it("never assigns aliases to untrusted skills or guesses a deployment target", (
   }), opts);
 });
 
-it("keeps Indonesian and English negations conservative across punctuation and casing", () => {
+it("keeps Indonesian and English negations conservative across punctuation and casing", async () => {
   assert.equal(restrictToReads("deploy with no production downtime"), false);
   assert.equal(restrictToReads("rilis tanpa downtime"), false);
   const prefix = fc.constantFrom("jangan", "tanpa", "tidak boleh", "do NOT", "don't", "never", "read only", "hanya cek");
   const action = fc.constantFrom("deploy", "restart", "hapus", "delete", "change DNS", "ubah izin");
-  fc.assert(fc.property(prefix, action, fc.constantFrom(" ", "...", "\n", " / "), (p, a, space) => {
+  await fc.assert(fc.property(prefix, action, fc.constantFrom(" ", "...", "\n", " / "), (p, a, space) => {
     assert.equal(restrictToReads(p + space + a), true);
   }), opts);
 });
 
-it("topologically orders each verified dependency once and rejects cycles and untrusted prerequisites", () => {
-  fc.assert(fc.property(fc.integer({ min: 2, max: 24 }), fc.nat(), (n, k) => {
+it("topologically orders each verified dependency once and rejects cycles and untrusted prerequisites", async () => {
+  await fc.assert(fc.property(fc.integer({ min: 2, max: 24 }), fc.nat(), (n, k) => {
     const rows = Array.from({ length: n }, (_, i) => fixture(String(i)));
     const graph = new Map(rows.map(({ id }, i) => [id, i ? [String(i - 1), String(k % i)] : []]));
     const last = String(n - 1);
@@ -61,7 +61,7 @@ it("topologically orders each verified dependency once and rejects cycles and un
   }), opts);
 });
 
-it("recognizes bilingual intent fragments without promoting a project-supplied guide", () => {
+it("recognizes bilingual intent fragments without promoting a project-supplied guide", async () => {
   const examples = fc.constantFrom(
     ["mso-deploy", "upgrade", "MSO"], ["mso-deploy", "perbarui", "MSO"],
     ["mso-mcp-feature-engineering", "parameter", "tool MCP"], ["mso-mcp-feature-engineering", "MCP", "parameters"],
@@ -69,7 +69,7 @@ it("recognizes bilingual intent fragments without promoting a project-supplied g
     ["mso-service-debug", "layanan", "sering mati"], ["mso-service-debug", "service", "is down"],
     ["mso-image-editor", "edit", "a photo"], ["mso-image-editor", "sunting", "gambar"],
   );
-  fc.assert(fc.property(examples, fc.constantFrom(" ... ", " - ", "\n", " / "), fc.boolean(), ([id, a, b], sep, uppercase) => {
+  await fc.assert(fc.property(examples, fc.constantFrom(" ... ", " - ", "\n", " / "), fc.boolean(), ([id, a, b], sep, uppercase) => {
     const text = [a, b].join(sep);
     const q = normalizeIntent(uppercase ? text.toUpperCase() : text);
     const row = fixture(id);

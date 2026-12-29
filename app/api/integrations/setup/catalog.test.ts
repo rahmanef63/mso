@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -122,7 +122,7 @@ it("rejects changed setup bearers without spending the real grant", async () => 
   const { provider, connection } = await create({ ...forms.find(row => row.provider === "cloudflare")!, connection: "mutated-bearer" });
   const { token } = await openIntegrationSetup(provider, "fixture", "direct", { user, connection });
   const schema = (value: string) => POST(post({ action: "schema" }, value));
-  await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: token.length - 1 }), fc.constantFrom("a", "-", "_", "9"),
+  await fc.assert(fc.property(fc.integer({ min: 0, max: token.length - 1 }), fc.constantFrom("a", "-", "_", "9"),
     async (i, char) => {
       const changed = token.slice(0, i) + (token[i] === char ? "Z" : char) + token.slice(i + 1);
       expect((await schema(changed)).status).toBe(401);
