@@ -9,6 +9,7 @@ import { RELEASE_E2E_JOURNEYS, selectJourneys } from "../e2e/manifest.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ALL_CHECKS = ["architecture", "cycles", "features", "docs", "comparison", "changelog", "contrast", "instance-literals"];
+const DOC_CHECKS = ["docs", "comparison", "changelog", "instance-literals"];
 const ALL_E2E = RELEASE_E2E_JOURNEYS.map((j) => j.id);
 export const DOCS_CONTRACT_TESTS = Object.freeze([
   "lib/install-docs-contract.test.ts",
@@ -28,7 +29,7 @@ const CORE_FILES = new Set([
 ]);
 
 export function classifyChanges(changedFiles) {
-  const files = [...new Set(changedFiles.map((f) => f.trim()).filter(Boolean))].sort();
+  const files = [...new Set(changedFiles.filter(Boolean))].sort();
   const slices = new Set();
   const libDomains = new Set();
   let core = false, svelte = false, rust = false, deps = false, docs = false, nonDoc = false;
@@ -81,14 +82,15 @@ export function buildGatePlan(changedFiles, { forceFull = false, repoRoot = ROOT
       },
     };
   }
+  const docTests = c.docs ? DOCS_CONTRACT_TESTS.filter((f) => existsSync(path.join(repoRoot, f))) : [];
+  const sharedChecks = c.docs ? DOC_CHECKS : ["instance-literals"];
   if (c.docsOnly) {
-    const docTests = DOCS_CONTRACT_TESTS.filter((f) => existsSync(path.join(repoRoot, f)));
     return {
       mode: "docs-only",
       reason: "only documentation/markdown files changed",
       classification: c,
       steps: {
-        typecheck: false, lintTargets: [], staticChecks: ["docs", "comparison", "changelog", "instance-literals"],
+        typecheck: false, lintTargets: [], staticChecks: sharedChecks,
         vitestTargets: docTests, svelte: false, rust: false, auditStrict: false,
         buildAndE2e: false, e2eJourneys: [],
       },
@@ -97,23 +99,24 @@ export function buildGatePlan(changedFiles, { forceFull = false, repoRoot = ROOT
   if (c.rust && !c.core && !c.svelte && !c.deps && c.libDomains.length === 0) {
     return {
       mode: "rust-only",
-      reason: "only rust-shell workspace changed",
+      reason: c.docs ? "rust-shell workspace and documentation" : "only rust-shell workspace changed",
       classification: c,
       steps: {
-        typecheck: false, lintTargets: [], staticChecks: ["instance-literals"],
-        vitestTargets: [], svelte: false, rust: true, auditStrict: false,
+        typecheck: false, lintTargets: [], staticChecks: sharedChecks,
+        vitestTargets: docTests, svelte: false, rust: true, auditStrict: false,
         buildAndE2e: false, e2eJourneys: [],
       },
     };
   }
   if (c.svelte && !c.core && !c.rust && c.libDomains.length === 0) {
+    const scope = c.slices.length ? `isolated Svelte module(s): ${c.slices.join(", ")}` : "isolated frontend/svelte package";
     return {
       mode: "svelte-only",
-      reason: c.slices.length ? `isolated Svelte module(s): ${c.slices.join(", ")}` : "only isolated frontend/svelte package changed",
+      reason: c.docs ? `${scope} and documentation` : scope,
       classification: c,
       steps: {
-        typecheck: false, lintTargets: [], staticChecks: ["features", "instance-literals"],
-        vitestTargets: [], svelte: true, rust: false, auditStrict: false,
+        typecheck: false, lintTargets: [], staticChecks: ["features", ...sharedChecks],
+        vitestTargets: docTests, svelte: true, rust: false, auditStrict: false,
         buildAndE2e: false, e2eJourneys: [],
       },
     };
@@ -127,13 +130,13 @@ export function buildGatePlan(changedFiles, { forceFull = false, repoRoot = ROOT
     );
     return {
       mode: "modular",
-      reason: `scoped to ${[...c.slices.map((s) => `svelte:${s}`), ...c.libDomains.map((d) => `lib:${d}`), ...(c.rust ? ["rust-shell"] : [])].join(", ")}`,
+      reason: `scoped to ${[...c.slices.map((s) => `svelte:${s}`), ...c.libDomains.map((d) => `lib:${d}`), ...(c.rust ? ["rust-shell"] : []), ...(c.docs ? ["docs"] : [])].join(", ")}`,
       classification: c,
       steps: {
         typecheck: c.libDomains.length > 0,
         lintTargets,
-        staticChecks: ["architecture", "cycles", "features", "docs", "contrast", "instance-literals"],
-        vitestTargets: vitestTargets.length ? vitestTargets : [],
+        staticChecks: c.docs ? ALL_CHECKS : ["architecture", "cycles", "features", "docs", "contrast", "instance-literals"],
+        vitestTargets: [...vitestTargets, ...docTests],
         svelte: c.svelte, rust: c.rust, auditStrict: false, buildAndE2e: true,
         e2eJourneys: selectJourneys({ core: false, slices: c.slices, domains: c.libDomains }),
       },
@@ -152,29 +155,17 @@ export function buildGatePlan(changedFiles, { forceFull = false, repoRoot = ROOT
 }
 
 export function detectChangedFiles({ base = "origin/main", range = "", cwd = ROOT } = {}) {
-  const out = new Set();
-  const runGit = (args) => {
-    try {
-      return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
-        .split("\n").map((s) => s.trim()).filter(Boolean);
-    } catch { return []; }
-  };
-  if (range) {
-    for (const f of runGit(["diff", "--name-only", range])) out.add(f);
-    return [...out].sort();
-  }
-  // Without a comparable base (no fetch, another remote name) the committed work is unknown. Report
-  // nothing, which plans the full gate, instead of a plan that covers only the uncommitted files.
-  try { execFileSync("git", ["merge-base", base, "HEAD"], { cwd, stdio: "ignore" }); } catch { return []; }
-  for (const args of [
-    ["diff", "--name-only", `${base}...HEAD`],
-    ["diff", "--name-only"],
-    ["diff", "--name-only", "--cached"],
-    ["ls-files", "--others", "--exclude-standard"],
-  ]) {
-    for (const f of runGit(args)) out.add(f);
-  }
-  return [...out].sort();
+  const diff = ["diff", "--no-renames", "--name-only", "-z"];
+  const commands = range ? [[...diff, range]] : [
+    [...diff, `${base}...HEAD`], diff, [...diff, "--cached"],
+    ["ls-files", "--others", "--exclude-standard", "-z"],
+  ];
+  try {
+    const files = commands.flatMap(args =>
+      execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\0").filter(Boolean),
+    );
+    return [...new Set(files)].sort();
+  } catch { return []; }
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
