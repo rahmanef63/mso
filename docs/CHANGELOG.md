@@ -16,6 +16,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `rust` fill peer grant keys through the getrandom 0.4 API
 - `install` pin the public installer to v0.3.1
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
 - `security` bind Codex model discovery to a validated OAuth request
@@ -33,6 +34,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- await every property check for fast-check 5
 - `shell` press a drag handle only after its layout settles
 - `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
