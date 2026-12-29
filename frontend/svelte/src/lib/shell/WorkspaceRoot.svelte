@@ -16,7 +16,6 @@
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
   import { usesPadLayout, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
-  import DemoBanner from "../demo/DemoBanner.svelte";
   import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
@@ -875,14 +874,17 @@
 <svelte:head><title>MSO</title></svelte:head>
 <AppleIcons />
 <a class="skip-link" href="#main-content">Skip to content</a>
-<DemoBanner
-  bind:height={bannerHeight}
-  visible={DEMO_ACTIVE}
-  buildSha={BUILD_SHA}
-  {viewportWidth}
-  previewDevice={demoPreviewDevice}
-  onPreviewDeviceChange={(next) => { demoPreviewDevice = next; }}
-/>
+{#if DEMO_ACTIVE}
+  {#await import("../demo/DemoBanner.svelte") then { default: DemoBanner }}
+    <DemoBanner
+      bind:height={bannerHeight}
+      buildSha={BUILD_SHA}
+      {viewportWidth}
+      previewDevice={demoPreviewDevice}
+      onPreviewDeviceChange={(next) => { demoPreviewDevice = next; }}
+    />
+  {/await}
+{/if}
 
 <div
   class="workspace"
