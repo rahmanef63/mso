@@ -11,3 +11,13 @@ The preview server keeps its simulated paths.
 To exercise this path, build `mso-shell-host` with Cargo's release profile
 and the committed lockfile, build Svelte and run `bun run svelte:shells`.
 Check the Rust deep-link result and the WebKit status in the report.
+
+## Cutover drill with a shared Cargo target
+
+With `CARGO_TARGET_DIR` set, Cargo built the host outside the checkout.
+Both the API and CLI drills looked in the default directory and selected
+Bun with `missing_rust_binary`. The drill now takes the executable path
+from Cargo's locked build output. An explicit binary still takes priority.
+The test covers unrelated artifacts and missing executables. Run
+`node --experimental-strip-types --test frontend/svelte/tests/cutover-drill.test.ts`
+on Linux with an external Cargo target directory to exercise both real drills.
