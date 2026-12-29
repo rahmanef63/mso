@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-29
+
+**Faster**
+
+- `shell` load the demo banner only in demo mode
+
 ## 2026-12-28
 
 **Added**
@@ -18,6 +24,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `rust` fill peer grant keys through the getrandom 0.4 API
 - `install` pin the public installer to v0.3.1
+- `macos` honor the compact menubar breakpoint and test resizing in both directions
+- `embedded-apps` restore Jellykit visits and align socket sessions and Rust response errors
+- `embedded-apps` restore managed launches and bound Rust proxy responses
 - `cli` preserve the command hint in deep validation worktrees
 - `release` restore frozen Svelte dependencies before ship finalization
 - `shell` avoid loading full files in lists and keep keyboard focus below title bars
@@ -45,6 +54,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `shell` press a drag handle only after its layout settles
 - `shell` report the pointer target and window state when a drag never starts
 - `rust` keep the file comparison free of extra settings
+- `macos` keep breakpoint assertions with the existing geometry probes
 
 **Docs**
 
@@ -1591,14 +1601,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `git` isolate remote-authority assertions from operator git config
 - `env` list ORCA_BIN as a bridge-only knob
-
-## 2026-10-21
-
-**Added**
-
-- `cli` print the mso ai reply text instead of SSE frames
-- `infra` add Linear provider and route Composio key kinds by header
-
-**Fixed**
-
-- `deps` pin vite 8.2.4 to clear GHSA-587h-7wmj-h5pm

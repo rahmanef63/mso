@@ -144,11 +144,25 @@ export async function proxyManagedApp(
     const responseHeaders = pickResponseHeaders(upstream.headers);
     for (const cookie of cookies) responseHeaders.append("set-cookie", cookie);
     responseHeaders.set("x-managed-app", params.id);
+    const permission = upstream.headers.get("permissions-policy");
+    if (permission != null) {
+      // Never override the MSO floor with upstream grants. Preserve any further
+      // restrictions conservatively without delegating capabilities to origins.
+      const restrictions = new Set(["camera", "microphone", "geolocation", "payment", "usb", "serial", "hid"]);
+      for (const directive of permission.split(",")) {
+        const name = /^\s*([a-z][a-z0-9-]*)\s*=/i.exec(directive)?.[1];
+        if (name) restrictions.add(name.toLowerCase());
+      }
+      const limits = Array.from(restrictions, (name) => name + "=()");
+      if (!restrictions.has("clipboard-write")) limits.push("clipboard-write=(self)");
+      responseHeaders.set("permissions-policy", limits.join(", "));
+    }
     responseHeaders.set(
       "content-security-policy",
       contentSecurityPolicy(prefixUrl, upstream.headers.get("content-security-policy"), {
         cockpitOrigin: cockpitOrigin(),
         appId: params.id,
+        frameOptions: upstream.headers.get("x-frame-options"),
       }),
     );
     if (upstream.status >= 300 && upstream.status < 400) {

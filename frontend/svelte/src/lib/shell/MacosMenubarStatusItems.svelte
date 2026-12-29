@@ -302,9 +302,11 @@
     outline-offset: -1px;
   }
 
+  /* Match the normal button selector. Compact bars reserve no slot for telemetry. */
   @media (max-width: 52rem) {
-    .status-telemetry-btn {
+    :global(.macos-menubar) .status-telemetry-btn {
       display: none;
+      visibility: hidden;
     }
   }
 </style>

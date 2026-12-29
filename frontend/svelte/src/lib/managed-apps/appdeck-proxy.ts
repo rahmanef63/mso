@@ -34,6 +34,9 @@ export function frameUrlWithTicket(source: URL, ticket: string): string {
   const fragment = new URLSearchParams(source.hash.slice(1));
   fragment.set("app_ticket", ticket);
   const framed = new URL(source.href);
+  // Only this non-secret launch marker reaches the server. It forces a clean
+  // bootstrap even if an old app cookie exists. Pairing data stays in the hash.
+  framed.searchParams.set("__mso_app_launch", "1");
   framed.hash = fragment.toString();
   return framed.toString();
 }
@@ -64,7 +67,7 @@ export function proxyFrameUrl(
     } catch {
       return null;
     }
-    if (candidate.origin !== origin.origin || candidate.pathname !== rule.path || candidate.search) return null;
+    if (candidate.username || candidate.password || candidate.origin !== origin.origin || candidate.pathname !== rule.path || candidate.search) return null;
     if (!candidate.hash.startsWith(rule.hashPrefix) || candidate.hash.length === rule.hashPrefix.length) return null;
     source = candidate;
   }
