@@ -37,7 +37,7 @@ impl Grants {
             let mut row = json!({"id": peer.id, "alias": peer.alias, "available": peer.available()});
             if peer.available() {
                 let mut bytes = [0u8; 16];
-                getrandom::getrandom(&mut bytes).map_err(|_| UNAVAILABLE)?;
+                getrandom::fill(&mut bytes).map_err(|_| UNAVAILABLE)?;
                 let key = format!("{:032x}", u128::from_be_bytes(bytes));
                 if grants.contains_key(&key) {
                     return Err(UNAVAILABLE);

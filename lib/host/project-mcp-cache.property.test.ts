@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it } from "vitest";
 import { connectionIdentity, expireCatalog, readCatalogPage } from "./project-mcp-cache";
 
@@ -11,7 +11,7 @@ const server = (account: string, cacheScope: string) => ({
 const page = (hash: string) => ({ tools: [], hash });
 
 it("deduplicates only matching in-flight authorized reads, even when account or project changes", async () => {
-  await fc.assert(fc.asyncProperty(fc.string({ minLength: 1, maxLength: 16 }), fc.integer({ min: 2, max: 12 }), async (user, n) => {
+  await fc.assert(fc.property(fc.string({ minLength: 1, maxLength: 16 }), fc.integer({ min: 2, max: 12 }), async (user, n) => {
     const keys = [
       connectionIdentity(server(user, "project-A/demo"), ["read"]),
       connectionIdentity(server(user + "-other", "project-A/demo"), ["read"]),
@@ -45,7 +45,7 @@ it("deduplicates only matching in-flight authorized reads, even when account or 
 });
 
 it("rejects stale completions after refresh and never replaces newer data", async () => {
-  await fc.assert(fc.asyncProperty(fc.string(), fc.boolean(), async (identity, succeed) => {
+  await fc.assert(fc.property(fc.string(), fc.boolean(), async (identity, succeed) => {
     const key = connectionIdentity(server(identity, "project-A"), ["read"]);
     expireCatalog(key);
     let end!: () => void;
