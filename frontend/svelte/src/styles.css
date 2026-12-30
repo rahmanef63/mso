@@ -45,6 +45,38 @@
   --font-sans: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ui-control-height: 2.5rem;
+  --type-large-title: calc(1.625rem * var(--text-zoom, 1));
+  --type-title-1: calc(1.375rem * var(--text-zoom, 1));
+  --type-title-2: calc(1.0625rem * var(--text-zoom, 1));
+  --type-title-3: calc(0.9375rem * var(--text-zoom, 1));
+  --type-headline: calc(0.875rem * var(--text-zoom, 1));
+  --type-body: calc(0.875rem * var(--text-zoom, 1));
+  --type-callout: calc(0.8125rem * var(--text-zoom, 1));
+  --type-subhead: calc(0.75rem * var(--text-zoom, 1));
+  --type-footnote: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-1: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-2: calc(0.6875rem * var(--text-zoom, 1));
+  --type-micro: calc(0.625rem * var(--text-zoom, 1));
+  --type-window-title: calc(0.84375rem * var(--text-zoom, 1));
+  --type-toolbar: calc(0.8125rem * var(--text-zoom, 1));
+  --compact-body: calc(0.8125rem * var(--text-zoom, 1));
+  --lh-tight: 1.18;
+  --lh-snug: 1.25;
+  --lh-body: 1.4;
+  --lh-relaxed: 1.5;
+  --track-tight: -0.015em;
+  --track-body: -0.01em;
+  --track-caps: 0.04em;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --focus-inset: -2px;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -377,9 +409,10 @@ html, body {
   min-width: 0;
 }
 
-h1, h2, h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.015em; }
-h3 { font-size: 0.9375rem; }
+h1, h2, h3 { margin: 0; font-size: var(--type-title-2); font-weight: var(--weight-semibold); letter-spacing: var(--track-tight); line-height: var(--lh-snug); }
+h3 { font-size: var(--type-title-3); }
 p { color: var(--muted); }
+::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); }
 
 button, input, select {
   min-height: var(--ui-control-height);
@@ -394,7 +427,7 @@ button, input, select {
 button {
   cursor: pointer;
   padding: 0.45rem 0.85rem;
-  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard);
 }
 select {
   -webkit-appearance: none;
@@ -412,8 +445,7 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 button.primary:hover:not(:disabled) { filter: brightness(1.06); }
 button.danger { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
 button:disabled { opacity: 0.6; cursor: progress; }
-:root { --focus-width: 2px; }
-:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-offset); }
 
 /* Native select popup theming. Option rows are painted by the UA, which kept a
    light surface under our dark near-inverted text. Painting them from the same
@@ -455,10 +487,10 @@ section {
   padding: 0.125rem 0.5rem;
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--type-caption-2);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--track-caps);
 }
 
 .feedback {
@@ -466,14 +498,14 @@ section {
   padding: 0.75rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border);
-  font-size: 0.875rem;
+  font-size: var(--type-body);
 }
 .feedback.error { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
 .feedback.pending { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
 .feedback.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
 
 .field { display: grid; gap: 0.375rem; min-width: 0; }
-.field label { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+.field label { font-size: var(--type-body); font-weight: var(--weight-semibold); color: var(--text); }
 .actions { display: flex; gap: 0.625rem; flex-wrap: wrap; align-items: center; }
 
 .sr-only {
@@ -501,11 +533,11 @@ dl > div, .metric {
   background: color-mix(in srgb, var(--panel-solid) 72%, transparent);
   min-width: 0;
 }
-dt { color: var(--muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+dt { color: var(--muted); font-size: var(--type-caption-2); text-transform: uppercase; letter-spacing: var(--track-caps); font-weight: var(--weight-semibold); }
 dd {
   margin: 0.15rem 0 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--type-title-3);
+  font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   color: var(--text);
@@ -616,6 +648,8 @@ dd {
 :root[data-reduced-motion="true"] {
   --dur: 0s;
   --durF: 0s;
+  --dur-fast: 0s;
+  --dur-base: 0s;
 }
 
 :root[data-reduced-motion="true"],
@@ -657,7 +691,7 @@ dd {
   border-radius: var(--ui-control-radius);
   background: var(--accent);
   color: var(--accent-text, #ffffff);
-  font-size: 0.8125rem;
+  font-size: var(--type-callout);
 }
 /* An app window that will open the dragged files. */
 .win-body .is-drop-target:not([data-drop-dir]) {

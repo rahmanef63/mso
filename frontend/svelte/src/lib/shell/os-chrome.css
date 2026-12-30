@@ -395,8 +395,8 @@
 .workspace[data-chrome="macos"] .win-title {
   grid-column: 2;
   justify-self: center;
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: var(--type-window-title);
+  font-weight: var(--weight-semibold);
   color: var(--label);
 }
 
@@ -456,14 +456,19 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workspace[data-chrome="windows"] .win-frame { animation: none; }
-  .workspace:is([data-chrome="macos"], [data-chrome="ios"]) { --shell-dur: 0s; }
+  .workspace[data-chrome] { --shell-dur: 0s; }
 }
-:root[data-reduced-motion="true"] .workspace:is([data-chrome="macos"], [data-chrome="ios"]) {
+:root[data-reduced-motion="true"] .workspace[data-chrome] {
   --shell-dur: 0s;
 }
 
 /* 3. Dashboard: flat neutral workbench with sticky bar and multi-column window grid */
 .workspace[data-chrome="dashboard"] {
+  --shell-font: var(--font-sans);
+  --shell-ease: cubic-bezier(0.2, 0, 0, 1);
+  --shell-dur: 120ms;
+  font-family: var(--shell-font);
+  font-variant-numeric: tabular-nums;
   background-image: none;
   background-color: var(--surface);
 }

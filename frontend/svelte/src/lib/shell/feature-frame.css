@@ -5,8 +5,8 @@
 }
 
 .win-frame[data-chrome="windows"] .win-title {
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--type-window-title);
+  font-weight: var(--weight-medium);
   letter-spacing: normal;
 }
 

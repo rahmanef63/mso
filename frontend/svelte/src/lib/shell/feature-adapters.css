@@ -133,6 +133,9 @@
   font-weight: 600;
   border-block-end: var(--feature-rule);
 }
+.win-body :is(.data-table,.process-table,.up-table) tbody tr {
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
 .win-body :is(.data-table,.process-table,.up-table) tbody tr:focus-within {
   background-color: var(--selection-bg);
 }

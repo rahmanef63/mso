@@ -45,10 +45,10 @@
 
 .win-body .feature-header button {
   min-height: var(--ui-control-height);
-  transition: background-color var(--durF) ease;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
   padding: 0.25rem var(--ui-control-padding);
   font-size: calc(var(--feature-command-type) * var(--font-scale, 1));
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   line-height: 1.35;
 }
 
@@ -175,5 +175,5 @@
 }
 .win-frame .win-body :is(.tabs,.filter-chips,.store-pills) button[aria-pressed]:focus-visible {
   outline: var(--focus-width) solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: var(--focus-offset);
 }

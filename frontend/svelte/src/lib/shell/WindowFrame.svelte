@@ -525,8 +525,9 @@
 
   .win-title {
     margin: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--type-window-title);
+    font-weight: var(--weight-semibold);
+    line-height: var(--lh-snug);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -637,9 +638,9 @@
     grid-column: auto;
     justify-self: start;
     text-align: left;
-    font-size: 13.5px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: var(--type-window-title);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--track-body);
     color: var(--label, var(--text));
   }
 
@@ -664,11 +665,12 @@
     height: 24px;
     padding: 0 9px;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--ui-control-radius);
     background: var(--fill, rgba(118, 118, 128, 0.12));
     color: var(--label, #1c1c1e);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--type-callout);
+    font-weight: var(--weight-medium);
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
 
   .win-frame[data-chrome="macos"] .win-toolbar-slot :global(button:hover) {
