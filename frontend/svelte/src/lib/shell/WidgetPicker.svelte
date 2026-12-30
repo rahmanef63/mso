@@ -2,7 +2,8 @@
   import type { ChromeProfile } from "./chrome-profile.ts";
   import type { SysStats } from "../host-api.ts";
   import { readLocalWidget, readWidget } from "./widget-data.ts";
-  import { WIDGET_META, type WidgetId, type WidgetState } from "./widget-registry.ts";
+  import { type WidgetId, type WidgetState } from "./widget-registry.ts";
+  import { availableWidgets, visibleWidgets } from "./widget-visibility.ts";
 
   let {
     chrome,
@@ -25,7 +26,6 @@
   const titleId = $props.id();
   let done = $state<HTMLButtonElement>();
   let mobile = $derived(chrome === "ios" || chrome === "android");
-  let widgets = $derived(WIDGET_META.filter((widget) => widget.description || config.enabled.includes(widget.id)));
 
   function open(dialog: HTMLDialogElement) {
     dialog.showModal();
@@ -37,12 +37,6 @@
     if (event.target !== event.currentTarget) return;
     const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
     if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) onClose();
-  }
-
-  function handleToggle(id: WidgetId, available: boolean) {
-    // Removing a legacy entry takes its button out of the list.
-    if (!available) done?.focus();
-    onToggle(id);
   }
 </script>
 
@@ -90,7 +84,7 @@
   </header>
 
   <div class="picker-content">
-    {#if config.enabled.length > 0}
+    {#if visibleWidgets(config).length > 0}
       <label class="widget-visibility">
         {mobile ? "Show widgets" : "Show desktop widgets"}
         <input type="checkbox" checked={config.on} onchange={(event) => onVisibilityChange(event.currentTarget.checked)} />
@@ -98,14 +92,14 @@
     {/if}
 
     <ul>
-      {#each widgets as widget (widget.id)}
+      {#each availableWidgets as widget (widget.id)}
         {@const added = config.enabled.includes(widget.id)}
         {@const reading = readLocalWidget(widget.id, now) ?? readWidget(widget.id, stats)}
         <li>
           <div class="widget-glyph">{@render widgetGlyph(widget.id)}</div>
           <div class="widget-info">
             <h3>{widget.title}</h3>
-            <p>{widget.description ?? "Unavailable in this version"}</p>
+            <p>{widget.description}</p>
             {#if reading}
               <div class="widget-preview">
                 <span>{reading.value}</span>
@@ -122,7 +116,7 @@
             class="widget-choice"
             class:added
             aria-label={`${added ? "Remove" : "Add"} ${widget.title}`}
-            onclick={() => handleToggle(widget.id, Boolean(widget.description))}
+            onclick={() => onToggle(widget.id)}
           >{added ? "Remove" : "Add"}</button>
         </li>
       {/each}

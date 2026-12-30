@@ -89,6 +89,9 @@ function matchesType(entry: FsEntryMeta, filter: FileTypeFilter): boolean {
   return media === filter;
 }
 
+// Share collation across keystrokes and comparisons. Preserve the user's locale.
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 export function filterAndSortEntries(
   entries: readonly FsEntryMeta[],
   opts: { fileType?: FileTypeFilter; query?: string; showHidden?: boolean; sort?: SortSpec } = {},
@@ -115,7 +118,7 @@ export function filterAndSortEntries(
       cmp = entryKindLabel(a).localeCompare(entryKindLabel(b));
     }
     if (cmp === 0) {
-      cmp = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+      cmp = names.compare(a.name, b.name);
     }
     return cmp * dirMul;
   });

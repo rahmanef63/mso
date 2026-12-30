@@ -67,4 +67,11 @@ export async function checkPhoneHome(page) {
   await frame.waitFor();
   assert.ok(await frame.evaluate((el, before) => el === before, original));
   await original.dispose();
+  await page.locator(".ios-sheet-footer .ios-home-indicator").tap();
+  await entry.tap();
+  await sheet.locator(".widget-jumps button").filter({ hasText: "Files" }).tap();
+  const files = page.locator('[data-win-app="files"]');
+  await files.waitFor();
+  await sheet.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".ios-shell").getAttribute("data-shell-view"), "sheet");
 }

@@ -17,8 +17,8 @@
 @media (hover: hover) and (pointer: fine) {
   @container files-shell (min-width: 800px) {
     .files-shell.is-finder .finder-table-shell.is-finder-table {
-      --finder-pitch: max(20px, 1.25rem);
-      --finder-head: max(28px, 1.75rem);
+      --finder-pitch: max(20px, calc(1.25rem * var(--text-zoom, 1)));
+      --finder-head: max(28px, calc(1.75rem * var(--text-zoom, 1)));
       --finder-stripe: color-mix(in srgb, var(--text) 5%, var(--bg));
       --finder-corner: .5rem;
       --finder-meta: max(140px, 8.75rem);
@@ -36,6 +36,8 @@
       /* files-window measures the scrolling ancestor of the ul. */
       overflow: auto;
       scroll-padding-top: var(--finder-head);
+      /* The last row must clear the frame's bottom resize handle. */
+      padding-block-end: var(--window-resize-inset, 0px);
 
       & .finder-list-head, & .entry-row, & .tree-row-grid {
         grid-template-columns: var(--file-columns);
@@ -57,7 +59,7 @@
         border-radius: 0;
         text-align: left;
         color: var(--muted);
-        font-size: .6875rem;
+        font-size: calc(.6875rem * var(--text-zoom, 1));
         font-weight: 510;
         line-height: 1.2727;
       }
@@ -153,7 +155,7 @@
         clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
       }
       & :is(.entry-label, .finder-cell-date, .finder-cell-size, .finder-cell-kind) {
-        font-size: .8125rem;
+        font-size: var(--compact-body);
         line-height: 1.2308;
         font-weight: 510;
       }

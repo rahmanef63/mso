@@ -4,8 +4,6 @@
 
   let {
     uid,
-    currentPath,
-    dragActive,
     uploading,
     uploadCount,
     progress,
@@ -14,8 +12,6 @@
     onResolveClash,
   }: {
     uid: string;
-    currentPath: string;
-    dragActive: boolean;
     uploading: boolean;
     uploadCount: number;
     progress: UploadProgressState | null;
@@ -25,6 +21,18 @@
   } = $props();
 
   let inputEl = $state<HTMLInputElement | undefined>(undefined);
+
+  let uploadTarget = $state<string | null>(null);
+  let hintAtTop = $state(false);
+
+  export function previewTarget(path: string | null, over?: DragEvent) {
+    uploadTarget = path;
+    if (path && over?.currentTarget instanceof HTMLElement) {
+      // Float opposite the pointer so a target near the last row stays visible.
+      const box = over.currentTarget.getBoundingClientRect();
+      hintAtTop = over.clientY > box.top + box.height / 2;
+    }
+  }
 
   export function openPicker() {
     inputEl?.click();
@@ -54,10 +62,10 @@
   onchange={handleInputChange}
 />
 
-{#if dragActive}
-  <div class="drop-banner" role="status" aria-live="polite">
+{#if uploadTarget}
+  <div class={["drop-banner", { "hint-at-top": hintAtTop }]} role="status" aria-live="polite">
     <strong>Drop files or folders to upload</strong>
-    <code>{currentPath}</code>
+    <code>{uploadTarget}</code>
   </div>
 {/if}
 

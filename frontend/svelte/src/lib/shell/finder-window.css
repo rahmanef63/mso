@@ -1,5 +1,5 @@
 /* macOS Files shares its title row with the folder tools. The existing frame
-   still owns move, resize, pin, zoom and snap, including in compact windows. */
+   still owns move, resize, zoom and snap, including in compact windows. */
 @media (hover: hover) and (pointer: fine) {
   .win-frame.floating[data-chrome="macos"][data-win-app="files"]:not(.frameless-mobile) {
     --finder-rail: var(--feature-sidebar-width);
@@ -45,8 +45,6 @@
       & > .win-bar .win-btn {
         padding: 5px;
       }
-
-      & > .win-bar .win-pin-btn:not(:hover, :focus-visible, .active) { opacity: .55; }
     }
   }
 

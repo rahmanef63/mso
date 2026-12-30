@@ -101,7 +101,6 @@
             const next = remainderZone(zone);
             snapAssist = resolvedChrome === "windows" && next ? { id: w, zone } : null;
           }}
-          onTogglePin={(w) => store.togglePin(w)}
           onContextMenu={onWindowContextMenu}
         >
           <LazyWindowBody

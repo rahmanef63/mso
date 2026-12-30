@@ -4,7 +4,7 @@
   import { touchGlyphs } from "./files-touch-glyphs.ts";
   import FilesTouchMenu from "./FilesTouchMenu.svelte";
   import FilesMenu from "./FilesMenu.svelte";
-  import FilesTypeFilter from "./FilesTypeFilter.svelte";
+  import FilesFolderSearch from "./FilesFolderSearch.svelte";
   import type { FileTypeFilter } from "./files-entry-meta.ts";
   import type { FilesPresentation } from "../shell/shell-design.ts";
   import { FILE_VIEWS, modesFor, viewModeLabel, type FilesViewMode } from "./files-view-modes.ts";
@@ -45,10 +45,10 @@
   let modes = $derived(modesFor(variant));
   let explorer = $derived(variant === "explorer"), finder = $derived(variant === "finder");
   let ios = $derived(variant === "ios-files"), mobile = $derived(ios || variant === "android-files");
-  let filter: HTMLInputElement, location: FilesLocation;
+  let search: FilesFolderSearch, location: FilesLocation;
 
   export function focusAddressBar() { void location?.focusAddressBar(); }
-  export function focusFilterInput() { filter?.focus(); filter?.select(); }
+  export function focusFilterInput() { search?.focusFilterInput(); }
 </script>
 
 {#snippet newFolder(icon = false)}
@@ -144,7 +144,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 7-7 7 7m-7-7v16"/></svg>
     </button>
   {/if}
-  <FilesLocation bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
+  <FilesLocation windowGrip={finder} bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
 {/snippet}
 
 {#if finder}<FinderRailToggle />{/if}
@@ -181,16 +181,5 @@
     {/if}
     {@render more()}
   </div>
-  <div class="folder-search">
-    {#if finder || ios}
-      <svg class="finder-search-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/>
-      </svg>
-      <svg class="finder-filter-icon" class:active={fileType !== "all"} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 6h18M6 12h12M10 18h4"/>
-      </svg>
-    {/if}
-    <input bind:this={filter} aria-label={`Search ${folderTitle}`} type="search" bind:value={filterText} placeholder="Search" />
-    <FilesTypeFilter bind:fileType />
-  </div>
+  <FilesFolderSearch bind:this={search} {finder} {ios} {folderTitle} bind:fileType bind:filterText />
 </header>

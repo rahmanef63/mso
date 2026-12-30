@@ -47,21 +47,9 @@ export function createUploadActions(deps: FilesActionsDeps, loadUsage: (path?: s
     }
   }
 
-  function handleDragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes("Files")) {
-      event.preventDefault();
-      deps.dragActive = true;
-    }
-  }
-
-  function handleDragLeave(event: DragEvent): void {
-    if (event.currentTarget === event.target) deps.dragActive = false;
-  }
-
   function uploadInto(data: DataTransfer, dest: string): void {
-    deps.dragActive = false;
     void readDropEntries(data).then((items) => { if (items.length) void handleUpload(items, dest); });
   }
 
-  return { handleUpload, uploadInto, resolveUploadClash, handleDragOver, handleDragLeave };
+  return { handleUpload, uploadInto, resolveUploadClash };
 }

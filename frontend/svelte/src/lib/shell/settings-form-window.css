@@ -29,7 +29,7 @@
       -webkit-backdrop-filter: none;
       pointer-events: none;
     }
-    & .win-bar > :is(.win-controls, .win-title, .win-pin-slot) { pointer-events: auto; }
+    & .win-bar > :is(.win-controls, .win-title) { pointer-events: auto; }
     & .win-bar .win-controls > :is(.win-btn-min, .win-max-wrap) { margin-left: -1px; }
     & .win-bar .win-btn { padding: 5px; }
     & .win-title {
@@ -70,7 +70,7 @@
     & .split-settings.is-macos.nav-open .settings-main { display: none; }
     & .split-settings.is-macos .split-header {
       flex: 0 0 var(--form-title-height);
-      padding: 0 44px 0 102px;
+      padding: 0 12px 0 102px;
       box-shadow: inset 0 -1px color-mix(in srgb, var(--label) 4%, transparent);
       background: transparent;
     }

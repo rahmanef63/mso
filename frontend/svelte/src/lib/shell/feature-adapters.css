@@ -153,7 +153,7 @@
   border: var(--feature-rule);
 }
 .win-frame .win-body :is(a[href],button,select,input:not([type="checkbox"],[type="radio"]),textarea,summary,[role="tab"]):focus-visible,
-.win-frame :is(.win-pin-btn,.win-btn):focus-visible {
+.win-frame .win-btn:focus-visible {
   outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-inset);
   scroll-margin-block: var(--row-gap);

@@ -28,7 +28,6 @@ export type FilesActionsDeps = {
   uploadClash: { items: UploadItem[]; names: string[]; dest?: string } | null;
   uploadCount: number;
   uploadProgress: UploadProgressState | null;
-  dragActive: boolean;
   diskUsage: FsUsageInfo | null;
   usageLoading: boolean;
   openMenuName: string | null;

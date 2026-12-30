@@ -49,6 +49,11 @@ const pctOf = (used: number, total: number): number | null => {
   return Math.max(0, Math.min(100, Math.round((used / total) * 100)));
 };
 
+function networkRate(value: number | undefined): string {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return DASH;
+  return value === 0 ? "0 B/s" : `${bytes(value)}/s`;
+}
+
 /** A percentage that never shows NaN: a missing or nonsensical sample reads as a dash. */
 export function formatPct(pct: number | null | undefined): string {
   return pct === null || pct === undefined || !Number.isFinite(pct) ? DASH : `${Math.round(pct)}%`;
@@ -90,11 +95,11 @@ export function readWidget(id: string, stats: SysStats | null): WidgetReading | 
       return { value: formatPct(pct), detail: total > 0 ? `${bytes(used)} of ${bytes(total)}` : "", pct };
     }
     case "net": {
-      // Network has no total, so a meter would be a lie. Show the counters instead.
+      // Network has no total, so a meter would be a lie. Use rates from the sampled interval.
       const rx = stats.net?.rx;
       const tx = stats.net?.tx;
       if (rx === undefined && tx === undefined) return null;
-      return { value: `↓ ${bytes(rx ?? 0)}`, detail: `↑ ${bytes(tx ?? 0)}`, pct: null };
+      return { value: `↓ ${networkRate(rx)}`, detail: `↑ ${networkRate(tx)}`, pct: null };
     }
     case "uptime":
       return { value: formatDuration(stats.uptime), detail: "since boot", pct: null };

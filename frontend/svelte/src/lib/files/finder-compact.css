@@ -1,4 +1,4 @@
-/* Compact desktop window, Examples 4440:8163. Keep MSO's rail and pin
+/* Compact desktop window, Examples 4440:8163. Keep MSO's rail and window controls
    reservation. Address editing and larger text may grow the title row. */
 @media (hover: hover) and (pointer: fine) {
   @container files-shell (800px <= width < 1050px) {

@@ -56,7 +56,7 @@ async function touchMenu(page) {
     await actions.click();
     await expect(parent).toHaveCSS("width", "250px");
     await expect(parent).toHaveCSS("border-radius", "34px");
-    await expect(view).toHaveCSS("height", "40px");
+    await expect(view).toHaveCSS("height", "44px");
     await expect(parent.locator(".touch-quick")).toHaveCSS("height", "56px");
     const box = await inBounds(parent, viewport);
     await view.press("ArrowRight");

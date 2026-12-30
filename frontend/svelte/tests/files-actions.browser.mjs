@@ -20,7 +20,7 @@ async function checkTouchActions(page, files, menu, pad) {
     const label = row.querySelector("span").getBoundingClientRect();
     return [target.width, target.height, icon.width, icon.height, label.x - target.x];
   }));
-  for (const row of geometry) assert.deepEqual(row, [pad ? 234 : 218, 40, 28, 20, pad ? 46 : 42]);
+  for (const row of geometry) assert.deepEqual(row, [pad ? 234 : 218, 44, 28, 20, pad ? 46 : 42]);
   const download = panel.getByRole("link", { name: "Download", exact: true });
   assert.equal(await download.getAttribute("download"), "file.txt");
   const href = new URL(await download.getAttribute("href"), page.url());
@@ -86,6 +86,13 @@ try {
       await trigger.press("Enter");
       if (triggerName !== "New folder") await button("New folder").press("Enter");
       await input.waitFor();
+      const modal = await dialog.boundingBox();
+      const screen = page.viewportSize();
+      assert.ok(Math.abs(modal.x * 2 + modal.width - screen.width) <= 1, "shell rail must not offset a modal");
+      if (shell === "ios") {
+        assert.equal(modal.width, screen.width);
+        assert.ok(Math.abs(modal.y + modal.height - screen.height) <= 1);
+      }
       assert.ok(await input.evaluate((node) => document.activeElement === node));
     };
     await page.evaluate(() => document.fonts.ready);

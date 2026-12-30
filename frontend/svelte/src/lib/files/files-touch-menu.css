@@ -35,7 +35,7 @@
 
   & :is(button, a) {
     gap: 8px;
-    min-height: 40px;
+    min-height: var(--touch-target);
     padding: 8px 8px 8px 6px;
     font: inherit;
     letter-spacing: inherit;

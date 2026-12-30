@@ -3,8 +3,9 @@ export function trackWindowPointer(
   start: PointerEvent,
   preview: (event: PointerEvent) => void,
   finish: (commit: boolean) => void,
+  // Keep click and double-click targeted at a delegated handle after capture.
+  target: HTMLElement = start.currentTarget as HTMLElement,
 ): () => void {
-  const target = start.currentTarget as HTMLElement;
   const id = start.pointerId;
   const listeners = new AbortController();
   const { signal } = listeners;

@@ -21,6 +21,13 @@ test("each data widget reads its own field", () => {
   assert.match(readWidget("net", FULL)?.detail ?? "", /^↑ /);
 });
 
+test("network distinguishes inactivity from an invalid rate", () => {
+  const idle = readWidget("net", { ...FULL, net: { rx: 0, tx: 1024 } });
+  assert.deepEqual(idle, { value: "↓ 0 B/s", detail: "↑ 1 KB/s", pct: null });
+  const invalid = readWidget("net", { ...FULL, net: { rx: NaN, tx: -1 } });
+  assert.deepEqual(invalid, { value: "↓ n/a", detail: "↑ n/a", pct: null });
+});
+
 test("network has no meter, because it has no total", () => {
   // A percentage of an unbounded counter would be invented. The card hides the bar
   // when pct is null rather than drawing a full one.
