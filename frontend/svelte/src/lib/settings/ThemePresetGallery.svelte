@@ -103,10 +103,11 @@
     min-height: 3.25rem;
     padding: 0.5rem 0.625rem;
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     color: var(--text);
     text-align: left;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   .preset-chip.active {
     border-color: var(--accent);

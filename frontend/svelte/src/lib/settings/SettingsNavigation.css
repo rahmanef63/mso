@@ -5,13 +5,13 @@
   font-weight: 600;
   color: var(--muted);
 }
-.settings-root .sidebar-nav .settings-group-heading { font-size: 12px; }
+.settings-root .sidebar-nav .settings-group-heading { font-size: var(--type-footnote); }
 .settings-root .sidebar-item .sidebar-label { flex: 1; min-width: 0; }
 .settings-root .sidebar-item .sidebar-chevron { display: none; }
 @media (any-pointer: coarse) {
   .split-settings.is-macos .sidebar-search input {
     min-height: var(--ui-control-height);
-    font-size: max(1rem, 16px);
+    font-size: 1rem;
   }
 }
 
@@ -37,7 +37,7 @@
     padding-inline: 1rem;
   }
 
-  & .ios-group-row:focus-visible { outline-offset: -3px; }
+  & .ios-group-row:focus-visible { outline-offset: var(--focus-inset); }
   & .settings-current { min-width: 0; max-width: 38%; overflow-wrap: anywhere; }
 }
 
@@ -50,13 +50,13 @@
 .settings-root .ios-group-row { background: var(--card); }
 .settings-group-heading + .ios-group-row,
 .ios-group-row:first-child {
-  border-start-start-radius: var(--settings-group-radius, 12px);
-  border-start-end-radius: var(--settings-group-radius, 12px);
+  border-start-start-radius: var(--settings-group-radius, var(--feature-panel-radius));
+  border-start-end-radius: var(--settings-group-radius, var(--feature-panel-radius));
 }
 .ios-group-row:has(+ .settings-group-heading),
 .ios-group-row:last-child {
-  border-end-start-radius: var(--settings-group-radius, 12px);
-  border-end-end-radius: var(--settings-group-radius, 12px);
+  border-end-start-radius: var(--settings-group-radius, var(--feature-panel-radius));
+  border-end-end-radius: var(--settings-group-radius, var(--feature-panel-radius));
   border: 0;
 }
 .settings-current { font-size: 0.75rem; color: var(--muted); }
@@ -89,6 +89,7 @@
   box-shadow: none;
   white-space: normal;
   overflow-wrap: anywhere;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .settings-root .mode-preview .aos-seg-btn:first-child {
@@ -112,7 +113,7 @@
   content: "";
   display: block;
   height: clamp(2.75rem, 7cqi, 5rem);
-  border-radius: 0.25rem;
+  border-radius: var(--ui-control-radius);
   background: var(--preview-bg);
 }
 
@@ -121,7 +122,7 @@
   position: absolute;
   inset: 0.65rem 0.65rem auto;
   height: clamp(2rem, calc(7cqi - 0.6rem), 4.25rem);
-  border-radius: 0.15rem;
+  border-radius: var(--ui-control-radius);
   background: var(--preview-bar) top / 100% 0.38rem no-repeat,
     linear-gradient(var(--preview-pane), var(--preview-pane)) 0.25rem 0.68rem / 27% 58% no-repeat;
   pointer-events: none;
@@ -155,6 +156,11 @@
   transform: none;
 }
 .settings-root .accent-choice .aos-swatch[aria-checked=true]::before {
-  outline: 2px solid var(--swatch);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--swatch);
+  outline-offset: var(--focus-offset);
+}
+
+.settings-root .mode-preview .aos-seg-btn:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
 }

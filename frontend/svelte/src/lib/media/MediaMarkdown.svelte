@@ -64,7 +64,7 @@
     overflow: auto;
     padding: 0.75rem 1rem;
     border: 1px solid var(--border);
-    border-radius: 0.375rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     color: var(--text);
     font-size: 0.875rem;
@@ -73,9 +73,9 @@
   }
   .mv-markdown :global(code) {
     padding: 0 0.25rem;
-    border-radius: 0.25rem;
+    border-radius: var(--ui-control-radius);
     background: var(--panel);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--font-mono);
     font-size: 0.8125rem;
   }
   .mv-markdown :global(.mv-md-heading) { margin: 0.5rem 0; font-weight: 600; }
@@ -96,7 +96,7 @@
     margin: 0.5rem 0;
     padding: 0.5rem 0.75rem;
     overflow: auto;
-    border-radius: 0.375rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--panel);
     white-space: pre-wrap;
   }

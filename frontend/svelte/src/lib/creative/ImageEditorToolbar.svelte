@@ -183,7 +183,7 @@
 <style>
   .tool-rail {
     grid-area: rail; display: flex; flex-direction: column; gap: 0.375rem; padding: 0.5rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); align-self: start;
+    border: 1px solid var(--border); border-radius: var(--command-radius); background: var(--surface); align-self: start;
   }
   .tool-group { display: flex; flex-direction: column; gap: 0.3rem; }
   .rail-btn {
@@ -192,12 +192,12 @@
   }
   .rail-btn kbd {
     font-family: var(--font-mono); font-size: 0.6875rem; opacity: 0.72;
-    padding: 0.05rem 0.25rem; border: 1px solid currentColor; border-radius: 0.25rem;
+    padding: 0.05rem 0.25rem; border: 1px solid currentColor; border-radius: var(--ui-control-radius);
   }
   .divider { height: 1px; background: var(--border); margin: 0.15rem 0; }
   .tool-options {
     grid-area: opts; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
-    padding: 0.45rem 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem;
+    padding: 0.45rem 0.625rem; border: 1px solid var(--border); border-radius: var(--command-radius);
     background: var(--surface); min-height: 2.75rem;
   }
   .opt-label, .opt-hint { font-size: 0.8125rem; color: var(--muted); }
@@ -205,7 +205,7 @@
   .opt-field input[type="range"] { width: 5.5rem; min-height: 1.5rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .opt-field input[type="color"] { width: 2rem; min-height: 1.85rem; padding: 0.1rem; cursor: pointer; }
   .text-input { width: 10rem; min-height: 2rem; padding: 0.2rem 0.45rem; font-size: 0.8125rem; }
-  .opt-btn { min-height: 1.95rem; padding: 0.2rem 0.55rem; font-size: 0.8125rem; border-radius: 0.375rem; }
+  .opt-btn { min-height: 1.95rem; padding: 0.2rem 0.55rem; font-size: 0.8125rem; border-radius: var(--ui-control-radius); }
   .shape-pills { display: inline-flex; gap: 0.25rem; }
   @container feature (width < 47rem) {
     .tool-rail { flex-direction: row; overflow-x: auto; align-items: center; }

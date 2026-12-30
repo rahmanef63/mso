@@ -20,12 +20,16 @@
   min-width: 0;
 }
 .files-shell .files-toolbar .files-tools { flex-wrap: wrap; }
-.files-shell .files-toolbar .folder-search { gap: calc(var(--feature-gap) / 2); }
+.files-shell .files-toolbar .folder-search {
+  gap: calc(var(--feature-gap) / 2);
+  transition: background-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
 .files-shell .files-toolbar :is(input, select, .file-command, .files-tools > button) {
   min-height: var(--file-action);
   border-radius: var(--ui-control-radius);
   font-size: inherit;
   padding-block: .25rem;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 .files-shell .files-toolbar :is(.file-command, .files-tools > button) {
   display: inline-flex;
@@ -63,12 +67,12 @@
 .files-shell.is-finder .finder-toolbar .folder-search input {
   border: 1px solid transparent;
   background: var(--fill);
-  border-radius: .625rem;
+  border-radius: var(--command-radius);
   padding-inline: .625rem;
 }
 .files-shell.is-finder .finder-toolbar .folder-search input:focus-visible {
   border-color: var(--feature-action);
-  outline: 1px solid var(--feature-action);
+  outline: var(--focus-width) solid var(--feature-action); outline-offset: var(--focus-inset);
 }
 .files-shell.is-finder .finder-extra-actions { display: none; }
 .files-shell.is-finder .file-modes {

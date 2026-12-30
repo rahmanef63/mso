@@ -214,7 +214,7 @@
       flex: none;
       stroke-width: 1.75;
     }
-    & :is(button, a):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: -2px; }
+    & :is(button, a):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
     & :is(button, a):hover { background: var(--accent); color: var(--accent-text); }
   }
 }

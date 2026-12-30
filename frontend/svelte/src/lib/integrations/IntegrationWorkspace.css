@@ -43,7 +43,7 @@
   place-items: center;
   width: 1.85rem;
   height: 1.85rem;
-  border-radius: 0.55rem;
+  border-radius: var(--ui-control-radius);
   border: 1px solid hsl(var(--hue, 220) 45% 50% / 0.55);
   background: hsl(var(--hue, 220) 55% 50% / 0.2);
   color: var(--text);
@@ -89,7 +89,7 @@
   max-width: calc(100cqi - 1.2rem);
   padding: 0.3rem;
   border: 1px solid var(--sep);
-  border-radius: calc(var(--ui-control-radius, 8px) + 3px);
+  border-radius: var(--feature-panel-radius);
   background: var(--panel-solid, var(--card));
   box-shadow: 0 14px 36px var(--glass-shadow, rgb(0 0 0 / 0.28));
 }
@@ -115,7 +115,7 @@
   min-width: 0;
   min-height: var(--ui-control-height, 2.5rem);
   padding: 0.45rem 0.65rem;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
   border: 1px solid var(--border);
   background: var(--bg, var(--card));
   color: var(--text);

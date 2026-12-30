@@ -80,7 +80,7 @@
   font-weight: 700;
   border: 1px solid var(--border);
   border-top-width: min(9cqmin, 1rem);
-  border-radius: min(10cqmin, var(--feature-panel-radius));
+  border-radius: var(--feature-panel-radius);
 }
 
 .files-shell .gallery-caption {
@@ -131,8 +131,8 @@
 }
 
 .files-shell .files-gallery button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: -2px;
+  outline: var(--focus-width) solid var(--text);
+  outline-offset: var(--focus-inset);
 }
 
 @container files-gallery (max-width: 24rem) {

@@ -87,7 +87,7 @@
 @container feature (max-width: 35rem) {
   [data-workflows-state] .feature-header .actions { width: 100%; justify-content: space-between; }
   [data-workflows-state] .feature-header .actions button,
-  [data-workflows-state] .wf-mobile-nav button { padding-inline: 0.45rem; font-size: 0.875rem; }
+  [data-workflows-state] .wf-mobile-nav button { padding-inline: 0.45rem; }
   [data-workflows-state] .wf-tabs { gap: 0; margin-inline-end: auto; }
   [data-workflows-state] .feature-header .actions .wf-refresh { padding-inline: 0; min-width: var(--ui-control-height); }
   .wf-refresh span { display: none; }

@@ -173,6 +173,11 @@
 <style>
   .head-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .head-actions { flex: 1; justify-content: space-between; }
+  .head-actions button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .head-actions button:enabled:hover { background: var(--fill); }
+  .head-actions button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   .tunnel-pill { font-size: .875em; color: var(--muted); flex: 1 1 9rem; }
   .tunnel-pill[data-tone="warn"] { color: var(--warn); }
   .grid {

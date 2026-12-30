@@ -139,9 +139,9 @@
 </section>
 
 <style>
-  .composio { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.5rem; }
+  .composio { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.875rem; background: var(--panel); display: grid; gap: 0.5rem; }
   .composio-note { margin: 0; font-size: 0.8125rem; color: var(--muted); }
-  .composio-session { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); min-width: 0; }
+  .composio-session { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
   .composio-label { margin: 0; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .composio-url { font-size: 0.75rem; overflow-wrap: anywhere; color: var(--text); }
   .field select { width: 100%; min-width: 0; min-height: var(--ui-control-height); }

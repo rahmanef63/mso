@@ -65,15 +65,15 @@
 </div>
 
 <style>
-  .bin-pane { display: grid; gap: 0.65rem; align-content: start; padding: 0.875rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface); min-width: 0; }
+  .bin-pane { display: grid; gap: 0.65rem; align-content: start; padding: 0.875rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
   .asset-collection { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .asset-collection.mode-grid { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
-  .asset-card { display: grid; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); }
+  .asset-card { display: grid; gap: 0.4rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); }
   .asset-collection.mode-list .asset-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
   .asset-card.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .card-select { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 10rem; min-width: 0; border: 0; background: transparent; padding: 0.15rem; text-align: left; }
   .asset-collection.mode-grid .card-select { flex-direction: column; align-items: stretch; }
-  .thumb-box { width: 3.25rem; height: 2.75rem; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: 0.35rem; border: 1px solid var(--border); background: var(--surface); }
+  .thumb-box { width: 3.25rem; height: 2.75rem; flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: var(--ui-control-radius); border: 1px solid var(--border); background: var(--surface); }
   .asset-collection.mode-grid .thumb-box { width: 100%; height: 6.5rem; }
   .thumb-box img { width: 100%; height: 100%; object-fit: cover; }
   .kind-tag { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; color: var(--muted); }

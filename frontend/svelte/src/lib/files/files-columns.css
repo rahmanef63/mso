@@ -107,8 +107,8 @@
     color: var(--column-ink);
   }
   & .folder-column button:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
+    outline: var(--focus-width) solid currentColor;
+    outline-offset: var(--focus-inset);
   }
   & .folder-column .column-status { color: var(--muted); padding: .5rem; }
 }

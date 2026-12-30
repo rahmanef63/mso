@@ -164,7 +164,7 @@
   .card-facts > div { padding: 0; min-width: 0; }
   .card-facts dt { font-size: 0.8125rem; color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: normal; }
   .card-facts dd { margin: 0.1rem 0 0; font-size: 0.8125rem; font-weight: 600; overflow-wrap: anywhere; color: var(--text); }
-  .card-endpoint { margin: 0; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); }
+  .card-endpoint { margin: 0; padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--surface); }
   .card-endpoint code { font-size: 0.7rem; overflow-wrap: anywhere; color: var(--muted); }
   .card-meta { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .card-error { margin: 0; font-size: 0.75rem; color: var(--danger); }
@@ -174,7 +174,7 @@
   .card-send .field input { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
   .card-send button { align-self: end; }
   .card-feedback { margin: 0; padding: 0.5rem 0.625rem; font-size: 0.8125rem; }
-  .card-confirm { margin: 0; padding: 0.5rem 0.625rem; border: 1px solid var(--danger); border-radius: 0.375rem; background: var(--danger-bg); color: var(--text); font-size: 0.8125rem; }
+  .card-confirm { margin: 0; padding: 0.5rem 0.625rem; border: 1px solid var(--danger); border-radius: var(--feature-panel-radius); background: var(--danger-bg); color: var(--text); font-size: 0.8125rem; }
   .card-confirm-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
   .card-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; align-items: start; }
   .card-foot button { justify-self: start; min-width: 0; white-space: normal; }

@@ -79,9 +79,9 @@
   .track-row { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0.5rem; align-items: stretch; }
   .lane-label {
     display: flex; align-items: center; padding: 0.35rem 0.5rem; font-size: 0.75rem; font-weight: 600;
-    color: var(--muted); border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel-solid);
+    color: var(--muted); border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid);
   }
-  .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel); overflow: hidden; }
+  .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel); overflow: hidden; }
   .audio-lane { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; padding: 0.35rem 0.5rem; }
   .audio-path { flex: 1 1 12rem; min-height: 2rem; font-size: 0.8rem; font-family: var(--font-mono); }
   .vol-wrap { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--muted); }

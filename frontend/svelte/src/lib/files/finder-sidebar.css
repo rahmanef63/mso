@@ -31,7 +31,7 @@
       padding: 4px 8px 4px var(--place-inset);
       min-height: var(--place-height);
       gap: 4px;
-      border-radius: 8px;
+      border-radius: var(--ui-control-radius);
       background: transparent;
       color: var(--label);
       font-size: var(--rail-type);
@@ -107,7 +107,7 @@
     .files-shell.is-finder .files-sidebar .place-item.is-drop-target {
       background: color-mix(in srgb, var(--tint) 14%, transparent);
       outline: var(--focus-width) solid var(--tint);
-      outline-offset: -2px;
+      outline-offset: var(--focus-inset);
     }
   }
 }

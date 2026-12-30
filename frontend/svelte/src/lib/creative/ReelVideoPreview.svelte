@@ -51,5 +51,5 @@
 
 <style>
   .stage-media { width: 100%; height: 100%; }
-  p { position: absolute; padding: 0.5rem; border-radius: 0.375rem; background: #11131a; }
+  p { position: absolute; padding: 0.5rem; border-radius: var(--ui-control-radius); background: #11131a; }
 </style>

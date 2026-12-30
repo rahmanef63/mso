@@ -226,8 +226,8 @@
   .invalid { color: var(--danger); }
   .editor-help { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .editor-help code { font-size: 0.7rem; overflow-wrap: anywhere; }
-  .editor-empty { margin: 0; padding: 0.5rem; border: 1px dashed var(--border); border-radius: 0.375rem; font-size: 0.8125rem; color: var(--muted); }
-  .editor-toggle { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: 0.375rem; }
+  .editor-empty { margin: 0; padding: 0.5rem; border: 1px dashed var(--border); border-radius: var(--feature-panel-radius); font-size: 0.8125rem; color: var(--muted); }
+  .editor-toggle { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); }
   .editor-toggle-title { display: block; font-size: 0.875rem; font-weight: 600; color: var(--text); }
   .editor-toggle input { width: 1.25rem; height: 1.25rem; min-height: 0; }
   .editor-confirm-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }

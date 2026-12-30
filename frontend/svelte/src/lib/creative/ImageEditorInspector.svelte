@@ -105,7 +105,7 @@
 <style>
   .inspector {
     grid-area: inspector; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.625rem;
-    padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem;
+    padding: 0.625rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius);
     background: var(--surface); align-self: start; min-width: 0;
   }
   .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }

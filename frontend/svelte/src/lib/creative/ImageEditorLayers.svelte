@@ -185,14 +185,14 @@
   .layers-panel { display: grid; gap: 0.625rem; }
   .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .mini-btn { min-height: 1.8rem; padding: 0.2rem 0.5rem; font-size: 0.75rem; }
-  .opacity-bar { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.45rem; background: var(--panel-solid); }
+  .opacity-bar { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); }
   .opacity-meta { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); }
   .opacity-meta label { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .opacity-bar input[type="range"] { width: 100%; min-height: 1.4rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .layer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
   .layer-item {
     display: grid; gap: 0.35rem; padding: 0.45rem; border: 1px solid var(--border);
-    border-radius: 0.45rem; background: var(--panel-solid);
+    border-radius: var(--ui-control-radius); background: var(--panel-solid);
   }
   .layer-item.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .layer-item.dragging { opacity: 0.55; }
@@ -208,10 +208,10 @@
   }
   .kind-pill {
     font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700;
-    padding: 0.08rem 0.3rem; border-radius: 0.25rem; background: var(--surface);
+    padding: 0.08rem 0.3rem; border-radius: var(--ui-control-radius); background: var(--surface);
     border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
   }
   .layer-name { font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .layer-actions { display: flex; gap: 0.25rem; flex-wrap: wrap; }
-  .act-btn { min-height: 1.65rem; padding: 0.1rem 0.45rem; font-size: 0.72rem; border-radius: 0.32rem; }
+  .act-btn { min-height: 1.65rem; padding: 0.1rem 0.45rem; font-size: 0.72rem; border-radius: var(--ui-control-radius); }
 </style>

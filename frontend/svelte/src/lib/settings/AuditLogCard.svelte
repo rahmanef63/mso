@@ -167,7 +167,7 @@
     max-width: 100%;
     min-width: 0;
     border: 1px solid var(--border);
-    border-radius: 0.375rem;
+    border-radius: var(--feature-panel-radius);
   }
   .audit-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
   .audit-table th, .audit-table td { padding: 0.5rem 0.625rem; border-bottom: 1px solid var(--border); vertical-align: top; }

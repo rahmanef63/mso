@@ -159,7 +159,7 @@
     padding: 0.875rem 1rem;
     background: var(--panel-solid);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
+    border-radius: var(--feature-panel-radius);
     min-width: 0;
   }
   .card-heading { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
@@ -174,7 +174,7 @@
   .metric-box {
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     min-width: 0;
   }
@@ -192,7 +192,7 @@
     gap: 0.5rem;
     padding: 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
   }
   .day-date { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -210,7 +210,7 @@
   .scope-chip {
     padding: 0.08rem 0.4rem;
     border: 1px solid var(--border);
-    border-radius: 0.3rem;
+    border-radius: var(--ui-control-radius);
     background: var(--panel-solid);
     font-family: var(--font-mono);
     font-size: 0.74rem;

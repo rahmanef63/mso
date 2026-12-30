@@ -142,6 +142,6 @@
   .chip-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .stock-grid { display: grid; gap: 0.4rem; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
   .stock-card { display: grid; gap: 0.25rem; padding: 0.25rem; text-align: left; }
-  .stock-card img { width: 100%; height: 3.75rem; object-fit: cover; border-radius: 0.25rem; }
+  .stock-card img { width: 100%; height: 3.75rem; object-fit: cover; border-radius: var(--ui-control-radius); }
   .stock-card span { font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

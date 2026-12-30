@@ -4,12 +4,11 @@
   --model-row: 2.625rem;
   --model-inset: .625rem;
   --model-group: color-mix(in srgb, var(--text) 3%, var(--bg));
-  --model-radius: .75rem;
+  --model-radius: var(--feature-panel-radius);
   --model-size: var(--compact-body);
   --model-note: calc(.75rem * var(--text-zoom, 1));
   --model-control: 1.5rem;
   --model-field: var(--card);
-  --ui-control-radius: .375rem;
   font-weight: 510;
   line-height: 1.23077;
   letter-spacing: normal;

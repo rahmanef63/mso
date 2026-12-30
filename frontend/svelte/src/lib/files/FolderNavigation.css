@@ -1,7 +1,7 @@
 .files-shell .folder-empty { display: grid; justify-items: center; padding: 1rem; }
 .files-shell.is-finder .files-sidebar .folder-jump {
   background: var(--fill);
-  border-radius: 8px;
+  border-radius: var(--ui-control-radius);
   min-height: 34px;
   margin-bottom: 4px;
 }

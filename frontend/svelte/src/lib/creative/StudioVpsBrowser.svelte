@@ -204,23 +204,23 @@
   .import-detail h3, .browser-top h3 { margin: 0; overflow-wrap: anywhere; }
   .preview-well { display: grid; place-items: center; width: 100%; min-width: 0; background: var(--panel-solid); }
   .preview-well :is(img, video, audio) { width: 100%; max-height: 15rem; object-fit: contain; }
-  .vps-browser { display: grid; gap: 0.625rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); min-width: 0; }
+  .vps-browser { display: grid; gap: 0.625rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
   .browser-top { display: grid; gap: 0.5rem; }
   .nav-row, .roots-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .path-crumb {
-    flex: 1 1 10rem; min-width: 0; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem;
+    flex: 1 1 10rem; min-width: 0; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius);
     background: var(--panel-solid); font-family: var(--font-mono); font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .root-chip { min-height: var(--ui-control-height); padding: 0.2rem 0.55rem; font-size: var(--feature-command-type); }
   .browser-list { display: grid; gap: 0.375rem; max-height: 15rem; overflow-y: auto; }
   .dir-row, .media-row {
     display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.55rem;
-    border: 1px solid var(--border); border-radius: 0.375rem; background: var(--panel-solid); text-align: left;
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); text-align: left;
   }
   .media-row[aria-pressed="true"] { border-color: var(--feature-action); background: var(--fill2); }
   .media-thumb {
     width: 2.5rem; height: 2.5rem; flex-shrink: 0; display: grid; place-items: center;
-    overflow: hidden; border-radius: 0.3rem; border: 1px solid var(--border); background: var(--surface);
+    overflow: hidden; border-radius: var(--ui-control-radius); border: 1px solid var(--border); background: var(--surface);
   }
   .media-thumb img { width: 100%; height: 100%; object-fit: cover; }
   .media-meta { flex: 1 1 auto; min-width: 0; display: grid; }

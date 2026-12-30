@@ -171,7 +171,7 @@
   .setup-meta { font-size: 0.8125rem; color: var(--muted); }
   .setup-steps, .setup-target { font-size: 0.8125rem; }
   .setup-steps { margin-top: var(--feature-gap); }
-  .setup-target { border: 1px solid var(--border); border-radius: 0.375rem; padding-inline: var(--ui-control-padding); }
+  .setup-target { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding-inline: var(--ui-control-padding); }
   .setup-target > .field { padding-bottom: var(--feature-gap); }
   summary { align-content: center; min-height: var(--ui-control-height); cursor: pointer; font-weight: 600; color: var(--text); }
   .setup-target summary span { margin-inline-start: 0.375rem; color: var(--muted); font-weight: 400; }

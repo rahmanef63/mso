@@ -95,7 +95,7 @@
     max-height: 92%;
     object-fit: contain;
     background: var(--card);
-    border-radius: calc(var(--ui-control-radius) / 2);
+    border-radius: var(--ui-control-radius);
     padding: .125rem;
     box-shadow: var(--icon-shadow), 0 0 0 1px var(--sep);
   }
@@ -121,7 +121,7 @@
     position: absolute;
     z-index: 1;
     pointer-events: none;
-    border-radius: calc(var(--art) * .06);
+    border-radius: var(--ui-control-radius);
   }
   & .icon-stage[data-visual="folder"]::before {
     inset: 38% 14% 25%;

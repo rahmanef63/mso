@@ -36,7 +36,7 @@
     height: max(44px, var(--ui-control-height));
     padding: 0;
     border: 1px solid var(--sep);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     color: var(--text);
     background: var(--panel-solid);
     cursor: pointer;

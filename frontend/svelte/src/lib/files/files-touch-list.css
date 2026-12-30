@@ -126,7 +126,7 @@
       transform: translateY(-1px) rotate(45deg);
     }
   }
-  & .entry-check:focus-visible { outline-offset: 2px; }
+  & .entry-check:focus-visible { outline-offset: var(--focus-inset); }
   & .entry-item:has(.entry-actions > .danger) { flex-wrap: wrap; }
   & .entry-actions:has(> .danger) {
     flex-basis: 100%;

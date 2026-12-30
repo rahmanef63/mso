@@ -6,7 +6,7 @@
   min-height: 0;
   background: var(--surface);
   color: var(--label);
-  font-family: "Segoe UI Variable", "Segoe UI", var(--font-sans);
+  font-family: var(--shell-font, var(--font-sans));
 }
 
 .win-nav {
@@ -40,14 +40,14 @@
   border-radius: 50%;
   background: #3f3f46;
   color: #fff;
-  font-size: 18px;
+  font-size: var(--type-title-3);
   font-weight: 650;
   flex-shrink: 0;
 }
 
 .win-profile-name {
   display: block;
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 650;
   line-height: 1.2;
 }
@@ -55,7 +55,7 @@
 .win-profile-sub {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--type-footnote);
   color: var(--muted);
 }
 
@@ -77,11 +77,12 @@
   min-height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label);
-  font-size: 14px;
+  font-size: var(--type-body);
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-nav-btn.is-active {
@@ -139,7 +140,8 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--label) 7%, var(--elev));
   color: var(--label);
-  font-size: 14px;
+  font-size: var(--type-body);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-title-row {
@@ -150,9 +152,9 @@
   margin: 0 0 16px;
 }
 
-.win-title {
+.win-settings-title {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--type-large-title);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
@@ -167,7 +169,8 @@
   border: 0;
   background: transparent;
   color: var(--label);
-  font-size: 14px;
+  font-size: var(--type-body);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-back svg { width: 16px; height: 16px; }
@@ -175,7 +178,7 @@
 .win-lead {
   margin: 0 0 14px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--compact-body);
 }
 
 .win-hero {
@@ -192,7 +195,7 @@
   gap: 14px;
   min-height: 84px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
   background: var(--feature-panel);
   color: var(--text);
 }
@@ -202,7 +205,7 @@
   place-items: center;
   width: 92px;
   height: 60px;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   background: var(--fill);
   color: var(--text);
   flex-shrink: 0;
@@ -210,7 +213,7 @@
 
 .win-device-mark svg { width: 28px; height: 28px; }
 
-.win-device strong { display: block; font-size: 14px; }
+.win-device strong { display: block; font-size: var(--type-body); }
 .win-device div span { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--muted); }
 
 .win-device-link {
@@ -221,8 +224,9 @@
   color: var(--feature-action);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  font-size: 12px;
+  font-size: var(--type-footnote);
   min-height: 24px;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-chips {
@@ -242,11 +246,12 @@
   color: var(--label);
   text-align: left;
   min-height: 0;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-chip svg { width: 18px; height: 18px; color: var(--tint); }
-.win-chip strong { display: block; font-size: 13px; font-weight: 600; }
-.win-chip span { display: block; font-size: 12px; color: var(--muted); }
+.win-chip strong { display: block; font-size: var(--compact-body); font-weight: 600; }
+.win-chip span { display: block; font-size: var(--type-footnote); color: var(--muted); }
 
 .win-home,
 .win-split {
@@ -259,7 +264,7 @@
 .win-card {
   background: var(--elev);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
   padding: 2px 0;
   min-width: 0;
 }
@@ -267,14 +272,14 @@
 .win-card-title {
   margin: 0;
   padding: 12px 16px 0;
-  font-size: 15px;
+  font-size: var(--type-title-3);
   font-weight: 650;
 }
 
 .win-card-sub {
   margin: 2px 0 0;
   padding: 0 16px;
-  font-size: 12px;
+  font-size: var(--type-footnote);
   color: var(--muted);
 }
 
@@ -290,6 +295,7 @@
   background: transparent;
   color: inherit;
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-row + .win-row {
@@ -300,8 +306,8 @@
 .win-row:hover { background: color-mix(in srgb, var(--label) 5%, transparent); }
 
 .win-row-copy { display: grid; min-width: 0; }
-.win-row-title { font-size: 14px; font-weight: 600; }
-.win-row-sub { font-size: 12px; color: var(--muted); }
+.win-row-title { font-size: var(--type-body); font-weight: 600; }
+.win-row-sub { font-size: var(--type-footnote); color: var(--muted); }
 
 .win-chevron {
   width: 14px;
@@ -322,10 +328,11 @@
   aspect-ratio: 16 / 10;
   padding: 0;
   border: 2px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   overflow: hidden;
   background: var(--fill);
   min-height: 0;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .win-thumb.is-on { border-color: var(--tint); outline: 2px solid var(--tint); outline-offset: 1px; }
@@ -342,11 +349,11 @@
 }
 
 .win-choice-box { position: relative; min-width: 7.5rem; }
-.win-choice-box select { width: 100%; min-height: 32px; pointer-events: none; border-radius: 4px; }
+.win-choice-box select { width: 100%; min-height: 32px; pointer-events: none; border-radius: var(--ui-control-radius); }
 
 .win-group {
   margin: 16px 0 6px;
-  font-size: 14px;
+  font-size: var(--type-body);
   font-weight: 650;
 }
 
@@ -360,18 +367,18 @@
 
 .win-clock {
   margin: 0;
-  font-size: 40px;
+  font-size: 2.5rem;
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1;
 }
 
-.win-clock-date { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.win-clock-date { margin: 6px 0 0; color: var(--muted); font-size: var(--compact-body); }
 
-.win-time-facts { display: grid; gap: 10px; font-size: 13px; }
-.win-time-facts span { display: block; color: var(--muted); font-size: 12px; }
+.win-time-facts { display: grid; gap: 10px; font-size: var(--compact-body); }
+.win-time-facts span { display: block; color: var(--muted); font-size: var(--type-footnote); }
 
-.win-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.win-note { margin: 0 0 12px; color: var(--muted); font-size: var(--compact-body); }
 
 .win-device-wide { margin-bottom: 12px; }
 
@@ -386,8 +393,8 @@
 .win-device-link:focus-visible,
 .win-search input:focus-visible,
 .win-sections-toggle:focus-visible {
-  outline: 2px solid var(--tint);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--tint);
+  outline-offset: var(--focus-offset);
 }
 
 :root[data-high-contrast="true"] .win-card,
@@ -412,6 +419,6 @@
   .win-settings.nav-open .win-main { display: none; }
   .win-sections-toggle { display: inline-flex; width: auto; margin-bottom: 8px; }
   .win-main { padding: 10px 14px 20px; }
-  .win-title { font-size: 24px; }
+  .win-settings-title { font-size: var(--type-title-1); }
   .win-time-head { flex-direction: column; align-items: flex-start; }
 }

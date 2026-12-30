@@ -181,7 +181,7 @@
   .wf-runs-grid { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); min-width: 0; }
   @container runs (min-width: 42rem) { .wf-runs-grid { grid-template-columns: minmax(15rem, 38%) minmax(0, 1fr); } }
   .wf-run-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; align-content: start; max-height: max(14rem, 55dvh); overflow-y: auto; }
-  .wf-run-card { border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); overflow: hidden; }
+  .wf-run-card { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); overflow: hidden; }
   .wf-run-card.active { border-color: var(--accent); }
   .wf-run-select { width: 100%; border: 0; border-radius: 0; background: transparent; text-align: left; display: grid; gap: 0.25rem; padding: 0.6rem; min-height: 0; }
   .wf-run-head { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
@@ -190,12 +190,12 @@
   .wf-detail-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .wf-xs-btn { min-height: 1.9rem; padding: 0.2rem 0.55rem; font-size: 0.76rem; }
   .wf-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; }
-  .wf-step { border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); padding: 0.45rem 0.6rem; min-width: 0; }
+  .wf-step { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); padding: 0.45rem 0.6rem; min-width: 0; }
   .wf-step-summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap; font-size: 0.82rem; font-weight: 600; }
   .wf-step-meta { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
   .wf-step-body { margin-top: 0.45rem; display: grid; gap: 0.35rem; min-width: 0; }
   .wf-logs { margin: 0; padding-left: 1rem; font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); }
-  .wf-output { margin: 0; padding: 0.5rem; border-radius: 0.375rem; background: var(--panel); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.74rem; overflow-x: auto; max-height: 11rem; }
+  .wf-output { margin: 0; padding: 0.5rem; border-radius: var(--feature-panel-radius); background: var(--panel); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.74rem; overflow-x: auto; max-height: 11rem; }
   .wf-meta { margin: 0; font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .wf-diag { margin: 0; font-size: 0.78rem; color: var(--danger); }
   .wf-pill { display: inline-block; padding: 0.08rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }

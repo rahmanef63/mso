@@ -26,18 +26,18 @@
   min-width: 0;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--ui-control-radius);
   border: 0.5px solid var(--sep);
   background: var(--fill);
   color: var(--label);
-  font-size: 16px;
+  font-size: max(1rem, var(--touch-body));
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ops-search button {
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 10px;
-  font-size: 14px;
+  border-radius: var(--ui-control-radius);
+  font-size: var(--type-subhead);
   font-weight: 600;
 }
 
@@ -46,13 +46,13 @@
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .transfer-panel input:focus-visible,
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .transfer-panel select:focus-visible {
   outline: var(--focus-width) solid var(--tint);
-  outline-offset: 2px;
+  outline-offset: var(--focus-inset);
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .transfer-panel input,
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .transfer-panel select {
   min-height: 44px;
-  font-size: 16px;
+  font-size: max(1rem, var(--touch-body));
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ops-results {
@@ -61,7 +61,7 @@
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .hit-btn {
   min-height: 44px;
-  border-radius: 10px;
+  border-radius: var(--ui-control-radius);
   background: var(--card);
   border: 0.5px solid var(--sep);
   padding: 8px 10px;
@@ -87,7 +87,7 @@
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .entry-row:focus-visible {
   outline: var(--focus-width) solid var(--tint);
-  outline-offset: -2px;
+  outline-offset: var(--focus-inset);
 }
 
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .mtime-badge {

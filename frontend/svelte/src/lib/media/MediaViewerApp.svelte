@@ -251,10 +251,10 @@
   .mv-frame {
     display: grid; gap: 0.25rem; flex: 0 0 6.5rem; grid-template-rows: 3.25rem auto;
     min-width: 0; padding: 0.25rem;
-    text-align: left; background: var(--surface); border-radius: 0.375rem;
+    text-align: left; background: var(--surface); border-radius: var(--ui-control-radius);
   }
   .mv-frame.current { border-color: var(--feature-action); background: var(--panel); }
-  .mv-frame img { width: 100%; height: 100%; object-fit: cover; border-radius: 0.25rem; background: var(--panel-solid); }
+  .mv-frame img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--ui-control-radius); background: var(--panel-solid); }
   .mv-frame-kind { display: grid; place-items: center; font-size: 0.75rem; color: var(--muted); background: var(--panel-solid); }
   .mv-frame-name { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @container feature (max-width: 720px) {

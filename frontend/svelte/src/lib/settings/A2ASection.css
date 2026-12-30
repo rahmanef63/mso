@@ -20,8 +20,9 @@
     color: var(--text);
     background-color: var(--fill);
     border: 1px solid transparent;
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     min-width: 0;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   .a2a-section button {
     min-height: 2.25rem;
@@ -31,8 +32,9 @@
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   .a2a-section button.primary { color: var(--accent-text); background: var(--accent); border-color: transparent; }
   .a2a-section button.danger { color: var(--danger); border-color: var(--danger); }
@@ -51,7 +53,7 @@
     flex-wrap: wrap;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     min-width: 0;
   }
@@ -83,7 +85,7 @@
     gap: 0.5rem;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--danger);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--warn-bg);
   }
   .a2a-section .confirm-box p { margin: 0; font-size: 0.875rem; }

@@ -20,7 +20,7 @@
     stroke-linecap: round;
     stroke-width: 1.6;
   }
-  & :is(.folder-clear, .folder-cancel):focus-visible { outline: 2px solid var(--feature-action); }
+  & :is(.folder-clear, .folder-cancel):focus-visible { outline: var(--focus-width) solid var(--feature-action); outline-offset: var(--focus-inset); }
   & :is(.folder-clear, .folder-cancel):active { background: var(--fill); }
 }
 
@@ -128,8 +128,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion="true"]) .ios-shell .files-shell.is-ios-files .folder-search {
-    transition: box-shadow var(--durF, .16s), background-color var(--durF, .16s);
-    & .folder-cancel { animation: show-search-cancel var(--durF, .16s) ease-out; }
+    transition: box-shadow var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+    & .folder-cancel { animation: show-search-cancel var(--dur-fast) var(--ease-standard); }
   }
 }
 

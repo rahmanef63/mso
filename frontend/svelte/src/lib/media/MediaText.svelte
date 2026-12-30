@@ -89,7 +89,7 @@
     max-height: 26rem;
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: 0.375rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     color: var(--text);
     font-size: 0.8125rem;
@@ -103,7 +103,7 @@
     max-height: 26rem;
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: 0.375rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
   }
   .mv-table { border-collapse: collapse; font-size: 0.75rem; color: var(--text); }

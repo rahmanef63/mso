@@ -129,7 +129,7 @@
     color: var(--text); width: min(27rem, calc(100% - 2rem)); display: grid; gap: var(--feature-gap);
     grid-template-columns: minmax(0, 1fr);
     max-height: 86dvh; overflow-y: auto;
-    padding: 1.125rem; border: 1px solid var(--border); border-radius: 0.75rem;
+    padding: 1.125rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius);
     background: var(--panel-solid); box-shadow: var(--shadow-pop);
   }
   .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

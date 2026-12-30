@@ -147,16 +147,16 @@
 </aside>
 
 <style>
-  .inspector-pane { display: grid; gap: 0.75rem; align-content: start; padding: 0.875rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface); min-width: 0; }
-  .player-box { display: grid; place-items: center; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); }
-  .player-box img, .player-box video, .player-box audio { width: 100%; max-height: 15rem; border-radius: 0.375rem; object-fit: contain; }
+  .inspector-pane { display: grid; gap: 0.75rem; align-content: start; padding: 0.875rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
+  .player-box { display: grid; place-items: center; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); }
+  .player-box img, .player-box video, .player-box audio { width: 100%; max-height: 15rem; border-radius: var(--feature-panel-radius); object-fit: contain; }
   .path-line { margin: 0; font-size: 0.8rem; font-family: var(--font-mono); overflow-wrap: anywhere; }
   .queue-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .dur-inline { display: grid; gap: 0.25rem; font-size: 0.8rem; font-weight: 600; color: var(--text); }
   .dur-inline input { width: 6rem; }
   .btn-row { display: flex; gap: 0.35rem; flex-wrap: wrap; }
   textarea {
-    width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: 0.5rem;
+    width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius);
     background: var(--panel-solid); color: var(--text); font: inherit; resize: vertical;
   }
   .tags-block { display: grid; gap: 0.5rem; }

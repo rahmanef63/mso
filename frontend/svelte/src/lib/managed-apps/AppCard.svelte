@@ -90,7 +90,7 @@
   .card-head { display: flex; align-items: flex-start; gap: 0.625rem; min-width: 0; }
   .mark {
     display: inline-grid; place-items: center; flex: 0 0 auto; width: 2.25rem; height: 2.25rem;
-    border-radius: 0.625rem; color: #fff; font-size: 0.875rem; font-weight: 700;
+    border-radius: var(--ui-control-radius); color: #fff; font-size: 0.875rem; font-weight: 700;
   }
   .card-title { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 auto; }
   .card-title h3 { margin: 0; font-size: 1rem; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
@@ -120,6 +120,12 @@
   .card-actions .danger { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
   .card-actions .ghost { background: transparent; }
   .card-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .card-actions button, .link {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .card-actions button:enabled:hover:not(.primary), .link:hover { background: var(--fill); }
+  .card-actions .primary:enabled:hover { filter: brightness(1.06); }
+  .card-actions button:focus-visible, .link:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   @container feature (max-width: 400px) {
     .card-actions > :is(button, a) { flex: 1 1 auto; }
     .card-head { flex-wrap: wrap; }
