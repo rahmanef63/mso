@@ -144,6 +144,7 @@
   --feature-panel: color-mix(in srgb, var(--fill) 50%, var(--panel-solid));
   --feature-rule: 1px solid var(--border);
   --feature-action: color-mix(in srgb, var(--accent) 70%, var(--text));
+  --ui-badge-radius: calc(var(--ui-control-radius) * 0.35);
   font-size: calc(var(--feature-type) * var(--font-scale, 1));
   accent-color: var(--accent);
   scroll-padding-block: var(--feature-gap);

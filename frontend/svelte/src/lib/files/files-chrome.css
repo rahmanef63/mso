@@ -902,7 +902,7 @@
   width: 15px;
   height: 19px;
   flex-shrink: 0;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--ui-badge-radius);
   background: linear-gradient(180deg, var(--elev), var(--fill));
   box-shadow: inset 0 0 0 0.5px var(--sep);
 }
@@ -991,7 +991,7 @@
   place-items: end center;
   width: 30px;
   height: 38px;
-  border-radius: var(--ui-control-radius);
+  border-radius: var(--ui-badge-radius);
   background: var(--elev);
   box-shadow: inset 0 0 0 0.5px var(--sep);
   color: var(--tint);
