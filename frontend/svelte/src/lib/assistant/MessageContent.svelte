@@ -117,14 +117,14 @@
     border-left: 3px solid var(--accent);
     background: var(--surface);
     color: var(--muted);
-    border-radius: 0 0.375rem 0.375rem 0;
+    border-radius: 0 var(--ui-control-radius) var(--ui-control-radius) 0;
     overflow-wrap: anywhere;
   }
   .md-inline-code {
     font-family: var(--font-mono);
     font-size: 0.84em;
     padding: 0.1rem 0.35rem;
-    border-radius: 0.25rem;
+    border-radius: var(--ui-control-radius);
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
@@ -137,7 +137,7 @@
   }
   .md-code-block {
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     overflow: hidden;
     min-width: 0;

@@ -120,7 +120,7 @@
     background: var(--warn); flex-shrink: 0;
   }
   .tab-close {
-    min-height: 1.35rem; min-width: 1.35rem; padding: 0; border: 0; border-radius: 0.25rem;
+    min-height: 1.35rem; min-width: 1.35rem; padding: 0; border: 0; border-radius: var(--ui-control-radius);
     background: transparent; color: var(--muted); font-size: 0.72rem; font-family: var(--font-mono);
     display: inline-flex; align-items: center; justify-content: center;
   }

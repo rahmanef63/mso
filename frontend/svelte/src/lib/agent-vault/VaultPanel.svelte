@@ -90,16 +90,18 @@
 
 <style>
   .vault-panel { display: grid; gap: 0.75rem; min-width: 0; align-content: start; }
-  .vault-block { display: grid; gap: 0.3rem; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); min-width: 0; }
+  .vault-block { display: grid; gap: 0.3rem; padding: 0.625rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
   .vault-block h3, .vault-block h4 { margin: 0; overflow-wrap: anywhere; }
   .vault-block h4 { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .vault-meta { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .vault-path { font-family: var(--font-mono); font-size: 0.7rem; }
   .vault-dl { margin: 0; display: grid; gap: 0.3rem; }
-  .vault-dl > div { padding: 0.25rem 0.375rem; border: 1px solid var(--border); border-radius: 0.25rem; background: var(--panel-solid); }
+  .vault-dl > div { padding: 0.25rem 0.375rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); }
   .vault-dl dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
   .vault-dl dd { margin: 0; font-size: 0.75rem; color: var(--text); overflow-wrap: anywhere; }
   .vault-backlinks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
   .vault-backlinks button { width: 100%; text-align: left; font-size: 0.75rem; min-height: var(--ui-control-height); padding: 0.2rem 0.4rem; }
   .vault-warnings { margin: 0; padding-left: 1rem; font-size: 0.7rem; color: var(--warn); display: grid; gap: 0.15rem; }
+  .vault-backlinks button { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .vault-backlinks button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

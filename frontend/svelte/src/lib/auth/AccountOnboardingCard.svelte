@@ -167,7 +167,7 @@
     flex-wrap: wrap;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
   }
   .check-row div { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 12rem; }

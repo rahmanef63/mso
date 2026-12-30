@@ -43,7 +43,7 @@
 .assistant-shell .composer-shell {
   background: var(--panel-solid);
   border-color: color-mix(in srgb, var(--muted) 58%, transparent);
-  border-radius: calc(var(--feature-panel-radius) + .375rem);
+  border-radius: var(--feature-panel-radius);
   box-shadow: 0 2px 6px color-mix(in srgb, var(--text) 6%, transparent);
 }
 .win-frame .win-body .assistant-shell .composer-shell:focus-within .composer-input:focus-visible {
@@ -105,7 +105,7 @@
   .assistant-shell .composer-shell {
     width: calc(100% - 1rem);
     padding: .25rem;
-    border-radius: .625rem;
+    border-radius: var(--ui-control-radius);
   }
   .assistant-shell .composer-shell .composer-bar {
     grid-template-columns: 48px minmax(0,1fr) 48px;

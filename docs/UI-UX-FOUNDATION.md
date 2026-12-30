@@ -45,11 +45,15 @@ separators. Stock mode removes the preset stylesheet. Keep accessibility overrid
 and the system preference for reduced motion effective. Use `--focus-width` for
 focus indicators. The shell owns safe-area padding and window scroll clearance.
 
-Use `--compact-body` for compact labels and `--touch-body`, `--touch-line-ratio`,
-`--touch-tracking` and `--touch-large-title` for matching iOS and iPadOS roles.
-Virtual rows need the resolved length `--touch-line`. Finder and the desktop menu
-share `--command-menu-*`. Keep toolbar targets and local content geometry distinct.
-Keep embedded applications behind their own frame policy.
+Use the shared semantic typography scale declared in `styles.css` and specialized per shell
+in `shell/feature-surface.css` (`--type-large-title`, `--type-title-1`..`--type-title-3`,
+`--type-headline`, `--type-body`, `--type-callout`, `--type-subhead`, `--type-footnote`,
+`--type-caption-1`, `--type-caption-2`, `--type-window-title`, `--type-toolbar`, `--lh-*`,
+`--track-*`, `--weight-*`), alongside `--compact-body`, `--touch-body`, `--touch-line-ratio`,
+`--touch-tracking` and `--touch-large-title` for Apple shell roles. Virtual rows need the
+resolved length `--touch-line`. Finder and the desktop menu share `--command-menu-*`. Keep
+toolbar targets and local content geometry distinct. Keep embedded applications behind their
+own frame policy.
 
 After a frontend build, run `node tests/workspace-review.mjs --apple --theme=light`
 and repeat with `--theme=dark` from `frontend/svelte`. The offline demo chooses
@@ -189,10 +193,10 @@ Stated plainly because a green gate does not cover them:
   shell, `slicesWithoutBarrel` is cross-module imports into an implementation subtree, and
   `slicesWithoutTests` is a module no test imports. A passing run does not prove that every
   journey inside a module works.
-- **Fixed style values are ratcheted, not removed.** `fixedRadiusDeclarations` and
-  `pixelFontSizeDeclarations` count corner radii that are not a token, pill, circle or reset,
-  and `px` font sizes, in every feature module except `shell`. Those values ignore the
-  per-shell tokens in `shell/feature-surface.css`. The counts may only go down.
+- **Feature style ratchets are locked at zero.** `fixedRadiusDeclarations` and
+  `pixelFontSizeDeclarations` are now `0 / 0` across all 25 non-shell feature modules in
+  `feature.boundaries.json`. Shell-owned chrome under `lib/shell/` remains exempt so each OS
+  shell can express exact platform chrome metrics.
 - **Most modules keep local `$state`.** Three modules use the exact-window store. Do not
   infer whole-product migration from that.
 - **Settings has 11 sections, not 4.** The earlier four-tab description (Preferences,

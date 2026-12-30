@@ -227,9 +227,11 @@
   label.inline input { width: auto; min-height: 0; }
   input, textarea { width: 100%; min-width: 0; }
   textarea { font-family: var(--font-mono); font-size: 0.75rem; }
-  .manifest { display: grid; gap: 0.125rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); }
+  .manifest { display: grid; gap: 0.125rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel); }
   .manifest p { margin: 0; font-size: 0.8125rem; }
   .actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .ghost { background: transparent; }
   .done { display: grid; gap: 0.625rem; }
+  button, input, textarea { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input, textarea):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

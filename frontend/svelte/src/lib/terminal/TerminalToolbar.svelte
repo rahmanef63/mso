@@ -181,7 +181,7 @@
   }
   .menu-item {
     display: grid; gap: 0.125rem; width: 100%; padding: 0.375rem 0.5rem; text-align: left;
-    border: 0; border-radius: 0.375rem; background: transparent; color: var(--text); cursor: pointer;
+    border: 0; border-radius: var(--command-radius); background: transparent; color: var(--text); cursor: pointer;
   }
   .menu-item:hover, .menu-item:focus-visible { background: var(--surface); }
   .menu-label { font-size: 0.8125rem; font-weight: 600; }

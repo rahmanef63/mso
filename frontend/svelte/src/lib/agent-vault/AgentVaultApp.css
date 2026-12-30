@@ -32,3 +32,7 @@
   .av-breadcrumb { margin: 0; font-size: 0.7rem; font-family: var(--font-mono); color: var(--muted); overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="warn"] { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+  .av-controls :is(input, button), .av-back { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .av-controls :is(input, button):focus-visible, .av-back:focus-visible, .av-source summary:focus-visible {
+    outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset);
+  }

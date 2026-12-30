@@ -172,4 +172,6 @@
   @container feature (min-width: 720px) {
     .market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  button, input { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

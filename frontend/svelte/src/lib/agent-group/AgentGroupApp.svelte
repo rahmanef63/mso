@@ -300,4 +300,6 @@
     .ag-workspace:not(.in-room) :global(.ag-room) { display: none; }
     .ag-workspace.in-room .ag-back { display: inline-flex; margin-top: .5rem; }
   }
+  button { transition: background-color var(--dur-fast) var(--ease-standard); }
+  button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

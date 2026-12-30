@@ -135,7 +135,7 @@
   .goto-label { font-size: 0.8rem; color: var(--muted); }
   .goto-input { flex: 0 1 6rem !important; }
   .tool-btn {
-    min-height: 1.9rem; padding: 0.2rem 0.5rem; font-size: 0.76rem; border-radius: 0.375rem;
+    min-height: 1.9rem; padding: 0.2rem 0.5rem; font-size: 0.76rem; border-radius: var(--ui-control-radius);
   }
   .tool-btn.active {
     background: var(--accent); color: var(--accent-text); border-color: var(--accent);

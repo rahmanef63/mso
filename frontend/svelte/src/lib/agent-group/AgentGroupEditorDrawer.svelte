@@ -124,7 +124,7 @@
   .ag-editor-fields .field input { width: 100%; min-width: 0; }
   .ag-check { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.875rem; color: var(--muted); min-height: var(--ui-control-height); }
   .ag-check input { width: 1rem; height: 1rem; min-height: 0; padding: 0; }
-  .ag-members { display: grid; gap: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.625rem; min-width: 0; }
+  .ag-members { display: grid; gap: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.625rem; min-width: 0; }
   .ag-members legend { font-size: 0.8125rem; font-weight: 600; color: var(--text); padding: 0 0.25rem; }
   .ag-member-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0.5rem; align-items: end; }
   .ag-member-row .field input { width: 100%; min-width: 0; }
@@ -133,4 +133,6 @@
   @container (max-width: 26rem) {
     .ag-member-row { grid-template-columns: minmax(0,1fr); border-bottom: var(--feature-rule); padding-bottom: var(--feature-gap); }
   }
+  button { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input, textarea):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

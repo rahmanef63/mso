@@ -99,9 +99,9 @@
   .bd-meta { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .bd-screen-pick { display: grid; gap: 0.125rem; font-size: 0.6875rem; color: var(--muted); }
   .bd-live { display: grid; gap: 0.375rem; }
-  .bd-shot { width: 100%; max-height: 16rem; object-fit: contain; border-radius: 0.375rem; border: 1px solid var(--border); background: var(--surface); }
+  .bd-shot { width: 100%; max-height: 16rem; object-fit: contain; border-radius: var(--feature-panel-radius); border: 1px solid var(--border); background: var(--surface); }
   .bd-live.expanded .bd-shot { max-height: 34rem; }
-  .bd-offline { margin: 0; padding: 1rem 0.5rem; text-align: center; font-size: 0.75rem; color: var(--muted); border: 1px dashed var(--border); border-radius: 0.375rem; }
+  .bd-offline { margin: 0; padding: 1rem 0.5rem; text-align: center; font-size: 0.75rem; color: var(--muted); border: 1px dashed var(--border); border-radius: var(--feature-panel-radius); }
   .bd-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .bd-small { font-size: var(--feature-command-type); padding: .25rem var(--ui-control-padding); }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
@@ -111,4 +111,6 @@
   @container feature (max-width: 400px) {
     .bd-actions button { flex: 1 1 calc(50% - 0.25rem); }
   }
+  button, select { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, select):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

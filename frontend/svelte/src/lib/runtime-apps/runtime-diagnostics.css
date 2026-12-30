@@ -48,3 +48,8 @@
   .win-body .runtime-diagnostics dl > div { grid-template-columns: minmax(0, 1fr); gap: .125rem; }
   .runtime-diagnostics dd { text-align: start; }
 }
+.runtime-diagnostics summary { transition: background-color var(--dur-fast) var(--ease-standard); }
+.runtime-diagnostics summary:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-inset);
+}

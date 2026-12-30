@@ -65,4 +65,6 @@
     text-decoration: none; font-weight: 650; font-size: 0.8em;
   }
   .action:hover { border-color: var(--feature-action); }
+  .card-hit, .action { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .card-hit:focus-visible, .action:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

@@ -47,7 +47,7 @@
   flex-wrap: wrap;
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--feature-panel-radius);
   background: var(--panel);
   min-width: 0;
 }
@@ -77,7 +77,7 @@
 .infra-view .infra-doctor li {
   padding: 0.5rem 0.625rem;
   border: 1px solid var(--border);
-  border-radius: 0.375rem;
+  border-radius: var(--feature-panel-radius);
   background: var(--panel);
   min-width: 0;
 }
@@ -131,4 +131,9 @@
 }
 @container feature (max-width: 17.5rem) {
   .infra-view .infra-tabs button { flex-basis: 100%; }
+}
+.infra-view button { transition: background-color var(--dur-fast) var(--ease-standard); }
+.infra-view :is(button, input, select):focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-inset);
 }

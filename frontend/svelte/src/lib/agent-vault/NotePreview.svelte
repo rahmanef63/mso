@@ -54,8 +54,8 @@
   .note-preview :global(ul), .note-preview :global(ol) { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.2rem; }
   .note-preview :global(blockquote) { margin: 0; padding-left: 0.75rem; border-left: 3px solid var(--border); color: var(--muted); }
   .note-preview :global(hr) { border: 0; border-top: 1px solid var(--border); margin: 0.25rem 0; }
-  .note-preview :global(code) { font-family: var(--font-mono); font-size: 0.8125rem; background: color-mix(in srgb, var(--muted) 14%, transparent); padding: 0.05rem 0.3rem; border-radius: 0.25rem; overflow-wrap: anywhere; }
-  .nt-code { margin: 0; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--panel); overflow-x: auto; }
+  .note-preview :global(code) { font-family: var(--font-mono); font-size: 0.8125rem; background: color-mix(in srgb, var(--muted) 14%, transparent); padding: 0.05rem 0.3rem; border-radius: var(--ui-control-radius); overflow-wrap: anywhere; }
+  .nt-code { margin: 0; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel); overflow-x: auto; }
   .nt-code figcaption { padding: 0.2rem 0.5rem; font-size: 0.7rem; color: var(--muted); border-bottom: 1px solid var(--border); text-transform: lowercase; }
   .nt-code pre { margin: 0; padding: 0.625rem; max-width: 100%; overflow-x: auto; }
   .nt-code pre code { background: none; padding: 0; white-space: pre; }
@@ -63,4 +63,8 @@
   .note-preview :global(.nt-unresolved) { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 2px; }
   .note-preview :global(.nt-image) { font-size: 0.8125rem; color: var(--muted); }
   .note-preview :global(a) { color: var(--accent); text-underline-offset: 2px; overflow-wrap: anywhere; }
+  .note-preview :global(.nt-link), .note-preview :global(a) { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .note-preview :global(.nt-link:focus-visible), .note-preview :global(a:focus-visible) {
+    outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset);
+  }
 </style>

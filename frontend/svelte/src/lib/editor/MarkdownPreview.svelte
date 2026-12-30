@@ -103,16 +103,16 @@
   .md-body li { margin: 0.2rem 0; }
   .md-body blockquote {
     margin: 0.6rem 0; padding: 0.35rem 0.75rem;
-    border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 0.375rem 0.375rem 0;
+    border-left: 3px solid var(--accent); background: var(--panel); border-radius: 0 var(--ui-control-radius) var(--ui-control-radius) 0;
   }
   .md-body hr { border: 0; border-top: 1px solid var(--border); margin: 0.9rem 0; }
   .md-body a { color: var(--accent); text-decoration: underline; }
   .md-inline-code {
     font-family: var(--font-mono); font-size: 0.82em; padding: 0.1rem 0.3rem;
-    border-radius: 0.25rem; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--ui-control-radius); background: var(--surface); border: 1px solid var(--border);
   }
   .md-code-wrap {
-    margin: 0.6rem 0; border: 1px solid var(--border); border-radius: 0.5rem;
+    margin: 0.6rem 0; border: 1px solid var(--border); border-radius: var(--feature-panel-radius);
     overflow: hidden; background: var(--surface);
   }
   .md-code-lang {

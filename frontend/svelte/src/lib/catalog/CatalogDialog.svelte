@@ -65,4 +65,6 @@
   }
   .catalog-content :global(dl > div) { min-width: 0; }
   .catalog-content :global(section) { display: grid; gap: var(--feature-gap); padding: 0; background: transparent; }
+  button { transition: background-color var(--dur-fast) var(--ease-standard); }
+  button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

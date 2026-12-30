@@ -10,7 +10,7 @@
   background: color-mix(in srgb, var(--text) 6%, var(--panel-solid));
   color: var(--text);
   border: var(--feature-rule);
-  border-radius: calc(var(--feature-panel-radius) + 1rem);
+  border-radius: var(--feature-panel-radius);
 }
 .assistant-shell .composer-shell:focus-within { border-color: var(--muted); }
 .composer-shell .composer-bar, .composer-shell .composer-tools {

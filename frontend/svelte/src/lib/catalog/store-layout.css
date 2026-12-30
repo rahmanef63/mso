@@ -119,3 +119,8 @@
       padding-inline: 0;
     }
   }
+  .mso-app-store :is(button, a, summary) { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .mso-app-store :is(button, a, summary, input, select):focus-visible {
+    outline: var(--focus-width) solid var(--accent);
+    outline-offset: var(--focus-inset);
+  }

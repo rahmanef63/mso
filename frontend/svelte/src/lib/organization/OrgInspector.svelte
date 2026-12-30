@@ -126,7 +126,7 @@
 </aside>
 
 <style>
-  .org-inspector { padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); display: grid; gap: 0.5rem; min-width: 0; }
+  .org-inspector { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); display: grid; gap: 0.5rem; min-width: 0; }
   .org-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .org-inspector h4 { margin: 0.25rem 0 0; font-size: 0.875rem; }
   .org-meta-grid { margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr)); }

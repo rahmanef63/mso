@@ -57,7 +57,7 @@
 
 <style>
   .org-title-wrap { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
-  .org-rev { font-size: 0.75rem; color: var(--muted); padding: 0.125rem 0.375rem; border: 1px solid var(--border); border-radius: 0.25rem; }
+  .org-rev { font-size: 0.75rem; color: var(--muted); padding: 0.125rem 0.375rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); }
   .org-mode { display: inline-flex; gap: 0.25rem; flex-wrap: wrap; }
   .org-scope { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.75rem 0 0.5rem; }
   .org-summary { font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }

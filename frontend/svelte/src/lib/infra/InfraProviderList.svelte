@@ -107,4 +107,6 @@
     .infra-row-actions { width: 100%; }
     .infra-row-actions button { flex: 1 1 auto; }
   }
+  button, input { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

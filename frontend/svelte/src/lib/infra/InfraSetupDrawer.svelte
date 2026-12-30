@@ -158,16 +158,20 @@
   .drawer-desc { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .drawer-note { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .drawer-row { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); }
-  .drawer-methods { display: grid; gap: 0.375rem; margin: 0; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; min-width: 0; }
+  .drawer-methods { display: grid; gap: 0.375rem; margin: 0; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); min-width: 0; }
   .drawer-methods legend { padding: 0 0.25rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
-  .drawer-method { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.375rem; border-radius: 0.25rem; }
+  .drawer-method { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.375rem; border-radius: var(--ui-control-radius); }
   .drawer-method input { margin-top: 0.15rem; }
   .drawer-method-title { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--text); }
   .drawer-method-fields { display: block; font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }
   .drawer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 0.375rem; margin: 0; }
-  .drawer-fields > div { padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: color-mix(in srgb, var(--panel-solid) 60%, transparent); min-width: 0; }
+  .drawer-fields > div { padding: 0.375rem 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: color-mix(in srgb, var(--panel-solid) 60%, transparent); min-width: 0; }
   .drawer-fields dt { font-size: 0.7rem; font-weight: 600; color: var(--text); }
   .drawer-fields dd { margin: 0.1rem 0 0; font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }
   .field input, .field select { width: 100%; min-width: 0; min-height: var(--ui-control-height); }
   @container feature (max-width: 420px) { .actions button { flex: 1 1 100%; } }
+  button, select, input, .drawer-method { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .drawer-method:has(input:focus-visible), button:focus-visible, select:focus-visible, input[type="text"]:focus-visible {
+    outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset);
+  }
 </style>
