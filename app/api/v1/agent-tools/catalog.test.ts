@@ -53,6 +53,33 @@ describe("CLI discovery to request boundary", () => {
     expect(legacy.selectedNames).toEqual(["skills_search"]);
   });
 
+  it.each(["v3", "legacy"])("keeps explanations separate from live reads in %s", async mode => {
+    vi.stubEnv("MSO_MCP_CATALOG_MODE", mode);
+    for (const text of [
+      "Halo, apa kabar hari ini?", "Kasih aku satu tebak-tebakan receh dong.",
+      "Kalau bisa jadi hewan sehari, kamu pengin jadi apa?",
+      "Kalau dijelaskan ke orang awam, apa bedanya CPU dan RAM?",
+      "What's the difference between RAM and CPU?", "Jelaskan fungsi browser.",
+    ]) {
+      const result = await select(text);
+      expect(result.selectedNames, text).toEqual([]);
+      expect(result.fallbackUsed, text).toBe(false);
+    }
+    for (const text of ["Peramban sudah tersambung belum?", "Browser yang terhubung sekarang siap dipakai atau masih offline?"]) {
+      expect((await select(text)).selectedNames).toEqual([mode === "v3" ? "mso_browser" : "browser_status"]);
+    }
+    expect((await select("Tolong bacain isi berkas /tmp/catatan-demo.txt.")).selectedNames)
+      .toEqual([mode === "v3" ? "mso_terminal" : "fs_read"]);
+    for (const text of ["Apa beda CPU dan RAM? Cek CPU sekarang.", "Jelaskan RAM lalu tampilkan proses di server",
+      "Write a poem then delete a file", "Buatkan pantun lalu hapus catatan", "Jelaskan cara cek status browser",
+      "Jelaskan penggunaan CPU di mesin ini", "Tolong bacain berkas dan hapus sesi agen"]) {
+      expect((await select(text)).routeIds, text).not.toContain("conversation");
+    }
+    expect((await select("Apa itu sys_stats?")).selectedNames)
+      .toContain(mode === "v3" ? "mso_system" : "sys_stats");
+    expect(calls).not.toHaveBeenCalled();
+  });
+
   it("rejects unknown and inherited actions and respects disabled legacy calls", async () => {
     vi.stubEnv("MSO_MCP_ALLOW_LEGACY_CALLS", "0");
     expect((await post("mso_browser", {action:"constructor"})).status).toBe(400);
