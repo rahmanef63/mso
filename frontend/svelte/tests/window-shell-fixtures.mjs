@@ -45,10 +45,10 @@ export function createFixtureBackend() {
   });
 }
 
-export const seed = (page, { desktop = "macos", dockPosition = "bottom", dockVisibility = "always" } = {}) => page.addInitScript((prefs) => {
+export const seed = (page, { override, desktop = "macos", dockPosition = "bottom", dockVisibility = "always" } = {}) => page.addInitScript((prefs) => {
   localStorage.setItem("mso:onboarding:v1", "done");
   localStorage.setItem("sv:shell", JSON.stringify(prefs));
-}, { desktop, dockPosition, dockVisibility, mobile: "ios" });
+}, { override, desktop, dockPosition, dockVisibility, mobile: "ios" });
 
 export const WIDGET_STORAGE_KEY = "mso:desktop-widgets";
 export const ICON_ORDER_STORAGE_KEY = "mso:desktop-icon-order";
