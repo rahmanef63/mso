@@ -25,6 +25,8 @@ describe("feature contract governance checker", () => {
     ["nested alias", '<script>import { read } from "$lib/b/internal/read";</script>'],
     ["nested relative", '<script>import { read } from "../../b/internal/read";</script>'],
     ["lazy Svelte markup", '{#await import("$lib/b/internal/read")}loading{/await}'],
+    ["lazy import with a comment", '<script>import(/* lazy */ "$lib/b/internal/read");</script>'],
+    ["static template", '<script>import(`$lib/b/internal/read`);</script>'],
     ["type import", '<script lang="ts">import type { Row } from "$lib/b/internal/read";</script>'],
   ])("finds a private sibling import via %s without treating shell composition as a leak", (_, source) => {
     const root = mkdtempSync(join(tmpdir(), "mso-feature-import-"));
@@ -57,6 +59,31 @@ describe("feature contract governance checker", () => {
       expect(mixed.privateImports.map(({ file }) => file)).toEqual(["frontend/svelte/src/lib/a/ui/Card.svelte"]);
       writeFileSync(file, '<script>import { read } from "$lib/b";</script>');
       expect(auditFeatures(root).details.privateImports).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores examples in comments and strings but checks real TypeScript imports", () => {
+    const root = mkdtempSync(join(tmpdir(), "mso-feature-boundary-"));
+    try {
+      const lib = join(root, "frontend/svelte/src/lib");
+      mkdirSync(join(lib, "a"), { recursive: true });
+      mkdirSync(join(lib, "b/internal"), { recursive: true });
+      writeFileSync(join(lib, "feature-contracts.ts"), 'a: { surfaceKind: "frame" },\nb: { surfaceKind: "frame" },');
+      writeFileSync(join(lib, "b/internal/row.ts"), "export const row = 1;");
+      const importer = join(lib, "a/load.ts");
+      writeFileSync(importer, [
+        '// import "$lib/b/internal/row";',
+        '/* export { row } from "$lib/b/internal/row" */',
+        'const example = \'import("$lib/b/internal/row")\';',
+      ].join("\n"));
+      writeFileSync(join(lib, "a/Card.svelte"), '<!-- {#await import("$lib/b/internal/row")} -->');
+      expect(auditFeatures(root).details.privateImports).toEqual([]);
+      writeFileSync(importer, 'export const load = () => import(/* split */ `$lib/b/internal/row`);');
+      expect(auditFeatures(root).details.privateImports).toEqual([
+        { file: "frontend/svelte/src/lib/a/load.ts", spec: "$lib/b/internal/row" },
+      ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

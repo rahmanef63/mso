@@ -10,6 +10,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveImport, scriptBlocks } from "./lib/import-graph.mjs";
+import ts from "typescript";
 import { fixedStyleDeclarations } from "./feature-style-ratchet.mjs";
 
 export { isFixedRadius, isPixelFontSize } from "./feature-style-ratchet.mjs";
@@ -40,12 +41,22 @@ export function parseContractTable(root = ROOT) {
   return entries;
 }
 
-// Keep lazy imports in both TS and Svelte markup visible to the boundary check.
+// Use the repository's TypeScript scanner so quoted examples and comments are
+// inert. Read Svelte scripts separately from lazy imports in template expressions.
 function specifiersOf(file) {
   const source = readFileSync(file, "utf8");
-  const body = file.endsWith(".svelte") ? scriptBlocks(source) : source;
-  const specs = new Set([...body.matchAll(/\b(?:from|import)\s*["']([^"']+)["']/g)].map((m) => m[1]));
-  for (const m of source.matchAll(/\bimport\s*\(\s*["']([^"']+)["']/g)) specs.add(m[1]);
+  const specs = new Set();
+  const collect = (code) => {
+    for (const ref of ts.preProcessFile(code, true, true).importedFiles) specs.add(ref.fileName);
+  };
+  if (file.endsWith(".svelte")) {
+    const component = source.replace(/<!--[\s\S]*?-->/g, "");
+    collect(scriptBlocks(component));
+    const markup = component.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+    if (markup.includes("import")) collect(markup);
+  } else {
+    collect(source);
+  }
   return specs;
 }
 

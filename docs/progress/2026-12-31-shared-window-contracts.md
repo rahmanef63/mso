@@ -22,12 +22,15 @@
 
 ## Evidence and limits
 
-Four regression cases first exposed incorrect alias resolution. The corrected policy test
-suite passed all ten cases. The first component run caught the two existing 210-line checks
-on FilesManager. After correction, 180 focused Node tests, 13 Vitest cases, the feature and
+Four regression cases first exposed incorrect alias resolution. A second review found three more cases around comments and
+static templates. The checker now uses the existing TypeScript dev tool to scan imports.
+All 13 feature policy cases passed. The first component run caught the two existing 210-line checks
+on FilesManager. After correction, 180 focused Node tests, 16 Vitest cases, the feature and
 architecture checks and Svelte type checking passed. Svelte reported 444 warnings across
 160 files. The browser suite now covers 799/800 and 1049/1050 px, rail toggles, and keyboard
-focus after clearing a section search and closing the picker.
+focus after clearing a section search and closing the picker. The narrow drawer remains
+available independently of the collapsible desktop rail. Seven focused browser journeys
+passed on the UI commit. A follow-up only changes the offline checker, its tests and docs.
 
 Final gate receipts and per-route evidence belong to the matching handoff. Synthetic
 fixtures do not establish provider behavior, physical-device parity or deployment status.
