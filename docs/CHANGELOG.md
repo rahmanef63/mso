@@ -21,6 +21,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `runtime` carry bounded execution, Files metadata and scoped CLI routing from 72bd9d26
 - `ui` add shared --ui-badge-radius token for compact file icon badges
 
+**Changed**
+
+- `ui` keep window contracts shared and navigation inside each feature
+
 **Chores**
 
 - `deps` resolve minimatch advisories with the locked 11.0.31 release
