@@ -28,24 +28,24 @@
   import FilesSplitPane from "./FilesSplitPane.svelte";
   import { setWinState } from "../shell/window-feature-state.ts";
   import { designProfileFor } from "../shell/shell-design.ts";
-  import { dragEntries, fileDrop, forwardRowClick, marqueeSelect } from "./files-row-gestures.ts";
+  import { dragEntries, dropEntries, fileDrop, forwardRowClick, marqueeSelect } from "./files-row-gestures.ts";
   import "./files.css";
   let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: FilesManagerProps = $props();
   const uid = $props.id();
   let design = $derived(designProfileFor(resolvedChrome)), variant = $derived(design.filesVariant);
-  let isMobileVariant = $derived(variant === "ios-files" || variant === "android-files");
+  let isMobileVariant = $derived(design.mobileNavigation !== "none");
   let view = $state<FilesState>({ kind: "loading", path: "~" }), viewMode = $state<FilesViewMode>("list");
   let displayedMode = $derived(modesFor(variant).includes(viewMode) ? viewMode : "list");
   let sortField = $state<SortField>("name"), sortDir = $state<SortDir>("asc"), showHidden = $state(true);
   let fileType = $state<FileTypeFilter>("all"), filterText = $state(""), selectedName = $state<string | null>(null), selectedNames = $state<Set<string>>(new Set());
-  let sidebarOpen = $state(false), openMenuName = $state<string | null>(null), dragActive = $state(false);
+  let sidebarOpen = $state(false), openMenuName = $state<string | null>(null);
   let creatingFolder = $state(false), newFolderName = $state(""), confirmDeleteName = $state<string | null>(null);
   let renamingName = $state<string | null>(null), renameDraft = $state(""), zipTargets = $state<string[] | null>(null);
   let editing = $state(false), editPath = $state<string | null>(null), draft = $state(""), uploading = $state(false), uploadCount = $state(0), uploadProgress = $state<UploadProgressState | null>(null), uploadClash = $state.raw<FilesActionsDeps["uploadClash"]>(null);
   let diskUsage = $state<FsUsageInfo | null>(null), usageLoading = $state(false), atlasUi = $state<AtlasUiBag>(createInitialAtlasUi("~", "list"));
   let controller: import("./files-mount.ts").FilesController | undefined, hydrated = false;
   let newFolderInput = $state<HTMLInputElement | undefined>(undefined), editorEl = $state<HTMLTextAreaElement | undefined>(undefined);
-  let uploadBar = $state<{ openPicker: () => void } | undefined>(undefined), headerApi = $state<{ focusAddressBar: () => void; focusFilterInput: () => void } | undefined>(undefined);
+  let uploadBar = $state<ReturnType<typeof FilesUploadBar> | undefined>(undefined), headerApi = $state<{ focusAddressBar: () => void; focusFilterInput: () => void } | undefined>(undefined);
   let filteredEntries = $derived.by(() => (view.kind === "ready" ? filterAndSortEntries(view.entries, { query: filterText, fileType, showHidden, sort: { field: sortField, dir: sortDir } }) : []));
   let pathSegments = $derived(buildPathSegments(view.path, view.kind === "ready" ? view.roots : []));
   let folderTitle = $derived(pathSegments.at(-1)?.label ?? "Files"), parentTitle = $derived(pathSegments.length > 1 ? pathSegments.at(-2)?.label ?? "Files" : "Home");
@@ -71,7 +71,7 @@
     get editing() { return editing; }, set editing(v) { editing = v; }, get editPath() { return editPath; }, set editPath(v) { editPath = v; },
     get draft() { return draft; }, set draft(v) { draft = v; }, get uploading() { return uploading; }, set uploading(v) { uploading = v; },
     get uploadCount() { return uploadCount; }, set uploadCount(v) { uploadCount = v; }, get uploadProgress() { return uploadProgress; }, set uploadProgress(v) { uploadProgress = v; },
-    get uploadClash() { return uploadClash; }, set uploadClash(v) { uploadClash = v; }, get dragActive() { return dragActive; }, set dragActive(v) { dragActive = v; }, get diskUsage() { return diskUsage; }, set diskUsage(v) { diskUsage = v; },
+    get uploadClash() { return uploadClash; }, set uploadClash(v) { uploadClash = v; }, get diskUsage() { return diskUsage; }, set diskUsage(v) { diskUsage = v; },
     get usageLoading() { return usageLoading; }, set usageLoading(v) { usageLoading = v; }, get openMenuName() { return openMenuName; }, set openMenuName(v) { openMenuName = v; },
     get sidebarOpen() { return sidebarOpen; }, set sidebarOpen(v) { sidebarOpen = v; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = v; },
     get sortField() { return sortField; }, set sortField(v) { sortField = v; }, get sortDir() { return sortDir; }, set sortDir(v) { sortDir = v; },
@@ -126,10 +126,10 @@
 </script>
 <!-- Row activation hooks stay for E2E: data-entry-open, data-delete-entry. Header actions: "New folder", "Edit", "Save", "Confirm delete". -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-<section class={`files-shell is-${variant}`} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
+<section class={`files-shell is-${variant}`} data-window-layout={variant === "finder" ? "finder" : undefined} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
   data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
-  onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} ondragover={actions.handleDragOver} ondragleave={actions.handleDragLeave} data-drop-dir={view.path}
-  ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={{ onUpload: actions.uploadInto, onFiles: (drag, dest, mode) => void atlas.transferAcrossPanes(mode, drag.dirPath, drag.entries.map((e) => e.name), dest) }}>
+  onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} data-drop-dir={view.path}
+  ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
   <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
     canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} viewMode={displayedMode}
@@ -146,7 +146,7 @@
     onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = !atlasUi.commandPaletteOpen; }} onUndo={() => void atlas.runUndoOrRedo("undo")} onRedo={() => void atlas.runUndoOrRedo("redo")} />
   <FilesWorkspaceBars {variant} {uid} {view} {folderTitle} {filteredEntries} {diskUsage} {usageLoading} {showHidden} bookmarked={currentBookmarked} {atlasUi} selectedNames={[...visibleSelection]} {atlas}
     onJump={actions.navigateTo} onRunCommand={runCommand} onRefreshUsage={() => { if (view.kind === "ready") void actions.loadUsage(view.path); }} onPreviewEntry={(e) => actions.openFile(e)} />
-  <FilesUploadBar bind:this={uploadBar} {uid} currentPath={view.path} {dragActive} {uploading} {uploadCount} progress={uploadProgress} clash={uploadClash?.names ?? null}
+  <FilesUploadBar bind:this={uploadBar} {uid} {uploading} {uploadCount} progress={uploadProgress} clash={uploadClash?.names ?? null}
     onPickFiles={(items) => void actions.handleUpload(items)} onResolveClash={(choice) => void actions.resolveUploadClash(choice)} />
   {#if view.kind === "loading"}<p class="files-status" role="status" aria-live="polite">Loading directory contents...</p>
   {:else if view.kind === "error"}<div class="feedback error" role="alert"><p>{view.message}</p><button type="button" onclick={() => void controller?.refresh()}>Retry</button></div>

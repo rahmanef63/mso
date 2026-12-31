@@ -137,4 +137,6 @@
   .actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .actions button { min-height: var(--ui-control-height); }
   .ghost { background: transparent; }
+  button, input, select { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input, select):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

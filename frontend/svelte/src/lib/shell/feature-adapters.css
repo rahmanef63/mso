@@ -133,6 +133,9 @@
   font-weight: 600;
   border-block-end: var(--feature-rule);
 }
+.win-body :is(.data-table,.process-table,.up-table) tbody tr {
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
 .win-body :is(.data-table,.process-table,.up-table) tbody tr:focus-within {
   background-color: var(--selection-bg);
 }
@@ -153,7 +156,7 @@
   border: var(--feature-rule);
 }
 .win-frame .win-body :is(a[href],button,select,input:not([type="checkbox"],[type="radio"]),textarea,summary,[role="tab"]):focus-visible,
-.win-frame :is(.win-pin-btn,.win-btn):focus-visible {
+.win-frame .win-btn:focus-visible {
   outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-inset);
   scroll-margin-block: var(--row-gap);

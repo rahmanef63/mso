@@ -108,7 +108,7 @@
   min-height: 2.125rem;
   padding: 0.35rem 0.6rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text);
   font-size: 0.8125rem;
@@ -183,7 +183,7 @@
   min-height: 2.125rem;
   padding: 0.3rem 0.5rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text);
   font-size: 0.8125rem;
@@ -327,7 +327,7 @@
 
 .int-card {
   min-width: 0;
-  border-radius: 0.625rem;
+  border-radius: var(--feature-panel-radius);
   transition: background var(--durF, 0.2s) ease;
 }
 
@@ -340,7 +340,7 @@
   text-align: left;
   padding: 0.55rem 0.6rem;
   border: 0;
-  border-radius: 0.625rem;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -411,7 +411,7 @@
 
 .int-empty-state {
   padding: 1.5rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--feature-panel-radius);
   border: 1px solid var(--sep);
   background: var(--card, var(--panel-solid));
   display: grid;
@@ -456,7 +456,7 @@
   width: 1.875rem;
   height: 1.875rem;
   border: 1px solid transparent;
-  border-radius: 0.45rem;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -477,7 +477,7 @@
   color: var(--muted);
   font-size: 0.8125rem;
   padding: 0.2rem 0.35rem;
-  border-radius: 0.375rem;
+  border-radius: var(--ui-control-radius);
   cursor: pointer;
 }
 
@@ -574,7 +574,7 @@
 .int-btn-secondary {
   min-height: 2.25rem;
   padding: 0.35rem 0.85rem;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
   border: 1px solid var(--sep);
   background: var(--fill);
   color: var(--text);
@@ -590,7 +590,7 @@
 .int-btn-primary {
   min-height: 2.25rem;
   padding: 0.35rem 0.95rem;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
   border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--accent-text);
@@ -610,7 +610,7 @@
 
 .int-mcp-showcase {
   padding: 1rem;
-  border-radius: 0.875rem;
+  border-radius: var(--feature-panel-radius);
   border: 1px solid var(--sep);
   background: color-mix(in srgb, var(--accent) 8%, var(--card, var(--panel-solid)));
   display: grid;
@@ -632,7 +632,7 @@
   min-width: 0;
   min-height: 2.75rem;
   padding: 0.65rem 0.85rem;
-  border-radius: 0.625rem;
+  border-radius: var(--ui-control-radius);
   border: 1px solid var(--sep);
   background: var(--panel-solid);
   color: var(--text);
@@ -650,7 +650,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.5rem;
-  border-radius: 0.375rem;
+  border-radius: var(--ui-control-radius);
   background: var(--fill);
   font-size: 0.75rem;
   font-weight: 600;
@@ -713,7 +713,7 @@
   gap: 0.75rem;
   flex-wrap: wrap;
   padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--feature-panel-radius);
   border: 1px solid var(--sep);
   background: var(--elev, var(--card, var(--panel-solid)));
   min-width: 0;
@@ -787,7 +787,7 @@
   font-size: 0.7rem;
   color: var(--text);
   background: var(--fill);
-  border-radius: 0.3rem;
+  border-radius: var(--ui-control-radius);
   padding: 0.2rem 0.45rem;
   overflow-wrap: anywhere;
   user-select: all;
@@ -801,7 +801,7 @@
 
 .int-detail-form-card {
   padding: 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--feature-panel-radius);
   border: 1px solid var(--sep);
   background: var(--elev, var(--card, var(--panel-solid)));
   display: grid;
@@ -846,7 +846,7 @@
 
 .int-info-card {
   padding: 1rem 1.125rem;
-  border-radius: 0.75rem;
+  border-radius: var(--feature-panel-radius);
   border: 1px solid var(--sep);
   background: var(--elev, var(--card, var(--panel-solid)));
   display: grid;

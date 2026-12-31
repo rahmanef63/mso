@@ -78,7 +78,7 @@
     padding: 0.875rem 1rem;
     background: var(--panel-solid);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
+    border-radius: var(--feature-panel-radius);
     min-width: 0;
   }
   .card-heading { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
@@ -93,7 +93,8 @@
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   .feedback { margin: 0; font-size: 0.8125rem; }
   .feedback.pending { color: var(--muted); }

@@ -1,6 +1,5 @@
+import type { MobileNavSink } from "../shell/shell-design.ts";
 import type { FilesState } from "./files-controller.ts";
-
-export type MobileNavSink = (nav: { title: string; backLabel: string; onBack: () => void } | null) => void;
 
 // Single source of truth for the mobile back-navigation contract across the
 // five Files shell variants. Called from a component $effect so it stays reactive.

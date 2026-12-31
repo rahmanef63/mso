@@ -106,19 +106,19 @@
 
 <style>
   .mv-figure { margin: 0; display: grid; gap: 0.625rem; justify-items: center; min-width: 0; }
-  .mv-figure img { max-width: 100%; max-height: 26rem; object-fit: contain; border-radius: 0.375rem; transition: transform 160ms ease; }
+  .mv-figure img { max-width: 100%; max-height: 26rem; object-fit: contain; border-radius: var(--feature-panel-radius); transition: transform 160ms ease; }
   .mv-figure figcaption, .mv-caption { margin: 0; font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
   .mv-fallback { display: grid; gap: 0.5rem; justify-items: center; text-align: center; padding: 1.5rem 1rem; max-width: 30rem; }
   .mv-fallback p { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .mv-download {
     display: inline-flex; align-items: center; min-height: var(--ui-control-height); padding: 0.5rem 0.875rem;
-    border: 1px solid var(--accent); border-radius: 0.375rem; background: var(--accent); color: var(--accent-text);
+    border: 1px solid var(--accent); border-radius: var(--ui-control-radius); background: var(--accent); color: var(--accent-text);
     font-size: 0.8125rem; font-weight: 600; text-decoration: none;
   }
   .mv-universal-wrap { width: 100%; display: grid; gap: 0.5rem; min-width: 0; }
   .mv-universal-bar { display: flex; justify-content: flex-end; }
   .mv-toggle-btn {
     min-height: var(--ui-control-height); padding: 0.35rem 0.75rem; border: 1px solid var(--border);
-    border-radius: 0.375rem; background: var(--panel); color: var(--text); font-size: 0.8125rem; cursor: pointer;
+    border-radius: var(--ui-control-radius); background: var(--panel); color: var(--text); font-size: 0.8125rem; cursor: pointer;
   }
 </style>

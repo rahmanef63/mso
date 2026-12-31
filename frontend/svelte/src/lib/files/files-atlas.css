@@ -51,7 +51,7 @@
   min-height: 30px;
   margin: 0 2px 8px;
   padding: 0 9px;
-  border-radius: 9px;
+  border-radius: var(--command-radius);
   background: var(--fill);
   color: var(--label2);
   box-sizing: border-box;
@@ -75,7 +75,7 @@
   border: 0;
   background: transparent;
   color: var(--label);
-  font-size: 13px;
+  font-size: var(--type-body);
   padding: 0;
   height: 100%;
   min-height: 0;
@@ -84,7 +84,7 @@
 .files-shell .sidebar-search input::placeholder { color: var(--label2); }
 
 .files-shell.is-finder .sidebar-group-title {
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   color: var(--label2);
   padding: 10px 10px 3px;
@@ -101,10 +101,10 @@
   min-height: 29px;
   padding: 5px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label);
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 500;
   text-align: left;
   flex-shrink: 0;
@@ -130,18 +130,18 @@
   border: 0;
   background: transparent;
   color: var(--label2);
-  font-size: 13px;
+  font-size: var(--type-body);
   line-height: 1;
   width: 20px;
   min-width: 20px;
   height: 20px;
   min-height: 20px;
-  border-radius: 5px;
+  border-radius: var(--ui-control-radius);
   opacity: 0;
   pointer-events: none;
   padding: 0;
   flex-shrink: 0;
-  transition: opacity var(--durF), background var(--durF);
+  transition: opacity var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell .sidebar-bm-row:hover .sidebar-bm-remove,
@@ -194,14 +194,14 @@
 .files-shell .sidebar-dot.is-green { background: #30d158; }
 
 .files-shell .sidebar-kbd {
-  font-size: 10px;
+  font-size: var(--type-caption-2);
   color: var(--label2);
   font-family: var(--font-mono);
   flex-shrink: 0;
 }
 
 .files-shell .sidebar-pill {
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   padding: 0 6px;
   border-radius: 999px;
@@ -224,8 +224,8 @@
   background: transparent;
   padding: 2px 4px;
   margin-left: -4px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  border-radius: var(--ui-control-radius);
+  font-size: var(--type-callout);
   font-weight: 500;
   color: var(--label);
   min-width: 0;
@@ -263,10 +263,10 @@
 
 .files-shell.is-finder .sidebar-usage .usage-refresh-btn {
   opacity: 0;
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   padding: 1px 6px;
   min-height: 20px;
-  transition: opacity var(--durF);
+  transition: opacity var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell.is-finder .sidebar-usage:hover .usage-refresh-btn,
@@ -282,12 +282,12 @@
   width: 100%;
   box-sizing: border-box;
   padding: 9px 10px;
-  border-radius: 9px;
+  border-radius: var(--feature-panel-radius);
   border: 1px dashed var(--sep);
   background: color-mix(in srgb, var(--fill) 55%, transparent);
   color: var(--label);
   text-align: left;
-  transition: border-color var(--durF), background var(--durF);
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell .sidebar-dropzone:hover,
@@ -302,12 +302,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--type-callout);
   font-weight: 600;
 }
 
 .files-shell .dropzone-hint {
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   line-height: 1.3;
   color: var(--label2);
 }
@@ -337,7 +337,7 @@
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   color: var(--label2);
   font-variant-numeric: tabular-nums;
 }
@@ -379,9 +379,9 @@
   align-items: center;
   padding: 10px 6px 8px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--feature-panel-radius);
   background: transparent;
-  transition: background var(--durF);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell .icon-cell:hover { background: var(--fill); }
@@ -401,7 +401,7 @@
   justify-content: space-between;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--durF);
+  transition: opacity var(--dur-fast) var(--ease-standard);
   z-index: 4;
 }
 
@@ -452,7 +452,7 @@
 .files-shell .apple-img-thumb {
   width: 58px;
   height: 58px;
-  border-radius: 10px;
+  border-radius: var(--feature-panel-radius);
   object-fit: cover;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
   display: block;
@@ -461,7 +461,7 @@
 .files-shell .apple-media-tile {
   width: 58px;
   height: 58px;
-  border-radius: 11px;
+  border-radius: var(--feature-panel-radius);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
   display: inline-flex;
   align-items: center;
@@ -481,7 +481,7 @@
   width: 46px;
   height: 58px;
   background: #ffffff;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
   position: relative;
   overflow: hidden;
@@ -505,18 +505,18 @@
   right: 6px;
   bottom: 8px;
   height: 16px;
-  border-radius: 3.5px;
+  border-radius: var(--ui-control-radius);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8.5px;
+  font-size: 0.65em;
   font-weight: 800;
   color: #ffffff;
   letter-spacing: 0.4px;
 }
 
 .files-shell .icon-label {
-  font-size: 12.5px;
+  font-size: var(--type-footnote);
   font-weight: 500;
   text-align: center;
   color: var(--label);
@@ -525,7 +525,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--ui-control-radius);
 }
 
 .files-shell .icon-cell.selected .icon-label { color: #ffffff; }
@@ -534,7 +534,7 @@
 .files-shell .finder-table-shell.is-finder-table,
 .files-shell .finder-table-shell[data-view-mode="tree"] {
   container-type: inline-size;
-  border-radius: 10px;
+  border-radius: var(--feature-panel-radius);
   border: 0.5px solid var(--sep);
   background: transparent;
   overflow: hidden;
@@ -555,7 +555,7 @@
   border: 0;
   background: transparent;
   color: var(--label2);
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   padding: 0;
   min-height: 22px;
@@ -617,7 +617,7 @@
   background: transparent;
   color: inherit;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--type-body);
 }
 
 .files-shell .finder-table-shell .entry-name {
@@ -629,7 +629,7 @@
 }
 
 .files-shell .finder-table-shell .entry-label {
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 450;
   line-height: 1.35;
   text-align: left;
@@ -652,7 +652,7 @@
 .files-shell .finder-cell-date,
 .files-shell .finder-cell-size,
 .files-shell .finder-cell-kind {
-  font-size: 12px;
+  font-size: var(--type-callout);
   color: var(--label2);
   white-space: nowrap;
   overflow: hidden;
@@ -696,13 +696,13 @@
   min-height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label2);
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
-  transition: transform 140ms ease, color 140ms ease;
+  transition: transform var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell .tree-twist:hover {
@@ -742,13 +742,13 @@
 }
 
 .files-shell .tree-meta-note {
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   color: var(--label2);
   margin-left: 6px;
 }
 
 .files-shell .tree-meta-err {
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   color: var(--danger);
   margin-left: 6px;
 }
@@ -770,7 +770,7 @@
 .files-shell .list-media-dot {
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   flex-shrink: 0;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
 }
@@ -799,17 +799,17 @@
   background: color-mix(in srgb, var(--badge-color) 17%, var(--panel-solid));
   color: var(--text);
   box-shadow: inset 0 -2px var(--badge-color);
-  font-size: 8.5px;
+  font-size: 0.65em;
   font-weight: 800;
   line-height: 1;
   padding: 3px 5px;
-  border-radius: 4px;
+  border-radius: var(--ui-badge-radius);
   letter-spacing: 0.35px;
   position: static;
 }
 
 .files-shell .kind-col-badge {
-  font-size: 12px;
+  font-size: var(--type-callout);
   color: var(--label2);
   white-space: nowrap;
 }
@@ -847,12 +847,12 @@
   align-items: center;
   gap: 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label2);
   flex-shrink: 0;
   max-width: 11rem;
-  transition: background var(--durF), color var(--durF);
+  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell .files-tab-chip:hover:not(.active) {
@@ -870,7 +870,7 @@
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 12px;
+  font-size: var(--type-callout);
   font-weight: 500;
   padding: 3px 8px;
   min-height: 22px;
@@ -884,7 +884,7 @@
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   padding: 0 5px;
   min-height: 20px;
   opacity: 0.65;
@@ -901,10 +901,10 @@
 
 .files-shell .files-tab-action {
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label2);
-  font-size: 12px;
+  font-size: var(--type-callout);
   font-weight: 600;
   padding: 2px 7px;
   min-height: 22px;
@@ -938,7 +938,7 @@
   width: min(32rem, 100%);
   max-height: calc(100% - 16px);
   overflow-y: auto;
-  border-radius: 12px;
+  border-radius: var(--feature-panel-radius);
   border: 0.5px solid var(--glass-stroke, var(--sep));
   background: var(--card, var(--panel-solid));
   box-shadow: var(--shadow-pop);
@@ -988,10 +988,10 @@
   text-align: left;
   padding: 6px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label);
-  font-size: 13px;
+  font-size: var(--type-body);
   min-width: 0;
 }
 
@@ -1014,14 +1014,14 @@
 .files-shell .qj-path {
   color: var(--label2);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   margin-left: auto;
 }
 
-.files-shell .qj-empty { color: var(--label2); font-size: 12.5px; padding: 6px 4px; }
+.files-shell .qj-empty { color: var(--label2); font-size: var(--type-callout); padding: 6px 4px; }
 
 .files-shell .batch-rename-head,
 .files-shell .batch-rename-foot {
@@ -1045,7 +1045,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--type-body);
   min-height: 30px;
 }
 
@@ -1058,7 +1058,7 @@
   max-height: 11rem;
   overflow-y: auto;
   border: 0.5px solid var(--sep);
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
   background: var(--fill);
 }
 
@@ -1067,7 +1067,7 @@
   align-items: center;
   gap: 8px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-callout);
   min-width: 0;
 }
 
@@ -1085,7 +1085,7 @@
 .files-shell .br-status {
   flex-shrink: 0;
   font-family: var(--font-sans);
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 999px;
@@ -1095,7 +1095,7 @@
 
 .files-shell .br-status.is-ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
 .files-shell .br-status.is-error { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
-.files-shell .batch-summary { font-size: 12.5px; color: var(--label2); }
+.files-shell .batch-summary { font-size: var(--type-callout); color: var(--label2); }
 
 /* 6. Floating Bottom Drop Zone Shelf Dock */
 .files-shell .files-shelf-dock {
@@ -1115,7 +1115,7 @@
   display: grid;
   gap: 8px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--feature-panel-radius);
   border: 0.5px solid var(--glass-stroke, var(--sep));
   background: var(--glass-bg, var(--card));
   -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
@@ -1136,10 +1136,10 @@
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: var(--type-body);
 }
 
-.files-shell .shelf-sub { color: var(--label2); font-size: 12px; }
+.files-shell .shelf-sub { color: var(--label2); font-size: var(--type-callout); }
 .files-shell .shelf-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 .files-shell .shelf-chip-list {
@@ -1159,7 +1159,7 @@
   border: 0.5px solid var(--sep);
   border-radius: 999px;
   background: var(--elev);
-  font-size: 12px;
+  font-size: var(--type-callout);
   max-width: 15rem;
 }
 
@@ -1244,11 +1244,11 @@
   height: 24px;
   min-height: 24px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   border: 0.5px solid var(--sep);
   background: var(--fill);
   color: var(--label);
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1266,7 +1266,7 @@
 }
 
 .files-shell .split-pane-title {
-  font-size: 13px;
+  font-size: var(--type-body);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1276,7 +1276,7 @@
 
 .files-shell .split-pane-path {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   color: var(--label2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1289,7 +1289,7 @@
   flex: 0 1 9.5rem;
   height: 26px;
   min-height: 26px;
-  font-size: 12px;
+  font-size: var(--type-callout);
   min-width: 0;
 }
 
@@ -1305,7 +1305,7 @@
   display: grid;
   gap: 0;
   border: 0.5px solid var(--sep);
-  border-radius: 9px;
+  border-radius: var(--feature-panel-radius);
   overflow: hidden;
 }
 
@@ -1332,21 +1332,21 @@
   background: transparent;
   color: inherit;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--type-body);
   padding: 2px 0;
 }
 
 .files-shell .split-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
-.files-shell .split-entry-size { color: var(--label2); font-family: var(--font-mono); font-size: 11.5px; flex-shrink: 0; }
+.files-shell .split-entry-size { color: var(--label2); font-family: var(--font-mono); font-size: var(--type-caption-1); flex-shrink: 0; }
 .files-shell .split-entry-row.selected .split-entry-size { color: rgba(255, 255, 255, 0.85); }
 
 .files-shell .badge-chip {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--type-caption-2);
   font-weight: 700;
   padding: 1px 5px;
   border: 0.5px solid var(--sep);
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   color: var(--label2);
   flex-shrink: 0;
 }
@@ -1354,7 +1354,7 @@
 /* Atlas Command Palette & Storage Analyzer */
 .files-shell .cmd-detail {
   color: var(--label2);
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1363,9 +1363,9 @@
 .files-shell .cmd-kbd {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--type-caption-2);
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--ui-control-radius);
   border: 0.5px solid var(--sep);
   background: var(--fill);
   color: var(--label2);
@@ -1386,7 +1386,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   color: var(--label2);
   padding-top: 6px;
   border-top: 0.5px solid var(--sep);
@@ -1401,7 +1401,7 @@
 
 .files-shell .storage-sub {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--type-callout);
   color: var(--label2);
 }
 
@@ -1414,7 +1414,7 @@
 
 .files-shell .storage-host-card {
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--feature-panel-radius);
   background: var(--fill);
 }
 
@@ -1423,7 +1423,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--type-callout);
   font-weight: 500;
 }
 
@@ -1446,7 +1446,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 14px;
-  font-size: 12px;
+  font-size: var(--type-callout);
 }
 
 .files-shell .storage-legend-item {
@@ -1464,7 +1464,7 @@
 
 .files-shell .storage-label {
   margin: 0;
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   color: var(--label2);
 }
@@ -1487,10 +1487,10 @@
   gap: 10px;
   padding: 6px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label);
-  font-size: 12.5px;
+  font-size: var(--type-callout);
   text-align: left;
 }
 
@@ -1520,7 +1520,7 @@
 
 .files-shell .storage-mono {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--type-caption-1);
   color: var(--label2);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1533,7 +1533,7 @@
   gap: 8px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--command-radius);
   background: var(--fill);
   color: var(--label2);
 }
@@ -1546,7 +1546,7 @@
   border: 0;
   background: transparent;
   color: var(--label);
-  font-size: 15px;
+  font-size: var(--type-body);
   height: 100%;
   min-height: 0;
   padding: 0;
@@ -1567,7 +1567,7 @@
   min-width: 0;
   height: 26px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-callout);
 }
 
 @container (max-width: 760px) {

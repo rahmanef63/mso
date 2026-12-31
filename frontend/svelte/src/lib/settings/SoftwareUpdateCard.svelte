@@ -347,7 +347,7 @@
   .commits-block { margin-top: 1rem; display: grid; gap: 0.5rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
   .commits-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.375rem; max-height: 14rem; overflow-y: auto; }
-  .commit-row { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.375rem; font-size: 0.875rem; }
+  .commit-row { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); font-size: 0.875rem; }
   .commit-row code { color: var(--accent); font-size: 0.8125rem; }
   .commit-subject { flex: 1 1 12rem; color: var(--text); overflow-wrap: anywhere; }
   .commit-date { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }

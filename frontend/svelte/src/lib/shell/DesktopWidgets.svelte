@@ -8,7 +8,6 @@
   import { sharedSysStatsStore } from "../sys-stats-store.ts";
   import {
     WIDGET_META,
-    moveWidget,
     readWidgetState,
     setWidgetSize,
     setWidgetsOn,
@@ -20,6 +19,7 @@
     type WidgetSize,
     type WidgetState,
   } from "./widget-registry.ts";
+  import { moveVisibleWidget, visibleWidgets } from "./widget-visibility.ts";
 
   const DATA_WIDGET_IDS = new Set<WidgetId>(WIDGET_META.filter((w) => w.data).map((w) => w.id));
 
@@ -41,7 +41,8 @@
   let pickerOpen = $state(false);
   let opener = $state<HTMLButtonElement>();
   let returnFocus: HTMLElement | null = null;
-  let hasWidgets = $derived(config.on && config.enabled.length > 0);
+  let visible = $derived(visibleWidgets(config));
+  let hasWidgets = $derived(config.on && visible.length > 0);
   let now = $state(new Date());
   let stats = $state<SysStats | null>(null);
   let dragId = $state<WidgetId | null>(null);
@@ -50,7 +51,7 @@
   // without a sub-44px grip, so only desktop shells get the handle.
   let reorderable = $derived(chrome !== "ios" && chrome !== "android");
   let needsStats = $derived(
-    pickerOpen || (config.on && config.enabled.some((id) => DATA_WIDGET_IDS.has(id))),
+    pickerOpen || (config.on && visible.some((id) => DATA_WIDGET_IDS.has(id))),
   );
 
   $effect(() => {
@@ -64,7 +65,7 @@
     return () => sub.unsubscribe();
   });
 
-  let needsTime = $derived(pickerOpen || (config.on && config.enabled.some((id) => id === "clock" || id === "calendar")));
+  let needsTime = $derived(pickerOpen || (config.on && visible.some((id) => id === "clock" || id === "calendar")));
   $effect(() => {
     if (!needsTime) return;
     function updateTime() {
@@ -118,7 +119,7 @@
   }
 
   function reorderWidget(id: WidgetId, toIndex: number) {
-    const next = moveWidget(config, id, toIndex);
+    const next = moveVisibleWidget(config, id, toIndex);
     if (next !== config) persist(next);
   }
 
@@ -153,7 +154,7 @@
    *  lands before it. Mirrors moveWidget's original-index insertion. */
   function dropInsertionEdge(index: number): "before" | "after" | null {
     if (!dragId || dropIndex !== index) return null;
-    const from = config.enabled.indexOf(dragId);
+    const from = visible.indexOf(dragId);
     if (from === -1 || from === index) return null;
     return from < index ? "after" : "before";
   }
@@ -183,7 +184,7 @@
   </button>
 
   {#if hasWidgets}
-    {#each config.enabled as id, index (id)}
+    {#each visible as id, index (id)}
       <!-- svelte-ignore a11y_no_static_element_interactions: the grip button owns keyboard reordering; this wrapper is only the drop target. -->
       <div
         class="desktop-widget-slot"
@@ -193,7 +194,7 @@
         <WidgetCard
           {id}
           {index}
-          count={config.enabled.length}
+          count={visible.length}
           size={sizeOf(config, id)}
           {stats}
           {now}

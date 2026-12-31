@@ -143,8 +143,8 @@
 }
 .files-shell .entry-item:not(.tree-item):has(.entry-actions > .danger) { flex-wrap: wrap; }
 .files-shell .files-main :is(.entry-row, .entry-menu-btn, .entry-check, .finder-col-btn):focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
+  outline: var(--focus-width) solid currentColor;
+  outline-offset: var(--focus-inset);
 }
 @container file-table (max-width: 38rem) {
   .files-shell .finder-table-shell :is(.finder-list-head, .entry-row, .entry-item, .tree-row-grid) {

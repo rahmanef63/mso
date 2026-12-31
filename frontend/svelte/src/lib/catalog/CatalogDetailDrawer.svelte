@@ -72,4 +72,6 @@
 <style>
   .hint, dt { color: var(--muted); }
   a { display: inline-flex; align-items: center; color: var(--text); min-height: var(--ui-control-height); }
+  a { transition: background-color var(--dur-fast) var(--ease-standard); }
+  a:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

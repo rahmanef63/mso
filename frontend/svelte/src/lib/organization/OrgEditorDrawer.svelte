@@ -223,7 +223,7 @@
   }
   .org-drawer-body {
     width: min(100%, 34rem); min-width: 0; max-height: min(100%, 88dvh, 42rem); overflow-y: auto; display: grid;
-    gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem;
+    gap: 0.75rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius);
     background: var(--panel-solid);
   }
   .org-drawer-head, .org-drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }

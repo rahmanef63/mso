@@ -147,7 +147,7 @@
   }
   & :is(.tree-open-btn, .exp-open, .exp-sort-btn, .tree-twist):focus-visible {
     outline: var(--focus-width) solid currentColor;
-    outline-offset: -2px;
+    outline-offset: var(--focus-inset);
   }
 
   /* Compact tables keep size sortable as long as a usable name fits. */

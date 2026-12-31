@@ -184,4 +184,6 @@
     .cf-actions { width: 100%; }
     .cf-actions button { flex: 1 1 auto; }
   }
+  button { transition: background-color var(--dur-fast) var(--ease-standard); }
+  button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

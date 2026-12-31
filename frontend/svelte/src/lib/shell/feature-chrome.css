@@ -80,8 +80,8 @@
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-table thead th {
   background: var(--window-bg, var(--panel-solid));
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--type-caption-1);
+  font-weight: var(--weight-semibold);
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .process-table button {
@@ -155,6 +155,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   border-radius: 0;
   background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .workspace:is([data-chrome="macos"], [data-chrome="windows"]) .win-frame .service-row:hover {

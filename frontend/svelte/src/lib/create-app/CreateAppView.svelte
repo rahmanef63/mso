@@ -209,4 +209,6 @@
     .ca-layout { grid-template-columns: minmax(0, 1fr); }
     .ca-switch button { flex: 1 1 auto; }
   }
+  button, input, select, textarea { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input, select, textarea):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

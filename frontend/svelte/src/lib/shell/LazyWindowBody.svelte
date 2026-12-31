@@ -5,7 +5,7 @@
   import { hasOperatorAccess } from "./shell-registry";
   import type { Session } from "../host-api";
   import type { ChromeChoice, ChromeProfile } from "./chrome-profile";
-  import type { MobileNavSpec } from "./shell-design";
+  import type { MobileNavSink, MobileNavSpec } from "./shell-design";
   import type { ShellPrefs } from "./shell-prefs-store";
   import type { WallpaperId } from "./wallpaper-store";
   import type { ShellLayoutState, WindowState } from "./window-store";
@@ -15,7 +15,7 @@
   let {
     win, session, layout, chromeChoice, resolvedChrome, viewportWidth,
     shellPrefs, wallpaper,
-    onFilesPathChange, onThemeChange, onAccentChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
+    onWindowPathChange, onThemeChange, onAccentChange, onChromeChange, onShellPrefsChange, onWallpaperChange,
     onEditorDirtyChange, onOpenManagedApps, onOpenApp, onOpenCategoryWindow, demo, onOpenInEditor, onOpenInMediaViewer, onMobileNavChange,
   }: {
     win: WindowState;
@@ -26,7 +26,7 @@
     viewportWidth: number;
     shellPrefs?: ShellPrefs;
     wallpaper?: WallpaperId;
-    onFilesPathChange: (winId: string, path: string) => void;
+    onWindowPathChange: (winId: string, path: string) => void;
     onThemeChange: (theme: string) => void;
     onAccentChange?: (accent: string) => void;
     onChromeChange: (c: ChromeChoice) => void;
@@ -109,29 +109,34 @@
     return pending;
   }
 
+  // WorkspaceWindows keys each body by id. Share the bindings, not the feature state.
+  const reportPath = (path: string) => onWindowPathChange(win.id, path);
+  const reportDirty = (dirty: boolean) => onEditorDirtyChange(win.id, dirty);
+  const reportMobileNav: MobileNavSink = (nav) => onMobileNavChange?.(win.id, nav);
+
   function sliceProps(): Record<string, unknown> {
     if (win.app === "files") {
       return {
         winId: win.id,
         initialPath: typeof win.payload === "string" ? win.payload : "~",
         resolvedChrome,
-        onPathChange: (path: string) => onFilesPathChange(win.id, path),
-        onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty),
+        onPathChange: reportPath,
+        onDirtyChange: reportDirty,
         onOpenInMediaViewer,
-        onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
+        onMobileNavChange: reportMobileNav,
       };
     }
     if (win.app === "editor") {
       return {
         winId: win.id,
         initialPath: typeof win.payload === "string" ? win.payload : undefined,
-        onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty),
+        onDirtyChange: reportDirty,
       };
     }
-    if (win.app === "workflows") return { onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty) };
+    if (win.app === "workflows") return { onDirtyChange: reportDirty };
     if (win.app === "media") return { initialPath: extractPathPayload(win.payload) ?? undefined };
     if (win.app === "image-editor") {
-      return { initialPath: extractPathPayload(win.payload) ?? undefined, onDirtyChange: (dirty: boolean) => onEditorDirtyChange(win.id, dirty) };
+      return { initialPath: extractPathPayload(win.payload) ?? undefined, onDirtyChange: reportDirty };
     }
     if (win.app === "settings") {
       return {
@@ -145,7 +150,7 @@
         onWallpaperChange,
         onThemeChange,
         onAccentChange,
-        onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
+        onMobileNavChange: reportMobileNav,
       };
     }
     if (win.app === "shell-settings") {
@@ -170,7 +175,7 @@
         role: session.role,
         winId: win.id,
         deepLink: readIntegrationsDeepLink(win.payload),
-        onMobileNavChange: (nav: MobileNavSpec | null) => onMobileNavChange?.(win.id, nav),
+        onMobileNavChange: reportMobileNav,
       };
     }
     if (win.app === "docs" || win.app === "clipboard") return { winId: win.id };
@@ -179,8 +184,7 @@
         winId: win.id,
         appId: win.app,
         initialCategory: win.payload,
-        // WorkspaceRoot supplies its generic setWindowPayload callback under this legacy prop.
-        onCategoryPathChange: (path: string) => onFilesPathChange(win.id, path),
+        onCategoryPathChange: reportPath,
         onOpenCategoryWindow,
       };
     }

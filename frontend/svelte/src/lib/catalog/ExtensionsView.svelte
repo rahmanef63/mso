@@ -287,4 +287,6 @@
       white-space: normal; overflow-wrap: anywhere;
     }
   }
+  button, input { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

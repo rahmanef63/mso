@@ -46,7 +46,7 @@
 <style>
   .inspector {
     display: grid; gap: 0.75rem; align-content: start; min-width: 0;
-    padding: 0.875rem; border: 1px solid var(--border); border-radius: 0.5rem;
+    padding: 0.875rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius);
     background: var(--panel); max-height: 26rem; overflow-y: auto;
   }
   .inspector-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

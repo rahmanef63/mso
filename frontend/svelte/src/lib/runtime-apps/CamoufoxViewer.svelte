@@ -138,4 +138,6 @@
   .cf-password input { width: 100%; }
   button, a { min-height: var(--ui-control-height); }
   a { display: inline-flex; align-items: center; color: var(--feature-action); }
+  button, a, input { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, a, input):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

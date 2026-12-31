@@ -1,4 +1,5 @@
 .files-shell {
+  position: relative;
   container-type: inline-size;
   display: grid;
   gap: 0.75rem;
@@ -31,7 +32,7 @@
   grid-template-columns: 12.5rem minmax(0, 1fr);
   gap: 0;
   border: 0.5px solid var(--sep);
-  border-radius: 10px;
+  border-radius: var(--feature-panel-radius);
   overflow: hidden;
   background: var(--bg);
   /* Split panes must fill the window body and own their own scroll, otherwise
@@ -70,7 +71,7 @@
 .files-shell.is-finder .sidebar-group-title {
   margin: 0 0 2px;
   padding: 6px 10px 3px;
-  font-size: 11px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0.01em;
@@ -81,11 +82,11 @@
   gap: 10px;
   min-height: 30px;
   padding: 5px 10px;
-  border-radius: 7px;
-  font-size: 13px;
+  border-radius: var(--ui-control-radius);
+  font-size: var(--type-body);
   font-weight: 500;
   color: var(--label);
-  transition: background var(--durF);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell.is-finder .place-item:hover:not(.active) {
@@ -113,7 +114,7 @@
 
 .files-shell.is-finder .entry-list {
   gap: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-control-radius);
   overflow: hidden;
   border: 0.5px solid var(--sep);
   background: var(--bg);
@@ -130,12 +131,12 @@
 
 .files-shell.is-finder .entry-row {
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: var(--label);
   min-height: 34px;
   padding: 5px 10px;
-  transition: background var(--durF);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell.is-finder .entry-row:hover {
@@ -157,10 +158,10 @@
 
 .files-shell.is-finder .icon-cell {
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--feature-panel-radius);
   background: transparent;
   padding: 9px 6px;
-  transition: background var(--durF);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .files-shell.is-finder .icon-cell:hover {
@@ -207,7 +208,7 @@
 /* iPad-class widths: full 44px touch rows and scroll clearance so neither pane
    hides its last row behind the window header, the path bar, or the dock. */
 @container (max-width: 72rem) {
-  .files-shell.is-finder .place-item { min-height: 44px; font-size: 14px; }
+  .files-shell.is-finder .place-item { min-height: 44px; font-size: var(--type-body); }
   .files-shell.is-finder .entry-row { min-height: 44px; }
   .files-shell.is-finder .files-sidebar { padding-bottom: 20px; }
   .files-shell.is-finder .files-main { padding-bottom: 20px; scroll-padding-block-end: 1rem; }
@@ -267,11 +268,11 @@
 .files-shell.is-explorer .sidebar-group-title {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 12px;
+  font-size: var(--type-caption-1);
   font-weight: 600;
   padding: 10px 8px 4px;
 }
-.files-shell.is-explorer .place-item { min-height: 32px; border-radius: 4px; font-size: 13px; }
+.files-shell.is-explorer .place-item { min-height: 32px; border-radius: var(--ui-control-radius); font-size: var(--type-subhead); }
 .files-shell.is-explorer .place-item.active {
   background: var(--fill);
   color: var(--text);
@@ -302,7 +303,7 @@
   border-bottom: 1px solid var(--border);
   background: var(--window-bg, var(--panel-solid));
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--type-caption-1);
 }
 .files-shell.is-explorer .is-explorer-table .entry-item {
   min-height: 36px;
@@ -353,7 +354,7 @@
 }
 .files-shell.is-explorer .icon-group-title {
   margin: 8px 8px 0;
-  font-size: 13px;
+  font-size: var(--type-subhead);
   font-weight: 600;
 }
 .files-shell.is-explorer .icon-grid {
@@ -364,7 +365,7 @@
 .files-shell.is-explorer .icon-cell {
   border: 0;
   background: transparent;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   padding: 8px 4px;
 }
 .files-shell.is-explorer .icon-cell.selected,
@@ -377,7 +378,7 @@
 .files-shell .explorer-table {
   display: grid;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-radius: var(--feature-panel-radius);
   background: var(--panel-solid);
   overflow: visible;
 }
@@ -428,7 +429,7 @@
   font-size: 0.68rem;
   font-weight: 700;
   padding: 0.1rem 0.35rem;
-  border-radius: 0.2rem;
+  border-radius: var(--ui-control-radius);
   background: color-mix(in srgb, var(--text) 10%, transparent);
   color: var(--muted);
   flex-shrink: 0;
@@ -458,7 +459,7 @@
 
 .files-shell.is-ios-files .entry-list {
   border: 0.5px solid var(--sep);
-  border-radius: 12px;
+  border-radius: var(--touch-group-radius, var(--feature-panel-radius));
   overflow: visible;
   gap: 0;
   background: var(--card);
@@ -494,7 +495,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 16px;
+  font-size: var(--type-body);
 }
 .files-shell.is-ios-files .entry-trailing { min-width: 0; flex-shrink: 0; gap: 6px; }
 .files-shell.is-ios-files .entry-item .entry-actions { display: flex; }
@@ -512,7 +513,7 @@
 /* 4. Android Material You Files */
 .files-shell.is-android-files .entry-row {
   min-height: 3.25rem;
-  border-radius: 1.125rem;
+  border-radius: var(--feature-panel-radius);
   background: color-mix(in srgb, var(--panel-solid) 94%, var(--accent) 4%);
 }
 .files-shell.is-android-files .kind-badge {
@@ -531,7 +532,7 @@
   gap: 0.25rem;
   padding: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--feature-panel-radius);
   background: color-mix(in srgb, var(--surface) 82%, transparent);
 }
 .files-shell .sidebar-group-title {
@@ -551,10 +552,11 @@
   min-height: 2rem;
   padding: 0.25rem 0.5rem;
   border: 0;
-  border-radius: 0.375rem;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   text-align: left;
   font-size: 0.8125rem;
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 .files-shell .place-item.active {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -592,7 +594,7 @@
   font-size: 0.8125rem;
 }
 .files-shell .compact-btn,
-.files-shell .compact-link { min-height: 2rem; padding: 0.25rem 0.55rem; font-size: 0.78rem; border-radius: 0.375rem; }
+.files-shell .compact-link { min-height: 2rem; padding: 0.25rem 0.55rem; font-size: 0.78rem; border-radius: var(--ui-control-radius); }
 .files-shell .compact-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .files-shell .compact-link {
   display: inline-flex;
@@ -607,7 +609,7 @@
   gap: 0.5rem;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--feature-panel-radius);
   background: color-mix(in srgb, var(--accent) 9%, var(--panel-solid));
 }
 .files-shell .batch-count { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
@@ -616,6 +618,13 @@
 
 /* Upload, Drop & Zip */
 .files-shell .drop-banner {
+  position: absolute;
+  inset: auto 12px 12px;
+  z-index: 4;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  max-height: 36%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -623,16 +632,17 @@
   flex-wrap: wrap;
   padding: 0.625rem 0.875rem;
   border: 2px dashed var(--accent);
-  border-radius: 0.5rem;
+  border-radius: var(--feature-panel-radius);
   background: color-mix(in srgb, var(--accent) 12%, var(--panel-solid));
   font-size: 0.85rem;
 }
+.files-shell .drop-banner.hint-at-top { inset-block: 12px auto; }
 .files-shell .upload-progress-bar {
   display: grid;
   gap: 0.35rem;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--feature-panel-radius);
   background: var(--surface);
   font-size: 0.8rem;
 }
@@ -642,12 +652,12 @@
   gap: 0.5rem;
   padding: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--feature-panel-radius);
   background: var(--surface);
 }
 .files-shell .zip-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .files-shell .zip-row { display: grid; gap: 0.25rem; }
-.files-shell .zip-excludes { margin: 0; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; }
+.files-shell .zip-excludes { margin: 0; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); }
 .files-shell .zip-excludes legend { font-size: 0.75rem; color: var(--muted); padding: 0 0.25rem; }
 .files-shell .zip-checks { display: flex; flex-wrap: wrap; gap: 0.5rem 0.875rem; }
 .files-shell .zip-check { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; cursor: pointer; }
@@ -657,7 +667,7 @@
   align-items: center;
   min-height: var(--ui-control-height, 2.5rem);
   padding: 0.4rem 0.85rem;
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
   background: var(--accent);
   color: var(--accent-text);
   text-decoration: none;
@@ -674,7 +684,7 @@
   gap: 0.35rem;
 }
 .files-shell .usage-head { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
-.files-shell .usage-refresh-btn { min-height: 1.5rem; padding: 0.1rem 0.4rem; font-size: 0.7rem; border-radius: 0.3rem; }
+.files-shell .usage-refresh-btn { min-height: 1.5rem; padding: 0.1rem 0.4rem; font-size: 0.7rem; border-radius: var(--ui-control-radius); }
 .files-shell .usage-track {
   height: 0.4rem;
   border-radius: 999px;
@@ -685,7 +695,7 @@
   height: 100%;
   border-radius: 999px;
   background: var(--accent);
-  transition: width 200ms ease;
+  transition: width var(--dur-base) var(--ease-standard);
 }
 .files-shell .usage-text {
   margin: 0;
@@ -833,7 +843,7 @@
   background: transparent;
   font-size: inherit;
   color: var(--label);
-  border-radius: 0.25rem;
+  border-radius: var(--ui-control-radius);
 }
 .files-shell .crumb-btn:hover { background: var(--fill); }
 .files-shell .crumb-sep { color: var(--muted); }
@@ -843,7 +853,7 @@
   padding: 0.75rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--feature-panel-radius);
 }
 .files-shell .inline-form-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .files-shell .inline-form-row input { flex: 1 1 11rem; min-width: 0; }
@@ -866,7 +876,8 @@
   background: var(--panel-solid);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--ui-control-radius);
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
 .files-shell .entry-row:hover,
 .files-shell .entry-row.selected { border-color: var(--accent); }
@@ -891,7 +902,7 @@
   width: 15px;
   height: 19px;
   flex-shrink: 0;
-  border-radius: 3px;
+  border-radius: var(--ui-badge-radius);
   background: linear-gradient(180deg, var(--elev), var(--fill));
   box-shadow: inset 0 0 0 0.5px var(--sep);
 }
@@ -908,7 +919,7 @@
 }
 
 .files-shell .doc-card-ext {
-  font-size: 5px;
+  font-size: 0.4em;
   line-height: 1;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -944,7 +955,7 @@
   gap: 0.35rem;
   padding: 0.45rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  border-radius: var(--feature-panel-radius);
   background: var(--panel-solid);
   align-content: start;
   min-width: 0;
@@ -971,7 +982,7 @@
   max-width: 5.5rem;
   height: 3.75rem;
   object-fit: cover;
-  border-radius: 0.4rem;
+  border-radius: var(--ui-control-radius);
   border: 0.5px solid var(--sep);
 }
 .files-shell .icon-art {
@@ -980,7 +991,7 @@
   place-items: end center;
   width: 30px;
   height: 38px;
-  border-radius: 4px;
+  border-radius: var(--ui-badge-radius);
   background: var(--elev);
   box-shadow: inset 0 0 0 0.5px var(--sep);
   color: var(--tint);
@@ -997,7 +1008,7 @@
   border-bottom-left-radius: 3px;
 }
 .files-shell .icon-art-ext {
-  font-size: 8px;
+  font-size: 0.6em;
   line-height: 1;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -1021,7 +1032,7 @@
   min-width: 0;
   padding: 0.75rem;
   border: 0.5px solid var(--sep);
-  border-radius: 10px;
+  border-radius: var(--feature-panel-radius);
   background: var(--card);
 }
 .files-shell .preview-header { display: flex; align-items: center; justify-content: space-between; gap: 0.625rem; flex-wrap: wrap; }
@@ -1034,12 +1045,12 @@
   padding: 0.5rem;
   background: var(--grouped);
   border: 0.5px solid var(--sep);
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
   overflow: hidden;
 }
-.files-shell .ql-image { max-width: 100%; max-height: 22rem; object-fit: contain; border-radius: 0.25rem; }
+.files-shell .ql-image { max-width: 100%; max-height: 22rem; object-fit: contain; border-radius: var(--ui-control-radius); }
 .files-shell .ql-audio { width: 100%; }
-.files-shell .ql-video { width: 100%; max-height: 22rem; border-radius: 0.25rem; background: #000000; }
+.files-shell .ql-video { width: 100%; max-height: 22rem; border-radius: var(--ui-control-radius); background: #000000; }
 .files-shell .ql-binary-card {
   display: grid;
   gap: 0.5rem;
@@ -1047,7 +1058,7 @@
   padding: 0.75rem;
   background: var(--grouped);
   border: 0.5px solid var(--sep);
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
 }
 .files-shell .ql-md-toolbar { display: flex; gap: 0.35rem; }
 .files-shell .ql-markdown {
@@ -1058,7 +1069,7 @@
   overflow: auto;
   background: var(--grouped);
   border: 0.5px solid var(--sep);
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
 }
 .files-shell .ql-md-h { margin: 0; font-weight: 700; color: var(--label); }
 .files-shell .ql-md-h1 { font-size: 1.15rem; }
@@ -1088,7 +1099,7 @@
   overflow: auto;
   background: var(--grouped);
   border: 0.5px solid var(--sep);
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
   font-size: 0.8125rem;
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -1104,7 +1115,7 @@
   background: var(--grouped);
   color: var(--label);
   border: 0.5px solid var(--sep);
-  border-radius: 8px;
+  border-radius: var(--feature-panel-radius);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
   line-height: 1.5;

@@ -1,3 +1,5 @@
+import { catalogIndex, selectedCatalog, toolForCall } from "./mso-agent-action-catalog.mjs";
+import { refineReadIntent } from "../lib/orchestration/read-intent.mjs";
 import { routeIntent } from "../lib/orchestration/capability-catalog.mjs";
 
 export const MAX_ACTIVE_TOOLS = 10;
@@ -57,28 +59,23 @@ function recentDiscoveryText(history = []) {
     .slice(-4_000);
 }
 
-function referencedTools(allTools, text) {
-  const lower = String(text || "").toLowerCase();
-  return allTools
-    .filter((tool) => lower.includes(String(tool.name).toLowerCase()))
-    .map((tool) => String(tool.name));
-}
-
-function previousToolNames(history = []) {
+function previousToolNames(history, byName) {
   const names = [];
   for (const row of history.slice(-8)) {
     if (row?.role !== "assistant" || !Array.isArray(row.toolUses)) continue;
-    for (const call of row.toolUses) if (call?.name) names.push(String(call.name));
+    for (const call of row.toolUses) {
+      if (call?.name) names.push(toolForCall(byName.get(call.name), call.input)?.canonicalTool ?? String(call.name));
+    }
   }
   return [...new Set(names)];
 }
 
-function toolUsedSinceLatestUser(history = [], name) {
+function toolUsedSinceLatestUser(history, name, byName) {
   for (let i = history.length - 1; i >= 0; i--) {
     const row = history[i];
     if (row?.role === "user") return false;
     if (row?.role !== "assistant" || !Array.isArray(row.toolUses)) continue;
-    if (row.toolUses.some((call) => String(call?.name || "") === name)) return true;
+    if (row.toolUses.some((call) => (toolForCall(byName.get(call?.name), call?.input)?.canonicalTool ?? call?.name) === name)) return true;
   }
   return false;
 }
@@ -113,22 +110,28 @@ function addDependencies(selected, byName) {
   }
 }
 
+/** @param {{id?: string, name?: string, description?: string} | null} [skillContext] */
 export function selectToolsForTurn(allTools = [], history = [], skillContext = null, maxActive = MAX_ACTIVE_TOOLS) {
-  const byName = new Map(allTools.map((tool) => [String(tool.name), tool]));
-  const route = routeIntent(history, skillContext);
+  const byName = catalogIndex(allTools);
+  let route = routeIntent(history, skillContext);
   const discoveryText = recentDiscoveryText(history);
+  const discovery = `${route.text}\n${discoveryText}`.toLowerCase();
+  const explicit = [...byName.keys()].filter(name => discovery.includes(name.toLowerCase()));
+  if (history.length === 1 && history[0]?.role === "user" && !skillContext && !explicit.length) {
+    route = refineReadIntent(route, byName);
+  }
   const selected = new Set();
   const add = (name) => { if (byName.has(name)) selected.add(name); };
 
   for (const name of route.tools) add(name);
-  for (const name of referencedTools(allTools, `${route.text}\n${discoveryText}`)) add(name);
+  for (const name of explicit) add(name);
 
-  const previous = previousToolNames(history);
+  const previous = previousToolNames(history, byName);
   for (const name of previous) {
     for (const companion of LIFECYCLE.get(name) || []) add(companion);
     if (route.continuation && byName.has(name)) add(name);
   }
-  const workflowStartedThisTurn = toolUsedSinceLatestUser(history, "workflow_start");
+  const workflowStartedThisTurn = toolUsedSinceLatestUser(history, "workflow_start", byName);
   if (workflowStartedThisTurn) {
     selected.delete("workflow_start");
     for (const companion of LIFECYCLE.get("workflow_start") || []) add(companion);
@@ -140,7 +143,8 @@ export function selectToolsForTurn(allTools = [], history = [], skillContext = n
   let fallbackUsed = false;
   if (!route.catalogMatched && selected.size === 0) {
     fallbackUsed = true;
-    add("skills_search");
+    // Preserve native fallback. A canonical alias is not a standalone schema.
+    if (allTools.some(tool => tool.name === "skills_search")) add("skills_search");
     const ranked = allTools
       .map((tool) => ({ tool, score: lexicalScore(tool, route.text) }))
       .filter((row) => row.score > 0)
@@ -149,11 +153,12 @@ export function selectToolsForTurn(allTools = [], history = [], skillContext = n
     for (const { tool } of ranked) add(String(tool.name));
   }
 
+  if (!fallbackUsed && !selected.size && !route.routeIds.includes("conversation")) add("mso_help");
   addDependencies(selected, byName);
 
   // Catalog packs are deliberately small. Dependencies may exceed the soft cap
   // rather than dropping a required companion and forcing another model round.
-  const tools = allTools.filter((tool) => selected.has(String(tool.name)));
+  const tools = selectedCatalog(allTools, selected);
 
   return {
     tools,

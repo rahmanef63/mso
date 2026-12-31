@@ -30,7 +30,7 @@
 
 <style>
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; }
-  .card { margin: 0; display: grid; border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--surface); }
+  .card { margin: 0; display: grid; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); overflow: hidden; background: var(--surface); }
   .card.selected { border-color: var(--accent); }
   .thumb { padding: 0; border: 0; background: none; display: block; cursor: pointer; }
   .thumb img { width: 100%; height: 6.5rem; object-fit: cover; display: block; }

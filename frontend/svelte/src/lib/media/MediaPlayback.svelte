@@ -148,10 +148,10 @@
 
 <style>
   .playback { display: grid; gap: 0.625rem; width: 100%; min-width: 0; }
-  video { width: 100%; max-height: 24rem; border-radius: 0.5rem; background: #0c0d10; }
+  video { width: 100%; max-height: 24rem; border-radius: var(--feature-panel-radius); background: #0c0d10; }
   .audio-stage {
     display: grid; gap: 0.25rem; place-items: center; padding: 2rem 1rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface);
   }
   .audio-badge { font-size: 0.6875rem; letter-spacing: 0.12em; color: var(--muted); }
   .audio-name { font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; text-align: center; }

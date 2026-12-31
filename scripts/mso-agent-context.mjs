@@ -1,3 +1,4 @@
+import { toolForCall } from "./mso-agent-action-catalog.mjs";
 const DEFAULT_MODEL_HISTORY_BUDGET = 48_000;
 const MAX_MODEL_HISTORY_BUDGET = 120_000;
 
@@ -98,7 +99,7 @@ function replayHandlesFromContent(content, call) {
 
 export function compactConsumedReadToolResults(history, tools) {
   if (!Array.isArray(history) || !Array.isArray(tools)) return 0;
-  const scopes = new Map(tools.map((tool) => [String(tool?.name || ""), String(tool?.scope || "read")]));
+  const byName = new Map(tools.map(tool => [String(tool?.name || ""), tool]));
   let compacted = 0;
   for (let index = 1; index < history.length; index += 1) {
     const row = history[index];
@@ -108,10 +109,11 @@ export function compactConsumedReadToolResults(history, tools) {
     row.results = row.results.map((result) => {
       if (!result || typeof result !== "object" || result.msoReplay === true) return result;
       const call = calls.get(String(result.id || ""));
-      if (!call || scopes.get(String(call.name || "")) !== "read") return result;
+      const resolved = call && toolForCall(byName.get(call.name), call.input);
+      if (!resolved || (resolved.scope ?? "read") !== "read") return result;
       const raw = String(result.content ?? "");
       const rawResultBytes = Buffer.byteLength(raw, "utf8");
-      const handles = replayHandlesFromContent(raw, call);
+      const handles = replayHandlesFromContent(raw, resolved.canonicalTool ? { ...call, name: resolved.canonicalTool } : call);
       compacted += 1;
       return {
         id: result.id,

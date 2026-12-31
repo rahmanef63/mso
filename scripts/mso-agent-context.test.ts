@@ -74,3 +74,19 @@ describe("MSO model context projection", () => {
   });
 
 });
+
+it("compacts V3 file reads while retaining a write receipt on the same domain", () => {
+  const tools = [{name:"mso_terminal", scope:"exec", cliActions:[
+    {action:"read", scope:"read", canonicalTool:"fs_read"},
+    {action:"write", scope:"write", canonicalTool:"fs_write"},
+  ]}];
+  const results = [{id:"r",content:"fixture-file-body"}, {id:"w",content:"mutation-receipt"}];
+  const history = [{role:"assistant", toolUses:[
+    {id:"r",name:"mso_terminal",input:{action:"read",path:"/demo/file.txt"}},
+    {id:"w",name:"mso_terminal",input:{action:"write",path:"/demo/file.txt"}},
+  ]},{role:"tool", results}];
+  expect(compactConsumedReadToolResults(history, tools)).toBe(1);
+  expect(JSON.stringify(history)).not.toContain("fixture-file-body");
+  expect(history[1].results?.[1]).toEqual(results[1]);
+  expect(compactConsumedReadToolResults(history, tools)).toBe(0);
+});

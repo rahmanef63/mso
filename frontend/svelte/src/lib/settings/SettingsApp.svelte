@@ -2,9 +2,10 @@
   import "./SettingsApp.css";
   import "./SettingsNavigation.css";
   import "./SettingsTouch.css";
+  import "./SettingsForm.css";
   import ModelsNavigation from "./ModelsNavigation.svelte";
   import { onMount, tick, untrack } from "svelte";
-  import NoMatches from "../shell/NoMatches.svelte";
+  import SettingsSectionList from "./SettingsSectionList.svelte";
   import { fly } from "svelte/transition";
   import {
     createPrefsController,
@@ -24,7 +25,6 @@
   import AccountAvatarCard from "./AccountAvatarCard.svelte";
   import AutoLockCard from "./AutoLockCard.svelte";
   import {
-    filterSections,
     sectionById,
     SETTINGS_SECTIONS,
     type SettingsSectionId,
@@ -43,7 +43,7 @@
   import { openSelectMenu } from "../shell/os-choice-menu.ts";
   import { saveThemePreset } from "./theme-presets.ts";
   import { CHROME_PROFILES, isChromeChoice, type ChromeChoice, type ChromeProfile } from "../shell/chrome-profile.ts";
-  import { designProfileFor, type MobileNavSpec } from "../shell/shell-design.ts";
+  import { designProfileFor, type MobileNavSink } from "../shell/shell-design.ts";
   import {
     applyAppearanceToDom,
     buildShellTweaksPatch,
@@ -87,7 +87,7 @@
     onAccentChange?: (accent: string) => void;
     onWallpaperChange?: (w: WallpaperId) => void;
     onThemeChange?: (theme: string) => void;
-    onMobileNavChange?: (nav: MobileNavSpec | null) => void;
+    onMobileNavChange?: MobileNavSink;
   } = $props();
 
   let design = $derived(designProfileFor(resolvedChrome));
@@ -128,13 +128,6 @@
   let activeAccent = $derived(parseAccent(tweaks.accent) ?? "#0a84ff");
   let quicklinks = $derived<Quicklink[]>(view.kind === "ready" ? (view.prefs.quicklinks ?? []) : []);
 
-  let filteredSections = $derived(filterSections(query));
-  const groupTitles: Partial<Record<SettingsSectionId, string>> = {
-    appearance: "Personalization",
-    models: "Agents and tools",
-    system: "System and account",
-  };
-
   let effectiveDesktopSection = $derived<SettingsSectionId>(activeSection ?? "appearance");
   let activeMeta = $derived(sectionById(isMobileStack ? activeSection : effectiveDesktopSection));
   let themeModeLabel = $derived(
@@ -151,15 +144,6 @@
     account: roleLabel ?? undefined,
     updates: updateChannelLabel ?? undefined,
   });
-
-  function openSearchResult(event: KeyboardEvent) {
-    if (event.key !== "Enter" || event.isComposing || !query.trim()) return;
-    const first = filteredSections[0];
-    if (first) {
-      event.preventDefault();
-      void selectSection(first.id);
-    }
-  }
 
   async function toggleNavigation(open: boolean) {
     sidebarOpen = open;
@@ -666,6 +650,8 @@
 <section
   class="settings-root"
   bind:this={settingsRoot}
+  data-window-layout={navMode === "macos-sidebar" && effectiveDesktopSection === "models" ? "form" : undefined}
+  data-window-show-title={sidebarOpen || undefined}
   data-settings-state={view.kind}
   data-settings-variant={navMode}
   data-settings-active={isMobileStack ? activeSection : effectiveDesktopSection}
@@ -679,31 +665,7 @@
       {#if activeSection === null || activeSection === "models"}
         <div class="ios-root-pane" in:fly={paneSlide(-24)}>
           {#if activeSection === "models"}<h2 class="settings-rail-title">Settings</h2>{/if}
-          <div class="ios-search-wrap">
-            {#if activeSection === "models"}
-              <svg class="settings-search-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-search" /></svg>
-            {/if}
-            <label class="sr-only" for="ios-settings-search">Search settings</label>
-            <input id="ios-settings-search" class="ios-search-input" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search" />
-          </div>
-          <nav class="ios-inset-group" aria-label="Settings sections">
-            {#each filteredSections as sec (sec.id)}
-              {#if !query.trim() && groupTitles[sec.id]}
-                <p class="settings-group-heading">{groupTitles[sec.id]}</p>
-              {/if}
-              <button type="button" class="ios-group-row" data-settings-section={sec.id}
-                aria-current={sec.id === activeSection ? "page" : undefined} onclick={() => selectSection(sec.id)}>
-                <span class="ios-row-icon" style:background={sec.tint} aria-hidden="true">
-                  <svg class="ios-row-glyph" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
-                </span>
-                <span class="ios-row-label">{sec.label}</span>
-                {#if sectionValues[sec.id]}<span class="settings-current">{sectionValues[sec.id]}</span>{/if}
-                <span class="ios-row-chevron" aria-hidden="true">&#8250;</span>
-              </button>
-            {:else}
-              <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
-            {/each}
-          </nav>
+          <SettingsSectionList mode={navMode} bind:query current={activeSection} {sectionValues} onSelect={selectSection} />
         </div>
       {/if}
       {#if activeSection === "models"}<ModelsNavigation />{/if}
@@ -720,28 +682,7 @@
     <!-- Android: Material You expressive list with tonal circular icons & subtitles -->
     <div class="android-settings-wrap">
       {#if activeSection === null}
-        <div class="m3-search-wrap">
-          <label class="sr-only" for="m3-settings-search">Search settings</label>
-          <input id="m3-settings-search" class="m3-search-input" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search settings" />
-        </div>
-        <nav class="m3-settings-list" aria-label="Settings sections">
-          {#each filteredSections as sec (sec.id)}
-            {#if !query.trim() && groupTitles[sec.id]}
-              <p class="settings-group-heading">{groupTitles[sec.id]}</p>
-            {/if}
-            <button type="button" class="m3-list-row" data-settings-section={sec.id} onclick={() => selectSection(sec.id)}>
-              <span class="m3-tonal-icon" style:--m3-tint={sec.tint} aria-hidden="true">
-                <svg class="m3-tonal-glyph" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
-              </span>
-              <span class="m3-row-copy">
-                <span class="m3-row-title">{sec.label}</span>
-                <span class="m3-row-sub">{sec.subtitle}</span>
-              </span>
-            </button>
-          {:else}
-            <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
-          {/each}
-        </nav>
+        <SettingsSectionList mode={navMode} bind:query current={activeSection} {sectionValues} onSelect={selectSection} />
       {:else}
         <div class="m3-detail-pane" tabindex="-1">
           {@render sectionContent(activeSection)}
@@ -796,38 +737,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
           Done
         </button>
-        <div class="sidebar-search">
-          <label class="sr-only" for="desktop-settings-search">Search settings</label>
-          <input id="desktop-settings-search" type="search" bind:value={query} onkeydown={openSearchResult} placeholder="Search" />
-        </div>
-        <nav class="sidebar-nav" id="settings-narrow-list" aria-label="Settings sections">
-          {#each filteredSections as sec (sec.id)}
-            {@const selected = effectiveDesktopSection === sec.id}
-            {#if !query.trim() && groupTitles[sec.id]}
-              <p class="settings-group-heading">{groupTitles[sec.id]}</p>
-            {/if}
-            <button
-              type="button"
-              class="sidebar-item"
-              class:active={selected}
-              aria-current={selected ? "page" : undefined}
-              data-settings-section={sec.id}
-              onclick={() => selectSection(sec.id)}
-            >
-              <span class="sidebar-glyph" style:--glyph-tint={sec.tint} aria-hidden="true">
-                <svg class="sidebar-glyph-svg" viewBox="0 0 24 24"><use href={`#${sec.icon}`} /></svg>
-              </span>
-              <span class="sidebar-label">{sec.label}</span>
-              {#if sectionValues[sec.id]}
-                <span class="sidebar-value">{sectionValues[sec.id]}</span>
-              {/if}
-              <svg class="sidebar-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-right" /></svg>
-            </button>
-          {/each}
-          {#if filteredSections.length === 0}
-            <NoMatches message="No settings match your search." reset={() => { query = ""; }} />
-          {/if}
-        </nav>
+        <SettingsSectionList mode={navMode} bind:query current={effectiveDesktopSection} {sectionValues} onSelect={selectSection} />
       </aside>
 
       <div class="settings-main">

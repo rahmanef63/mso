@@ -119,4 +119,6 @@
   .ag-topic-form label { font-weight: 600; }
   .ag-history { display: grid; gap: 0.375rem; font-weight: 600; min-width: 0; }
   .ag-history select { width: 100%; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+  button, select, textarea { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, select, textarea):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

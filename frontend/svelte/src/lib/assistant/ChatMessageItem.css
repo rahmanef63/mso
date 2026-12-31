@@ -15,7 +15,7 @@
   }
   .chat-user .msg-user-text {
     padding: 0.65rem 1rem;
-    border-radius: 1.25rem;
+    border-radius: var(--feature-panel-radius);
     background: color-mix(in srgb, var(--accent) 74%, var(--text));
     color: var(--panel-solid);
   }
@@ -100,7 +100,7 @@
   }
 
   .chat-assistant { align-self: flex-start; max-width: min(92%, 48rem); }
-  .chat-assistant .bubble { justify-self: start; padding: 0.675rem 1rem; background: var(--fill); border-radius: 1.25rem; min-width: 0; max-width: 100%; }
+  .chat-assistant .bubble { justify-self: start; padding: 0.675rem 1rem; background: var(--fill); border-radius: var(--feature-panel-radius); min-width: 0; max-width: 100%; }
   .chat-user.note .msg-user-text { background: var(--warn-bg); color: var(--text); border: 1px solid var(--warn); }
   .chat-assistant.peer .bubble { border-inline-start: 3px solid var(--accent); }
   .chat-assistant.agent .bubble { border-inline-start: 3px solid var(--ok); }

@@ -51,8 +51,16 @@ async function checkModels({ browser, base }, shell) {
 
     const sections = settings.getByRole("button", { name: "Sections", exact: true });
     if (!ios && await sections.isVisible()) await sections.click();
+    const filter = settings.getByRole("searchbox", { name: "Search settings" });
+    await filter.fill("no-such-setting-947");
+    await expect(navigation).toHaveCount(0);
+    await filter.press("Enter");
+    await expect(section).toHaveCount(0);
+    await settings.getByRole("button", { name: "Clear filters", exact: true }).click();
+    await expect(filter).toHaveValue("");
+    await expect(filter).toBeFocused();
+    await expect(navigation).toBeVisible();
     if (ios) {
-      const filter = settings.getByRole("searchbox", { name: "Search settings" });
       await filter.fill("AI Models");
       for (const viewport of [tablet, phone, tablet]) {
         await page.setViewportSize(viewport);
@@ -124,7 +132,11 @@ async function checkModels({ browser, base }, shell) {
       await expect(frame.locator(".win-bar")).toHaveCSS("height", "31px");
       await sections.click();
       await expect(navigation).toBeVisible();
+      await expect(filter).toBeFocused();
+      await expect(frame.locator(".win-title")).toHaveCSS("opacity", "1");
       await settings.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(sections).toBeFocused();
+      await expect(frame.locator(".win-title")).toHaveCSS("opacity", "0");
       await assertLayout(false);
     }
     await search.fill("Orbit");

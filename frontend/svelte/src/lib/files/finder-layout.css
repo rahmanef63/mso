@@ -45,13 +45,14 @@
         box-shadow: 0 2px 6px var(--fill);
       }
       & > .finder-rail-toggle:hover { background: var(--panel-solid); }
+      & > .drop-banner.hint-at-top { inset-inline-start: var(--finder-controls); }
       & > .finder-toolbar.files-toolbar {
         margin-left: var(--finder-controls);
         min-height: 55px;
         padding: 8px 8px 11px 18px;
         border: 0;
       }
-      & > :not(.finder-toolbar, .finder-rail-toggle, .files-overlay-backdrop, .sr-only, .files-shelf-dock) {
+      & > :not(.finder-toolbar, .finder-rail-toggle, .files-overlay-backdrop, .sr-only, .files-shelf-dock, dialog, [popover], .drop-banner) {
         margin-left: var(--finder-inset);
       }
       & > .files-body.has-sidebar {
@@ -62,7 +63,7 @@
       & > .files-body.has-sidebar .files-sidebar {
         position: absolute;
         display: flex;
-        inset: 52px auto 0 0;
+        inset: var(--window-title-height) auto 0 0;
         width: var(--finder-inset);
         height: auto;
         padding-top: 0;

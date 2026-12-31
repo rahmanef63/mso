@@ -4,7 +4,7 @@
     padding: 0.875rem 1rem;
     background: var(--panel-solid);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
+    border-radius: var(--feature-panel-radius);
     min-width: 0;
   }
   .browser-backup-card .card-head-row {
@@ -23,7 +23,7 @@
     gap: 0.5rem;
     padding: 0.75rem;
     border: 1px solid var(--danger);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--danger-bg);
   }
   .browser-backup-card .confirm-box p { margin: 0; font-size: 0.84rem; color: var(--text); }

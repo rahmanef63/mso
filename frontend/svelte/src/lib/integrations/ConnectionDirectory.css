@@ -30,7 +30,7 @@
   }
   .workspace[data-chrome="macos"] .int-nav-btn[aria-current=page] > span { color: inherit; }
   .workspace[data-chrome="windows"] .int-nav-btn[aria-current=page] {
-    border-radius: 4px;
+    border-radius: var(--ui-control-radius);
     box-shadow: inset 3px 0 var(--accent);
   }
 }
@@ -64,7 +64,7 @@
   .int-console .int-review { padding: 0.2rem 0.4rem; font-size: 0.65rem; }
   .workspace[data-chrome="ios"] .int-nav-btn {
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--ui-control-radius);
     background: transparent;
     padding-inline: 0.55rem;
   }
@@ -72,7 +72,7 @@
     background: var(--fill);
     color: var(--text);
   }
-  .workspace[data-chrome="android"] .int-grid { border-radius: 1.25rem; }
+  .workspace[data-chrome="android"] .int-grid { border-radius: var(--feature-panel-radius); }
 }
 
 .int-saved-label {

@@ -1,5 +1,7 @@
 // Click selects, double click opens, a drag on empty space draws a selection box, and rows move by drag.
 import assert from "node:assert/strict";
+import { checkWindowGrip, checkExternalDrop, checkLastRow } from "./files-window-ownership.mjs";
+import { checkTabletSearch, checkPhoneSearch } from "./files-search-checks.mjs";
 import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
 
 const root = "/home/fixture";
@@ -13,7 +15,7 @@ const listing = {
 };
 
 const fixture = await startFixture();
-async function open(shell, extra = {}) {
+async function open(shell, extra = {}, tree = listing) {
   const phone = shell === "ios" || shell === "android";
   const context = await fixture.browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 850 }, reducedMotion: "reduce", serviceWorkers: "block", ...extra,
@@ -27,8 +29,8 @@ async function open(shell, extra = {}) {
   }, shell);
   await page.route("**/api/v1/fs/list**", (route) => {
     const asked = new URL(route.request().url()).searchParams.get("path") ?? "~";
-    const path = listing[asked] ? asked : root;
-    return route.fulfill({ json: { path, parent: path === root ? null : root, roots: [{ label: "Home", path: root }], entries: listing[path] } });
+    const path = tree[asked] ? asked : root;
+    return route.fulfill({ json: { path, parent: path === root ? null : root, roots: [{ label: "Home", path: root }], entries: tree[path] } });
   });
   await page.route("**/api/v1/fs/{move,rename,copy}", (route) => {
     moves.push({ op: new URL(route.request().url()).pathname.split("/").pop(), ...route.request().postDataJSON() });
@@ -43,11 +45,15 @@ async function open(shell, extra = {}) {
   await files.waitFor({ timeout: 20_000 });
   const row = (name) => files.locator(`[data-entry-open="${name}"]`);
   const selected = () => files.locator("[data-entry-row].selected").evaluateAll((els) => els.map((el) => el.dataset.entryRow));
+  assert.equal(await page.locator(".win-pin-btn, .win-pin-slot").count(), 0);
   return { context, page, files, row, selected, errors, moves };
 }
 
 async function views(shell) {
   const t = await open(shell);
+  const frame = t.page.locator('.win-frame[data-win-app="files"]');
+  await checkWindowGrip(t, frame, shell);
+  await checkExternalDrop(t, frame, root);
   const show = async (view) => {
     if (shell === "windows") await t.files.getByRole("button", { name: "View", exact: true }).click();
     await t.files.getByRole("button", { name: view, exact: true }).first().click();
@@ -85,12 +91,14 @@ async function views(shell) {
   assert.deepEqual((await t.selected()).sort(), ["b.txt", "c.txt"], `${shell}: the box selects what it touches`);
   assert.equal(await t.page.locator(".select-band").count(), 0);
 
+  const position = await frame.boundingBox();
   // Drag both onto a folder: they move together, and never into the folder they are already in.
   await t.files.locator('[data-entry-row="b.txt"] [data-drag-handle]').first().dragTo(t.files.locator('[data-entry-row="photos"]'));
   await assert.doesNotReject(async () => {
     for (let i = 0; i < 40 && t.moves.length < 2; i += 1) await t.page.waitForTimeout(100);
   });
   assert.equal(t.moves.length, 2, JSON.stringify(t.moves));
+  assert.deepEqual(await frame.boundingBox(), position, "moving files leaves the window where it was");
   assert.ok(t.moves.every((m) => JSON.stringify(m).includes(`${root}/photos/`)), JSON.stringify(t.moves));
 
   // Empty space clears; the arrow keys select and Enter opens.
@@ -136,18 +144,27 @@ async function adapt() {
     };
     await sidebar.waitFor({ timeout: 8000 });
     await check(320, 648);
-    await box.fill("photos");
+    await checkTabletSearch(t, shell, box);
     await t.row("docs").waitFor({ state: "hidden" });
     await t.page.setViewportSize({ width: 402, height: 874 });
     await sidebar.waitFor({ state: "hidden" });
     await check(0, 362);
+    const cancel = shell.getByRole("button", { name: "Cancel search" });
+    assert.ok((await cancel.boundingBox()).height >= 48);
+    assert.equal((await box.boundingBox()).height, 48);
+    await box.blur();
+    assert.ok((await box.boundingBox()).width > 250, "a filter stays readable after focus leaves the search box");
+    assert.equal(await box.evaluate((el) => getComputedStyle(el).color !== "rgba(0, 0, 0, 0)"), true);
     assert.equal(await box.inputValue(), "photos");
     assert.equal(await list.locator(".entry-item").count(), 1);
     await t.page.setViewportSize({ width: 1210, height: 834 });
     await sidebar.waitFor();
     assert.equal(await box.inputValue(), "photos");
     await check(320, 648);
-    await box.fill("");
+    await box.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+    assert.equal(await box.inputValue(), "photos");
+    await box.press("Escape");
+    assert.equal(await box.inputValue(), "");
     await t.row("docs").waitFor();
     assert.deepEqual(t.errors, []);
     console.log("PASS one iOS Files window keeps its query and adapts between tablet and phone");
@@ -158,6 +175,7 @@ async function adapt() {
 
 async function phone(shell) {
   const t = await open(shell, { hasTouch: true, isMobile: true });
+  if (shell === "ios") await checkPhoneSearch(t);
   await t.row("docs").tap();
   await t.row("inside.txt").waitFor();
   assert.deepEqual(t.errors, []);
@@ -168,6 +186,12 @@ async function phone(shell) {
 try {
   const runs = await Promise.allSettled([views("macos"), views("windows"), phone("ios"), phone("android"), adapt()]);
   for (const run of runs) if (run.status === "rejected") { console.error(run.reason); process.exitCode = 1; }
+  for (const shell of ["macos", "ios"]) {
+    const entries = Array.from({ length: 58 }, (_, i) => ({ name: "Team " + String(i + 1).padStart(2, "0"), kind: "dir", size: 0 }));
+    const t = await open(shell, { hasTouch: shell === "ios" }, { [root]: entries });
+    try { await checkLastRow(t, shell); }
+    finally { await t.context.close(); }
+  }
 } finally {
   await fixture.stop();
 }

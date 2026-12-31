@@ -31,16 +31,16 @@
     grid-template-areas: "mark";
     place-items: center;
     flex: 0 0 auto;
-    border-radius: 0.75rem;
+    border-radius: var(--ui-control-radius);
     background: color-mix(in srgb, var(--brand) 14%, var(--panel));
     border: 1px solid color-mix(in srgb, var(--brand) 38%, transparent);
     color: var(--brand);
     position: relative;
     overflow: hidden;
   }
-  .int-logo[data-size="sm"] { width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; }
+  .int-logo[data-size="sm"] { width: 1.75rem; height: 1.75rem; border-radius: var(--ui-control-radius); }
   .int-logo[data-size="md"] { width: 2.5rem; height: 2.5rem; }
-  .int-logo[data-size="lg"] { width: 3rem; height: 3rem; border-radius: 0.875rem; }
+  .int-logo[data-size="lg"] { width: 3rem; height: 3rem; border-radius: var(--ui-control-radius); }
   svg { grid-area: mark; width: 62%; height: 62%; }
   .int-logo-mono {
     grid-area: mark;

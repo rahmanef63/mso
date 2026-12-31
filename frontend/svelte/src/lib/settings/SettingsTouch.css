@@ -106,9 +106,10 @@
     display: block;
     min-height: var(--touch-target);
     padding: .25rem .6875rem .25rem 2.5rem;
-    border-radius: 100px;
+    border-radius: 999px;
     font: inherit;
     letter-spacing: -.005em;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
 
   & .ios-search-input::placeholder { color: var(--muted); }
@@ -137,11 +138,12 @@
     letter-spacing: inherit;
     font: inherit;
     border: 0;
-    border-radius: 100px;
+    border-radius: 999px;
     background: transparent;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
 
-  & .ios-group-row:focus-visible { outline-offset: -3px; }
+  & .ios-group-row:focus-visible { outline-offset: var(--focus-inset); }
   & .ios-group-row:active,
   & .ios-group-row[aria-current="page"] {
     background: var(--touch-row-active);

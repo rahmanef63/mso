@@ -235,7 +235,13 @@
   .titles p, .hint, .pill { margin: 0; font-size: .875em; color: var(--muted); }
   .links, .tabs { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
   .links a { display: inline-flex; align-items: center; min-height: var(--ui-control-height); color: var(--feature-action); }
+  .links a, .tabs button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .links a:hover { text-decoration: underline; }
   .tabs { gap: .25rem; }
+  .drawer button:enabled:hover:not(.primary, .active) { background: var(--fill); }
   .tabs button.active { background: var(--feature-action); color: var(--accent-text); }
+  .links a:focus-visible, .drawer button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   .panel { min-width: 0; }
 </style>

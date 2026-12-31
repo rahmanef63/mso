@@ -33,6 +33,9 @@ export type MobileNavSpec = {
   readonly onBack: () => void;
 };
 
+/** Features publish a local title/back action. Only the keyed shell knows the window id. */
+export type MobileNavSink = (nav: MobileNavSpec | null) => void;
+
 export type PointerKind = "fine" | "coarse";
 
 // Settings and Integrations own their own shell-matched outer padding, so they must not

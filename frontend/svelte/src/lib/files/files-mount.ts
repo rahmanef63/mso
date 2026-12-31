@@ -1,5 +1,5 @@
 import type { ChromeProfile } from "../shell/chrome-profile.ts";
-import type { MobileNavSpec } from "../shell/shell-design.ts";
+import type { MobileNavSink } from "../shell/shell-design.ts";
 import { createFilesController, type FilesState } from "./files-controller.ts";
 import { getWinState, setWinState } from "../shell/window-feature-state.ts";
 import type { FilesViewMode } from "./files-view-modes.ts";
@@ -11,7 +11,7 @@ export type FilesManagerProps = {
   onPathChange?: (path: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onOpenInMediaViewer?: (path: string) => void;
-  onMobileNavChange?: (nav: MobileNavSpec | null) => void;
+  onMobileNavChange?: MobileNavSink;
 };
 
 export type FilesController = ReturnType<typeof createFilesController>;

@@ -262,7 +262,7 @@
     padding: 0.875rem 1rem;
     background: var(--panel-solid);
     border: 1px solid var(--border);
-    border-radius: 0.75rem;
+    border-radius: var(--feature-panel-radius);
     min-width: 0;
   }
   .card-heading { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--text); }
@@ -297,8 +297,9 @@
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     min-width: 0;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   .action-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; align-self: end; }
   button {
@@ -309,8 +310,9 @@
     color: var(--text);
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   button.primary { color: var(--accent-text); background: var(--accent); border-color: transparent; }
   button.danger { color: var(--danger); border-color: var(--danger); }
@@ -324,7 +326,7 @@
     flex-wrap: wrap;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     min-width: 0;
   }

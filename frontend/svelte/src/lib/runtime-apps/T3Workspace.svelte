@@ -97,4 +97,6 @@
     .intro { min-width: 0; max-width: 100%; }
     .actions > :is(button, a) { width: 100%; justify-content: center; text-align: center; }
   }
+  button, a { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, a):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

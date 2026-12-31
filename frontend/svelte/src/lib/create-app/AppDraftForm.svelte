@@ -109,9 +109,9 @@
 
 <style>
   .ca-builder { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
-  .ca-preview { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); }
+  .ca-preview { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); }
   .ca-tile {
-    display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.75rem;
+    display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: var(--feature-panel-radius);
     background: var(--tile-accent, var(--accent)); color: #fff; flex: 0 0 auto;
   }
   .ca-preview-meta { display: grid; gap: 0.125rem; min-width: 0; }
@@ -136,4 +136,6 @@
   .ca-cats input, .ca-modes input { flex: none; margin: 0; }
   .ca-swatch { width: .75rem; height: .75rem; border-radius: 50%; flex: none; }
   .ca-modes .ca-hint { display: block; }
+  .ca-cats label, .ca-modes label { transition: background-color var(--dur-fast) var(--ease-standard); }
+  input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

@@ -126,13 +126,18 @@
     background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  button:enabled:hover { background: var(--fill); }
+  button:focus-visible, .log:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   button.ghost { background: transparent; }
   .hint { margin: 0; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
   .muted { color: var(--muted); font-size: 0.75rem; }
   .jobs { list-style: none; display: grid; gap: 0.5rem; margin: 0; padding: 0; }
   .jobs li {
     display: grid; gap: 0.25rem; min-width: 0; padding: 0.625rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel);
   }
   .jobs li[data-tone="danger"] { border-color: var(--danger); }
   .job-head { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
@@ -149,7 +154,7 @@
   .pill[data-tone="warn"] { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
   .log {
     margin: 0; max-height: 18rem; overflow: auto; padding: 0.625rem; border: 1px solid var(--border);
-    border-radius: 0.5rem; background: var(--panel-solid); color: var(--text);
+    border-radius: var(--feature-panel-radius); background: var(--panel-solid); color: var(--text);
     font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
   }
   @container feature (max-width: 400px) {

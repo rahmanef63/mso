@@ -217,8 +217,8 @@
   let isPhone = $derived(phoneScreen && !(DEMO_ACTIVE && demoPreviewDevice !== "desktop"));
   let surfaceWidth = $derived(shellSurfaceWidth(effectiveViewportWidth, isPhone));
   let clockNow = $state(new Date());
-  let mobileNavByWin = $state<Record<string, { title: string; backLabel: string } | null>>({});
-  const mobileNavHandlers = new Map<string, () => void>();
+  let mobileNavByWin = $state<Record<string, Omit<MobileNavSpec, "onBack"> | null>>({});
+  const mobileNavHandlers = new Map<string, MobileNavSpec["onBack"]>();
   let monitorRef: { refresh: () => void } | undefined;
 
   let pendingDeepLink: WorkspaceDeepLink | null = null;
@@ -539,8 +539,10 @@
       { id: "theme-light", label: windows ? "Light" : "Light Appearance", checked: themeMode === "light", onSelect: () => applyTheme("light") },
       { id: "theme-system", label: windows ? "System" : "System Appearance", checked: themeMode === "system", onSelect: () => applyTheme("system") },
       { type: "sep" },
-      { id: "cascade", label: windows ? "Cascade windows" : "Cascade Windows", disabled: openWindows.length === 0, onSelect: () => winStore.cascadeWindows(desktopBounds) },
-      { id: "tile", label: windows ? "Snap windows" : "Tile Windows", disabled: openWindows.length === 0, onSelect: () => winStore.tileWindows(desktopBounds) },
+      ...(isDesktopFloating ? [
+        { id: "cascade", label: windows ? "Cascade windows" : "Cascade Windows", disabled: openWindows.length === 0, onSelect: () => winStore.cascadeWindows(desktopBounds) },
+        { id: "tile", label: windows ? "Snap windows" : "Tile Windows", disabled: openWindows.length === 0, onSelect: () => winStore.tileWindows(desktopBounds) },
+      ] : []),
       { id: "min-all", label: windows ? "Minimize all" : "Minimize All", disabled: openWindows.length === 0, onSelect: () => winStore.minimizeAll() },
       { type: "sep" },
       { id: "lock", label: windows ? "Lock" : "Lock Screen", shortcut: "Ctrl+L", onSelect: () => { locked = true; } },
@@ -588,9 +590,11 @@
     const items: ContextMenuItem[] = [
       { id: "win-max", label: win.maximized ? "Restore" : "Maximize", onSelect: () => winStore.toggleMaximize(win.id) },
       { id: "win-min", label: "Minimize", onSelect: () => winStore.minimizeWindow(win.id) },
-      { id: "win-left", label: "Snap Left Half", onSelect: () => winStore.snapWindow(win.id, "left", desktopBounds) },
-      { id: "win-right", label: "Snap Right Half", onSelect: () => winStore.snapWindow(win.id, "right", desktopBounds) },
-      { id: "win-pin", label: win.pinned ? "Unpin from Top" : "Keep on Top", checked: Boolean(win.pinned), onSelect: () => winStore.togglePin(win.id) },
+      ...(isDesktopFloating ? [
+        { id: "win-left", label: "Snap Left Half", onSelect: () => winStore.snapWindow(win.id, "left", desktopBounds) },
+        { id: "win-right", label: "Snap Right Half", onSelect: () => winStore.snapWindow(win.id, "right", desktopBounds) },
+        { id: "win-pin", label: win.pinned ? "Unpin from Top" : "Keep on Top", checked: Boolean(win.pinned), onSelect: () => winStore.togglePin(win.id) },
+      ] : []),
       { type: "sep" },
       { id: "win-close", label: "Close Window", danger: true, onSelect: () => closeWindowSafely(win.id) },
     ];

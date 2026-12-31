@@ -154,7 +154,7 @@
 }
 
 .split-settings.is-macos .macos-section-title {
-  font-size: 15px;
+  font-size: var(--type-title-3);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -162,11 +162,12 @@
 .split-settings.is-macos .split-header > button {
   min-height: 26px;
   padding: 2px 10px;
-  font-size: 12px;
-  border-radius: 7px;
+  font-size: var(--type-footnote);
+  border-radius: var(--ui-control-radius);
   border: 0.5px solid var(--sep);
   background: var(--fill);
   color: var(--label);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .sidebar-search input {
@@ -174,6 +175,7 @@
   min-height: 2rem;
   padding: 0.25rem 0.625rem;
   font-size: 0.8125rem;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .split-settings.is-macos .sidebar-search {
@@ -183,12 +185,12 @@
 .split-settings.is-macos .sidebar-search input {
   height: 30px;
   min-height: 30px;
-  border-radius: 9px;
+  border-radius: var(--ui-control-radius);
   border: 0;
   background: var(--fill);
   color: var(--label);
   padding: 0 10px;
-  font-size: 13px;
+  font-size: var(--compact-body);
 }
 
 .split-settings.is-macos .sidebar-search input::placeholder {
@@ -221,16 +223,16 @@
   background: transparent;
   color: var(--label);
   text-align: left;
-  font-size: 13.5px;
+  font-size: var(--compact-body);
   font-weight: 500;
-  transition: background var(--durF);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 /* A localized label may wrap. Keep both lines and their padding in the row. */
 .split-settings.is-macos .sidebar-nav { grid-auto-rows: max-content; }
 
 .split-settings.is-macos .sidebar-item {
-  border-radius: 8px;
+  border-radius: var(--ui-control-radius);
   margin: 0 2px;
   width: calc(100% - 4px);
 }
@@ -250,7 +252,7 @@
   place-items: center;
   width: 29px;
   height: 29px;
-  border-radius: 7px;
+  border-radius: var(--ui-control-radius);
   background: var(--glyph-tint);
   color: #ffffff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
@@ -262,7 +264,7 @@
 /* Trailing value (current theme, role, channel) and disclosure chevron. */
 .sidebar-value {
   margin-left: auto;
-  font-size: 12.5px;
+  font-size: var(--type-footnote);
   font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
@@ -286,11 +288,12 @@
   margin: 0 2px 2px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ui-control-radius);
   background: var(--fill);
   color: var(--tint);
-  font-size: 13.5px;
+  font-size: var(--compact-body);
   font-weight: 600;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .sidebar-narrow-close svg { width: 13px; height: 13px; }
@@ -330,7 +333,7 @@
 
 .macos-section-title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--type-title-1);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--label);
@@ -377,6 +380,7 @@
     color: var(--tint);
     font-size: 0.9375rem;
     font-weight: 500;
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
   .narrow-nav-toggle svg { width: 14px; height: 14px; }
 }
@@ -385,7 +389,7 @@
 @container (max-width: 72rem) {
   .sidebar-item {
     min-height: 44px;
-    font-size: 14.5px;
+    font-size: var(--feature-type);
   }
   .split-settings.is-macos .sidebar-glyph { width: 30px; height: 30px; }
   .sidebar-search input { min-height: 34px; }
@@ -407,7 +411,7 @@
 
 .ios-large-title {
   margin: 0;
-  font-size: 32px;
+  font-size: var(--type-large-title);
   font-weight: 700;
   letter-spacing: -0.024em;
   line-height: 1.15;
@@ -454,12 +458,13 @@
 .ios-search-input {
   width: 100%;
   min-height: var(--ui-control-height);
-  border-radius: 9px;
+  border-radius: var(--ui-control-radius);
   border: 0;
   background: var(--fill);
   color: var(--label);
-  font-size: 15px;
+  font-size: var(--type-title-3);
   padding: 0 12px;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .ios-search-input::placeholder {
@@ -468,7 +473,7 @@
 
 .ios-inset-group {
   display: grid;
-  border-radius: 12px;
+  border-radius: var(--feature-panel-radius);
   overflow: hidden;
   background: var(--card);
   border: 0.5px solid var(--sep);
@@ -487,7 +492,7 @@
   border-bottom: 0.5px solid var(--sep);
   background: transparent;
   text-align: left;
-  transition: background var(--durF);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .ios-group-row:hover {
@@ -501,9 +506,9 @@
   place-items: center;
   width: 29px;
   height: 29px;
-  border-radius: 7px;
+  border-radius: var(--ui-control-radius);
   color: #ffffff;
-  font-size: 11px;
+  font-size: var(--type-caption-2);
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   flex-shrink: 0;
@@ -525,7 +530,7 @@
 .ios-detail-pane .settings-card {
   background: var(--card, var(--panel-solid));
   border: 0.5px solid var(--sep, var(--border));
-  border-radius: 14px;
+  border-radius: var(--feature-panel-radius);
   padding: 14px 16px;
   box-shadow: none;
 }
@@ -539,6 +544,7 @@
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--accent) 8%, var(--panel-solid));
   padding: 0.5rem 1.125rem;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 .m3-settings-list { display: grid; gap: 0.375rem; }
 .m3-list-row {
@@ -549,9 +555,10 @@
   min-height: 4rem;
   padding: 0.75rem 0.875rem;
   border: 0;
-  border-radius: 1.25rem;
+  border-radius: var(--feature-panel-radius);
   background: color-mix(in srgb, var(--panel-solid) 92%, var(--accent) 4%);
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 .m3-tonal-icon {
   display: grid;
@@ -568,7 +575,7 @@
 .m3-row-copy { display: grid; gap: 0.125rem; min-width: 0; }
 .m3-row-title { font-size: 1rem; font-weight: 500; color: var(--text); }
 .m3-row-sub { font-size: 0.8125rem; color: var(--muted); }
-.m3-detail-pane .settings-card { border-radius: 1.25rem; }
+.m3-detail-pane .settings-card { border-radius: var(--feature-panel-radius); }
 
 /* 4. Dashboard operational cockpit */
 .dash-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feature-gap); padding: clamp(0.625rem, 2.5cqi, 1rem); }
@@ -593,6 +600,7 @@
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 .dash-tab.active {
   color: var(--text);
@@ -610,7 +618,7 @@
   flex-wrap: wrap;
   padding: 0.625rem 0.75rem;
   border: 0.5px solid var(--sep);
-  border-radius: 10px;
+  border-radius: var(--feature-panel-radius);
   background: var(--grouped);
 }
 .ql-link {
@@ -625,3 +633,18 @@
 .ql-link span { font-size: 0.8125rem; color: var(--muted); overflow-wrap: anywhere; }
 .ql-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .ql-form { display: grid; gap: 0.625rem; padding-top: 0.5rem; border-top: 0.5px solid var(--sep); }
+
+.sidebar-item:focus-visible,
+.sidebar-narrow-close:focus-visible,
+.split-settings.is-macos .split-header > button:focus-visible,
+.split-settings.is-macos .sidebar-search input:focus-visible,
+.sidebar-search input:focus-visible,
+.narrow-nav-toggle:focus-visible,
+.ios-search-input:focus-visible,
+.ios-group-row:focus-visible,
+.m3-search-input:focus-visible,
+.m3-list-row:focus-visible,
+.dash-tab:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-offset);
+}

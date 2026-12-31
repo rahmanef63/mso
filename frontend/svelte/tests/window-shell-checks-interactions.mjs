@@ -48,7 +48,7 @@ async function settledBox(page, handle) {
   return box;
 }
 
-async function drag(page, handle, x, y) {
+export async function drag(page, handle, x, y) {
   const start = await settledBox(page, handle);
   const sx = start.x + start.width / 2;
   const sy = start.y + start.height / 2;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { PathCrumb } from "./FilesChromeHeader.svelte";
-  let { path, pathSegments, busy, onNavigate, onCopyPath }: {
+  let { path, pathSegments, busy, onNavigate, onCopyPath, windowGrip = false }: {
+    windowGrip?: boolean;
     path: string;
     pathSegments: readonly PathCrumb[];
     busy: boolean;
@@ -44,7 +45,7 @@
   </form>
 {:else}
   <div class="files-location">
-    <nav aria-label="Folder breadcrumbs" title={path}>
+    <nav aria-label="Folder breadcrumbs" title={path} data-window-grip={windowGrip || undefined}>
       {#each pathSegments as crumb, index (crumb.path)}
         {#if index > 0}<span aria-hidden="true">/</span>{/if}
         {#if index === pathSegments.length - 1}

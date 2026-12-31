@@ -85,3 +85,26 @@ describe("capability executor resource measurement", () => {
     expect(aggregateSliceUsage().buckets).toHaveLength(1);
   });
 });
+
+it.each(["0", "1", "false"])("bounds admitted work per slice only when enabled (%s)", async flag => {
+  vi.stubEnv("OS_SLICE_RESOURCE_ENFORCEMENT", flag);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const run = vi.fn(async () => { await gate; return {}; });
+  const invoke = (name: string, fn?: CapabilityTool["run"]) =>
+    executeCapabilityCall({ tool: tool(name, fn), args: {}, scope: "read" });
+  const calls = Array.from({ length: 4 }, () => invoke("flow_status", run));
+  try {
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(4));
+    const extra = vi.fn(async () => ({}));
+    const fifth = await invoke("workflow_graph", extra);
+    expect(fifth.kind).toBe(flag === "1" ? "error" : "success");
+    expect(extra).toHaveBeenCalledTimes(flag === "1" ? 0 : 1);
+    expect((await invoke("organization_chart")).kind).toBe("success");
+  } finally {
+    release();
+    await Promise.all(calls);
+    vi.unstubAllEnvs();
+  }
+  expect((await invoke("flow_status")).kind).toBe("success");
+});

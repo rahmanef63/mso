@@ -74,7 +74,7 @@
   .ag-err { margin: 0; font-size: 0.8125rem; color: var(--danger); overflow-wrap: anywhere; }
   .ag-round { display: grid; gap: 0.5rem; }
   .ag-round-label { margin: 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-  .ag-turn { display: flex; gap: 0.625rem; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); min-width: 0; }
+  .ag-turn { display: flex; gap: 0.625rem; padding: 0.625rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); min-width: 0; }
   .ag-turn[data-turn-error="true"] { border-color: var(--danger); }
   .ag-avatar { flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; color: var(--text); border: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 22%, var(--panel-solid)); }
   .ag-avatar[data-tone="b"] { background: color-mix(in srgb, var(--ok) 24%, var(--panel-solid)); }

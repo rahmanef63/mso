@@ -4,6 +4,48 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2026-12-31
+
+**Added**
+
+- `ui` complete feature radius/focus token parity and lock 0/0 style ratchets
+- `ui` migrate Files, Settings, and core features to shared typography and radius tokens
+- `ui` define shared semantic typography, focus, and motion tokens across all five shells
+- `ui` reconcile 72bd9d26 Files, window ownership, and widget fixes
+
+**Fixed**
+
+- `agent` preserve clause boundaries after file paths
+- `agent` distinguish conversation and named reads in both tool catalogs
+- `tooling` share Svelte block parsing across feature and graph checks
+- `tooling` parse multiline markup comments with strict JavaScript scanners
+- `tooling` recognize literal lazy imports and ignore comments in slice checks
+- `agent` withhold read suggestions for simple prohibitions and instructional requests
+- `agent` distinguish directory commands from filenames in read requests
+- `agent` separate explanations from live reads in both CLI catalogs
+- `runtime` carry bounded execution, Files metadata and scoped CLI routing from 72bd9d26
+- `ui` add shared --ui-badge-radius token for compact file icon badges
+
+**Changed**
+
+- `ui` keep window contracts shared and navigation inside each feature
+
+**Tests**
+
+- `ui` assert the requested shell before checking window ownership
+- `ui` protect window-scoped search and mobile back navigation
+- `ui` distinguish the compact rail from the narrow drawer action
+
+**Docs**
+
+- `progress` include mixed request regression cases
+- `progress` record shared window and routing checks
+
+**Chores**
+
+- `deps` resolve minimatch advisories with the locked 11.0.31 release
+- `deps` stage the exact nested tar 8.2.3 change from #618 for private verification
+
 ## 2026-12-29
 
 **Fixed**
@@ -1588,31 +1630,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `settings` bounded provider picker, auto-discovery, honest model switching (#151)
 - `infra` validate Composio Connect keys at the Connect MCP endpoint (#148)
 - `deps` bump next 16.4.0 -> 16.4.2 for unauthenticated RCE advisories (#147)
-
-## 2026-10-22
-
-**Added**
-
-- `mcp` add an Orca board bridge over MCP stdio
-- `agent` drive installed agent CLIs over ACP (#143)
-- `composio` per-end-user session with the credential its MCP endpoint needs (#142)
-- `update` keep user changes, name conflicts, and drop the install pill (#140)
-- consolidate shell-app domain provisioning and Orca integration (#138)
-- `settings` account icon picker, nightly auto-update, stable channel (#139)
-- one-click install and connect converge on a shared shell-app domain step (#136)
-- `settings` explain update refusals, merge Server into Devices (#135)
-
-**Fixed**
-
-- `systemd` stop quoting WorkingDirectory, restore install exec bit
-- `ci` break profile taint, drop test race, bound registry probe (#141)
-
-**Changed**
-
-- `infra` split composio session into contract, store and orchestration (#145)
-- `agent` split ACP client into framing, rpc, permission and process (#144)
-
-**Tests**
-
-- `git` isolate remote-authority assertions from operator git config
-- `env` list ORCA_BIN as a bridge-only knob

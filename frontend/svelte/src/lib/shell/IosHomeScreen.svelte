@@ -153,6 +153,12 @@
     }
   });
 
+  // Widget shortcuts share their launcher with the desktop and bypass launchApp.
+  $effect(() => {
+    if (showingWindows || !authenticated) libraryOpen = false;
+    if (!authenticated) libraryQuery = "";
+  });
+
   // MobileAppBar collapse source of truth: the active app's primary .win-body scroller.
   // The sheet itself never scrolls, so listening there left `navScrolled` false forever.
   $effect(() => {

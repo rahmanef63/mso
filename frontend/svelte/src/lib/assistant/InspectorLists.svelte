@@ -103,7 +103,7 @@
     gap: 0.25rem;
     padding: 0.55rem 0.6rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--panel-solid);
     color: var(--text);
     min-width: 0;

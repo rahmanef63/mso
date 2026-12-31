@@ -91,4 +91,18 @@
   .mg-group-pill { border-radius: 999px; font-size: 0.75rem; padding: 0.125rem 0.625rem; min-height: var(--ui-control-height); color: var(--muted); }
   .mg-group-pill[aria-pressed="true"] { color: var(--text); font-weight: 600; }
   .mg-group-pill[aria-pressed="false"] { opacity: 0.5; text-decoration: line-through; }
+  .mg-search input, .mg-kind select, .mg-depth input {
+    transition: border-color var(--dur-fast) var(--ease-standard), background-color var(--dur-fast) var(--ease-standard);
+  }
+  .mg-toggle { transition: color var(--dur-fast) var(--ease-standard); }
+  .mg-toggle:hover { color: var(--text); }
+  .mg-expand, .mg-filters button, .mg-group-pill {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), opacity var(--dur-fast) var(--ease-standard);
+  }
+  .mg-expand:hover:not(:disabled), .mg-filters button:hover:not(:disabled), .mg-group-pill:hover:not(:disabled) { background: var(--fill); }
+  .mg-search input:focus-visible, .mg-kind select:focus-visible, .mg-depth input:focus-visible,
+  .mg-toggle input:focus-visible, .mg-expand:focus-visible, .mg-filters button:focus-visible, .mg-group-pill:focus-visible {
+    outline: var(--focus-width) solid var(--accent);
+    outline-offset: var(--focus-inset);
+  }
 </style>

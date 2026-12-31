@@ -9,7 +9,7 @@ import { redactText } from "@/lib/security/redact-text";
 import { graphObject } from "./graph-schema";
 import { workflowGraphOwner } from "./graph-store";
 import { compact, executeNode } from "./graph-runtime";
-import { lockWorkflowGraphRun, pruneWorkflowGraphRuns, publicWorkflowGraphRun, readWorkflowGraphRun, readWorkflowGraphScheduleClaim, writeWorkflowGraphRun } from "./graph-run-store";
+import { lockWorkflowGraphRun, createWorkflowGraphRun, publicWorkflowGraphRun, readWorkflowGraphRun, readWorkflowGraphScheduleClaim, writeWorkflowGraphRun } from "./graph-run-store";
 import { workflowSecretValues } from "./variables";
 import { runOwnerGone } from "./run-liveness";
 import { clearRun, runSleep, runStopped, stopRun } from "./graph-cancel";
@@ -43,19 +43,62 @@ async function execute(run: WorkflowGraphRun, graph: WorkflowGraph, input: Recor
   const disableOutgoing=(id:string)=>{for(const edge of outgoing.get(id)??[])if(edgeState.get(edge.id)==="pending")setEdge(edge.id,"disabled");};
   const resolveOutgoing=(id:string,handles?:string[])=>{for(const edge of outgoing.get(id)??[]){const enabled=handles?Boolean(edge.sourceHandle&&handles.includes(edge.sourceHandle)):!edge.sourceHandle;setEdge(edge.id,enabled?"enabled":"disabled");}};
   const sessionEvent=(state:string,detail:string)=>appendAgentSessionEvent(context.principal ?? context.actor ?? "",run.sessionId,{kind:"workflow",tool:"workflow_graph",state,workflowId:graph.id,detail}).catch(()=>undefined);
+  // Bound new dispatches, never lose the result of an effect already in flight.
+  const deadline = Date.parse(run.startedAt) + 15 * 60_000;
+  function checkDeadline() {
+    if (Date.now() < deadline) return;
+    const message = "workflow graph exceeded 15 minutes; remaining nodes were not started";
+    for (const row of run.nodes) {
+      if (row.state === "queued") {
+        row.state = "blocked";
+        row.logs.push(message);
+      } else if (row.state === "running") {
+        row.state = "failed";
+        row.error = message;
+        row.finishedAt = new Date().toISOString();
+        run.failedNodeId = row.id;
+        run.failedNodeName = row.name;
+      }
+    }
+    throw new Error(message);
+  }
   let handledErrors=false;
   try {
     const remaining=new Set(graph.nodes.map((node)=>node.id));
     while(remaining.size){
       if(runStopped(run.id)){run.state="interrupted";run.error="Stopped by user.";for(const pendingId of remaining){const queued=rows.get(pendingId);if(queued?.state==="queued"){queued.state="skipped";queued.logs.push("Skipped because the execution was stopped.");}}throw new Error(run.error);}
-      if(Date.now()-Date.parse(run.startedAt)>15*60_000)throw new Error("workflow graph exceeded 15 minutes; remaining nodes were not started");
+      checkDeadline();
       let progressed=false;
       for(const node of graph.nodes){
         if(runStopped(run.id)){run.state="interrupted";run.error="Stopped by user.";for(const pendingId of remaining){const queued=rows.get(pendingId);if(queued?.state==="queued"){queued.state="skipped";queued.logs.push("Skipped because the execution was stopped.");}}throw new Error(run.error);}
         if(!remaining.has(node.id))continue; const deps=incoming.get(node.id)??[]; if(deps.some((edge)=>edgeState.get(edge.id)==="pending"))continue; const row=rows.get(node.id)!;
         const triggerNode=["manual","schedule","webhook","channel_trigger"].includes(node.type),triggerMismatch=Boolean(triggerNode&&run.trigger?.nodeId&&run.trigger.nodeId!==node.id);if(node.disabled||triggerMismatch||(deps.length>0&&deps.every((edge)=>edgeState.get(edge.id)==="disabled"))){row.state="skipped";row.finishedAt=new Date().toISOString();row.logs.push(node.disabled?"Node disabled by workflow definition.":triggerMismatch?"Skipped because another trigger started this run.":"Skipped because no incoming branch was selected.");disableOutgoing(node.id);remaining.delete(node.id);progressed=true;run.updatedAt=new Date().toISOString();await writeWorkflowGraphRun(run);continue;}
+        checkDeadline();
         row.state="running";row.startedAt=new Date().toISOString();row.logs.push("Node started.");run.updatedAt=row.startedAt;await writeWorkflowGraphRun(run);await sessionEvent("running",`${node.name} · ${node.type}`); const started=Date.now(),policy=retryPolicy(node); let failure:unknown;
-        for(let attempt=1;attempt<=policy.maxAttempts;attempt+=1){row.attempts=attempt;try{const result=await executeNode(node,run,graph,input,outputs,context,resolve);row.output=compact(redactor.value(result.output));outputs[node.id]=result.output;row.state="completed";if(result.log)row.logs.push(result.log);resolveOutgoing(node.id,result.handles);failure=undefined;break;}catch(error){failure=error;row.logs.push(`Attempt ${attempt}/${policy.maxAttempts} failed: ${redactor.text(redactText(error instanceof Error?error.message:"node failed",500))}`);if(runStopped(run.id))break;if(attempt<policy.maxAttempts){try{await runSleep(run.id,Math.min(30_000,policy.backoffMs*Math.max(1,2**(attempt-1))));}catch{break;}}}}
+        for (let attempt = 1; attempt <= policy.maxAttempts; attempt++) {
+          if (runStopped(run.id)) { failure = new Error("Stopped by user."); break; }
+          checkDeadline();
+          row.attempts = attempt;
+          try {
+            const result = await executeNode(node, run, graph, input, outputs, context, resolve);
+            row.output = compact(redactor.value(result.output));
+            outputs[node.id] = result.output;
+            row.state = "completed";
+            if (result.log) row.logs.push(result.log);
+            resolveOutgoing(node.id, result.handles);
+            failure = undefined;
+            break;
+          } catch (error) {
+            failure = error;
+            const detail = error instanceof Error ? error.message : "node failed";
+            row.logs.push(`Attempt ${attempt}/${policy.maxAttempts} failed: ${redactor.text(redactText(detail, 500))}`);
+            if (runStopped(run.id) || attempt === policy.maxAttempts) break;
+            checkDeadline();
+            const delay = Math.min(30_000, policy.backoffMs * 2 ** (attempt - 1));
+            try { await runSleep(run.id, Math.min(delay, Math.max(0, deadline - Date.now()))); }
+            catch { break; }
+          }
+        }
         if(failure){row.state="failed";row.error=redactor.text(redactText(failure instanceof Error?failure.message:"node failed",800));outputs[node.id]={error:row.error};const errorEdges=(outgoing.get(node.id)??[]).filter((edge)=>edge.sourceHandle==="error"),continueOnError=node.config.onError==="continue";if(runStopped(run.id)){/* The next pass records the stop; a stopped run neither routes errors nor starts its error workflow. */}else if(errorEdges.length||continueOnError){handledErrors=true;resolveOutgoing(node.id,errorEdges.length?["error"]:undefined);row.logs.push(errorEdges.length?"Failure routed through error output.":"Failure continued by node policy.");}else{run.failedNodeId=node.id;run.failedNodeName=node.name;run.error=row.error;run.state="failed";for(const pendingId of remaining){if(pendingId===node.id)continue;const blocked=rows.get(pendingId)!;if(blocked.state==="queued"){blocked.state="blocked";blocked.logs.push(`Blocked by failed node ${node.name}.`);}}row.durationMs=Date.now()-started;row.finishedAt=new Date().toISOString();run.updatedAt=row.finishedAt;await writeWorkflowGraphRun(run);throw failure;}}
         row.durationMs=Date.now()-started;row.finishedAt=new Date().toISOString();run.updatedAt=row.finishedAt;await writeWorkflowGraphRun(run);await sessionEvent(row.state,node.name);remaining.delete(node.id);progressed=true;
       }
@@ -78,7 +121,7 @@ export async function startWorkflowGraph(graph: WorkflowGraph, rawInput: unknown
   const principal=storagePrincipal??context.principal;if(!principal||!context.sessionId)throw new Error("workflow graph requires an authenticated principal/session");if(ancestry.includes(graph.id)||ancestry.length>=16)throw new Error("recursive workflow subflow detected");if(graph.status==="archived")throw new Error("archived workflow graph cannot run");if(!/^[A-Za-z0-9_.:-]{1,128}$/.test(idempotencyKey))throw new Error("idempotency_key must be 1-128 simple characters");
   const triggerNodeId=trigger?.nodeId??graph.nodes.find((node)=>node.type==="manual")?.id??graph.nodes.find((node)=>["schedule","webhook","channel_trigger"].includes(node.type))?.id??"";
   const owner=workflowGraphOwner(principal),input=inputObject(rawInput),fingerprint=hash(canonical({graphId:graph.id,revision:graph.revision,input})),id=workflowGraphRunId(owner,idempotencyKey,graph.id,triggerNodeId);
-  return lockWorkflowGraphRun(owner,id,async()=>{const legacy=await readWorkflowGraphRun(owner,hash(`${owner}:${idempotencyKey}`).slice(0,32));const existing=await readWorkflowGraphRun(owner,id)??(legacy?.graphId===graph.id&&(legacy.trigger?.nodeId??"")===triggerNodeId?legacy:null);if(existing){await requireWorkflowReceiptAuthority(principal,existing,context.scope);if(existing.fingerprint!==fingerprint)throw new Error("idempotency_key already identifies a different graph/input/revision");return publicWorkflowGraphRun(existing);}if(await readWorkflowGraphScheduleClaim(owner,id))throw new Error("one-shot schedule intent already committed; receipt unavailable, reconcile before an explicit new run");const device=principal.startsWith("web:")?await getApprovedDevice(principal.slice(4)):null;if(principal.startsWith("web:")&&(!device||device.role==="viewer"))throw new Error("workflow device is revoked or lacks operator authority");await pruneWorkflowGraphRuns(owner);const run:WorkflowGraphRun={version:1,id,owner,sessionId:context.sessionId!,graphId:graph.id,graphRevision:graph.revision,graphName:graph.name,idempotencyKey,fingerprint,executionScope:context.scope,executionRole:device?.role==="owner"?"owner":device?.role==="operator"?"operator":undefined,state:"running",startedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),pid:process.pid,instance:INSTANCE,nodes:graph.nodes.map((node)=>({id:node.id,name:node.name,type:node.type,state:"queued",logs:[]})),edges:graph.edges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,...(edge.sourceHandle?{sourceHandle:edge.sourceHandle}:{}),state:edge.disabled?"disabled":"pending"})),trigger:trigger??{type:"manual",nodeId:graph.nodes.find((node)=>node.type==="manual")?.id??graph.nodes.find((node)=>["schedule","webhook","channel_trigger"].includes(node.type))?.id,receivedAt:new Date().toISOString()},ancestry:[...ancestry,graph.id],runtimeInput:structuredClone(input)};await writeWorkflowGraphRun(run);await appendAgentSessionEvent(principal,run.sessionId,{kind:"workflow",tool:"workflow_graph",state:"started",workflowId:graph.id,detail:graph.name}).catch(()=>undefined);const work=execute(run,graph,input,context,resolve).then(()=>maybeRunErrorWorkflow(run,graph,context,resolve,principal)).catch(()=>undefined).finally(()=>{pending.delete(id);clearRun(id);});pending.set(id,work);return publicWorkflowGraphRun(run);});
+  return lockWorkflowGraphRun(owner,id,async()=>{const legacy=await readWorkflowGraphRun(owner,hash(`${owner}:${idempotencyKey}`).slice(0,32));const existing=await readWorkflowGraphRun(owner,id)??(legacy?.graphId===graph.id&&(legacy.trigger?.nodeId??"")===triggerNodeId?legacy:null);if(existing){await requireWorkflowReceiptAuthority(principal,existing,context.scope);if(existing.fingerprint!==fingerprint)throw new Error("idempotency_key already identifies a different graph/input/revision");return publicWorkflowGraphRun(existing);}if(await readWorkflowGraphScheduleClaim(owner,id))throw new Error("one-shot schedule intent already committed; receipt unavailable, reconcile before an explicit new run");const device=principal.startsWith("web:")?await getApprovedDevice(principal.slice(4)):null;if(principal.startsWith("web:")&&(!device||device.role==="viewer"))throw new Error("workflow device is revoked or lacks operator authority");const run:WorkflowGraphRun={version:1,id,owner,sessionId:context.sessionId!,graphId:graph.id,graphRevision:graph.revision,graphName:graph.name,idempotencyKey,fingerprint,executionScope:context.scope,executionRole:device?.role==="owner"?"owner":device?.role==="operator"?"operator":undefined,state:"running",startedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),pid:process.pid,instance:INSTANCE,nodes:graph.nodes.map((node)=>({id:node.id,name:node.name,type:node.type,state:"queued",logs:[]})),edges:graph.edges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,...(edge.sourceHandle?{sourceHandle:edge.sourceHandle}:{}),state:edge.disabled?"disabled":"pending"})),trigger:trigger??{type:"manual",nodeId:graph.nodes.find((node)=>node.type==="manual")?.id??graph.nodes.find((node)=>["schedule","webhook","channel_trigger"].includes(node.type))?.id,receivedAt:new Date().toISOString()},ancestry:[...ancestry,graph.id],runtimeInput:structuredClone(input)};await createWorkflowGraphRun(run);await appendAgentSessionEvent(principal,run.sessionId,{kind:"workflow",tool:"workflow_graph",state:"started",workflowId:graph.id,detail:graph.name}).catch(()=>undefined);const work=execute(run,graph,input,context,resolve).then(()=>maybeRunErrorWorkflow(run,graph,context,resolve,principal)).catch(()=>undefined).finally(()=>{pending.delete(id);clearRun(id);});pending.set(id,work);return publicWorkflowGraphRun(run);});
 }
 export async function workflowGraphRunStatus(principal:string,id:string,waitMs=0,scope:CapabilityRunContext["scope"]="exec"){
   if(!Number.isSafeInteger(waitMs)||waitMs<0||waitMs>25_000)throw new Error("wait_ms must be 0-25000");

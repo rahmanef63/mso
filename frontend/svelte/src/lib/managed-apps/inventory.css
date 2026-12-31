@@ -12,8 +12,23 @@
   justify-content: center;
   gap: .375rem;
   padding-inline: var(--ui-control-padding);
+  border-radius: var(--ui-control-radius);
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
+.app-inventory .tabs button:hover:not(.active) { background: var(--fill); }
 .app-inventory .tabs button.active { background: var(--feature-action); color: var(--accent-text); }
+.app-inventory button:focus-visible,
+.app-inventory input:focus-visible,
+.app-inventory select:focus-visible,
+.app-inventory .sort:focus-visible,
+.app-inventory .pkg-scroll:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: var(--focus-inset);
+}
+.app-inventory .sort { transition: color var(--dur-fast) var(--ease-standard); }
+.app-inventory .sort:hover { color: var(--accent); }
+.app-inventory .pkg-table tbody tr { transition: background-color var(--dur-fast) var(--ease-standard); }
+.app-inventory .pkg-table tbody tr:hover { background: var(--fill); }
 .app-inventory .count { font-size: .875em; font-variant-numeric: tabular-nums; }
 .app-inventory .search { flex: 1 1 14rem; display: grid; gap: .25rem; min-width: 0; }
 .app-inventory .search label { font-weight: 600; }

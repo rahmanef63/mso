@@ -206,7 +206,7 @@
       {@render preferenceStatus?.()}
     {/if}
     {#if query.trim()}
-      <h1 class="win-title">Search</h1>
+      <h1 class="win-settings-title">Search</h1>
       <div class="win-card">
         {#each hits as row (row.id)}
           {@render rowButton(row)}
@@ -220,11 +220,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-chevron-left" /></svg>
           {page.label}
         </button>
-        <h1 class="win-title">{openRow.title}</h1>
+        <h1 class="win-settings-title">{openRow.title}</h1>
       </div>
       <div class="win-detail">{@render detail(openRow.section)}</div>
     {:else if pageId === "home"}
-      <h1 class="win-title">Home</h1>
+      <h1 class="win-settings-title">Home</h1>
       <div class="win-hero">
         <div class="win-device">
           <span class="win-device-mark" aria-hidden="true">
@@ -290,7 +290,7 @@
         </section>
       </div>
     {:else if pageId === "time"}
-      <h1 class="win-title">Time & language</h1>
+      <h1 class="win-settings-title">Time & language</h1>
       <div class="win-time-head">
         <div>
           <p class="win-clock">{clock}</p>
@@ -303,7 +303,7 @@
       </div>
       <p class="win-note">Date and time follow this browser. MSO does not change the host clock.</p>
     {:else if pageId === "accessibility"}
-      <h1 class="win-title">Accessibility</h1>
+      <h1 class="win-settings-title">Accessibility</h1>
       <h2 class="win-group">Vision</h2>
       <div class="win-card">
         <div class="win-row">
@@ -335,13 +335,13 @@
         </div>
       </div>
     {:else if pageId === "account"}
-      <h1 class="win-title">Account</h1>
+      <h1 class="win-settings-title">Account</h1>
       <div class="win-detail">{@render detail("account")}</div>
     {:else if pageId === "update"}
-      <h1 class="win-title">Software update</h1>
+      <h1 class="win-settings-title">Software update</h1>
       <div class="win-detail">{@render detail("updates")}</div>
     {:else}
-      <h1 class="win-title">{page.label}</h1>
+      <h1 class="win-settings-title">{page.label}</h1>
       {#if pageId === "network"}
         <p class="win-lead">Connections this cockpit can reach. Wi-Fi and adapters stay on the host.</p>
       {:else if pageId === "devices"}

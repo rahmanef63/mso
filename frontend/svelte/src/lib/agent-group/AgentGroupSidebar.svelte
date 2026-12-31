@@ -72,4 +72,6 @@
   @container feature (max-width: 44rem) {
     .ag-group-btn.selected { border: var(--feature-rule); background: var(--feature-panel); }
   }
+  .ag-group-btn { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .ag-group-btn:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

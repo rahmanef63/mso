@@ -34,7 +34,7 @@
 
 <style>
   .cadence-form { display: grid; gap: 0.75rem; }
-  .cadence-form fieldset { margin: 0; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.85rem; display: grid; gap: 0.65rem; }
+  .cadence-form fieldset { margin: 0; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.85rem; display: grid; gap: 0.65rem; }
   .cadence-form legend { padding-inline: 0.25rem; font-weight: 600; }
   .cadence-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 </style>

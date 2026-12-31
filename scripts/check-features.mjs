@@ -6,9 +6,11 @@
 // have no barrel per module: the composition root (`shell/`) imports a module's app component
 // directly. The three structural metrics below keep their names but measure the V2 equivalent,
 // and the policy file records that mapping. None of them may regress.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveImport, svelteParts } from "./lib/import-graph.mjs";
+import ts from "typescript";
 import { fixedStyleDeclarations } from "./feature-style-ratchet.mjs";
 
 export { isFixedRadius, isPixelFontSize } from "./feature-style-ratchet.mjs";
@@ -39,31 +41,22 @@ export function parseContractTable(root = ROOT) {
   return entries;
 }
 
-// Svelte component `<script>` blocks hold the imports; markup holds dynamic `import()`.
-function scriptOf(file) {
-  const source = readFileSync(file, "utf8");
-  if (!file.endsWith(".svelte")) return source;
-  return [...source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi)].map((match) => match[1]).join("\n");
-}
-
+// Use the repository's TypeScript scanner so quoted examples and comments are
+// inert. Read Svelte scripts separately from lazy imports in template expressions.
 function specifiersOf(file) {
-  const specs = [...scriptOf(file).matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1]);
-  if (file.endsWith(".svelte")) for (const m of readFileSync(file, "utf8").matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) specs.push(m[1]);
-  return specs;
-}
-
-const CANDIDATE_SUFFIXES = ["", ".ts", ".js", ".mjs", ".svelte", "/index.ts", "/index.js"];
-
-function resolveSpecifier(from, spec) {
-  let base = null;
-  if (spec.startsWith("$lib/")) base = path.resolve(path.dirname(from), "../../lib", spec.slice(5));
-  else if (spec.startsWith(".")) base = path.resolve(path.dirname(from), spec);
-  if (!base) return null;
-  for (const suffix of CANDIDATE_SUFFIXES) {
-    const candidate = base + suffix;
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  const source = readFileSync(file, "utf8");
+  const specs = new Set();
+  const collect = (code) => {
+    for (const ref of ts.preProcessFile(code, true, true).importedFiles) specs.add(ref.fileName);
+  };
+  if (file.endsWith(".svelte")) {
+    const { script, markup } = svelteParts(source);
+    collect(script);
+    if (markup.includes("import")) collect(markup);
+  } else {
+    collect(source);
   }
-  return null;
+  return specs;
 }
 
 export function auditFeatures(root = ROOT) {
@@ -98,15 +91,20 @@ export function auditFeatures(root = ROOT) {
   const sourceFiles = walk(path.join(root, "frontend/svelte/src")).filter((f) => /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f));
   const moduleOf = (file) => path.relative(slicesDir, file).split(path.sep)[0];
   const crossModule = [];
+  const privateImports = [];
   for (const file of sourceFiles) {
     for (const spec of specifiersOf(file)) {
-      const target = resolveSpecifier(file, spec);
+      const target = resolveImport(root, file, spec);
       if (!target) continue;
       const parts = path.relative(slicesDir, target).split(path.sep);
       if (parts[0] === ".." || !slices.includes(parts[0])) continue;
       if (parts[0] === moduleOf(file)) continue;
-      const isBarrel = ["index.ts", "index.js"].includes(parts.slice(1).join("/"));
-      crossModule.push({ from: moduleOf(file), to: parts[0], nested: parts.length > 2 && !isBarrel });
+      const from = moduleOf(file), to = parts[0], nested = parts.length > 2;
+      crossModule.push({ from, to, nested });
+      // An unrelated public import or an unused index must not mask a private edge.
+      if (nested && from !== "shell" && contracts.get(to)?.surfaceKind !== "support") {
+        privateImports.push({ file: path.relative(root, file).split(path.sep).join("/"), spec });
+      }
     }
   }
 
@@ -164,7 +162,7 @@ export function auditFeatures(root = ROOT) {
       fixedRadiusDeclarations: fixedStyle.radius,
       pixelFontSizeDeclarations: fixedStyle.pixelFont,
     },
-    details: { missingContract, orphanContracts, withoutBarrel, withoutTests, frameWithoutAppFrame, rawLocalStorageSlices, fixedStyleBySlice: fixedStyle.bySlice },
+    details: { missingContract, orphanContracts, withoutBarrel, privateImports, withoutTests, frameWithoutAppFrame, rawLocalStorageSlices, fixedStyleBySlice: fixedStyle.bySlice },
   };
 }
 
@@ -172,7 +170,8 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const policy = JSON.parse(readFileSync(path.join(ROOT, "feature.boundaries.json"), "utf8"));
   const { metrics, details } = auditFeatures(ROOT);
-  let failed = false;
+  let failed = details.privateImports.length > 0;
+  for (const { file, spec } of details.privateImports) console.error("  private module import:", file, "->", spec);
   console.log("Feature contract health");
   for (const [key, current] of Object.entries(metrics)) {
     const max = policy.ratchets[key];

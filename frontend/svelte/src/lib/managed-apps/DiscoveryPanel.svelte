@@ -207,9 +207,9 @@
 </section>
 
 <style>
-  .discovery { display: grid; gap: 0.5rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+  .discovery { display: grid; gap: 0.5rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
-  h3 { margin: 0; font-size: 16px; color: var(--text); }
+  h3 { margin: 0; font-size: var(--feature-type); color: var(--text); }
   h4 { margin: 0; font-size: 0.9375rem; color: var(--text); }
   .actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   button {
@@ -217,6 +217,12 @@
     background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  button:enabled:hover:not(.primary) { background: var(--fill); }
+  button.primary:enabled:hover { filter: brightness(1.06); }
+  button:focus-visible, input:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   button.ghost { background: transparent; }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .hint { margin: 0; font-size: 0.875rem; color: var(--text); overflow-wrap: anywhere; }
@@ -224,7 +230,7 @@
   .found, .tunnels, .checks { list-style: none; display: grid; gap: 0.5rem; margin: 0.25rem 0 0; padding: 0; }
   .found li, .tunnels li, .checks li {
     display: grid; gap: 0.125rem; min-width: 0; padding: 0.5rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel);
   }
   .tunnels li { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; font-size: 0.8125rem; }
   .checks li { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.5rem; }
@@ -243,6 +249,8 @@
   .modes legend { padding: 0; font-size: var(--feature-command-type); font-weight: 600; color: var(--text); }
   .modes input, .check input { min-height: 0; padding: 0; margin: 0; width: 1rem; height: 1rem; flex: none; }
   .modes label, .check { min-height: var(--ui-control-height); display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; color: var(--text); }
+  .modes label, .check { transition: color var(--dur-fast) var(--ease-standard); }
+  .modes label:hover, .check:hover { color: var(--accent); }
   .grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
   .field { display: grid; gap: 0.25rem; min-width: 0; }
   .field span { font-size: 0.75rem; font-weight: 600; color: var(--muted); }

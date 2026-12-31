@@ -191,12 +191,12 @@
 </aside>
 
 <style>
-  .wf-inspector { display: grid; gap: 0.625rem; align-content: start; min-width: 0; border: 1px solid var(--border); border-radius: 0.625rem; padding: 0.625rem; background: var(--surface); }
+  .wf-inspector { display: grid; gap: 0.625rem; align-content: start; min-width: 0; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.625rem; background: var(--surface); }
   .wf-subtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; }
   .wf-inspector > select { width: 100%; min-width: 0; }
   .wf-subtab { min-height: 2rem; padding: 0.25rem 0.4rem; font-size: 0.78rem; }
   .wf-pane-body { display: grid; gap: 0.55rem; min-width: 0; max-height: 30rem; overflow-y: auto; }
-  .wf-pane-body textarea { width: 100%; min-width: 0; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); color: var(--text); font: inherit; font-size: 0.82rem; resize: vertical; }
+  .wf-pane-body textarea { width: 100%; min-width: 0; padding: 0.45rem 0.6rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); color: var(--text); font: inherit; font-size: 0.82rem; resize: vertical; }
   .wf-pane-body input, .wf-pane-body select { min-height: 2.1rem; font-size: 0.82rem; width: 100%; min-width: 0; }
   .wf-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap; }
   .wf-badge { padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }

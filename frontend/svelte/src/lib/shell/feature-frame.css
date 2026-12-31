@@ -5,8 +5,8 @@
 }
 
 .win-frame[data-chrome="windows"] .win-title {
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: var(--type-window-title);
+  font-weight: var(--weight-medium);
   letter-spacing: normal;
 }
 
@@ -61,7 +61,7 @@
 }
 
 @media (any-pointer: coarse) {
-  .win-frame:is([data-chrome="windows"], [data-chrome="dashboard"]) :is(.win-btn, .win-pin-btn) {
+  .win-frame:is([data-chrome="windows"], [data-chrome="dashboard"]) .win-btn {
     min-width: 44px;
     min-height: 44px;
   }

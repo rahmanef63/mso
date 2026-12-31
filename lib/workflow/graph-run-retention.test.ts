@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { WorkflowGraphRun } from "@/lib/contracts/workflow-graph";
 import * as privateFile from "./private-file";
-import { pruneWorkflowGraphRuns, readWorkflowGraphRun, writeWorkflowGraphRun } from "./graph-run-store";
+import { createWorkflowGraphRun, pruneWorkflowGraphRuns, readWorkflowGraphRun, writeWorkflowGraphRun } from "./graph-run-store";
 
 const owner = "a".repeat(64), id = "b".repeat(32);
 let dir = "";
@@ -30,4 +30,24 @@ it("keeps a wide run's receipt writable and preserves its explicit output", asyn
   expect(saved?.state).toBe("completed");
   expect(saved?.nodes.at(-1)?.output).toEqual({ text: "final" });
   expect(saved?.nodes.some((row) => (row.output as { truncated?: boolean }).truncated)).toBe(true);
+});
+
+it.each([false, true])("never prunes running records, all active=%s", async full => {
+  const names = Array.from({ length: 1_000 }, (_, i) => `${String(i).padStart(32, "0")}.json`);
+  vi.spyOn(privateFile, "listWorkflowFiles").mockResolvedValue(names);
+  vi.spyOn(privateFile, "workflowFileMtime").mockImplementation(async p => Number(path.basename(p, ".json")));
+  vi.spyOn(privateFile, "readWorkflowJson").mockImplementation(async p => ({
+    version: 1, owner, id: path.basename(p, ".json"), nodes: [],
+    state: full || p.endsWith(names[0]) ? "running" : "completed",
+  }));
+  const remove = vi.spyOn(privateFile, "removeWorkflowFile").mockResolvedValue(undefined);
+  await pruneWorkflowGraphRuns(owner);
+  if (full) {
+    const write = vi.spyOn(privateFile, "writeWorkflowFile");
+    await expect(createWorkflowGraphRun({ id, owner, state:"running" } as WorkflowGraphRun))
+      .rejects.toThrow("workflow receipt capacity exhausted");
+    expect(write).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  }
+  else expect(remove).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(names[1]));
 });

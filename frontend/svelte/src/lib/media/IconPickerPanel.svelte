@@ -118,7 +118,7 @@
     display: flex; align-items: center; gap: var(--feature-gap, 0.75rem); flex-wrap: wrap;
     padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--panel));
   }
-  .glyph-box { display: grid; place-items: center; width: 4rem; height: 4rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); }
+  .glyph-box { display: grid; place-items: center; width: 4rem; height: 4rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--surface); }
   .glyph-meta { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 8rem; }
   .glyph-meta code { font-size: 0.75rem; color: var(--muted); }
   .glyph-actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }

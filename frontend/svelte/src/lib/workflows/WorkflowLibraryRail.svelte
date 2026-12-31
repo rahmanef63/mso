@@ -159,12 +159,12 @@
 </aside>
 
 <style>
-  .wf-rail { display: grid; gap: 0.625rem; align-content: start; min-width: 0; border: 1px solid var(--border); border-radius: 0.625rem; padding: 0.625rem; background: var(--surface); }
+  .wf-rail { display: grid; gap: 0.625rem; align-content: start; min-width: 0; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.625rem; background: var(--surface); }
   .wf-rail-head { display: grid; gap: 0.5rem; min-width: 0; }
   .wf-rail-title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .wf-sm-btn { min-height: 2rem; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
   .wf-xs-btn { min-height: 1.85rem; padding: 0.15rem 0.45rem; font-size: 0.74rem; }
-  .wf-templates { display: grid; gap: 0.375rem; padding: 0.5rem; border: 1px solid var(--accent); border-radius: 0.5rem; background: var(--panel-solid); }
+  .wf-templates { display: grid; gap: 0.375rem; padding: 0.5rem; border: 1px solid var(--accent); border-radius: var(--feature-panel-radius); background: var(--panel-solid); }
   .wf-tpl-hint { margin: 0; font-size: 0.75rem; color: var(--muted); }
   .wf-tpl-btn { display: grid; gap: 0.15rem; text-align: left; padding: 0.45rem 0.55rem; min-height: 0; }
   .wf-tpl-btn strong { font-size: 0.8rem; color: var(--text); }
@@ -174,7 +174,7 @@
   .wf-pill-btn { min-height: 1.8rem; padding: 0.15rem 0.5rem; font-size: 0.74rem; border-radius: var(--ui-control-radius); text-transform: capitalize; }
   .wf-empty { margin: 0.25rem 0; font-size: 0.82rem; color: var(--muted); }
   .wf-lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; max-height: 28rem; overflow-y: auto; }
-  .wf-lib-card { border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel-solid); overflow: hidden; min-width: 0; }
+  .wf-lib-card { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); overflow: hidden; min-width: 0; }
   .wf-lib-card.selected { border-color: var(--accent); }
   .wf-lib-select { width: 100%; border: 0; border-radius: 0; background: transparent; text-align: left; display: grid; gap: 0.25rem; padding: 0.55rem; min-height: 0; }
   .wf-lib-top { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; min-width: 0; }

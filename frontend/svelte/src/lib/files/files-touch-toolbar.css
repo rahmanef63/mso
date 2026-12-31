@@ -1,7 +1,7 @@
 /* The shell owns Back and the two trailing window actions. Share their row. */
 .ios-shell .files-shell.is-ios-files .files-toolbar.ios-files-top {
   --file-action: var(--touch-target);
-  --title-start: 25px;
+  --title-start: var(--list-gutter);
   --title-gap: 10px;
   --pill-size: min(calc(100% - 192px), 491px);
   --tool-size: min(var(--pill-size), calc(3 * var(--file-action)));
@@ -87,21 +87,8 @@
   & .folder-search select.folder-type { text-indent: -100vw; cursor: pointer; }
   & .folder-search input:not(:focus) { color: transparent; }
   & .folder-search input::placeholder { color: transparent; }
-  & .folder-search input:not(:focus)::-webkit-search-cancel-button { display: none; }
   & .folder-search:has(input:not(:placeholder-shown)) .finder-search-icon,
   & .finder-filter-icon.active { color: var(--feature-action); }
-
-  /* Keep the original searchbox in the tab sequence and expose its full value on focus. */
-  & .folder-search:has(input:focus) {
-    width: var(--pill-size);
-    margin-inline: 0 32px;
-    z-index: 1;
-    background: var(--card);
-    box-shadow: 0 0 0 1px var(--border);
-  }
-  & .folder-search:has(input:focus) .finder-search-icon { justify-self: start; margin-inline-start: 12px; }
-  & .folder-search input:focus { padding-inline: 38px 4px; }
-  & .folder-search input:focus::placeholder { color: var(--muted); }
 
   @container touch-header (width < 25rem) {
     & .files-tools > button[aria-label="View"] { display: none; }
@@ -172,7 +159,6 @@
       z-index: -1;
     }
     & .folder-search { margin-inline-start: calc(var(--tool-size) - var(--search-size)); }
-    & .folder-search:has(input:focus) { margin-inline: 0; }
   }
 }
 

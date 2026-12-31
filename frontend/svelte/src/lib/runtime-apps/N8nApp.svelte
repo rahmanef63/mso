@@ -154,17 +154,17 @@
   }
   .n8n-id, .n8n-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .n8n-mark {
-    display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.375rem;
+    display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--ui-control-radius);
     background: var(--accent); color: var(--accent-text); font-size: 0.6875rem; font-weight: 700;
   }
   .n8n-bar h2 { margin: 0; font-size: 0.9375rem; }
   .n8n-small { min-height: var(--ui-control-height); }
   .n8n-link {
     display: inline-flex; align-items: center; min-height: var(--ui-control-height, 2rem); padding: 0.1875rem 0.625rem;
-    border: 1px solid var(--accent); border-radius: 0.375rem; background: var(--accent);
+    border: 1px solid var(--accent); border-radius: var(--ui-control-radius); background: var(--accent);
     color: var(--accent-text); font-size: 0.75rem; font-weight: 600; text-decoration: none; white-space: nowrap;
   }
-  .n8n-frame { border: 1px solid var(--border); border-radius: 0.5rem; overflow: hidden; background: var(--surface); }
+  .n8n-frame { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); overflow: hidden; background: var(--surface); }
   .n8n-fallback {
     display: grid; justify-items: start; gap: var(--feature-gap); padding: var(--feature-gap, 0.75rem); border: 1px solid var(--border);
     border-radius: var(--feature-panel-radius, 0.5rem); background: var(--feature-panel, var(--surface));
@@ -180,4 +180,6 @@
     .n8n-fallback button { width: 100%; }
     .n8n-actions button, .n8n-actions a { flex: 1 1 auto; justify-content: center; }
   }
+  button, .n8n-link { transition: background-color var(--dur-fast) var(--ease-standard); }
+  button:focus-visible, .n8n-link:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

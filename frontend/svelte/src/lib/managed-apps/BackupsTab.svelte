@@ -115,6 +115,12 @@
     background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  button:enabled:hover:not(.primary) { background: var(--fill); }
+  button.primary:enabled:hover { filter: brightness(1.06); }
+  button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   button.danger { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
   button.ghost { background: transparent; justify-self: start; }
@@ -122,7 +128,7 @@
   .backups { list-style: none; display: grid; gap: 0.5rem; margin: 0.25rem 0 0; padding: 0; }
   .backups li {
     display: grid; gap: 0.125rem; min-width: 0; padding: 0.625rem;
-    border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel);
   }
   .backups li[data-pending="yes"] { border-color: var(--danger); }
   .backup-head { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }

@@ -86,6 +86,15 @@
   .mg-excerpt { margin: 0; font-size: 0.875rem; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
   .mg-neighbors { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.375rem; max-height: 12rem; overflow-y: auto; }
   .mg-edge-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; text-align: left; font-size: 0.8125rem; }
+  .mg-inspector button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .mg-inspector button:enabled:hover:not(.primary) { background: var(--fill); border-color: var(--accent); }
+  .mg-inspector .primary:enabled:hover { filter: brightness(1.06); }
+  .mg-inspector button:focus-visible {
+    outline: var(--focus-width) solid var(--accent);
+    outline-offset: var(--focus-inset);
+  }
   .mg-edge-label { overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }

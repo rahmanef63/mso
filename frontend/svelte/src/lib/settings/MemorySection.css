@@ -11,7 +11,7 @@
   .memory-section .metric-box {
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     min-width: 0;
   }
@@ -34,7 +34,7 @@
     gap: 0.5rem;
     padding: 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
   }
   .memory-section .confirm-box { border-color: var(--accent); }
@@ -55,7 +55,7 @@
     flex-wrap: wrap;
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
   }
   .memory-section .item-copy { display: grid; gap: 0.15rem; min-width: 0; flex: 1 1 12rem; }

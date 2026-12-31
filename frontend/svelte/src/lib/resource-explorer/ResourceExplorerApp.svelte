@@ -184,7 +184,7 @@
   .resource:hover { background: var(--fill); }
   .resource[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
   small, span, p { color: var(--muted); }
-  .resource-preview { border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.8rem; min-width: 0; overflow-wrap: anywhere; }
+  .resource-preview { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.8rem; min-width: 0; overflow-wrap: anywhere; }
   .preview-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
   h3 { margin: 0; }
   img { display: block; max-width: 100%; max-height: 55dvh; object-fit: contain; margin-top: 0.65rem; }
@@ -196,5 +196,9 @@
     .resource-grid { grid-template-columns: minmax(0, 1fr); }
     .explorer { height: auto; overflow: visible; }
     .explorer-content { overflow: visible; }
+  }
+  button, a.download, input, select { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, a.download, input, select):focus-visible {
+    outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset);
   }
 </style>

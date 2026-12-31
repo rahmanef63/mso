@@ -8,6 +8,21 @@
   --ui-control-radius: 0.4375rem;
   --feature-type: 0.875rem;
   --feature-command-type: 0.8125rem;
+  --type-large-title: calc(1.625rem * var(--text-zoom, 1));
+  --type-title-1: calc(1.375rem * var(--text-zoom, 1));
+  --type-title-2: calc(1.0625rem * var(--text-zoom, 1));
+  --type-title-3: calc(0.9375rem * var(--text-zoom, 1));
+  --type-headline: calc(0.8125rem * var(--text-zoom, 1));
+  --type-body: calc(0.8125rem * var(--text-zoom, 1));
+  --type-callout: calc(0.75rem * var(--text-zoom, 1));
+  --type-subhead: calc(0.6875rem * var(--text-zoom, 1));
+  --type-footnote: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-1: calc(0.6875rem * var(--text-zoom, 1));
+  --type-caption-2: calc(0.625rem * var(--text-zoom, 1));
+  --type-window-title: calc(0.84375rem * var(--text-zoom, 1));
+  --type-toolbar: var(--compact-body);
+  --lh-body: calc(16 / 13);
+  --track-body: 0;
 }
 
 .win-frame[data-chrome="windows"] {
@@ -19,6 +34,21 @@
   --ui-control-radius: 0.25rem;
   --feature-type: 0.875rem;
   --feature-command-type: 0.875rem;
+  --type-large-title: calc(1.75rem * var(--text-zoom, 1));
+  --type-title-1: calc(1.5rem * var(--text-zoom, 1));
+  --type-title-2: calc(1.25rem * var(--text-zoom, 1));
+  --type-title-3: calc(1.125rem * var(--text-zoom, 1));
+  --type-headline: calc(0.875rem * var(--text-zoom, 1));
+  --type-body: calc(0.875rem * var(--text-zoom, 1));
+  --type-callout: calc(0.875rem * var(--text-zoom, 1));
+  --type-subhead: calc(0.8125rem * var(--text-zoom, 1));
+  --type-footnote: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-1: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-2: calc(0.6875rem * var(--text-zoom, 1));
+  --type-window-title: calc(0.8125rem * var(--text-zoom, 1));
+  --type-toolbar: calc(0.875rem * var(--text-zoom, 1));
+  --lh-body: 1.4286;
+  --track-body: normal;
   letter-spacing: normal;
 }
 
@@ -31,6 +61,21 @@
   --ui-control-radius: 0.625rem;
   --feature-type: 1rem;
   --feature-command-type: 1rem;
+  --type-large-title: var(--touch-large-title, calc(2.125rem * var(--text-zoom, 1)));
+  --type-title-1: calc(1.75rem * var(--text-zoom, 1));
+  --type-title-2: calc(1.375rem * var(--text-zoom, 1));
+  --type-title-3: calc(1.25rem * var(--text-zoom, 1));
+  --type-headline: var(--touch-body, calc(1.0625rem * var(--text-zoom, 1)));
+  --type-body: var(--touch-body, calc(1.0625rem * var(--text-zoom, 1)));
+  --type-callout: calc(1rem * var(--text-zoom, 1));
+  --type-subhead: calc(0.9375rem * var(--text-zoom, 1));
+  --type-footnote: calc(0.8125rem * var(--text-zoom, 1));
+  --type-caption-1: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-2: calc(0.6875rem * var(--text-zoom, 1));
+  --type-window-title: var(--touch-body, calc(1.0625rem * var(--text-zoom, 1)));
+  --type-toolbar: var(--touch-body, calc(1.0625rem * var(--text-zoom, 1)));
+  --lh-body: var(--touch-line-ratio, calc(22 / 17));
+  --track-body: var(--touch-tracking, -0.0253em);
 }
 
 .win-frame[data-chrome="android"] {
@@ -42,6 +87,21 @@
   --ui-control-radius: 0.75rem;
   --feature-type: 1rem;
   --feature-command-type: 0.9375rem;
+  --type-large-title: calc(1.75rem * var(--text-zoom, 1));
+  --type-title-1: calc(1.5rem * var(--text-zoom, 1));
+  --type-title-2: calc(1.375rem * var(--text-zoom, 1));
+  --type-title-3: calc(1rem * var(--text-zoom, 1));
+  --type-headline: calc(1rem * var(--text-zoom, 1));
+  --type-body: calc(1rem * var(--text-zoom, 1));
+  --type-callout: calc(0.9375rem * var(--text-zoom, 1));
+  --type-subhead: calc(0.875rem * var(--text-zoom, 1));
+  --type-footnote: calc(0.8125rem * var(--text-zoom, 1));
+  --type-caption-1: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-2: calc(0.6875rem * var(--text-zoom, 1));
+  --type-window-title: calc(1rem * var(--text-zoom, 1));
+  --type-toolbar: calc(0.9375rem * var(--text-zoom, 1));
+  --lh-body: 1.5;
+  --track-body: normal;
   letter-spacing: normal;
 }
 
@@ -54,6 +114,21 @@
   --ui-control-radius: 0.25rem;
   --feature-type: 0.875rem;
   --feature-command-type: 0.8125rem;
+  --type-large-title: calc(1.5rem * var(--text-zoom, 1));
+  --type-title-1: calc(1.25rem * var(--text-zoom, 1));
+  --type-title-2: calc(1.0625rem * var(--text-zoom, 1));
+  --type-title-3: calc(0.9375rem * var(--text-zoom, 1));
+  --type-headline: calc(0.875rem * var(--text-zoom, 1));
+  --type-body: calc(0.875rem * var(--text-zoom, 1));
+  --type-callout: calc(0.8125rem * var(--text-zoom, 1));
+  --type-subhead: calc(0.75rem * var(--text-zoom, 1));
+  --type-footnote: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-1: calc(0.75rem * var(--text-zoom, 1));
+  --type-caption-2: calc(0.6875rem * var(--text-zoom, 1));
+  --type-window-title: calc(0.8125rem * var(--text-zoom, 1));
+  --type-toolbar: calc(0.8125rem * var(--text-zoom, 1));
+  --lh-body: 1.35;
+  --track-body: normal;
   font-variant-numeric: tabular-nums;
   border-radius: var(--feature-panel-radius);
   background: var(--panel-solid);
@@ -69,6 +144,7 @@
   --feature-panel: color-mix(in srgb, var(--fill) 50%, var(--panel-solid));
   --feature-rule: 1px solid var(--border);
   --feature-action: color-mix(in srgb, var(--accent) 70%, var(--text));
+  --ui-badge-radius: calc(var(--ui-control-radius) * 0.35);
   font-size: calc(var(--feature-type) * var(--font-scale, 1));
   accent-color: var(--accent);
   scroll-padding-block: var(--feature-gap);

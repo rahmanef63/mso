@@ -63,7 +63,7 @@
   label { display: grid; min-width: 0; gap: 0.3rem; }
   select { max-width: 100%; }
   ul { display: grid; gap: 0.6rem; list-style: none; padding: 0; }
-  li { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.75rem; overflow-wrap: anywhere; }
+  li { border: 1px solid var(--border); border-radius: var(--ui-control-radius); padding: 0.75rem; overflow-wrap: anywhere; }
   small { display: block; color: var(--muted); }
   p { margin: 0; }
   li p { white-space: pre-wrap; margin-top: 0.45rem; }

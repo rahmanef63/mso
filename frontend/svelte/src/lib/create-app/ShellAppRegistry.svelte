@@ -88,10 +88,12 @@
   .ca-error { font-size: 0.75rem; color: var(--danger); overflow-wrap: anywhere; }
   .ca-mono { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .ca-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
-  .ca-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); overflow-wrap: anywhere; }
+  .ca-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding: 0.625rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--surface); overflow-wrap: anywhere; }
   .ca-row-info { display: grid; gap: 0.125rem; min-width: 0; flex: 1 1 12rem; }
   .ca-url { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .pill { display: inline-block; padding: 0.125rem 0.5rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; color: var(--muted); }
   .pill[data-tone="ok"] { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
   .pill[data-tone="danger"] { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+  button { transition: background-color var(--dur-fast) var(--ease-standard); }
+  button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

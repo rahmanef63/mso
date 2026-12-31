@@ -1,5 +1,10 @@
   .mg-layout-picker { display: inline-flex; gap: 0.25rem; flex-wrap: wrap; }
   .mg-layout-picker button { text-transform: capitalize; }
+  [data-memory-graph-state] .feature-header button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  [data-memory-graph-state] .feature-header button:hover:not(:disabled, .primary) { background: var(--fill); }
+  [data-memory-graph-state] .feature-header button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   .mg-workspace { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); gap: var(--feature-gap, 0.75rem); align-items: start; }
   @container feature (max-width: 52rem) { .mg-workspace { grid-template-columns: minmax(0, 1fr); } }
   .mg-canvas-slot { display: grid; gap: 0.375rem; min-width: 0; }
@@ -9,5 +14,5 @@
 
 @container feature (max-width: 35rem) {
   [data-memory-graph-state] .feature-header .actions { width: 100%; justify-content: space-between; gap: 0.25rem; }
-  [data-memory-graph-state] .feature-header .actions button { padding-inline: 0.4rem; font-size: 0.875rem; }
+  [data-memory-graph-state] .feature-header .actions button { padding-inline: 0.4rem; }
 }

@@ -46,7 +46,7 @@
     font-size: 0.8125rem;
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.25rem;
+    border-radius: var(--ui-control-radius);
     color: var(--text);
     text-decoration: none; display: grid; place-items: center; min-height: var(--ui-control-height);
   }

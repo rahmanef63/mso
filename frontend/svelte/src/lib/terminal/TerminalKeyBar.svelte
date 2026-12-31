@@ -113,7 +113,7 @@
   .keybar::-webkit-scrollbar { display: none; }
   .key {
     flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.5rem;
-    border: 1px solid var(--border); border-radius: 0.375rem; background: var(--panel-solid);
+    border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid);
     color: var(--text); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
     cursor: pointer; user-select: none;
   }

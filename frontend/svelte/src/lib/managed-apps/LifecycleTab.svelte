@@ -181,6 +181,12 @@
     background: var(--panel-solid); color: var(--text); font-size: var(--feature-command-type); font-weight: 600; cursor: pointer;
   }
   button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button {
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  button:enabled:hover:not(.primary) { background: var(--fill); }
+  button.primary:enabled:hover { filter: brightness(1.06); }
+  button:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   button.danger { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
   button.ghost { background: transparent; }
@@ -205,7 +211,7 @@
   .facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
   .confirm {
     display: grid; gap: 0.5rem; padding: 0.625rem; border: 1px solid var(--danger);
-    border-radius: 0.5rem; background: var(--danger-bg);
+    border-radius: var(--feature-panel-radius); background: var(--danger-bg);
   }
   .confirm p { margin: 0; font-size: 0.875rem; color: var(--text); }
 </style>

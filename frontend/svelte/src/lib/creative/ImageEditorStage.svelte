@@ -228,7 +228,7 @@
   .stage-viewport {
     grid-area: stage; display: grid; place-items: center; overflow: auto;
     min-height: 22rem; padding: 1rem; border: 1px solid var(--border);
-    border-radius: 0.5rem; background: var(--surface); position: relative;
+    border-radius: var(--feature-panel-radius); background: var(--surface); position: relative;
   }
   .canvas-shell {
     position: relative; box-shadow: var(--shadow-pop); border: 1px solid var(--border);

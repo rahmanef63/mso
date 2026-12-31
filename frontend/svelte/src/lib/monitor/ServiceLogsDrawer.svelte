@@ -47,7 +47,7 @@
 <style>
   .log-drawer {
     flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; display: grid; grid-template-columns: minmax(0,1fr); gap: 0.5rem; margin-top: 0.25rem;
-    padding: 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem;
+    padding: 0.625rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius);
     background: color-mix(in srgb, var(--panel-solid) 70%, transparent);
   }
   .log-head {
@@ -57,7 +57,7 @@
   .log-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
   .log-meta { font-variant-numeric: tabular-nums; }
   .log-body {
-    margin: 0; max-height: 14rem; overflow: auto; padding: 0.5rem; border-radius: 0.375rem;
+    margin: 0; max-height: 14rem; overflow: auto; padding: 0.5rem; border-radius: var(--feature-panel-radius);
     background: var(--window-bg); color: var(--text); font-family: var(--font-mono);
     font-size: 0.75rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
   }

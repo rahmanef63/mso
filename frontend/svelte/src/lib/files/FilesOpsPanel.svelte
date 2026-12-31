@@ -162,8 +162,10 @@
 </div>
 
 <style>
-  .ops-bar { display: grid; gap: .625rem; min-width: 0; padding: .75rem; background: var(--surface); border: 1px solid var(--border); border-radius: .5rem; }
+  .ops-bar { display: grid; gap: .625rem; min-width: 0; padding: .75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--feature-panel-radius); }
   .ops-search { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; min-width: 0; }
+  .ops-search :is(input, button) { transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }
+  .ops-search :is(input, button):focus-visible { outline: var(--focus-width) solid var(--feature-action); outline-offset: var(--focus-inset); }
   .ops-search input { flex: 1 1 12rem; min-width: 0; }
   .ops-results { display: grid; gap: .375rem; min-width: 0; }
   .ops-muted { margin: 0; font-size: .8125rem; color: var(--muted); }

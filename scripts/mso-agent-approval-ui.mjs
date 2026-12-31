@@ -1,3 +1,4 @@
+import { callLabel, toolForCall } from "./mso-agent-action-catalog.mjs";
 import { withPanelSuspended } from "./mso-agent-turn-print.mjs";
 import { ApprovalSummaryFormatter } from "./mso-agent-approval-summary.mjs";
 
@@ -51,7 +52,7 @@ function safeValue(value, key = "", depth = 0) {
 }
 
 export function approvalActionSummary(tool, input = {}) {
-  const name = String(tool?.name || "tool");
+  const name = toolForCall(tool, input)?.canonicalTool ?? String(tool?.name || "tool");
   if (name === "exec_run" || name === "exec_job_start") {
     const lines = commandLines(input.command ?? "command", 72);
     // A multi-line command says how many lines there are, so the one-line status cannot understate it.
@@ -61,7 +62,7 @@ export function approvalActionSummary(tool, input = {}) {
   if (name === "fs_delete") return `delete ${oneLine(input.path || "path", 72)}`;
   if (name === "fs_move") return `move ${oneLine(input.from || "source", 32)} → ${oneLine(input.to || "target", 32)}`;
   if (name === "fs_copy") return `copy ${oneLine(input.from || "source", 32)} → ${oneLine(input.to || "target", 32)}`;
-  if (name === "apps_power") return `${oneLine(input.action || "change", 20)} ${oneLine(input.id || "app", 48)}`;
+  if (name === "apps_power") return `${oneLine(input.operation || input.power_action || input.action || "change", 20)} ${oneLine(input.id || "app", 48)}`;
   if (name === "local_agent_message_send") return `message ${oneLine(input.target || "agent", 48)}`;
   return oneLine(name.replaceAll("_", " "), 80);
 }
@@ -72,13 +73,13 @@ export function approvalArgsSummary(input = {}) {
 }
 
 export function approvalStatusLine(tool, input, focused = false) {
-  return `${focused ? "▸ " : ""}Approval needed: ${String(tool?.name || "tool")} — ${approvalActionSummary(tool, input)}`;
+  return `${focused ? "▸ " : ""}Approval needed: ${callLabel(tool, input)} — ${approvalActionSummary(tool, input)}`;
 }
 
 export function approvalDetailLines(tool, input, approval) {
   const lines = [
     "Approval details",
-    `  tool    ${String(tool?.name || "tool")}`,
+    `  tool    ${callLabel(tool, input)}`,
     `  scope   ${String(tool?.scope || "write")}`,
   ];
   // A command gets one numbered row per line. The flattened JSON form comes after it, because that is

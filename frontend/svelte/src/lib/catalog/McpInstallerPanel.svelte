@@ -240,7 +240,7 @@
     gap: 0.25rem;
     padding: 0.625rem;
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--panel-solid);
     min-width: 0;
   }
@@ -265,4 +265,6 @@
     .mcp-target { grid-template-columns: auto minmax(0, 1fr) auto; }
     .mcp-target-label { grid-column: 1 / -1; }
   }
+  button, input { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

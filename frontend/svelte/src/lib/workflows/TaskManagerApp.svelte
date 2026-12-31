@@ -135,6 +135,6 @@
   .task-manager .feature-header { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
   .feature-header h2 { margin-inline-end: auto; }
   @container feature (max-width: 32rem) {
-    .task-manager .feature-header button { padding-inline: 0.4rem; font-size: 0.875rem; }
+    .task-manager .feature-header button { padding-inline: 0.4rem; }
   }
 </style>

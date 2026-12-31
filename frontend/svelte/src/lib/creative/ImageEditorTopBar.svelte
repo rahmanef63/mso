@@ -170,11 +170,11 @@
   .path-form input { flex: 1 1 auto; min-width: 0; min-height: 2rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; font-family: var(--font-mono); }
   .action-cluster { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .seg-group { display: inline-flex; gap: 0.2rem; align-items: center; }
-  .compact-btn { min-height: 2rem; padding: 0.25rem 0.55rem; font-size: 0.8125rem; border-radius: 0.4rem; }
+  .compact-btn { min-height: 2rem; padding: 0.25rem 0.55rem; font-size: 0.8125rem; border-radius: var(--ui-control-radius); }
   .inspector-toggle { display: inline-flex; align-items: center; }
   .blank-panel {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem;
-    padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface);
+    padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface);
   }
   .preset-row, .custom-row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
   .mini-label { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }

@@ -1,3 +1,4 @@
+import { toolForCall } from "./mso-agent-action-catalog.mjs";
 import process from "node:process";
 import { canonicalAgentApproval } from "../lib/agent/approval.mjs";
 import { requestExactToolApproval } from "./mso-agent-approval-ui.mjs";
@@ -16,7 +17,6 @@ import { reasoningLine } from "./mso-agent-reasoning.mjs";
 import { parseEditResult, printEditDiff } from "./mso-agent-edit-diff.mjs";
 import { parseTodoCall, printTodoBlock, rememberTodos } from "./mso-agent-todos.mjs";
 import { turnActivity, turnPrinter } from "./mso-agent-turn-print.mjs";
-
 function lazyAssistantOutput(session, options = {}) {
   if (options.quiet) return null;
   // The alternate-screen panel installs a sink so streamed text lands in the viewport buffer
@@ -34,7 +34,6 @@ function lazyAssistantOutput(session, options = {}) {
     },
   };
 }
-
 /** Rounds (stream → tools → stream) one turn may run. The historical cap was a
  * hard-coded 10; now `OS_AGENT_MAX_ROUNDS` (default 1000 = no practical cap). */
 export function agentRoundLimit() {
@@ -43,6 +42,7 @@ export function agentRoundLimit() {
 }
 
 export async function executeTool(rl, tool, call, agentSession, permission = "ask", signal = undefined, onInterrupt = null, options = {}) {
+  tool = toolForCall(tool, call.input);
   if (!tool) return { ok: false, result: `unknown tool requested by model: ${call.name}` };
   const needsApprovalDigest = tool.scope !== "read";
   let approval = null;
@@ -88,8 +88,8 @@ export async function executeTool(rl, tool, call, agentSession, permission = "as
     if (!options.quiet) {
       if (options.activity) options.activity.toolEnd(tool, true);
       else process.stdout.write(`\r${C.c}  ✓ ${tool.name}${C.reset}\n`);
-      if (tool.name === "fs_edit") printEditDiff(parseEditResult(out.result), { colors: C, activity: options.activity });
-      if (tool.name === "todo_write") printTodoBlock(rememberTodos(parseTodoCall(input, out.result)), { colors: C, activity: options.activity });
+      if ((tool.canonicalTool ?? tool.name) === "fs_edit") printEditDiff(parseEditResult(out.result), { colors: C, activity: options.activity });
+      if ((tool.canonicalTool ?? tool.name) === "todo_write") printTodoBlock(rememberTodos(parseTodoCall(input, out.result)), { colors: C, activity: options.activity });
     }
     if (!out.ok) return { ok: false, result: out.result || "tool failed" };
     return { ok: true, result: String(out.result ?? "ok") };
@@ -154,7 +154,7 @@ export async function agentRound(rl, session, skillContext = null, signal = unde
       activity?.setToolTotal(result.toolUses.length);
       const results = [];
       for (const call of result.toolUses) {
-        const tool = session.state.tools.find((row) => row.name === call.name);
+        const tool = toolForCall(session.state.tools.find((row) => row.name === call.name), call.input);
         const outcome = await toolExecutor(rl, tool, call, session.agentSession, session.permission, signal, onInterrupt, { ...toolOptions, approvalState: options.approvalState || session });
         calls.push({ name: call.name, scope: tool?.scope || "unknown", ok: outcome.ok });
         results.push({ id: call.id, content: outcome.result, isError: !outcome.ok });

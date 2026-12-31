@@ -161,6 +161,21 @@ export function credentialRoots(): string[] {
   return [...getCachedRoots().credentials];
 }
 
+/** Only ancestors or descendants of this directory can cover a child.
+ * Recompute on TTL or policy changes. Never narrow checks for another path. */
+export function directoryCredentialCheck(directory: string) {
+  let cached: CredentialRootsCache | undefined, relevant: readonly string[] = [];
+  return (child: string) => {
+    if (path.dirname(child) !== directory) return isCredentialPath(child);
+    const current = getCachedRoots();
+    if (cached !== current) {
+      relevant = current.credentials.filter(root => isUnderRoot(directory, root) || isUnderRoot(root, directory));
+      cached = current;
+    }
+    return isCredentialPath(child, relevant);
+  };
+}
+
 export function isCredentialPath(real: string, roots: readonly string[] = getCachedRoots().credentials): boolean {
   if (roots.some((root) => isUnderRoot(real, root))) return true;
   const names = path.resolve(real).split(path.sep);

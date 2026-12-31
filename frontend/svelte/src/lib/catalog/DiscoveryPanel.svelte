@@ -143,13 +143,13 @@
 </section>
 
 <style>
-  .discovery { display: grid; gap: 0.625rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--panel-solid); }
+  .discovery { display: grid; gap: 0.625rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel-solid); }
   h4 { margin: 0; font-size: 0.875rem; }
   .hint { margin: 0; font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .actions { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .actions button { min-height: var(--ui-control-height); }
   .found, .checks { list-style: none; display: grid; gap: 0.375rem; margin: 0; padding: 0; }
-  .found li { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--panel); min-width: 0; }
+  .found li { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel); min-width: 0; }
   .row { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; min-width: 0; }
   .mono { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
   .pill { padding: 0.0625rem 0.4375rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.6875rem; color: var(--muted); }
@@ -164,4 +164,6 @@
   .checks li[data-status="error"] { color: var(--danger); }
   .checks li[data-status="warn"] { color: var(--warn); }
   @container feature (min-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  button, input, summary { transition: background-color var(--dur-fast) var(--ease-standard); }
+  :is(button, input, summary):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

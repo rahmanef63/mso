@@ -90,7 +90,7 @@
   .demo-viewport-label { margin-right: 0.25rem; color: var(--muted, #52525b); font-size: 0.75rem; font-weight: 600; }
   .demo-viewport-btn {
     display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2rem; padding: 0.2rem 0.5rem;
-    border: 1px solid var(--border, rgba(0, 0, 0, 0.16)); border-radius: 0.375rem;
+    border: 1px solid var(--border, rgba(0, 0, 0, 0.16)); border-radius: var(--ui-control-radius);
     background: transparent; color: var(--text, #1c1c1f);
     font: inherit; font-size: 0.75rem; font-weight: 500; cursor: pointer;
   }

@@ -823,7 +823,7 @@
   .up-header, .up-section, .up-stage {
     min-width: 0;
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--panel);
     padding: 0.75rem;
   }
@@ -868,7 +868,7 @@
     min-height: var(--ui-control-height, 44px);
     padding: 0.375rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -929,7 +929,7 @@
   .up-state.up-error-state {
     background: var(--danger-bg);
     border: 1px solid var(--danger);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
   }
   .up-state.up-error-state strong { color: var(--danger); }
   .up-media-wrap {
@@ -939,7 +939,7 @@
     justify-items: center;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     padding: 0.5rem;
   }
   .up-image {
@@ -959,7 +959,7 @@
     overflow: auto;
     padding: 0.625rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     color: var(--text);
     font-family: var(--font-mono);
@@ -967,14 +967,14 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .up-pages { display: grid; gap: 0.5rem; min-width: 0; border-radius: 0.5rem; }
+  .up-pages { display: grid; gap: 0.5rem; min-width: 0; border-radius: var(--feature-panel-radius); }
   .up-page-stage {
     display: grid;
     place-items: center;
     min-width: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     padding: 0.5rem;
     overflow: auto;
   }
@@ -986,7 +986,7 @@
     height: 3.5rem;
     padding: 0.125rem;
     border: 1px solid var(--border);
-    border-radius: 0.375rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     color: var(--text);
     min-height: var(--ui-control-height, 44px);
@@ -1004,7 +1004,7 @@
     min-width: 0;
     overflow-x: auto;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
   }
   .up-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
@@ -1023,7 +1023,7 @@
     min-height: var(--ui-control-height, 44px);
     padding: 0.375rem 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -1031,7 +1031,7 @@
   }
   .up-root input[type="text"] { flex: 1 1 12rem; width: 100%; }
   .up-media-wrap audio, .up-media-wrap video { width: 100%; max-width: 100%; min-width: 0; }
-  .up-media-wrap video { max-height: 28rem; border-radius: 0.375rem; background: var(--surface); }
+  .up-media-wrap video { max-height: 28rem; border-radius: var(--feature-panel-radius); background: var(--surface); }
   .up-section { display: grid; gap: 0.625rem; }
   .up-section h3, .up-section h4 { margin: 0; font-size: 0.875rem; }
   .up-section h4 { font-size: 0.8125rem; color: var(--muted); }
@@ -1053,7 +1053,7 @@
     flex-wrap: wrap;
     padding: 0.375rem 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--ui-control-radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -1073,7 +1073,7 @@
     min-width: 0;
     padding: 0.625rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--feature-panel-radius);
     background: var(--surface);
     display: grid;
     gap: 0.5rem;
@@ -1094,7 +1094,7 @@
   .up-revise-label input { font-weight: 400; }
   .up-revise-row { display: flex; align-items: end; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .up-prompt { width: 100%; resize: vertical; font-weight: 400; }
-  .up-feedback { margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; overflow-wrap: anywhere; }
+  .up-feedback { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--feature-panel-radius); overflow-wrap: anywhere; }
   .up-danger-feedback { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); }
   @container (max-width: 34rem) {
     .up-header-row { flex-direction: column; align-items: stretch; }

@@ -181,7 +181,7 @@
 </aside>
 
 <style>
-  .inspector-panel { display: grid; gap: 0.75rem; align-content: start; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface); min-width: 0; }
+  .inspector-panel { display: grid; gap: 0.75rem; align-content: start; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
   .tab-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
   .tab-bar button.active, button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
   .panel-body { display: grid; gap: 0.6rem; min-width: 0; }

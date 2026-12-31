@@ -30,7 +30,7 @@
 
 <style>
   .quick-access { display: grid; gap: 8px; padding: 4px 8px 12px; }
-  h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  h3 { margin: 0; font-size: var(--type-headline); font-weight: 600; }
   .quick-access-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .quick-access-tile {
     display: flex;
@@ -40,7 +40,7 @@
     min-height: 52px;
     padding: 8px 12px;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--ui-control-radius);
     background: var(--fill);
     color: var(--text);
     text-align: left;
@@ -48,5 +48,5 @@
   .quick-access-tile:hover,
   .quick-access-tile:focus-visible { background: color-mix(in srgb, var(--accent) 16%, var(--fill)); }
   svg { width: 28px; height: 28px; fill: var(--tint); flex: 0 0 auto; }
-  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body); }
 </style>

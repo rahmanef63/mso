@@ -72,9 +72,10 @@ button.utility-icon {
   padding: 0;
   color: var(--feature-action);
   background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 button.utility-icon:hover:enabled { background: var(--fill); }
-.utility-panel :is(button, input, select):focus-visible { outline-offset: -2px; }
+.utility-panel :is(button, input, select):focus-visible { outline-offset: var(--focus-inset); }
 
 /* Semantic sections and term/value pairs inside a list share one surface. */
 .utility-panel > section { padding: 0; background: transparent; }

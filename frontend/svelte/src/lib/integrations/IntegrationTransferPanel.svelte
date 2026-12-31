@@ -164,7 +164,7 @@
 </section>
 
 <style>
-  .transfer { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.875rem; background: var(--panel); display: grid; gap: 0.625rem; min-width: 0; }
+  .transfer { border: 1px solid var(--border); border-radius: var(--feature-panel-radius); padding: 0.875rem; background: var(--panel); display: grid; gap: 0.625rem; min-width: 0; }
   .transfer-note { margin: 0; font-size: 0.8125rem; color: var(--muted); }
   .transfer-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); min-width: 0; }
   .transfer-panel { display: grid; gap: 0.5rem; align-content: start; min-width: 0; }
@@ -173,8 +173,8 @@
   .transfer-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.375rem; font-size: 0.8125rem; min-height: 0; }
   .transfer-tree ul { list-style: none; margin: 0.25rem 0 0; padding-left: 0.75rem; display: grid; gap: 0.25rem; }
   .transfer-provider { font-weight: 600; }
-  .transfer-json { margin: 0; max-height: 14rem; overflow: auto; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--surface); font-family: var(--font-mono); font-size: 0.7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .field textarea { width: 100%; min-width: 0; font-family: var(--font-mono); font-size: 0.75rem; padding: 0.45rem 0.75rem; background: var(--panel-solid); color: var(--text); border: 1px solid var(--border); border-radius: 0.5rem; }
+  .transfer-json { margin: 0; max-height: 14rem; overflow: auto; padding: 0.5rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); font-family: var(--font-mono); font-size: 0.7rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .field textarea { width: 100%; min-width: 0; font-family: var(--font-mono); font-size: 0.75rem; padding: 0.45rem 0.75rem; background: var(--panel-solid); color: var(--text); border: 1px solid var(--border); border-radius: var(--ui-control-radius); }
   .pill { display: inline-block; margin: 0.125rem 0.25rem 0 0; padding: 0.0625rem 0.4375rem; border: 1px solid var(--border); border-radius: 999px; font-size: 0.7rem; color: var(--muted); }
   @media (max-width: 420px) { .actions button { flex: 1 1 100%; } }
 </style>

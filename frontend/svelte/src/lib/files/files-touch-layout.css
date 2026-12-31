@@ -13,7 +13,7 @@
   font-family: var(--font-sans);
   background: var(--touch-split-bg, var(--touch-sheet-bg));
 
-  & > :not(.sr-only, .files-overlay-backdrop, .files-shelf-dock) {
+  & > :not(.sr-only, .files-overlay-backdrop, .files-shelf-dock, dialog, [popover], .drop-banner) {
     margin-inline-start: var(--touch-rail);
     min-width: 0;
     flex-shrink: 0;
@@ -52,4 +52,50 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--touch-rail);
+}
+
+/* Native dialogs live in the top layer, independent of the split pane. */
+.ios-shell .files-shell.is-ios-files dialog.folder-dialog {
+  --folder-inset: 1.5rem;
+  margin: auto;
+}
+.ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files dialog.folder-dialog {
+  width: 100%;
+  max-inline-size: 100dvw;
+  margin: auto 0 0;
+  border: 0;
+  border-radius: var(--touch-group-radius, 1.5rem) var(--touch-group-radius, 1.5rem) 0 0;
+  padding-bottom: max(var(--folder-inset), env(safe-area-inset-bottom));
+}
+
+/* A tall phone has room for the search value alongside its filter.
+   Retain the compact control on short screens and in landscape. */
+@media (min-height: 45rem) and (min-width: 350px) {
+  .ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files .files-toolbar.ios-files-top {
+    --search-height: max(48px, var(--file-action));
+    grid-template-rows: var(--file-action) auto var(--search-height);
+    padding-bottom: 0;
+
+    & .files-tools {
+      width: min(var(--pill-size), 8rem);
+      padding-inline-end: 0;
+    }
+    & .files-tools > button[aria-label="View"] { display: inline-flex; justify-content: center; }
+    & .folder-search {
+      grid-area: 3 / 1;
+      width: calc(100% - 56px);
+      margin: 0;
+      background: var(--fill);
+      border-radius: var(--ui-control-radius);
+      box-shadow: none;
+    }
+    & .folder-search .finder-search-icon { justify-self: start; margin-inline-start: 12px; }
+    & .folder-search input:not(:focus), & .folder-search input:focus {
+      padding-inline: 38px 4px;
+      border-radius: var(--ui-control-radius);
+      color: var(--text);
+    }
+    & .folder-search input::placeholder { color: var(--muted); }
+    & .folder-search :is(input, select.folder-type) { min-height: var(--search-height); }
+  }
 }

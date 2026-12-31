@@ -208,15 +208,15 @@
 </div>
 
 <style>
-  .timeline-shell { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface); min-width: 0; }
+  .timeline-shell { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface); min-width: 0; }
   .timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
   .timeline-tools { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .scrub-row input[type="range"] { width: 100%; min-height: 1.75rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .tracks-scroll { overflow-x: auto; min-width: 0; }
   .tracks-stage { display: grid; gap: 0.45rem; min-width: max(30rem, 8rem + var(--clip-count) * 20rem); }
   .ruler-row, .track-row { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr); gap: 0.5rem; align-items: stretch; }
-  .lane-label { display: flex; align-items: center; padding: 0.35rem 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel-solid); }
-  .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--panel); overflow: hidden; }
+  .lane-label { display: flex; align-items: center; padding: 0.35rem 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); }
+  .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel); overflow: hidden; }
   .ruler-body { min-height: 1.65rem; cursor: pointer; background: var(--panel-solid); }
   .tick { position: absolute; top: 0.2rem; transform: translateX(-50%); font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); pointer-events: none; }
   .tick:first-child { transform: none; }
@@ -224,9 +224,9 @@
   .video-lane { display: flex; align-items: stretch; padding: 0.25rem; gap: 0.25rem; }
   .clip-slot { display: flex; align-items: center; gap: 0.2rem; min-width: 16rem; touch-action: pan-y; container: reel-slot / inline-size; }
   .clip-slot.dragging { opacity: 0.5; cursor: grabbing; }
-  .drop-indicator { position: absolute; top: 0.15rem; bottom: 0.15rem; width: 3px; transform: translateX(-1px); border-radius: 2px; background: var(--accent); pointer-events: none; z-index: 6; }
+  .drop-indicator { position: absolute; top: 0.15rem; bottom: 0.15rem; width: 3px; transform: translateX(-1px); border-radius: var(--ui-control-radius); background: var(--accent); pointer-events: none; z-index: 6; }
   .transition-pill { min-height: 1.75rem; padding: 0.1rem 0.25rem; font-size: 0.68rem; width: 3.7rem; flex-shrink: 0; }
-  .clip-block { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; padding: 0.25rem 0.4rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--panel-solid); }
+  .clip-block { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; padding: 0.25rem 0.4rem; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); }
   .clip-block.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .clip-select { flex: 1 1 auto; min-width: 0; display: grid; text-align: left; border: 0; background: transparent; padding: 0.15rem; min-height: 2rem; }
   .clip-name { font-size: 0.78rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -238,7 +238,7 @@
     .clip-mini-actions { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
   }
   .caption-lane { min-height: 2.6rem; padding: 0.25rem; }
-  .caption-pill { position: absolute; top: 0.25rem; bottom: 0.25rem; display: flex; align-items: center; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--panel-solid); overflow: hidden; }
+  .caption-pill { position: absolute; top: 0.25rem; bottom: 0.25rem; display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); overflow: hidden; }
   .caption-pill.selected { border-color: var(--accent); }
   .caption-btn { flex: 1 1 auto; min-width: 0; min-height: 1.8rem; display: flex; align-items: center; gap: 0.35rem; border: 0; background: transparent; padding: 0 0.35rem; font-size: 0.74rem; }
   .caption-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

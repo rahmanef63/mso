@@ -186,11 +186,11 @@
   .stage-wrap { display: grid; gap: 0.625rem; min-width: 0; }
   .stage-well {
     display: grid; place-items: center; container: reel-preview / size; min-height: 0;
-    border: 1px solid var(--border); border-radius: 0.625rem; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--surface);
   }
   .stage-frame {
     position: relative; width: 100%; min-height: 0; max-width: min(100%, 177.778cqh);
-    display: grid; place-items: center; overflow: hidden; border-radius: 0.625rem;
+    display: grid; place-items: center; overflow: hidden; border-radius: var(--feature-panel-radius);
     border: 1px solid var(--border); color: #f5f5f7;
   }
   .stage-frame.portrait { max-width: min(100%, 56.25cqh); }
@@ -204,11 +204,11 @@
   .stage-hud {
     position: absolute; top: 0.45rem; left: 0.45rem; right: 0.45rem; z-index: 2;
     display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0.5rem;
-    border-radius: 0.375rem; background: rgba(0, 0, 0, 0.72); color: #ffffff; font-size: 0.72rem;
+    border-radius: var(--ui-control-radius); background: rgba(0, 0, 0, 0.72); color: #ffffff; font-size: 0.72rem;
   }
   .stage-caption {
     position: absolute; left: 0.6rem; right: 0.6rem; z-index: 3; margin: 0; padding: 0.35rem 0.6rem;
-    border-radius: 0.4rem; text-align: center; color: #ffffff; background: rgba(0, 0, 0, 0.78);
+    border-radius: var(--ui-control-radius); text-align: center; color: #ffffff; background: rgba(0, 0, 0, 0.78);
     font-weight: 600; line-height: 1.25; pointer-events: none; transition: opacity 150ms ease, transform 150ms ease;
   }
   .stage-caption.pos-top { top: 2.35rem; }
@@ -220,7 +220,7 @@
   .stage-caption.no-pill { background: transparent; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92); }
   .safe-zone {
     position: absolute; inset: 10% 8%; z-index: 4; pointer-events: none;
-    border: 1px dashed rgba(255, 255, 255, 0.65); border-radius: 0.25rem;
+    border: 1px dashed rgba(255, 255, 255, 0.65); border-radius: var(--ui-control-radius);
   }
   .safe-label {
     position: absolute; top: 0.2rem; right: 0.35rem; font-size: 0.625rem;
@@ -228,7 +228,7 @@
   }
   .transport-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
-    padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface);
+    padding: 0.5rem 0.625rem; border: 1px solid var(--border); border-radius: var(--command-radius); background: var(--surface);
   }
   .transport-group { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .timecode { font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }

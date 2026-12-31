@@ -1,4 +1,4 @@
-/* Compact desktop window, Examples 4440:8163. Keep MSO's rail and pin
+/* Compact desktop window, Examples 4440:8163. Keep MSO's rail and window controls
    reservation. Address editing and larger text may grow the title row. */
 @media (hover: hover) and (pointer: fine) {
   @container files-shell (800px <= width < 1050px) {
@@ -8,12 +8,11 @@
         width: 24px;
         height: 24px;
       }
-      & > .files-body.has-sidebar .files-sidebar { top: 40px; }
 
       & > .files-toolbar.finder-toolbar {
         --file-action: max(24px, 1.5em);
         grid-template-columns: minmax(0, 1fr) var(--file-action) auto 130px;
-        min-height: 40px;
+        min-height: var(--window-title-height);
         padding: 8px 8px 8px 18px;
         font-size: calc(var(--feature-command-type) * var(--text-zoom, 1));
 

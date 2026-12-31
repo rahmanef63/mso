@@ -101,7 +101,6 @@
             const next = remainderZone(zone);
             snapAssist = resolvedChrome === "windows" && next ? { id: w, zone } : null;
           }}
-          onTogglePin={(w) => store.togglePin(w)}
           onContextMenu={onWindowContextMenu}
         >
           <LazyWindowBody
@@ -113,7 +112,7 @@
             {viewportWidth}
             {shellPrefs}
             {wallpaper}
-            onFilesPathChange={(winId, p) => store.setWindowPayload(winId, p)}
+            onWindowPathChange={(winId, p) => store.setWindowPayload(winId, p)}
             {onThemeChange}
             {onAccentChange}
             {onChromeChange}

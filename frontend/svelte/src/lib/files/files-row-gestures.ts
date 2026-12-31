@@ -1,6 +1,6 @@
 export { marqueeSelect } from "../shell/marquee-select.ts";
 export { fileDrop } from "../shell/file-drag.ts";
-import { startFileDrag, type FileDragEntry } from "../shell/file-drag.ts";
+import { startFileDrag, type FileDragEntry, type FileDropOptions } from "../shell/file-drag.ts";
 
 const nameOf = (row: HTMLElement) => row.dataset.entryRow ?? row.dataset.entryName ?? "";
 const entryOf = (row: HTMLElement): FileDragEntry => ({ name: nameOf(row), kind: row.dataset.entryKind === "dir" ? "dir" : "file" });
@@ -21,6 +21,19 @@ export function dragEntries(event: DragEvent, selected: ReadonlySet<string>, sel
   // Rows scrolled out of a long list are not mounted; their kind only labels the Drop Zone chip.
   const kinds = new Map(rows.map((el) => [nameOf(el), entryOf(el).kind]));
   startFileDrag(event, { dirPath, entries: [...picked].map((name) => ({ name, kind: kinds.get(name) ?? "file" })) });
+}
+
+/** A drag within MSO transfers names between panes. Only external files use the upload preview. */
+export function dropEntries(
+  transfer: (mode: "copy" | "move", source: string, names: string[], dest: string) => void,
+  onUpload: FileDropOptions["onUpload"],
+  onUploadTarget: FileDropOptions["onUploadTarget"],
+): FileDropOptions {
+  return {
+    onFiles: (drag, dest, mode) => transfer(mode, drag.dirPath, drag.entries.map((entry) => entry.name), dest),
+    onUpload,
+    onUploadTarget,
+  };
 }
 
 /** The date, type and size cells sit beside the row's button in some views. A click there means the same thing. */

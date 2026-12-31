@@ -88,15 +88,15 @@
   .status-link {
     min-height: 1.55rem; padding: 0.1rem 0.35rem; border: 0; background: transparent;
     color: var(--text); font-family: var(--font-mono); font-size: 0.73rem;
-    font-variant-numeric: tabular-nums; border-radius: 0.25rem;
+    font-variant-numeric: tabular-nums; border-radius: var(--ui-control-radius);
   }
   .status-link:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
   .lang-select {
     min-height: 1.65rem; padding: 0.1rem 0.35rem; font-size: 0.73rem;
-    font-family: var(--font-mono); border-radius: 0.3rem;
+    font-family: var(--font-mono); border-radius: var(--ui-control-radius);
   }
   .status-btn {
-    min-height: 1.65rem; padding: 0.1rem 0.45rem; font-size: 0.72rem; border-radius: 0.3rem;
+    min-height: 1.65rem; padding: 0.1rem 0.45rem; font-size: 0.72rem; border-radius: var(--ui-control-radius);
   }
   /* Phone: the status strip wraps into readable rows and every control clears a
      comfortable tap target instead of a 25px band. */

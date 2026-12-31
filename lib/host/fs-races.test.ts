@@ -80,3 +80,18 @@ describe("filesystem authorization against ancestor exchange", () => {
     expect(await fs.readdir(outside)).toEqual(["data.txt"]);
   });
 });
+
+it("keeps listing metadata pinned and rejects a directory exchanged after enumeration", async () => {
+  const stat = fs.lstat.bind(fs);
+  let observed = "";
+  vi.spyOn(fs, "lstat").mockImplementation((async (name: string) => {
+    if (!observed && path.basename(String(name)) === "data.txt") {
+      observed = String(name);
+      renameSync(ancestor, ancestor + "-held");
+      symlinkSync(outside, ancestor);
+    }
+    return stat(name);
+  }) as typeof fs.lstat);
+  await expect(listDir(ancestor)).rejects.toMatchObject({status: 409});
+  expect(observed).toMatch(/^\/proc\/self\/fd\/\d+\/data\.txt$/);
+});

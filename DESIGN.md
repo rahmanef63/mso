@@ -130,20 +130,25 @@ What each is for, based on actual usage:
   Purpose: `UNSET`. The missing decision is whether serif is a design element at all, or dead
   registry payload inherited from tweakcn. Owner decision, not an agent guess.
 
-Type scale, from the shipped sheet:
+Type scale, owned centrally in `frontend/svelte/src/styles.css` (`:root`) and specialized per
+shell in `frontend/svelte/src/lib/shell/feature-surface.css` (`--type-large-title`,
+`--type-title-1` through `--type-title-3`, `--type-headline`, `--type-body`, `--type-callout`,
+`--type-subhead`, `--type-footnote`, `--type-caption-1`, `--type-caption-2`, `--type-micro`,
+`--type-window-title`, `--type-toolbar`, `--lh-*`, `--track-*`, `--weight-*`):
 
 ```
-h1, h2, h3  1.0625rem / 600 / -0.015em      (styles.css:369)
-h3          0.9375rem                        (styles.css:370)
-body        var(--ui-control-height) 2.5rem control floor; letter-spacing -0.01em (styles.css:233)
-dt          0.7rem uppercase, letter-spacing 0.04em (styles.css:456)
-badge       0.7rem / 600 / 0.05em uppercase (styles.css:411-413)
+h1, h2      var(--type-title-2) / var(--weight-semibold) / var(--track-tight)
+h3          var(--type-title-3)
+body        var(--ui-control-height) control floor; per-shell --type-body / --lh-body / --track-body
+dt          var(--type-caption-2) uppercase, letter-spacing var(--track-caps)
+badge       var(--type-caption-2) / var(--weight-semibold) / var(--track-caps) uppercase
 ```
 
-`letter-spacing: 0.05em` on uppercase micro-labels and `0.04em` on `dt` are the only tracking
-values in the sheet. No display face exists; scale jumps are size and weight only. There is
-no `--tracking-*` token family in `styles.css`; that family exists only in the preset registry
-data and is never injected.
+macOS (`--type-body` 13px / `calc(16 / 13)`, `--type-large-title` 26px) and iOS/iPadOS
+(`--type-body` 17px / `calc(22 / 17)` / `-0.0253em`, `--type-large-title` 34px) follow the
+verified Apple Community reference scales, while Windows, Android and Dashboard declare their
+own platform-matched steps under the same token names. Non-shell feature modules now hold 0
+raw `px` font-size declarations (`pixelFontSizeDeclarations: 0` in `feature.boundaries.json`).
 
 ## 4. Radius and elevation
 
@@ -268,20 +273,19 @@ Honest list. None of these are fixed here; this file only records them.
    inject them. `--shadow-win` and `--shadow-pop` stay at their stock values under every
    preset. Current behaviour is consistent (one elevation language), but the registry data is
    misleading.
-5. **Radius tokens are partly adopted.** `--ui-control-radius` and `--feature-panel-radius`
-   exist per shell in `shell/feature-surface.css`, but feature modules still hold 334 fixed
-   radii and 103 `px` font sizes (2026-12-21) that look the same in every shell. Both counts
-   are ratcheted in `feature.boundaries.json`. Integrations, Image Editor, Files and Settings
-   carry most of them.
-6. **Dashboard lacks a fixed rhythm token.** Its profile declares `density: "dense"`, but the
-   spacing base is `0.25rem` for every preset and no dashboard-specific spacing token exists.
-7. **Feature tokens live outside the global sheet.** `--feature-gap`,
-   `--feature-sidebar-width`, `--feature-type`, `--ui-control-radius` and
-   `--ui-control-padding` are declared per shell on `.win-frame` in
-   `shell/feature-surface.css` and read by more than 20 feature modules. `styles.css` itself
-   declares only `--ui-control-height: 2.5rem` (`styles.css:47`), which the window overrides
-   per shell. Most feature font sizes are still fixed `rem` values, so they do not follow
-   `--feature-type` between desktop and mobile shells.
+5. **Feature radius and pixel font-size ratchets reached zero.** All 25 non-shell feature
+   modules now use `--ui-control-radius`, `--feature-panel-radius`, `--command-radius`,
+   `--touch-group-radius`, and the shared `--type-*` semantic tokens
+   (`fixedRadiusDeclarations: 0`, `pixelFontSizeDeclarations: 0` in
+   `feature.boundaries.json`). Remaining shell-internal pixel values inside `lib/shell/` stay
+   platform-owned and outside the feature ratchet.
+6. **Dashboard lacks a fixed spacing base beyond `--feature-gap`.** Its profile declares
+   `density: "dense"`, `--shell-font`, `--shell-dur`, `--shell-ease`, and `--feature-gap: 0.5rem`,
+   while individual preset entries do not override spacing.
+7. **Legacy literal `rem` values remain in feature stylesheets.** Semantic `--type-*` defaults
+   now live in `styles.css` with per-shell specialization in `shell/feature-surface.css`, and
+   `--feature-type` / `--feature-command-type` remain supported aliases while older feature rules
+   incrementally adopt the new semantic roles.
 
 Enforced quality bar that is real and not aspirational: `node scripts/check-contrast.mjs`
 fails the build on any WCAG AA (4.5:1) regression across 4 pairs (`text`, `muted text`,

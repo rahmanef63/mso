@@ -91,7 +91,7 @@
   .layer-frame { position: absolute; box-sizing: border-box; pointer-events: none; outline: 1.5px solid var(--accent); }
   .layer-frame .grip {
     position: absolute; width: 0.85rem; height: 0.85rem; min-width: 0; min-height: 0; padding: 0; transform: translate(-50%, -50%);
-    border: 1.5px solid var(--accent-text); border-radius: 0.15rem; background: var(--accent);
+    border: 1.5px solid var(--accent-text); border-radius: var(--ui-control-radius); background: var(--accent);
     pointer-events: auto; touch-action: none; cursor: nesw-resize;
   }
   .layer-frame .grip.falling { cursor: nwse-resize; }

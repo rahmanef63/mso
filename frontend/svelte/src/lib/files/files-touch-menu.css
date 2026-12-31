@@ -35,7 +35,7 @@
 
   & :is(button, a) {
     gap: 8px;
-    min-height: 40px;
+    min-height: var(--touch-target);
     padding: 8px 8px 8px 6px;
     font: inherit;
     letter-spacing: inherit;
@@ -46,7 +46,7 @@
   & button.danger { color: var(--danger); }
   & button[aria-expanded=true], & button:active { background: var(--fill); }
   & button[aria-pressed=true] { background: transparent; color: var(--feature-action); }
-  & :is(button, a:has(.entry-action-glyph)):focus-visible { outline: var(--focus-width) solid var(--feature-action); outline-offset: -2px; }
+  & :is(button, a:has(.entry-action-glyph)):focus-visible { outline: var(--focus-width) solid var(--feature-action); outline-offset: var(--focus-inset); }
   & button:not(:disabled):hover { background: var(--fill); }
   & .entry-action-glyph { display: block; }
   & button svg, & a .entry-action-glyph {
@@ -81,7 +81,7 @@
     font-weight: 510;
     letter-spacing: normal;
     text-align: center;
-    border-radius: calc(var(--menu-radius) - .875rem);
+    border-radius: var(--feature-panel-radius);
   }
   & .touch-quick svg { width: 22px; height: 22px; }
   & .touch-branch legend { display: none; }

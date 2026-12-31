@@ -42,7 +42,6 @@
     onMove,
     onResize,
     onSnap,
-    onTogglePin,
     onContextMenu,
     toolbarActions,
     children,
@@ -62,7 +61,6 @@
     onMove?: (id: string, x: number, y: number) => void;
     onResize?: (id: string, w: number, h: number) => void;
     onSnap?: (id: string, zone: SnapZone) => void;
-    onTogglePin?: (id: string) => void;
     onContextMenu?: (event: MouseEvent, win: WindowState) => void;
     /** Rendered inside the 52px glass title bar, right of the title. */
     toolbarActions?: Snippet;
@@ -102,10 +100,6 @@
   let snapPreviewRect = $derived(
     floating && dragSnapZone ? computeSnapRect(dragSnapZone, desktopBounds) : null,
   );
-
-  function stopFocus(event: PointerEvent) {
-    event.stopPropagation();
-  }
 
   function closeSnapMenu() {
     snapMenuOpen = false;
@@ -154,13 +148,17 @@
 
   function isControlTarget(target: EventTarget | null): boolean {
     if (!(target instanceof Element)) return false;
-    return Boolean(target.closest("button, .win-controls, .snap-popover, .win-pin-btn"));
+    return Boolean(target.closest("button, .win-controls, .snap-popover"));
   }
 
-  // Toolbars can lend their empty space to the frame without moving app controls.
-  function isToolbarGrip(target: EventTarget | null) {
-    return target instanceof Element && !!target.closest("[data-window-grip]")
-      && !target.closest("button, input, select, label, a, form, nav, [role=dialog], [role=menu]");
+  // Only an explicit grip can lend space to the frame. Its controls keep their gestures.
+  function toolbarGrip(target: EventTarget | null): HTMLElement | null {
+    if (!(target instanceof Element) || target.closest(".win-frame") !== frameEl) return null;
+    const grip = target.closest<HTMLElement>("[data-window-grip], nav");
+    if (!grip?.hasAttribute("data-window-grip")) return null;
+    if (target.closest("button, input, select, textarea, label, a, form, summary, [contenteditable], [draggable=true], [popover], dialog, [role=button], [role=dialog], [role=menu]")) return null;
+    if (target === grip && grip.scrollWidth > grip.clientWidth) return null;
+    return grip;
   }
 
   function finishInteraction() {
@@ -170,7 +168,7 @@
     interacting = false;
   }
 
-  function startTitlebarDrag(event: PointerEvent) {
+  function startTitlebarDrag(event: PointerEvent, grip?: HTMLElement) {
     if (!floating || locked || activeCleanup || event.button !== 0 || isControlTarget(event.target)) return;
     event.preventDefault();
     onFocus(win.id);
@@ -206,7 +204,7 @@
         if (wasMaximized) onMaximize(win.id);
         onMove?.(win.id, rect.x, rect.y);
       }
-    });
+    }, grip);
   }
 
   function startResize(event: PointerEvent, dir: ResizeDir) {
@@ -321,11 +319,12 @@
   tabindex="-1"
   style={framelessMobile ? "" : frameStyle}
   onpointerdown={(event) => {
-    if (floating && !framelessMobile && isToolbarGrip(event.target)) startTitlebarDrag(event);
+    const grip = floating && !framelessMobile && event.pointerType !== "touch" && toolbarGrip(event.target);
+    if (grip) startTitlebarDrag(event, grip);
     else onFocus(win.id);
   }}
   ondblclick={(event) => {
-    if (floating && !framelessMobile && isToolbarGrip(event.target)) handleTitlebarDblClick(event);
+    if (floating && !framelessMobile && toolbarGrip(event.target)) handleTitlebarDblClick(event);
   }}
   onfocusin={(event) => {
     if (floating && !locked && !frameHidden && !focused &&
@@ -353,26 +352,6 @@
     {#if toolbarActions}
       <div class="win-toolbar-slot">
         {@render toolbarActions()}
-      </div>
-    {/if}
-
-    {#if onTogglePin || win.pinned}
-      <div class="win-pin-slot">
-        <button
-          type="button"
-          class="win-pin-btn"
-          class:active={Boolean(win.pinned)}
-          aria-label={win.pinned ? `Unpin ${win.title}` : `Keep ${win.title} on top`}
-          aria-pressed={Boolean(win.pinned)}
-          title={win.pinned ? "Unpin from top" : "Keep on top"}
-          onpointerdown={stopFocus}
-          onclick={() => onTogglePin?.(win.id)}
-        >
-          <svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M5 2h4l.7 3.5L11 7v1H3V7l1.3-1.5L5 2Z" />
-            <path d="M7 8v4" />
-          </svg>
-        </button>
       </div>
     {/if}
 
@@ -524,6 +503,12 @@
     cursor: grabbing;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .win-frame.floating :global([data-window-grip]) { cursor: grab; user-select: none; }
+    .win-frame.floating :global([data-window-grip]:active) { cursor: grabbing; }
+    .win-frame.floating :global([data-window-grip] :is([popover], form)) { cursor: auto; }
+  }
+
   .win-frame[data-chrome="windows"] .win-bar { container: window-title / inline-size; }
 
   @container window-title (max-width: 17rem) {
@@ -540,8 +525,9 @@
 
   .win-title {
     margin: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--type-window-title);
+    font-weight: var(--weight-semibold);
+    line-height: var(--lh-snug);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -549,13 +535,9 @@
     flex: 1 1 auto;
   }
 
-  .win-pin-slot {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-  }
-
   .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
+    /* A feature can opt its root into a shared row without controlling the frame. */
+    --window-title-height: 52px;
     border-radius: 14px;
     background: transparent;
     -webkit-backdrop-filter: none;
@@ -658,42 +640,10 @@
     grid-column: auto;
     justify-self: start;
     text-align: left;
-    font-size: 13.5px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: var(--type-window-title);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--track-body);
     color: var(--label, var(--text));
-  }
-
-  .win-frame[data-chrome="macos"] .win-pin-slot {
-    order: 3;
-    grid-column: auto;
-    margin-left: auto;
-    justify-self: end;
-  }
-
-  .win-pin-btn {
-    min-width: 1.625rem;
-    min-height: 1.625rem;
-    padding: 0.2rem;
-    display: inline-grid;
-    place-items: center;
-    border-radius: 0.375rem;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--muted);
-    transition: background var(--durF, 0.2s), color var(--durF, 0.2s);
-  }
-
-  .win-pin-btn:hover,
-  .win-pin-btn:focus-visible {
-    color: var(--text);
-    background: color-mix(in srgb, var(--border) 65%, transparent);
-  }
-
-  .win-pin-btn.active {
-    color: var(--accent, #1f6df0);
-    background: color-mix(in srgb, var(--accent, #1f6df0) 14%, transparent);
-    border-color: color-mix(in srgb, var(--accent, #1f6df0) 35%, transparent);
   }
 
   .win-toolbar-slot {
@@ -717,11 +667,12 @@
     height: 24px;
     padding: 0 9px;
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--ui-control-radius);
     background: var(--fill, rgba(118, 118, 128, 0.12));
     color: var(--label, #1c1c1e);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--type-callout);
+    font-weight: var(--weight-medium);
+    transition: background-color var(--dur-fast) var(--ease-standard);
   }
 
   .win-frame[data-chrome="macos"] .win-toolbar-slot :global(button:hover) {
@@ -734,11 +685,12 @@
   }
 
   /* The macOS title bar sits at 30. Keep the grips reachable along its top edge. */
+  .win-frame[data-chrome="macos"].floating:not(.maximized) { --window-resize-inset: 5px; }
   .win-frame[data-chrome="macos"] .resize-handle { z-index: 31; }
-  .win-frame[data-chrome="macos"] .resize-n { top: 0; height: 5px; }
-  .win-frame[data-chrome="macos"] .resize-s { bottom: 0; height: 5px; }
-  .win-frame[data-chrome="macos"] .resize-e { right: 0; width: 5px; }
-  .win-frame[data-chrome="macos"] .resize-w { left: 0; width: 5px; }
+  .win-frame[data-chrome="macos"] .resize-n { top: 0; height: var(--window-resize-inset); }
+  .win-frame[data-chrome="macos"] .resize-s { bottom: 0; height: var(--window-resize-inset); }
+  .win-frame[data-chrome="macos"] .resize-e { right: 0; width: var(--window-resize-inset); }
+  .win-frame[data-chrome="macos"] .resize-w { left: 0; width: var(--window-resize-inset); }
   .win-frame[data-chrome="macos"] .resize-nw { top: 0; left: 0; width: 10px; height: 10px; }
   .win-frame[data-chrome="macos"] .resize-ne { top: 0; right: 0; width: 10px; height: 10px; }
   .win-frame[data-chrome="macos"] .resize-sw { bottom: 0; left: 0; width: 10px; height: 10px; }

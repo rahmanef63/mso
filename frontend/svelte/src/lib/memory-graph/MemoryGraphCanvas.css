@@ -2,9 +2,22 @@
   .mg-canvas svg { display: block; flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: grab; background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 24px 24px; }
   .mg-canvas svg:active { cursor: grabbing; }
   .mg-zoom { display: flex; justify-content: end; gap: 0.25rem; flex-wrap: wrap; padding: 0.375rem; }
-  .mg-zoom button { min-height: var(--ui-control-height); min-width: var(--ui-control-height); padding: 0.15rem 0.5rem; font-size: 0.8125rem; line-height: 1; }
-  .mg-reset { justify-self: start; }
-  .mg-node:focus-visible { outline: 2px solid var(--accent); }
-  .mg-node { cursor: pointer; }
+  .mg-zoom button {
+    min-height: var(--ui-control-height); min-width: var(--ui-control-height); padding: 0.15rem 0.5rem;
+    font-size: 0.8125rem; line-height: 1;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .mg-zoom button:hover:not(:disabled) { background: var(--fill); }
+  .mg-reset {
+    justify-self: start;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+  }
+  .mg-reset:hover:not(:disabled) { background: var(--fill); }
+  .mg-zoom button:focus-visible, .mg-reset:focus-visible, .mg-canvas svg:focus-visible {
+    outline: var(--focus-width) solid var(--accent);
+    outline-offset: var(--focus-inset);
+  }
+  .mg-node { cursor: pointer; transition: opacity var(--dur-fast) var(--ease-standard); }
+  .mg-node:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
   .mg-node.dimmed { opacity: 0.35; }
   .mg-node text { pointer-events: none; }

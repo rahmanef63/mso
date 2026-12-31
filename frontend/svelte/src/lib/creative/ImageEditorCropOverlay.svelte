@@ -93,7 +93,7 @@
   }
   .crop-box .mover { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; background: transparent; cursor: move; }
   .crop-box .handle {
-    position: absolute; width: 0.85rem; height: 0.85rem; min-height: 0; padding: 0; border-radius: 0.15rem; touch-action: none;
+    position: absolute; width: 0.85rem; height: 0.85rem; min-height: 0; padding: 0; border-radius: var(--ui-control-radius); touch-action: none;
     background: var(--accent); border: 1.5px solid var(--accent-text);
   }
   .nw { left: -0.425rem; top: -0.425rem; cursor: nwse-resize; }
@@ -103,7 +103,7 @@
   .crop-hud {
     position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%);
     display: flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.5rem;
-    border-radius: 0.45rem; border: 1px solid var(--border); background: var(--panel-solid);
+    border-radius: var(--command-radius); border: 1px solid var(--border); background: var(--panel-solid);
     font-size: 0.75rem; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-pop);
   }
   .hud-btn { min-height: 1.65rem; padding: 0.15rem 0.45rem; font-size: 0.75rem; }

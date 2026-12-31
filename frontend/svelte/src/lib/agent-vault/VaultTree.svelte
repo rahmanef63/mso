@@ -130,4 +130,7 @@
       min-height: var(--ui-control-height); font-size: var(--feature-type);
     }
   }
+  .vault-tree-actions button, .vault-dir, .vault-note { transition: background-color var(--dur-fast) var(--ease-standard); }
+  .vault-tree-actions button:focus-visible, .vault-dir:focus-visible, .vault-note:focus-visible,
+  .vault-tree-filters :is(input, select):focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: var(--focus-inset); }
 </style>

@@ -93,11 +93,11 @@
   }
   .trim-handle::after {
     content: ""; position: absolute; top: 12%; bottom: 12%; left: 50%; width: 2px;
-    transform: translateX(-50%); border-radius: 1px; background: var(--border);
+    transform: translateX(-50%); border-radius: var(--ui-control-radius); background: var(--border);
   }
   .trim-handle:hover::after, .trim-handle:focus-visible::after, .trim-handle.dragging::after {
     background: var(--accent); width: 3px;
   }
-  .trim-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 0.2rem; }
+  .trim-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--ui-control-radius); }
   @media (pointer: coarse) { .trim-handle { flex-basis: 2.75rem; } }
 </style>

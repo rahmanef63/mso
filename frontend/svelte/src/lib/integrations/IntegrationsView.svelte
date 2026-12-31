@@ -53,7 +53,7 @@
   } from "./integrations-deep-link.ts";
   import { getWinState, setWinState } from "../shell/window-feature-state.ts";
   import { deleteWinStateKey } from "../shell/window-feature-state.ts";
-  import type { MobileNavSpec } from "../shell/shell-design.ts";
+  import type { MobileNavSink } from "../shell/shell-design.ts";
 
   let {
     role = null,
@@ -65,7 +65,7 @@
     winId?: string;
     /** An address this window was opened with, such as `/integrations?provider=…`. */
     deepLink?: IntegrationsDeepLink | null;
-    onMobileNavChange?: (nav: MobileNavSpec | null) => void;
+    onMobileNavChange?: MobileNavSink;
   } = $props();
 
   const restored = untrack(() => loadIntegrationsWinState(winId));

@@ -51,6 +51,8 @@ export type FileDropOptions = {
   onFiles: (drag: FileDrag, dest: string, mode: "copy" | "move") => void;
   /** Called for files from the user's own computer dropped on a `data-drop-dir`. */
   onUpload?: (data: DataTransfer, dest: string) => void;
+  /** Preview the same external upload destination that drop() will use. */
+  onUploadTarget?: (dest: string | null, over?: DragEvent) => void;
   /** Accept anywhere in the node, without `data-drop-dir`. The files are read, never moved. */
   anywhere?: boolean;
   accepts?: (drag: FileDrag) => boolean;
@@ -59,7 +61,8 @@ export type FileDropOptions = {
 export function fileDrop(node: HTMLElement, options: FileDropOptions) {
   let opts = options;
   let lit: HTMLElement | null = null;
-  const light = (el: HTMLElement | null) => {
+  const light = (el: HTMLElement | null, over?: DragEvent) => {
+    opts.onUploadTarget?.(over ? el?.dataset.dropDir ?? null : null, over);
     if (lit === el) return;
     lit?.classList.remove("is-drop-target");
     el?.classList.add("is-drop-target");
@@ -80,10 +83,11 @@ export function fileDrop(node: HTMLElement, options: FileDropOptions) {
 
   function over(event: DragEvent) {
     const el = targetOf(event);
-    light(el);
+    const internal = event.dataTransfer?.types.includes(FILE_DRAG_TYPE);
+    light(el, internal ? undefined : event);
     if (!el || !event.dataTransfer) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = event.dataTransfer.types.includes(FILE_DRAG_TYPE) ? modeOf(event) : "copy";
+    event.dataTransfer.dropEffect = internal ? modeOf(event) : "copy";
   }
   function leave(event: DragEvent) {
     if (!node.contains(event.relatedTarget as Node | null)) light(null);

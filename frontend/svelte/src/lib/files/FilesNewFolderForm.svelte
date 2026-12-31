@@ -27,7 +27,7 @@
   });
 </script>
 
-<dialog class="feature-dialog" bind:this={dialog} aria-labelledby={`${uid}-new-title`}
+<dialog class="feature-dialog folder-dialog" bind:this={dialog} aria-labelledby={`${uid}-new-title`}
   aria-describedby={`${uid}-location`} oncancel={(e) => { e.preventDefault(); if (!busy) onCancel(); }}>
   <form onsubmit={onSubmit} aria-busy={busy}>
     <header>
@@ -62,4 +62,21 @@
   input[aria-invalid=true] { border-color: var(--danger); }
   p { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
   footer { justify-content: end; flex-wrap: wrap; }
+
+  :global(.is-finder) dialog.folder-dialog,
+  :global(.is-ios-files) dialog.folder-dialog {
+    --folder-inset: clamp(1rem, 5vw, 2rem);
+    width: min(30rem, calc(100dvw - 2rem));
+    padding: var(--folder-inset);
+  }
+  :global(:is(.is-finder, .is-ios-files)) .folder-dialog {
+    & header { gap: .75rem; }
+    & h3 { font-size: 1.4375rem; line-height: 1.22; margin: 0; }
+    & svg { width: 2rem; height: 2rem; }
+    & label { font-weight: 600; }
+    & input { min-height: 3rem; font-size: max(1rem, var(--feature-type)); }
+    & code { margin-block: .25rem; }
+    & footer { gap: .75rem; margin-top: 1.25rem; }
+    & button { min-height: 3rem; flex: 1 1 7rem; }
+  }
 </style>

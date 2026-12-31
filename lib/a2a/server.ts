@@ -13,7 +13,9 @@ import {
   listA2ATaskRecordsForPrincipal,
   taskPublicView,
 } from "./tasks";
-import { a2aSseResponse, executeInboundA2ATask } from "./server-execution";
+import { executeInboundA2ATask } from "./server-execution";
+import { a2aSseResponse, streamLimit } from "./server-stream";
+import { reserveA2AStream } from "./server-events";
 import { listInboundA2ATasks } from "./server-list";
 import {
   A2A_TERMINAL_STATES,
@@ -79,14 +81,20 @@ export async function handleA2ARequest(req: Request, capabilities: CapabilityRun
   try {
     if (method === "SendMessage" || method === "SendStreamingMessage") {
       const parsed = parseA2ATextMessage(params);
-      const task = await createA2ATask(
-        principal,
-        profile.scope,
-        parsed.message,
-        targetSession?.id,
-      );
-      if (method === "SendStreamingMessage")
-        return a2aSseResponse(id, task, profile, capabilities, parsed.prompt, targetSession, req.signal);
+      const create = () => createA2ATask(principal, profile.scope, parsed.message, targetSession?.id);
+      if (method === "SendStreamingMessage") {
+        if (req.signal.aborted) return a2aJson({ error: "request_aborted" }, 408);
+        const slot = reserveA2AStream(profile.id, req.signal);
+        if (!slot) return streamLimit();
+        try {
+          const task = await create();
+          return a2aSseResponse(id, task, profile, capabilities, parsed.prompt, targetSession, req.signal, slot);
+        } catch (error) {
+          slot.release();
+          throw error;
+        }
+      }
+      const task = await create();
       if (parsed.returnImmediately) {
         void executeInboundA2ATask(task, profile, parsed.prompt, targetSession, capabilities);
         return a2aJson(a2aRpcOk(id, { task: taskPublicView(task) }));
