@@ -16,6 +16,8 @@ import { fixedStyleDeclarations } from "./feature-style-ratchet.mjs";
 export { isFixedRadius, isPixelFontSize } from "./feature-style-ratchet.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// Keep the legacy HTML comment opener inside a string for strict JS parsers.
+const MARKUP_COMMENT = new RegExp("<!--.*?-->", "gs");
 const SKIP_DIRS = new Set(["node_modules", ".svelte-kit", "build", ".git", "coverage"]);
 
 function walk(dir, out = []) {
@@ -50,7 +52,7 @@ function specifiersOf(file) {
     for (const ref of ts.preProcessFile(code, true, true).importedFiles) specs.add(ref.fileName);
   };
   if (file.endsWith(".svelte")) {
-    const component = source.replace(/<!--[\s\S]*?-->/g, "");
+    const component = source.replace(MARKUP_COMMENT, "");
     collect(scriptBlocks(component));
     const markup = component.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
     if (markup.includes("import")) collect(markup);

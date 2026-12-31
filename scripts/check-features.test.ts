@@ -78,7 +78,7 @@ describe("feature contract governance checker", () => {
         '/* export { row } from "$lib/b/internal/row" */',
         'const example = \'import("$lib/b/internal/row")\';',
       ].join("\n"));
-      writeFileSync(join(lib, "a/Card.svelte"), '<!-- {#await import("$lib/b/internal/row")} -->');
+      writeFileSync(join(lib, "a/Card.svelte"), '<!--\n{#await import("$lib/b/internal/row")}\n-->');
       expect(auditFeatures(root).details.privateImports).toEqual([]);
       writeFileSync(importer, 'export const load = () => import(/* split */ `$lib/b/internal/row`);');
       expect(auditFeatures(root).details.privateImports).toEqual([
