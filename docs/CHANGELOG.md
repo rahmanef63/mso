@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `agent` preserve clause boundaries after file paths
 - `agent` distinguish conversation and named reads in both tool catalogs
 - `tooling` share Svelte block parsing across feature and graph checks
 - `tooling` parse multiline markup comments with strict JavaScript scanners
@@ -31,11 +32,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `ui` assert the requested shell before checking window ownership
 - `ui` protect window-scoped search and mobile back navigation
 - `ui` distinguish the compact rail from the narrow drawer action
 
 **Docs**
 
+- `progress` include mixed request regression cases
 - `progress` record shared window and routing checks
 
 **Chores**
