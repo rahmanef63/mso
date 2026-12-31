@@ -10,6 +10,24 @@ const user = (text: string) => ({role: "user", text});
 const route = (text: string) => selectToolsForTurn(tools, [user(text)]);
 
 it.each([
+  ["Tolong buatkan slogan untuk toko sepeda", []],
+  ["Please give me an opening line for a story.", []],
+  ["Jika gambar dan foto, apa bedanya?", []],
+  ["Cache dan database, bedanya apa?", []],
+  ["Halo lagi!", []],
+  ["Hi there! How is your day going?", []],
+  ["Good evening, hope you are well!", []],
+  ["Oke, sekarang saya mengerti.", []],
+  ["Great, that's what I needed.", []],
+  ["Cek kesiapan perambanku.", ["browser_status"]],
+  ["Check browser readiness", ["browser_status"]],
+  ["Apa yang tertulis di /demo/panduan.md?", ["fs_read"]],
+  ["Apa saja yang tertulis dalam ./docs/daftar-kelas.txt?", ["fs_read"]],
+  ["Baca README.md di folder proyek", ["fs_read"]],
+  ["Read the README.md file in this folder", ["fs_read"]],
+  ["Read ./docs/tugas.md", ["fs_read"]],
+  ["Jelaskan cara mengecek kesiapan peramban", []],
+  ["How to read the file /demo/report.txt?", []],
   ["Bacakan berkas petunjuk", ["fs_read"]],
   ["Periksa log layanan kalender", ["apps_list", "apps_logs"]],
   ["Apakah peramban aktif?", ["browser_status"]],
@@ -71,4 +89,23 @@ it("keeps explicit tools, discovery, follow-ups, actions and disabled scopes on 
   expect(selectToolsForTurn([], [q]).selectedNames).toEqual([]);
   expect(selectToolsForTurn([{name: "browser_status", scope: "exec"}], [q]).routeIds).not.toContain("browser");
   expect(route("Apakah peramban aktif? " + "x".repeat(512)).routeIds).not.toContain("browser");
+});
+
+it("keeps real requests after a greeting and rejects ambiguous shortcuts", () => {
+  for (const text of ["Halo lagi, cek CPU", "Thanks, what is my current CPU usage?",
+    "Please write a slogan and restart the server", "Good evening, check the browser status",
+    "Sip, sekarang cek RAM", "Tolong buatkan pantun lalu periksa sistem"]) {
+    expect(route(text).routeIds, text).not.toContain("conversation");
+  }
+  for (const text of ["Baca /demo/satu.txt dan /demo/dua.txt", "Tampilkan direktori /demo",
+    "Baca /demo/agenda.md lalu periksa browser", "Baca /demo/b.txt dan cek CPU",
+    "Apa yang tertulis di /demo/a.txt? Jalankan build", "Tampilkan daftar file di /demo", "I already read that file", "Read example.com"]) {
+    const incoming = routeIntentText(text);
+    expect(firstReadIntent(text), text).toBeUndefined();
+    expect(refineReadIntent(incoming, new Map(tools.map(t => [t.name, t]))), text).toBe(incoming);
+  }
+  const read = routeIntentText("Apa yang tertulis di /demo/panduan.md?");
+  for (const catalog of [new Map(), new Map([["fs_read", { name: "fs_read", scope: "write" }]])]) {
+    expect(refineReadIntent(read, catalog)).toBe(read);
+  }
 });
