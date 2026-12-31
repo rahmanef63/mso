@@ -29,6 +29,10 @@ it.each([
   ["Bacain berkas proyek", ["fs_read"]],
   ["Apa isi file catatan.md?", ["fs_read"]],
   ["Baca isi /tmp/contoh.md", ["fs_read"]],
+  ["Tolong bacain file /tmp/daftar-siswa.csv", ["fs_read"]],
+  ["Perlihatkan isi file statistik-harian.md.", ["fs_read"]],
+  ["Saya mau membaca isi berkas daftar.txt", ["fs_read"]],
+  ["Pastikan peramban sudah siap.", ["browser_status"]],
   ["Selamat siang, apa kabar?", []],
   ["Perbedaan browser dan aplikasi?", []],
   ["How are CPU cores different from threads?", []],
@@ -53,7 +57,7 @@ it("keeps explicit tools, discovery, follow-ups, actions and disabled scopes on 
     "I understand now. Please test the app. Thank you!", "Terima kasih. Berapa sisa disk?", "Tolong jelaskan fungsi browser lalu cek koneksi"]) {
     expect(route(text).routeIds, text).not.toContain("conversation");
   }
-  for (const text of ["Tampilkan daftar berkas", "Apa isi folder kerja?", "Baca file ini lalu hapus sesi"]) {
+  for (const text of ["Tampilkan daftar berkas", "Tampilkan daftar berkas /tmp/daftar-buku.csv", "Apa isi folder kerja?", "Baca file ini lalu hapus sesi"]) {
     const initial = routeIntentText(text);
     expect(firstReadIntent(text), text).toBeUndefined();
     expect(refineReadIntent(initial, new Map(tools.map(t => [t.name, t]))), text).toBe(initial);
