@@ -71,12 +71,34 @@ describe("CLI discovery to request boundary", () => {
     expect((await select("Tolong bacain isi berkas /tmp/catatan-demo.txt.")).selectedNames)
       .toEqual([mode === "v3" ? "mso_terminal" : "fs_read"]);
     for (const text of ["Apa beda CPU dan RAM? Cek CPU sekarang.", "Jelaskan RAM lalu tampilkan proses di server",
-      "Write a poem then delete a file", "Buatkan pantun lalu hapus catatan", "Jelaskan cara cek status browser",
+      "Write a poem then delete a file", "Buatkan pantun lalu hapus catatan",
       "Jelaskan penggunaan CPU di mesin ini", "Tolong bacain berkas dan hapus sesi agen"]) {
       expect((await select(text)).routeIds, text).not.toContain("conversation");
     }
     expect((await select("Apa itu sys_stats?")).selectedNames)
       .toContain(mode === "v3" ? "mso_system" : "sys_stats");
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it.each(["v3", "legacy"])("does not offer live reads for prohibitions or how-to questions in %s", async mode => {
+    vi.stubEnv("MSO_MCP_CATALOG_MODE", mode);
+    for (const text of [
+      "Jangan tampilkan isi file catatan.md.", "Jelaskan cara cek status browser",
+      "Tolong jangan periksa status peramban.", "Jangan ambil tangkapan layar.",
+      "Do not read the file notes.md.", "Explain how to check browser status.",
+      "Please don't check browser status.", "Jangan baca berkas /demo/privat.txt.",
+    ]) {
+      const result = await select(text);
+      expect(result.selectedNames, text).toEqual([]);
+      expect(result.fallbackUsed, text).toBe(false);
+    }
+    const browser = mode === "v3" ? "mso_browser" : "browser_status";
+    for (const text of ["Jangan lupa cek status browser.", "Apakah peramban belum siap?",
+      "Jelaskan hasilnya lalu cek status browser saat ini."]) {
+      expect((await select(text)).selectedNames, text).toContain(browser);
+    }
+    expect((await select("Jangan cek browser, bacakan berkas /tmp/demo.txt")).selectedNames)
+      .toContain(mode === "v3" ? "mso_terminal" : "fs_read");
     expect(calls).not.toHaveBeenCalled();
   });
 
