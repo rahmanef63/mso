@@ -155,7 +155,9 @@ async function finder(frame, resize) {
     const title = frame.locator(":scope > .win-bar");
     const toggle = frame.getByRole("button", { name: "Toggle sidebar", exact: true });
     if (width < 800) {
-      await expect(toggle).toBeHidden();
+      // A narrow window can still offer its own drawer action with the same label.
+      await expect(frame.locator("[data-window-rail-toggle]")).toBeHidden();
+      await expect(frame.getByRole("searchbox").first()).toBeVisible();
       const [top, row] = await Promise.all([title.boundingBox(), toolbar.boundingBox()]);
       assert.ok(top.y + top.height <= row.y + 1, "narrow window keeps its own title row");
       continue;
