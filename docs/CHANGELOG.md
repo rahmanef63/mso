@@ -15,7 +15,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `agent` separate explanations from live reads in both CLI catalogs
+- `runtime` carry bounded execution, Files metadata and scoped CLI routing from 72bd9d26
 - `ui` add shared --ui-badge-radius token for compact file icon badges
+
+**Chores**
+
+- `deps` resolve minimatch advisories with the locked 11.0.31 release
+- `deps` stage the exact nested tar 8.2.3 change from #618 for private verification
 
 ## 2026-12-29
 
