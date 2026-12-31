@@ -1,3 +1,4 @@
+import { callLabel } from "./mso-agent-action-catalog.mjs";
 // Sanitizes target text to avoid escaping single-line TUI layouts or leaking credentials.
 const SECRET_KEY = /(api[_-]?key|token|secret|password|passwd|credential|cookie|authorization|private[_-]?key)/i;
 const SECRET_TEXT = /\b(?:authorization\s*:\s*)?bearer\s+[^\s,;]+|((?:api[_-]?key|token|secret|password|passwd|credential|authorization)\s*[=:]\s*)[^\s,;]+/gi;
@@ -60,7 +61,7 @@ export function approvalRepeatMarker(count) {
  * @param {number} [count]
  */
 export function formatApprovalSummary(tool, input = {}, approval = undefined, count = 0) {
-  const toolName = String(tool?.name || "tool");
+  const toolName = callLabel(tool, input);
   const target = extractApprovalTarget(input, tool);
   const marker = approvalRepeatMarker(count);
 

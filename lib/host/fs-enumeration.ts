@@ -1,11 +1,13 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { FsList } from "@/lib/contracts/os-api";
+import { directoryCredentialCheck } from "./path-credentials";
 import { HostError } from "./host-error";
 import { homeDir, isUnderRoot, readRootList, isCredentialPath, resolveReadable, resolveRoots } from "./paths";
 import { projectAliasTarget } from "./project-aliases";
 import { descriptorPath, pinDirectory } from "./fs-descriptors";
 
+const STAT_BATCH = 4;
 const MAX_ENTRIES = 10_000, MAX_BYTES = 256 * 1024, TIME_MS = 5_000;
 let active = 0;
 // ponytail: two process-wide scans; per-tenant admission if tenant browsing is added.
@@ -49,23 +51,33 @@ export async function listDir(requested: string, includeHidden = true, signal?: 
       const real = await descriptorPath(held.handle, false);
       const entries: FsList["entries"] = [];
       const pending: { name: string; kind: "dir" | "file"; ext?: string }[] = [];
-      const dir = await fs.opendir(`/proc/self/fd/${held.handle.fd}`);
+      const base = `/proc/self/fd/${held.handle.fd}`;
+      const hidden = directoryCredentialCheck(real);
+      const dir = await fs.opendir(base);
       for await (const e of dir) {
         charge();
-        if ((!includeHidden && e.name.startsWith(".")) || isCredentialPath(path.join(real, e.name))) continue;
+        if ((!includeHidden && e.name.startsWith(".")) || hidden(path.join(real, e.name))) continue;
         // Reject the overflow before any stat. Statting thousands of names blows the 5s deadline and turns this 413 into a 408.
         if (pending.length >= 1000) throw new HostError("Directory exceeds 1000 entries; choose a narrower directory", 413);
         pending.push({ name: e.name, kind: e.isDirectory() || e.isSymbolicLink() ? "dir" : "file", ext: e.name.includes(".") ? e.name.split(".").pop() : undefined });
       }
-      for (const item of pending) {
-        const stat = await fs.lstat(path.join(real, item.name)).catch(() => null);
-        const entry = {
-          name: item.name, kind: stat?.isSymbolicLink() ? await linkKind(path.join(real, item.name)) : item.kind, size: stat?.size ?? 0, ext: item.ext,
-          ...(stat && Number.isFinite(stat.mtimeMs) ? { mtime: stat.mtimeMs } : {}),
-        };
-        charge(Buffer.byteLength(JSON.stringify(entry)));
-        entries.push(entry);
+      // Keep metadata on the pinned directory. Drain every batch before release,
+      // even if cancellation or the byte budget stops delivery mid-batch.
+      for (let offset = 0; offset < pending.length; offset += STAT_BATCH) {
+        const batch = pending.slice(offset, offset + STAT_BATCH);
+        const stats = await Promise.all(batch.map(({ name }) => fs.lstat(path.join(base, name)).catch(() => null)));
+        for (const [index, item] of batch.entries()) {
+          const stat = stats[index];
+          const entry = {
+            name: item.name, kind: stat?.isSymbolicLink() ? await linkKind(path.join(real, item.name)) : item.kind,
+            size: stat?.size ?? 0, ext: item.ext,
+            ...(stat && Number.isFinite(stat.mtimeMs) ? { mtime: stat.mtimeMs } : {}),
+          };
+          charge(Buffer.byteLength(JSON.stringify(entry)));
+          entries.push(entry);
+        }
       }
+      if (await descriptorPath(held.handle, false) !== real) throw new HostError("Directory changed during enumeration", 409);
       entries.sort((a, b) => a.kind !== b.kind ? (a.kind === "dir" ? -1 : 1) : a.name.localeCompare(b.name));
       const candidate = path.dirname(real);
       const parent = candidate === real ? null : await resolveReadable(candidate).catch(() => null);

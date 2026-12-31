@@ -16,7 +16,7 @@ import { capabilityRateLimited } from "./rate-limit";
 import { failureOf, flowFields, recordAgentEvent, sessionDetail, workflowFromResult } from "./execution-support";
 import { withIsolatedFilesystem } from "@/lib/host/fs-api";
 import { requestUsage } from "@/lib/resources/workflow-usage";
-import { beginSliceCall, recordSliceUsage, serializedBytes, sliceConcurrency } from "@/lib/resources/ledger";
+import { measureCapability, tryAdmitSlice } from "@/lib/resources/capability-usage";
 import { sliceForTool } from "@/lib/resources/attribution";
 
 export interface CapabilityExecutionContext extends CapabilityAgentContext {
@@ -47,31 +47,11 @@ export async function executeCapabilityCall(input: {
   context?: CapabilityExecutionContext;
 }): Promise<CapabilityExecutionResult> {
   const slice = sliceForTool(canonicalToolName(input.tool, input.args));
-  const release = beginSliceCall(slice), concurrent = sliceConcurrency(slice);
-  const cpuStart = process.cpuUsage();
-  const startedAt = Date.now();
-  let outcome: CapabilityExecutionResult | undefined;
-  try {
-    outcome = await withIsolatedFilesystem(undefined, () => executeCall(input));
-    return outcome;
-  } finally {
-    release();
-    const cpu = process.cpuUsage(cpuStart);
-    recordSliceUsage({
-      slice,
-      tool: input.tool.name,
-      actor: input.actor,
-      wallMs: Date.now() - startedAt,
-      // Microseconds → milliseconds; user + system is the process total.
-      cpuMs: Math.round((cpu.user + cpu.system) / 1000),
-      resultBytes: outcome?.kind === "success" ? serializedBytes(outcome.result) : 0,
-      concurrent,
-      at: startedAt,
-    });
-  }
+  return measureCapability(slice, input.tool.name, input.actor,
+    () => withIsolatedFilesystem(undefined, () => executeCall(input, slice)));
 }
 
-async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): Promise<CapabilityExecutionResult> {
+async function executeCall(input: Parameters<typeof executeCapabilityCall>[0], slice: string | null): Promise<CapabilityExecutionResult> {
   const startedAt = Date.now();
   const { tool, args, scope, actor, context } = input;
   const name = tool.name;
@@ -149,9 +129,16 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
 
   const trail = resolved.audit, auditTarget = trail?.targetArg != null ? String(canonical.args[trail.targetArg] ?? args[trail.targetArg] ?? "") : undefined;
   const activityId = newActivityId();
-  if (!workflowProbe) void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "started", scope, ...initialFlow, target });
   const usage = { projectMcpHttpRequests: 0 };
+  const release = tryAdmitSlice(slice);
+  if (!release) {
+    const message = "Concurrent task limit reached for this module. Try again after a task finishes.";
+    void audit({ action: "mcp.denied", actor, target: name, ok: false, detail: message });
+    await recordWorkflowStep(flowActor, activeWorkflow?.id, { id: activityId, tool: step, state: "rate_limited", target, args: canonical.args, ts: new Date().toISOString() });
+    return { kind: "error", message: "error: " + message };
+  }
   try {
+    if (!workflowProbe) void recordCapabilityActivity({ id: activityId, actor, tool: name, state: "started", scope, ...initialFlow, target });
     if (presence)
       await touchLocalAgentPresence(
         presence.principal,
@@ -215,5 +202,7 @@ async function executeCall(input: Parameters<typeof executeCapabilityCall>[0]): 
       await touchLocalAgentPresence(presence.principal, presence.sessionId, "idle", presence.instanceId).catch(() => undefined);
     const protocolMessage = actionProtocolErrorMessage(error);
     return protocolMessage ? { kind: "protocol_error", code: -32602, message: protocolMessage } : { kind: "error", message: "error: " + message.slice(0, 500), ...(detail ? { detail } : {}) };
+  } finally {
+    release();
   }
 }

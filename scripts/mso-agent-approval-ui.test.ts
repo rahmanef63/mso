@@ -1,3 +1,4 @@
+import { formatApprovalSummary } from "./mso-agent-approval-summary.mjs";
 import { describe, expect, it, vi } from "vitest";
 import { canonicalAgentApproval, matchesAgentApproval } from "../lib/agent/approval.mjs";
 import { approvalArgsSummary, approvalDetailLines, approvalStatusLine, requestExactToolApproval } from "./mso-agent-approval-ui.mjs";
@@ -51,4 +52,21 @@ describe("compact exact-call approval UX", () => {
     await expect(requestExactToolApproval(rl, { tool, input, approval, print: () => {} })).resolves.toBe(false);
     expect(calls).toBe(2);
   });
+});
+
+it("shows the specific registered action before approval, with the exact domain digest", () => {
+  const tool = {name:"mso_terminal", scope:"write", cliActions:[
+    {action:"write",scope:"write",canonicalTool:"fs_write"},
+    {action:"delete",scope:"write",canonicalTool:"fs_delete"},
+  ]};
+  for (const action of ["write","delete"]) {
+    const input = {action, path:"/demo/file.txt"};
+    const approval = canonicalAgentApproval(tool.name, input);
+    const label = tool.name + "." + action;
+    expect(formatApprovalSummary(tool, input)).toContain(label);
+    expect(approvalStatusLine(tool, input)).toContain(label);
+    expect(approvalDetailLines(tool, input, approval).join(" ")).toContain(label);
+    expect(matchesAgentApproval(tool.name, input, approval.digest)).toBe(true);
+    expect(matchesAgentApproval(label, input, approval.digest)).toBe(false);
+  }
 });

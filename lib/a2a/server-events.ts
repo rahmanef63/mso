@@ -11,6 +11,25 @@ export function registerA2AStream(profileId: string, close: () => void): (() => 
   return () => { streams.delete(close); };
 }
 
+// Reserve capacity before the first durable write. Revocation can race task creation.
+export function reserveA2AStream(profileId: string, request?: AbortSignal) {
+  const lifetime = new AbortController();
+  const abort = () => lifetime.abort();
+  const free = registerA2AStream(profileId, abort);
+  if (!free) return null;
+  const release = () => {
+    free();
+    request?.removeEventListener("abort", abort);
+    lifetime.signal.removeEventListener("abort", release);
+  };
+  lifetime.signal.addEventListener("abort", release, { once: true });
+  request?.addEventListener("abort", abort, { once: true });
+  if (request?.aborted) abort();
+  return { profileId, signal: lifetime.signal, release };
+}
+
+export type A2AStreamSlot = NonNullable<ReturnType<typeof reserveA2AStream>>;
+
 export function closeA2AProfileStreams(profileId: string): void {
   for (const [close,id] of streams) if (id===profileId) close();
 }
