@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `tooling` share Svelte block parsing across feature and graph checks
 - `tooling` parse multiline markup comments with strict JavaScript scanners
 - `tooling` recognize literal lazy imports and ignore comments in slice checks
 - `agent` withhold read suggestions for simple prohibitions and instructional requests
