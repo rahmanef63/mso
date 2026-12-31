@@ -74,6 +74,7 @@ export async function runWindowOwnershipChecks({ check, browser, base }) {
         await seed(page, { override: shell });
         await page.route("**/api/v1/fs/list**", folders);
         await page.goto(base + "/files/demo/A");
+        await expect(page.locator("main[data-shell]")).toHaveAttribute("data-shell", shell);
         const original = await expectFolder(page, "/demo/A");
         if (mobile) await backAfterSwitch(page, original);
         else await independentSearch(page, shell, original);
