@@ -25,6 +25,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `ui` keep window contracts shared and navigation inside each feature
 
+**Tests**
+
+- `ui` distinguish the compact rail from the narrow drawer action
+
 **Chores**
 
 - `deps` resolve minimatch advisories with the locked 11.0.31 release
