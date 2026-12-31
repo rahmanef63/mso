@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `agent` withhold read suggestions for simple prohibitions and instructional requests
 - `agent` distinguish directory commands from filenames in read requests
 - `agent` separate explanations from live reads in both CLI catalogs
 - `runtime` carry bounded execution, Files metadata and scoped CLI routing from 72bd9d26
