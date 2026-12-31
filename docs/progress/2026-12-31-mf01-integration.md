@@ -22,7 +22,7 @@ branch, package constraints outside the update and scanner policy stay intact.
 
 ## Offline evidence and limits
 
-The focused router, context and API tests passed (91 cases). The repository
+The focused router, context and API tests passed (94 cases). The repository
 cognitive benchmark retained required-tool recall for its fixtures. For a
 separate 24-prompt English and Indonesian sample, a read succeeds if the
 expected action is available and a conversational turn succeeds if no tool
