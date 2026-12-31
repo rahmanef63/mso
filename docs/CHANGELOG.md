@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `tooling` recognize literal lazy imports and ignore comments in slice checks
 - `agent` withhold read suggestions for simple prohibitions and instructional requests
 - `agent` distinguish directory commands from filenames in read requests
 - `agent` separate explanations from live reads in both CLI catalogs
