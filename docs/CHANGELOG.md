@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `agent` distinguish conversation and named reads in both tool catalogs
 - `tooling` share Svelte block parsing across feature and graph checks
 - `tooling` parse multiline markup comments with strict JavaScript scanners
 - `tooling` recognize literal lazy imports and ignore comments in slice checks
@@ -30,7 +31,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `ui` protect window-scoped search and mobile back navigation
 - `ui` distinguish the compact rail from the narrow drawer action
+
+**Docs**
+
+- `progress` record shared window and routing checks
 
 **Chores**
 
