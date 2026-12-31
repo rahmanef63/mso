@@ -23,6 +23,9 @@ it.each([
   ["Check browser readiness", ["browser_status"]],
   ["Apa yang tertulis di /demo/panduan.md?", ["fs_read"]],
   ["Apa saja yang tertulis dalam ./docs/daftar-kelas.txt?", ["fs_read"]],
+  ["Baca file panduan.md di folder proyek", ["fs_read"]],
+  ["Read the file notes.txt in this folder", ["fs_read"]],
+  ["Baca /demo/a.txt, ya.", ["fs_read"]],
   ["Baca README.md di folder proyek", ["fs_read"]],
   ["Read the README.md file in this folder", ["fs_read"]],
   ["Read ./docs/tugas.md", ["fs_read"]],
@@ -97,7 +100,9 @@ it("keeps real requests after a greeting and rejects ambiguous shortcuts", () =>
     "Sip, sekarang cek RAM", "Tolong buatkan pantun lalu periksa sistem"]) {
     expect(route(text).routeIds, text).not.toContain("conversation");
   }
-  for (const text of ["Baca /demo/satu.txt dan /demo/dua.txt", "Tampilkan direktori /demo",
+  for (const text of ["Baca /demo/a.txt, cek CPU", "Baca /demo/a.txt; cek CPU",
+    "Apa yang tertulis di /demo/a.txt? Apakah peramban aktif?", "Read notes.txt. Check the browser.",
+    "Baca /demo/satu.txt dan /demo/dua.txt", "Tampilkan direktori /demo",
     "Baca /demo/agenda.md lalu periksa browser", "Baca /demo/b.txt dan cek CPU",
     "Apa yang tertulis di /demo/a.txt? Jalankan build", "Tampilkan daftar file di /demo", "I already read that file", "Read example.com"]) {
     const incoming = routeIntentText(text);
