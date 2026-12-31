@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { importsFromSource, scriptBlocks } from "./lib/import-graph.mjs";
 import { fixedStyleDeclarations } from "./feature-style-ratchet.mjs";
 import { describe, expect, it } from "vitest";
 import { auditFeatures, isFixedRadius, isPixelFontSize, parseContractTable } from "./check-features.mjs";
@@ -25,6 +26,8 @@ describe("feature contract governance checker", () => {
     ["nested alias", '<script>import { read } from "$lib/b/internal/read";</script>'],
     ["nested relative", '<script>import { read } from "../../b/internal/read";</script>'],
     ["lazy Svelte markup", '{#await import("$lib/b/internal/read")}loading{/await}'],
+    ["quoted markers", '<script>const a = "<!--";\nimport "$lib/b/internal/read";\nconst b = "-->";</script>'],
+    ["unpaired marker", '<script>const a = "<!--";\nimport "$lib/b/internal/read";</script><!-- note -->'],
     ["lazy import with a comment", '<script>import(/* lazy */ "$lib/b/internal/read");</script>'],
     ["static template", '<script>import(`$lib/b/internal/read`);</script>'],
     ["type import", '<script lang="ts">import type { Row } from "$lib/b/internal/read";</script>'],
@@ -62,6 +65,19 @@ describe("feature contract governance checker", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  it("shares script and markup boundaries across the import graph and migration checks", () => {
+    const source = [
+      '<!-- <script>import "$lib/ignored";</script> -->',
+      '<script module>import "$lib/one";</script>',
+      '<script>const label = "<!--";\nimport "$lib/two";</script>',
+      '<style>/* import("$lib/ignored") */</style>',
+      '{#await import("$lib/three")}loading{/await}',
+    ].join("\n");
+    expect(scriptBlocks(source)).toBe('import "$lib/one";\nconst label = "<!--";\nimport "$lib/two";');
+    expect(importsFromSource(source, "List.svelte").map(({ spec }) => spec))
+      .toEqual(["$lib/one", "$lib/two", "$lib/three"]);
   });
 
   it("ignores examples in comments and strings but checks real TypeScript imports", () => {

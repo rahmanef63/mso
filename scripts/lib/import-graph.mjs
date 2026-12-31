@@ -7,7 +7,9 @@ import { dirname, join, relative, resolve as pathResolve } from "node:path";
 // is scanned even though plain `import` statements only ever appear in `<script>`.
 export const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mjs", ".js", ".svelte"];
 const IMPORT_RE = /(?:^|[\s;])(?:(import\s+type\s+[^"']*?from\s+["']([^"']+)["'])|(export\s+type\s+[^"']*?from\s+["']([^"']+)["'])|(export\s*\*\s*from\s+["']([^"']+)["'])|(export\s*\{[^}]*\}\s*from\s+["']([^"']+)["'])|(import\s+[^"']*?from\s+["']([^"']+)["'])|(import\s*["']([^"']+)["']))/g;
-const SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script[^>]*>/gi;
+// Consume a script or style as one block. HTML comment markers inside its
+// strings are data, while a commented-out script never reaches the scanner.
+const SVELTE_BLOCK = new RegExp("<!--.*?-->|<(script|style)\\b[^>]*>(.*?)</\\1\\s*>", "gis");
 
 export function walkSource(root, dirs = ["frontend", "lib"], extensions = [".ts", ".tsx"]) {
   const out = [];
@@ -46,14 +48,24 @@ export function resolveImport(root, from, spec, extensions = SOURCE_EXTENSIONS) 
   return null;
 }
 
+export function svelteParts(source) {
+  const scripts = [];
+  const markup = source.replace(SVELTE_BLOCK, (_, tag, body) => {
+    if (tag?.toLowerCase() === "script") scripts.push(body);
+    return "\n";
+  });
+  return { script: scripts.join("\n"), markup };
+}
+
 export function scriptBlocks(source) {
-  return [...source.matchAll(SCRIPT_RE)].map((match) => match[1]).join("\n");
+  return svelteParts(source).script;
 }
 
 export function importsFromSource(source, file = "") {
   // A component's executable imports live in its script block. Scanning the markup too keeps
   // dynamic `import()` calls in expressions visible, at the cost of a few extra edges.
-  const body = file.endsWith(".svelte") ? scriptBlocks(source) : source;
+  const parts = file.endsWith(".svelte") ? svelteParts(source) : null;
+  const body = parts?.script ?? source;
   const rows = [];
   for (const match of body.matchAll(IMPORT_RE)) {
     const spec = match[2] ?? match[4] ?? match[6] ?? match[8] ?? match[10] ?? match[12];
@@ -61,8 +73,9 @@ export function importsFromSource(source, file = "") {
     const kind = match[1] || match[3] || match[5] || match[7] ? "type" : "value";
     rows.push({ spec, kind });
   }
-  if (file.endsWith(".svelte")) {
-    for (const match of source.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) {
+  if (parts) {
+    const expressions = body + "\n" + parts.markup;
+    for (const match of expressions.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) {
       if (!rows.some((row) => row.spec === match[1])) rows.push({ spec: match[1], kind: "value" });
     }
   }

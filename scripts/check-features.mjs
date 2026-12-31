@@ -9,15 +9,13 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveImport, scriptBlocks } from "./lib/import-graph.mjs";
+import { resolveImport, svelteParts } from "./lib/import-graph.mjs";
 import ts from "typescript";
 import { fixedStyleDeclarations } from "./feature-style-ratchet.mjs";
 
 export { isFixedRadius, isPixelFontSize } from "./feature-style-ratchet.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// Keep the legacy HTML comment opener inside a string for strict JS parsers.
-const MARKUP_COMMENT = new RegExp("<!--.*?-->", "gs");
 const SKIP_DIRS = new Set(["node_modules", ".svelte-kit", "build", ".git", "coverage"]);
 
 function walk(dir, out = []) {
@@ -52,9 +50,8 @@ function specifiersOf(file) {
     for (const ref of ts.preProcessFile(code, true, true).importedFiles) specs.add(ref.fileName);
   };
   if (file.endsWith(".svelte")) {
-    const component = source.replace(MARKUP_COMMENT, "");
-    collect(scriptBlocks(component));
-    const markup = component.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
+    const { script, markup } = svelteParts(source);
+    collect(script);
     if (markup.includes("import")) collect(markup);
   } else {
     collect(source);
