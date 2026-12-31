@@ -63,7 +63,7 @@
       & > .files-body.has-sidebar .files-sidebar {
         position: absolute;
         display: flex;
-        inset: 52px auto 0 0;
+        inset: var(--window-title-height) auto 0 0;
         width: var(--finder-inset);
         height: auto;
         padding-top: 0;

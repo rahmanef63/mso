@@ -217,8 +217,8 @@
   let isPhone = $derived(phoneScreen && !(DEMO_ACTIVE && demoPreviewDevice !== "desktop"));
   let surfaceWidth = $derived(shellSurfaceWidth(effectiveViewportWidth, isPhone));
   let clockNow = $state(new Date());
-  let mobileNavByWin = $state<Record<string, { title: string; backLabel: string } | null>>({});
-  const mobileNavHandlers = new Map<string, () => void>();
+  let mobileNavByWin = $state<Record<string, Omit<MobileNavSpec, "onBack"> | null>>({});
+  const mobileNavHandlers = new Map<string, MobileNavSpec["onBack"]>();
   let monitorRef: { refresh: () => void } | undefined;
 
   let pendingDeepLink: WorkspaceDeepLink | null = null;

@@ -73,6 +73,31 @@ established back/AI actions. Do not add a second competing mobile feature header
 Feature shells declare edge-to-edge surfaces through `edgeToEdgeApps` in
 `SHELL_DESIGN_PROFILES` rather than each component re-deciding.
 
+### Reuse across windows and within a feature
+
+Use the narrowest existing owner. A second app using the same domain-independent
+interaction is a reason to share it. Two layouts of the same app can reuse a
+component inside their feature directory. An app-specific rule stays with its data.
+
+| Need | Shared contract | Feature responsibility |
+|---|---|---|
+| Move a window | One keyed `WindowFrame` and `window-pointer.ts` own hit testing, capture, cancellation and geometry. | Mark safe toolbar gaps with `data-window-grip`. Keep row selection, move/upload decisions and drop destinations in Files. |
+| Share the title row | On macOS with a fine pointer, the frame supplies controls, height and a single drag surface. | The direct feature root opts in via `data-window-layout`. Remove the marker when the layout is unavailable. |
+| Navigate in a window | `LazyWindowBody` binds path, dirty and mobile navigation reports to one window ID. `MobileNavSink` accepts the title, back label and callback or null. | Files decides whether Back closes a preview or navigates up. Jellykit owns category paths. Settings owns section selection and its search query. Clear the mobile action when leaving the feature. |
+| Search settings | Common controls provide focus, reset and input tokens. | `settings/SettingsSectionList.svelte` owns section filtering, IME-safe Enter and the three list presentations. Windows rail and Dashboard tabs retain their presentation. Files keeps folder search semantics. |
+
+The public layout markers describe geometry. Shell selectors must not inspect
+a feature's current section name, internal list, sidebar classes or private state.
+
+- `finder` aligns the rail and controls with `--window-title-height` at 800 px
+  and up. A rail button exposes `data-window-rail-toggle` and its existing
+  `aria-expanded` state. The full toolbar keeps its own lower gap.
+- `panel` joins the header with a visible side pane at 840 px and up.
+  Assistant, Processes and Devices decide whether their own pane is present.
+- `form` reserves the title height for a compact desktop form.
+  `data-window-show-title` asks for the shell title when the picker hides the detail.
+  The feature styles its own form, focus order, scrolling and gutters.
+
 ## Layout, padding and responsiveness
 
 - Choose app presentation once with `designProfileFor` in `shell/shell-design.ts`.
@@ -281,6 +306,13 @@ It computes and gates all ten ratchets in `feature.boundaries.json`: `slicesMiss
 circle or reset) and `px` font sizes in every feature module except `shell`; on failure the
 script prints the count per module. Replace them with `--ui-control-radius`,
 `--feature-panel-radius`, `--feature-type` or `em`, then lower the ceiling in the same PR.
+
+The checker resolves relative and `$lib` paths with the architecture import resolver.
+The shell is the composition root. A sibling consumes public files at a module's root.
+The checker rejects each direct import into a non-support module's private subtree,
+including when another file imports a valid root entry or an unused index exists.
+The historical ratchet remains visible separately. Use explicit imports for lazy
+components so the check can trace them. Computed module names require manual review.
 
 ### Evidence row for each feature in a whole-product audit
 

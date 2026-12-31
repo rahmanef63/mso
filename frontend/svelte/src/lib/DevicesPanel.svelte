@@ -71,7 +71,8 @@
   }
 </script>
 
-<section class="utility-panel devices" bind:clientWidth={panelWidth} aria-labelledby="devices-title" aria-busy={busy} data-devices-state={view.kind}>
+<section class="utility-panel devices" bind:clientWidth={panelWidth} aria-labelledby="devices-title" aria-busy={busy} data-devices-state={view.kind}
+  data-window-layout={view.kind === "ready" && split ? "panel" : undefined}>
   <h2 id="devices-title" class="sr-only">Devices &amp; Approvals</h2>
   <header class="utility-toolbar">
     <label class="utility-search">

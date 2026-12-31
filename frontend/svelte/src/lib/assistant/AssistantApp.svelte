@@ -188,6 +188,7 @@
 
 <section
   class="assistant-shell"
+  data-window-layout={role === "owner" && showThreads && !overlayThreads ? "panel" : undefined}
   bind:clientWidth={paneWidth} bind:this={root}
   aria-label="Alfa Assistant"
   aria-busy={view.streaming || view.modelsLoading}

@@ -33,7 +33,7 @@
   let { winId, initialPath = "~", resolvedChrome = "macos", onPathChange, onDirtyChange, onOpenInMediaViewer, onMobileNavChange }: FilesManagerProps = $props();
   const uid = $props.id();
   let design = $derived(designProfileFor(resolvedChrome)), variant = $derived(design.filesVariant);
-  let isMobileVariant = $derived(variant === "ios-files" || variant === "android-files");
+  let isMobileVariant = $derived(design.mobileNavigation !== "none");
   let view = $state<FilesState>({ kind: "loading", path: "~" }), viewMode = $state<FilesViewMode>("list");
   let displayedMode = $derived(modesFor(variant).includes(viewMode) ? viewMode : "list");
   let sortField = $state<SortField>("name"), sortDir = $state<SortDir>("asc"), showHidden = $state(true);
@@ -126,7 +126,7 @@
 </script>
 <!-- Row activation hooks stay for E2E: data-entry-open, data-delete-entry. Header actions: "New folder", "Edit", "Save", "Confirm delete". -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-<section class={`files-shell is-${variant}`} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
+<section class={`files-shell is-${variant}`} data-window-layout={variant === "finder" ? "finder" : undefined} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
   data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
   onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} data-drop-dir={view.path}
   ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>

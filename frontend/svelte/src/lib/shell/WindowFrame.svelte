@@ -536,6 +536,8 @@
   }
 
   .win-frame[data-chrome="macos"]:not(.frameless-mobile) {
+    /* A feature can opt its root into a shared row without controlling the frame. */
+    --window-title-height: 52px;
     border-radius: 14px;
     background: transparent;
     -webkit-backdrop-filter: none;

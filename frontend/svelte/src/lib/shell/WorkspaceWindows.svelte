@@ -112,7 +112,7 @@
             {viewportWidth}
             {shellPrefs}
             {wallpaper}
-            onFilesPathChange={(winId, p) => store.setWindowPayload(winId, p)}
+            onWindowPathChange={(winId, p) => store.setWindowPayload(winId, p)}
             {onThemeChange}
             {onAccentChange}
             {onChromeChange}

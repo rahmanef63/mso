@@ -28,6 +28,7 @@
   let controller: ReturnType<typeof createProcessesController> | undefined;
   let windowVisible = $derived(winVisibility ? winVisibility.isWindowVisible() : true);
 
+  let hasSummary = $derived(view.kind === "ready" && view.processes.length > 0);
   let summary = $derived.by(() => summarize(view.kind === "ready" ? view.processes : []));
   let visibleProcesses = $derived.by<Process[]>(() => {
     if (view.kind !== "ready") return [];
@@ -89,7 +90,8 @@
   });
 </script>
 
-<section aria-labelledby="processes-title" aria-busy={refreshing} data-processes-state={stateTag}>
+<section aria-labelledby="processes-title" aria-busy={refreshing} data-processes-state={stateTag}
+  data-window-layout={hasSummary ? "panel" : undefined}>
   <header class="feature-header">
     <h2 id="processes-title" class="app-title">Processes</h2>
     <label class="cmd-search">
@@ -107,7 +109,7 @@
     </div>
   </header>
 
-  {#if view.kind === "ready" && view.processes.length > 0}
+  {#if hasSummary}
     <dl class="process-kpis">
       <div><dt>Processes</dt><dd>{summary.total}</dd></div>
       <div><dt>Top CPU</dt><dd>{summary.topCpu ? `${summary.topCpu.name} ${summary.topCpu.cpu.toFixed(1)}%` : "n/a"}</dd></div>

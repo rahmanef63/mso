@@ -21,6 +21,47 @@ describe("feature contract governance checker", () => {
     expect(table.get("workflows")?.surfaceKind).toBe("frame");
   });
 
+  it.each([
+    ["nested alias", '<script>import { read } from "$lib/b/internal/read";</script>'],
+    ["nested relative", '<script>import { read } from "../../b/internal/read";</script>'],
+    ["lazy Svelte markup", '{#await import("$lib/b/internal/read")}loading{/await}'],
+    ["type import", '<script lang="ts">import type { Row } from "$lib/b/internal/read";</script>'],
+  ])("finds a private sibling import via %s without treating shell composition as a leak", (_, source) => {
+    const root = mkdtempSync(join(tmpdir(), "mso-feature-import-"));
+    try {
+      const lib = join(root, "frontend/svelte/src/lib");
+      for (const dir of ["a/ui", "b/internal", "shell/root", "support/private"]) {
+        mkdirSync(join(lib, dir), { recursive: true });
+      }
+      writeFileSync(join(lib, "feature-contracts.ts"), [
+        'a: { surfaceKind: "frame" },',
+        'b: { surfaceKind: "frame" },',
+        'shell: { surfaceKind: "shell" },',
+        'support: { surfaceKind: "support" },',
+      ].join("\n"));
+      writeFileSync(join(lib, "b/internal/read.ts"), "export const read = 1;");
+      writeFileSync(join(lib, "support/private/state.ts"), "export const state = 1;");
+      writeFileSync(join(lib, "shell/root/Body.svelte"), '{#await import("$lib/b/internal/read")}loading{/await}');
+      const file = join(lib, "a/ui/Card.svelte");
+      writeFileSync(file, '<script>import "$lib/support/private/state";</script>');
+      const control = auditFeatures(root).details;
+      expect(control.withoutBarrel).toEqual([]);
+      expect(control.privateImports).toEqual([]);
+      expect(control.frameWithoutAppFrame).not.toContain("b");
+      writeFileSync(file, source);
+      expect(auditFeatures(root).details.withoutBarrel).toEqual(["b"]);
+      writeFileSync(join(lib, "b/index.ts"), 'export { read } from "./internal/read";');
+      writeFileSync(join(lib, "a/Other.ts"), 'import { read } from "$lib/b";');
+      const mixed = auditFeatures(root).details;
+      expect(mixed.withoutBarrel).toEqual([]);
+      expect(mixed.privateImports.map(({ file }) => file)).toEqual(["frontend/svelte/src/lib/a/ui/Card.svelte"]);
+      writeFileSync(file, '<script>import { read } from "$lib/b";</script>');
+      expect(auditFeatures(root).details.privateImports).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("counts fixed radii but not tokens, pills, circles or resets", () => {
     expect(isFixedRadius("0.5rem")).toBe(true);
     expect(isFixedRadius("8px 8px 0 0")).toBe(true);
