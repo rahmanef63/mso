@@ -207,7 +207,19 @@ export async function checkTouchSplit(page, files) {
   await docs.waitFor();
   await more("Stack");
   await more("Side");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const showSecondary = button(files, "Show secondary folder");
+  await showSecondary.tap();
+  await primary.waitFor({ state: "hidden" });
+  const searchPrimary = files.getByRole("searchbox", { name: "Search primary folder · Home" });
+  assert.equal(await searchPrimary.getAttribute("placeholder"), "Search primary");
+  await searchPrimary.focus();
+  await primary.waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await showSecondary.tap();
+  await docs.waitFor();
   await button(pane, "Close split pane").tap();
   await pane.waitFor({ state: "detached" });
+  assert.equal(await files.getByRole("searchbox", { name: "Search Home" }).getAttribute("placeholder"), "Search");
   await page.setViewportSize(tablet);
 }
