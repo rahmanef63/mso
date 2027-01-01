@@ -183,7 +183,7 @@
             onParkEntries={atlas.parkEntries} onPreviewFile={(p) => actions.openFile(p)} onClose={() => atlas.toggleSplit()} />
         {/if}
         {#if ready.preview.kind !== "idle"}
-          <FilesPreviewPane {uid} {iosReader} finder={variant === "finder"} preview={ready.preview} busy={ready.busy} {editing} {editPath} bind:draft bind:editorEl onCopyPath={(p) => void actions.copyPathText(p)}
+          <FilesPreviewPane {uid} iosReader={variant === "ios-files"} finder={variant === "finder"} preview={ready.preview} busy={ready.busy} {editing} {editPath} bind:draft bind:editorEl onCopyPath={(p) => void actions.copyPathText(p)}
             onClose={actions.closePreview} onStartEdit={(p, c) => void actions.startEdit(p, c)} onSaveEdit={(p) => void actions.saveEdit(p)}
             onCancelEdit={() => { editing = false; editPath = null; draft = ""; }} onOpenViewer={(p) => onOpenInMediaViewer?.(p)} />
         {/if}
