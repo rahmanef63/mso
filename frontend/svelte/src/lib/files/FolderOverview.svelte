@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { FileTypeFilter } from "./files-entry-meta.ts";
   import "./FolderNavigation.css";
   import type { FsRoot } from "./files-api.ts";
@@ -24,15 +25,19 @@
   let filtered = $derived(Boolean(filterText.trim()) || fileType !== "all");
   let ios = $derived(variant === "ios-files");
 
-  function recover(event: MouseEvent) {
-    // Clearing the filter removes this button. Keep keyboard focus in this window.
-    if (ios && event.detail === 0 && event.currentTarget instanceof HTMLElement) {
-      event.currentTarget.closest<HTMLElement>(".files-shell")?.focus({ preventScroll: true });
-    }
-    if (filtered) {
+  async function recover(event: MouseEvent) {
+    const shell = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest<HTMLElement>(".files-shell") : null;
+    const reset = filtered;
+    if (reset) {
       filterText = "";
       fileType = "all";
     } else showHidden = true;
+
+    // Return the keyboard to this window's search. A tap should not reopen the keyboard.
+    if (!shell || event.detail !== 0) return;
+    await tick();
+    const target = reset ? shell.querySelector<HTMLElement>(".folder-search input") : shell.querySelector<HTMLElement>(".entry-pane [data-entry-open]");
+    (target ?? shell).focus({ preventScroll: true });
   }
 </script>
 
@@ -56,7 +61,10 @@
       <p class="empty-msg">{!hasEntries ? "This folder is empty." : filtered ? "No matching items in this folder." : "This folder only contains hidden items."}</p>
     {/if}
     {#if filtered || (!showHidden && hasEntries)}
-      <button type="button" class={ios ? "primary" : undefined} onclick={recover}>{filtered ? "Clear filters" : "Show hidden files"}</button>
+      <button type="button" class={ios ? "primary" : undefined} onclick={recover}
+        aria-label={filtered ? "Clear filters" : undefined} title={filtered ? "Clear filters" : undefined}>
+        {filtered ? ios ? "Clear" : "Clear filters" : "Show hidden files"}
+      </button>
     {:else if ios && onCreateFolder && !hasEntries}
       <button type="button" class="primary" aria-haspopup="dialog" disabled={busy} onclick={onCreateFolder}>New folder</button>
     {/if}

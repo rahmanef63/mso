@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkTouchSelection, checkTouchSplit } from "./files-touch-selection.mjs";
 import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
 import { checkTouchActions } from "./files-touch-actions.mjs";
 
@@ -130,14 +131,7 @@ try {
     }
     await label.click({ position: { x: 4, y: 4 } });
     assert.ok(await check.isChecked());
-    if (shell === "ios") {
-      const batch = files.locator("[data-batch-bar]");
-      await batch.waitFor();
-      const clear = await batch.getByRole("button", { name: "Clear", exact: true }).boundingBox();
-      const copy = await batch.getByRole("button", { name: "Copy", exact: true }).boundingBox();
-      assert.ok(clear.height >= 44 && copy.height >= 44 && clear.y + clear.height <= copy.y);
-      assert.ok(await batch.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
-    }
+    if (shell === "ios") await checkTouchSelection(page, files);
     await button("Clear").click();
     assert.equal(await check.isChecked(), false);
     if (shell === "ios") {
@@ -155,6 +149,7 @@ try {
       await page.setViewportSize({ width: 1210, height: 834 });
       await files.locator(".files-sidebar").waitFor();
       await checkTouchActions(page, files, menu, true);
+      await checkTouchSplit(page, files);
       await page.setViewportSize(phoneSize);
       await files.locator(".files-sidebar").waitFor({ state: "hidden" });
     }
@@ -187,6 +182,9 @@ try {
       assert.ok(reset.height >= 44 && reset.x < text.x + text.width / 2 && reset.y > pane.y + pane.height * .75);
     }
     await button("Clear filters").click();
+    await files.getByRole("searchbox").fill("missing");
+    await button("Clear filters").press("Enter");
+    assert.ok(await files.getByRole("searchbox").evaluate((el) => document.activeElement === el && !el.value));
     await files.getByLabel("Filter by file type").selectOption("dir");
     assert.equal(await files.locator("[data-entry-open]").count(), 2);
     if (phone) await button("Actions").click();

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import type { Component } from "svelte";
+  import { tick, type Component } from "svelte";
+  import { decodeFileText } from "./files-text-format.ts";
+  import { touchGlyphs } from "./files-touch-glyphs.ts";
   import { mediaKindFor } from "./files-meta.ts";
   import { canOpenInMediaViewer } from "./files-entry-meta.ts";
   import { buildRawFileUrl } from "./files-extended-api.ts";
@@ -49,6 +51,16 @@
   let universalOverride = $state<{ path: string; enabled: boolean } | null>(null);
   let UniversalViewer = $state<UniversalPreviewComp | null>(null);
   let viewerLoadError = $state<string | null>(null);
+
+  let editButton = $state<HTMLButtonElement>();
+  let loadedText = $derived(editing && preview.kind === "ready" ? decodeFileText(preview.content).text : "");
+
+  async function cancelEdit(event: MouseEvent) {
+    onCancelEdit();
+    if (event.detail !== 0) return;
+    await tick();
+    editButton?.focus({ preventScroll: true });
+  }
 
   let canEdit = $derived(
     preview.kind === "ready" && ["text", "code", "markdown"].includes(preview.mediaKind ?? mediaKindFor(preview.name)),
@@ -105,7 +117,7 @@
   {#snippet viewAction()}
     {#if iosReader}{@render openViewer()}{/if}
     {#if preview.kind === "ready" && !(editing && editPath === preview.path)}
-      <button type="button" class="compact-btn" class:active={useUniversal} disabled={busy} onclick={toggleUniversal}>
+      <button type="button" class={["compact-btn", { active: useUniversal }]} disabled={busy} onclick={toggleUniversal}>
         {useUniversal ? "Standard view" : "Universal Preview"}
       </button>
     {/if}
@@ -113,15 +125,22 @@
   {#snippet headerActions()}
     {#if !iosReader}{@render openViewer()}{/if}
     {#if canEdit && preview.kind === "ready" && !(editing && editPath === preview.path)}
-      <button type="button" class="compact-btn" disabled={busy} onclick={() => onStartEdit(preview.path, preview.content)}>Edit</button>
+      <button type="button" class="compact-btn" bind:this={editButton} aria-label="Edit" title="Edit"
+        disabled={busy} onclick={() => onStartEdit(preview.path, preview.content)}>
+        {#if iosReader}
+          <svg class="reader-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={touchGlyphs.rename} /></svg>
+        {/if}
+        <span>Edit</span>
+      </button>
     {/if}
   {/snippet}
   {#snippet editorFooter()}
     {#if preview.kind === "ready"}
       <div class="editor-actions">
         <button type="button" class="primary" disabled={busy} onclick={() => onSaveEdit(preview.path)}>{busy ? "Saving..." : "Save"}</button>
-        <button type="button" disabled={busy} onclick={onCancelEdit}>Cancel</button>
-        {#if draft !== preview.content}<span class="dirty-notice">Unsaved changes</span>{/if}
+        <button type="button" disabled={busy} onclick={cancelEdit}>Cancel</button>
+        {#if draft !== loadedText}<span class="dirty-notice" role="status">Unsaved changes</span>{/if}
       </div>
     {/if}
   {/snippet}

@@ -13,7 +13,7 @@ try {
     const shot = (what) => shots ? page.screenshot({ path: `${shots}/${what}-${name}-${scheme}.png` }) : undefined;
     const errors = [];
     const reads = [];
-    const disk = { "/w/a.txt": "alpha", "/w/b.txt": "beta", "/w/sub/child.txt": "child" };
+    const disk = { "/w/a.txt": "alpha", "/w/b.txt": "beta", "/w/sub/child.txt": "child", "/w/sub/readme.md": "# Notes\r\n\r\nHello" };
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
       localStorage.setItem("mso:onboarding:v1", "done");
@@ -23,7 +23,7 @@ try {
     await page.route("**/api/v1/fs/list**", (route) => {
       const asked = new URL(route.request().url()).searchParams.get("path");
       const path = asked === "~" ? "/w" : asked;
-      const names = path === "/w" ? ["a.txt", "b.txt", "line\nbreak.txt"] : ["child.txt"];
+      const names = path === "/w" ? ["a.txt", "b.txt", "line\nbreak.txt"] : ["child.txt", "readme.md"];
       return route.fulfill({ json: {
         path, parent: path === "/w" ? null : "/w", roots: [{ label: "Home", path: "/w" }],
         entries: [...names.map((n) => ({ name: n, kind: "file", size: 5 })), { name: "sub", kind: "dir", size: 0 }],
@@ -55,6 +55,39 @@ try {
     await files.locator('[aria-current="location"]').first().waitFor();
     assert.equal(await total.count(), 0, "parent usage must not follow navigation");
     await row("a.txt").waitFor({ state: "detached" });
+    if (name === "phone") {
+      await row("readme.md").click();
+      const reader = files.getByLabel("Preview of readme.md");
+      const button = (name) => reader.getByRole("button", { name, exact: true });
+      const modes = reader.getByRole("group", { name: "Markdown view" });
+      await modes.waitFor();
+      assert.equal(await button("Formatted").getAttribute("aria-pressed"), "true");
+      assert.ok(await reader.locator("[data-markdown-preview]").isVisible());
+      await button("Source").press("Enter");
+      assert.equal(await button("Source").getAttribute("aria-pressed"), "true");
+      assert.equal(await reader.locator(".preview-code").textContent(), disk["/w/sub/readme.md"]);
+      await button("Formatted").press("Enter");
+      await page.setViewportSize({ width: 320, height: 568 });
+      for (const label of ["Edit", "More preview actions", "Close preview", "Formatted", "Source"]) {
+        const box = await button(label).boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320);
+      }
+      await button("Edit").press("Enter");
+      const draft = reader.getByLabel("Edit readme.md");
+      assert.equal(await draft.inputValue(), "# Notes\n\nHello");
+      assert.equal(await reader.locator(".dirty-notice").count(), 0, "CRLF normalization is not a user edit");
+      await draft.fill("a new heading");
+      await reader.getByText("Unsaved changes").waitFor();
+      await button("Close preview").press("Enter");
+      await files.getByText("Save or cancel your unsaved edit first.").waitFor();
+      assert.equal(await draft.inputValue(), "a new heading");
+      await button("Cancel").press("Enter");
+      assert.ok(await button("Edit").evaluate((el) => document.activeElement === el));
+      await button("Close preview").press("Enter");
+      assert.deepEqual(reads.splice(0), ["/w/sub/readme.md"]);
+      assert.equal(disk["/w/sub/readme.md"], "# Notes\r\n\r\nHello");
+      await page.setViewportSize({ width, height: 844 });
+    }
     await page.goBack();
     await row("a.txt").waitFor();
     await at("/w");

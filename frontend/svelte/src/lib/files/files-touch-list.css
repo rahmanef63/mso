@@ -125,34 +125,6 @@
   }
   & .entry-menu-btn { color: var(--accent); }
   & .entry-menu-btn svg { width: 24px; height: 24px; }
-  & .entry-check {
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--accent);
-  }
-  @media (forced-colors: none) {
-    & .entry-check {
-      appearance: none;
-      display: grid;
-      place-items: center;
-      background: transparent;
-      border: 1.5px solid var(--muted);
-      border-radius: 50%;
-    }
-    & .entry-check:checked {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-    & .entry-check:checked::after {
-      content: "";
-      width: 5px;
-      height: 9px;
-      border: solid var(--accent-text);
-      border-width: 0 2px 2px 0;
-      transform: translateY(-1px) rotate(45deg);
-    }
-  }
   & .entry-item:has(.file-selection)::after {
     inset-inline-start: calc(var(--touch-target) + var(--list-icon) + var(--list-gap));
   }
@@ -161,7 +133,6 @@
     & .entry-item { --list-icon: 30px; --list-inset: 10px; --list-gap: 8px; }
   }
 
-  & .entry-check:focus-visible { outline-offset: var(--focus-inset); }
   & .entry-item:has(.entry-actions > .danger) { flex-wrap: wrap; }
   & .entry-actions:has(> .danger) {
     flex-basis: 100%;
@@ -196,4 +167,34 @@
     font-size: .5625rem;
     padding-inline: 2px;
   }
+}
+
+/* Identical selection marks in the primary and secondary lists. */
+.ios-shell .files-shell.is-ios-files :is(.entry-list[data-view-mode="list"], .split-entry-list) {
+  & .entry-check {
+    width: 22px; height: 22px; margin: 0;
+    accent-color: var(--accent);
+  }
+  @media (forced-colors: none) {
+    & .entry-check {
+      appearance: none;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      border: 1.5px solid var(--muted);
+      border-radius: 50%;
+    }
+    & .entry-check:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    & .entry-check:checked::after {
+      content: "";
+      width: 5px; height: 9px;
+      border: solid var(--accent-text);
+      border-width: 0 2px 2px 0;
+      transform: translateY(-1px) rotate(45deg);
+    }
+  }
+  & .entry-check:focus-visible { outline-offset: var(--focus-inset); }
 }

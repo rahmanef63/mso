@@ -1,0 +1,115 @@
+/* The list owns the selection summary. The bottom action row stays available
+   when scrolling, even when only one of the selected entries is mounted. */
+.ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] {
+  & .touch-list-tools.selecting {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    gap: 0 4px;
+    justify-content: flex-end;
+    padding-inline: 4px;
+    background: var(--grouped);
+  }
+  & .touch-list-tools.selecting .batch-count {
+    font-size: var(--type-subhead);
+    padding-inline-start: 4px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  & .touch-list-tools.selecting button:disabled { opacity: 1; color: var(--muted); font-weight: 400; }
+  & .touch-list-tools.selecting .touch-select { font-weight: 700; }
+  & .files-main:has(.touch-list-tools.selecting) { padding-block-start: 0; scroll-padding-block-start: var(--touch-target); }
+  & .files-controls-wrap.has-selection {
+    max-height: 45%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 4px min(12px, 3%);
+    background: var(--grouped);
+  }
+  & .batch-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-width: 0;
+    width: min(100%, 648px);
+    container: touch-batch / inline-size;
+    font-size: var(--type-caption-1);
+    margin-inline: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+  }
+  & .batch-count { margin-inline-end: auto; font-size: var(--touch-body); }
+  & .batch-actions { display: contents; }
+  & .batch-bar :is(button, input) {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+    font-size: var(--type-subhead);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: var(--touch-group-radius);
+  }
+  & .batch-actions > button {
+    border: none;
+    color: var(--feature-action);
+    background: transparent;
+    padding-inline: 0;
+  }
+  & .batch-operations {
+    flex: 1 1 100%;
+    min-width: 0;
+    display: flex;
+    align-items: stretch;
+    border-radius: var(--touch-group-radius);
+    background: var(--card);
+    box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    padding: 4px;
+  }
+  & .batch-operations > button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    flex: 1 1 0;
+    padding: 2px 0;
+    border: none;
+    color: var(--feature-action);
+    background: transparent;
+    font-size: var(--type-caption-1);
+    font-weight: 510;
+    line-height: 1.25;
+  }
+  /* When the label would split a word at large text sizes, keep all
+     actions in reach and display the focused name below the icons. */
+  @container touch-batch (width < 24em) {
+    & .batch-operations:not(.confirming) {
+      position: relative;
+      & button svg { width: 24px; height: 24px; }
+      & button span { position: absolute; inset: auto 0 4px; clip-path: inset(50%); }
+      &:has(button:focus-visible) { padding-bottom: calc(4px + 1.4em); }
+      & button:focus-visible span { clip-path: none; pointer-events: none; }
+    }
+  }
+  & .batch-operations.confirming button {
+    flex: 1 1 auto;
+    font-size: var(--type-subhead);
+    padding-inline: .5rem;
+  }
+  & .batch-operations .danger { color: var(--danger); }
+  & .batch-actions button:is(:active, [aria-expanded=true]) { background: var(--fill); }
+  & .batch-dest-form {
+    flex: 1 1 100%;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    font-size: var(--type-subhead);
+  }
+  & .batch-dest-form input { min-width: 0; width: 100%; font-size: max(1rem, var(--touch-body)); }
+  @container touch-batch (width < 32em) {
+    & .batch-dest-form input { flex-basis: 100%; }
+    & .batch-dest-form button { flex: 1 1 auto; }
+  }
+  & .batch-dest-form :is(input,button) { background-color: var(--card); }
+  & .batch-dest-form .primary { background-color: var(--accent); }
+}

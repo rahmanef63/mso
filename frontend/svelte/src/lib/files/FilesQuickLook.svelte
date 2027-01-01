@@ -101,7 +101,10 @@
         <FilesMenu label="More preview actions" iconOnly>{@render fileActions()}</FilesMenu>
       {/if}
       <button type="button" class="compact-btn" aria-label="Close preview" title="Close preview"
-        disabled={busy} onclick={onClose}>{iosReader ? "Done" : finder ? "×" : "Close preview"}</button>
+        disabled={busy} onclick={onClose}>
+        {#if iosReader}<svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-check" /></svg>{/if}
+        <span>{iosReader ? "Done" : finder ? "×" : "Close preview"}</span>
+      </button>
     </div>
   </header>
 
@@ -159,11 +162,11 @@
       {/if}
     </div>
   {:else if mediaKind === "markdown"}
-    <div class="ql-md-toolbar">
-      <button type="button" class="compact-btn" aria-pressed={mdFormatted} class:active={mdFormatted} onclick={() => { mdFormatted = true; }}>
+    <div class="ql-md-toolbar" role="group" aria-label="Markdown view">
+      <button type="button" class={["compact-btn", { active: mdFormatted }]} aria-pressed={mdFormatted} onclick={() => { mdFormatted = true; }}>
         Formatted
       </button>
-      <button type="button" class="compact-btn" aria-pressed={!mdFormatted} class:active={!mdFormatted} onclick={() => { mdFormatted = false; }}>
+      <button type="button" class={["compact-btn", { active: !mdFormatted }]} aria-pressed={!mdFormatted} onclick={() => { mdFormatted = false; }}>
         Source
       </button>
     </div>

@@ -64,13 +64,18 @@
   /* Compensate for the two rows of tools above the list on tall screens. */
   @media (min-height: 45rem) {
     & .files-main:not(.has-split) .empty-message { margin-block-end: calc(2 * var(--touch-target)); }
+    &:not(:has(.folder-search.editing)) .files-main:not(.has-split) .empty-message {
+      margin-block-end: calc(4.5 * var(--touch-target));
+    }
   }
-  & .empty-message h3 { font: inherit; font-weight: 600; }
-  & .empty-message p { margin: 0; }
+  & .empty-message h3 { color: var(--muted); font: inherit; font-weight: 600; }
+  & .empty-message p { margin: 0; color: var(--muted); }
   & .folder-empty .primary {
     justify-self: start;
     min-height: max(52px, var(--touch-target));
     border-radius: 999px;
+    margin-inline-start: min(16px, 4%);
+    max-width: 96%;
     padding-inline: 20px;
     font-size: var(--touch-body);
     overflow-wrap: anywhere;
@@ -84,52 +89,6 @@
   &:has(.folder-empty, .files-controls-wrap.has-selection) > .files-compact-footer { display: none; }
   & .files-compact-footer .usage-refresh-btn { min-width: var(--touch-target); }
   & :is(.files-controls-wrap.has-selection, .files-compact-footer) { flex-shrink: 0; }
-  & .files-controls-wrap.has-selection {
-    max-height: 42%;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  & .batch-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    border: 0;
-    border-block-start: 1px solid var(--sep);
-    border-radius: 0;
-    background: var(--card);
-    padding: 4px var(--list-gutter) 12px;
-  }
-  & .batch-count { margin-inline-end: auto; font-size: var(--touch-body); }
-  & .batch-actions { display: contents; }
-  & .batch-actions button {
-    min-height: var(--touch-target);
-    min-width: var(--touch-target);
-    font-size: var(--type-subhead);
-    white-space: normal;
-    overflow-wrap: anywhere;
-    border-radius: 999px;
-  }
-  & .batch-actions > button {
-    border: none;
-    color: var(--feature-action);
-    background: transparent;
-    padding-inline: 0;
-  }
-  & .batch-actions > button:active { background: var(--fill); }
-  & .batch-operations {
-    display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  & .batch-operations > button {
-    flex: 1 1 auto;
-    padding-inline: 8px;
-    font-weight: 510;
-  }
-  & .batch-dest-form { flex: 1 1 100%; min-width: 0; }
-  & .batch-dest-form input { min-width: 0; font-size: max(1rem, var(--touch-body)); }
   /* The item count is already visible above the list. */
   &:has(.touch-list-tools) .files-compact-footer > span:first-child { display: none; }
   & .compact-usage { min-width: 0; white-space: normal; margin-inline-start: auto; }
@@ -163,7 +122,8 @@
 /* A tall phone has room for the search value alongside its filter.
    Retain the compact control on short screens and in landscape. */
 @media (min-height: 45rem) and (min-width: 350px) {
-  .ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files[data-files-variant="ios-files"] .files-toolbar.ios-files-top {
+  .ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files[data-files-variant="ios-files"]
+    .files-toolbar.ios-files-top:not(:has(~ .files-body .touch-list-tools.selecting)) {
     --search-height: max(48px, var(--file-action));
     grid-template-rows: var(--file-action) auto var(--search-height);
     padding-bottom: 0;
