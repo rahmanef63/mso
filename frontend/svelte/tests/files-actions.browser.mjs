@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkRejectedFolderNames } from "./files-folder-validation.mjs";
 import { checkTouchSelection, checkTouchSplit } from "./files-touch-selection.mjs";
 import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
 import { checkTouchActions } from "./files-touch-actions.mjs";
@@ -72,10 +73,7 @@ try {
     const start = await position();
     await open();
     assert.deepEqual(await position(), start);
-    await input.fill("../docs");
-    await input.press("Enter");
-    await dialog.getByRole("alert").waitFor();
-    assert.equal(writes.length, 0);
+    await checkRejectedFolderNames(dialog, input, writes);
     assert.deepEqual(await position(), start);
     await input.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -96,6 +94,7 @@ try {
     }
     await input.press("Enter");
     await dialog.getByText(/write permission/i).waitFor();
+    assert.ok(await dialog.locator("button[type=submit]").isEnabled(), "retry after a temporary permission failure");
     assert.equal(await input.inputValue(), "Reports");
     assert.deepEqual(await position(), start);
     await input.press("Enter");
@@ -124,7 +123,8 @@ try {
       assert.equal((await files.locator(".finder-list-head").boundingBox()).height, 28);
       assert.equal((await files.locator(".files-sidebar").boundingBox()).width, 240);
       const finderSearch = await files.getByRole("searchbox").boundingBox();
-      assert.deepEqual([finderSearch.width, finderSearch.height], [120, 24]);
+      // The wide search field aligns with its 36px peers. Compact actions are 24px.
+      assert.deepEqual([finderSearch.width, finderSearch.height], [120, 36]);
     } else {
       const target = shell === "android" ? 48 : 44;
       assert.ok(hit.width >= target && hit.height >= target);
@@ -169,6 +169,7 @@ try {
     assert.ok(await menu.evaluate((node) => document.activeElement === node));
 
     if (!phone) await files.evaluate((el) => { el.style.width = "420px"; });
+    if (profile === "macos") assert.equal((await files.getByRole("searchbox").boundingBox()).height, 24);
     await files.getByRole("searchbox").fill("missing");
     if (shell === "ios") {
       const message = files.locator(".folder-empty [role=status]");
