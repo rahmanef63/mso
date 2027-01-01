@@ -97,6 +97,8 @@ async function compare(port, name, settings, expected) {
         const r = await send(port, path, { method });
         assert.equal(r.status, 404);
         assert.equal(r.headers["x-mso-native-handler"], undefined);
+        assert.equal(r.headers.allow, undefined);
+        assert.equal(r.headers["cache-control"], "no-store");
         if (method !== "HEAD") assert.equal(JSON.parse(r.body).error, "not_ported");
         refusals++;
       }

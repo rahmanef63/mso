@@ -1,7 +1,7 @@
 //! Consume explicit Bun method/path pairs from check-proxy-parity.mjs.
 use mso_shell_core::{
     changelog, fs_files,
-    ownership::{method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, ROUTES},
+    ownership::{method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, ROUTES},
     service_worker, sys_api,
 };
 use std::{collections::BTreeSet, io::stdin};
@@ -36,7 +36,8 @@ fn main() {
             .iter()
             .filter(|(_, owner)| *owner == Owner::Rust)
             .count()
-            + DISCOVERY_OPTIONS.len(),
+            + DISCOVERY_OPTIONS.len()
+            + PREFLIGHT_ONLY.len(),
         "missing or duplicate development method/path"
     );
 }

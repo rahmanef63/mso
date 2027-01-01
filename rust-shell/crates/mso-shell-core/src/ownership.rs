@@ -41,6 +41,11 @@ pub const DISCOVERY_OPTIONS: &[&str] = &[
     MCP_RESOURCE,
 ];
 
+/// Only the CORS check moves. Page reads and POST handlers remain with Bun.
+pub const REGISTER: &str = "/oauth/register";
+pub const SETUP: &str = "/api/integrations/setup";
+pub const PREFLIGHT_ONLY: &[&str] = &[REGISTER, SETUP];
+
 /// Owner-only history reads on the development server. Installed routing stays with Bun.
 pub const AUDIT: &str = "/api/v1/sys/audit";
 pub const ACTIVITY: &str = "/api/mcp/activity";
@@ -81,7 +86,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
 pub fn method_owner(method: &str, path: &str) -> Owner {
     match method {
         "GET" => owner_of(path),
-        "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) => Owner::Rust,
+        "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) || PREFLIGHT_ONLY.contains(&path) => Owner::Rust,
         _ => Owner::Bun,
     }
 }

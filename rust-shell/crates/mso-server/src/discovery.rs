@@ -1,6 +1,7 @@
 //! Public OAuth discovery on the standalone development server.
 mod authority;
 mod origin;
+mod preflight;
 #[cfg(test)]
 mod tests;
 use axum::{
@@ -10,7 +11,9 @@ use axum::{
     routing::any,
     Json, Router,
 };
-use mso_shell_core::ownership::{AUTHORIZATION_SERVER, DISCOVERY_OPTIONS};
+use mso_shell_core::ownership::{
+    AUTHORIZATION_SERVER, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, REGISTER, SETUP,
+};
 use serde::Serialize;
 use std::env;
 
@@ -79,10 +82,14 @@ fn document(path: &str, origin: &str) -> Response {
 }
 
 pub(crate) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
-    DISCOVERY_OPTIONS.iter().fold(Router::new(), |app, path| {
-        app.route(path, any(read))
-            .route(&format!("{path}/"), any(read))
-    })
+    DISCOVERY_OPTIONS
+        .iter()
+        .chain(PREFLIGHT_ONLY)
+        .fold(Router::new(), |app, path| {
+            app.route(path, any(read))
+                .route(&format!("{path}/"), any(read))
+        })
+        .layer(axum::Extension(preflight::SetupOrigins::from_env()))
 }
 
 fn enabled() -> bool {
@@ -90,7 +97,23 @@ fn enabled() -> bool {
         && env::var("NEXT_PUBLIC_OS_DEMO").as_deref() != Ok("1")
 }
 
-async fn read(method: Method, uri: Uri, headers: HeaderMap) -> Response {
+async fn read(
+    axum::Extension(origins): axum::Extension<preflight::SetupOrigins>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
+    let path = uri.path().trim_end_matches('/');
+    let handler = if PREFLIGHT_ONLY.contains(&path) {
+        // Axum's method fallback adds Allow to the existing 404. Return
+        // not_ported directly so unrelated methods keep their exact headers.
+        if method != Method::OPTIONS {
+            return crate::routes::not_ported(uri).await.into_response();
+        }
+        "preflight"
+    } else {
+        "oauth_discovery"
+    };
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
     let response = if method == Method::TRACE {
         (
@@ -114,7 +137,12 @@ async fn read(method: Method, uri: Uri, headers: HeaderMap) -> Response {
                 "Not Found",
             )
                 .into_response(),
-            authority::Authority::Cockpit => cockpit(method, uri, headers),
+            authority::Authority::Cockpit => match path {
+                SETUP => origins.response(&headers),
+                REGISTER if enabled() => preflight::register(),
+                REGISTER => hidden(),
+                _ => cockpit(method, uri, headers),
+            },
         }
     };
     // scripts/server-headers.mjs applies these even to rejections.
@@ -124,7 +152,7 @@ async fn read(method: Method, uri: Uri, headers: HeaderMap) -> Response {
             ("strict-transport-security", "max-age=31536000"),
             ("x-robots-tag", "noindex, nofollow, noarchive"),
             ("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)"),
-            ("x-mso-native-handler", "oauth_discovery"),
+            ("x-mso-native-handler", handler),
         ],
         response,
     ).into_response()
@@ -140,10 +168,14 @@ fn cockpit(method: Method, uri: Uri, headers: HeaderMap) -> Response {
         )
             .into_response()
     } else if !enabled() {
-        (StatusCode::NOT_FOUND, Body::from("Not Found")).into_response()
+        hidden()
     } else if method == Method::OPTIONS {
         (StatusCode::NO_CONTENT, CORS).into_response()
     } else {
         document(uri.path().trim_end_matches('/'), &origin::public(&headers))
     }
+}
+
+fn hidden() -> Response {
+    (StatusCode::NOT_FOUND, Body::from("Not Found")).into_response()
 }
