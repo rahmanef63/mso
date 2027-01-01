@@ -119,9 +119,15 @@ export async function finderPanel(frame, fits) {
     await expect(title).toHaveCSS("height", compact ? "40px" : "52px");
     await expect(toolbar).toHaveCSS("height", compact ? "40px" : "52px");
     const search = toolbar.getByRole("searchbox");
-    await expect(search).toHaveCSS("width", "120px");
+    await expect(search).toHaveCSS("width", "130px");
     await expect(search).toHaveCSS("height", compact ? "24px" : "36px");
     await expect(toolbar.locator(".finder-trail")).toBeVisible();
+    await fits(frame, [".finder-trail-tail", ".files-location [aria-current=location]"]);
+    const [field, tools, frameBox] = await Promise.all([
+      search.boundingBox(), toolbar.locator(".files-tools").boundingBox(), frame.boundingBox(),
+    ]);
+    assert.ok(tools.x + tools.width + 8 <= field.x, "the tools leave a gap before Search");
+    assert.ok(field.x + field.width <= frameBox.x + frameBox.width - 8, "Search clears the resize edge");
     await expect(toolbar.locator(".file-modes button:visible")).toHaveCount(compact ? 0 : 6);
     if (width === 800 || width === 1200) {
       const more = toolbar.getByRole("button", { name: "More commands" });

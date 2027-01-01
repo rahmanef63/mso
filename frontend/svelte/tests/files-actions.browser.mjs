@@ -124,7 +124,7 @@ try {
       assert.equal((await files.locator(".files-sidebar").boundingBox()).width, 240);
       const finderSearch = await files.getByRole("searchbox").boundingBox();
       // The wide search field aligns with its 36px peers. Compact actions are 24px.
-      assert.deepEqual([finderSearch.width, finderSearch.height], [120, 36]);
+      assert.deepEqual([finderSearch.width, finderSearch.height], [130, 36]);
     } else {
       const target = shell === "android" ? 48 : 44;
       assert.ok(hit.width >= target && hit.height >= target);
