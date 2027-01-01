@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` serve the viewer status read in Rust with Bun session fallback
 - `server` serve the owner installation catalog on the development router
 - `server` serve runtime apps and record the owner catalog contract
 - `rust` gate optional changelog reads on a live session and matching checkout
@@ -68,6 +69,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` cover host scope and denied reads in shared status fixtures
 - `server` keep catalog availability local to each synthetic preload
 - `mcp` retain response digests and headers for archived parity checks
 - `files` share touch geometry helpers within the file size limit
