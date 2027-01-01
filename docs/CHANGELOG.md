@@ -25,6 +25,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `update` restore frozen Svelte dependencies before rebuild verification
+- `files` use the available name width before the date gutter
+- `files` align Finder labels and preserve the full idle Kind column
 - `dock` dismiss restored pointer labels without hiding keyboard hints
 - `ui` reserve demo cutouts once and wrap file metadata by field
 - `files` resolve independent review findings in selection, metadata and rename
