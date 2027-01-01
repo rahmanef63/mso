@@ -19,6 +19,20 @@
   & .touch-list-tools.selecting button:disabled { opacity: 1; color: var(--muted); font-weight: 400; }
   & .touch-list-tools.selecting .touch-select { font-weight: 700; }
   & .files-main:has(.touch-list-tools.selecting) { padding-block-start: 0; scroll-padding-block-start: var(--touch-target); }
+  /* A recent folder confirmation must never intercept the bottom actions.
+     In selection mode let it take a row above the scrollable list. */
+  & > .files-feedback:has(~ .files-controls-wrap.has-selection) {
+    position: static;
+    max-height: min(25%, 6rem);
+    margin-inline-end: var(--feature-gap);
+    align-self: flex-end;
+    & button { min-width: var(--touch-target); min-height: var(--touch-target); }
+  }
+  @media (max-height: 37.5rem) {
+    & .finder-table-shell > .touch-list-tools.selecting ~ .entry-list[data-view-mode="list"] {
+      --list-pitch: max(56px, var(--touch-target), calc(var(--touch-line) + 2rem));
+    }
+  }
   & .files-controls-wrap.has-selection {
     max-height: 45%;
     overflow: auto;
