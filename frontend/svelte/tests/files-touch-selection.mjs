@@ -196,11 +196,13 @@ export async function checkTouchSplit(page, files) {
   assert.ok(await focused(button(reader, "More preview actions")));
   await button(reader, "Close preview").tap();
   await reader.waitFor({ state: "hidden" });
-  assert.equal(await footer.locator(".usage-folder").count(), 0);
-  assert.equal(await refresh.getAttribute("aria-describedby"), null);
+  assert.equal(await footer.locator(".usage-folder").innerText(), "Primary folder · Home");
+  assert.equal(await refresh.getAttribute("aria-describedby"), await footer.locator(".usage-folder").getAttribute("id"));
   assert.ok(await inside.isVisible(), "return to the same secondary folder after closing the reader");
   await button(pane, "Split back").tap();
   await docs.waitFor();
+  assert.equal(await footer.locator(".usage-folder").count(), 0);
+  assert.equal(await refresh.getAttribute("aria-describedby"), null);
   if (await button(pane, "Split forward").isVisible()) await button(pane, "Split forward").tap();
   else await more("Split forward");
   await inside.waitFor();

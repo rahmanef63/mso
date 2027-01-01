@@ -104,7 +104,7 @@
 
 {#if touchTools}
   <FilesTouchListTools count={entries.length} {busy} {selecting} {sortField} {sortDir}
-    {onSortColumn} {onSelectNames} onToggle={toggleSelection} selectedCount={entries.filter(e => selectedNames.has(e.name)).length}
+    onSortColumn={mode === "grid" ? onSortColumn : undefined} {onSelectNames} onToggle={toggleSelection} selectedCount={entries.filter(e => selectedNames.has(e.name)).length}
     onSelectAll={() => onSelectNames(entries.map(e => e.name))} />
 {/if}
 {#if mode === "gallery"}

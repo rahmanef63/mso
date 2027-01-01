@@ -84,7 +84,7 @@
         </a>
       {/if}
       {#if selection}
-        <button type="button" aria-pressed={selection.checked} onclick={selection.toggle}>{selection.checked ? "Deselect" : "Select"}</button>
+        <button type="button" aria-pressed={selection.checked} onclick={selection.toggle}>{@render actionLabel("select", selection.checked ? "Deselect" : "Select")}</button>
       {/if}
       <button type="button" onclick={onZip}>{@render actionLabel("zip", "Download as Zip")}</button>
       <hr class="entry-separator" />

@@ -1,4 +1,5 @@
 export const touchGlyphs = {
+  select: "M4 4h16v16H4zM8 12l3 3 5-6",
   upload: "M12 15V4M7 9l5-5 5 5M4 16v4h16v-4",
   direction: "M6 4v16m-4-5 4 5 4-5M18 20V4m-4 5 4-5 4 5",
   copy: "M8 8h12v13H8zM4 16H3V3h12v2",

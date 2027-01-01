@@ -5,6 +5,10 @@
   --row-fill: var(--finder-selection);
   background: var(--finder-selection);
   color: white;
+  & .rename-inline-row {
+    padding: 2px 14px 2px 4px;
+    & .compact-btn:not(.primary) { color: inherit; background: var(--fill); }
+  }
   & .folder-glyph { color: color-mix(in srgb, currentColor 80%, var(--finder-selection)); }
 }
 
