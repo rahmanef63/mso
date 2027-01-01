@@ -20,6 +20,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` keep the phone reader controls reachable on short WebKit screens
 - `files` align compact navigation, reader tools and touch action spacing
 - `files` retain listed metadata in secondary pane previews
 - `files` mute the rejected folder confirmation outline
