@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import "./files-folder-sheet.css";
   let {
     uid, busy, path, error, name = $bindable(""), inputEl = $bindable(undefined),
     onSubmit, onCancel, onClearError,
@@ -68,8 +69,12 @@
       oninput={() => { if (error) onClearError(); }} />
     {#if error}<p role="alert" id={`${uid}-invalid`}>{error}</p>{/if}
     <footer>
-      <button type="button" disabled={busy} onclick={onCancel}>Cancel</button>
-      <button type="submit" class="primary" disabled={busy}>{busy ? "Creating…" : "Create"}</button>
+      <button type="button" disabled={busy} onclick={onCancel} aria-label="Cancel" title="Cancel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-xmark" /></svg><span>Cancel</span>
+      </button>
+      <button type="submit" class="primary" disabled={busy} aria-label={busy ? "Creating…" : "Create"} title="Create">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-check" /></svg><span>{busy ? "Creating…" : "Create"}</span>
+      </button>
     </footer>
   </form>
 </dialog>
@@ -89,7 +94,7 @@
   p { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
   footer { justify-content: end; flex-wrap: wrap; }
 
-  .sheet-grip { display: none; }
+  .sheet-grip, footer svg { display: none; }
   h3 { margin: 0; }
   :global(.is-finder) dialog.folder-dialog {
     width: min(390px, calc(100dvw - 2rem));
@@ -153,39 +158,7 @@
       font-size: var(--touch-body);
     }
   }
-  :global(.ios-shell[data-device-form^="iphone-"] .is-ios-files) dialog.folder-dialog {
-    padding-block-start: 0;
-    min-height: min(459px, calc(100dvh - 3rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-    &.expanded {
-      min-height: calc(100dvh - 62px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-      & form { min-height: calc(100dvh - 96px - env(safe-area-inset-top) - 2 * env(safe-area-inset-bottom)); }
-    }
-    & form {
-      min-height: min(425px, calc(100dvh - 6rem));
-      grid-template-rows: auto auto auto auto auto 1fr auto;
-      gap: .625rem;
-    }
-    & footer { grid-row: 7; }
-    & .sheet-grip {
-      display: grid;
-      justify-self: center;
-      place-items: start center;
-      width: 6rem;
-      min-height: var(--touch-target);
-      padding: 6px 0 0;
-      border: 0;
-      background: transparent;
-      touch-action: none;
-      cursor: ns-resize;
-    }
-    & .sheet-grip::before {
-      content: "";
-      width: 58px;
-      height: 4px;
-      background: var(--muted);
-      border-radius: var(--ui-control-radius);
-    }
-  }
+
   @media (prefers-reduced-motion: no-preference) {
     :global(.is-ios-files) dialog.folder-dialog { transition: min-height var(--dur-fast) var(--ease-standard); }
   }

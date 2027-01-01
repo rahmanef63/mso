@@ -14,7 +14,7 @@
     inset: auto;
     margin: 0;
     padding: 10px var(--menu-inset);
-    width: min(var(--files-menu-width, 250px), calc(100vw - 32px));
+    width: min(var(--files-menu-width, 250px), var(--files-visible-width, 100vw - 32px));
     min-width: 0;
     max-width: none;
     max-height: calc(100dvh - 16px);
@@ -72,6 +72,7 @@
     margin-inline: calc(10px - var(--menu-inset));
   }
   & .touch-quick button {
+    min-width: 0;
     min-height: 56px;
     gap: 5px;
     padding: 6px 1px 5px;

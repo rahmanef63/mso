@@ -17,19 +17,28 @@
       const scope = touch && panel.querySelector(".touch-branch:popover-open") || panel;
       return Array.from(scope.querySelectorAll<HTMLElement>("button:enabled, a[href]")).filter((item) => item.getClientRects().length);
     }
+    const viewport = window.visualViewport;
     function position() {
       const rect = trigger.getBoundingClientRect();
       const margin = touch ? 16 : 8;
-      const spaceBelow = window.innerHeight - rect.bottom - margin;
-      const spaceAbove = rect.top - margin;
-      const up = spaceBelow < panel.scrollHeight + margin && spaceAbove > spaceBelow;
-      panel.style.maxHeight = `${Math.max(0, (up ? spaceAbove : spaceBelow) - 4)}px`;
-      panel.style.top = `${up ? rect.top - panel.offsetHeight - 4 : rect.bottom + 4}px`;
-      // Keep trailing actions beside the trigger, inside the active Finder window when possible.
-      const right = finder?.getBoundingClientRect().right ?? window.innerWidth;
-      const trailing = touch || (finder && rect.left + panel.offsetWidth > right);
-      const x = trailing ? rect.right - panel.offsetWidth : rect.left;
-      panel.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - margin - panel.offsetWidth))}px`;
+      const left = (viewport?.offsetLeft ?? 0) + margin;
+      const top = (viewport?.offsetTop ?? 0) + margin;
+      const right = left + (viewport?.width ?? window.innerWidth) - 2 * margin;
+      const bottom = top + (viewport?.height ?? window.innerHeight) - 2 * margin;
+      const spaceBelow = bottom - rect.bottom - 4;
+      const spaceAbove = rect.top - top - 4;
+      const up = spaceBelow < panel.scrollHeight && spaceAbove > spaceBelow;
+      const available = Math.min(bottom - top, up ? spaceAbove : spaceBelow);
+      panel.style.maxHeight = `${Math.max(0, available)}px`;
+      panel.style.setProperty("--files-visible-width", `${Math.max(0, right - left)}px`);
+      const { offsetHeight: height, offsetWidth: width } = panel;
+      const y = up ? rect.top - height - 4 : rect.bottom + 4;
+      panel.style.top = `${Math.max(top, Math.min(y, bottom - height))}px`;
+      // Prefer the window edge. A narrow window can borrow space from the visible viewport.
+      const windowRight = Math.min(right, finder?.getBoundingClientRect().right ?? right);
+      const trailing = touch || (finder && rect.left + width > windowRight);
+      const x = trailing ? rect.right - width : rect.left;
+      panel.style.left = `${Math.max(left, Math.min(x, right - width))}px`;
     }
     function dismiss(event: Event) {
       if (event.target instanceof Node && !panel.contains(event.target) && !trigger.contains(event.target)) onClose();
@@ -43,6 +52,11 @@
         event.stopPropagation();
         trigger.focus({ preventScroll: true });
         onClose();
+      } else if (touch && ["ArrowLeft", "ArrowRight"].includes(event.key) && list[index]?.closest(".entry-quick")) {
+        event.preventDefault();
+        event.stopPropagation();
+        const count = list.filter((item) => item.closest(".entry-quick")).length;
+        list[(index + (event.key === "ArrowRight" ? 1 : -1) + count) % count].focus();
       } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && list.length) {
         event.preventDefault();
         event.stopPropagation();
@@ -65,12 +79,20 @@
     document.addEventListener("focusin", dismiss);
     document.addEventListener("scroll", position, true);
     window.addEventListener("resize", position);
+    viewport?.addEventListener("resize", position);
+    viewport?.addEventListener("scroll", position);
+    const observer = new ResizeObserver(position);
+    observer.observe(trigger);
+    if (finder) observer.observe(finder);
     return () => {
       panel.removeEventListener("keydown", navigate);
       panel.removeEventListener("click", choose, true);
       document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("focusin", dismiss);
       document.removeEventListener("scroll", position, true);
+      observer.disconnect();
+      viewport?.removeEventListener("resize", position);
+      viewport?.removeEventListener("scroll", position);
       window.removeEventListener("resize", position);
     };
   });
@@ -88,8 +110,8 @@
     overflow: auto;
     overscroll-behavior: contain;
     width: max-content;
-    min-width: min(11rem, calc(100vw - 1rem));
-    max-width: min(20rem, calc(100vw - 1rem));
+    min-width: min(11rem, var(--files-visible-width, 100vw - 1rem));
+    max-width: min(20rem, var(--files-visible-width, 100vw - 1rem));
     padding: .25rem;
     background: var(--panel-solid);
     color: var(--text);

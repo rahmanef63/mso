@@ -19,7 +19,19 @@ export async function checkTouchActions(page, files, menu, pad) {
     const label = row.querySelector("span").getBoundingClientRect();
     return [target.width, target.height, icon.width, icon.height, label.x - target.x];
   }));
-  for (const row of geometry) assert.deepEqual(row, [pad ? 222 : 206, 44, 28, 20, pad ? 46 : 42]);
+  for (const [index, row] of geometry.entries()) {
+    if (index < 3) {
+      assert.ok(Math.abs(row[0] - 206 / 3) < .1);
+      assert.deepEqual(row.slice(1, 4), [56, 22, 22]);
+    } else assert.deepEqual(row, [pad ? 222 : 206, 44, 28, 20, pad ? 46 : 42]);
+  }
+  const quick = await panel.locator(".entry-quick").boundingBox();
+  assert.deepEqual([quick.x - box.x, quick.y - box.y, quick.width, quick.height], [10, 10, 218, 56]);
+  assert.equal(await panel.getByRole("separator").count(), 2);
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await panel.evaluate((node) => node.ownerDocument.activeElement.innerText.trim()), "Preview");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await panel.evaluate((node) => node.ownerDocument.activeElement.innerText.trim()), "Open");
   const download = panel.getByRole("link", { name: "Download", exact: true });
   assert.equal(await download.getAttribute("download"), "file.txt");
   const href = new URL(await download.getAttribute("href"), page.url());
