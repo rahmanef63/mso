@@ -171,11 +171,25 @@
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell)
     .ios-status-bar.workspace-header.is-native-app-spacer {
     --safe-top: env(safe-area-inset-top, 0px);
-    /* Leave breathing room below a cutout, with no extra band on a flat screen. */
-    height: calc(var(--safe-top) + min(4px, var(--safe-top)));
-    min-height: calc(var(--safe-top) + min(4px, var(--safe-top)));
-    padding: 0;
+    height: var(--spacer-height, var(--safe-top));
+    min-height: var(--spacer-height, var(--safe-top));
+    padding: var(--spacer-padding, 0);
     overflow: hidden;
+  }
+
+  /* Leave the cutout clear for pull-down. Keyboard focus reveals the real
+     Control Center button in its own row, never on top of the Files tools. */
+  :global(.ios-shell[data-sheet-app="files"]) .ios-status-bar.workspace-header.is-native-app-spacer {
+    --files-inset: calc(var(--safe-top) + min(4px, var(--safe-top)));
+    --spacer-height: var(--files-inset);
+    &:not(:focus-within) > .ios-status-actions.session-actions {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    &:focus-within {
+      --spacer-height: calc(var(--files-inset) + 44px);
+      --spacer-padding: var(--files-inset) var(--bar-right, 0px) 0 var(--bar-left, 0px);
+    }
   }
 
   /* Never let the strip's flex children peek into the real iOS status bar. */
