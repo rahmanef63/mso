@@ -63,6 +63,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `mcp` retain response digests and headers for archived parity checks
 - `files` share touch geometry helpers within the file size limit
 - `files` await measured viewport before comparing toolbar coordinates
 - `files` exercise Finder tile selection and explicit iOS Select
@@ -75,6 +76,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Other**
 
+- Serve public MCP client metadata in the Rust development server
 - Keep the split search regression with the other search journeys
 - Reserve both iPad shell edges during inline folder search
 - Use the native tooltip for the scoped folder action alongside its named group

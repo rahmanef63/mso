@@ -8,7 +8,7 @@
 //!
 //! [`Catalog::connection_catalog`] returns the same JSON as `connectionCatalog()` in
 //! TypeScript. `tests/parity.rs` checks that against a dump of the TypeScript output,
-//! so the two cannot drift while both exist. No route serves this crate yet.
+//! so the two cannot drift while both exist. The MCP client document reuses the origin validator only.
 
 mod catalog;
 mod google;
