@@ -730,10 +730,14 @@ name = "mso-server"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "http-body-util",
+ "mso-infra",
  "mso-integrations",
  "mso-session",
  "mso-shell-core",
+ "reqwest",
+ "ring",
  "serde",
  "serde_json",
  "tokio",

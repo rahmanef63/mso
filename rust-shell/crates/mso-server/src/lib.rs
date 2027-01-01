@@ -11,6 +11,7 @@
 
 mod apps;
 pub mod auth_me;
+pub mod catalog;
 pub mod config;
 pub mod fixture;
 pub mod health;
@@ -83,6 +84,7 @@ pub fn app(
     bun: sys::BunOrigin,
     sessions: Arc<SessionSource>,
 ) -> Router {
+    let installation = catalog::routes(sessions.clone(), bun.clone());
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
         .route(mso_shell_core::ownership::APPS, any(apps::read))
@@ -111,4 +113,5 @@ pub fn app(
         .route("/sw.js", get(worker))
         .fallback(routes::not_ported)
         .with_state(runtime)
+        .merge(installation)
 }

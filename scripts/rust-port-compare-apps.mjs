@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The real Bun router, a disposable home, no provider requests. Only /apps
-// has a native handler. /app-catalog records the owner-only Bun contract.
+// The real Bun router in a disposable home. Never send a live provider request.
+// Native successful snapshots and TTLs use the shared Rust and Bun fixtures.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -90,6 +90,22 @@ try {
   await checkCatalog(bun.port, identities[3], 403, { error: "owner_required" }, 1);
   await checkCatalog(bun.port, identities[5], 200, remote, 1);
   await checkCatalog(bun.port, identities[5], 200, remote, 1, "HEAD");
+  // Compare denied reads and method handling before stopping Bun. The owner
+  // success path is exercised through the injected loader, never a public URL.
+  const probes = identities.slice(0, 5).map(([name, headers, status]) =>
+    [name, headers, status, "GET", catalog + "?category=all"]);
+  probes.push(["viewer HEAD", signed(3), 403, "HEAD", catalog],
+    ["viewer slash", signed(3), 403, "GET", catalog + "/"],
+    ["anonymous slash", {}, 401, "GET", catalog + "/"],
+    ["method", { "Sec-Fetch-Site": "same-origin" }, 405, "POST", catalog],
+    ["cross-site", { "Sec-Fetch-Site": "cross-site" }, 403, "POST", catalog]);
+  const protectedReads = [];
+  for (const [name, headers, status, method, target] of probes) {
+    const reply = await snapshot(bun.port, target, headers, method);
+    assert.equal(reply.status, status, name);
+    protectedReads.push({ name, target, method, reply });
+  }
+  assert.equal(reads(), "1");
   const variants = identities.map(([name, headers, status]) =>
     [name, headers, status === 401 ? 401 : 200, "GET", apps]);
   variants.push(["query", signed(1), 200, "GET", apps + "?all=true"],
@@ -112,7 +128,7 @@ try {
   const offline = await startBun("offline");
   await checkCatalog(offline.port, identities[5], 200, { status: "unavailable", entries: [] }, 2);
   // An undecidable session must go back to Bun. The native marker must be absent.
-  let fallback;
+  let fallback, ownerFallback;
   if (!process.argv.includes("--baseline")) {
     const port = await freePort();
     const proxy = launch(bin("mso-server"), [], { MSO_SERVER_PORT: String(port),
@@ -120,6 +136,10 @@ try {
     await ready(port, "/api/health");
     fallback = await snapshot(port, apps, signed(1));
     assert.deepEqual(fallback, baseline.find(r => r.name === "owner").reply);
+    ownerFallback = await snapshot(port, catalog + "?category=all", signed(1));
+    const { status, body, headers, handler } = results.at(-1);
+    assert.deepEqual(ownerFallback, { status, body, headers, handler });
+    assert.equal(reads(), "111");
     await stop(proxy);
   }
   await stop(offline.child);
@@ -133,11 +153,17 @@ try {
       assert.deepEqual({ ...actual, handler: null }, row.reply, row.name);
       row.actual = actual;
     }
-    const unported = await snapshot(port, catalog, signed(1));
+    for (const [i, row] of protectedReads.entries()) {
+      const actual = await snapshot(port, row.target, probes[i][1], row.method);
+      assert.equal(actual.handler, "app-catalog", row.name);
+      assert.deepEqual({ ...actual, handler: null }, row.reply, row.name);
+      row.actual = actual;
+    }
+    const unported = await snapshot(port, catalog + "/extra", signed(1));
     assert.equal(unported.status, 404);
     assert.equal(JSON.parse(unported.body).error, "not_ported");
   }
-  console.log(JSON.stringify({ catalog: results, apps: baseline, fallback }, null, 2));
+  console.log(JSON.stringify({ catalog: results, protectedReads, ownerFallback, apps: baseline, fallback }, null, 2));
 } finally {
   await Promise.all(children.map(stop));
   rmSync(scratch, { recursive: true, force: true });

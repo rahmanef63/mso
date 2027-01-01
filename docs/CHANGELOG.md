@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` serve the owner installation catalog on the development router
 - `server` serve runtime apps and record the owner catalog contract
 - `rust` gate optional changelog reads on a live session and matching checkout
 - `rust` serve the versioned browser worker on loopback with explicit cockpit opt-in
