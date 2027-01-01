@@ -110,7 +110,10 @@ async fn app_read_never_grants_an_uncertain_session() {
     let (status, native, _) = read(path, None, sessions(&state), "session=a.b").await;
     assert_eq!((status, native), (StatusCode::BAD_GATEWAY, false));
     let (status, native, body) = read("/api/v1/app-catalog", None, sessions(&state), "").await;
-    assert_eq!((status, native), (StatusCode::NOT_FOUND, false));
-    assert!(body.contains("not_ported"));
+    assert_eq!((status, native), (StatusCode::UNAUTHORIZED, true));
+    assert_eq!(body, r#"{"error":"unauthorized"}"#);
+    let (status, native, _) =
+        read("/api/v1/app-catalog", None, sessions(&state), "session=a.b").await;
+    assert_eq!((status, native), (StatusCode::BAD_GATEWAY, false));
     std::fs::remove_dir_all(home).unwrap();
 }
