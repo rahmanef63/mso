@@ -141,7 +141,7 @@
   {:else}
     {@const ready = view}
     {#if creatingFolder}
-      <FilesNewFolderForm {uid} path={ready.path} busy={ready.busy} error={ready.actionError} bind:name={newFolderName}
+      <FilesNewFolderForm {uid} path={ready.path} entries={ready.entries} busy={ready.busy} error={ready.actionError} bind:name={newFolderName}
         bind:inputEl={newFolderInput} onSubmit={(e) => void actions.submitNewFolder(e)} onClearError={() => controller?.clearFeedback()}
         onCancel={() => { creatingFolder = false; newFolderName = ""; controller?.clearFeedback(); }} />
     {:else}

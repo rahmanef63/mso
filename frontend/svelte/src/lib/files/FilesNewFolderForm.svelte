@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import "./files-folder-sheet.css";
+  import { validateNewFolderName } from "./files-path-utils.ts";
   let {
-    uid, busy, path, error, name = $bindable(""), inputEl = $bindable(undefined),
+    uid, busy, path, entries, error, name = $bindable(""), inputEl = $bindable(undefined),
     onSubmit, onCancel, onClearError,
   }: {
     uid: string;
     busy: boolean;
     path: string;
+    entries: readonly { name: string }[];
     error: string | null;
     name: string;
     inputEl: HTMLInputElement | undefined;
@@ -16,6 +18,8 @@
     onClearError: () => void;
   } = $props();
 
+  // Only a rejected name requires a correction. A temporary write failure can be retried.
+  const rejectedName = $derived(Boolean(error && validateNewFolderName(name, entries)));
   let dialog: HTMLDialogElement;
   let expanded = $state(false);
   let drag: { id: number; y: number } | undefined;
@@ -64,7 +68,7 @@
     <code id={`${uid}-location`}>{path}</code>
     <label for={`${uid}-new-folder`}>Folder name</label>
     <input id={`${uid}-new-folder`} type="text" bind:value={name} bind:this={inputEl}
-      aria-invalid={Boolean(error)} aria-describedby={error ? `${uid}-invalid` : undefined}
+      aria-invalid={rejectedName} aria-describedby={error ? `${uid}-invalid` : undefined}
       autocomplete="off" spellcheck="false" autocapitalize="off" readonly={busy}
       oninput={() => { if (error) onClearError(); }} />
     {#if error}<p role="alert" id={`${uid}-invalid`}>{error}</p>{/if}
@@ -72,7 +76,7 @@
       <button type="button" disabled={busy} onclick={onCancel} aria-label="Cancel" title="Cancel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-xmark" /></svg><span>Cancel</span>
       </button>
-      <button type="submit" class="primary" disabled={busy} aria-label={busy ? "Creating…" : "Create"} title="Create">
+      <button type="submit" class="primary" disabled={busy || rejectedName} aria-label={busy ? "Creating…" : "Create"} title="Create">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#g-check" /></svg><span>{busy ? "Creating…" : "Create"}</span>
       </button>
     </footer>
@@ -91,6 +95,8 @@
   label, footer { margin-top: var(--feature-gap); }
   input { min-width: 0; width: 100%; }
   input[aria-invalid=true] { border-color: var(--danger); }
+  .folder-dialog input[aria-invalid=true]:focus { outline-color: var(--danger); }
+  .folder-dialog button.primary:disabled { background: var(--fill); color: var(--muted); opacity: 1; }
   p { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
   footer { justify-content: end; flex-wrap: wrap; }
 

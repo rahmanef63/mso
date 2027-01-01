@@ -21,18 +21,19 @@
     function position() {
       const rect = trigger.getBoundingClientRect();
       const margin = touch ? 16 : 8;
+      const gap = touch && panel.closest(".entry-menu-wrap") ? margin : 4;
       const left = (viewport?.offsetLeft ?? 0) + margin;
       const top = (viewport?.offsetTop ?? 0) + margin;
       const right = left + (viewport?.width ?? window.innerWidth) - 2 * margin;
       const bottom = top + (viewport?.height ?? window.innerHeight) - 2 * margin;
-      const spaceBelow = bottom - rect.bottom - 4;
-      const spaceAbove = rect.top - top - 4;
+      const spaceBelow = bottom - rect.bottom - gap;
+      const spaceAbove = rect.top - top - gap;
       const up = spaceBelow < panel.scrollHeight && spaceAbove > spaceBelow;
       const available = Math.min(bottom - top, up ? spaceAbove : spaceBelow);
       panel.style.maxHeight = `${Math.max(0, available)}px`;
       panel.style.setProperty("--files-visible-width", `${Math.max(0, right - left)}px`);
       const { offsetHeight: height, offsetWidth: width } = panel;
-      const y = up ? rect.top - height - 4 : rect.bottom + 4;
+      const y = up ? rect.top - height - gap : rect.bottom + gap;
       panel.style.top = `${Math.max(top, Math.min(y, bottom - height))}px`;
       // Prefer the window edge. A narrow window can borrow space from the visible viewport.
       const windowRight = Math.min(right, finder?.getBoundingClientRect().right ?? right);
