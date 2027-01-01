@@ -1,3 +1,5 @@
+@import "./finder-disclosure.css";
+@import "./finder-tree.css";
 .files-shell.is-finder .list-thumbnail {
   display: grid;
   flex: none;
@@ -11,20 +13,27 @@
   height: 14px;
   object-fit: contain;
 }
-
 /* The compact Finder list uses the window width for density and the actual
    table width for column visibility when preview or split panes are open. */
 @media (hover: hover) and (pointer: fine) {
-  @container files-shell (min-width: 800px) {
+  :root[data-high-contrast="true"] .files-shell.is-finder { --finder-min-pitch: 24px; }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .files-shell.is-finder { --finder-min-pitch: 24px; }
+  }
+  @container files-shell (min-width: 0px) {
     .files-shell.is-finder .finder-table-shell.is-finder-table {
-      --finder-pitch: max(20px, calc(1.25rem * var(--text-zoom, 1)));
+      --finder-pitch: max(var(--finder-min-pitch, 20px), calc(1.25rem * var(--text-zoom, 1)));
       --finder-head: max(28px, calc(1.75rem * var(--text-zoom, 1)));
       --finder-stripe: color-mix(in srgb, var(--text) 5%, var(--bg));
       --finder-corner: .5rem;
+      /* At large text sizes give Date and Kind part of the Size column.
+         Keep the normal three 140px columns and the same room for names. */
       --finder-meta: max(140px, 8.75rem);
-      --file-columns: minmax(0, 1fr) repeat(3, var(--finder-meta));
+      --finder-label: max(var(--finder-meta), calc(8rem * var(--text-zoom, 1)));
+      --finder-size: max(7rem, calc(3 * var(--finder-meta) - 2 * var(--finder-label)));
+      --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) var(--finder-label);
       --file-action: var(--finder-pitch);
-      --file-check: 21px;
+      --file-check: max(21px, var(--finder-pitch));
       display: flex;
       flex-direction: column;
       flex: 1 1 auto;
@@ -36,6 +45,9 @@
       /* files-window measures the scrolling ancestor of the ul. */
       overflow: auto;
       scroll-padding-top: var(--finder-head);
+      /* Keep the same 12px strip with overlay and classic scrollbars.
+         This keeps the trailing row target clear of the frame's resize handle. */
+      padding-inline-end: max(0px, 12px - var(--finder-gutter, 0px));
       /* The last row must clear the frame's bottom resize handle. */
       padding-block-end: var(--window-resize-inset, 0px);
 
@@ -52,6 +64,7 @@
         margin-bottom: 3px;
         box-shadow: inset 0 -1px color-mix(in srgb, var(--sep) 45%, transparent);
       }
+      &:has(> [data-view-mode="list"]) .finder-list-head { margin-bottom: 1px; }
       & .finder-col-btn {
         position: relative;
         min-height: var(--finder-head);
@@ -63,7 +76,7 @@
         font-weight: 510;
         line-height: 1.2727;
       }
-      & .finder-col-btn.is-name { padding-left: 50px; }
+      & .finder-col-btn.is-name { padding-left: calc(29px + var(--file-check)); }
       & .finder-col-btn:not(.is-name)::before {
         content: "";
         position: absolute;
@@ -102,7 +115,7 @@
         padding-inline: 10px 0;
       }
       /* The inset is visual only. Keep the content grid aligned to the header. */
-      & .entry-list > .entry-item[data-entry-row]:not(.is-drop-target) {
+      & .entry-list > .entry-item:is([data-entry-row],[data-finder-parent]):not(.is-drop-target) {
         background: transparent;
       }
       & .entry-item::before {
@@ -138,21 +151,25 @@
       }
       & .entry-check { width: 13px; height: 13px; }
       & .entry-name { gap: 6px; padding-right: 8px; }
-      & :is(.folder-glyph, .list-media-dot, .doc-card) {
-        width: 14px;
-        height: 14px;
+      & :is(.folder-glyph, .doc-card) {
+        width: 18px;
+        height: 18px;
         min-width: 0;
         flex: none;
       }
       & .doc-card-ext {
-        width: 12px;
-        height: 14px;
+        width: 14px;
+        height: 16px;
         border-radius: 0;
         font-size: 0;
         padding: 0;
-        border: 1px solid var(--border);
-        background: linear-gradient(var(--panel-solid) 60%, var(--badge-color) 60%);
-        clip-path: polygon(0 0, 65% 0, 100% 30%, 100% 100%, 0 100%);
+        border: 1px solid color-mix(in srgb, var(--label) 35%, var(--panel-solid));
+        background:
+          linear-gradient(45deg, var(--muted) 49%, transparent 50%) top right / 4px 4px no-repeat,
+          linear-gradient(var(--muted), var(--muted)) center 5px / 6px 1px no-repeat,
+          linear-gradient(var(--muted), var(--muted)) center 7px / 6px 1px no-repeat,
+          linear-gradient(var(--panel-solid) 75%, var(--badge-color) 75%);
+        clip-path: polygon(0 0, 62% 0, 100% 32%, 100% 100%, 0 100%);
       }
       & :is(.entry-label, .finder-cell-date, .finder-cell-size, .finder-cell-kind) {
         font-size: var(--compact-body);
@@ -161,56 +178,6 @@
       }
       & .finder-cell-kind { padding-right: 34px; }
 
-      /* Outline shares the list grid and header. Its disclosure replaces the checkbox. */
-      &[data-view-mode="tree"] {
-        --view-row: var(--finder-pitch);
-        --view-check: var(--finder-pitch);
-        --tree-open-height: var(--finder-pitch);
-        --tree-open-padding: 0;
-        --file-gap: 0;
-        & .finder-list-head { min-height: var(--finder-head); }
-        & .finder-col-btn.is-name { padding-left: 50px; }
-        & .finder-col-btn.is-size, & .finder-cell-size { text-align: start; }
-        & .tree-item { padding: 0; }
-        & .finder-tree-list > .tree-item:not(.is-drop-target) { background: transparent; }
-        & .tree-name-cell {
-          gap: 0;
-          padding-inline-start: calc(10px + clamp(0px, var(--tree-depth) * 1rem, 40%));
-        }
-        & .tree-open-btn {
-          height: auto;
-          gap: 5px;
-          color: inherit;
-          background: transparent;
-        }
-        & .list-thumbnail { margin-inline: -1px; }
-        & .tree-open-btn :is(.folder-glyph, .doc-card) { margin-inline: 1px; }
-        & .entry-label, & :is(.finder-cell-date, .finder-cell-size, .finder-cell-kind) {
-          line-height: var(--finder-pitch);
-          font-size: var(--compact-body);
-          font-weight: 510;
-        }
-      }
-
-      /* Paint empty space without adding rows to selection or virtualization. */
-      & .entry-list::after {
-        content: "";
-        flex: 1;
-        margin-inline: 10px;
-        pointer-events: none;
-        --period: calc(2 * var(--finder-pitch));
-        --end: var(--finder-stripe) 94%, transparent 100%;
-        background-image:
-          radial-gradient(ellipse 8px calc(var(--finder-pitch) / 2) at right 25%, var(--end)),
-          linear-gradient(var(--finder-stripe) 50%, transparent 50%),
-          radial-gradient(ellipse 8px calc(var(--finder-pitch) / 2) at left 25%, var(--end));
-        background-repeat: repeat-y;
-        background-size: 8px var(--period), calc(100% - 16px) var(--period), 8px var(--period);
-        background-position: left top, center top, right top;
-      }
-      & .entry-list:has(> .finder-stripe:last-child)::after {
-        background-position-y: var(--finder-pitch);
-      }
     }
     @supports selector(::-webkit-scrollbar) {
       .files-shell.is-finder .finder-table-shell.is-finder-table {

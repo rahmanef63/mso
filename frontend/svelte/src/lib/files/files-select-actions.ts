@@ -31,8 +31,8 @@ function draftHeld(): boolean {
   return true;
 }
 
-function openFile(target: FsEntryMeta | string): void {
-  if (!draftHeld()) void deps.controller?.openFile(target);
+function openFile(target: FsEntryMeta | string, listed?: FsEntryMeta): void {
+  if (!draftHeld()) void deps.controller?.openFile(target, listed);
 }
 function goParent(): void {
   if (!draftHeld()) void deps.controller?.goParent();
@@ -100,7 +100,21 @@ function handleActivateEntry(entry: FsEntryMeta, event?: MouseEvent): void {
     deps.selectedName ??= entry.name;
     return;
   }
-  if (action === "select") { deps.openMenuName = null; selectNames([entry.name]); return; }
+  if (action === "select") {
+    const current = deps.view;
+    if (current.kind === "ready" && current.preview.kind !== "idle"
+      && current.preview.path !== joinFsPath(current.path, entry.name)) {
+      // An open inspector follows a single selection. A closed one stays closed.
+      if (draftHeld()) return;
+      deps.editing = false;
+      deps.editPath = null;
+      if (entry.kind === "dir") deps.controller?.closePreview();
+      else void deps.controller?.openFile(entry);
+    }
+    deps.openMenuName = null;
+    selectNames([entry.name]);
+    return;
+  }
   if (draftHeld()) return;
   deps.selectedName = entry.name;
   deps.openMenuName = null;

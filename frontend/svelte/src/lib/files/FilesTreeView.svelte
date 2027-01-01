@@ -29,7 +29,7 @@
     onSortColumn: (field: SortField) => void;
     onActivate: (entry: FsEntryMeta, event?: MouseEvent) => void;
     onNavigatePath: (path: string) => void;
-    onPreviewPath: (fullPath: string) => void;
+    onPreviewPath: (fullPath: string, entry: FsEntryMeta) => void;
     onSelectNames: (names: string[]) => void;
     tapOpens?: boolean;
   } = $props();
@@ -39,6 +39,7 @@
   const expanded = new SvelteSet<string>();
   let activePath = $state<string | null>(null);
   let tree = $state<HTMLUListElement>();
+  let tableWidth = $state(0), clientWidth = $state(0);
 
   $effect(() => {
     const current = branches;
@@ -106,7 +107,7 @@
     onSelectNames([]);
     if (pickAction(event, { tapOpens, again }) !== "open") return;
     if (row.entry.kind === "dir") onNavigatePath(row.fullPath);
-    else onPreviewPath(row.fullPath);
+    else onPreviewPath(row.fullPath, row.entry);
   }
 </script>
 
@@ -116,7 +117,9 @@
       activate={handleRowClick} {onNavigatePath} onSelectNames={(names) => { activePath = null; onSelectNames(names); }} />
   {/key}
 {:else}
-<div class="finder-table-shell" class:is-finder-table={variant === "finder"} data-view-mode="tree">
+<div class="finder-table-shell" class:is-finder-table={variant === "finder"} data-view-mode="tree"
+  bind:offsetWidth={tableWidth} bind:clientWidth={clientWidth}
+  style:--finder-gutter={variant === "finder" ? (tableWidth - clientWidth) + "px" : undefined}>
   <FilesSortHeader {sortField} {sortDir} {onSortColumn} />
   <ul class="entry-list finder-tree-list" bind:this={tree} role="tree" aria-multiselectable="true" aria-label="Folder tree">
     {#each rows as row, index (row.fullPath)}

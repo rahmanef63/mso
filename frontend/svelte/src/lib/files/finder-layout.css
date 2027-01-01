@@ -1,11 +1,15 @@
 .files-shell.is-finder .finder-rail-toggle { display: none; }
 
 @media (hover: hover) and (pointer: fine) {
+  .files-shell.is-finder[data-window-layout="finder"] {
+    container-name: files-shell;
+    background: var(--panel-solid);
+  }
   @container finder-window (min-width: 800px) {
-    .files-shell.is-finder {
-      container-name: files-shell;
+    .files-shell.is-finder[data-window-layout="finder"] {
       --finder-inset: var(--finder-rail);
-      font-family: var(--font-sans);
+      --finder-title-reserve: var(--window-title-height);
+      font-family: var(--shell-font);
       letter-spacing: normal;
       background: linear-gradient(to right, transparent var(--finder-inset), var(--panel-solid) var(--finder-inset));
     }
@@ -21,7 +25,8 @@
         inset: 0 auto 0 0;
         width: var(--finder-inset);
         pointer-events: none;
-        background: color-mix(in srgb, var(--sidebar) 42%, var(--panel-solid));
+        /* Keep contrast stable over both light and dark wallpapers. */
+        background: color-mix(in srgb, var(--sidebar) 7%, color-mix(in srgb, var(--panel-solid) 64%, var(--label)));
         backdrop-filter: blur(var(--blur)) saturate(35%);
         -webkit-backdrop-filter: blur(var(--blur)) saturate(35%);
         box-shadow: inset -1px 0 var(--sep);
@@ -48,8 +53,8 @@
       & > .drop-banner.hint-at-top { inset-inline-start: var(--finder-controls); }
       & > .finder-toolbar.files-toolbar {
         margin-left: var(--finder-controls);
-        min-height: 55px;
-        padding: 8px 8px 11px 18px;
+        min-height: var(--window-title-height);
+        padding: 0 8px 0 18px;
         border: 0;
       }
       & > :not(.finder-toolbar, .finder-rail-toggle, .files-overlay-backdrop, .sr-only, .files-shelf-dock, dialog, [popover], .drop-banner) {
@@ -74,6 +79,14 @@
         background: transparent;
       }
       & > .finder-rail-toggle[aria-expanded="false"] ~ .files-body .files-sidebar { display: none; }
+      & > .finder-rail-toggle[aria-expanded="false"] ~ .files-toolbar.finder-toolbar {
+        padding-inline-start: 0;
+      }
+    }
+  }
+
+  @container files-shell (min-width: 0px) {
+    .files-shell.is-finder {
       & .files-main:not(.has-split):has(> .entry-pane > .is-finder-table) {
         padding: 0;
         gap: 0;
@@ -100,6 +113,81 @@
         overflow: hidden;
         clip-path: inset(50%);
       }
+      & > .finder-pathbar {
+        background: var(--panel-solid);
+        color: var(--muted);
+        min-height: 24px;
+        & .footer-meta { flex-shrink: 1; min-width: 0; }
+        & .status-count { white-space: nowrap; }
+        & .status-usage { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      }
+      & > .files-controls-wrap.has-selection {
+        padding: 4px 10px;
+        & .compact-btn {
+          min-height: 24px;
+          padding-block: 2px;
+        }
+      }
+    }
+  }
+  @container files-shell (min-width: 800px) {
+    /* Keep the inspector inside the existing window and let its body scroll.
+       A stack of full-width facts also works for translated kind names. */
+    .files-shell.is-finder .files-main.has-preview:not(.has-split) {
+      gap: 0;
+      grid-template-columns: minmax(0, 1fr) clamp(17rem, 33%, 23rem);
+      & > .preview-pane {
+        align-self: stretch;
+        align-content: start;
+        grid-auto-rows: max-content;
+        grid-template-columns: minmax(0, 1fr);
+        border: 0;
+        border-inline-start: 1px solid var(--sep);
+        border-radius: 0;
+        background: var(--panel-solid);
+        padding: 1rem;
+      }
+      & .preview-header { align-items: start; }
+      & .preview-actions { gap: 4px; }
+      & .preview-actions > button {
+        min-height: 28px;
+        min-width: 28px;
+        font-size: var(--feature-command-type);
+      }
+      & .preview-actions > .file-command {
+        padding: 0;
+        width: 28px;
+        height: 28px;
+        background: var(--fill);
+        color: var(--label);
+      }
+      & .preview-actions > .file-command svg { width: 16px; height: 16px; }
+      & .preview-actions > [aria-label="Close preview"] { font-size: 1.125rem; padding: 0; }
+      & .ql-markdown { padding: 0; background: transparent; border: 0; max-height: none; }
+      & .ql-meta-strip {
+        order: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        border-block: 1px solid var(--sep);
+        padding-block: .375rem;
+      }
+      & .ql-meta-strip > div {
+        display: grid;
+        grid-template-columns: minmax(5rem, 1fr) minmax(0, 2fr);
+        background: transparent;
+        padding: .125rem 0;
+        gap: .5rem;
+      }
+      & .ql-meta-strip :is(dt, dd) {
+        margin: 0;
+        font-size: var(--feature-command-type);
+        letter-spacing: normal;
+        text-transform: none;
+        font-weight: 400;
+      }
+      & .ql-meta-strip dt { color: var(--muted); }
+      & .ql-meta-strip dd { text-align: end; font-variant-numeric: tabular-nums; }
     }
   }
 }

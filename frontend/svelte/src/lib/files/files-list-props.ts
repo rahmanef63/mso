@@ -1,0 +1,38 @@
+import type { FsEntryMeta } from "./files-api.ts";
+
+export type ListProps = {
+  listing?: readonly FsEntryMeta[];
+  showHidden?: boolean;
+  onNavigatePath?: (path: string) => void;
+  onPreviewPath?: (path: string, entry?: FsEntryMeta) => void;
+  entries: readonly FsEntryMeta[];
+  dirPath: string;
+  busy: boolean;
+  variant: string;
+  uid: string;
+  selectedName: string | null;
+  selectedNames: ReadonlySet<string>;
+  previewName: string | null;
+  previewPath?: string | null;
+  openMenuName: string | null;
+  renamingName: string | null;
+  renameDraft: string;
+  confirmDeleteName: string | null;
+  sortField?: "name" | "size" | "mtime" | "kind";
+  sortDir?: "asc" | "desc";
+  onSortColumn?: (field: "name" | "size" | "mtime" | "kind") => void;
+  onSelectNames: (names: string[]) => void;
+  onToggleSelect: (name: string) => void;
+  onActivate: (entry: FsEntryMeta, event?: MouseEvent) => void;
+  onPreview: (entry: FsEntryMeta) => void;
+  onToggleMenu: (name: string) => void;
+  onCloseMenu: () => void;
+  onStartRename: (name: string) => void;
+  onSubmitRename: (name: string) => void;
+  onCancelRename: () => void;
+  onCopyPath: (name: string) => void;
+  onZipEntry: (name: string) => void;
+  onStartDelete: (name: string) => void;
+  onConfirmDelete: (name: string) => void;
+  onCancelDelete: () => void;
+};

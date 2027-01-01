@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import FilesMenu from "./FilesMenu.svelte";
   import { bytes } from "../format.ts";
   import type { FilePreviewState } from "./files-controller.ts";
   import { buildRawFileUrl } from "./files-extended-api.ts";
@@ -9,6 +10,8 @@
 
   let {
     uid,
+    finder = false, iosReader = false,
+    viewAction,
     preview,
     busy,
     editing,
@@ -22,6 +25,8 @@
     onClose,
   }: {
     uid: string;
+    finder?: boolean; iosReader?: boolean;
+    viewAction?: Snippet;
     preview: Exclude<FilePreviewState, { kind: "idle" }>;
     busy: boolean;
     editing: boolean;
@@ -75,6 +80,14 @@
   );
 </script>
 
+{#snippet fileActions()}
+  <button type="button" class="compact-btn" onclick={() => onCopyPath(preview.path)}>Copy path</button>
+  {#if rawUrl}
+    <a class="compact-link" href={rawUrl} download={preview.name}>Download</a>
+  {/if}
+  {@render viewAction?.()}
+{/snippet}
+
 <aside class="preview-pane" aria-label={`Preview of ${preview.name}`} data-quick-look>
   <header class="preview-header">
     <div class="preview-meta">
@@ -82,14 +95,16 @@
       <code title={preview.path}>{preview.path}</code>
     </div>
     <div class="preview-actions">
-      <button type="button" class="compact-btn" onclick={() => onCopyPath(preview.path)}>Copy path</button>
-      {#if rawUrl}
-        <a class="compact-link" href={rawUrl} download={preview.name}>Download</a>
+      {#if !finder && !iosReader}{@render fileActions()}{/if}
+      {@render headerActions?.()}
+      {#if finder || iosReader}
+        <FilesMenu label="More preview actions" iconOnly>{@render fileActions()}</FilesMenu>
       {/if}
-      {#if headerActions}
-        {@render headerActions()}
-      {/if}
-      <button type="button" class="compact-btn" disabled={busy} onclick={onClose}>Close preview</button>
+      <button type="button" class="compact-btn" aria-label="Close preview" title="Close preview"
+        disabled={busy} onclick={onClose}>
+        {#if iosReader}<svg class="reader-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-check" /></svg>{/if}
+        <span>{iosReader ? "Done" : finder ? "×" : "Close preview"}</span>
+      </button>
     </div>
   </header>
 
@@ -147,11 +162,11 @@
       {/if}
     </div>
   {:else if mediaKind === "markdown"}
-    <div class="ql-md-toolbar">
-      <button type="button" class="compact-btn" class:active={mdFormatted} onclick={() => { mdFormatted = true; }}>
+    <div class="ql-md-toolbar" role="group" aria-label="Markdown view">
+      <button type="button" class={["compact-btn", { active: mdFormatted }]} aria-pressed={mdFormatted} onclick={() => { mdFormatted = true; }}>
         Formatted
       </button>
-      <button type="button" class="compact-btn" class:active={!mdFormatted} onclick={() => { mdFormatted = false; }}>
+      <button type="button" class={["compact-btn", { active: !mdFormatted }]} aria-pressed={!mdFormatted} onclick={() => { mdFormatted = false; }}>
         Source
       </button>
     </div>

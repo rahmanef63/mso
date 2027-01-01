@@ -16,7 +16,7 @@
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
   import { usesPadLayout, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
-  import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
+  import { installDemoFetch, isDemoMode, uninstallDemoFetch, initialPreviewDevice, isFilesIPadPreview, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
   import { CHROME_PROFILES, readPhoneScreen, shellSurfaceWidth, type ChromeChoice } from "./chrome-profile";
@@ -203,7 +203,8 @@
   let shellPrefs = $state<ShellPrefs>({ ...DEFAULT_SHELL_PREFS });
   let hadLocalShellChoice = $state(false);
   let mobileChoiceStored = $state(false);
-  let demoPreviewDevice = $state<PreviewDevice>("desktop");
+  const initialDevice = initialPreviewDevice(DEMO_ACTIVE, DEMO_ACTIVE ? window.location.search : "");
+  let demoPreviewDevice = $state<PreviewDevice>(initialDevice);
   let bannerHeight = $state(0);
   let viewportWidth = $state(typeof window === "undefined" ? 1440 : window.innerWidth);
   let windowHeight = $state(900);
@@ -679,8 +680,12 @@
     // not already carry. Idempotent, so a second boot writes nothing.
     if (!DEMO_ACTIVE) applyDockMigration(getShellStorage());
 
-    const local = DEMO_ACTIVE
-      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: false, corrupt: false }
+    const filesIPad = DEMO_ACTIVE && isFilesIPadPreview(BUILD_MODE, window.location);
+    const local: ReturnType<typeof readLocalShellPrefs> = DEMO_ACTIVE
+      ? {
+        prefs: filesIPad ? { ...DEFAULT_SHELL_PREFS, override: "ios" } : { ...DEFAULT_SHELL_PREFS },
+        hadStored: filesIPad, mobileExplicit: filesIPad || initialDevice === "phone", corrupt: false,
+      }
       : readLocalShellPrefs();
     shellPrefs = local.prefs;
     hadLocalShellChoice = local.hadStored;

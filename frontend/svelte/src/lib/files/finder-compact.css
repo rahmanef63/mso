@@ -1,7 +1,27 @@
-/* Compact desktop window, Examples 4440:8163. Keep MSO's rail and window controls
-   reservation. Address editing and larger text may grow the title row. */
+/* Below the shared title row, the navigation button owns the drawer.
+   Keep this breakpoint in step with finder-window.css. */
+@container (width < 800px) {
+  .files-shell.is-finder {
+    & .files-toolbar button.file-command.sidebar-switch { display: inline-flex; }
+    & > .files-body.has-sidebar {
+      grid-template-columns: minmax(0, 1fr);
+      position: relative;
+    }
+    & > .files-body .files-sidebar:not(.open) { display: none; }
+    & > .files-body .files-sidebar.open {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: min(90%, var(--feature-sidebar-width));
+      z-index: 4;
+      background: var(--panel-solid);
+      box-shadow: var(--shadow-pop);
+      & > * { flex-shrink: 0; }
+    }
+  }
+}
 @media (hover: hover) and (pointer: fine) {
-  @container files-shell (800px <= width < 1050px) {
+  /* Compact desktop, macOS 27 example #676. Keep MSO's window controls. */
+  @container files-shell (width < 1050px) {
     .files-shell.is-finder {
       & > .finder-rail-toggle {
         left: calc(var(--finder-controls) - 38px);
@@ -11,14 +31,9 @@
 
       & > .files-toolbar.finder-toolbar {
         --file-action: max(24px, 1.5em);
-        grid-template-columns: minmax(0, 1fr) var(--file-action) auto 130px;
-        min-height: var(--window-title-height);
-        padding: 8px 8px 8px 18px;
-        font-size: calc(var(--feature-command-type) * var(--text-zoom, 1));
+        --finder-search-height: var(--file-action);
 
-        & :is(.files-nav, .files-tools) { gap: 0; }
-        & :is(.files-nav, .files-tools)::before { height: var(--file-action); }
-        & .files-nav { padding-inline-start: 1px; }
+        & .files-nav { gap: 0; padding-inline-start: 1px; }
         & .files-nav::before { width: 121px; }
         & .files-nav:has(form)::before { width: 91px; }
         & .files-nav > .file-command,
@@ -27,26 +42,54 @@
           min-height: var(--file-action);
         }
         & :is(form.files-location, .files-location nav) { margin-inline-start: 8px; }
-        & .files-location nav > strong:only-child::after { content: none; }
-        & .files-tools::before {
-          inset-inline-end: calc(var(--file-action) + 8px);
-          width: calc(3 * var(--file-action));
-        }
-        & .files-tools > button.file-command {
-          min-width: var(--file-action);
-          min-height: var(--file-action);
-        }
-        & .folder-search input {
-          padding: 0 6px 0 25px;
-          line-height: 1.23;
-        }
-        & .folder-search .finder-search-icon { margin-inline-start: 6px; }
       }
     }
   }
-  @container files-shell (800px <= width < 900px) {
-    .files-shell.is-finder .files-toolbar.finder-toolbar .files-tools::before {
-      width: var(--file-action);
+  /* With the rail closed, reserve the actual toggle plus an 8px gap.
+     Four 24px navigation targets put the title 231px from the window edge. */
+  @container files-shell (800px <= width < 1050px) {
+    .files-shell.is-finder > .finder-rail-toggle[aria-expanded="false"] ~ .files-toolbar.finder-toolbar {
+      margin-left: calc(var(--finder-controls) - 6px);
+      & .files-nav::before { width: 97px; }
+      & .files-nav:has(form)::before { width: 73px; }
+      & .files-nav > .file-command,
+      & .files-location > button[aria-label="Edit path"] { min-width: 24px; }
+    }
+  }
+  @container finder-window (width < 800px) {
+    /* At minimum height a wrapped toolbar plus batch actions can otherwise
+       collapse the entire list. The frame still owns the title and resize grips. */
+    .files-shell.is-finder[data-window-layout="finder"] { overflow-y: auto; }
+  }
+  @container files-shell (width < 800px) {
+    .files-shell.is-finder > .files-body.has-sidebar { min-height: 6rem; }
+    .files-shell.is-finder > .files-toolbar.finder-toolbar {
+      /* A constrained Files pane can be narrower than its floating frame.
+         In that case the frame's full-sized title still overlays the pane. */
+      padding: var(--finder-title-reserve, 0px) 8px 0;
+      min-height: calc(40px + var(--finder-title-reserve, 0px));
+      & .files-nav > button.file-command.sidebar-switch { display: inline-flex; }
+      & .files-nav::before { width: 151px; }
+      & .files-nav:has(form)::before { width: 121px; }
+    }
+  }
+  @container files-shell (width < 600px) {
+    .files-shell.is-finder > .files-toolbar.finder-toolbar {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-block: calc(4px + var(--finder-title-reserve, 0px)) 4px;
+      gap: 4px 8px;
+      & .files-nav { grid-column: 1 / -1; flex-wrap: nowrap; }
+      & .files-tools { grid-area: 2 / 1; }
+      & .folder-search :is(.finder-search-icon, input, .folder-clear) { grid-area: 2 / 2; }
+      & .folder-search input { font-size: inherit; }
+    }
+  }
+  @container files-shell (width < 340px) {
+    .files-shell.is-finder > .files-toolbar.finder-toolbar .files-nav:has(form) {
+      flex-wrap: wrap;
+      row-gap: 4px;
+      &::before { top: 0; }
+      & form.files-location { flex-basis: 100%; margin-inline-start: 0; }
     }
   }
 }

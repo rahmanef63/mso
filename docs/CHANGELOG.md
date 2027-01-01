@@ -4,6 +4,55 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2027-01-01
+
+**Added**
+
+- `files` separate iPad view modes from three direct folder controls
+- `files` split touch actions into reachable groups and align selection marks
+- `files` open the iPad layout from a private offline review link
+- `files` align touch menu groups and preserve folder input across sheet detents
+- `files` pass the active preview path and list selection context to the current window
+- `files` keep touch selection in one row and restore keyboard focus
+- `files` group Finder actions and keep resized windows keyboard accessible
+- `files` pass visible selection and list actions to iOS tools
+- `files` recover Finder navigation and touch file interactions
+
+**Fixed**
+
+- `files` keep the phone reader controls reachable on short WebKit screens
+- `files` align compact navigation, reader tools and touch action spacing
+- `files` retain listed metadata in secondary pane previews
+- `files` mute the rejected folder confirmation outline
+- `files` reserve the row edge for overlay scrollbars and resize handles
+- `files` resolve the offline iPad choice before restoring shell preferences
+- `files` match the Finder toolbar search width at both sizes
+- `files` clear the title bar in constrained Finder panes and enlarge contrast targets
+- `files` preserve Finder action focus and enlarged metadata
+- `files` indicate rejected names and keep menu actions clear of touch controls
+- `files` identify the primary storage folder during split previews
+- `files` keep touch reader actions in iPad Split View
+- `files` label primary storage during a secondary preview
+- `files` fit the iPad reader in a narrow split
+- `files` use single-tap navigation in the mobile secondary pane
+- `files` activate touch entries in Split View on the first tap
+- `files` keep nested edits safe and validate folder destinations
+- `files` navigate expanded Finder rows by path and restore preview focus
+
+**Changed**
+
+- `files` share a single responsive Finder action radius
+- `files` share window bindings and command actions
+
+**Tests**
+
+- `files` exercise rejected names, retry and each Finder search height
+- `files` trace virtual rows through the bounded list viewport
+
+**Docs**
+
+- `files` capture repeatable review paths and known limits
+
 ## 2026-12-31
 
 **Added**
@@ -1617,16 +1666,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `deps` clear undici + zod advisories blocking every merge (#153)
-
-## 2026-10-23
-
-**Added**
-
-- `integrations` workspace-scoped demo logins and on-demand secret reveal (#150)
-- `composio` route ck_ Connect keys to connect.composio.dev/mcp (#146)
-
-**Fixed**
-
-- `settings` bounded provider picker, auto-discovery, honest model switching (#151)
-- `infra` validate Composio Connect keys at the Connect MCP endpoint (#148)
-- `deps` bump next 16.4.0 -> 16.4.2 for unauthenticated RCE advisories (#147)

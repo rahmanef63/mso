@@ -33,6 +33,31 @@ async function setup(onOther: (url: URL, init?: RequestInit) => Response | Promi
   return { controller, deps, ready, actions: createFilesActions(deps as never) };
 }
 
+test("single clicks follow an open inspector but do not start a preview or discard an edit", async () => {
+  const { controller, actions, ready, deps } = await setup(() => Response.json("body"));
+  const click = { detail: 1 } as MouseEvent;
+  const a = { name: "a.txt", kind: "file" as const, size: 4 };
+  const b = { ...a, name: "b.txt" };
+  actions.handleActivateEntry(a, click);
+  assert.equal(ready().preview.kind, "idle");
+  await controller.openFile(a);
+  actions.handleActivateEntry(b, click);
+  const preview = ready().preview;
+  assert.ok(preview.kind !== "idle" && preview.path === "/w/b.txt");
+  await controller.openFile(b);
+  await actions.startEdit("/w/b.txt", "body");
+  deps.draft = "keep my draft";
+  actions.handleActivateEntry(a, click);
+  assert.equal(deps.selectedName, "b.txt");
+  assert.equal(deps.draft, "keep my draft");
+  assert.match(ready().notice ?? "", /Save or cancel/);
+  deps.draft = "body";
+  actions.handleActivateEntry({ name: "d", kind: "dir", size: 0 }, click);
+  assert.equal(ready().preview.kind, "idle");
+  assert.equal(ready().path, "/w");
+  controller.dispose();
+});
+
 test("an unsaved quick edit survives every way of leaving the file", async () => {
   let disk = "one\r\ntwo\r\n";
   const { deps, ready, actions, controller } = await setup((url, init) => {

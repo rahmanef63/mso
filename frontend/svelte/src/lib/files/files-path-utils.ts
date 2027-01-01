@@ -27,6 +27,13 @@ export function pathBaseName(raw: string): string {
   return idx === -1 ? clean : clean.slice(idx + 1);
 }
 
+export function validateNewFolderName(raw: string, entries: readonly { name: string }[]): string | null {
+  const invalid = validateEntryName(raw);
+  if (invalid) return invalid;
+  const trimmed = raw.trim();
+  return entries.some((entry) => entry.name === trimmed) ? "A file or folder with this name already exists." : null;
+}
+
 export function validateEntryName(raw: string, label = "Folder"): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return `${label} name is required.`;

@@ -1,0 +1,221 @@
+/* Keep Back, Assistant and Close in the shell. The document replaces the
+   folder header on iOS and shares the shell's existing action row. */
+.ios-shell .files-shell.is-ios-files.ios-reader {
+  --touch-sheet-bg: var(--card);
+  & > .files-body { padding-top: var(--touch-target); }
+  & > .files-compact-footer { display: none; }
+  & .files-main.has-preview {
+    display: block;
+    /* Do not carry the folder scroll offset into a short reader viewport. */
+    overflow: clip;
+    padding: 10px 1rem 1rem;
+    background: var(--touch-sheet-bg);
+  }
+  & .files-main.has-preview > .preview-pane {
+    display: grid;
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 648px;
+    max-height: none;
+    margin-inline: auto;
+    height: 100%;
+    overflow: auto;
+    align-content: start;
+    padding: 0;
+    gap: 1rem;
+    background: transparent;
+    border: 0;
+  }
+  & .preview-header { display: block; }
+  & .preview-meta {
+    gap: .25rem;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    line-height: 1.21;
+    font-size: var(--touch-large-title);
+    letter-spacing: .01176em;
+  }
+  & .preview-meta code {
+    text-align: center;
+    font: 400 var(--type-subhead)/1.35 var(--font-sans);
+    letter-spacing: normal;
+  }
+  & .preview-actions {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: calc(var(--touch-rail) + var(--touch-leading) + var(--touch-target) + 6px)
+      calc(var(--touch-trailing) + 2 * var(--touch-target) + 16px);
+  }
+}
+/* Large Title #2239 puts the document group at the trailing edge. Leave
+   the shell buttons in DOM order between Back and the document actions. */
+/* The reader class is set before the document buttons mount in WebKit. */
+.ios-shell[data-sheet-app="files"]:not(.is-pad-mode) .ios-sheet-stage:has(.ios-reader) {
+  --touch-leading: 16px;
+  --touch-trailing: 16px;
+  --reader-width: calc(3 * var(--touch-target) + 28px);
+  &:has(.preview-actions > .file-command:first-child) {
+    --reader-width: calc(2 * var(--touch-target) + 28px);
+  }
+  & .mobile-app-bar.is-ios .mab-actions {
+    margin-inline-end: min(calc(var(--reader-width) + 8px), calc(100% - 3 * var(--touch-target) - 16px));
+  }
+  & .files-shell.ios-reader .preview-actions {
+    inset-inline: calc(var(--touch-leading) + 3 * var(--touch-target) + 24px) var(--touch-trailing);
+  }
+}
+/* In Split View the shell bar still navigates folders. Keep reader tools
+   in the document pane and place file details after its content. */
+.ios-shell .files-shell.is-ios-files .files-main.has-split.has-preview {
+  & > .preview-pane {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-self: stretch;
+    border: none;
+    border-radius: 0;
+  }
+  & .preview-header { display: grid; grid-template-columns: minmax(0, 1fr); }
+  & .preview-meta { font-size: var(--type-title-3); overflow-wrap: anywhere; }
+  & .preview-meta code { font: 400 var(--type-footnote)/1.4 var(--font-sans); }
+  & .preview-actions { width: 100%; margin-inline: auto; }
+  & .preview-editor { height: clamp(6rem, 24dvh, 20rem); }
+}
+.ios-shell .files-shell.is-ios-files {
+  & .preview-actions {
+    margin-inline-start: auto;
+    justify-content: center;
+    gap: 0;
+    width: auto;
+    max-width: calc(3 * var(--touch-target) + 28px);
+    font-size: var(--type-subhead);
+    container: reader-tools / inline-size;
+    flex-wrap: nowrap;
+    background: var(--glass-bg);
+    box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    border-radius: var(--touch-group-radius);
+  }
+  & .preview-actions:has(> .file-command:first-child) { max-width: calc(2 * var(--touch-target) + 28px); }
+  & .preview-actions > button {
+    flex: 1 1 0;
+    display: grid;
+    place-items: center;
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+    padding: 0;
+    font: 500 var(--type-subhead)/1.2 var(--font-sans);
+    background: transparent;
+    color: var(--feature-action);
+    border: 0;
+  }
+  & .preview-actions > button:active { background: var(--fill); }
+  & .preview-actions > button svg { width: 20px; height: 20px; }
+  & .preview-actions > button .reader-icon { display: none; }
+  @container reader-tools (width < 9.6em) {
+    & .preview-actions:not(:has(> .file-command:first-child)) > button .reader-icon { display: block; }
+    & .preview-actions:not(:has(> .file-command:first-child)) > button .reader-icon + span { display: none; }
+  }
+  @container reader-tools (width < 6.4em) {
+    & .preview-actions > button .reader-icon { display: block; }
+    & .preview-actions > button .reader-icon + span { display: none; }
+  }
+  & .preview-actions .files-popover {
+    width: min(238px, calc(100vw - 32px));
+    border-radius: var(--touch-group-radius);
+    padding: .625rem;
+    font-size: var(--touch-body);
+    background: var(--card);
+  }
+  & .preview-actions .files-popover :is(button, a) {
+    min-height: var(--touch-target);
+    color: var(--text);
+    font: inherit;
+  }
+  & .preview-editor {
+    min-height: 6rem;
+    height: clamp(6rem, 36dvh, 24rem);
+    font-size: max(1rem, var(--type-subhead));
+  }
+  & .editor-actions button { min-height: var(--touch-target); min-width: var(--touch-target); }
+  & .dirty-notice { color: var(--text); font-size: var(--type-subhead); }
+  & .ql-md-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: var(--fill);
+    border-radius: var(--touch-group-radius);
+    padding: 2px;
+    gap: 0;
+  }
+  & .ql-md-toolbar button {
+    min-height: max(46px, var(--touch-target));
+    border-radius: inherit;
+    background: transparent;
+    border: 0;
+    font-size: var(--type-footnote);
+    font-weight: 510;
+    color: var(--text);
+    min-width: 0; padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & .ql-md-toolbar button[aria-pressed=true] {
+    background: var(--card);
+    box-shadow: 0 1px 4px var(--fill);
+    font-weight: 600;
+  }
+  & .ql-markdown, & .preview-code {
+    max-height: none;
+    min-width: 0;
+    padding: .25rem;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  & .ql-markdown { overflow: visible; }
+  & .ql-md-h1 { font-size: var(--type-title-2); }
+  & .ql-md-p { font-size: var(--touch-body); }
+  & .ql-meta-strip {
+    display: grid;
+    order: 1;
+    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1rem;
+    border-radius: var(--touch-group-radius);
+    background: var(--grouped);
+  }
+  & .ql-meta-strip > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .625rem;
+    min-height: 3.25rem;
+    align-items: center;
+    padding: .5rem 0;
+    background: transparent;
+    border-radius: 0;
+  }
+  & .ql-meta-strip > div + div { border-top: var(--feature-rule); }
+  & .ql-meta-strip :is(dt, dd) {
+    margin: 0;
+    color: var(--text);
+    font: 400 var(--touch-body)/var(--touch-line-ratio) var(--font-sans);
+    text-transform: none;
+    letter-spacing: var(--touch-tracking);
+  }
+  & .ql-meta-strip dd {
+    margin-inline-start: auto;
+    color: var(--muted);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+.files-shell.is-finder .preview-actions .files-popover[popover] {
+  width: min(244px, calc(100vw - 1rem));
+  padding: .3125rem .75rem;
+  font-size: var(--feature-command-type);
+  & :is(button, a) {
+    padding-block: .125rem;
+    min-height: 24px;
+    font: inherit;
+    color: var(--text);
+  }
+}

@@ -1,7 +1,7 @@
 /* The body, actions and footer all use the same pane inset. The file
    controller and its scrolling list survive a change in available width. */
 .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] {
-  --list-gutter: clamp(10px, 5%, 20px);
+  --list-gutter: min(20px, 7.5%);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -34,10 +34,57 @@
     align-content: start;
     padding: 16px var(--list-gutter);
   }
-  & .files-main:not(.has-split) > .entry-pane:has(.entry-list[data-view-mode="list"]) {
+  & .files-main:not(.has-split) > .entry-pane:has(.entry-list[data-view-mode="list"], .folder-empty) {
     width: 100%;
     max-width: 648px;
     margin-inline: auto;
+  }
+  &:has(.files-main:not(.has-split) > .entry-pane > .folder-empty) {
+    --touch-sheet-bg: var(--card);
+  }
+  & .files-main:not(.has-split):has(> .entry-pane > .folder-empty) {
+    grid-template-rows: minmax(min-content, 1fr);
+  }
+  & .entry-pane:has(> .folder-empty) { display: grid; }
+  & .folder-empty {
+    grid-template-rows: 1fr auto;
+    padding: 0 0 8px;
+    gap: 16px;
+    min-width: 0;
+  }
+  & .empty-message {
+    align-self: center;
+    width: min(100%, 298px);
+    overflow-wrap: anywhere;
+    text-align: center;
+    text-wrap: balance;
+    font-size: var(--type-title-2);
+    line-height: 1.22727;
+  }
+  /* Compensate for the two rows of tools above the list on tall screens. */
+  @media (min-height: 45rem) {
+    & .files-main:not(.has-split) .empty-message { margin-block-end: calc(2 * var(--touch-target)); }
+    &:not(:has(.folder-search.editing)) .files-main:not(.has-split) .empty-message {
+      margin-block-end: calc(4.75 * var(--touch-target));
+    }
+  }
+  & .empty-message h3 { font: inherit; }
+  & .empty-message p { margin: 0; }
+  & .empty-message :is(h3, p) { color: var(--muted); }
+  @media (prefers-contrast: no-preference) and (forced-colors: none) {
+    :root:not([data-high-contrast="true"]) & .empty-message :is(h3, p) {
+      color: color-mix(in srgb, var(--muted) 84%, var(--card));
+    }
+  }
+  & .folder-empty .primary {
+    justify-self: start;
+    min-height: max(52px, var(--touch-target));
+    border-radius: var(--touch-group-radius);
+    margin-inline-start: min(16px, 4%);
+    max-width: 96%;
+    padding-inline: 20px;
+    font-size: var(--touch-body);
+    overflow-wrap: anywhere;
   }
   & .files-compact-footer {
     padding: 0 var(--list-gutter);
@@ -45,7 +92,13 @@
     background: transparent;
     color: var(--muted);
   }
+  &:has(.folder-empty, .files-controls-wrap.has-selection) > .files-compact-footer { display: none; }
+  & .files-compact-footer .usage-folder { min-width: 0; overflow-wrap: anywhere; font-size: var(--type-footnote); }
   & .files-compact-footer .usage-refresh-btn { min-width: var(--touch-target); }
+  & :is(.files-controls-wrap.has-selection, .files-compact-footer) { flex-shrink: 0; }
+  /* The item count is already visible above the list. */
+  &:has(.touch-list-tools) .files-compact-footer > span:first-child { display: none; }
+  & .compact-usage { min-width: 0; white-space: normal; margin-inline-start: auto; }
 }
 .ios-shell[data-device-form="ipad"] .files-shell.is-ios-files[data-files-variant="ios-files"] .files-sidebar {
   display: flex;
@@ -54,15 +107,20 @@
   width: var(--touch-rail);
 }
 
+/* Separate the centered list card from the sheet while preserving the rail. */
+.ios-shell[data-device-form="ipad"] .files-shell.is-ios-files .files-main:has(.touch-list-tools) {
+  background: var(--grouped);
+}
+
 /* Native dialogs live in the top layer, independent of the split pane. */
 .ios-shell .files-shell.is-ios-files dialog.folder-dialog {
   --folder-inset: 1.5rem;
   margin: auto;
 }
 .ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files dialog.folder-dialog {
-  width: 100%;
+  width: min(390px, 100dvw);
   max-inline-size: 100dvw;
-  margin: auto 0 0;
+  margin: auto auto 0;
   border: 0;
   border-radius: var(--touch-group-radius, 1.5rem) var(--touch-group-radius, 1.5rem) 0 0;
   padding-bottom: max(var(--folder-inset), env(safe-area-inset-bottom));
@@ -71,7 +129,8 @@
 /* A tall phone has room for the search value alongside its filter.
    Retain the compact control on short screens and in landscape. */
 @media (min-height: 45rem) and (min-width: 350px) {
-  .ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files .files-toolbar.ios-files-top {
+  .ios-shell[data-device-form^="iphone-"] .files-shell.is-ios-files[data-files-variant="ios-files"]
+    .files-toolbar.ios-files-top:not(:has(~ .files-body .touch-list-tools.selecting)) {
     --search-height: max(48px, var(--file-action));
     grid-template-rows: var(--file-action) auto var(--search-height);
     padding-bottom: 0;
@@ -81,9 +140,11 @@
       padding-inline-end: 0;
     }
     & .files-tools > button[aria-label="View"] { display: inline-flex; justify-content: center; }
+    & .folder-search, & .folder-search.editing {
+      width: calc(100% - 2 * var(--list-gutter));
+    }
     & .folder-search {
       grid-area: 3 / 1;
-      width: calc(100% - 56px);
       margin: 0;
       background: var(--fill);
       border-radius: var(--ui-control-radius);
@@ -95,6 +156,7 @@
       border-radius: var(--ui-control-radius);
       color: var(--text);
     }
+    & .folder-search.editing input:not(:placeholder-shown) { padding-inline-end: var(--file-action); }
     & .folder-search input::placeholder { color: var(--muted); }
     & .folder-search :is(input, select.folder-type) { min-height: var(--search-height); }
   }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { expect } from "@playwright/test";
+import { finderPanel, mockFinderListing } from "./finder-panel-layout.mjs";
 
 const desktop = { width: 1512, height: 982 };
 const tablet = { width: 1210, height: 834 };
@@ -48,6 +49,7 @@ async function panel(ctx, app, shell, verify) {
       localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios", override }));
     }, shell);
     if (app === "processes") await mockProcesses(page);
+    if (app === "files") await mockFinderListing(page);
     await page.goto("/" + app);
     const frame = page.locator('[data-win-app="' + app + '"][data-chrome="' + shell + '"]');
     await expect(frame).toBeVisible();
@@ -146,47 +148,11 @@ async function processes(frame, resize, touch) {
   }
 }
 
-async function finder(frame, resize) {
-  const toolbar = frame.locator(".finder-toolbar");
-  await expect(frame.locator('.files-shell[data-files-state="ready"]')).toHaveCount(1);
-  for (const width of [900, 600, 799, 800, 1049, 1050, 1200, 900]) {
-    await resize(width);
-    await fits(frame, [".files-shell", ".finder-toolbar", ".files-tools"]);
-    const title = frame.locator(":scope > .win-bar");
-    const toggle = frame.getByRole("button", { name: "Toggle sidebar", exact: true });
-    if (width < 800) {
-      // A narrow window can still offer its own drawer action with the same label.
-      await expect(frame.locator("[data-window-rail-toggle]")).toBeHidden();
-      await expect(frame.getByRole("searchbox").first()).toBeVisible();
-      const [top, row] = await Promise.all([title.boundingBox(), toolbar.boundingBox()]);
-      assert.ok(top.y + top.height <= row.y + 1, "narrow window keeps its own title row");
-      continue;
-    }
-    const compact = width < 1050;
-    await expect(title).toHaveCSS("height", compact ? "40px" : "52px");
-    await expect(toolbar).toHaveCSS("height", compact ? "40px" : "55px");
-    const rail = frame.locator(".files-sidebar");
-    await expect(rail).toHaveCSS("width", "240px");
-    const bar = await toolbar.boundingBox();
-    const side = await rail.boundingBox();
-    assert.ok(Math.abs(side.y - bar.y - (compact ? 40 : 52)) <= 1, "wide toolbar includes a 3px lower gap");
-    assert.ok(Math.abs(side.x + side.width - bar.x) <= 1, "toolbar starts beside the sidebar");
-    if (width === 800 || width === 1050) {
-      await toggle.click();
-      await expect(rail).toBeHidden();
-      const [buttons, collapsed] = await Promise.all([title.boundingBox(), toolbar.boundingBox()]);
-      assert.ok(buttons.x + buttons.width <= collapsed.x, "collapsed tools clear the window controls");
-      await toggle.click();
-      await expect(rail).toBeVisible();
-      await expect(toolbar).toHaveCSS("height", compact ? "40px" : "55px");
-    }
-  }
-}
-
 export async function runPanelLayoutChecks(ctx) {
   for (const shell of ["macos", "ios"]) {
     await ctx.check(shell + " Alfa keeps a draft across sidebar and overlay layouts", () => panel(ctx, "assistant", shell, alfa));
     await ctx.check(shell + " Processes keeps six fields and one detail after resize", () => panel(ctx, "processes", shell, processes));
   }
-  await ctx.check("Finder restores its compact toolbar and sidebar after resizing", () => panel(ctx, "files", "macos", finder));
+  await ctx.check("Finder restores its compact toolbar and sidebar after resizing",
+    () => panel(ctx, "files", "macos", frame => finderPanel(frame, fits)));
 }

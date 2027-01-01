@@ -8,7 +8,7 @@ import type { UploadItem } from "./files-meta.ts";
 
 export type FsUsageInfo =
   | { kind: "disk"; used: number; total: number; ratio: number }
-  | { kind: "folder"; bytes: number; files: number; dirs?: number };
+  | { kind: "folder"; path?: string; bytes: number; files: number; dirs?: number };
 
 export type UploadProgressState = { loaded: number; total: number; pct: number };
 export type UploadOutcome = { written: number; failed: string[] };
@@ -106,6 +106,7 @@ export async function fetchFsUsage(
   if (isNonNeg(raw.bytes) && isNonNeg(raw.files)) {
     return {
       kind: "folder",
+      ...(path ? { path } : {}),
       bytes: raw.bytes,
       files: raw.files,
       ...(isNonNeg(raw.dirs) ? { dirs: raw.dirs } : {}),

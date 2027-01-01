@@ -1,6 +1,6 @@
 import { ApiError, createDirectory, deleteFsEntry, writeTextFile, type ShellBridge } from "./files-api.ts";
 import { batchDeleteFsEntries, batchTransferFsEntries, renameFsEntry } from "./files-extended-api.ts";
-import { joinFsPath, validateEntryName, validateListedName } from "./files-path-utils.ts";
+import { joinFsPath, validateEntryName, validateListedName, validateNewFolderName } from "./files-path-utils.ts";
 import { checkDisk } from "./files-disk-check.ts";
 import { refusal, withoutReplacing } from "./files-no-replace.ts";
 import { mediaKindFor } from "./files-meta.ts";
@@ -53,7 +53,7 @@ async function saveFile(path: string, content: string, loaded?: string): Promise
 
 async function mkdir(name: string): Promise<boolean> {
   if (ctx.disposed() || !ctx.currentReady || ctx.currentReady.busy) return false;
-  const invalid = validateEntryName(name, "Folder");
+  const invalid = validateNewFolderName(name, ctx.currentReady.entries);
   if (invalid) { ctx.emitReady({ busy: false, notice: null, actionError: invalid }); return false; }
   const trimmed = name.trim();
   return runMutation(async (signal, dirPath) => {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import FinderRailToggle from "./FinderRailToggle.svelte";
+  import FinderActions from "./finder-actions.svelte";
+  import { finderDrawer } from "./finder-drawer.ts";
   import FilesLocation from "./FilesLocation.svelte";
   import { touchGlyphs } from "./files-touch-glyphs.ts";
   import FilesTouchMenu from "./FilesTouchMenu.svelte";
@@ -46,13 +48,17 @@
   let explorer = $derived(variant === "explorer"), finder = $derived(variant === "finder");
   let ios = $derived(variant === "ios-files"), mobile = $derived(ios || variant === "android-files");
   let search: FilesFolderSearch, location: FilesLocation;
+  let drawerTrigger = $state<HTMLButtonElement>();
+  $effect(() => {
+    if (finder && sidebarOpen && drawerTrigger) return finderDrawer(drawerTrigger, () => { sidebarOpen = false; });
+  });
 
   export function focusAddressBar() { void location?.focusAddressBar(); }
   export function focusFilterInput() { search?.focusFilterInput(); }
 </script>
 
 {#snippet newFolder(icon = false)}
-  <button type="button" class:file-command={icon} title="New folder" aria-label="New folder"
+  <button type="button" class:file-command={icon} title="New folder" aria-label={ios && icon ? "Create folder" : "New folder"}
     aria-haspopup="dialog" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
     {#if icon || ios}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v12H3zM12 10v6m-3-3h6"/></svg>
@@ -75,8 +81,8 @@
   <hr />
   <button type="button" onclick={onToggleSortDir}>{@render glyph("direction")}Sort {sortDir === "asc" ? "descending" : "ascending"}</button>
 {/snippet}
-{#snippet views(icons = false)}
-  {#each modes as mode}
+{#snippet views(icons = false, choices: readonly FilesViewMode[] = modes)}
+  {#each choices as mode}
     <button type="button" class:file-command={icons && finder} title={viewModeLabel(mode)} aria-label={viewModeLabel(mode)}
       aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>
       {#if icons}
@@ -128,7 +134,7 @@
 {/snippet}
 {#snippet history()}
   {#if explorer || finder}
-    <button type="button" class="file-command sidebar-switch" title="Toggle sidebar" aria-label="Toggle sidebar"
+    <button type="button" class="file-command sidebar-switch" title="Toggle sidebar" aria-label="Toggle sidebar" bind:this={drawerTrigger}
       aria-expanded={sidebarOpen} onclick={() => { sidebarOpen = !sidebarOpen; }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM10 4v16"/></svg>
     </button>
@@ -144,12 +150,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 7-7 7 7m-7-7v16"/></svg>
     </button>
   {/if}
-  <FilesLocation windowGrip={finder} bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
+  <FilesLocation {ios} windowGrip={finder} bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
 {/snippet}
 
 {#if finder}<FinderRailToggle />{/if}
 <header data-window-grip={finder || undefined} class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={ios}>
-  <div class="files-nav">{@render history()}</div>
+  <div class="files-nav">
+    {@render history()}
+    {#if ios}{@render newFolder(true)}{/if}
+  </div>
   <div class="files-tools">
     {#if explorer}
       <FilesMenu label="New" disabled={loading || busy}>{@render newFolder()}{@render upload()}</FilesMenu>
@@ -167,12 +176,12 @@
         {#if ios}<div class="touch-modes" role="group" aria-label="View">{@render views(true)}</div>{/if}
         <FilesMenu label="View">{@render views()}</FilesMenu>
       {/if}
-      {#if !ios}{@render newFolder(finder || mobile)}{/if}
       {#if finder}
+        <FinderActions {path} {onCopyPath} {newFolder} bind:fileType />
         <button type="button" class="file-command finder-secondary" title="Upload files" aria-label="Upload files" disabled={loading || busy} onclick={onTriggerUpload}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M4 16v4h16v-4"/></svg>
         </button>
-      {/if}
+      {:else if !ios}{@render newFolder(mobile)}{/if}
     {/if}
     {#if !mobile}
     <button type="button" class="file-command" class:finder-secondary={finder} aria-label="Refresh" title="Refresh" disabled={loading || busy} onclick={onRefresh}>

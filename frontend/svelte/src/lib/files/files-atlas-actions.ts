@@ -117,7 +117,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
   }
 
   async function deliverShelf(mode: "copy" | "move"): Promise<void> {
-    if (deps.view.kind !== "ready" || ui.shelfItems.length === 0) return;
+    if (deps.view.kind !== "ready" || !ui.shelfItems.length || (mode === "move" && deps.draftHeld?.())) return;
     const items = [...ui.shelfItems];
     await deps.controller?.runMutation(async (signal, dirPath) => {
       const guard = withoutReplacing();
@@ -137,7 +137,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
   }
 
   async function applyBatchRename(rows: readonly BatchRenameRow[]): Promise<void> {
-    if (deps.view.kind !== "ready") return;
+    if (deps.view.kind !== "ready" || deps.draftHeld?.()) return;
     const steps = buildSafeRenameSteps(rows, deps.view.entries.map((e) => e.name));
     if (steps.length === 0) { ui.batchRenameOpen = false; return; }
     const ok = await deps.controller?.runMutation(async (signal, dirPath) => {
@@ -155,7 +155,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
   }
 
   async function transferAcrossPanes(mode: "copy" | "move", fromDir: string, names: readonly string[], destDir: string): Promise<void> {
-    if (names.length === 0) return;
+    if (names.length === 0 || (mode === "move" && deps.draftHeld?.())) return;
     await deps.controller?.runMutation(async (signal) => {
       const guard = withoutReplacing();
       const res = await batchTransferFsEntries(mode, fromDir, names, destDir, signal, guard.fetcher);
@@ -176,7 +176,7 @@ export function createAtlasActions(deps: AtlasActionsDeps) {
 
   async function runUndoOrRedo(direction: "undo" | "redo"): Promise<void> {
     const popped = direction === "undo" ? popUndo(ui.undoStack) : popRedo(ui.undoStack);
-    if (!popped) return;
+    if (!popped || deps.draftHeld?.()) return;
     const toExecute = direction === "undo" ? invertUndoEntry(popped.entry) : popped.entry;
     await deps.controller?.runMutation(async (signal) => {
       const guard = withoutReplacing();

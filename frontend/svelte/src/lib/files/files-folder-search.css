@@ -25,12 +25,12 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  @container files-shell (min-width: 800px) {
+  @container files-shell (min-width: 0px) {
     .files-shell.is-finder .finder-toolbar .folder-search {
       & input::-webkit-search-cancel-button { display: none; }
       & input:not(:placeholder-shown) { padding-inline-end: 32px; }
       & .folder-clear {
-        grid-area: 1 / 4;
+        grid-area: 1 / 3;
         display: grid;
         width: 32px;
         height: var(--file-action);

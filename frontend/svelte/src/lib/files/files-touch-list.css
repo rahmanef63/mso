@@ -1,9 +1,40 @@
+/* Keep list actions above the rows, outside the virtualized spacer. */
+.ios-shell .files-shell.is-ios-files .touch-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-inline: 16px 12px;
+  gap: 0 8px;
+  font-size: var(--type-subhead);
+  color: var(--muted);
+
+  & > span { margin-inline-end: auto; }
+  & button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+    gap: 4px;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    color: var(--feature-action);
+    font: inherit;
+    font-weight: 600;
+  }
+  & button:active { background: var(--fill); }
+  & button:focus-visible { outline: var(--focus-width) solid currentColor; outline-offset: var(--focus-inset); }
+}
+
 /* The same list renders in the phone and tablet Files panes. Keep the
    scroll ancestor and the padding reserved for virtual rows intact. */
 .ios-shell .files-shell.is-ios-files .finder-table-shell > .entry-list[data-view-mode="list"] {
   --list-radius: var(--touch-group-radius, var(--feature-panel-radius));
   --list-inset: 16px;
-  --list-pitch: max(52px, var(--touch-target), calc(var(--touch-line) + 20px));
+  --list-icon: 44px;
+  --list-gap: 12px;
+  --list-pitch: max(68px, var(--touch-target), calc(var(--touch-line) + 2rem));
   width: 100%;
   overflow: clip;
   background: var(--card);
@@ -15,15 +46,14 @@
   & .entry-item {
     position: relative;
     min-height: var(--list-pitch);
-    /* A 20px check centered in its 44px label starts at the list inset. */
-    padding-inline: max(0px, var(--list-inset) - (var(--touch-target) - 20px) / 2);
+    padding-inline: var(--list-inset) 8px;
     border: 0;
     color: var(--text);
   }
   & .entry-item:not(:last-child)::after {
     content: "";
     position: absolute;
-    inset: auto var(--list-inset) 0;
+    inset: auto 16px 0 calc(var(--list-inset) + var(--list-icon) + var(--list-gap));
     border-bottom: 1px solid var(--sep);
     pointer-events: none;
   }
@@ -40,31 +70,33 @@
     padding: 0;
     color: inherit;
   }
-  & .entry-name { gap: 8px; }
-  & .entry-label, & .entry-trailing :is(.size-badge, .kind-col-badge) {
+  & .entry-name {
+    display: grid;
+    grid-template-columns: var(--list-icon) minmax(0, 1fr);
+    align-content: center;
+    gap: 2px var(--list-gap);
+  }
+  & .entry-name > :first-child { grid-row: 1 / 3; justify-self: center; }
+  & .entry-label {
     font-size: var(--touch-body);
     line-height: var(--touch-line);
-    font-weight: 400;
+    font-weight: 510;
     letter-spacing: var(--touch-tracking);
   }
-  & .entry-trailing {
-    max-width: 44%;
-    flex-wrap: nowrap;
-    gap: 16px;
-  }
-  & .entry-trailing :is(.size-badge, .kind-col-badge, .mtime-badge) {
-    flex-shrink: 1;
+  & .touch-detail {
+    min-width: 0;
+    font-size: var(--type-footnote);
+    line-height: 1.25;
+    color: var(--muted);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    padding: 0;
-    color: var(--muted);
   }
   & .entry-row .folder-glyph { fill: var(--accent); }
-  & :is(.folder-glyph, .doc-card, .list-media-dot) {
-    width: 24px;
+  & .entry-name > :is(.folder-glyph, .list-media-dot, .list-thumbnail) {
+    width: var(--list-icon);
     min-width: 0;
-    height: 24px;
+    height: var(--list-icon);
     flex: none;
   }
   & .doc-card-ext {
@@ -75,72 +107,38 @@
     overflow: hidden;
     white-space: nowrap;
   }
-  & .ios-chev {
-    flex: none;
-    display: grid;
-    align-items: center;
-    width: 8px;
-    height: var(--touch-line);
-    font-size: 0;
+  & .entry-name > .doc-card {
+    width: min(36px, var(--list-icon));
+    min-width: 0;
+    height: var(--list-icon);
+    position: relative;
+    align-items: end;
+    padding-bottom: 3px;
+    background: var(--fill);
+    box-shadow: inset 0 0 0 1px var(--sep);
   }
-  & .ios-chev::before {
-    content: "";
-    width: 9px;
-    height: 9px;
-    border: solid var(--muted);
-    border-width: 2px 2px 0 0;
-    transform: rotate(45deg);
-    margin-left: -3px;
-  }
+  & .entry-name > .doc-card::before { content: ""; display: block; }
+  & .file-selection { margin-inline-start: calc(var(--check-inset, 7px) - var(--list-inset)); }
   & .file-selection, & .entry-menu-btn {
     min-width: var(--touch-target);
     min-height: var(--list-pitch);
   }
   & .entry-menu-btn { color: var(--accent); }
   & .entry-menu-btn svg { width: 24px; height: 24px; }
-  & .entry-check {
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--accent);
+  & .entry-item:has(.file-selection)::after {
+    inset-inline-start: calc(var(--check-inset, 7px) + var(--touch-target) + var(--list-icon) + var(--list-gap));
   }
-  @media (forced-colors: none) {
-    & .entry-check {
-      appearance: none;
-      display: grid;
-      place-items: center;
-      background: transparent;
-      border: 1.5px solid var(--muted);
-      border-radius: 50%;
-    }
-    & .entry-check:checked {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-    & .entry-check:checked::after {
-      content: "";
-      width: 5px;
-      height: 9px;
-      border: solid var(--accent-text);
-      border-width: 0 2px 2px 0;
-      transform: translateY(-1px) rotate(45deg);
-    }
+  /* Keep text usable in narrow windows and either half of Split View. */
+  @container file-table (width < 21rem) {
+    & .entry-item { --list-icon: 30px; --list-inset: 10px; --list-gap: 8px; --check-inset: 0px; }
   }
-  & .entry-check:focus-visible { outline-offset: var(--focus-inset); }
+
   & .entry-item:has(.entry-actions > .danger) { flex-wrap: wrap; }
   & .entry-actions:has(> .danger) {
     flex-basis: 100%;
     padding-inline: 12px;
   }
   & .rename-inline-row { padding: 4px 12px 4px 0; }
-
-  /* Prioritize file names in a narrow pane, including split view. */
-  @container file-table (max-width: 32rem) {
-    & .kind-col-badge, & .mtime-badge { display: none; }
-  }
-  @container file-table (max-width: 18rem) {
-    & .size-badge { display: none; }
-  }
 }
 
 /* The same media slot follows the filename through List, Tree and Columns. */
@@ -169,4 +167,34 @@
     font-size: .5625rem;
     padding-inline: 2px;
   }
+}
+
+/* Identical selection marks in the primary and secondary lists. */
+.ios-shell .files-shell.is-ios-files :is(.entry-list[data-view-mode="list"], .split-entry-list) {
+  & .entry-check {
+    width: 22px; height: 22px; margin: 0;
+    accent-color: var(--accent);
+  }
+  @media (forced-colors: none) {
+    & .entry-check {
+      appearance: none;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      border: 1.5px solid var(--muted);
+      border-radius: 50%;
+    }
+    & .entry-check:checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    & .entry-check:checked::after {
+      content: "";
+      width: 5px; height: 9px;
+      border: solid var(--accent-text);
+      border-width: 0 2px 2px 0;
+      transform: translateY(-1px) rotate(45deg);
+    }
+  }
+  & .entry-check:focus-visible { outline-offset: var(--focus-inset); }
 }

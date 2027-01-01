@@ -60,12 +60,20 @@
 
   {#if open}
     <FilesPopover {onClose} label={`Actions menu for ${entry.name}`}>
-      <button type="button" onclick={onOpen}>{@render actionLabel("jump", "Open")}</button>
-      {#if entry.kind === "file"}
-        <button type="button" onclick={onPreview}>{@render actionLabel("preview", "Preview")}</button>
+      <div class="entry-quick touch-quick">
+        <button type="button" onclick={onOpen}>{@render actionLabel("jump", "Open")}</button>
+        {#if entry.kind === "file"}
+          <button type="button" onclick={onPreview}>{@render actionLabel("preview", "Preview")}</button>
+        {/if}
+        <button type="button" onclick={onRename}>{@render actionLabel("rename", "Rename")}</button>
+        {#if entry.kind === "dir"}
+          <button type="button" onclick={onCopyPath}>{@render actionLabel("copy", "Copy path")}</button>
+        {/if}
+      </div>
+      <hr class="entry-separator" />
+      {#if entry.kind !== "dir"}
+        <button type="button" onclick={onCopyPath}>{@render actionLabel("copy", "Copy path")}</button>
       {/if}
-      <button type="button" onclick={onRename}>{@render actionLabel("rename", "Rename")}</button>
-      <button type="button" onclick={onCopyPath}>{@render actionLabel("copy", "Copy path")}</button>
       {#if entry.kind === "file"}
         <a
           href={downloadHref}
@@ -75,7 +83,14 @@
         </a>
       {/if}
       <button type="button" onclick={onZip}>{@render actionLabel("zip", "Download as Zip")}</button>
+      <hr class="entry-separator" />
       <button type="button" class="danger" data-delete-entry={entry.name} onclick={onDelete}>{@render actionLabel("delete", "Delete")}</button>
     </FilesPopover>
   {/if}
 </div>
+
+<style>
+  .entry-quick { display: contents; }
+  .entry-separator { display: none; }
+  :global(:is(.is-ios-files, .is-finder)) .entry-separator { display: block; }
+</style>

@@ -15,7 +15,7 @@
     initialPath,
     primaryPath,
     primarySelectedNames,
-    active = false,
+    active = false, tapOpens = false,
     splitDirection = "horizontal",
     refreshSignal = 0,
     onFocusPane,
@@ -31,7 +31,7 @@
     initialPath: string;
     primaryPath: string;
     primarySelectedNames: readonly string[];
-    active?: boolean;
+    active?: boolean; tapOpens?: boolean;
     splitDirection?: SplitDirection;
     refreshSignal?: number;
     onFocusPane: () => void;
@@ -40,7 +40,7 @@
     onTransferFromPrimary: (mode: "copy" | "move", destDir: string) => void;
     onTransferToPrimary: (mode: "copy" | "move", fromDir: string, names: string[]) => void;
     onParkEntries: (dirPath: string, entries: FsEntryMeta[]) => void;
-    onPreviewFile: (fullPath: string) => void;
+    onPreviewFile: (fullPath: string, listed: FsEntryMeta) => void;
     onClose: () => void;
   } = $props();
 
@@ -118,7 +118,7 @@
 
   function activateItem(entry: FsEntryMeta, event: MouseEvent) {
     if (paneView.kind !== "ready") return;
-    const action = pickAction(event, { again: anchor === entry.name });
+    const action = pickAction(event, { tapOpens, again: anchor === entry.name });
     if (action === "range") {
       selectedNames = new Set(rangeKeys(filteredEntries.map((e) => e.name), anchor, entry.name));
       return;
@@ -129,7 +129,7 @@
     if (entry.kind === "dir") {
       void ctrl?.openDir(joinFsPath(paneView.path, entry.name));
     } else {
-      onPreviewFile(joinFsPath(paneView.path, entry.name));
+      onPreviewFile(joinFsPath(paneView.path, entry.name), entry);
     }
   }
 
