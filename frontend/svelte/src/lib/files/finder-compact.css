@@ -46,10 +46,14 @@
     }
   }
   /* With the rail closed, reserve the actual toggle plus an 8px gap.
-     Four 24px navigation targets put the title 231px from the window edge. */
+     The toggle clears the 88px frame controls, then four 24px targets lead to the title. */
   @container files-shell (800px <= width < 1050px) {
+    .files-shell.is-finder > .finder-rail-toggle[aria-expanded="false"] {
+      left: calc(var(--finder-controls) - 44px);
+    }
     .files-shell.is-finder > .finder-rail-toggle[aria-expanded="false"] ~ .files-toolbar.finder-toolbar {
-      margin-left: calc(var(--finder-controls) - 6px);
+      margin-left: calc(var(--finder-controls) - 12px);
+      & :is(form.files-location, .files-location nav) { margin-inline-start: 5px; }
       & .files-nav::before { width: 97px; }
       & .files-nav:has(form)::before { width: 73px; }
       & .files-nav > .file-command,

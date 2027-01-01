@@ -24,7 +24,11 @@ async function checkActionGroups(batch, viewport, count) {
       const action = button(groups.nth(index), name);
       const target = await touchTarget(action);
       assert.equal(target.y, firstTarget.y, "keep operations on one row");
-      assert.ok(target.x >= end);
+      assert.ok(target.x >= end + (end ? 2 : 0), "separate adjacent touch targets");
+      assert.ok(await action.evaluate((el) => {
+        const box = el.querySelector("svg").getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), "the displayed icon must receive taps");
       end = target.x + target.width;
       assert.ok(end <= viewport.width && target.y + target.height <= viewport.height);
       assert.ok(await action.locator("span").evaluate((el) => {
@@ -39,7 +43,7 @@ async function checkActionGroups(batch, viewport, count) {
 export async function checkTouchSelection(page, files) {
   const batch = files.locator("[data-batch-bar]");
   await batch.waitFor();
-  // Clear is beside Done in the sticky list header. Keep it above the copy target.
+  // Clear is beside Done in the list header. Keep it above the copy target.
   const clear = await touchTarget(button(files, "Clear"));
   const copy = await touchTarget(button(batch, "Copy"));
   assert.ok(clear.y + clear.height <= copy.y);
@@ -66,7 +70,19 @@ export async function checkTouchSelection(page, files) {
   // Stress the narrowest supported view with an enlarged text preference.
   const workspace = page.locator('.workspace[data-chrome="ios"]').first();
   const zoom = await workspace.evaluate((el) => el.style.getPropertyValue("--text-zoom"));
-  await workspace.evaluate((el) => el.style.setProperty("--text-zoom", "1.4"));
+  for (const scale of ["1.209", "2", "1.4"]) {
+    await workspace.evaluate((el, value) => el.style.setProperty("--text-zoom", value), scale);
+    const actions = batch.locator(".batch-operations button");
+    assert.equal(await actions.count(), 6);
+    assert.ok(await actions.evaluateAll((buttons) => buttons.every((button) => {
+      const label = button.querySelector("span");
+      const r = label.getBoundingClientRect();
+      const icon = button.querySelector("svg").getBoundingClientRect();
+      return getComputedStyle(label).clipPath === "none" && r.width > 0 && r.height > 0
+        && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+        && button.contains(document.elementFromPoint(icon.x + icon.width / 2, icon.y + icon.height / 2));
+    })), `show all six captions before focus and preserve hit targets at ${scale}×`);
+  }
   await button(batch, "Copy").press("Enter");
   for (const target of [batch.getByRole("textbox"), button(batch, "Copy here"), button(batch, "Cancel")]) {
     const box = await touchTarget(target);
@@ -84,7 +100,7 @@ export async function checkTouchSelection(page, files) {
       return getComputedStyle(el).clipPath === "none" && rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
     }), `show the focused ${name} caption at enlarged text size`);
   }
-  // Changing from a keyboard caption to touch must not move Delete out from under the tap.
+  // Switching from keyboard to touch must not move Delete out from under the tap.
   await button(batch, "Batch rename").focus();
   await button(batch, "Delete (3)").tap();
   await button(batch, "Confirm delete (3)").waitFor();

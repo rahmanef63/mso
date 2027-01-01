@@ -50,7 +50,7 @@
 
     .files-shell.is-finder .files-sidebar .place-item.active {
       background: color-mix(in srgb, var(--label) 7%, transparent);
-      border-radius: var(--shell-radius-ui);
+      border-radius: 999px;
       color: var(--label);
       font-weight: 510;
     }

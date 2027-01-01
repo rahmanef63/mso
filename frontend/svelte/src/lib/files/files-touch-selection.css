@@ -19,6 +19,22 @@
   & .touch-list-tools.selecting button:disabled { opacity: 1; color: var(--muted); font-weight: 400; }
   & .touch-list-tools.selecting .touch-select { font-weight: 700; }
   & .files-main:has(.touch-list-tools.selecting) { padding-block-start: 0; scroll-padding-block-start: var(--touch-target); }
+  /* A recent folder confirmation must never intercept the bottom actions.
+     In selection mode let it take a row above the scrollable list. */
+  & > .files-feedback:has(~ .files-controls-wrap.has-selection) {
+    position: static;
+    max-height: min(25%, 6rem);
+    margin-inline-end: var(--feature-gap);
+    align-self: flex-end;
+    & button { min-width: var(--touch-target); min-height: var(--touch-target); }
+  }
+  @media (max-height: 37.5rem) {
+    /* A wrapped summary must not cover the scrollable rows on short phones. */
+    & .touch-list-tools.selecting { position: static; }
+    & .finder-table-shell > .touch-list-tools.selecting ~ .entry-list[data-view-mode="list"] {
+      --list-pitch: max(56px, var(--touch-target), calc(var(--touch-line) + 2rem));
+    }
+  }
   & .files-controls-wrap.has-selection {
     max-height: 45%;
     overflow: auto;
@@ -61,19 +77,16 @@
     flex: 1 1 100%;
     min-width: 0;
     display: flex;
-    /* Keep six labeled targets on a single line. Give surplus width to
-       the space between the two groups, as in the iPhone bottom toolbar. */
-    gap: clamp(8px, 100cqi - max(304px, 25em), 72px);
+    gap: 8px;
   }
-  & .batch-group {
-    display: flex;
-    flex: 3 1 0;
+  & .batch-group { display: flex; }
+  & .batch-operations.confirming .batch-group {
+    flex: 1;
     border-radius: var(--touch-group-radius);
     background: var(--card);
     box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
     padding: 4px;
   }
-  & .batch-group:has(> button:nth-child(2):last-child) { flex-grow: 2; }
   & .batch-group > button {
     display: grid;
     justify-items: center;
@@ -87,20 +100,49 @@
     font-weight: 510;
     line-height: 1.25;
   }
-  & .batch-operations:not(.confirming) button {
-    flex: 1 0 var(--touch-target);
-    min-width: min-content;
-    white-space: nowrap;
+  /* Bottom toolbar #28918 separates circular actions. Keep the text captions
+     outside each disc and the confirmation pair on its own shared surface. */
+  & .batch-operations:not(.confirming) {
+    --disc: clamp(44px, 13.5cqi, 48px);
+    padding-inline: clamp(0px, 50cqi - 171px, 16px);
+    justify-content: space-between;
+    & .batch-group {
+      gap: clamp(3px, 5cqi - 12px, 8px);
+    }
+    & .batch-group > button {
+      flex: none;
+      white-space: nowrap;
+      grid-template-rows: var(--disc) auto;
+      align-items: center;
+      padding: 0;
+      background: transparent;
+    }
+    & button::before {
+      content: "";
+      grid-area: 1 / 1;
+      width: var(--disc);
+      height: var(--disc);
+      border-radius: 50%;
+      background: var(--card);
+      box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    }
+    & button svg { grid-area: 1 / 1; position: relative; }
+    & button:is(:active, [aria-expanded=true])::before { background: var(--fill); }
   }
-  /* At large text sizes put the focused name above the row. The buttons
-     must stay under the finger when touch replaces keyboard focus. */
+  /* Reflow both groups when captions outgrow one row. Keyboard focus
+     and touch use identical targets, with every name visible throughout. */
   @container touch-batch (width < 24em) {
     & .batch-operations:not(.confirming) {
-      position: relative;
+      flex-direction: column;
+      padding-inline: 0;
+      & .batch-group { gap: 2px; }
+      & .batch-group > button {
+        flex: 1 1 0;
+        white-space: normal;
+        grid-template-columns: minmax(0, 1fr);
+      }
       & button svg { width: 24px; height: 24px; }
-      & button span { position: absolute; inset: 0 0 auto; clip-path: inset(50%); }
-      &:has(button:focus-visible) { padding-block-start: calc(4px + 1.4em); }
-      & button:focus-visible span { clip-path: none; pointer-events: none; }
+      & button span { max-width: 100%; }
     }
   }
   & .batch-operations.confirming button {

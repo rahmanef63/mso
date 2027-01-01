@@ -68,17 +68,24 @@
       margin-block-end: calc(4.75 * var(--touch-target));
     }
   }
-  & .empty-message h3 { font: inherit; }
+  & .empty-message h3 { font: inherit; font-weight: 700; }
   & .empty-message p { margin: 0; }
   & .empty-message :is(h3, p) { color: var(--muted); }
   @media (prefers-contrast: no-preference) and (forced-colors: none) {
     :root:not([data-high-contrast="true"]) & .empty-message :is(h3, p) {
-      color: color-mix(in srgb, var(--muted) 84%, var(--card));
+      /* Keep regular copy above 4.5:1. Only the large, bold heading can
+         use the lighter gray measured in the light empty-state kit (#1259). */
+      --empty-ink: 80%;
+      color: light-dark(color-mix(in srgb, var(--muted) var(--empty-ink), var(--card)),
+        color-mix(in srgb, var(--muted) 84%, var(--card)));
+    }
+    :root:not([data-high-contrast="true"]) & .empty-message h3 {
+      --empty-ink: 68%;
     }
   }
   & .folder-empty .primary {
     justify-self: start;
-    min-height: max(52px, var(--touch-target));
+    min-height: max(54px, var(--touch-target));
     border-radius: var(--touch-group-radius);
     margin-inline-start: min(16px, 4%);
     max-width: 96%;

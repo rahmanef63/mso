@@ -8,20 +8,21 @@
     display: block;
     /* Do not carry the folder scroll offset into a short reader viewport. */
     overflow: clip;
-    padding: 10px 1rem 1rem;
+    padding: 0;
     background: var(--touch-sheet-bg);
   }
   & .files-main.has-preview > .preview-pane {
     display: grid;
     position: static;
     grid-template-columns: minmax(0, 1fr);
-    max-width: 648px;
+    /* Scroll at the edge of the sheet, outside the inset document and switcher. */
+    max-width: calc(648px + 2rem);
     max-height: none;
     margin-inline: auto;
     height: 100%;
     overflow: auto;
     align-content: start;
-    padding: 0;
+    padding: 10px 1rem 1rem;
     gap: 1rem;
     background: transparent;
     border: 0;
@@ -39,29 +40,6 @@
     text-align: center;
     font: 400 var(--type-subhead)/1.35 var(--font-sans);
     letter-spacing: normal;
-  }
-  & .preview-actions {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: calc(var(--touch-rail) + var(--touch-leading) + var(--touch-target) + 6px)
-      calc(var(--touch-trailing) + 2 * var(--touch-target) + 16px);
-  }
-}
-/* Large Title #2239 puts the document group at the trailing edge. Leave
-   the shell buttons in DOM order between Back and the document actions. */
-/* The reader class is set before the document buttons mount in WebKit. */
-.ios-shell[data-sheet-app="files"]:not(.is-pad-mode) .ios-sheet-stage:has(.ios-reader) {
-  --touch-leading: 16px;
-  --touch-trailing: 16px;
-  --reader-width: calc(3 * var(--touch-target) + 28px);
-  &:has(.preview-actions > .file-command:first-child) {
-    --reader-width: calc(2 * var(--touch-target) + 28px);
-  }
-  & .mobile-app-bar.is-ios .mab-actions {
-    margin-inline-end: min(calc(var(--reader-width) + 8px), calc(100% - 3 * var(--touch-target) - 16px));
-  }
-  & .files-shell.ios-reader .preview-actions {
-    inset-inline: calc(var(--touch-leading) + 3 * var(--touch-target) + 24px) var(--touch-trailing);
   }
 }
 /* In Split View the shell bar still navigates folders. Keep reader tools
