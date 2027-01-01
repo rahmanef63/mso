@@ -14,6 +14,7 @@ pub mod origin;
 pub mod ownership;
 pub mod proxy;
 pub mod server;
+pub mod service_worker;
 mod setup_cors;
 pub mod sse;
 pub mod sys_api;

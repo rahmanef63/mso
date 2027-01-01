@@ -101,6 +101,8 @@ pub struct HostHandlers {
     pub auth_me: Option<Arc<NativeHandler>>,
     /// File reads (`fs_files`).
     pub files: Option<Arc<fs_files::FileReads>>,
+    /// Only set by a host explicitly paired with its UI build.
+    pub worker: Option<Arc<ProxyResponse>>,
 }
 
 pub fn start_loopback_server_with(
@@ -767,6 +769,14 @@ fn handle_connection(stream: &mut TcpStream, cfg: &ServerConfig, handlers: &Host
                 let response = handle(upstream, &to_forward_req(&req));
                 let _ = write_native_response(stream, response.status, &response.content_type,
                     &[("Cache-Control".into(), "no-store".into())], &response.body);
+                return;
+            }
+        }
+        if req_path == crate::service_worker::PATH && req.body.is_empty() && matches!(req.method.as_str(), "GET" | "HEAD") {
+            if let Some(reply) = &handlers.worker {
+                let body = if req.method == "HEAD" { &[][..] } else { &reply.body[..] };
+                let _ = write_native_response_with_len(stream, reply.status, &reply.content_type,
+                    &reply.extra_headers, reply.body.len(), body);
                 return;
             }
         }

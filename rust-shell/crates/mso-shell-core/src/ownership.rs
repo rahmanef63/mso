@@ -18,6 +18,8 @@ pub const ROUTES: &[(&str, Owner)] = &[
     // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
     // process, and the installer uses that to prove that Bun restarted.
     ("/api/health", Owner::Rust),
+    // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
+    (crate::service_worker::PATH, Owner::Rust),
     (crate::sys_api::STATS, Owner::Rust),
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),

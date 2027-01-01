@@ -56,6 +56,7 @@ fn me(addr: SocketAddr, id: &str, host: &str) {
 
 fn handler(host: &'static str, before: impl Fn(&str) + Send + Sync + 'static) -> HostHandlers {
     HostHandlers {
+        worker: None,
         peers: None,
         files: None,
         auth_me: Some(Arc::new(move |req| {

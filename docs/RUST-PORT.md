@@ -5,8 +5,8 @@ last application route group has moved. The [hybrid shell plan](./RUST-SHELL-PLA
 explains why the cockpit moved first. [Migration status](./MIGRATION-STATUS.md) keeps
 the route-module, method and proxy counts separate from that historical milestone.
 
-**What has actually moved?** Three route groups. On Linux,
-[`mso-shell-host`](../rust-shell/crates/mso-shell-host/src/main.rs) answers them in Rust by default:
+On Linux,
+[`mso-shell-host`](../rust-shell/crates/mso-shell-host/src/main.rs) answers these groups in Rust by default:
 
 - **Host metrics:** `GET /api/v1/sys/stats` and `GET /api/v1/sys/processes`. Bun still decides
   whether the session may read them. `--no-native-metrics` sends them back to Bun.
@@ -18,12 +18,20 @@ the route-module, method and proxy counts separate from that historical mileston
   ([details](./CUTOVER-RUNBOOK.md#33-file-reads)). Bun still makes the thumbnails of `fs/raw`.
   `--no-native-files` sends all of them back to Bun.
 
+The public service worker is opt-in on the cockpit. For an isolated comparison use
+`--native-worker-build <build-id>` with the exact identifier for the UI paired with
+this binary. The browser requests `/sw.js`, an alias for `GET /api/sw`. Both paths
+also support HEAD. Rust embeds [the browser script](../app/api/sw/worker.js)
+at compile time. Rebuild the binary when the script changes. Omitting the flag
+keeps the Bun proxy responsible for selecting the UI version. The replacement
+server uses its runtime build ID. See [the isolated test](./progress/2027-01-01-rust-worker.md).
+
 An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
 
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
 The replacement [`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) serves the same
-groups and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
+groups, the worker and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
 install starts it. The shell host keeps forwarding `/api/health`, because the answer names the Bun
 process and the installer uses it to prove that Bun restarted. The default
 [service](../scripts/install/service.sh) still starts Bun. No TypeScript route module has been deleted.
