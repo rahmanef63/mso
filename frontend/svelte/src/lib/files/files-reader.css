@@ -1,0 +1,151 @@
+/* Keep Back, Assistant and Close in the shell. The document replaces the
+   folder header on iOS and shares the shell's existing action row. */
+.ios-shell .files-shell.is-ios-files.ios-reader {
+  --touch-sheet-bg: var(--card);
+  & > .files-body { padding-top: var(--touch-target); }
+  & > .files-compact-footer { display: none; }
+  & .files-main.has-preview {
+    display: block;
+    padding: 10px 1rem 1rem;
+    background: var(--touch-sheet-bg);
+  }
+  & .files-main.has-preview > .preview-pane {
+    display: grid;
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 648px;
+    max-height: none;
+    margin-inline: auto;
+    overflow: visible;
+    padding: 0;
+    gap: 1rem;
+    background: transparent;
+    border: 0;
+  }
+  & .preview-header { display: block; }
+  & .preview-meta {
+    gap: .25rem;
+    overflow-wrap: anywhere;
+    line-height: 1.21;
+    font-size: var(--touch-large-title);
+    letter-spacing: .01176em;
+  }
+  & .preview-meta code {
+    text-align: center;
+    font: 400 var(--type-subhead)/1.35 var(--font-sans);
+    letter-spacing: normal;
+  }
+  & .preview-actions {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: calc(var(--touch-rail) + var(--touch-leading) + var(--touch-target))
+      calc(var(--touch-trailing) + 2 * var(--touch-target) + 8px);
+    margin-inline: auto;
+    justify-content: center;
+    gap: 0;
+    width: fit-content;
+    flex-wrap: nowrap;
+    background: var(--glass-bg);
+    box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    border-radius: var(--touch-group-radius);
+  }
+  & .preview-actions > button {
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
+    padding: 0 .375rem;
+    font: 500 var(--type-subhead)/1.2 var(--font-sans);
+    background: transparent;
+    color: var(--feature-action);
+    border: 0;
+  }
+  & .preview-actions > button:active { background: var(--fill); }
+  & .preview-actions > button svg { width: 20px; height: 20px; }
+  & .preview-actions .files-popover {
+    width: min(238px, calc(100vw - 32px));
+    border-radius: var(--touch-group-radius);
+    padding: .625rem;
+    font-size: var(--touch-body);
+    background: var(--card);
+  }
+  & .preview-actions .files-popover :is(button, a) {
+    min-height: var(--touch-target);
+    color: var(--text);
+    font: inherit;
+  }
+  & .ql-md-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    background: var(--fill);
+    border-radius: var(--touch-group-radius);
+    padding: .1875rem;
+  }
+  & .ql-md-toolbar button {
+    min-height: var(--touch-target);
+    border-radius: inherit;
+    background: transparent;
+    border: 0;
+    font-size: var(--type-subhead);
+    color: var(--text);
+  }
+  & .ql-md-toolbar button[aria-pressed=true] {
+    background: var(--card);
+    box-shadow: 0 1px 4px var(--fill);
+    font-weight: 600;
+  }
+  & .ql-markdown, & .preview-code {
+    max-height: none;
+    min-width: 0;
+    padding: .25rem;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  & .ql-markdown { overflow: visible; }
+  & .ql-md-h1 { font-size: var(--type-title-2); }
+  & .ql-md-p { font-size: var(--touch-body); }
+  & .ql-meta-strip {
+    display: grid;
+    order: 1;
+    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1rem;
+    border-radius: var(--touch-group-radius);
+    background: var(--grouped);
+  }
+  & .ql-meta-strip > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .625rem;
+    min-height: 3.25rem;
+    align-items: center;
+    padding: .5rem 0;
+    background: transparent;
+    border-radius: 0;
+  }
+  & .ql-meta-strip > div + div { border-top: var(--feature-rule); }
+  & .ql-meta-strip :is(dt, dd) {
+    margin: 0;
+    color: var(--text);
+    font: 400 var(--touch-body)/var(--touch-line-ratio) var(--font-sans);
+    text-transform: none;
+    letter-spacing: var(--touch-tracking);
+  }
+  & .ql-meta-strip dd {
+    margin-inline-start: auto;
+    color: var(--muted);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+.files-shell.is-finder .preview-actions .files-popover[popover] {
+  width: min(244px, calc(100vw - 1rem));
+  padding: .3125rem .75rem;
+  font-size: var(--feature-command-type);
+  & :is(button, a) {
+    padding-block: .125rem;
+    min-height: 24px;
+    font: inherit;
+    color: var(--text);
+  }
+}

@@ -34,7 +34,9 @@
   const uid = $props.id();
   let design = $derived(designProfileFor(resolvedChrome)), variant = $derived(design.filesVariant);
   let isMobileVariant = $derived(design.mobileNavigation !== "none");
-  let view = $state<FilesState>({ kind: "loading", path: "~" }), viewMode = $state<FilesViewMode>("list");
+  // The controller emits immutable snapshots. Keep the entries array identity
+  // across preview-only updates so an open branch and its active row survive.
+  let view = $state.raw<FilesState>({ kind: "loading", path: "~" }), viewMode = $state<FilesViewMode>("list");
   let displayedMode = $derived(modesFor(variant).includes(viewMode) ? viewMode : "list");
   let sortField = $state<SortField>("name"), sortDir = $state<SortDir>("asc"), showHidden = $state(true);
   let fileType = $state<FileTypeFilter>("all"), filterText = $state(""), selectedName = $state<string | null>(null), selectedNames = $state<Set<string>>(new Set());
@@ -51,6 +53,8 @@
   let folderTitle = $derived(pathSegments.at(-1)?.label ?? "Files"), parentTitle = $derived(pathSegments.length > 1 ? pathSegments.at(-2)?.label ?? "Files" : "Home");
   let visibleSelection = $derived(visibleFileSelection(filteredEntries, selectedNames));
   let activeTab = $derived(getActiveTab(atlasUi.workspace)), currentBookmarked = $derived(isBookmarked(atlasUi.bookmarks, view.path));
+  let iosReader = $derived(variant === "ios-files" && view.kind === "ready"
+    && view.preview.kind !== "idle" && !atlasUi.workspace.splitOpen);
   let isDirty = $derived(isDraftDirty(view, editing, editPath, draft));
   $effect(() => {
     void atlasUi.workspace; void atlasUi.shelfItems; void atlasUi.undoStack; void atlasUi.bookmarks;
@@ -127,10 +131,12 @@
 <!-- Row activation hooks stay for E2E: data-entry-open, data-delete-entry. Header actions: "New folder", "Edit", "Save", "Confirm delete". -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
 <section class={`files-shell is-${variant}`} data-window-layout={variant === "finder" ? "finder" : undefined} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
+  class:ios-reader={iosReader}
   data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
   onclick={() => { openMenuName = null; atlasUi.workspace = setActivePane(atlasUi.workspace, "primary"); }} data-drop-dir={view.path}
   ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
+  {#if !iosReader}
   <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
     canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} viewMode={displayedMode}
     previewOpen={view.kind === "ready" && view.preview.kind !== "idle"} splitOpen={atlasUi.workspace.splitOpen} opsOpen={atlasUi.opsOpen} storageOpen={atlasUi.storageOpen}
@@ -144,6 +150,7 @@
     onToggleSplit={() => atlas.toggleSplit()} onToggleOps={() => { atlasUi.opsOpen = !atlasUi.opsOpen; }} onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }}
     onToggleStorage={openStorage} onOpenQuickJump={() => { atlasUi.quickJumpOpen = !atlasUi.quickJumpOpen; }}
     onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = !atlasUi.commandPaletteOpen; }} onUndo={() => void atlas.runUndoOrRedo("undo")} onRedo={() => void atlas.runUndoOrRedo("redo")} />
+  {/if}
   <FilesWorkspaceBars {variant} {uid} {view} {folderTitle} {filteredEntries} {diskUsage} {usageLoading} {showHidden} bookmarked={currentBookmarked} {atlasUi} selectedNames={[...visibleSelection]} {atlas}
     onJump={actions.navigateTo} onRunCommand={runCommand} onRefreshUsage={() => { if (view.kind === "ready") void actions.loadUsage(view.path); }} onPreviewEntry={(e) => actions.openFile(e)} />
   <FilesUploadBar bind:this={uploadBar} {uid} {uploading} {uploadCount} progress={uploadProgress} clash={uploadClash?.names ?? null}
@@ -174,12 +181,13 @@
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
           <div class="entry-pane" data-drop-dir={ready.path}>
             <FolderOverview {variant} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
+              busy={ready.busy} onCreateFolder={() => void actions.toggleNewFolder()}
               onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
             {#if filteredEntries.length > 0}
               <FilesEntryPane mode={displayedMode} listing={ready.entries} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
                 busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}
-                onActivate={actions.handleActivateEntry} onSelectNames={actions.selectNames} tapOpens={isMobileVariant} onNavigatePath={actions.navigateTo} onPreviewPath={(p) => actions.openFile(p)} onPreview={(e) => actions.openFile(e)}
+                onActivate={actions.handleActivateEntry} onSelectNames={actions.selectNames} tapOpens={isMobileVariant} onNavigatePath={actions.navigateTo} onPreviewPath={actions.openFile} onPreview={(e) => actions.openFile(e)}
                 onToggleMenu={(n) => { openMenuName = openMenuName === n ? null : n; }} onCloseMenu={() => { openMenuName = null; }} onStartRename={actions.startRename}
                 onSubmitRename={(n) => void actions.submitRename(n)} onCancelRename={() => { renamingName = null; }} onCopyPath={actions.copyPathText}
                 onZipEntry={(n) => { zipTargets = [n]; }} onStartDelete={actions.startDelete} onConfirmDelete={(n) => void actions.confirmDelete(n)} onCancelDelete={() => { confirmDeleteName = null; }} />
@@ -194,13 +202,13 @@
             onParkEntries={atlas.parkEntries} onPreviewFile={(p) => actions.openFile(p)} onClose={() => atlas.toggleSplit()} />
         {/if}
         {#if ready.preview.kind !== "idle"}
-          <FilesPreviewPane {uid} preview={ready.preview} busy={ready.busy} {editing} {editPath} bind:draft bind:editorEl onCopyPath={(p) => void actions.copyPathText(p)}
+          <FilesPreviewPane {uid} {iosReader} finder={variant === "finder"} preview={ready.preview} busy={ready.busy} {editing} {editPath} bind:draft bind:editorEl onCopyPath={(p) => void actions.copyPathText(p)}
             onClose={actions.closePreview} onStartEdit={(p, c) => void actions.startEdit(p, c)} onSaveEdit={(p) => void actions.saveEdit(p)}
             onCancelEdit={() => { editing = false; editPath = null; draft = ""; }} onOpenViewer={(p) => onOpenInMediaViewer?.(p)} />
         {/if}
       </div>
     </div>
-    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
+    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} selectionMode={variant === "ios-files"} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
         selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
         onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
         onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />{/if}

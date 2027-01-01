@@ -16,6 +16,7 @@
 
   let {
     uid,
+    finder = false, iosReader = false,
     preview,
     busy,
     editing,
@@ -30,6 +31,7 @@
     onOpenViewer,
   }: {
     uid: string;
+    finder?: boolean; iosReader?: boolean;
     preview: Exclude<FilePreviewState, { kind: "idle" }>;
     busy: boolean;
     editing: boolean;
@@ -92,16 +94,24 @@
   {/if}
 {/snippet}
 
-<FilesQuickLook {uid} {preview} {busy} {editing} {editPath} bind:draft bind:editorEl {onCopyPath} onClose={onClose} customBody={useUniversal ? universalBody : undefined}>
-  {#snippet headerActions()}
+{#snippet openViewer()}
+    {#if canOpenViewer && preview.kind === "ready"}
+      <button type="button" class="compact-btn" aria-label="Open in Media Viewer" title="Open in Media Viewer"
+        disabled={busy} onclick={() => onOpenViewer?.(preview.path)}>{finder ? "Open" : "Open in Media Viewer"}</button>
+    {/if}
+{/snippet}
+
+<FilesQuickLook {uid} {finder} {iosReader} {preview} {busy} {editing} {editPath} bind:draft bind:editorEl {onCopyPath} onClose={onClose} customBody={useUniversal ? universalBody : undefined}>
+  {#snippet viewAction()}
+    {#if iosReader}{@render openViewer()}{/if}
     {#if preview.kind === "ready" && !(editing && editPath === preview.path)}
       <button type="button" class="compact-btn" class:active={useUniversal} disabled={busy} onclick={toggleUniversal}>
         {useUniversal ? "Standard view" : "Universal Preview"}
       </button>
     {/if}
-    {#if canOpenViewer && preview.kind === "ready"}
-      <button type="button" class="compact-btn" disabled={busy} onclick={() => onOpenViewer?.(preview.path)}>Open in Media Viewer</button>
-    {/if}
+  {/snippet}
+  {#snippet headerActions()}
+    {#if !iosReader}{@render openViewer()}{/if}
     {#if canEdit && preview.kind === "ready" && !(editing && editPath === preview.path)}
       <button type="button" class="compact-btn" disabled={busy} onclick={() => onStartEdit(preview.path, preview.content)}>Edit</button>
     {/if}

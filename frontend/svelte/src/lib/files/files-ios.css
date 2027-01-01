@@ -114,8 +114,7 @@
 /* Narrow phones (320px): drop non-essential trailing metadata so rows and
    controls never force horizontal overflow. */
 @media (max-width: 20rem) {
-  .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .size-badge,
-  .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .ios-chev {
+  .ios-shell .files-shell.is-ios-files[data-files-variant="ios-files"] .size-badge {
     display: none;
   }
 

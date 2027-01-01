@@ -128,7 +128,8 @@ async function exercise(ctx, shell) {
       const trigger = files.getByRole("button", { name: "Actions for " + names[0], exact: true });
       await trigger.click();
       const menu = files.locator(".entry-menu-wrap .files-popover:popover-open");
-      await expect(menu).toHaveCSS("width", "260px");
+      await expect(menu).toHaveCSS("width", "244px");
+      await expect(menu.locator("button").first()).toHaveCSS("height", "24px");
       await expect(menu.locator("a")).toHaveCSS("height", "24px");
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();

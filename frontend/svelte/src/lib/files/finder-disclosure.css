@@ -1,0 +1,74 @@
+/* Finder List uses one active selection in both appearances. The compact
+   layout paints the same color on its inset row instead of the full item. */
+.files-shell.is-finder .is-finder-table .entry-list[data-view-mode="list"] > .entry-item.selected:where(:not(.is-drop-target)) {
+  --finder-selection: rgb(1 88 210);
+  --row-fill: var(--finder-selection);
+  background: var(--finder-selection);
+  color: white;
+  & .folder-glyph { color: color-mix(in srgb, currentColor 80%, var(--finder-selection)); }
+}
+
+.files-shell.is-finder .is-finder-table .entry-item[data-finder-path] {
+  --indent: min(calc(var(--finder-depth) * 1rem), 25%);
+  & .finder-chevron {
+    display: grid;
+    place-items: center;
+    margin-left: var(--indent);
+    flex: 0 0 var(--file-check);
+    min-width: 0;
+    min-height: var(--file-check);
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    border: 0;
+  }
+  & button.finder-chevron:hover { background: var(--fill); }
+  & button.finder-chevron:focus-visible {
+    outline: var(--focus-width) solid currentColor;
+    outline-offset: var(--focus-inset);
+  }
+  & .finder-chevron svg {
+    width: 9px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.5;
+    fill: none;
+  }
+  & .finder-note {
+    font-size: var(--type-caption-1);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .files-shell.is-finder .is-finder-table .entry-list[data-view-mode="list"]
+    .entry-item:not(:hover, :focus-within, .menu-open) :is(.entry-check, .entry-menu-btn) {
+    opacity: 0;
+  }
+
+  @container files-shell (min-width: 800px) {
+    .files-shell.is-finder .finder-table-shell.is-finder-table .entry-item[data-finder-path] {
+      /* The chevron takes the leading hit area. Keep selection beside the menu,
+         reachable by pointer and keyboard without shifting the name column. */
+      & .file-selection {
+        position: absolute;
+        right: calc(10px + var(--file-action));
+        z-index: 1;
+        width: var(--file-check);
+      }
+      & .finder-chevron { min-height: var(--finder-pitch); }
+      & .entry-name { gap: 4px; }
+      & .finder-cell-kind { padding-right: 56px; }
+      @container file-table (max-width: 38rem) {
+        & .finder-cell-size { padding-right: 56px; }
+      }
+      @container file-table (max-width: 24rem) {
+        & .entry-row .entry-name { padding-right: 56px; }
+      }
+    }
+  }
+}

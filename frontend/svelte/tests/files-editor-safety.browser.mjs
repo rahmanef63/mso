@@ -13,16 +13,17 @@ try {
     const shot = (what) => shots ? page.screenshot({ path: `${shots}/${what}-${name}-${scheme}.png` }) : undefined;
     const errors = [];
     const reads = [];
-    const disk = { "/w/a.txt": "alpha", "/w/b.txt": "beta" };
+    const disk = { "/w/a.txt": "alpha", "/w/b.txt": "beta", "/w/sub/child.txt": "child" };
     page.on("pageerror", (error) => errors.push(error.message));
     await page.addInitScript(() => {
       localStorage.setItem("mso:onboarding:v1", "done");
       localStorage.setItem("sv:shell", JSON.stringify({ desktop: "macos", mobile: "ios" }));
     });
+    await page.route("**/api/v1/fs/usage**", route => route.fulfill({ json: { bytes: 1024, files: 23 } }));
     await page.route("**/api/v1/fs/list**", (route) => {
       const asked = new URL(route.request().url()).searchParams.get("path");
       const path = asked === "~" ? "/w" : asked;
-      const names = path === "/w" ? ["a.txt", "b.txt", "line\nbreak.txt"] : [];
+      const names = path === "/w" ? ["a.txt", "b.txt", "line\nbreak.txt"] : ["child.txt"];
       return route.fulfill({ json: {
         path, parent: path === "/w" ? null : "/w", roots: [{ label: "Home", path: "/w" }],
         entries: [...names.map((n) => ({ name: n, kind: "file", size: 5 })), { name: "sub", kind: "dir", size: 0 }],
@@ -47,8 +48,12 @@ try {
     // Back and Forward move the folder, not only the address, and settle without extra history.
     const at = (path) => page.waitForURL((url) => url.pathname === `/files${path}`);
     await at("/w");
+    const total = files.getByText(/23 files incl/).first();
+    await total.waitFor({ state: "attached" });
     await (name === "desktop" ? row("sub").dblclick() : row("sub").click());
     await at("/w/sub");
+    await files.locator('[aria-current="location"]').first().waitFor();
+    assert.equal(await total.count(), 0, "parent usage must not follow navigation");
     await row("a.txt").waitFor({ state: "detached" });
     await page.goBack();
     await row("a.txt").waitFor();
@@ -60,6 +65,18 @@ try {
     await page.waitForTimeout(200);
     await at("/w");
 
+    if (name === "desktop") {
+      await files.getByRole("button", { name: "Expand sub", exact: true }).click();
+      const child = files.locator('[data-finder-parent="/w/sub"] .entry-row').filter({ hasText: "child.txt" });
+      await child.dblclick();
+      await files.locator('[aria-label="Preview of child.txt"]').waitFor();
+      assert.deepEqual(reads.splice(0), ["/w/sub/child.txt"]);
+      assert.equal(await child.getAttribute("aria-pressed"), "true");
+      await files.getByRole("button", { name: "Close preview" }).click();
+      await files.getByRole("button", { name: "Collapse sub", exact: true }).click();
+      await child.waitFor({ state: "detached" });
+    }
+
     await row("a.txt").focus();
     await page.waitForFunction(() => document.activeElement?.getAttribute("data-entry-open") === "a.txt");
     if (name === "desktop") {
@@ -67,6 +84,13 @@ try {
       await page.waitForFunction(() => document.activeElement?.getAttribute("data-entry-open") === "b.txt");
       await page.keyboard.press("Enter");
     } else await row("b.txt").click();
+    if (name === "phone") {
+      assert.equal(await files.getByRole("searchbox").count(), 0, "folder search must not cover the document");
+      assert.equal(await files.locator(".preview-meta strong").innerText(), "b.txt");
+      const info = await files.locator(".ql-meta-strip").boundingBox();
+      const text = await files.locator(".preview-code").first().boundingBox();
+      assert.ok(info.y >= text.y + text.height, "metadata follows the document");
+    }
     await files.getByRole("button", { name: "Edit", exact: true }).click();
     assert.deepEqual(reads, ["/w/b.txt"]);
     const area = files.locator("textarea").first();

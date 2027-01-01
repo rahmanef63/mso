@@ -1,7 +1,7 @@
 /* The shell owns Back and the two trailing window actions. Share their row. */
 .ios-shell .files-shell.is-ios-files .files-toolbar.ios-files-top {
   --file-action: var(--touch-target);
-  --title-start: var(--list-gutter);
+  --title-start: 16px;
   --title-gap: 10px;
   --pill-size: min(calc(100% - 192px), 491px);
   --tool-size: min(var(--pill-size), calc(3 * var(--file-action)));
@@ -23,8 +23,41 @@
     padding-inline: var(--title-start) 16px;
   }
   & .files-location { gap: 0; }
-  & .files-location nav { flex: 1; }
+  & .files-location nav {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  /* The large title has its own line even if the path is wider than the phone. */
+  & .files-location nav > .touch-trail {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+  & .touch-trail button.file-command {
+    color: var(--feature-action);
+    flex: none;
+    max-width: 78%;
+    min-height: var(--file-action);
+    padding-inline: 2px;
+  }
+  & .touch-trail > span {
+    display: block;
+    flex: none;
+    font-size: 0;
+    width: 8px;
+    height: 8px;
+    margin-inline: 0 4px;
+    border: solid var(--muted);
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+  }
   & .files-location nav > strong {
+    grid-row: 1;
     max-width: 100%;
     padding: 0;
     font-size: var(--touch-large-title);
@@ -32,7 +65,15 @@
     line-height: 1.20588;
     letter-spacing: .01176em;
   }
+  & .files-nav:has(.touch-trail) :is(.files-location, button[aria-label="Create folder"]) { align-self: start; align-items: flex-start; }
+  & .files-nav button.file-command svg { width: 20px; height: 20px; }
   & .files-location > button[aria-label="Edit path"] { margin-block: -1.5px; }
+  & .files-nav > button[aria-label="Create folder"] {
+    min-width: var(--file-action);
+    min-height: var(--file-action);
+    color: var(--feature-action);
+  }
+  & .files-nav:has(form) > button[aria-label="Create folder"] { display: none; }
   & form.files-location { margin-block: -1.5px; }
   & input { font-size: var(--touch-body); }
 
@@ -110,7 +151,8 @@
       padding: 12px;
       grid-area: auto;
     }
-    & .files-location { padding-inline-end: var(--file-action); }
+    /* Reserve the type picker beside both path actions on narrow phones. */
+    & .files-nav { padding-inline-end: calc(16px + var(--file-action)); }
   }
 }
 

@@ -166,6 +166,10 @@ test("fetchFsUsage accepts disk and folder shapes, sends no-store GETs and fails
     { surface: "web", apiBaseOrigin: null });
   assert.deepEqual(folder, { kind: "folder", bytes: 10, files: 2, dirs: 1 });
 
+  const scoped = await fetchFsUsage("/w/docs", signal, async () => Response.json({ bytes: 8, files: 1 }),
+    { surface: "web", apiBaseOrigin: null });
+  assert.deepEqual(scoped, { kind: "folder", path: "/w/docs", bytes: 8, files: 1 });
+
   // Zero total must not divide into NaN.
   const empty = await fetchFsUsage(undefined, signal, async () => Response.json({ used: 0, total: 0 }),
     { surface: "web", apiBaseOrigin: null });

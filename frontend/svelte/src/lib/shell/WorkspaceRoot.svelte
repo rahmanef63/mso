@@ -16,7 +16,7 @@
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
   import { usesPadLayout, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
-  import { installDemoFetch, isDemoMode, uninstallDemoFetch, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
+  import { installDemoFetch, isDemoMode, uninstallDemoFetch, initialPreviewDevice, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
   import { CHROME_PROFILES, readPhoneScreen, shellSurfaceWidth, type ChromeChoice } from "./chrome-profile";
@@ -203,7 +203,8 @@
   let shellPrefs = $state<ShellPrefs>({ ...DEFAULT_SHELL_PREFS });
   let hadLocalShellChoice = $state(false);
   let mobileChoiceStored = $state(false);
-  let demoPreviewDevice = $state<PreviewDevice>("desktop");
+  const initialDevice = initialPreviewDevice(DEMO_ACTIVE, DEMO_ACTIVE ? window.location.search : "");
+  let demoPreviewDevice = $state<PreviewDevice>(initialDevice);
   let bannerHeight = $state(0);
   let viewportWidth = $state(typeof window === "undefined" ? 1440 : window.innerWidth);
   let windowHeight = $state(900);
@@ -680,7 +681,7 @@
     if (!DEMO_ACTIVE) applyDockMigration(getShellStorage());
 
     const local = DEMO_ACTIVE
-      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: false, corrupt: false }
+      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: initialDevice === "phone", corrupt: false }
       : readLocalShellPrefs();
     shellPrefs = local.prefs;
     hadLocalShellChoice = local.hadStored;

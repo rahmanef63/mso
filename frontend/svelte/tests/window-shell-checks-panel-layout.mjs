@@ -164,12 +164,27 @@ async function finder(frame, resize) {
     }
     const compact = width < 1050;
     await expect(title).toHaveCSS("height", compact ? "40px" : "52px");
-    await expect(toolbar).toHaveCSS("height", compact ? "40px" : "55px");
+    await expect(toolbar).toHaveCSS("height", compact ? "40px" : "52px");
+    const search = toolbar.getByRole("searchbox");
+    await expect(search).toHaveCSS("width", "120px");
+    await expect(search).toHaveCSS("height", "24px");
+    await expect(toolbar.locator(".finder-trail")).toBeVisible();
+    await expect(toolbar.locator(".file-modes button:visible")).toHaveCount(compact ? 0 : 6);
+    if (width === 800 || width === 1200) {
+      const more = toolbar.getByRole("button", { name: "More commands" });
+      await more.press("ArrowDown");
+      const popup = toolbar.locator(".files-popover:popover-open");
+      await expect(popup.getByRole("button", { name: "Upload files" })).toBeVisible();
+      await expect(popup.getByRole("button", { name: "Refresh", exact: true })).toBeVisible();
+      await expect(popup.locator(".compact-views button:visible")).toHaveCount(compact ? 6 : 0);
+      await popup.getByRole("button", { name: "Upload files" }).press("Escape");
+      await expect(more).toBeFocused();
+    }
     const rail = frame.locator(".files-sidebar");
     await expect(rail).toHaveCSS("width", "240px");
     const bar = await toolbar.boundingBox();
     const side = await rail.boundingBox();
-    assert.ok(Math.abs(side.y - bar.y - (compact ? 40 : 52)) <= 1, "wide toolbar includes a 3px lower gap");
+    assert.ok(Math.abs(side.y - bar.y - bar.height) <= 1, "sidebar and toolbar meet on the same baseline");
     assert.ok(Math.abs(side.x + side.width - bar.x) <= 1, "toolbar starts beside the sidebar");
     if (width === 800 || width === 1050) {
       await toggle.click();
@@ -178,7 +193,7 @@ async function finder(frame, resize) {
       assert.ok(buttons.x + buttons.width <= collapsed.x, "collapsed tools clear the window controls");
       await toggle.click();
       await expect(rail).toBeVisible();
-      await expect(toolbar).toHaveCSS("height", compact ? "40px" : "55px");
+      await expect(toolbar).toHaveCSS("height", compact ? "40px" : "52px");
     }
   }
 }

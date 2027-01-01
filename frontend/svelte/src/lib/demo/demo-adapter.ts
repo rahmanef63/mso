@@ -3,6 +3,12 @@ import { setDemoMedia } from "./demo-media.ts";
 export type PreviewDevice = "desktop" | "tablet" | "phone";
 export const PREVIEW_WIDTHS = { tablet: 820, phone: 390 };
 
+/** Match the demo device selector on first load. Never override a live session. */
+export function initialPreviewDevice(active: boolean, search: string): PreviewDevice {
+  const device = active && new URLSearchParams(search).get("device");
+  return device === "phone" || device === "tablet" ? device : "desktop";
+}
+
 export function previewWidth(device: PreviewDevice, available: number): number {
   return device === "desktop" ? available : Math.min(available, PREVIEW_WIDTHS[device]);
 }

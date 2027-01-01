@@ -12,6 +12,7 @@
   onMount(() => {
     const trigger = panel.previousElementSibling as HTMLButtonElement;
     const touch = !!panel.closest(".is-ios-files");
+    const finder = panel.closest(".is-finder");
     function items() {
       const scope = touch && panel.querySelector(".touch-branch:popover-open") || panel;
       return Array.from(scope.querySelectorAll<HTMLElement>("button:enabled, a[href]")).filter((item) => item.getClientRects().length);
@@ -24,7 +25,11 @@
       const up = spaceBelow < panel.scrollHeight + margin && spaceAbove > spaceBelow;
       panel.style.maxHeight = `${Math.max(0, (up ? spaceAbove : spaceBelow) - 4)}px`;
       panel.style.top = `${up ? rect.top - panel.offsetHeight - 4 : rect.bottom + 4}px`;
-      panel.style.left = `${Math.max(margin, Math.min(touch ? rect.right - panel.offsetWidth : rect.left, window.innerWidth - margin - panel.offsetWidth))}px`;
+      // Keep trailing actions beside the trigger, inside the active Finder window when possible.
+      const right = finder?.getBoundingClientRect().right ?? window.innerWidth;
+      const trailing = touch || (finder && rect.left + panel.offsetWidth > right);
+      const x = trailing ? rect.right - panel.offsetWidth : rect.left;
+      panel.style.left = `${Math.max(margin, Math.min(x, window.innerWidth - margin - panel.offsetWidth))}px`;
     }
     function dismiss(event: Event) {
       if (event.target instanceof Node && !panel.contains(event.target) && !trigger.contains(event.target)) onClose();

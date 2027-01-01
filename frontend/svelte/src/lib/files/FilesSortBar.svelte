@@ -5,6 +5,7 @@
     currentPath,
     busy,
     totalCount,
+    selectionMode = false,
     selection,
     onSelectAll,
     onClearSelection,
@@ -18,6 +19,7 @@
     currentPath: string;
     busy: boolean;
     totalCount: number;
+    selectionMode?: boolean;
     selection: ReadonlySet<string>;
     onSelectAll: () => void;
     onClearSelection: () => void;
@@ -37,6 +39,8 @@
   let shown = $state(false);
   $effect(() => {
     if (selectedCount === 0) { shown = false; return; }
+    // iOS selects in an explicit mode. It does not wait for a second click.
+    if (selectionMode) { shown = true; return; }
     const timer = setTimeout(() => { shown = true; }, 500);
     return () => clearTimeout(timer);
   });
@@ -71,47 +75,49 @@
 {#if shown && selectedCount > 0}
 <div class="files-controls-wrap has-selection">
     <div class="batch-bar" role="region" aria-label="Selected items actions" data-batch-bar>
-      <span class="batch-count">{selectedCount} selected</span>
+      <span class="batch-count" aria-live="polite" aria-atomic="true">{selectedCount} selected</span>
       <div class="batch-actions">
         {#if selectedCount < totalCount}
           <button type="button" class="compact-btn" disabled={busy} onclick={onSelectAll}>Select all</button>
         {/if}
         <button type="button" class="compact-btn" disabled={busy} onclick={onClearSelection}>Clear</button>
-        <button type="button" class="compact-btn" class:primary={batchMode === "copy"} disabled={busy} onclick={() => openBatchTransfer("copy")}>
-          Copy
-        </button>
-        <button type="button" class="compact-btn" class:primary={batchMode === "move"} disabled={busy} onclick={() => openBatchTransfer("move")}>
-          Move
-        </button>
-        {#if onParkSelected}
-          <button type="button" class="compact-btn" disabled={busy} onclick={onParkSelected}>Park</button>
-        {/if}
-        {#if onOpenBatchRename && selectedCount >= 2}
-          <button type="button" class="compact-btn" disabled={busy} onclick={onOpenBatchRename}>Batch rename</button>
-        {/if}
-        <button type="button" class="compact-btn" disabled={busy} onclick={onBatchZip}>Zip</button>
-        {#if confirmBatchDelete}
-          <button
-            type="button"
-            class="compact-btn danger"
-            disabled={busy}
-            onclick={() => { confirmBatchDelete = false; onBatchDelete(); }}
-          >
-            Confirm delete ({selectedCount})
+        <div class="batch-operations">
+          <button type="button" class="compact-btn" class:primary={batchMode === "copy"} aria-expanded={batchMode === "copy"} disabled={busy} onclick={() => openBatchTransfer("copy")}>
+            Copy
           </button>
-          <button type="button" class="compact-btn" disabled={busy} onclick={() => { confirmBatchDelete = false; }}>
-            Cancel
+          <button type="button" class="compact-btn" class:primary={batchMode === "move"} aria-expanded={batchMode === "move"} disabled={busy} onclick={() => openBatchTransfer("move")}>
+            Move
           </button>
-        {:else}
-          <button
-            type="button"
-            class="compact-btn danger"
-            disabled={busy}
-            onclick={() => { batchMode = null; confirmBatchDelete = true; }}
-          >
-            Delete ({selectedCount})
-          </button>
-        {/if}
+          {#if onParkSelected}
+            <button type="button" class="compact-btn" disabled={busy} onclick={onParkSelected}>Park</button>
+          {/if}
+          {#if onOpenBatchRename && selectedCount >= 2}
+            <button type="button" class="compact-btn" disabled={busy} onclick={onOpenBatchRename}>Batch rename</button>
+          {/if}
+          <button type="button" class="compact-btn" disabled={busy} onclick={onBatchZip}>Zip</button>
+          {#if confirmBatchDelete}
+            <button
+              type="button"
+              class="compact-btn danger"
+              disabled={busy}
+              onclick={() => { confirmBatchDelete = false; onBatchDelete(); }}
+            >
+              Confirm delete ({selectedCount})
+            </button>
+            <button type="button" class="compact-btn" disabled={busy} onclick={() => { confirmBatchDelete = false; }}>
+              Cancel
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="compact-btn danger"
+              disabled={busy}
+              onclick={() => { batchMode = null; confirmBatchDelete = true; }}
+            >
+              Delete ({selectedCount})
+            </button>
+          {/if}
+        </div>
       </div>
 
       {#if batchMode}
@@ -140,3 +146,7 @@
     </div>
 </div>
 {/if}
+
+<style>
+  .batch-operations { display: contents; }
+</style>

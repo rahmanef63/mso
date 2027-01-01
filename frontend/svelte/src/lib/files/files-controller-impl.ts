@@ -61,12 +61,15 @@ export function createFilesController(
     }
   }
 
-  async function openFile(entry: Pick<FsEntryMeta, "name"> & Partial<FsEntryMeta> | string) {
+  async function openFile(entry: Pick<FsEntryMeta, "name"> & Partial<FsEntryMeta> | string, listed?: FsEntryMeta) {
     if (disposed || !currentReady) return;
     const name = typeof entry === "string" ? (entry.split("/").filter(Boolean).pop() ?? entry) : entry.name;
     const path = typeof entry === "string" ? entry : joinFsPath(currentReady.path, entry.name);
+    // A descendant can have the same basename as a file in the visible root.
+    // Never borrow the root file's MIME type, size or date for its namesake.
+    const directory = currentReady.path;
     const meta = typeof entry === "string"
-      ? currentReady.entries.find((item) => item.name === name)
+      ? (listed?.name === name ? listed : currentReady.entries.find(item => joinFsPath(directory, item.name) === path))
       : (currentReady.entries.find((item) => item.name === entry.name)
         ?? { name: entry.name, kind: entry.kind ?? "file", size: entry.size ?? 0, ext: entry.ext, mime: entry.mime, mtime: entry.mtime });
     const mediaKind = mediaKindFor(meta ?? name);

@@ -1,39 +1,6 @@
 import assert from "node:assert/strict";
 import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
-
-async function checkTouchActions(page, files, menu, pad) {
-  const trigger = await menu.boundingBox();
-  assert.ok(trigger.width >= 44 && trigger.height >= 44);
-  await menu.tap();
-  const panel = files.getByRole("group", { name: "Actions menu for file.txt" });
-  await panel.waitFor();
-  const box = await panel.boundingBox();
-  assert.equal(box.width, 250);
-  assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= page.viewportSize().width
-    && box.y + box.height <= page.viewportSize().height);
-  const items = panel.locator("button, a");
-  assert.deepEqual((await items.allTextContents()).map((s) => s.trim()),
-    ["Open", "Preview", "Rename", "Copy path", "Download", "Download as Zip", "Delete"]);
-  const geometry = await items.evaluateAll((rows) => rows.map((row) => {
-    const icon = row.querySelector('svg[aria-hidden="true"]').getBoundingClientRect();
-    const target = row.getBoundingClientRect();
-    const label = row.querySelector("span").getBoundingClientRect();
-    return [target.width, target.height, icon.width, icon.height, label.x - target.x];
-  }));
-  for (const row of geometry) assert.deepEqual(row, [pad ? 234 : 218, 44, 28, 20, pad ? 46 : 42]);
-  const download = panel.getByRole("link", { name: "Download", exact: true });
-  assert.equal(await download.getAttribute("download"), "file.txt");
-  const href = new URL(await download.getAttribute("href"), page.url());
-  assert.equal(href.pathname, "/api/v1/fs/raw");
-  assert.equal(href.searchParams.get("path"), "/home/fixture/file.txt");
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
-  assert.ok(await download.evaluate((el) => el.matches(":focus-visible")));
-  await page.keyboard.press("Escape");
-  await panel.waitFor({ state: "hidden" });
-  assert.ok(await menu.evaluate((el) => el === document.activeElement));
-}
+import { checkTouchActions } from "./files-touch-actions.mjs";
 
 const fixture = await startFixture();
 try {
@@ -90,8 +57,13 @@ try {
       const screen = page.viewportSize();
       assert.ok(Math.abs(modal.x * 2 + modal.width - screen.width) <= 1, "shell rail must not offset a modal");
       if (shell === "ios") {
-        assert.equal(modal.width, screen.width);
+        assert.deepEqual([modal.width, modal.height], [390, 459]);
+        assert.equal((await dialog.locator(".sheet-grip").boundingBox()).height, 44);
         assert.ok(Math.abs(modal.y + modal.height - screen.height) <= 1);
+      }
+      if (profile === "macos") {
+        assert.deepEqual([modal.width, modal.height], [390, 318]);
+        assert.equal((await dialog.locator("footer").boundingBox()).height, 56);
       }
       assert.ok(await input.evaluate((node) => document.activeElement === node));
     };
@@ -110,6 +82,17 @@ try {
     assert.deepEqual(await position(), start);
     await open();
     await input.fill("Reports");
+    if (shell === "ios") {
+      await dialog.getByRole("button", { name: "Expand sheet" }).tap();
+      assert.equal((await dialog.boundingBox()).height, page.viewportSize().height - 62);
+      const grip = await dialog.getByRole("button", { name: "Collapse sheet" }).boundingBox();
+      await page.mouse.move(grip.x + 15, grip.y + 15);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + 15, grip.y + 100, { steps: 5 });
+      await page.mouse.up();
+      assert.equal((await dialog.boundingBox()).height, 459);
+      assert.equal(await input.inputValue(), "Reports");
+    }
     await input.press("Enter");
     await dialog.getByText(/write permission/i).waitFor();
     assert.equal(await input.inputValue(), "Reports");
@@ -123,6 +106,12 @@ try {
     assert.deepEqual(await position(), start);
 
     const check = files.getByRole("checkbox", { name: "Select file.txt" });
+    if (shell === "ios") {
+      assert.equal(await check.count(), 0);
+      await button("Select").click();
+      const mark = await check.boundingBox();
+      assert.deepEqual([mark.width, mark.height], [22, 22]);
+    }
     const label = files.locator("label").filter({ has: page.getByRole("checkbox", { name: "Select file.txt" }) });
     const hit = await label.boundingBox();
     if (profile === "macos") {
@@ -133,15 +122,31 @@ try {
       assert.ok(hit.width >= 21 && hit.y === row.y);
       assert.equal((await files.locator(".finder-list-head").boundingBox()).height, 28);
       assert.equal((await files.locator(".files-sidebar").boundingBox()).width, 240);
-      assert.equal((await files.getByRole("searchbox").boundingBox()).width, 130);
+      const finderSearch = await files.getByRole("searchbox").boundingBox();
+      assert.deepEqual([finderSearch.width, finderSearch.height], [120, 24]);
     } else {
       const target = shell === "android" ? 48 : 44;
       assert.ok(hit.width >= target && hit.height >= target);
     }
     await label.click({ position: { x: 4, y: 4 } });
     assert.ok(await check.isChecked());
+    if (shell === "ios") {
+      const batch = files.locator("[data-batch-bar]");
+      await batch.waitFor();
+      const clear = await batch.getByRole("button", { name: "Clear", exact: true }).boundingBox();
+      const copy = await batch.getByRole("button", { name: "Copy", exact: true }).boundingBox();
+      assert.ok(clear.height >= 44 && copy.height >= 44 && clear.y + clear.height <= copy.y);
+      assert.ok(await batch.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    }
     await button("Clear").click();
     assert.equal(await check.isChecked(), false);
+    if (shell === "ios") {
+      await files.locator('[data-entry-open="file.txt"]').click();
+      assert.ok(await check.isChecked());
+      await button("Done").click();
+      assert.equal(await check.count(), 0);
+      assert.equal(await files.locator("[data-batch-bar]").count(), 0);
+    }
 
     const menu = button("Actions for file.txt");
     if (shell === "ios") {
@@ -170,6 +175,17 @@ try {
 
     if (!phone) await files.evaluate((el) => { el.style.width = "420px"; });
     await files.getByRole("searchbox").fill("missing");
+    if (shell === "ios") {
+      const message = files.locator(".folder-empty [role=status]");
+      await message.getByRole("heading", { name: "No results" }).waitFor();
+      assert.equal(await files.locator(".files-compact-footer").isVisible(), false, "unfiltered totals do not describe the search result");
+      const text = await message.boundingBox();
+      const pane = await files.locator(".files-main").boundingBox();
+      const reset = await button("Clear filters").boundingBox();
+      assert.ok(Math.abs(text.x + text.width / 2 - (pane.x + pane.width / 2)) <= 1);
+      assert.ok(Math.abs(text.y + text.height / 2 - (pane.y + pane.height / 2)) < pane.height * .15);
+      assert.ok(reset.height >= 44 && reset.x < text.x + text.width / 2 && reset.y > pane.y + pane.height * .75);
+    }
     await button("Clear filters").click();
     await files.getByLabel("Filter by file type").selectOption("dir");
     assert.equal(await files.locator("[data-entry-open]").count(), 2);

@@ -29,7 +29,7 @@
     onSortColumn: (field: SortField) => void;
     onActivate: (entry: FsEntryMeta, event?: MouseEvent) => void;
     onNavigatePath: (path: string) => void;
-    onPreviewPath: (fullPath: string) => void;
+    onPreviewPath: (fullPath: string, entry: FsEntryMeta) => void;
     onSelectNames: (names: string[]) => void;
     tapOpens?: boolean;
   } = $props();
@@ -106,7 +106,7 @@
     onSelectNames([]);
     if (pickAction(event, { tapOpens, again }) !== "open") return;
     if (row.entry.kind === "dir") onNavigatePath(row.fullPath);
-    else onPreviewPath(row.fullPath);
+    else onPreviewPath(row.fullPath, row.entry);
   }
 </script>
 

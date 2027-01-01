@@ -11,7 +11,7 @@ import { readMemories, readMemoryBackupHistory, readMemoryBackupPreview } from "
 import { readAccountProfile, updateAccountProfile } from "../src/lib/auth/account-api.ts";
 import { readAppCatalog, readModularFeatures, readSkills } from "../src/lib/catalog/catalog-api.ts";
 import { readShellApps } from "../src/lib/create-app/create-app-api.ts";
-import { createDemoFetch, installDemoFetch, isDemoMode, previewWidth, uninstallDemoFetch } from "../src/lib/demo/demo-adapter.ts";
+import { createDemoFetch, installDemoFetch, isDemoMode, initialPreviewDevice, previewWidth, uninstallDemoFetch } from "../src/lib/demo/demo-adapter.ts";
 import { readChangelog } from "../src/lib/docs/docs-api.ts";
 import { createDirectory, deleteFsEntry, listDirectory, readTextFile, writeTextFile } from "../src/lib/files/files-api.ts";
 import { copyFsEntry, moveFsEntry, searchFs } from "../src/lib/files/files-ops-api.ts";
@@ -334,4 +334,11 @@ test("demo settings expose no peer, memory, credential or project operations", a
   for (const path of ["/api/v1/a2a", "/api/mcp/tokens", "/api/memory", "/api/v1/sys/memory-backup"]) {
     assert.equal((await f(path, { method: "POST", body: "{}" })).status, 501);
   }
+});
+
+test("device links only select supported demo widths and cannot alter the live shell", () => {
+  assert.equal(initialPreviewDevice(true, "?demo=1&device=phone&revision=abcd1234"), "phone");
+  assert.equal(initialPreviewDevice(true, "?device=tablet"), "tablet");
+  assert.equal(initialPreviewDevice(true, "?device=android"), "desktop");
+  assert.equal(initialPreviewDevice(false, "?device=phone"), "desktop");
 });

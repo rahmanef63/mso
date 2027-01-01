@@ -138,7 +138,9 @@ async function adapt() {
       assert.equal(await shell.count(), 1);
       assert.equal((await sidebar.boundingBox())?.width ?? 0, rail);
       assert.equal((await list.boundingBox()).width, width);
-      assert.equal((await list.locator(".entry-item").first().boundingBox()).height, 52);
+      assert.equal((await list.locator(".entry-item").first().boundingBox()).height, 68);
+      assert.match(await list.locator(".touch-detail").first().innerText(), /Folder/);
+      assert.equal(await list.locator(".entry-check").count(), 0);
       assert.equal(await shell.evaluate((el) => el.clientWidth), t.page.viewportSize().width);
       assert.equal(await shell.evaluate((el) => el.scrollWidth === el.clientWidth), true);
     };
@@ -175,7 +177,23 @@ async function adapt() {
 
 async function phone(shell) {
   const t = await open(shell, { hasTouch: true, isMobile: true });
-  if (shell === "ios") await checkPhoneSearch(t);
+  if (shell === "ios") {
+    await checkPhoneSearch(t);
+    const card = await t.files.locator(".entry-list").boundingBox();
+    assert.equal(card.x, 20);
+    assert.equal(card.width, t.page.viewportSize().width - 40);
+    const first = t.files.locator("[data-entry-open]").first();
+    const sort = t.files.locator(".touch-sort");
+    await sort.tap();
+    assert.equal(await first.getAttribute("data-entry-open"), "photos");
+    await sort.tap();
+    assert.equal(await first.getAttribute("data-entry-open"), "docs");
+    await t.files.locator(".touch-select").tap();
+    await t.row("docs").tap();
+    assert.deepEqual(await t.selected(), ["docs"]);
+    await t.files.locator(".touch-select").tap();
+    assert.deepEqual(await t.selected(), []);
+  }
   await t.row("docs").tap();
   await t.row("inside.txt").waitFor();
   assert.deepEqual(t.errors, []);

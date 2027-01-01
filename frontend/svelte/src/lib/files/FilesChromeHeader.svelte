@@ -52,7 +52,7 @@
 </script>
 
 {#snippet newFolder(icon = false)}
-  <button type="button" class:file-command={icon} title="New folder" aria-label="New folder"
+  <button type="button" class:file-command={icon} title="New folder" aria-label={ios && icon ? "Create folder" : "New folder"}
     aria-haspopup="dialog" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
     {#if icon || ios}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v12H3zM12 10v6m-3-3h6"/></svg>
@@ -75,8 +75,8 @@
   <hr />
   <button type="button" onclick={onToggleSortDir}>{@render glyph("direction")}Sort {sortDir === "asc" ? "descending" : "ascending"}</button>
 {/snippet}
-{#snippet views(icons = false)}
-  {#each modes as mode}
+{#snippet views(icons = false, choices: readonly FilesViewMode[] = modes)}
+  {#each choices as mode}
     <button type="button" class:file-command={icons && finder} title={viewModeLabel(mode)} aria-label={viewModeLabel(mode)}
       aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>
       {#if icons}
@@ -144,12 +144,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 7-7 7 7m-7-7v16"/></svg>
     </button>
   {/if}
-  <FilesLocation windowGrip={finder} bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
+  <FilesLocation {ios} windowGrip={finder} bind:this={location} {path} {pathSegments} {busy} {onNavigate} {onCopyPath} />
 {/snippet}
 
 {#if finder}<FinderRailToggle />{/if}
 <header data-window-grip={finder || undefined} class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={ios}>
-  <div class="files-nav">{@render history()}</div>
+  <div class="files-nav">
+    {@render history()}
+    {#if ios}{@render newFolder(true)}{/if}
+  </div>
   <div class="files-tools">
     {#if explorer}
       <FilesMenu label="New" disabled={loading || busy}>{@render newFolder()}{@render upload()}</FilesMenu>

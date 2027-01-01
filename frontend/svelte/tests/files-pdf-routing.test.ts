@@ -56,3 +56,17 @@ test("a Markdown row still reads text", async () => {
     assert.equal(state.preview.content, "# notes");
   }
 });
+
+test("opening a nested file uses its own listed metadata even if a root row has the same name", async () => {
+  const { controller, states } = harness();
+  await controller.openDir();
+  const path = "/home/demo/child/doc.pdf";
+  await controller.openFile(path, { name: "doc.pdf", kind: "file", size: 420, ext: "pdf" });
+  const child = last(states);
+  assert.ok(child.kind === "ready" && child.preview.kind === "ready");
+  assert.equal(child.preview.entry?.size, 420);
+  await controller.openFile(path);
+  const unknown = last(states);
+  assert.ok(unknown.kind === "ready" && unknown.preview.kind === "ready");
+  assert.equal(unknown.preview.entry, undefined);
+});

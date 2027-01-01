@@ -104,7 +104,7 @@
   }
   @media (max-width: 540px) {
     .demo-viewport-label, .demo-width-hint { display: none; }
-    .demo-viewport-controls { width: 100%; }
-    .demo-viewport-btn { flex: 1; justify-content: center; min-height: 44px; }
+    .demo-viewport-controls { margin-inline-start: auto; }
+    .demo-viewport-btn { justify-content: center; min-height: 44px; }
   }
 </style>

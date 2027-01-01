@@ -4,9 +4,9 @@
     .files-shell.is-finder .files-sidebar {
       --place-height: 24px;
       --place-inset: 4px;
-      --rail-type: .6875rem;
+      --rail-type: var(--type-caption-1);
       --place-indent: calc(var(--place-inset) + 28px);
-      --rail-secondary: var(--rail-muted);
+      --rail-secondary: color-mix(in srgb, var(--label) 92%, transparent);
       gap: 0;
       padding-inline: 10px;
       padding-bottom: 8px;
@@ -20,7 +20,7 @@
       margin: 0;
       padding: 17px 0 8px 8px;
       font-size: var(--rail-type);
-      line-height: .875rem;
+      line-height: 1.27;
       font-weight: 700;
       letter-spacing: normal;
       color: var(--rail-secondary);
@@ -35,12 +35,17 @@
       background: transparent;
       color: var(--label);
       font-size: var(--rail-type);
-      line-height: 1rem;
+      line-height: 1.45;
       font-weight: 510;
     }
 
     .files-shell.is-finder .files-sidebar :is(.place-item, .usage-host-btn, .sidebar-dropzone):hover {
       background: color-mix(in srgb, var(--fill) 55%, transparent);
+    }
+
+    .files-shell.is-finder .files-sidebar button:focus-visible {
+      outline-offset: var(--focus-inset);
+      outline-color: var(--label);
     }
 
     .files-shell.is-finder .files-sidebar .place-item.active {

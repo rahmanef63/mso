@@ -74,7 +74,7 @@
     onSelectNames: (names: string[]) => void;
     tapOpens?: boolean;
     onNavigatePath?: (path: string) => void;
-    onPreviewPath?: (path: string) => void;
+    onPreviewPath?: (path: string, entry?: FsEntryMeta) => void;
     onPreview: (entry: FsEntryMeta) => void;
     onToggleMenu: (name: string) => void;
     onCloseMenu: () => void;
@@ -120,13 +120,14 @@
       onSortColumn={onSortColumn}
       onActivate={onActivate}
       onNavigatePath={(p) => onNavigatePath?.(p)}
-      onPreviewPath={(p) => onPreviewPath?.(p)}
+      onPreviewPath={(p, entry) => onPreviewPath?.(p, entry)}
       {onSelectNames} {tapOpens}
     />
   {/key}
 {:else if mode === "list"}
   <FilesListView
-    {entries} {dirPath} {busy} {variant} {uid}
+    {listing} {showHidden} {onNavigatePath} {onPreviewPath}
+    {onSelectNames} {entries} {dirPath} {busy} {variant} {uid}
     {selectedName} {selectedNames} {previewName} {openMenuName} {renamingName}
     bind:renameDraft {confirmDeleteName} {sortField} {sortDir}
     onSortColumn={onSortColumn}

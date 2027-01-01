@@ -613,6 +613,10 @@
   background: color-mix(in srgb, var(--accent) 9%, var(--panel-solid));
 }
 .files-shell .batch-count { font-size: 0.8125rem; font-weight: 600; color: var(--text); }
+/* The footer keeps its count until the delayed selection toolbar appears. */
+.files-shell:is(.is-finder, .is-ios-files) > .files-controls-wrap.has-selection + footer .selection-summary {
+  display: none;
+}
 .files-shell .batch-actions { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
 .files-shell .batch-dest-form { display: grid; gap: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--border); }
 

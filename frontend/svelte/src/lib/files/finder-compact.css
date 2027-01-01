@@ -1,4 +1,4 @@
-/* Compact desktop window, Examples 4440:8163. Keep MSO's rail and window controls
+/* Compact desktop window, macOS 27 example #676. Keep MSO's rail and window controls
    reservation. Address editing and larger text may grow the title row. */
 @media (hover: hover) and (pointer: fine) {
   @container files-shell (800px <= width < 1050px) {
@@ -11,13 +11,8 @@
 
       & > .files-toolbar.finder-toolbar {
         --file-action: max(24px, 1.5em);
-        grid-template-columns: minmax(0, 1fr) var(--file-action) auto 130px;
-        min-height: var(--window-title-height);
-        padding: 8px 8px 8px 18px;
-        font-size: calc(var(--feature-command-type) * var(--text-zoom, 1));
 
         & :is(.files-nav, .files-tools) { gap: 0; }
-        & :is(.files-nav, .files-tools)::before { height: var(--file-action); }
         & .files-nav { padding-inline-start: 1px; }
         & .files-nav::before { width: 121px; }
         & .files-nav:has(form)::before { width: 91px; }
@@ -27,26 +22,7 @@
           min-height: var(--file-action);
         }
         & :is(form.files-location, .files-location nav) { margin-inline-start: 8px; }
-        & .files-location nav > strong:only-child::after { content: none; }
-        & .files-tools::before {
-          inset-inline-end: calc(var(--file-action) + 8px);
-          width: calc(3 * var(--file-action));
-        }
-        & .files-tools > button.file-command {
-          min-width: var(--file-action);
-          min-height: var(--file-action);
-        }
-        & .folder-search input {
-          padding: 0 6px 0 25px;
-          line-height: 1.23;
-        }
-        & .folder-search .finder-search-icon { margin-inline-start: 6px; }
       }
-    }
-  }
-  @container files-shell (800px <= width < 900px) {
-    .files-shell.is-finder .files-toolbar.finder-toolbar .files-tools::before {
-      width: var(--file-action);
     }
   }
 }
