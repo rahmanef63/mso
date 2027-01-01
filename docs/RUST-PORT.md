@@ -35,6 +35,9 @@ uncertain grants and unsupported encodings stay on the Bun path.
 An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
 
+The [runtime app list](./progress/2027-01-01-rust-apps.md) is also native on the
+development server. The separate owner-only installation catalog stays in Bun.
+
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
 The replacement [`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) serves the same
 groups, the conditional changelog read, the worker and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no

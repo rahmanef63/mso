@@ -9,6 +9,7 @@
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
 
+mod apps;
 pub mod auth_me;
 pub mod config;
 pub mod fixture;
@@ -25,7 +26,7 @@ use axum::{
 use mso_session::SessionSource;
 use mso_shell_core::{fs_files, ownership::AUTH_ME, service_worker, sys_api};
 
-fn worker_method_not_allowed(
+fn read_only_rejection(
     method: axum::http::Method,
     headers: axum::http::HeaderMap,
 ) -> axum::response::Response {
@@ -64,7 +65,7 @@ async fn worker(
 ) -> axum::response::Response {
     use axum::{http::StatusCode, response::IntoResponse};
     if method != axum::http::Method::GET && method != axum::http::Method::HEAD {
-        return worker_method_not_allowed(method, headers);
+        return read_only_rejection(method, headers);
     }
     service_worker::response(&runtime.build_id)
         .and_then(|reply| sys::into_response(reply).ok())
@@ -79,6 +80,8 @@ pub fn app(
 ) -> Router {
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
+        .route(mso_shell_core::ownership::APPS, any(apps::read))
+        .route("/api/v1/apps/", any(apps::read))
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES

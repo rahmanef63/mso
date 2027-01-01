@@ -12,6 +12,9 @@ pub enum Owner {
 /// Who is signed in: `GET` only, answered by the `mso-session` crate.
 pub const AUTH_ME: &str = "/api/auth/me";
 
+/// Viewer read on the development server only. Installed routing is unchanged.
+pub const APPS: &str = "/api/v1/apps";
+
 /// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
 pub const ROUTES: &[(&str, Owner)] = &[
@@ -24,6 +27,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (crate::sys_api::STATS, Owner::Rust),
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),
+    (APPS, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),
     (crate::fs_files::LIST, Owner::Rust),
