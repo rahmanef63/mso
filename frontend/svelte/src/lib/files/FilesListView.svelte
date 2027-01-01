@@ -5,7 +5,7 @@
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
   import FilesEntryLabel from "./FilesEntryLabel.svelte";
-  import { entryKindLabel, formatMtime } from "./files-meta.ts";
+  import { entryKindLabel, formatMtime, visibleFileSelection } from "./files-meta.ts";
   import { finderDisclosure } from "./finder-disclosure.svelte.ts";
   import type { BranchRow } from "./files-branches.ts";
   import type { ListProps } from "./files-list-props.ts";
@@ -125,7 +125,9 @@
       <button type="button" class="finder-col-btn is-size" onclick={() => onSortColumn?.("size")}>Size{sortArrow("size")}</button>
     </div>
   {:else if ios}
-    <FilesTouchListTools count={entries.length} {busy} {selecting} {sortField} {sortDir} {onSortColumn} onToggle={toggleSelectionMode} />
+    <FilesTouchListTools count={entries.length} {busy} {selecting} {sortField} {sortDir} {onSortColumn}
+      {...{ selectedCount: visibleFileSelection(entries, selectedNames).size, onSelectNames,
+        onSelectAll: () => onSelectNames(entries.map(entry => entry.name)) }} onToggle={toggleSelectionMode} />
   {:else if isFinder}
     <FilesSortHeader {sortField} {sortDir} {onSortColumn} />
   {/if}
