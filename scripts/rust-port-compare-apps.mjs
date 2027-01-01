@@ -46,17 +46,6 @@ async function snapshot(port, target, headers, method = "GET") {
     handler: r.headers["x-mso-native-handler"] ?? null };
 }
 async function startBun(mode) {
-  const port = await freePort();
-  const child = launch("bun", ["--preload", preload, join(root, "scripts/server.mjs"),
-    "--hostname", "127.0.0.1", "--port", String(port)], { FIXTURE_MODE: mode });
-  await ready(port, "/api/health");
-  return { child, port };
-}
-
-try {
-  symlinkSync(join(root, "app"), join(scratch, "app"), "dir");
-  execFileSync(bin("mso-fixture-home"), [home], { stdio: "ignore" });
-  writeFileSync(ledger, "");
   // No pass-through to fetch, including on a bad URL or unexpected options.
   writeFileSync(preload, `
     import { appendFileSync } from "node:fs";
@@ -65,11 +54,22 @@ try {
         && init.credentials === "omit" && init.cache === "no-store"
         && init.headers?.Accept === "application/json" && Object.keys(init.headers).length === 1;
       appendFileSync(${JSON.stringify(ledger)}, valid ? "1" : "!");
-      if (!valid || process.env.FIXTURE_MODE === "offline") throw Error("offline");
+      if (!valid || ${mode === "offline"}) throw Error("offline");
       return Response.json({ schema: "urn:manef:app-catalog:v1", schemaVersion: 1,
         entries: [{ kind: "managed", id: "hermes" }] });
     };
   `);
+  const port = await freePort();
+  const child = launch("bun", ["--preload", preload, join(root, "scripts/server.mjs"),
+    "--hostname", "127.0.0.1", "--port", String(port)]);
+  await ready(port, "/api/health");
+  return { child, port };
+}
+
+try {
+  symlinkSync(join(root, "app"), join(scratch, "app"), "dir");
+  execFileSync(bin("mso-fixture-home"), [home], { stdio: "ignore" });
+  writeFileSync(ledger, "");
   const bun = await startBun("valid");
   const remote = { status: "remote", entries: [{ kind: "managed", id: "hermes" }] };
   async function checkCatalog(port, identity, status, body, expectedReads, method = "GET") {
