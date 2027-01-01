@@ -20,6 +20,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` align compact navigation, reader tools and touch action spacing
+- `files` retain listed metadata in secondary pane previews
 - `files` mute the rejected folder confirmation outline
 - `files` reserve the row edge for overlay scrollbars and resize handles
 - `files` resolve the offline iPad choice before restoring shell preferences
