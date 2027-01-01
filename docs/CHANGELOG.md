@@ -58,6 +58,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `files` await measured viewport before comparing toolbar coordinates
 - `files` exercise Finder tile selection and explicit iOS Select
 - `files` exercise rejected names, retry and each Finder search height
 - `files` trace virtual rows through the bounded list viewport
