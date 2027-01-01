@@ -680,12 +680,15 @@
     // not already carry. Idempotent, so a second boot writes nothing.
     if (!DEMO_ACTIVE) applyDockMigration(getShellStorage());
 
-    const local = DEMO_ACTIVE
-      ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: initialDevice === "phone", corrupt: false }
+    const filesIPad = DEMO_ACTIVE && isFilesIPadPreview(BUILD_MODE, window.location);
+    const local: ReturnType<typeof readLocalShellPrefs> = DEMO_ACTIVE
+      ? {
+        prefs: filesIPad ? { ...DEFAULT_SHELL_PREFS, override: "ios" } : { ...DEFAULT_SHELL_PREFS },
+        hadStored: filesIPad, mobileExplicit: filesIPad || initialDevice === "phone", corrupt: false,
+      }
       : readLocalShellPrefs();
-    const filesIPad = isFilesIPadPreview(BUILD_MODE, window.location);
-    shellPrefs = filesIPad ? { ...local.prefs, override: "ios" } : local.prefs;
-    hadLocalShellChoice = filesIPad || local.hadStored;
+    shellPrefs = local.prefs;
+    hadLocalShellChoice = local.hadStored;
     mobileChoiceStored = local.mobileExplicit;
     if (!DEMO_ACTIVE && local.corrupt) writeLocalShellPrefs(local.prefs);
 
