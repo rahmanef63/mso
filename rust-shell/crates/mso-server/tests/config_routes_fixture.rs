@@ -40,6 +40,10 @@ fn version_comes_from_package_json() {
 
 #[test]
 fn only_listed_routes_belong_to_rust() {
+    assert_eq!(owner_of("/api/prefs"), Owner::Rust);
+    assert_eq!(owner_of("/api/prefs/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/features"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/features/ab/asset/entry"), Owner::Bun);
     assert_eq!(owner_of("/api/health"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog/extra"), Owner::Bun);

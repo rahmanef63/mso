@@ -31,10 +31,7 @@ fn path(home: &str, configured: Option<&str>) -> PathBuf {
 }
 
 fn load() -> Option<Vec<u8>> {
-    let home = env::var("HOME").ok()?;
-    if !std::path::Path::new(&home).is_absolute() {
-        return None;
-    }
+    let home = crate::config::owner_home()?;
     let configured = env::var_os("OS_PREFS_PATH")
         .map(|s| s.into_string())
         .transpose()

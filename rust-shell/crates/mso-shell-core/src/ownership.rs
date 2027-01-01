@@ -21,6 +21,8 @@ pub const APPS: &str = "/api/v1/apps";
 /// Only the preferences read moves. Bun still owns POST.
 pub const PREFS: &str = "/api/prefs";
 
+pub const FEATURES: &str = "/api/v1/features";
+
 /// Installation metadata is an owner read on the development server only.
 pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 
@@ -47,6 +49,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (AUTH_ME, Owner::Rust),
     (APPS, Owner::Rust),
     (PREFS, Owner::Rust),
+    (FEATURES, Owner::Rust),
     (APP_CATALOG, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),

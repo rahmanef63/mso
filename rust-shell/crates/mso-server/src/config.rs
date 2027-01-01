@@ -59,6 +59,14 @@ pub fn mso_home() -> Result<PathBuf, ConfigError> {
     )
 }
 
+/// Session state can be redirected with MSO_HOME, but Bun owner stores
+/// use HOME. Do not combine a redirected session with a different home.
+pub(crate) fn owner_home() -> Option<String> {
+    let home = std::env::var("HOME").ok()?;
+    (Path::new(&home).is_absolute() && mso_home().ok()? == Path::new(&home).join(".mso"))
+        .then_some(home)
+}
+
 const PACKAGE_JSON: &str = include_str!("../../../../package.json");
 
 /// The MSO version from the repository `package.json`, as the Bun health handler reports it.

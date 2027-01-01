@@ -13,6 +13,7 @@ mod apps;
 pub mod auth_me;
 pub mod catalog;
 pub mod config;
+mod features;
 pub mod fixture;
 pub mod health;
 mod history;
@@ -31,7 +32,7 @@ use axum::{
 use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
-    ownership::{AUTH_ME, MCP_CLIENT_METADATA, PREFS},
+    ownership::{AUTH_ME, FEATURES, MCP_CLIENT_METADATA, PREFS},
     service_worker, sys_api,
 };
 
@@ -94,6 +95,8 @@ pub fn app(
         .route(mso_shell_core::ownership::ACTIVITY, any(history::read))
         .route("/api/mcp/activity/", any(history::read))
         .route(AUTH_ME, any(auth_me::read))
+        .route(FEATURES, any(features::read))
+        .route(&format!("{FEATURES}/"), any(features::read))
         .route(PREFS, any(prefs::read))
         .route(&format!("{PREFS}/"), any(prefs::read))
         .route(mso_shell_core::ownership::APPS, any(apps::read))
