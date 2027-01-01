@@ -43,6 +43,22 @@
       calc(var(--touch-trailing) + 2 * var(--touch-target) + 16px);
   }
 }
+/* Large Title #2239 puts the document group at the trailing edge. Leave
+   the shell buttons in DOM order between Back and the document actions. */
+.ios-shell[data-sheet-app="files"]:not(.is-pad-mode) .ios-sheet-stage:has(.files-shell.ios-reader .preview-actions) {
+  --touch-leading: 16px;
+  --touch-trailing: 16px;
+  --reader-width: calc(3 * var(--touch-target) + 28px);
+  &:has(.preview-actions > .file-command:first-child) {
+    --reader-width: calc(2 * var(--touch-target) + 28px);
+  }
+  & .mobile-app-bar.is-ios .mab-actions {
+    margin-inline-end: min(calc(var(--reader-width) + 8px), calc(100% - 3 * var(--touch-target) - 16px));
+  }
+  & .files-shell.ios-reader .preview-actions {
+    inset-inline: calc(var(--touch-leading) + 3 * var(--touch-target) + 24px) var(--touch-trailing);
+  }
+}
 /* In Split View the shell bar still navigates folders. Keep reader tools
    in the document pane and place file details after its content. */
 .ios-shell .files-shell.is-ios-files .files-main.has-split.has-preview {

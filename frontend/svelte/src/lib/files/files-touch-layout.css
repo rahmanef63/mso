@@ -65,11 +65,17 @@
   @media (min-height: 45rem) {
     & .files-main:not(.has-split) .empty-message { margin-block-end: calc(2 * var(--touch-target)); }
     &:not(:has(.folder-search.editing)) .files-main:not(.has-split) .empty-message {
-      margin-block-end: calc(4.5 * var(--touch-target));
+      margin-block-end: calc(4.75 * var(--touch-target));
     }
   }
-  & .empty-message h3 { color: var(--muted); font: inherit; font-weight: 600; }
-  & .empty-message p { margin: 0; color: var(--muted); }
+  & .empty-message h3 { font: inherit; }
+  & .empty-message p { margin: 0; }
+  & .empty-message :is(h3, p) { color: var(--muted); }
+  @media (prefers-contrast: no-preference) and (forced-colors: none) {
+    :root:not([data-high-contrast="true"]) & .empty-message :is(h3, p) {
+      color: color-mix(in srgb, var(--muted) 84%, var(--card));
+    }
+  }
   & .folder-empty .primary {
     justify-self: start;
     min-height: max(52px, var(--touch-target));

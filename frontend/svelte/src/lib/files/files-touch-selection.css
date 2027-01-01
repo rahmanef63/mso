@@ -61,7 +61,9 @@
     flex: 1 1 100%;
     min-width: 0;
     display: flex;
-    gap: clamp(8px, 100cqi - 300px, 24px);
+    /* Keep six labeled targets on a single line. Give surplus width to
+       the space between the two groups, as in the iPhone bottom toolbar. */
+    gap: clamp(8px, 100cqi - max(304px, 25em), 72px);
   }
   & .batch-group {
     display: flex;
