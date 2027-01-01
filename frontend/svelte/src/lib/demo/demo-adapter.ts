@@ -9,6 +9,13 @@ export function initialPreviewDevice(active: boolean, search: string): PreviewDe
   return device === "phone" || device === "tablet" ? device : "desktop";
 }
 
+/** A Files review link can start iPadOS at the available window width.
+ *  Keep this opt-in confined to the offline build and this initial route. */
+export function isFilesIPadPreview(buildMode: string, location: Pick<Location, "pathname" | "search">): boolean {
+  return buildMode === "demo" && /^\/files\/?$/.test(location.pathname)
+    && new URLSearchParams(location.search).get("device") === "ipad";
+}
+
 export function previewWidth(device: PreviewDevice, available: number): number {
   return device === "desktop" ? available : Math.min(available, PREVIEW_WIDTHS[device]);
 }

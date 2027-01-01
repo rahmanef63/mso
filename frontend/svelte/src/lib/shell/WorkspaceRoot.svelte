@@ -16,7 +16,7 @@
   import { createChromeLoaderCache, desktopChromeKeys, type LazyChromeKey } from "./lazy-chrome-meta";
   import { usesPadLayout, type AppleDeviceId } from "./apple-devices";
   import { appleWallpaperFilter } from "./apple-theme";
-  import { installDemoFetch, isDemoMode, uninstallDemoFetch, initialPreviewDevice, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
+  import { installDemoFetch, isDemoMode, uninstallDemoFetch, initialPreviewDevice, isFilesIPadPreview, previewWidth, type PreviewDevice } from "../demo/demo-adapter";
   import { createNotificationStore, type NotificationItem } from "./notifications-store";
   import { createContextMenuStore, type ContextMenuItem, type ContextMenuState } from "./context-menu-store";
   import { CHROME_PROFILES, readPhoneScreen, shellSurfaceWidth, type ChromeChoice } from "./chrome-profile";
@@ -683,8 +683,9 @@
     const local = DEMO_ACTIVE
       ? { prefs: { ...DEFAULT_SHELL_PREFS }, hadStored: false, mobileExplicit: initialDevice === "phone", corrupt: false }
       : readLocalShellPrefs();
-    shellPrefs = local.prefs;
-    hadLocalShellChoice = local.hadStored;
+    const filesIPad = isFilesIPadPreview(BUILD_MODE, window.location);
+    shellPrefs = filesIPad ? { ...local.prefs, override: "ios" } : local.prefs;
+    hadLocalShellChoice = filesIPad || local.hadStored;
     mobileChoiceStored = local.mobileExplicit;
     if (!DEMO_ACTIVE && local.corrupt) writeLocalShellPrefs(local.prefs);
 
