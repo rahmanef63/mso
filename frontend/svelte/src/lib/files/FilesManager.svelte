@@ -194,6 +194,7 @@
         onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
         onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />{/if}
     <FilesChromeParts mode="footer" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} itemCount={filteredEntries.length}
+      usageFolder={variant === "ios-files" && atlasUi.workspace.splitOpen && ready.preview.kind !== "idle" ? folderTitle : undefined}
       selectedCount={visibleSelection.size} {selectedName} {diskUsage} {usageLoading} onRefreshUsage={() => void actions.loadUsage(ready.path)} onNavigate={actions.navigateTo} onGoParent={actions.goParent} />
   {/if}
 </section>
