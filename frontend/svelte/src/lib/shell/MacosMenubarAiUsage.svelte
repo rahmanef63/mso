@@ -155,7 +155,6 @@
     border-radius: 999px;
     background: var(--fill, rgba(118, 118, 128, 0.14));
     color: inherit;
-    font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -289,7 +288,6 @@
     justify-content: space-between;
     font-size: 11px;
     color: var(--muted, #52525b);
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 

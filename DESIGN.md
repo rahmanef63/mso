@@ -107,24 +107,21 @@ choice, not an enforced limit.
 
 ## 3. Typography
 
-Two families are real in chrome, from `frontend/svelte/src/styles.css:45-46`:
+The shared font tokens live in `frontend/svelte/src/styles.css`.
 
 | Token | Stock value |
 |---|---|
-| `--font-sans` | `-apple-system, "SF Pro Text", BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif` |
+| `--font-sans` | `"Plus Jakarta Sans Variable", sans-serif` |
 | `--font-mono` | `ui-monospace, "SF Mono", Menlo, Consolas, monospace` |
 | `--font-serif` (registry only) | not defined in `styles.css`; `Source Serif 4, serif` in the preset registry |
 
 What each is for, based on actual usage:
 
-- **Mono** is for terminal, code, paths, build SHA badges and numeric readouts. In the Svelte
-  tree, `var(--font-mono)` is used 71 times: editor file explorer
-  (`editor/FileExplorerSidebar.svelte`), media readouts (`media/MediaPlayback.svelte`,
-  `media/MediaToolbar.svelte`, `media/IconPickerPanel.svelte`), create-app manifest surfaces
-  (`create-app/AppDraftForm.svelte`, `create-app/ShellAppRegistry.svelte`) and the editor
-  gutter. It is not used for general chrome labels.
-- **Sans** is the chrome and app-content face: `html, body { font-family: var(--font-sans) }`
-  (`styles.css:232`), with per-shell overrides in `os-chrome.css`.
+- **Sans** uses the locally bundled, variable Plus Jakarta Sans family for the interface.
+  All five shells inherit `--shell-font: var(--font-sans)` from `os-chrome.css`.
+  The font package includes normal and italic styles. Its OFL license ships under `static/fonts/`.
+- **Mono** supports code, terminal output, paths and technical readouts. Use tabular
+  numbers on interface counters that need stable widths.
 - **Serif** is declared by the preset registry but appears in zero Svelte chrome or app
   surfaces. A repo search for `font-serif` in `frontend/svelte/src/` returns nothing.
   Purpose: `UNSET`. The missing decision is whether serif is a design element at all, or dead

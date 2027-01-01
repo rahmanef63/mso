@@ -284,7 +284,6 @@
     border-radius: 5px;
     background: var(--fill, rgba(118, 118, 128, 0.12));
     color: inherit;
-    font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
