@@ -6,7 +6,7 @@
   let control: HTMLDivElement;
   let width = $state(0), height = $state(0);
   let ratio = $state(50);
-  const single = $derived(!preview && (vertical ? height < 380 : width < 540));
+  const single = $derived(!preview && (width < 540 || (vertical && height < 380)));
   const min = $derived(Math.min(50, Math.ceil(100 * (vertical ? 160 / height : 260 / width))));
   const bounded = $derived(Math.min(100 - min, Math.max(min, ratio)));
   const clamp = (n: number) => { ratio = Math.min(100 - min, Math.max(min, n)); };

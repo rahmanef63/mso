@@ -29,10 +29,12 @@
   & .files-main {
     height: 100%;
     min-height: 0;
-    overflow: auto;
     overscroll-behavior: contain;
-    align-content: start;
-    padding: 16px var(--list-gutter);
+    &:not(.has-split) {
+      overflow: auto;
+      align-content: start;
+      padding: 16px var(--list-gutter);
+    }
   }
   & .files-main:not(.has-split) > .entry-pane:has(.entry-list[data-view-mode="list"], .folder-empty) {
     width: 100%;

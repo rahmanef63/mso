@@ -131,9 +131,10 @@ export async function checkTouchSplit(page, files) {
   const more = async (name) => { await menu.tap(); await button(pane, name).tap(); };
   for (const viewport of [tablet, { width: 820, height: 834 }]) {
     await page.setViewportSize(viewport);
-    for (const name of ["Split back", "Split forward", "Close split pane"]) await touchTarget(button(pane, name));
+    for (const name of ["Split back", "Close split pane"]) await touchTarget(button(pane, name));
     await touchTarget(menu);
     await touchTarget(search);
+    if (await button(pane, "Split forward").isVisible()) await touchTarget(button(pane, "Split forward"));
     await menu.tap();
     for (const name of ["Refresh", "Icons", "Stack"]) await touchTarget(button(pane, name));
     await page.keyboard.press("Escape");
@@ -200,7 +201,8 @@ export async function checkTouchSplit(page, files) {
   assert.ok(await inside.isVisible(), "return to the same secondary folder after closing the reader");
   await button(pane, "Split back").tap();
   await docs.waitFor();
-  await button(pane, "Split forward").tap();
+  if (await button(pane, "Split forward").isVisible()) await button(pane, "Split forward").tap();
+  else await more("Split forward");
   await inside.waitFor();
   if (await button(pane, "Split parent folder").isVisible()) await button(pane, "Split parent folder").tap();
   else await more("Split parent folder");

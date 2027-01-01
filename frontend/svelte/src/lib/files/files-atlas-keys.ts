@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { getWinState, setWinState } from "../shell/window-feature-state.ts";
 import type { FilesViewMode } from "./files-view-modes.ts";
 import type { FsEntryMeta } from "./files-api.ts";
@@ -153,10 +154,13 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
   else if (action === "toggleSplitVertical") ctx.toggleSplit("vertical");
   else if (action === "toggleHidden") ctx.toggleHidden?.();
   else if (action === "switchPane" && ctx.ui.workspace.splitOpen) {
-    ctx.ui.workspace = setActivePane(
-      ctx.ui.workspace,
-      ctx.ui.workspace.activePane === "primary" ? "secondary" : "primary",
-    );
+    const shell = event.currentTarget;
+    const side = ctx.ui.workspace.activePane === "primary" ? "secondary" : "primary";
+    ctx.ui.workspace = setActivePane(ctx.ui.workspace, side);
+    if (shell instanceof HTMLElement) void tick().then(() => {
+      const pane = shell.querySelector<HTMLElement>(side === "primary" ? ".primary-directory" : ".split-pane");
+      (pane?.querySelector<HTMLElement>("[data-entry-open]") ?? pane ?? shell).focus();
+    });
   } else if (action === "undo") ctx.runUndoOrRedo("undo");
   else if (action === "redo") ctx.runUndoOrRedo("redo");
   else if (action === "quickLook") ctx.toggleQuickLook();

@@ -50,6 +50,7 @@
         <button type="button" onclick={() => { pane.mode = pane.mode === "list" ? "grid" : "list"; }}>{pane.mode === "list" ? "Icons" : "List"}</button>
         {#if onToggleDirection}<button type="button" onclick={onToggleDirection}>{vertical ? "Side" : "Stack"}</button>{/if}
         <button type="button" onclick={() => void pane.ctrl?.refresh()}>Refresh</button>
+        <button type="button" class="pane-forward" disabled={pane.index + 1 >= pane.history.length} onclick={() => pane.step(1)}>Split forward</button>
         <button type="button" class="pane-parent" disabled={pane.view.kind !== "ready" || !pane.view.parent} onclick={() => pane.up()}>Split parent folder</button>
         <hr />
         {#each ["name", "size", "mtime", "kind"] as field}

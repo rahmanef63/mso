@@ -125,7 +125,7 @@
   class:ios-reader={iosReader}
   data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
   onclick={(e) => { openMenuName = null; if (!(e.target as Element).closest(".split-pane, .pane-layout")) activate("primary"); }} data-drop-dir={view.path}
-  ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>
+  ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames, split()?.selected)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
   {#if !iosReader}
   <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
@@ -165,7 +165,7 @@
       <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}
         use:forwardRowClick use:marqueeSelect={{ item: ".primary-directory [data-entry-row]", attr: "data-entry-row", handle: "[data-drag-handle]", disabled: ready.busy, selected: () => selectedNames, onSelect: actions.selectNames }}>
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
-          <div class="entry-pane primary-directory" data-drop-dir={ready.path} onfocusin={() => activate("primary")}>
+          <div class="entry-pane primary-directory" tabindex="-1" data-drop-dir={ready.path} onfocusin={() => activate("primary")}>
             {#if split()}<header class="pane-heading"><strong title={ready.path}>{folderTitle}</strong><span>{filteredEntries.length} {filteredEntries.length === 1 ? "item" : "items"}</span></header>{/if}
             <FolderOverview {variant} path={ready.path} roots={ready.roots} empty={!filteredEntries.length} hasEntries={ready.entries.length > 0}
               busy={ready.busy} onCreateFolder={() => void actions.toggleNewFolder()}
