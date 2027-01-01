@@ -1,3 +1,5 @@
+import { statSync } from "node:fs";
+import { fileView } from "@/lib/host/native-file-grant";
 import { MsoResponse } from "@/lib/http/mso-fetch";
 import { getSessionContext } from "@/lib/auth/require-session";
 import { requiredRoleForRequest } from "@/lib/agent/server";
@@ -17,6 +19,17 @@ export async function handleGetMe(req?: Request): Promise<Response> {
   if (route != null) {
     const headers = new Headers({ "Cache-Control": "no-store" });
     if (!context) return new Response(null, { status: 401, headers });
+    // Only the same Linux checkout can answer this fixed viewer read.
+    if (route === "/api/changelog") {
+      const view = fileView();
+      const cwd = statSync(".", { bigint: true, throwIfNoEntry: false });
+      if (!view || !cwd || !roleAtLeast(context.role, "viewer")
+        || req?.headers.get("x-mso-native-view") !== `${view}:${cwd.dev}:${cwd.ino}`) {
+        return new Response(null, { status: 403, headers });
+      }
+      headers.set("X-MSO-Native-Authorized", route);
+      return new Response(null, { status: 204, headers });
+    }
     // The Rust filesystem jail cannot enforce Bun's read roots and per-device limits.
     if (route !== "/api/v1/sys/stats" && route !== "/api/v1/sys/processes") {
       return new Response(null, { status: 403, headers });

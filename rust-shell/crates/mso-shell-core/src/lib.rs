@@ -1,6 +1,7 @@
 pub mod apple_shell;
 mod asset_response;
 pub mod assets;
+pub mod changelog;
 pub mod csp;
 pub mod csrf;
 pub mod desktop;
@@ -14,6 +15,7 @@ pub mod origin;
 pub mod ownership;
 pub mod proxy;
 pub mod server;
+pub mod service_worker;
 mod setup_cors;
 pub mod sse;
 pub mod sys_api;

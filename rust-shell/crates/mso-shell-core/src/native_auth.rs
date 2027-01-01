@@ -118,6 +118,19 @@ fn file_decision(response: &str, path: &str) -> Option<FileGrant> {
 
 // Use the configured loopback authority. Only the cookie and the question of this host enter
 // the request, so client headers cannot supply an authorization decision.
+/// Only the changelog read can use this check. Bun compares namespace, uid
+/// and checkout identity before returning its route-specific approval.
+#[cfg(target_os = "linux")]
+pub(crate) fn approve_changelog(upstream: &HostOrigin, cookie: &str, dev: u64, ino: u64) -> bool {
+    if upstream.scheme != "http" || !upstream.is_loopback() || cookie.bytes().any(|b| b.is_ascii_control()) {
+        return false;
+    }
+    let Some(view) = file_view() else { return false };
+    let path = crate::changelog::PATH;
+    let question = format!("X-MSO-Native-Route: {path}\r\nX-MSO-Native-View: {view}:{dev}:{ino}\r\n");
+    ask(upstream, cookie, &question).and_then(|reply| decision(&reply, path)) == Some(Ok(()))
+}
+
 fn ask(upstream: &HostOrigin, cookie: &str, question: &str) -> Option<String> {
     let ip = if upstream.host == "[::1]" {
         IpAddr::V6(Ipv6Addr::LOCALHOST)

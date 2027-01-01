@@ -25,8 +25,13 @@ pub async fn read(
     headers: HeaderMap,
 ) -> Response {
     let target = uri.path().to_owned();
-    answer(bun, method, target, headers, move |_, request| {
-        mso_session::respond(&sessions, request)
+    let changelog = uri.path() == mso_shell_core::changelog::PATH;
+    answer(bun, method, target, headers, move |origin, request| {
+        if changelog {
+            mso_shell_core::changelog::respond(origin, request)
+        } else {
+            mso_session::respond(&sessions, request)
+        }
     })
     .await
 }

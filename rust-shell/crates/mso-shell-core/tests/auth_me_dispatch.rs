@@ -34,6 +34,8 @@ fn a_declined_request_goes_to_bun() {
             native_fs_root: None,
         },
         HostHandlers {
+            changelog: false,
+            worker: None,
             peers: None,
             auth_me: Some(Arc::new(|request| {
                 assert_eq!(request.cookie, Some("session=fixture"));
