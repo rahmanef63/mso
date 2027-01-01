@@ -20,6 +20,11 @@ export async function checkPadGroups(page, files) {
     }), "a visible tool receives the center tap");
     end = box.x + box.width;
   }
+  if ((await toolbar.boundingBox()).width >= 800) {
+    const start = await modes.first().boundingBox();
+    const next = await modes.nth(1).boundingBox();
+    assert.equal(Math.round(next.x - start.x), 56, "roomy tablet view spacing");
+  }
   const first = await actions.boundingBox();
   assert.equal(Math.round(end - first.x), 160);
   await actions.tap();

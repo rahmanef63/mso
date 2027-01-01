@@ -48,7 +48,7 @@
     & .touch-modes {
       display: flex;
       /* Keep the six direct views, using separate circular controls as in #6464. */
-      flex: 0 1 calc(6 * var(--file-action) + 5 * 8px);
+      flex: 0 1 calc(6 * var(--file-action) + 5 * 12px);
       justify-content: space-between;
       min-width: calc(6 * var(--file-action));
       margin-inline-end: auto;

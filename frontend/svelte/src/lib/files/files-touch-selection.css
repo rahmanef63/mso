@@ -29,6 +29,8 @@
     & button { min-width: var(--touch-target); min-height: var(--touch-target); }
   }
   @media (max-height: 37.5rem) {
+    /* A wrapped summary must not cover the scrollable rows on short phones. */
+    & .touch-list-tools.selecting { position: static; }
     & .finder-table-shell > .touch-list-tools.selecting ~ .entry-list[data-view-mode="list"] {
       --list-pitch: max(56px, var(--touch-target), calc(var(--touch-line) + 2rem));
     }
@@ -127,15 +129,20 @@
     & button svg { grid-area: 1 / 1; position: relative; }
     & button:is(:active, [aria-expanded=true])::before { background: var(--fill); }
   }
-  /* At large text sizes put the focused name above the row. The buttons
-     must stay under the finger when touch replaces keyboard focus. */
+  /* Reflow both groups when captions outgrow one row. Keyboard focus
+     and touch use identical targets, with every name visible throughout. */
   @container touch-batch (width < 24em) {
     & .batch-operations:not(.confirming) {
-      position: relative;
+      flex-direction: column;
+      padding-inline: 0;
+      & .batch-group { gap: 2px; }
+      & .batch-group > button {
+        flex: 1 1 0;
+        white-space: normal;
+        grid-template-columns: minmax(0, 1fr);
+      }
       & button svg { width: 24px; height: 24px; }
-      & button span { position: absolute; inset: 0 0 auto; clip-path: inset(50%); }
-      &:has(button:focus-visible) { padding-block-start: calc(4px + 1.4em); }
-      & button:focus-visible span { clip-path: none; pointer-events: none; }
+      & button span { max-width: 100%; }
     }
   }
   & .batch-operations.confirming button {

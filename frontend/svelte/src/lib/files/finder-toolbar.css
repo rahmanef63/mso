@@ -74,7 +74,8 @@
 
     /* Treat the six modes as a single control, keeping each mode one click away. */
     .files-shell.is-finder .finder-toolbar .file-modes {
-      gap: 0;
+      /* Match the approximate 32px pitch of #3858 when the title has room. */
+      gap: clamp(0px, 6cqi - 64px, 8px);
       padding: 4px;
       /* Separate view selection from the three-command group in Finder #3858. */
       margin-inline-end: 12px;
