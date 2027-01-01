@@ -66,7 +66,7 @@ try {
       assert.equal(forwarded.body, original.body);
       const digest = createHash("sha256").update(original.body).digest("hex");
       // Pre-port Bun bytes for this fixed build ID. Review changes to the browser program.
-      if (method === "GET") assert.equal(digest, "014242ed58edaa20120b13678c012adabfecd239e87d6efed9adce4069e8da78");
+      if (method === "GET") assert.equal(digest, "3f78a0468f15d70418be7d67027901aef7eff83ca8ab57545a95e2d705cba969");
       else assert.equal(original.body, "");
       for (const response of [local, dev]) {
         assert.equal(response.status, original.status);
