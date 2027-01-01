@@ -170,7 +170,7 @@
 }
 
 /* Identical selection marks in the primary and secondary lists. */
-.ios-shell .files-shell.is-ios-files :is(.entry-list[data-view-mode="list"], .split-entry-list) {
+.ios-shell .files-shell.is-ios-files .entry-list[data-view-mode="list"] {
   & .entry-check {
     width: 22px; height: 22px; margin: 0;
     accent-color: var(--accent);

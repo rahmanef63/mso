@@ -124,22 +124,31 @@ export async function checkTouchSplit(page, files) {
   const rail = files.locator(".files-sidebar");
   await button(rail, "Split View").tap();
   const pane = files.getByRole("region", { name: "Secondary split pane" });
+  const primary = files.locator(".primary-directory");
   const filter = pane.getByLabel("Filter split pane");
-  await filter.fill("file.txt");
-  await pane.locator('[data-entry-row="file.txt"]').waitFor();
-  assert.equal(await pane.locator("[data-entry-row]").count(), 1);
+  const menu = button(pane, "Secondary folder actions");
+  const search = button(pane, "Search secondary folder");
+  const more = async (name) => { await menu.tap(); await button(pane, name).tap(); };
   for (const viewport of [tablet, { width: 820, height: 834 }]) {
     await page.setViewportSize(viewport);
+    for (const name of ["Split back", "Split forward", "Close split pane"]) await touchTarget(button(pane, name));
+    await touchTarget(menu);
+    await touchTarget(search);
+    await menu.tap();
+    for (const name of ["Refresh", "Icons", "Stack"]) await touchTarget(button(pane, name));
+    await page.keyboard.press("Escape");
+    const left = await primary.locator("[data-entry-row]").first().boundingBox();
+    const right = await pane.locator("[data-entry-row]").first().boundingBox();
+    assert.equal(left.height, right.height);
+    assert.ok(Math.abs(left.y - right.y) < 1);
+    assert.ok(await pane.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await search.tap();
     await touchTarget(filter);
-    const title = await pane.locator(".split-pane-title").boundingBox();
-    const actions = await pane.locator(".split-pane-actions").boundingBox();
-    assert.ok(actions.y >= title.y + title.height || actions.x >= title.x + title.width + 12);
-    for (const name of ["Split back", "Split forward", "Split parent folder", "Refresh", "Close split pane"]) {
-      await touchTarget(button(pane, name));
-    }
-    assert.ok(await pane.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+    await filter.fill("file.txt");
+    assert.equal(await pane.locator("[data-entry-row]").count(), 1);
+    assert.ok(await primary.locator("[data-entry-row]").count() > 1);
+    await button(pane, "Done").tap();
   }
-  await filter.fill("");
   const child = "/home/fixture/docs";
   const modified = await page.evaluate(() => new Date(2027, 0, 1, 9, 48).getTime());
   await page.route((url) => url.pathname === "/api/v1/fs/list" && url.searchParams.get("path") === child,
@@ -149,17 +158,18 @@ export async function checkTouchSplit(page, files) {
     } }));
   const docs = pane.locator('[data-entry-row="docs"]');
   const inside = pane.locator('[data-entry-row="inside.md"]');
-  // A WebKit tap can arrive as a plain click. Only the checkbox should select on iOS.
+  await button(pane, "Select").tap();
   const mark = docs.getByRole("checkbox");
   await touchTarget(docs.locator(".file-selection"));
   await mark.tap();
   assert.ok(await mark.isChecked());
   await mark.tap();
-  await docs.locator(".split-entry-btn").click();
+  await button(pane, "Done").tap();
+  await docs.locator("[data-entry-open]").click();
   await inside.waitFor();
   await page.route((url) => url.pathname === "/api/v1/fs/read" && url.searchParams.get("path") === child + "/inside.md",
     (route) => route.fulfill({ json: "# Split view" }));
-  await inside.locator(".split-entry-btn").tap();
+  await inside.locator("[data-entry-open]").tap();
   const reader = files.getByLabel("Preview of inside.md");
   const content = reader.locator("[data-markdown-preview]");
   await content.waitFor();
@@ -192,10 +202,11 @@ export async function checkTouchSplit(page, files) {
   await docs.waitFor();
   await button(pane, "Split forward").tap();
   await inside.waitFor();
-  await button(pane, "Split parent folder").tap();
+  if (await button(pane, "Split parent folder").isVisible()) await button(pane, "Split parent folder").tap();
+  else await more("Split parent folder");
   await docs.waitFor();
-  await button(pane, "Stack").tap();
-  await button(pane, "Side").tap();
+  await more("Stack");
+  await more("Side");
   await button(pane, "Close split pane").tap();
   await pane.waitFor({ state: "detached" });
   await page.setViewportSize(tablet);
