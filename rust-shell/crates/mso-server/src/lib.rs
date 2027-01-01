@@ -4,15 +4,17 @@
 //! group by route group. Each group is recorded against Bun with rust-anything, ported
 //! here, and only switched over once its gate passes. See `docs/RUST-PORT.md`.
 //!
-//! Native today: the service worker, `GET /api/health`, the host metrics group in [`sys`], and
+//! Native today: the public MCP client document, the service worker, `GET /api/health`, the host metrics group in [`sys`], and
 //! [`auth_me`] with the file reads. [`routes`] has
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
 
+mod apps;
 pub mod auth_me;
 pub mod config;
 pub mod fixture;
 pub mod health;
+mod mcp_client;
 pub mod routes;
 pub mod sys;
 
@@ -23,9 +25,13 @@ use axum::{
     Router,
 };
 use mso_session::SessionSource;
-use mso_shell_core::{fs_files, ownership::AUTH_ME, service_worker, sys_api};
+use mso_shell_core::{
+    fs_files,
+    ownership::{AUTH_ME, MCP_CLIENT_METADATA},
+    service_worker, sys_api,
+};
 
-fn worker_method_not_allowed(
+fn read_only_rejection(
     method: axum::http::Method,
     headers: axum::http::HeaderMap,
 ) -> axum::response::Response {
@@ -64,7 +70,7 @@ async fn worker(
 ) -> axum::response::Response {
     use axum::{http::StatusCode, response::IntoResponse};
     if method != axum::http::Method::GET && method != axum::http::Method::HEAD {
-        return worker_method_not_allowed(method, headers);
+        return read_only_rejection(method, headers);
     }
     service_worker::response(&runtime.build_id)
         .and_then(|reply| sys::into_response(reply).ok())
@@ -79,6 +85,8 @@ pub fn app(
 ) -> Router {
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
+        .route(mso_shell_core::ownership::APPS, any(apps::read))
+        .route("/api/v1/apps/", any(apps::read))
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES
@@ -96,6 +104,8 @@ pub fn app(
         .merge(identity)
         .merge(files)
         .route("/api/health", get(health::get_health))
+        .route(MCP_CLIENT_METADATA, any(mcp_client::read))
+        .route(&format!("{MCP_CLIENT_METADATA}/"), any(mcp_client::read))
         .route(service_worker::PATH, any(worker))
         .route("/api/sw/", any(worker))
         .route("/sw.js", get(worker))

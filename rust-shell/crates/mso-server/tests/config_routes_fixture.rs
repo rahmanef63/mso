@@ -44,6 +44,11 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/changelog"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/sw"), Owner::Rust);
+    assert_eq!(
+        owner_of("/api/integrations/mcp/client-metadata"),
+        Owner::Rust
+    );
+    assert_eq!(owner_of("/api/integrations/mcp/callback"), Owner::Bun);
     assert_eq!(owner_of("/api/sw/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/health/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/sys/stats"), Owner::Rust);
@@ -55,6 +60,9 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/v1/fs/list"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/search"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/raw"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/apps"), Owner::Rust);
+    assert_eq!(owner_of("/api/v1/apps/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/app-catalog"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/fs/zip"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/fs/write"), Owner::Bun);
     assert_eq!(owner_of("/mcp"), Owner::Bun);

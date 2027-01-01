@@ -18,6 +18,7 @@ path = "src/bin/fixture_home.rs"
 # pinned by the committed Cargo.lock, CI builds with --locked and runs cargo deny.
 [dependencies]
 mso-session = { version = "0.1.0", path = "../mso-session" }
+mso-integrations = { version = "0.1.0", path = "../mso-integrations" }
 mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
 serde = { version = "1", features = ["derive"] }

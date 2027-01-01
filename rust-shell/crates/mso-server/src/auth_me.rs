@@ -66,7 +66,7 @@ pub async fn read_file(
     .await
 }
 
-async fn answer(
+pub(crate) async fn answer(
     bun: BunOrigin,
     method: Method,
     target: String,
