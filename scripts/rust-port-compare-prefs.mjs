@@ -1,43 +1,15 @@
 #!/usr/bin/env node
 // Compare the real Bun router and mso-server in a disposable home.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
-  rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { SECRET, device, freePort, ready, send, session } from "./lib/rust-port-shadow.mjs";
+import { SECRET, session } from "./lib/rust-port-shadow.mjs";
+import { response, shadowHome, signed } from "./lib/rust-port-home.mjs";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-const bin = name => join(root, "rust-shell/target/debug", name);
-const scratch = mkdtempSync(join(tmpdir(), "mso-prefs-"));
-const home = join(scratch, "home");
 const standard = process.argv.includes("--default-path");
+const { home, start, stop, close } = shadowHome(standard ? {} : { OS_PREFS_PATH: "~/test prefs.json" });
 const file = standard ? join(home, ".mso/prefs.json") : join(home, "test prefs.json");
 const route = "/api/prefs";
-const children = [];
-const env = { PATH: process.env.PATH, HOME: home, NODE_ENV: "production",
-  OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_SESSION_SECRET: SECRET, ...(!standard && { OS_PREFS_PATH: "~/test prefs.json" }) };
-
-async function start(bun, settings = {}) {
-  const port = await freePort();
-  const child = spawn(bun ? "bun" : bin("mso-server"), bun ?
-    [join(root, "scripts/server.mjs"), "--hostname", "127.0.0.1", "--port", String(port)] : [], {
-    cwd: scratch, env: { ...env, MSO_SERVER_PORT: String(port), ...settings }, stdio: "ignore",
-  });
-  children.push(child);
-  await ready(port, "/api/health");
-  return { child, port };
-}
-async function stop(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const closed = once(child, "exit");
-  child.kill("SIGTERM");
-  await closed;
-}
-const signed = id => ({ Cookie: "__Host-session=" + session({ device_id: device(id) }) });
 const viewer = signed(3);
 const data = { tweaks: { theme: "dark", custom: "☁  sky" }, quicklinks: [{ title: "x", url: "/" }],
   updatedAt: 1234567890, unknown: [false, null, { x: 1.5 }] };
@@ -64,11 +36,9 @@ function snapshot() {
 }
 async function request(port, [, headers, , suffix = "", method = "GET"]) {
   const before = snapshot();
-  const r = await send(port, route + suffix, { headers, method });
+  const reply = await response(port, route + suffix, headers, method);
   assert.deepEqual(snapshot(), before);
-  const fields = ["cache-control", "content-type", "x-content-type-options", "allow"];
-  return { status: r.status, body: r.body, headers: Object.fromEntries(fields.map(k => [k, r.headers[k] ?? null])),
-    handler: r.headers["x-mso-native-handler"] ?? null };
+  return reply;
 }
 async function run(port) {
   const replies = [];
@@ -97,8 +67,6 @@ async function run(port) {
   return replies;
 }
 try {
-  symlinkSync(join(root, "app"), join(scratch, "app"), "dir");
-  execFileSync(bin("mso-fixture-home"), [home], { stdio: "ignore" });
   const bun = await start(true);
   const baseline = await run(bun.port);
   const post = ["delegated POST", { ...viewer, "Sec-Fetch-Site": "same-origin" }, 401, "", "POST"];
@@ -112,6 +80,18 @@ try {
     const settings = { MSO_BUN_ORIGIN: "http://127.0.0.1:" + bun.port };
     const fallback = await start(false, { ...settings, OS_SESSION_SECRET: SECRET + "-different" });
     assert.deepEqual(await request(fallback.port, probes[6]), baseline[6]);
+    const normal = await start(false, settings);
+    const special = [
+      '{"b":1,"0":2,"a":1,"a":2,"n":1.00,"s":"\\/"}',
+      '{"n":9007199254740993}', '{"x":"\\uD800"}', '{"x":' + "[".repeat(140) + "0" + "]".repeat(140) + "}",
+    ];
+    for (const raw of special) {
+      writeFileSync(file, raw);
+      const expected = await request(bun.port, probes[6]);
+      assert.equal(expected.status, 200);
+      assert.notEqual(expected.body, "{}");
+      assert.deepEqual(await request(normal.port, probes[6]), expected);
+    }
     await stop(bun.child);
     const failure = await request(fallback.port, probes[6]);
     assert.equal(failure.status, 502);
@@ -126,6 +106,5 @@ try {
     console.log("Native with Bun stopped:", actual.length, "matched. Fallback and offline refusal passed.");
   }
 } finally {
-  await Promise.all(children.map(stop));
-  rmSync(scratch, { recursive: true, force: true });
+  await close();
 }

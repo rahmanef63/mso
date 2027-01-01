@@ -1,4 +1,6 @@
 //! Viewer read only. The Bun store owns all writes, including update automation.
+mod document;
+use document::document;
 use std::{
     env, fs,
     io::Read,
@@ -28,35 +30,11 @@ fn path(home: &str, configured: Option<&str>) -> PathBuf {
     }
 }
 
-fn document(bytes: &[u8]) -> Option<Vec<u8>> {
-    let text = String::from_utf8_lossy(bytes);
-    match serde_json::from_str::<serde_json::Value>(&text) {
-        Ok(serde_json::Value::Object(_)) => {}
-        // A valid JS document outside serde's numeric, nesting or Unicode
-        // limits must not look like an empty store.
-        Err(_) if serde_json::from_str::<&serde_json::value::RawValue>(&text).is_ok() => {
-            return None
-        }
-        _ => return Some(b"{}".to_vec()),
-    }
-    // Keep the writer's ordering and number precision. Strip only formatting
-    // whitespace from the validated object, leaving strings untouched.
-    let (mut quoted, mut escaped) = (false, false);
-    Some(
-        text.bytes()
-            .filter(|&b| {
-                if !escaped && b == b'"' {
-                    quoted = !quoted;
-                }
-                escaped = !escaped && b == b'\\';
-                quoted || !b.is_ascii_whitespace()
-            })
-            .collect(),
-    )
-}
-
 fn load() -> Option<Vec<u8>> {
     let home = env::var("HOME").ok()?;
+    if !std::path::Path::new(&home).is_absolute() {
+        return None;
+    }
     let configured = env::var_os("OS_PREFS_PATH")
         .map(|s| s.into_string())
         .transpose()
