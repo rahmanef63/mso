@@ -17,6 +17,34 @@ export function session(overrides = {}, secret = SECRET) {
   return `${payload}.${createHmac("sha256", secret).update(payload).digest("base64url")}`;
 }
 
+/** Synthetic status requests and the expected handling of ambiguous cookies. */
+export function statusCases() {
+  const signed = value => ({ Cookie: `__Host-session=${value}` });
+  const viewer = signed(session({ device_id: device(3) }));
+  const other = session({}, SECRET + "-other");
+  return [
+    ["anonymous", {}, 401],
+    ["revoked", signed(session({ device_id: device(4) })), 401],
+    ["expired", signed(session({ expires_at: 1 })), 401],
+    ["owner", signed(session()), 200],
+    ["operator", signed(session({ device_id: device(2) })), 200],
+    ["viewer", viewer, 200],
+    ["slash", viewer, 200, "/"],
+    ["private", { ...viewer, "X-Forwarded-Host": "DEMO.TS.NET", "X-Forwarded-For": "192.0.2.3" }, 200, "?verbose=1"],
+    ["tailnet", { ...viewer, "X-Forwarded-Host": "demo-tailnet:443" }, 200],
+    ["proxy IP", { ...viewer, "X-Forwarded-For": "192.0.2.3" }, 200],
+    ["proxy TLS", { ...viewer, "X-Forwarded-Proto": "https" }, 200],
+    ["HEAD", viewer, 200, "", "HEAD"],
+    ["method", { "Sec-Fetch-Site": "same-origin" }, 405, "", "POST"],
+    ["cross-site", { "Sec-Fetch-Site": "cross-site" }, 403, "", "POST"],
+    ["unverified", signed(other), 401, "/?fresh=1", "GET", "bun"],
+    ["second cookie", { Cookie: `__Host-session=${other}; session=${session()}`, "X-Forwarded-Proto": "https" }, 200, "", "GET", "bun"],
+    ["forged approval", { "X-MSO-Native-Authorized": "/api/status" }, 401],
+    ["anonymous HEAD", {}, 401, "", "HEAD"],
+    ["different host", { ...viewer, Host: "other.example.com", "X-Forwarded-Host": "mso.example.com" }, 200, "", "GET", "bun"],
+  ];
+}
+
 export const freePort = () => new Promise((resolve, reject) => {
   const probe = createServer().once("error", reject);
   probe.listen(0, "127.0.0.1", () => { const { port } = probe.address(); probe.close(() => resolve(port)); });

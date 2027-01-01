@@ -1,0 +1,23 @@
+{
+  "document": {
+    "schema": "urn:manef:app-catalog:v1",
+    "schemaVersion": 1,
+    "entries": [
+      { "kind": "managed", "id": "hermes" },
+      { "kind": "connected", "manifest": {
+        "schema": "urn:mso:connected-app:v1", "schemaVersion": 1,
+        "id": "notes-2", "version": "1.0.0-rc.2+001", "title": " Notes ",
+        "description": "", "publisher": " Example ", "presentation": "tab"
+      } }
+    ]
+  },
+  "timeline": [
+    { "ms": 0, "status": "remote", "requests": 1 },
+    { "ms": 899999, "status": "remote", "requests": 1 },
+    { "ms": 900000, "status": "stale", "requests": 2 },
+    { "ms": 86399999, "status": "stale", "requests": 3 },
+    { "ms": 86400000, "status": "unavailable", "requests": 4 },
+    { "ms": 86400001, "status": "remote", "requests": 5 },
+    { "ms": 86400002, "status": "remote", "requests": 5 }
+  ]
+}
