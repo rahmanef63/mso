@@ -11,7 +11,7 @@ The hybrid milestones below record how the shell got here; they are not the end 
 
 **Current source, 2027-01-01.** The workspace UI is SvelteKit. The default API server is still Bun. The optional Rust cockpit serves the UI and, on Linux, answers host metrics, session identification and file reads. The service worker requires an explicit matching build ID. There is no defensible single completion percentage for the new target: its remaining route groups have different scopes and no agreed weights. See the [runtime boundary](#what-a-default-install-runs) and [source composition](#core-source-composition) below. Neither is a measurement of a deployed instance.
 
-### Worker checkpoint
+### Worker and changelog checkpoint
 
 At `7874a198`, the Web Fetch router had 141 modules and 210 explicit method
 pairs. The 106 implicit HEAD fallbacks are counted separately. The default
@@ -20,10 +20,10 @@ Linux cockpit has eight native read paths with Bun dependencies. Another
 Fifteen have no matching policy for the method. These are source classifications,
 not proof of live access or permission. No registered handler is retired.
 
-This patch adds one explicit GET to the development server (9 to 10).
-Its remaining 200 explicit pairs are outside that development router.
-The optional cockpit serves nine native GET paths when paired with the correct
-worker build and eight with the default settings. The alias and HEAD do not
+This patch adds two explicit GET handlers to the development server (9 to 11).
+Its remaining 199 explicit pairs are outside that development router.
+The Linux cockpit has ten native GET paths with both opt-ins and eight by default.
+The changelog still needs Bun to grant each read. The alias and HEAD do not
 count as extra migrations. Default Bun installs still dispatch all 210.
 The worker runs browser JavaScript whichever server supplies it.
 
@@ -87,7 +87,7 @@ For example, the [November feature ledger](https://github.com/rahmanef63/mso/blo
 | Layer | Default (`bun run start`) | Optional or development Rust path |
 |---|---|---|
 | HTTP and UI | [Bun entry](../scripts/server.mjs) serves the static SvelteKit build and dispatches API requests via the [Web Fetch router](../lib/http/router.ts). | [`mso-shell-host`](./RUST-SHELL-PLAN.md#run-the-rust-host) serves the same UI and proxies allowed requests to Bun. |
-| Existing application handlers | All 141 route modules remain on the default Bun path. None of those modules has been deleted. | On Linux the cockpit answers 8 of them in Rust by default: `GET /api/v1/sys/stats` and `GET /api/v1/sys/processes` ([comparison](./progress/2026-12-24-rust-port-host-metrics.md)), and `GET /api/auth/me` ([comparison](./progress/2026-12-24-rust-port-auth-me.md)), where some cookies still go to Bun, `GET /api/v1/fs/read` and `GET /api/v1/fs/usage` ([comparison](./progress/2026-12-28-rust-port-file-reads.md)), and `GET /api/v1/fs/list`, `search` and `raw`, whose thumbnails still come from Bun ([comparison](./progress/2026-12-28-rust-port-folders-and-media.md)). The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists them; unlisted paths belong to Bun. The development binary `mso-server` serves the same eight, the public service worker and its own `GET /api/health`. |
+| Existing application handlers | All 141 route modules remain on the default Bun path. None of those modules has been deleted. | On Linux the cockpit answers 8 of them in Rust by default: `GET /api/v1/sys/stats` and `GET /api/v1/sys/processes` ([comparison](./progress/2026-12-24-rust-port-host-metrics.md)), and `GET /api/auth/me` ([comparison](./progress/2026-12-24-rust-port-auth-me.md)), where some cookies still go to Bun, `GET /api/v1/fs/read` and `GET /api/v1/fs/usage` ([comparison](./progress/2026-12-28-rust-port-file-reads.md)), and `GET /api/v1/fs/list`, `search` and `raw`, whose thumbnails still come from Bun ([comparison](./progress/2026-12-28-rust-port-folders-and-media.md)). The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists them; unlisted paths belong to Bun. The development binary `mso-server` serves the same eight, the public service worker, a conditional changelog read and its own `GET /api/health`. |
 | Native cockpit features | Standalone Bun does not provide the cockpit-only peer adapter. | The Rust cockpit has its own `/healthz` and [Alfa peer listing / typed actions](./progress/2026-12-23-alfa-control-room.md) (`GET`/`POST /api/v1/alfa/peers`). These are not migrated Bun route files. |
 
 The [shell's API flags](../rust-shell/crates/mso-shell-core/src/server.rs) cover two metrics paths after Bun authorization (on by default on Linux, off with `--no-native-metrics`: `/api/v1/sys/stats`, `/api/v1/sys/processes`), the session answer `/api/auth/me` (on by default on Linux, off with `--no-native-session`), five file reads (on by default on Linux, off with `--no-native-files`: `/api/v1/fs/read`, `usage`, `list`, `search`, `raw`) and four filesystem paths for fixtures (`--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search` and `/api/v1/fs/usage`). Keep `--native-fs-root` disabled on real hosts: see the [cutover guide](./CUTOVER-RUNBOOK.md#3-native-handlers). Writes, uploads, exec, terminal, auth and MCP still depend on Bun. Running the optional cockpit does not eliminate that process.

@@ -79,6 +79,7 @@ pub fn app(
 ) -> Router {
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
+        .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES
         .iter()

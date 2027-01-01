@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionContext } from "@/lib/auth/require-session";
 
@@ -125,6 +126,26 @@ describe("Native authorization", () => {
       cookie_scope: "host", cookie_epoch: "epoch-0000000000000000",
     },
   };
+
+  it.runIf(process.platform === "linux")("grants the changelog only in the same live view", async () => {
+    const cwd = statSync(".", { bigint: true });
+    const route = "/api/changelog";
+    const view = `${fileView()}:${cwd.dev}:${cwd.ino}`;
+    const grant = (value: string) => GET(new Request("http://localhost/api/auth/me", {
+      headers: { "X-MSO-Native-Route": route, "X-MSO-Native-View": value },
+    }));
+    mocks.getSessionContext.mockResolvedValueOnce(viewer);
+    const yes = await grant(view);
+    expect(yes.status).toBe(204);
+    expect(yes.headers.get("x-mso-native-authorized")).toBe(route);
+    for (const bad of ["", view + "0", "different"]) {
+      mocks.getSessionContext.mockResolvedValueOnce(viewer);
+      const no = await grant(bad);
+      expect(no.status).toBe(403);
+      expect(no.headers.has("x-mso-native-authorized")).toBe(false);
+    }
+    expect((await grant(view)).status).toBe(401);
+  });
 
   it.each(["stats", "processes"])("checks the live session for each %s read", async (metric) => {
     const route = "/api/v1/sys/" + metric;

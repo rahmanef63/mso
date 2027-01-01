@@ -26,12 +26,18 @@ at compile time. Rebuild the binary when the script changes. Omitting the flag
 keeps the Bun proxy responsible for selecting the UI version. The replacement
 server uses its runtime build ID. See [the isolated test](./progress/2027-01-01-rust-worker.md).
 
+For the Linux cockpit, `--native-changelog` enables the fixed changelog read
+only when Bun grants the current viewer session and confirms the same file
+view and checkout. Omit the flag to keep the proxy responsible. Missing files,
+uncertain grants and unsupported encodings stay on the Bun path.
+[Comparison and limits](./progress/2027-01-01-rust-changelog.md).
+
 An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
 
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
 The replacement [`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) serves the same
-groups, the worker and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
+groups, the conditional changelog read, the worker and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
 install starts it. The shell host keeps forwarding `/api/health`, because the answer names the Bun
 process and the installer uses it to prove that Bun restarted. The default
 [service](../scripts/install/service.sh) still starts Bun. No TypeScript route module has been deleted.

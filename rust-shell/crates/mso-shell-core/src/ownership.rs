@@ -20,6 +20,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     ("/api/health", Owner::Rust),
     // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
     (crate::service_worker::PATH, Owner::Rust),
+    (crate::changelog::PATH, Owner::Rust),
     (crate::sys_api::STATS, Owner::Rust),
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),

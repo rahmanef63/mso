@@ -23,7 +23,7 @@ use std::time::Duration;
 
 fn usage() -> ! {
     eprintln!(
-        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--no-native-session] [--no-native-files] [--native-worker-build <build-id>] [--session-env <file>] [--native-fs-root <dir>]\n\
+        "Usage: mso-shell-host [--assets <dir>] [--port <u16>] [--api-origin <loopback-url>] [--managed-host-template <tpl>] [--no-native-metrics] [--no-native-session] [--no-native-files] [--native-worker-build <build-id>] [--native-changelog] [--session-env <file>] [--native-fs-root <dir>]\n\
          On Linux the host answers /api/v1/sys/stats and /api/v1/sys/processes itself; --no-native-metrics forwards them to Bun.\n\
          It also answers GET /api/auth/me with the session settings in --session-env; --no-native-session forwards it to Bun.\n\
          It reads files itself (/api/v1/fs/read, usage, list, search and raw) once Bun has checked the session; --no-native-files forwards them to Bun.\n\
@@ -69,6 +69,7 @@ fn main() {
     let mut native_metrics: Option<bool> = None;
     let mut native_session = native_session_by_default();
     let mut worker = None;
+    let mut changelog = false;
     let mut native_files = native_files_by_default();
     let mut session_env = PathBuf::from(".env.local");
     let mut native_fs_root_raw: Option<String> = None;
@@ -92,6 +93,10 @@ fn main() {
             "--no-native-metrics" => native_metrics = Some(false),
             "--no-native-session" => native_session = false,
             "--no-native-files" => native_files = false,
+            "--native-changelog" => {
+                changelog = cfg!(target_os = "linux") && mso_shell_core::ownership::owner_of(mso_shell_core::changelog::PATH)
+                    == mso_shell_core::ownership::Owner::Rust;
+            }
             "--native-worker-build" => {
                 let build_id = args.next().unwrap_or_else(|| usage());
                 worker = Some(Arc::new(mso_shell_core::service_worker::response(&build_id)
@@ -151,7 +156,7 @@ fn main() {
         managed_hosts,
         native_metrics,
         native_fs_root,
-    }, HostHandlers { peers: Some(peers::handler()), auth_me, files, worker })
+    }, HostHandlers { peers: Some(peers::handler()), auth_me, files, worker, changelog })
     .unwrap_or_else(|err| {
         eprintln!("mso-shell-host: bind failed on 127.0.0.1:{port}: {err}");
         process::exit(1);

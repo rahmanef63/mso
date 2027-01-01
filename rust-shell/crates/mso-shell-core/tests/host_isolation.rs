@@ -56,6 +56,7 @@ fn me(addr: SocketAddr, id: &str, host: &str) {
 
 fn handler(host: &'static str, before: impl Fn(&str) + Send + Sync + 'static) -> HostHandlers {
     HostHandlers {
+        changelog: false,
         worker: None,
         peers: None,
         files: None,
