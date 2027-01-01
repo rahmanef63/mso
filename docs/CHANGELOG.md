@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` separate iPad view modes from three direct folder controls
 - `files` split touch actions into reachable groups and align selection marks
 - `files` open the iPad layout from a private offline review link
 - `files` align touch menu groups and preserve folder input across sheet detents
@@ -19,6 +20,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` mute the rejected folder confirmation outline
+- `files` reserve the row edge for overlay scrollbars and resize handles
+- `files` resolve the offline iPad choice before restoring shell preferences
 - `files` match the Finder toolbar search width at both sizes
 - `files` clear the title bar in constrained Finder panes and enlarge contrast targets
 - `files` preserve Finder action focus and enlarged metadata
@@ -41,6 +45,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `files` exercise rejected names, retry and each Finder search height
 - `files` trace virtual rows through the bounded list viewport
+
+**Docs**
+
+- `files` capture repeatable review paths and known limits
 
 ## 2026-12-31
 
