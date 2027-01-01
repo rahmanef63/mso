@@ -70,6 +70,11 @@
       padding-inline-start: 8px;
       & .finder-chevron { min-height: var(--finder-pitch); padding-inline-start: 4px; }
       & .entry-name { gap: 4px; }
+      /* Date Modified already supplies the 8px gutter. Keep the compact
+         two-column and name-only layouts unchanged. */
+      @container file-table (width > 38rem) {
+        & .entry-name { padding-right: 0; }
+      }
       /* End the row button before the selection and menu hit areas. Subtract
          the same width from the final column to preserve header alignment. */
       & .entry-row {

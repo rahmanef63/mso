@@ -15,3 +15,9 @@ The active column makes room for the indicator.
 Run node tests/finder-disclosure.browser.mjs in frontend/svelte to check
 the label, column, interaction targets and scrolling. Validate sort order
 and keyboard focus in a desktop Files window as well.
+
+On wide tables, Date Modified already contributes the 8 pixel gutter.
+The name field uses the remaining space up to the column boundary. At
+790 pixels it measures 319 pixels. Narrow layouts retain their existing
+insets. A long-name browser fixture checks clipping, title, ellipsis,
+column offset and the gutter at enlarged text.

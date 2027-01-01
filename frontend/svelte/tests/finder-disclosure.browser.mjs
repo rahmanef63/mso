@@ -4,13 +4,14 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { launchChromium } from "./_browser-launch.mjs";
 
 // Mount the list alone with the same read-only callbacks as the primary pane.
+const longName = "Quarterly review ".repeat(8) + "2027.txt";
 const script = `
   import { mount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import List from "/src/lib/files/FilesListView.svelte";
   import "/src/styles.css";
   import "/src/lib/files/files.css";
-  const entries = ["docs", "empty", "broken", "large", "a.txt"].map(name => ({
+  const entries = ["docs", "empty", "broken", ${JSON.stringify(longName)}, "large", "a.txt"].map(name => ({
     name, kind: name.endsWith(".txt") ? "file" : "dir", size: 0, mtime: 1700000000000,
   }));
   window.opened = [];
@@ -76,6 +77,17 @@ try {
       box(".entry-row").right <= box(".file-selection").left];
   });
   assert.deepEqual(await metrics(), [51, 140, 16, true]);
+  const long = row(longName);
+  const labelBounds = () => long.evaluate(el => {
+    const label = el.querySelector(".entry-label");
+    const date = el.querySelector(".finder-cell-date");
+    const text = label.getBoundingClientRect(), column = date.getBoundingClientRect();
+    return { offset: text.left - el.getBoundingClientRect().left, gap: column.left - text.right,
+      clipped: label.clientWidth < label.scrollWidth, ellipsis: getComputedStyle(label).textOverflow,
+      dateInset: getComputedStyle(date).paddingLeft };
+  });
+  assert.deepEqual(await labelBounds(), { offset: 51, gap: 0, clipped: true, ellipsis: "ellipsis", dateInset: "8px" });
+  assert.equal(await long.locator(".entry-row").getAttribute("title"), longName);
   await docs.hover();
   assert.deepEqual(await metrics(), [51, 140, 55, true]);
   await page.mouse.move(0, 0);
@@ -98,6 +110,7 @@ try {
   await page.evaluate(() => document.documentElement.style.setProperty("--text-zoom", "1.209"));
   assert.ok(await date.evaluate(el => el.scrollWidth <= el.clientWidth));
   await largerTargets();
+  assert.equal((await labelBounds()).gap, 0);
   await page.evaluate(() => document.documentElement.style.removeProperty("--text-zoom"));
   const checkbox = docs.locator(".entry-check");
   assert.equal(await checkbox.evaluate(el => getComputedStyle(el).opacity), "0");
