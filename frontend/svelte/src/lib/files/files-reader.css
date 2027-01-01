@@ -41,6 +41,26 @@
     inset-block-start: 0;
     inset-inline: calc(var(--touch-rail) + var(--touch-leading) + var(--touch-target) + 6px)
       calc(var(--touch-trailing) + 2 * var(--touch-target) + 16px);
+  }
+}
+/* In Split View the shell bar still navigates folders. Keep reader tools
+   in the document pane and place file details after its content. */
+.ios-shell .files-shell.is-ios-files .files-main.has-split.has-preview {
+  & > .preview-pane {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    align-self: stretch;
+    border: none;
+    border-radius: 0;
+  }
+  & .preview-header { display: grid; grid-template-columns: minmax(0, 1fr); }
+  & .preview-meta { font-size: var(--type-title-3); overflow-wrap: anywhere; }
+  & .preview-meta code { font: 400 var(--type-footnote)/1.4 var(--font-sans); }
+  & .preview-actions { width: 100%; margin-inline: auto; }
+  & .preview-editor { height: clamp(6rem, 24dvh, 20rem); }
+}
+.ios-shell .files-shell.is-ios-files {
+  & .preview-actions {
     margin-inline-start: auto;
     justify-content: center;
     gap: 0;
@@ -112,8 +132,7 @@
     font-size: var(--type-footnote);
     font-weight: 510;
     color: var(--text);
-    min-width: 0;
-    padding-inline: 4px;
+    min-width: 0; padding-inline: 4px;
     white-space: normal;
     overflow-wrap: anywhere;
   }

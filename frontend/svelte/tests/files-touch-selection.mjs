@@ -77,6 +77,48 @@ export async function checkTouchSplit(page, files) {
     assert.ok(await pane.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
   }
   await filter.fill("");
+  const child = "/home/fixture/docs";
+  await page.route((url) => url.pathname === "/api/v1/fs/list" && url.searchParams.get("path") === child,
+    (route) => route.fulfill({ json: {
+      path: child, parent: "/home/fixture", roots: [{ label: "Home", path: "/home/fixture" }],
+      entries: [{ name: "inside.md", kind: "file", size: 12 }],
+    } }));
+  const docs = pane.locator('[data-entry-row="docs"]');
+  const inside = pane.locator('[data-entry-row="inside.md"]');
+  // A WebKit tap can arrive as a plain click. Only the checkbox should select on iOS.
+  const mark = docs.getByRole("checkbox");
+  await touchTarget(docs.locator(".file-selection"));
+  await mark.tap();
+  assert.ok(await mark.isChecked());
+  await mark.tap();
+  await docs.locator(".split-entry-btn").click();
+  await inside.waitFor();
+  await page.route((url) => url.pathname === "/api/v1/fs/read" && url.searchParams.get("path") === child + "/inside.md",
+    (route) => route.fulfill({ json: "# Split view" }));
+  await inside.locator(".split-entry-btn").tap();
+  const reader = files.getByLabel("Preview of inside.md");
+  const content = reader.locator("[data-markdown-preview]");
+  await content.waitFor();
+  const title = await content.boundingBox();
+  const meta = await reader.locator(".ql-meta-strip").boundingBox();
+  const frame = await reader.boundingBox();
+  assert.ok(title.y < frame.y + frame.height && meta.y >= title.y + title.height, "the document precedes its details");
+  for (const name of ["Edit", "More preview actions", "Close preview", "Formatted", "Source"]) {
+    const target = await touchTarget(button(reader, name));
+    assert.ok(target.x >= frame.x && target.x + target.width <= frame.x + frame.width);
+  }
+  await button(reader, "More preview actions").tap();
+  await touchTarget(reader.getByRole("link", { name: "Download", exact: true }));
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(button(reader, "More preview actions")));
+  await button(reader, "Close preview").tap();
+  await reader.waitFor({ state: "hidden" });
+  await button(pane, "Split back").tap();
+  await docs.waitFor();
+  await button(pane, "Split forward").tap();
+  await inside.waitFor();
+  await button(pane, "Split parent folder").tap();
+  await docs.waitFor();
   await button(pane, "Stack").tap();
   await button(pane, "Side").tap();
   await button(pane, "Close split pane").tap();
