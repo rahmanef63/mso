@@ -120,7 +120,7 @@ export async function finderPanel(frame, fits) {
     await expect(toolbar).toHaveCSS("height", compact ? "40px" : "52px");
     const search = toolbar.getByRole("searchbox");
     await expect(search).toHaveCSS("width", "120px");
-    await expect(search).toHaveCSS("height", "24px");
+    await expect(search).toHaveCSS("height", compact ? "24px" : "36px");
     await expect(toolbar.locator(".finder-trail")).toBeVisible();
     await expect(toolbar.locator(".file-modes button:visible")).toHaveCount(compact ? 0 : 6);
     if (width === 800 || width === 1200) {
@@ -144,6 +144,10 @@ export async function finderPanel(frame, fits) {
       await expect(rail).toBeHidden();
       const [buttons, collapsed] = await Promise.all([title.boundingBox(), toolbar.boundingBox()]);
       assert.ok(buttons.x + buttons.width <= collapsed.x, "collapsed tools clear the window controls");
+      const toggleBox = await toggle.boundingBox();
+      const navBox = await toolbar.locator(".files-nav").boundingBox();
+      assert.ok(toggleBox.x >= buttons.x + buttons.width, "sidebar button clears the title");
+      assert.ok(navBox.x - toggleBox.x - toggleBox.width <= 16, "the navigation group follows the toggle");
       await toggle.click();
       await expect(rail).toBeVisible();
       await expect(toolbar).toHaveCSS("height", compact ? "40px" : "52px");

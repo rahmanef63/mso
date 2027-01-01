@@ -71,8 +71,22 @@ try {
   // At the shell's maximum text scale the timestamp must still fit its column.
   const date = docs.locator(".finder-cell-date");
   assert.equal(await date.evaluate(el => el.clientWidth), 140);
+  async function largerTargets() {
+    const { targets, glyph, nextTop } = await docs.evaluate(el => {
+      const box = selector => el.querySelector(selector).getBoundingClientRect().toJSON();
+      const targets = [".finder-chevron", ".entry-row", ".file-selection", ".entry-menu-btn"].map(box);
+      return { targets, glyph: box(".finder-chevron svg"), nextTop: el.nextElementSibling.getBoundingClientRect().top };
+    });
+    assert.deepEqual([glyph.width, glyph.height], [9, 20]);
+    for (const [i, button] of targets.entries()) {
+      assert.ok(button.height >= 24 && button.width >= 24, "larger list targets are at least 24px");
+      assert.ok(button.bottom <= nextTop + 0.01, "target stays in its own row");
+      if (i) assert.ok(targets[i - 1].right <= button.left + 0.01, "target hit areas do not intersect");
+    }
+  }
   await page.evaluate(() => document.documentElement.style.setProperty("--text-zoom", "1.209"));
   assert.ok(await date.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await largerTargets();
   await page.evaluate(() => document.documentElement.style.removeProperty("--text-zoom"));
   const checkbox = docs.locator(".entry-check");
   assert.equal(await checkbox.evaluate(el => getComputedStyle(el).opacity), "0");
@@ -145,6 +159,22 @@ try {
   await move("End", "a.txt");
   await move("Home", "docs");
   assert.ok(await page.locator("li").count() < 100);
+  for (const media of [{ contrast: "more" }, { forcedColors: "active", contrast: "no-preference" }]) {
+    await page.emulateMedia(media);
+    await largerTargets();
+    await page.waitForFunction(() => document.querySelector(".entry-list").scrollHeight >= 2000 * 24);
+    await move("End", "a.txt");
+    await move("ArrowUp", "large/1999.txt");
+    await move("ArrowLeft", "large");
+    await move("ArrowRight", "large/0.txt");
+    await move("Home", "docs");
+    assert.ok(await page.locator("li").count() < 100);
+  }
+  await page.emulateMedia({ forcedColors: "none", contrast: "no-preference" });
+  await page.waitForFunction(() => document.querySelector(".entry-list").scrollHeight < 2000 * 21);
+  assert.equal((await docs.boundingBox()).height, 20);
+  await move("End", "a.txt");
+  await move("Home", "docs");
   assert.deepEqual(errors, []);
   console.log("Finder List geometry, focus, expansion, scoped child opens, empty/error and 2000-row scrolling verified.");
 } finally {

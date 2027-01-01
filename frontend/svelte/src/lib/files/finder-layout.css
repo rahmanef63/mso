@@ -8,6 +8,7 @@
   @container finder-window (min-width: 800px) {
     .files-shell.is-finder[data-window-layout="finder"] {
       --finder-inset: var(--finder-rail);
+      --finder-title-reserve: var(--window-title-height);
       font-family: var(--shell-font);
       letter-spacing: normal;
       background: linear-gradient(to right, transparent var(--finder-inset), var(--panel-solid) var(--finder-inset));
@@ -78,6 +79,9 @@
         background: transparent;
       }
       & > .finder-rail-toggle[aria-expanded="false"] ~ .files-body .files-sidebar { display: none; }
+      & > .finder-rail-toggle[aria-expanded="false"] ~ .files-toolbar.finder-toolbar {
+        padding-inline-start: 0;
+      }
     }
   }
 

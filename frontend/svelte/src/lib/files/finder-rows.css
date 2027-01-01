@@ -16,20 +16,24 @@
 /* The compact Finder list uses the window width for density and the actual
    table width for column visibility when preview or split panes are open. */
 @media (hover: hover) and (pointer: fine) {
+  :root[data-high-contrast="true"] .files-shell.is-finder { --finder-min-pitch: 24px; }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    .files-shell.is-finder { --finder-min-pitch: 24px; }
+  }
   @container files-shell (min-width: 0px) {
     .files-shell.is-finder .finder-table-shell.is-finder-table {
-      --finder-pitch: max(20px, calc(1.25rem * var(--text-zoom, 1)));
+      --finder-pitch: max(var(--finder-min-pitch, 20px), calc(1.25rem * var(--text-zoom, 1)));
       --finder-head: max(28px, calc(1.75rem * var(--text-zoom, 1)));
       --finder-stripe: color-mix(in srgb, var(--text) 5%, var(--bg));
       --finder-corner: .5rem;
       /* At large text sizes give Date and Kind part of the Size column.
          Keep the normal three 140px columns and the same room for names. */
       --finder-meta: max(140px, 8.75rem);
-      --finder-label: max(var(--finder-meta), calc(7.75rem * var(--text-zoom, 1)));
+      --finder-label: max(var(--finder-meta), calc(8rem * var(--text-zoom, 1)));
       --finder-size: max(7rem, calc(3 * var(--finder-meta) - 2 * var(--finder-label)));
       --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) var(--finder-label);
       --file-action: var(--finder-pitch);
-      --file-check: 21px;
+      --file-check: max(21px, var(--finder-pitch));
       display: flex;
       flex-direction: column;
       flex: 1 1 auto;
@@ -69,7 +73,7 @@
         font-weight: 510;
         line-height: 1.2727;
       }
-      & .finder-col-btn.is-name { padding-left: 50px; }
+      & .finder-col-btn.is-name { padding-left: calc(29px + var(--file-check)); }
       & .finder-col-btn:not(.is-name)::before {
         content: "";
         position: absolute;

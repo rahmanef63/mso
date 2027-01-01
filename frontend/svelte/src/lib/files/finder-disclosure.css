@@ -59,18 +59,32 @@
         right: calc(10px + var(--file-action));
         z-index: 1;
         width: var(--file-check);
+        min-height: var(--finder-pitch);
       }
       & .finder-chevron { min-height: var(--finder-pitch); }
       & .entry-name { gap: 4px; }
-      & .finder-cell-kind { padding-right: 56px; }
+      /* End the row button before the selection and menu hit areas. Subtract
+         the same width from the final column to preserve header alignment. */
+      & .entry-row {
+        --tools: calc(10px + var(--file-check) + var(--file-action));
+        --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) calc(var(--finder-label) - var(--tools));
+        margin-inline-end: var(--tools);
+      }
+      & .finder-cell-kind { padding-right: 4px; }
       @container file-table (max-width: 38rem) {
-        & .finder-cell-size { padding-right: 56px; }
+        & .entry-row { --file-columns: minmax(0, 1fr) calc(7rem - var(--tools)); }
+        & .finder-cell-size { padding-right: 4px; }
       }
       @container file-table (max-width: 24rem) {
-        & .entry-row .entry-name { padding-right: 56px; }
+        & .entry-row { --file-columns: minmax(0, 1fr); }
+        & .entry-row .entry-name { padding-right: 4px; }
       }
     }
   }
+}
+
+@media (forced-colors: active) {
+  .files-shell.is-finder .entry-item.selected::before { outline: 1px solid Highlight; outline-offset: -1px; }
 }
 
 /* The touch layout keeps the root checkbox at the leading edge. Descendants

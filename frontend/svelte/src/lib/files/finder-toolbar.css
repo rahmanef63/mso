@@ -7,7 +7,7 @@
   @container files-shell (min-width: 0px) {
     .files-shell.is-finder .files-toolbar.finder-toolbar {
       --file-action: 36px;
-      --finder-search-height: max(24px, 1.5em);
+      --finder-search-height: var(--file-action);
       --finder-pill: linear-gradient(var(--feature-panel), var(--panel-solid));
       --finder-edge: 0 0 0 1px var(--border), 0 2px 6px var(--fill);
       grid-template-columns: minmax(0, 1fr) auto 120px;
@@ -72,14 +72,14 @@
 
     /* Treat the six modes as a single control, keeping each mode one click away. */
     .files-shell.is-finder .finder-toolbar .file-modes {
-      gap: 2px;
+      gap: 0;
       padding: 4px;
       margin-inline-end: 4px;
       border-radius: calc(var(--file-action) / 2);
       background: var(--finder-pill);
       box-shadow: var(--finder-edge);
     }
-    .files-shell.is-finder .finder-toolbar .file-modes .file-command { min-width: 28px; min-height: 28px; }
+    .files-shell.is-finder .finder-toolbar .file-modes .file-command { min-width: 24px; min-height: 28px; }
     .files-shell.is-finder .finder-toolbar .file-modes .file-command[aria-pressed=true] {
       background: color-mix(in srgb, var(--text) 12%, var(--panel-solid));
       color: var(--text);

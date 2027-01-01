@@ -11,7 +11,8 @@
   }
 
   .win-frame[data-chrome="macos"][data-win-app="files"]:has(> .win-body > [data-window-layout="finder"] > [data-window-rail-toggle][aria-expanded="false"]) {
-    --finder-controls: 166px;
+    /* Leave the three window buttons and the still-operable rail toggle. */
+    --finder-controls: 132px;
   }
 
   @container finder-window (min-width: 800px) {

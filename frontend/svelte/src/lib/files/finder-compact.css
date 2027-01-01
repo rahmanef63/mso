@@ -31,6 +31,7 @@
 
       & > .files-toolbar.finder-toolbar {
         --file-action: max(24px, 1.5em);
+        --finder-search-height: var(--file-action);
 
         & .files-nav { gap: 0; padding-inline-start: 1px; }
         & .files-nav::before { width: 121px; }
@@ -52,8 +53,10 @@
   @container files-shell (width < 800px) {
     .files-shell.is-finder > .files-body.has-sidebar { min-height: 6rem; }
     .files-shell.is-finder > .files-toolbar.finder-toolbar {
-      padding: 0 8px;
-      min-height: 40px;
+      /* A constrained Files pane can be narrower than its floating frame.
+         In that case the frame's full-sized title still overlays the pane. */
+      padding: var(--finder-title-reserve, 0px) 8px 0;
+      min-height: calc(40px + var(--finder-title-reserve, 0px));
       & .files-nav > button.file-command.sidebar-switch { display: inline-flex; }
       & .files-nav::before { width: 151px; }
       & .files-nav:has(form)::before { width: 121px; }
@@ -62,7 +65,7 @@
   @container files-shell (width < 600px) {
     .files-shell.is-finder > .files-toolbar.finder-toolbar {
       grid-template-columns: auto minmax(0, 1fr);
-      padding-block: 4px;
+      padding-block: calc(4px + var(--finder-title-reserve, 0px)) 4px;
       gap: 4px 8px;
       & .files-nav { grid-column: 1 / -1; flex-wrap: nowrap; }
       & .files-tools { grid-area: 2 / 1; }
