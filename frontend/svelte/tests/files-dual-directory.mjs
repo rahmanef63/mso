@@ -69,3 +69,35 @@ export async function checkDualDirectory(page, files) {
   await docs(left).waitFor();
   await page.unroute(child);
 }
+
+export async function checkFinderModes(files, touch = false) {
+  const button = (scope, name) => scope.getByRole("button", { name, exact: true });
+  const activate = control => touch ? control.tap() : control.click();
+  const row = files.locator('[data-entry-open="docs"]');
+  for (const mode of ["Icons", "Details", "List"]) {
+    await activate(button(files, "View"));
+    await activate(button(files.locator(".files-popover:popover-open"), mode));
+    await row.waitFor();
+    if (mode === "List") break;
+    assert.equal(await files.locator(".primary-directory .entry-check").count(), 0);
+    if (touch) {
+      await button(files, "Select").tap();
+      await row.tap();
+      assert.equal(await row.getAttribute("aria-pressed"), "true");
+      await button(files, "Done").tap();
+      assert.equal(await files.locator(".primary-directory .entry-check").count(), 0);
+    } else {
+      await row.click();
+      assert.equal(await row.getAttribute("aria-pressed"), "true");
+      await row.press("Control+a");
+      assert.equal(await files.locator('[data-entry-open][aria-pressed="true"]').count(), 2);
+      await row.press("Escape");
+      assert.equal(await files.locator("[data-entry-row].selected").count(), 0);
+      if (mode === "Details") {
+        assert.equal(await files.locator(".finder-list-head button").count(), 4);
+        assert.equal((await files.locator('[data-entry-row="docs"]').boundingBox()).height, 20);
+        assert.ok(await button(files, "Expand docs").isVisible());
+      }
+    }
+  }
+}

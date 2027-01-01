@@ -24,7 +24,7 @@
   } from "./files-grid-window.ts";
 
   let {
-    entries,
+    entries, uid, variant, selecting,
     dirPath,
     busy,
     selectedNames,
@@ -47,6 +47,7 @@
     onConfirmDelete,
     onCancelDelete,
   }: {
+    uid: string; variant: string; selecting: boolean;
     entries: readonly FsEntryMeta[];
     dirPath: string;
     busy: boolean;
@@ -139,6 +140,7 @@
       oncontextmenu={(e) => { e.preventDefault(); onToggleMenu(entry.name); }}
     >
       <div class="icon-cell-top">
+        {#if selecting || (variant !== "finder" && variant !== "ios-files")}
         <label class="file-selection">
           <input
             type="checkbox"
@@ -149,10 +151,12 @@
             onchange={() => onToggleSelect(entry.name)}
           />
         </label>
+        {/if}
         <FilesEntryMenu
           {entry}
           {dirPath}
           {busy}
+          selection={variant === "finder" ? { checked, toggle: () => onToggleSelect(entry.name) } : undefined}
           open={openMenuName === entry.name}
           onToggle={() => onToggleMenu(entry.name)}
           onClose={onCloseMenu}
@@ -170,9 +174,9 @@
           class="rename-inline-form"
           onsubmit={(e) => { e.preventDefault(); onSubmitRename(entry.name); }}
         >
-          <label class="sr-only" for={`rename-grid-${entry.name}`}>Rename {entry.name}</label>
+          <label class="sr-only" for={`${uid}-rename-grid-${entry.name}`}>Rename {entry.name}</label>
           <input
-            id={`rename-grid-${entry.name}`}
+            id={`${uid}-rename-grid-${entry.name}`}
             type="text"
             bind:value={renameDraft}
             disabled={busy}
@@ -191,11 +195,15 @@
           class:is-dir={entry.kind === "dir"}
           disabled={busy}
           title={entry.name} data-entry-open={entry.name}
-          onclick={(e) => onActivate(entry, e)}
+          aria-pressed={checked} onclick={(e) => selecting ? onToggleSelect(entry.name) : onActivate(entry, e)}
         >
           <span class="icon-stage" data-visual={visual.kind} aria-hidden="true" data-drag-handle>
             {#if visual.kind === "folder"}
-              <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
+              {#if variant === "finder" || variant === "ios-files"}
+                <span class="grid-folder"></span>
+              {:else}
+                <svg class="apple-folder-icon" viewBox="0 0 24 24"><use href="#g-folder-fill" /></svg>
+              {/if}
             {:else if visual.kind === "image"}
               <FileThumbnail {folder} name={entry.name} allowOriginal>
                 <span class="apple-media-tile" style:background={visual.gradient}>

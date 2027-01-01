@@ -74,7 +74,9 @@
     if (event.defaultPrevented || !(event.target instanceof HTMLElement)) return;
     const action = matchFilesShortcut({ key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey,
       altKey: event.altKey, shiftKey: event.shiftKey, inEditable: isEditableTarget(event.target) });
-    if (action === "focusFilter") void bar.search();
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a" && !event.shiftKey && !event.altKey
+        && variant === "finder" && !isEditableTarget(event.target)) pane.select(pane.entries.map(e => e.name));
+    else if (action === "focusFilter") void bar.search();
     else if (action === "back" || action === "forward") pane.step(action === "back" ? -1 : 1);
     else if (action === "parent") pane.up();
     else if (action === "toggleHidden") pane.hidden = !pane.hidden;

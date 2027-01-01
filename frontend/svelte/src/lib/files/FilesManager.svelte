@@ -197,7 +197,7 @@
         {/if}
       </div>
     </div>
-    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} selectionMode={variant === "ios-files"} listSelection={variant === "ios-files" && displayedMode === "list"} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
+    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} selectionMode={variant === "ios-files"} listSelection={variant === "ios-files" && ["list", "grid", "columns"].includes(displayedMode)} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
         selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
         onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
         onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />{/if}

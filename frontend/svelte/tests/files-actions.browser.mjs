@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkDualDirectory } from "./files-dual-directory.mjs";
+import { checkDualDirectory, checkFinderModes } from "./files-dual-directory.mjs";
 import { checkRejectedFolderNames } from "./files-folder-validation.mjs";
 import { checkTouchSelection, checkTouchSplit } from "./files-touch-selection.mjs";
 import { startFixture } from "./window-shell-files-windows-fixtures.mjs";
@@ -45,6 +45,7 @@ try {
     const button = (name) => files.getByRole("button", { name, exact: true });
     const panel = files.locator(".files-body");
     if (profile === "macos") await checkDualDirectory(page, files);
+    if (profile === "macos") await checkFinderModes(files);
     const position = async () => {
       const box = await panel.boundingBox();
       return [box.x, box.y, box.width];
@@ -152,6 +153,7 @@ try {
       await files.locator(".files-sidebar").waitFor();
       await checkTouchActions(page, files, menu, true);
       await checkTouchSplit(page, files);
+      await checkFinderModes(files, true);
       await page.setViewportSize(phoneSize);
       await files.locator(".files-sidebar").waitFor({ state: "hidden" });
     }

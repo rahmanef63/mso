@@ -10,7 +10,7 @@
     dirPath,
     busy,
     open,
-    onToggle,
+    onToggle, selection,
     onClose,
     onOpen,
     onPreview,
@@ -23,6 +23,7 @@
     dirPath: string;
     busy: boolean;
     open: boolean;
+    selection?: { checked: boolean; toggle: () => void };
     onToggle: () => void;
     onClose: () => void;
     onOpen: () => void;
@@ -81,6 +82,9 @@
         >
           {@render actionLabel("shelf", "Download")}
         </a>
+      {/if}
+      {#if selection}
+        <button type="button" aria-pressed={selection.checked} onclick={selection.toggle}>{selection.checked ? "Deselect" : "Select"}</button>
       {/if}
       <button type="button" onclick={onZip}>{@render actionLabel("zip", "Download as Zip")}</button>
       <hr class="entry-separator" />

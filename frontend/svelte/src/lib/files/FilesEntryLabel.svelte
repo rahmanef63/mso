@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilesFolderGlyph from "./FilesFolderGlyph.svelte";
   import type { FsEntryMeta } from "./files-api.ts";
   import { entryVisualFor } from "./files-icon-theme.ts";
   import { entryBadgeText } from "./files-meta.ts";
@@ -13,7 +14,11 @@
 </script>
 
 {#if visual.kind === "folder"}
-  <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
+  {#if thumbnails}
+    <FilesFolderGlyph />
+  {:else}
+    <svg class="folder-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#g-folder-fill" /></svg>
+  {/if}
 {:else if thumbnails && visual.kind === "image"}
   <span class="list-thumbnail" aria-hidden="true">
     <FileThumbnail {folder} name={entry.name}>

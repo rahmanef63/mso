@@ -111,6 +111,13 @@ export type KeyHandlerCtx = {
 
 export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): void {
   if (event.defaultPrevented) return;
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a" && !event.shiftKey && !event.altKey
+      && event.target instanceof Element && event.target.closest(".is-finder .primary-directory") && !isEditableTarget(event.target)) {
+    event.preventDefault();
+    ctx.selectedNames = new Set(ctx.filteredEntries.map(entry => entry.name));
+    ctx.selectedName = ctx.filteredEntries[0]?.name ?? null;
+    return;
+  }
   if (event.target instanceof Element && event.target.closest("button, a") && (event.key === "Enter" || event.key === " ")) return;
   const action = matchFilesShortcut({
     key: event.key,
@@ -134,6 +141,7 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
     }
     if (ctx.visibleSelection.size > 0) {
       ctx.selectedNames = new Set();
+      ctx.selectedName = null;
       event.preventDefault();
     }
     return;

@@ -1,6 +1,7 @@
 import type { FsEntryMeta } from "./files-api.ts";
 
 export type ListProps = {
+  details?: boolean;
   listing?: readonly FsEntryMeta[];
   showHidden?: boolean;
   onNavigatePath?: (path: string) => void;

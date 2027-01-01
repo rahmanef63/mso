@@ -1,6 +1,6 @@
 /* Finder List uses one active selection in both appearances. The compact
    layout paints the same color on its inset row instead of the full item. */
-.files-shell.is-finder .is-finder-table .entry-list[data-view-mode="list"] > .entry-item.selected:where(:not(.is-drop-target)) {
+.files-shell.is-finder .is-finder-table .entry-list:is([data-view-mode="list"], [data-view-mode="details"]) > .entry-item.selected:where(:not(.is-drop-target)) {
   --finder-selection: rgb(1 88 210);
   --row-fill: var(--finder-selection);
   background: var(--finder-selection);
@@ -45,7 +45,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .files-shell.is-finder .is-finder-table .entry-list[data-view-mode="list"]
+  .files-shell.is-finder .is-finder-table .entry-list:is([data-view-mode="list"], [data-view-mode="details"])
     .entry-item:not(:hover, :has(:focus-visible), .menu-open) :is(.entry-check, .entry-menu-btn) {
     opacity: 0;
   }
@@ -92,5 +92,22 @@
 @media (pointer: coarse), (hover: none) {
   .files-shell.is-finder .is-finder-table .entry-item[data-finder-parent] {
     padding-inline-start: var(--file-check);
+  }
+}
+
+/* Details keeps all four fields when the pane is narrower than the table.
+   List still drops optional metadata to keep the name in view. */
+@media (hover: hover) and (pointer: fine) {
+  .files-shell.is-finder .finder-table-shell.is-finder-table.finder-details {
+    & .entry-list, & .finder-list-head { min-width: max(39rem, calc(36rem * var(--text-zoom, 1))); }
+    & .finder-list-head, & .entry-item[data-finder-path] .entry-row {
+      --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) var(--finder-label);
+    }
+    & .entry-item[data-finder-path] .entry-row {
+      --tools: calc(10px + var(--file-action));
+      --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) calc(var(--finder-label) - var(--tools));
+    }
+    & :is(.finder-col-btn, .finder-cell-date, .finder-cell-size, .finder-cell-kind) { display: block; }
+    & .finder-cell-size { padding-right: 16px; }
   }
 }
