@@ -148,7 +148,7 @@
       <FilesFeedback notice={ready.notice} error={ready.actionError} onDismiss={() => controller?.clearFeedback()} />
     {/if}
     {#if zipTargets && zipTargets.length > 0}<div class="files-inline-drawer"><FilesZipPanel {uid} basePath={ready.path} names={zipTargets} onClose={() => { zipTargets = null; }} /></div>{/if}
-    {#if atlasUi.opsOpen && !(isMobileVariant && ready.preview.kind !== "idle")}<div class="files-inline-drawer"><FilesOpsPanel currentPath={ready.path} onOpenResult={actions.handleOpenResult} onMutated={actions.refresh} /></div>{/if}
+    {#if atlasUi.opsOpen && !(isMobileVariant && ready.preview.kind !== "idle")}<div class="files-inline-drawer"><FilesOpsPanel currentPath={ready.path} onOpenResult={actions.handleOpenResult} onMutated={actions.refresh} draftHeld={actions.draftHeld} /></div>{/if}
     <div class="files-body" class:has-sidebar={variant === "finder" || variant === "explorer"}>
       {#if variant === "finder" || variant === "explorer" || variant === "ios-files"}
         <FilesChromeParts mode="sidebar" {variant} currentPath={ready.path} parent={ready.parent} {parentTitle} {sidebarOpen} roots={ready.roots}

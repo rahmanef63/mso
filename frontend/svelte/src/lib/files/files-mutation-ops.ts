@@ -56,6 +56,10 @@ async function mkdir(name: string): Promise<boolean> {
   const invalid = validateEntryName(name, "Folder");
   if (invalid) { ctx.emitReady({ busy: false, notice: null, actionError: invalid }); return false; }
   const trimmed = name.trim();
+  if (ctx.currentReady.entries.some((entry) => entry.name === trimmed)) {
+    ctx.emitReady({ busy: false, notice: null, actionError: "A file or folder with this name already exists." });
+    return false;
+  }
   return runMutation(async (signal, dirPath) => {
     await createDirectory(joinFsPath(dirPath, trimmed), signal, fetcher, options.bridge);
     return { notice: `Created folder "${trimmed}".` };

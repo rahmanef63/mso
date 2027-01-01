@@ -88,6 +88,7 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   async function submitRename(fromName: string): Promise<void> {
+    if (draftHeld()) return;
     const view = deps.view;
     const toName = deps.renameDraft.trim();
     if (await deps.controller?.renameEntry(fromName, deps.renameDraft)) {
@@ -125,14 +126,25 @@ export function createFilesActions(deps: FilesActionsDeps) {
     }
   }
 
+  function containsDraft(names: Iterable<string>): boolean {
+    const view = deps.view, path = deps.editPath;
+    if (view.kind !== "ready" || !path) return false;
+    for (const name of names) {
+      const target = joinFsPath(view.path, name);
+      if (path === target || path.startsWith(target + "/")) return draftHeld();
+    }
+    return false;
+  }
+
   function startDelete(name: string): void {
+    if (containsDraft([name])) return;
     deps.controller?.clearFeedback();
     deps.confirmDeleteName = name;
     deps.renamingName = null;
   }
 
   async function confirmDelete(name: string): Promise<void> {
-    if (await deps.controller?.removeEntry(name)) {
+    if (!containsDraft([name]) && await deps.controller?.removeEntry(name)) {
       const next = new Set(deps.selectedNames);
       next.delete(name);
       deps.selectedNames = next;
@@ -141,12 +153,14 @@ export function createFilesActions(deps: FilesActionsDeps) {
   }
 
   async function handleBatchDelete(): Promise<void> {
+    if (containsDraft(deps.selectedNames)) return;
     if (await deps.controller?.batchDelete([...deps.selectedNames])) deps.selectedNames = new Set();
   }
 
   async function handleBatchTransfer(mode: "copy" | "move", dest: string): Promise<void> {
     const view = deps.view;
     const names = [...deps.selectedNames];
+    if (mode === "move" && containsDraft(names)) return;
     await deps.controller?.batchTransfer(mode, names, dest, (done) => {
       if (mode !== "move" || view.kind !== "ready") return;
       deps.onUndoEntry?.({

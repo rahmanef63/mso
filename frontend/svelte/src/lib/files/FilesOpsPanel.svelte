@@ -4,7 +4,8 @@
 
   import { withoutReplacing } from "./files-no-replace.ts";
 
-  let { currentPath, onOpenResult, onMutated }: {
+  let { currentPath, onOpenResult, onMutated, draftHeld }: {
+    draftHeld: () => boolean;
     currentPath: string;
     onOpenResult: (path: string, kind?: "dir" | "file") => void;
     onMutated: () => void;
@@ -64,7 +65,7 @@
 
   async function runTransfer(event: SubmitEvent) {
     event.preventDefault();
-    if (transferring) return;
+    if (transferring || (mode === "move" && draftHeld())) return;
     transferAbort?.abort();
     const ctrl = (transferAbort = new AbortController());
     transferring = true;

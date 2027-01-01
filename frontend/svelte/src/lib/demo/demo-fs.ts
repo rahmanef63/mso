@@ -67,7 +67,13 @@ export function createVirtualFs() {
       return json({ written: items.length, failed: [] });
     },
     write: (rawPath: string, content: string) => { const p = normPath(rawPath); put(p, content); return json({ ok: true, path: p }); },
-    mkdir: (rawPath: string) => { const p = normPath(rawPath); ensureParents(p); dirs.add(p); return json({ kind: "dir", path: p }); },
+    mkdir(rawPath: string): Response {
+      const p = normPath(rawPath);
+      if (dirs.has(p) || files.has(p)) return json({ error: "exists" }, 409);
+      ensureParents(p);
+      dirs.add(p);
+      return json({ kind: "dir", path: p });
+    },
     remove,
     transfer(fromRaw: string, toRaw: string, move: boolean): Response {
       const from = normPath(fromRaw), to = normPath(toRaw);
@@ -94,9 +100,12 @@ export function createVirtualFs() {
       return json(hits);
     },
     usage(rawPath: string | null): Response {
-      const root = normPath(rawPath ?? HOME); let bytes = 0, count = 0;
+      const root = normPath(rawPath ?? HOME);
+      if (!dirs.has(root) && !files.has(root)) return json({ error: "not_found" }, 404);
+      let bytes = 0, count = 0, folders = 0;
+      for (const d of dirs) if (d === root || d.startsWith(`${root}/`)) folders++;
       for (const [f, text] of files) if (f === root || f.startsWith(`${root}/`)) { bytes += byteSize(text); count++; }
-      return json({ path: root, bytes, files: count, dirs: dirs.size });
+      return json({ path: root, bytes, files: count, dirs: folders });
     },
   };
 }
