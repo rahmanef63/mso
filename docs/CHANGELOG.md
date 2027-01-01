@@ -70,6 +70,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `files` capture repeatable review paths and known limits
 
+**Other**
+
+- Serve public MCP client metadata in the Rust development server
+
 ## 2026-12-31
 
 **Added**
