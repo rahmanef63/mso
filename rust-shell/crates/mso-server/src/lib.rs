@@ -4,7 +4,7 @@
 //! group by route group. Each group is recorded against Bun with rust-anything, ported
 //! here, and only switched over once its gate passes. See `docs/RUST-PORT.md`.
 //!
-//! Native today: the service worker, `GET /api/health`, the host metrics group in [`sys`], and
+//! Native today: the public MCP client document, the service worker, `GET /api/health`, the host metrics group in [`sys`], and
 //! [`auth_me`] with the file reads. [`routes`] has
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
@@ -14,6 +14,7 @@ pub mod auth_me;
 pub mod config;
 pub mod fixture;
 pub mod health;
+mod mcp_client;
 pub mod routes;
 pub mod sys;
 
@@ -24,7 +25,11 @@ use axum::{
     Router,
 };
 use mso_session::SessionSource;
-use mso_shell_core::{fs_files, ownership::AUTH_ME, service_worker, sys_api};
+use mso_shell_core::{
+    fs_files,
+    ownership::{AUTH_ME, MCP_CLIENT_METADATA},
+    service_worker, sys_api,
+};
 
 fn read_only_rejection(
     method: axum::http::Method,
@@ -99,6 +104,8 @@ pub fn app(
         .merge(identity)
         .merge(files)
         .route("/api/health", get(health::get_health))
+        .route(MCP_CLIENT_METADATA, any(mcp_client::read))
+        .route(&format!("{MCP_CLIENT_METADATA}/"), any(mcp_client::read))
         .route(service_worker::PATH, any(worker))
         .route("/api/sw/", any(worker))
         .route("/sw.js", get(worker))

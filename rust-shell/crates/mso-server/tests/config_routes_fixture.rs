@@ -44,6 +44,11 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/changelog"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/sw"), Owner::Rust);
+    assert_eq!(
+        owner_of("/api/integrations/mcp/client-metadata"),
+        Owner::Rust
+    );
+    assert_eq!(owner_of("/api/integrations/mcp/callback"), Owner::Bun);
     assert_eq!(owner_of("/api/sw/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/health/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/sys/stats"), Owner::Rust);

@@ -40,7 +40,7 @@ development server. The separate owner-only installation catalog stays in Bun.
 
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
 The replacement [`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) serves the same
-groups, the conditional changelog read, the worker and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
+groups, the public [MCP client document](./progress/2027-01-01-rust-mcp-client.md), the conditional changelog read, the worker and `GET /api/health`, and answers `404 not_ported` for the rest; it is not a proxy and no
 install starts it. The shell host keeps forwarding `/api/health`, because the answer names the Bun
 process and the installer uses it to prove that Bun restarted. The default
 [service](../scripts/install/service.sh) still starts Bun. No TypeScript route module has been deleted.
@@ -59,7 +59,7 @@ delivery. Neither a cockpit feature nor a forwarding rule gives `mso-server` own
 | `rust-shell/crates/mso-session` | Read-only session check from `lib/auth/`, and the `auth/me` answer that both servers use. It writes nothing; sign-in, sign-out and device approval are still TypeScript |
 | `rust-shell/crates/mso-server` | The port: axum server, state directory resolver, test home |
 | `rust-shell/crates/mso-infra` | Provider clients for step 4. Starts with a Dokploy client that is safe to retry ([`DOKPLOY-IDEMPOTENCY.md`](./DOKPLOY-IDEMPOTENCY.md)); no route uses it yet |
-| `rust-shell/crates/mso-integrations` | Integrations catalog for step 4: one readable TOML file per provider in `catalog/providers/`, checked against the TypeScript output; no route uses it yet |
+| `rust-shell/crates/mso-integrations` | Integrations catalog for step 4: one readable TOML file per provider in `catalog/providers/`, checked against the TypeScript output. The public MCP document uses its HTTPS origin validator |
 | `rust-shell/crates/mso-credential-policy` | First-party policy used by the native filesystem code and sandbox; see [host credential boundary](./HOST-CREDENTIAL-BOUNDARY.md) |
 | `rust-shell/crates/mso-sandbox` | Child-process launcher with isolation and environment controls. Existing exec, jobs and PTY have not been switched to it. |
 | `rust-shell/crates/mso-vault` | Encrypted store implementation; existing stores have not been migrated to it. |

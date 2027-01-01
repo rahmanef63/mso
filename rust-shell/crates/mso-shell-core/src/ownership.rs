@@ -15,12 +15,16 @@ pub const AUTH_ME: &str = "/api/auth/me";
 /// Viewer read on the development server only. Installed routing is unchanged.
 pub const APPS: &str = "/api/v1/apps";
 
+/// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
+pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
+
 /// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
 pub const ROUTES: &[(&str, Owner)] = &[
     // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
     // process, and the installer uses that to prove that Bun restarted.
     ("/api/health", Owner::Rust),
+    (MCP_CLIENT_METADATA, Owner::Rust),
     // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
     (crate::service_worker::PATH, Owner::Rust),
     (crate::changelog::PATH, Owner::Rust),
