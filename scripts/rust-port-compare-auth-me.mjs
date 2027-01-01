@@ -12,7 +12,7 @@ import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SECRET, comparable, device, freePort, ready, send, sendHead, session } from "./lib/rust-port-shadow.mjs";
+import { SECRET, comparable, device, freePort, ready, send, sendHead, session, statusCases } from "./lib/rust-port-shadow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bin = (name) => path.join(root, "rust-shell/target", process.argv.includes("--debug") ? "debug" : "release", name);
@@ -61,28 +61,9 @@ async function compare(name, options, { by = "rust", target = ME, signedIn, serv
 
 // Compare the development server directly. The installed shell still proxies status.
 async function compareStatus(port) {
-  const viewer = cookie(session({ device_id: device(3) })).headers;
-  const other = session({}, SECRET + "-other");
   const fields = ["content-type", "cache-control", "x-content-type-options", "allow"];
   const snapshot = r => JSON.stringify([r.status, r.body, ...fields.map(k => r.headers[k])]);
-  for (const [name, headers, expected, suffix = "", method = "GET", by = "rust"] of [
-    ["anonymous", {}, 401],
-    ["revoked", cookie(session({ device_id: device(4) })).headers, 401],
-    ["expired", cookie(session({ expires_at: 1 })).headers, 401],
-    ["owner", cookie(session()).headers, 200],
-    ["operator", cookie(session({ device_id: device(2) })).headers, 200],
-    ["viewer", viewer, 200],
-    ["slash", viewer, 200, "/"],
-    ["private", { ...viewer, "X-Forwarded-Host": "DEMO.TS.NET", "X-Forwarded-For": "192.0.2.3" }, 200, "?verbose=1"],
-    ["tailnet", { ...viewer, "X-Forwarded-Host": "demo-tailnet:443" }, 200],
-    ["proxy IP", { ...viewer, "X-Forwarded-For": "192.0.2.3" }, 200],
-    ["proxy TLS", { ...viewer, "X-Forwarded-Proto": "https" }, 200],
-    ["HEAD", viewer, 200, "", "HEAD"],
-    ["method", { "Sec-Fetch-Site": "same-origin" }, 405, "", "POST"],
-    ["cross-site", { "Sec-Fetch-Site": "cross-site" }, 403, "", "POST"],
-    ["unverified", cookie(other).headers, 401, "/?fresh=1", "GET", "bun"],
-    ["second cookie", { Cookie: `__Host-session=${other}; session=${session()}`, "X-Forwarded-Proto": "https" }, 200, "", "GET", "bun"],
-  ]) {
+  for (const [name, headers, expected, suffix = "", method = "GET", by = "rust"] of statusCases()) {
     const [bun, rust] = await Promise.all([port, ports.server].map(p => send(p, "/api/status" + suffix, { headers, method })));
     const same = snapshot(bun) === snapshot(rust);
     if (!same || bun.status !== expected || handler(rust) !== (by === "rust" ? "status" : null)) {
