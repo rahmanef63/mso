@@ -153,7 +153,7 @@
   .top-row .path-form { max-width: none; min-width: 0; }
   .top-row .action-cluster .inspector-toggle { min-width: var(--ui-control-height); justify-content: center; gap: 0.3rem; }
   .top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: space-between; }
-  .dimensions { font: 0.8rem var(--font-mono); color: var(--muted); }
+  .dimensions { font: 0.8rem var(--font-sans); color: var(--muted); }
   .compact-zoom { width: 5.2rem; font-size: 0.8125rem; }
   .path-form button, .action-cluster button { flex-shrink: 0; white-space: nowrap; }
   .inspector-toggle[aria-expanded="true"] { background: var(--fill2); color: var(--text); box-shadow: inset 0 -2px var(--feature-action); }

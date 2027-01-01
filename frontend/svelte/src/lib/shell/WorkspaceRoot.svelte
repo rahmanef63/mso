@@ -887,6 +887,7 @@
   {#await import("../demo/DemoBanner.svelte") then { default: DemoBanner }}
     <DemoBanner
       bind:height={bannerHeight}
+      reserveInset={resolvedChrome === "ios"}
       buildSha={BUILD_SHA}
       {viewportWidth}
       previewDevice={demoPreviewDevice}
@@ -907,6 +908,7 @@
   data-build-mode={DEMO_ACTIVE ? "demo" : BUILD_MODE}
   style:background-image={wallpaperBg}
   style:--macos-menubar-height={resolvedChrome === "macos" ? `${MACOS_MENUBAR_PX}px` : undefined}
+  style:--ios-status-inset={DEMO_ACTIVE && bannerHeight > 0 ? "0px" : undefined}
   style:--mso-visual-vh={DEMO_ACTIVE ? `calc(100dvh - ${bannerHeight}px)` : undefined}
   style:--tint={accentColor}
   style:--accent={accentColor}

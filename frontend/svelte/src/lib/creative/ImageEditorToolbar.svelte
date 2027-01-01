@@ -191,7 +191,7 @@
     min-height: 2.1rem; padding: 0.3rem 0.5rem; font-size: 0.8125rem; text-align: left; white-space: nowrap;
   }
   .rail-btn kbd {
-    font-family: var(--font-mono); font-size: 0.6875rem; opacity: 0.72;
+    font-family: var(--font-sans); font-size: 0.6875rem; opacity: 0.72;
     padding: 0.05rem 0.25rem; border: 1px solid currentColor; border-radius: var(--ui-control-radius);
   }
   .divider { height: 1px; background: var(--border); margin: 0.15rem 0; }

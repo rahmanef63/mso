@@ -58,3 +58,14 @@ test("Mobile productivity and utility apps avoid clipped grids and stale insets"
   assert.match(read("src/lib/devices.css"), /@container feature [^{]+\{[^@]*?\.access-name strong,[^}]*white-space: normal/);
   assert.match(appBar, /border-radius:\s*20px/);
 });
+
+test("the measured iOS demo banner consumes the device top inset once", () => {
+  const root = read("src/lib/shell/WorkspaceRoot.svelte");
+  const banner = read("src/lib/demo/DemoBanner.svelte");
+  const status = read("src/lib/shell/IosStatusBar.svelte");
+  assert.ok(root.includes('reserveInset={resolvedChrome === "ios"}'));
+  assert.ok(root.includes('style:--ios-status-inset={DEMO_ACTIVE && bannerHeight > 0 ? "0px" : undefined}'));
+  assert.ok(banner.includes('class:reserve-inset={reserveInset}'));
+  assert.match(banner, /\.demo-banner\.reserve-inset\s*\{[^}]*env\(safe-area-inset-top, 0px\)/);
+  assert.ok(status.includes('--safe-top: var(--ios-status-inset, env(safe-area-inset-top, 0px))'));
+});

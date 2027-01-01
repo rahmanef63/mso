@@ -110,11 +110,6 @@
     text-overflow: ellipsis;
   }
   & .files-compact-footer:has(.usage-folder) .compact-usage { max-width: 60%; }
-  & .files-main.has-split .entry-list[data-view-mode="list"] .touch-detail {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-wrap: pretty;
-  }
   & .files-compact-footer .usage-refresh-btn { min-width: var(--touch-target); }
   & :is(.files-controls-wrap.has-selection, .files-compact-footer) { flex-shrink: 0; }
   /* The item count is already visible above the list. */

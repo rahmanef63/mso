@@ -145,7 +145,11 @@
               <FilesEntryLabel {entry} folder={row.folder} thumbnails={isFinder || ios} />
               {#if note}<span class="finder-note" role="status">{note}</span>{/if}
               {#if ios}
-                <span class="touch-detail" title={entry.mtime ? formatMtime(entry.mtime) : undefined}>{entryKindLabel(entry)}{entry.kind === "file" ? " · " + bytes(entry.size) : ""}{entry.mtime ? " · " + formatMtime(entry.mtime).split(" ")[0] : ""}</span>
+                <span class="touch-detail" title={entry.mtime ? formatMtime(entry.mtime) : undefined}>
+                  <span>{entryKindLabel(entry)}</span>
+                  {#if entry.kind === "file"}<span>{bytes(entry.size)}</span>{/if}
+                  {#if entry.mtime}<span>{formatMtime(entry.mtime).split(" ")[0]}</span>{/if}
+                </span>
               {/if}
             </span>
             {#if isFinder}
