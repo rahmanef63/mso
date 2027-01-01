@@ -15,7 +15,7 @@
     initialPath,
     primaryPath,
     primarySelectedNames,
-    active = false,
+    active = false, tapOpens = false,
     splitDirection = "horizontal",
     refreshSignal = 0,
     onFocusPane,
@@ -31,7 +31,7 @@
     initialPath: string;
     primaryPath: string;
     primarySelectedNames: readonly string[];
-    active?: boolean;
+    active?: boolean; tapOpens?: boolean;
     splitDirection?: SplitDirection;
     refreshSignal?: number;
     onFocusPane: () => void;
@@ -118,7 +118,7 @@
 
   function activateItem(entry: FsEntryMeta, event: MouseEvent) {
     if (paneView.kind !== "ready") return;
-    const action = pickAction(event, { again: anchor === entry.name });
+    const action = pickAction(event, { tapOpens, again: anchor === entry.name });
     if (action === "range") {
       selectedNames = new Set(rangeKeys(filteredEntries.map((e) => e.name), anchor, entry.name));
       return;
