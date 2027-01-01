@@ -40,7 +40,7 @@
     onTransferFromPrimary: (mode: "copy" | "move", destDir: string) => void;
     onTransferToPrimary: (mode: "copy" | "move", fromDir: string, names: string[]) => void;
     onParkEntries: (dirPath: string, entries: FsEntryMeta[]) => void;
-    onPreviewFile: (fullPath: string) => void;
+    onPreviewFile: (fullPath: string, listed: FsEntryMeta) => void;
     onClose: () => void;
   } = $props();
 
@@ -129,7 +129,7 @@
     if (entry.kind === "dir") {
       void ctrl?.openDir(joinFsPath(paneView.path, entry.name));
     } else {
-      onPreviewFile(joinFsPath(paneView.path, entry.name));
+      onPreviewFile(joinFsPath(paneView.path, entry.name), entry);
     }
   }
 

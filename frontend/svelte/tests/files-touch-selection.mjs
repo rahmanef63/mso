@@ -125,10 +125,11 @@ export async function checkTouchSplit(page, files) {
   }
   await filter.fill("");
   const child = "/home/fixture/docs";
+  const modified = await page.evaluate(() => new Date(2027, 0, 1, 9, 48).getTime());
   await page.route((url) => url.pathname === "/api/v1/fs/list" && url.searchParams.get("path") === child,
     (route) => route.fulfill({ json: {
       path: child, parent: "/home/fixture", roots: [{ label: "Home", path: "/home/fixture" }],
-      entries: [{ name: "inside.md", kind: "file", size: 12 }],
+      entries: [{ name: "inside.md", kind: "file", size: 12, mtime: modified }],
     } }));
   const docs = pane.locator('[data-entry-row="docs"]');
   const inside = pane.locator('[data-entry-row="inside.md"]');
@@ -146,6 +147,8 @@ export async function checkTouchSplit(page, files) {
   const reader = files.getByLabel("Preview of inside.md");
   const content = reader.locator("[data-markdown-preview]");
   await content.waitFor();
+  const modifiedCell = reader.locator(".ql-meta-strip > div").filter({ hasText: "Modified" }).locator("dd");
+  assert.equal(await modifiedCell.innerText(), "2027-01-01 09:48", "preview uses the secondary listing date");
   const footer = files.locator(".files-compact-footer");
   const refresh = button(footer, "Refresh storage usage");
   assert.equal(await footer.locator(".usage-folder").innerText(), "Primary folder · Home");

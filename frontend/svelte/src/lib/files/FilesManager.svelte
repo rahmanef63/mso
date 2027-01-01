@@ -180,7 +180,7 @@
             splitDirection={atlasUi.workspace.splitDirection} refreshSignal={atlasUi.splitRefreshSeq} onFocusPane={() => { atlasUi.workspace = setActivePane(atlasUi.workspace, "secondary"); }}
             onPathChange={atlas.updateSplitPath} onToggleDirection={() => atlas.toggleSplit(atlasUi.workspace.splitDirection === "horizontal" ? "vertical" : "horizontal")}
             onTransferFromPrimary={(m, dest) => void atlas.transferAcrossPanes(m, ready.path, [...visibleSelection], dest)} onTransferToPrimary={(m, from, names) => void atlas.transferAcrossPanes(m, from, names, ready.path)}
-            onParkEntries={atlas.parkEntries} onPreviewFile={(p) => actions.openFile(p)} onClose={() => atlas.toggleSplit()} />
+            onParkEntries={atlas.parkEntries} onPreviewFile={actions.openFile} onClose={() => atlas.toggleSplit()} />
         {/if}
         {#if ready.preview.kind !== "idle"}
           <FilesPreviewPane {uid} iosReader={variant === "ios-files"} finder={variant === "finder"} preview={ready.preview} busy={ready.busy} {editing} {editPath} bind:draft bind:editorEl onCopyPath={(p) => void actions.copyPathText(p)}
