@@ -29,6 +29,14 @@ pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 /// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
 pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
 
+/// Explicit CORS preflights have their own ledger entries. The cockpit
+/// proxy is unchanged and does not add OPTIONS to its GET policy.
+pub const DISCOVERY_OPTIONS: &[&str] = &[
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/mcp",
+];
+
 /// Owner-only history reads on the development server. Installed routing stays with Bun.
 pub const AUDIT: &str = "/api/v1/sys/audit";
 pub const ACTIVITY: &str = "/api/mcp/activity";
@@ -61,7 +69,17 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (ACTIVITY, Owner::Rust),
 ];
 
-/// Development ownership of the GET handler. Other methods stay with Bun.
+/// Explicit method ownership on the development server. Implicit HEAD
+/// is a router behavior and does not contribute a separate ledger entry.
+pub fn method_owner(method: &str, path: &str) -> Owner {
+    match method {
+        "GET" => owner_of(path),
+        "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) => Owner::Rust,
+        _ => Owner::Bun,
+    }
+}
+
+/// Development ownership of the GET handler.
 pub fn owner_of(path: &str) -> Owner {
     ROUTES
         .iter()

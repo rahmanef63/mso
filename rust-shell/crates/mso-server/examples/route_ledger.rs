@@ -1,7 +1,7 @@
 //! Consume explicit Bun method/path pairs from check-proxy-parity.mjs.
 use mso_shell_core::{
     changelog, fs_files,
-    ownership::{owner_of, Owner, AUTH_ME, ROUTES},
+    ownership::{method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, ROUTES},
     service_worker, sys_api,
 };
 use std::{collections::BTreeSet, io::stdin};
@@ -16,7 +16,7 @@ fn main() {
     println!("method\tpath\tdev_owner\tlinux_cockpit\tdefault_install");
     for pair in pairs {
         let (method, path) = pair.split_once(' ').unwrap();
-        let (dev, cockpit) = if method == "GET" && owner_of(path) == Owner::Rust {
+        let (dev, cockpit) = if method_owner(method, path) == Owner::Rust {
             native += 1;
             let mode = match path {
                 sys_api::STATS | sys_api::PROCESSES | AUTH_ME => "default",
@@ -35,7 +35,8 @@ fn main() {
         ROUTES
             .iter()
             .filter(|(_, owner)| *owner == Owner::Rust)
-            .count(),
-        "missing or duplicate development GET"
+            .count()
+            + DISCOVERY_OPTIONS.len(),
+        "missing or duplicate development method/path"
     );
 }

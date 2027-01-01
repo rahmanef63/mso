@@ -13,6 +13,7 @@ mod apps;
 pub mod auth_me;
 pub mod catalog;
 pub mod config;
+mod discovery;
 mod features;
 pub mod fixture;
 pub mod health;
@@ -115,7 +116,7 @@ pub fn app(
         .route(sys_api::STATS, any(sys::read))
         .route(sys_api::PROCESSES, any(sys::read))
         .with_state(bun);
-    Router::new()
+    discovery::routes()
         .merge(host_metrics)
         .merge(identity)
         .merge(files)
