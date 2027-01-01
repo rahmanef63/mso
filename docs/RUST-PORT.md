@@ -40,7 +40,9 @@ index](./progress/2027-01-02-rust-viewer-reads.md). Preference writes and
 feature content still belong to Bun.
 
 The development server serves [public OAuth metadata and CORS
-preflights](./progress/2027-01-02-rust-discovery.md). Client registration,
+preflights](./progress/2027-01-02-rust-discovery.md). It also answers
+[OPTIONS for registration and integration setup](./progress/2027-01-02-rust-preflight.md).
+Client registration,
 token issuance, authorization and the MCP transport stay with Bun.
 
 The [runtime app list](./progress/2027-01-01-rust-apps.md) is also native on the
