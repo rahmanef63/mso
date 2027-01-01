@@ -45,6 +45,9 @@
       /* files-window measures the scrolling ancestor of the ul. */
       overflow: auto;
       scroll-padding-top: var(--finder-head);
+      /* Keep the same 12px strip with overlay and classic scrollbars.
+         This keeps the trailing row target clear of the frame's resize handle. */
+      padding-inline-end: max(0px, 12px - var(--finder-gutter, 0px));
       /* The last row must clear the frame's bottom resize handle. */
       padding-block-end: var(--window-resize-inset, 0px);
 

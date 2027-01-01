@@ -51,6 +51,17 @@ async function folderActions(frame, toolbar) {
   await expect(frame.locator('[data-entry-row="docs"]')).toBeVisible();
   await filter.selectOption("all");
   await expect(file).toBeVisible();
+  await expect.poll(() => file.evaluate(el => {
+    const table = el.closest(".finder-table-shell").getBoundingClientRect();
+    const row = el.getBoundingClientRect();
+    return table.right - row.right;
+  })).toBeGreaterThanOrEqual(12);
+  const row = await file.boundingBox();
+  await frame.page().mouse.click(row.x + row.width - 5, row.y + row.height / 2, { button: "right" });
+  const itemMenu = file.locator(".entry-menu-btn");
+  await expect(itemMenu).toHaveAttribute("aria-expanded", "true");
+  await frame.page().keyboard.press("Escape");
+  await expect(itemMenu).toBeFocused();
   await button("Edit path").click();
   const address = toolbar.getByLabel("Folder address");
   await expect(address).toBeFocused();

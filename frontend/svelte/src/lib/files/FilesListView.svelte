@@ -24,6 +24,7 @@
   }: ListProps = $props();
 
   let listEl = $state<HTMLUListElement>();
+  let tableWidth = $state(0), clientWidth = $state(0);
   let isFinder = $derived(variant === "finder");
   let hasAnySelected = $derived(selectedNames.size > 0);
 
@@ -68,7 +69,9 @@
     (sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 </script>
 
-<div class="finder-table-shell" class:is-finder-table={isFinder} class:is-explorer-table={variant === "explorer"} class:has-selection={hasAnySelected}>
+<div class="finder-table-shell" class:is-finder-table={isFinder} class:is-explorer-table={variant === "explorer"} class:has-selection={hasAnySelected}
+  bind:offsetWidth={tableWidth} bind:clientWidth={clientWidth}
+  style:--finder-gutter={isFinder ? (tableWidth - clientWidth) + "px" : undefined}>
   {#if variant === "explorer"}
     <div class="finder-list-head" role="group" aria-label="Sort files">
       <span class="finder-col-check" aria-hidden="true"></span>
