@@ -99,6 +99,12 @@ export async function checkTouchSplit(page, files) {
   const reader = files.getByLabel("Preview of inside.md");
   const content = reader.locator("[data-markdown-preview]");
   await content.waitFor();
+  const footer = files.locator(".files-compact-footer");
+  const refresh = button(footer, "Refresh storage usage");
+  assert.equal(await footer.locator(".usage-folder").innerText(), "Primary folder · Home");
+  assert.equal(await refresh.getAttribute("aria-describedby"), await footer.locator(".usage-folder").getAttribute("id"));
+  assert.equal(await refresh.getAttribute("title"), "Refresh storage usage for Home");
+  await touchTarget(refresh);
   const title = await content.boundingBox();
   const meta = await reader.locator(".ql-meta-strip").boundingBox();
   const frame = await reader.boundingBox();
@@ -113,6 +119,9 @@ export async function checkTouchSplit(page, files) {
   assert.ok(await focused(button(reader, "More preview actions")));
   await button(reader, "Close preview").tap();
   await reader.waitFor({ state: "hidden" });
+  assert.equal(await footer.locator(".usage-folder").count(), 0);
+  assert.equal(await refresh.getAttribute("aria-describedby"), null);
+  assert.ok(await inside.isVisible(), "return to the same secondary folder after closing the reader");
   await button(pane, "Split back").tap();
   await docs.waitFor();
   await button(pane, "Split forward").tap();

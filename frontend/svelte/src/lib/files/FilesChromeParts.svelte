@@ -20,7 +20,7 @@
     selectedCount = 0,
     selectedName = null,
     diskUsage: reportedUsage = null,
-    usageLoading = false,
+    usageLoading = false, usageFolder,
     shelfCount = 0,
     splitOpen = false,
     onToggleShelf,
@@ -46,7 +46,7 @@
     selectedCount?: number;
     selectedName?: string | null;
     diskUsage?: FsUsageInfo | null;
-    usageLoading?: boolean;
+    usageLoading?: boolean; usageFolder?: string;
     shelfCount?: number;
     splitOpen?: boolean;
     onToggleShelf?: () => void;
@@ -61,6 +61,7 @@
     onGoParent: () => void;
   } = $props();
 
+  const usageId = $props.id();
   let dropzoneHover = $state(false);
 
   let dedupedRoots = $derived.by(() => {
@@ -293,9 +294,14 @@
     {#if diskUsage}<span class="status-usage" data-footer-usage>{usageLabel}</span>{/if}
   </footer>
 {:else}
+  {const primary = $derived(variant === "ios-files" && usageFolder ? `Primary folder · ${usageFolder}` : undefined)}
   <footer class="files-compact-footer" aria-label="Folder summary">
-    <span>{itemCount} {itemCount === 1 ? "item" : "items"}</span>
-    {#if selectedCount > 0}<span class="selection-summary">{selectedCount} selected</span>{/if}
+    {#if primary}
+      <span class="usage-folder" id={usageId} title={currentPath}>{primary}</span>
+    {:else}
+      <span>{itemCount} {itemCount === 1 ? "item" : "items"}</span>
+      {#if selectedCount > 0}<span class="selection-summary">{selectedCount} selected</span>{/if}
+    {/if}
     <span class="compact-usage" data-disk-usage>
       {#if usagePct !== null}
         <span class="usage-inline-track" aria-hidden="true">
@@ -304,7 +310,8 @@
       {/if}
       <span>{diskUsage ? usageLabel : "Storage"}</span>
       {#if onRefreshUsage}
-        <button type="button" class="usage-refresh-btn" aria-label="Refresh storage usage" title="Refresh storage usage" disabled={usageLoading} onclick={onRefreshUsage}>
+        <button type="button" class="usage-refresh-btn" aria-label="Refresh storage usage" aria-describedby={primary ? usageId : undefined}
+          title={primary ? `Refresh storage usage for ${usageFolder}` : "Refresh storage usage"} disabled={usageLoading} onclick={onRefreshUsage}>
           {#if usageLoading}…
           {:else}
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">

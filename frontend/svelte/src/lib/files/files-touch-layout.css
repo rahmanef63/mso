@@ -73,7 +73,7 @@
   & .folder-empty .primary {
     justify-self: start;
     min-height: max(52px, var(--touch-target));
-    border-radius: 999px;
+    border-radius: var(--touch-group-radius);
     margin-inline-start: min(16px, 4%);
     max-width: 96%;
     padding-inline: 20px;
@@ -87,6 +87,7 @@
     color: var(--muted);
   }
   &:has(.folder-empty, .files-controls-wrap.has-selection) > .files-compact-footer { display: none; }
+  & .files-compact-footer .usage-folder { min-width: 0; overflow-wrap: anywhere; font-size: var(--type-footnote); }
   & .files-compact-footer .usage-refresh-btn { min-width: var(--touch-target); }
   & :is(.files-controls-wrap.has-selection, .files-compact-footer) { flex-shrink: 0; }
   /* The item count is already visible above the list. */
