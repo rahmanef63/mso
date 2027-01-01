@@ -128,7 +128,7 @@
   ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames, split()?.selected)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
   {#if !iosReader}
-  <FilesChromeHeader bind:this={headerApi} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
+  <FilesChromeHeader bind:this={headerApi} onPrimaryFocus={() => activate("primary")} onCopyPath={actions.copyPathText} {variant} path={view.path} {folderTitle} {pathSegments} canGoParent={view.kind === "ready" && Boolean(view.parent)}
     canGoBack={canTabGoBack(activeTab)} canGoForward={canTabGoForward(activeTab)} loading={view.kind !== "ready"} busy={view.kind === "ready" && view.busy} viewMode={displayedMode}
     previewOpen={view.kind === "ready" && view.preview.kind !== "idle"} splitOpen={atlasUi.workspace.splitOpen} opsOpen={atlasUi.opsOpen} storageOpen={atlasUi.storageOpen}
     bookmarked={currentBookmarked} shelfCount={atlasUi.shelfItems.length} canUndo={atlasUi.undoStack.undo.length > 0} canRedo={atlasUi.undoStack.redo.length > 0}

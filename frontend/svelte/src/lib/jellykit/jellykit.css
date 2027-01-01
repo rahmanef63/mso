@@ -239,7 +239,7 @@
 }
 
 .jk-card-sub {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.75rem;
   color: var(--muted);
   overflow-wrap: anywhere;

@@ -71,7 +71,10 @@
   }
 
   @container touch-header (width >= 32rem) {
-    & .folder-search.editing { margin-inline: 0; }
+    & .folder-search.editing {
+      margin-inline: var(--tools-start) var(--tools-end);
+      width: min(491px, 100% - var(--tools-start) - var(--tools-end));
+    }
     & .files-tools:has(~ .folder-search.editing) { visibility: hidden; }
   }
 

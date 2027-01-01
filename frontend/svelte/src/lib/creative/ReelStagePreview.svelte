@@ -102,7 +102,7 @@
       {#if active}
         <div class="stage-hud">
           <span title={active.clip.title}>Clip {active.index + 1}/{clipCount}{#if mediaSrc} · {active.clip.title}{/if}</span>
-          <span class="mono">{active.clip.transition.toUpperCase()}</span>
+          <span>{active.clip.transition.toUpperCase()}</span>
         </div>
 
         <div class="media-layer" style={transitionStyle}>
@@ -167,7 +167,7 @@
       <button type="button" onclick={onNextClip} disabled={!active || active.index >= clipCount - 1} title="Next clip" aria-label="Next clip"><svg width="18" height="18" aria-hidden="true"><use href="#g-skip-fwd"/></svg></button>
     </div>
 
-    <span class="timecode mono" aria-label="Current timecode">
+    <span class="timecode" aria-label="Current timecode">
       {formatTimecodePrecise(playheadSec)} / {formatTimecodePrecise(totalSec)}
     </span>
 
@@ -199,7 +199,7 @@
   .stage-media { width: 100%; height: 100%; }
   .stage-card { display: grid; gap: 0.35rem; padding: 0.4rem; text-align: center; overflow-wrap: anywhere; }
   .stage-card strong { font-size: 1.05rem; color: #ffffff; }
-  .card-meta { font-family: var(--font-mono); font-size: 0.75rem; color: #d4d4dc; }
+  .card-meta { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 0.75rem; color: #d4d4dc; }
   .stage-empty { margin: 0; padding: 1rem; text-align: center; color: #d4d4dc; font-size: 0.875rem; }
   .stage-hud {
     position: absolute; top: 0.45rem; left: 0.45rem; right: 0.45rem; z-index: 2;
@@ -224,7 +224,7 @@
   }
   .safe-label {
     position: absolute; top: 0.2rem; right: 0.35rem; font-size: 0.625rem;
-    font-family: var(--font-mono); color: rgba(255, 255, 255, 0.85);
+    font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.85);
   }
   .transport-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;
@@ -232,6 +232,6 @@
   }
   .transport-group { display: flex; gap: 0.375rem; flex-wrap: wrap; }
   .timecode { font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
-  .mono { font-family: var(--font-mono); }
+
   .active-toggle { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 </style>

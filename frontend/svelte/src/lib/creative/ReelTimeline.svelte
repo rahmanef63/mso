@@ -218,7 +218,7 @@
   .lane-label { display: flex; align-items: center; padding: 0.35rem 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: var(--ui-control-radius); background: var(--panel-solid); }
   .lane-body { position: relative; min-height: 2.75rem; border: 1px solid var(--border); border-radius: var(--feature-panel-radius); background: var(--panel); overflow: hidden; }
   .ruler-body { min-height: 1.65rem; cursor: pointer; background: var(--panel-solid); }
-  .tick { position: absolute; top: 0.2rem; transform: translateX(-50%); font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); pointer-events: none; }
+  .tick { position: absolute; top: 0.2rem; transform: translateX(-50%); font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 0.68rem; color: var(--muted); pointer-events: none; }
   .tick:first-child { transform: none; }
   .tick:last-child { transform: translateX(-100%); }
   .video-lane { display: flex; align-items: stretch; padding: 0.25rem; gap: 0.25rem; }
@@ -230,7 +230,7 @@
   .clip-block.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .clip-select { flex: 1 1 auto; min-width: 0; display: grid; text-align: left; border: 0; background: transparent; padding: 0.15rem; min-height: 2rem; }
   .clip-name { font-size: 0.78rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .clip-dur { font-size: 0.68rem; font-family: var(--font-mono); color: var(--muted); }
+  .clip-dur { font-size: 0.68rem; font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: var(--muted); }
   .clip-mini-actions { display: flex; gap: 0.2rem; }
   .clip-mini-actions button { min-width: max(24px, var(--ui-control-height)); min-height: 1.75rem; padding: 0.15rem 0.35rem; font-size: 0.72rem; }
   @container reel-slot (width < 21rem) {
@@ -242,7 +242,7 @@
   .caption-pill.selected { border-color: var(--accent); }
   .caption-btn { flex: 1 1 auto; min-width: 0; min-height: 1.8rem; display: flex; align-items: center; gap: 0.35rem; border: 0; background: transparent; padding: 0 0.35rem; font-size: 0.74rem; }
   .caption-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .caption-btn small { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); }
+  .caption-btn small { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 0.65rem; color: var(--muted); }
   .cap-del { min-height: 1.6rem; padding: 0 0.35rem; border: 0; background: transparent; color: var(--danger); font-size: 0.72rem; }
   .lane-empty { margin: 0.5rem; font-size: 0.78rem; color: var(--muted); }
   .playhead-needle { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--danger); pointer-events: none; z-index: 5; }

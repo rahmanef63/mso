@@ -222,6 +222,7 @@
   }
   .compose-actions, .actions { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 0.5rem; }
   .save-shortcut { margin-inline-end: auto; }
+  .save-shortcut kbd { font-family: inherit; }
   @media (any-pointer: coarse) { .save-shortcut { display: none; } }
   .privacy { display: flex; align-items: start; gap: 0.5rem; }
   .privacy :global(svg) { flex-shrink: 0; }

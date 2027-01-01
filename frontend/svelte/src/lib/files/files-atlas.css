@@ -196,7 +196,6 @@
 .files-shell .sidebar-kbd {
   font-size: var(--type-caption-2);
   color: var(--label2);
-  font-family: var(--font-mono);
   flex-shrink: 0;
 }
 
@@ -1175,7 +1174,6 @@
 
 /* 7. Flush Edge-to-Edge Split Pane (horizontal & vertical) */
 .files-shell .badge-chip {
-  font-family: var(--font-mono);
   font-size: var(--type-caption-2);
   font-weight: 700;
   padding: 1px 5px;
@@ -1196,7 +1194,7 @@
 
 .files-shell .cmd-kbd {
   margin-left: auto;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--type-caption-2);
   padding: 1px 6px;
   border-radius: var(--ui-control-radius);
@@ -1353,7 +1351,7 @@
 }
 
 .files-shell .storage-mono {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--type-caption-1);
   color: var(--label2);
   text-align: right;

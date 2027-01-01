@@ -105,7 +105,7 @@
   .slider-row { display: grid; gap: 0.2rem; }
   .slider-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; }
   .slider-meta label { font-weight: 500; color: var(--text); }
-  .val { font-size: 0.75rem; font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .val { font-size: 0.75rem; font-family: var(--font-sans); color: var(--muted); font-variant-numeric: tabular-nums; }
   .slider-row input[type="range"] { width: 100%; min-height: 1.5rem; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
   .preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
   .preset-card { min-height: 2.5rem; padding: 0.45rem 0.5rem; font-size: 0.8125rem; text-align: center; }

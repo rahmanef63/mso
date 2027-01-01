@@ -3,10 +3,11 @@
   import FilesTypeFilter from "./FilesTypeFilter.svelte";
   import type { FileTypeFilter } from "./files-entry-meta.ts";
 
-  let { finder, ios, folderTitle, fileType = $bindable(), filterText = $bindable() }: {
+  let { finder, ios, folderTitle, onPrimaryFocus, fileType = $bindable(), filterText = $bindable() }: {
     finder: boolean;
     ios: boolean;
     folderTitle: string;
+    onPrimaryFocus?: () => void;
     fileType: FileTypeFilter;
     filterText: string;
   } = $props();
@@ -73,7 +74,7 @@
   }
 </script>
 
-<div class="folder-search" class:editing={ios && editing} onfocusout={checkFocus}>
+<div class="folder-search" class:editing={ios && editing} onfocusin={onPrimaryFocus} onfocusout={checkFocus}>
   {#if finder || ios}
     <svg class="finder-search-icon" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/>
@@ -84,8 +85,8 @@
       <path d="M3 6h18M6 12h12M10 18h4"/>
     </svg>
   {/if}
-  <input bind:this={filter} aria-label={`Search ${folderTitle}`} type="search" bind:value={filterText}
-    placeholder="Search" enterkeyhint="search" onfocus={rememberOrigin} onkeydown={handleKey} />
+  <input bind:this={filter} aria-label={onPrimaryFocus ? `Search primary folder · ${folderTitle}` : `Search ${folderTitle}`} type="search" bind:value={filterText}
+    placeholder={onPrimaryFocus ? "Search primary" : "Search"} enterkeyhint="search" onfocus={rememberOrigin} onkeydown={handleKey} />
   {#if (ios || finder) && filterText}
     <button type="button" class="folder-clear" aria-label="Clear search" title="Clear search"
       onmousedown={keepFocus} onclick={clear} onkeydown={handleKey}>
