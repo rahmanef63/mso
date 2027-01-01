@@ -20,6 +20,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` resolve independent review findings in selection, metadata and rename
 - `files` keep the pane switch above the mobile listing after menu commands
 - `files` share Finder rows in Details and clarify folder shape and selection
 - `files` keep tablet panes visible and verify independent directory actions
