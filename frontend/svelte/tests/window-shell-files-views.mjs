@@ -44,7 +44,7 @@ export async function checkFileViews({ browser, base }, viewport) {
       const trigger = button(files, "View");
       await trigger.click();
       await button(files.locator(".files-popover:popover-open"), name).click();
-      await expect(trigger).toHaveAttribute("aria-description", "Current view: " + name);
+      await expect(trigger).toHaveAccessibleDescription("Current view: " + name);
     }
     await expect(files.locator(".list-thumbnail img")).toHaveCount(2);
     if (mobile) await expect(page.locator(".mobile-app-bar")).toHaveCSS("backdrop-filter", "none");

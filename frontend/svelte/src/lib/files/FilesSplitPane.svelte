@@ -120,7 +120,10 @@
 
   let opener: { path: string; button: HTMLButtonElement } | undefined;
   $effect(() => {
-    if (previewPath === null && opener?.button.isConnected) opener.button.focus();
+    if (opener?.button.isConnected) {
+      if (previewPath === null) opener.button.focus();
+      else if (previewPath === opener.path) opener.button.scrollIntoView({ block: "nearest" });
+    }
     if (previewPath !== opener?.path) opener = undefined;
   });
 
