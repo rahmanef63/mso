@@ -20,6 +20,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` keep shell sizing rules and reader toolbar ownership consistent
 - `files` separate touch actions and keep reader scrollbars outside content
 - `files` keep the phone reader controls reachable on short WebKit screens
 - `files` align compact navigation, reader tools and touch action spacing
