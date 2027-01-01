@@ -24,6 +24,10 @@ pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 /// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
 pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
 
+/// Owner-only history reads on the development server. Installed routing stays with Bun.
+pub const AUDIT: &str = "/api/v1/sys/audit";
+pub const ACTIVITY: &str = "/api/mcp/activity";
+
 /// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
 pub const ROUTES: &[(&str, Owner)] = &[
@@ -46,6 +50,8 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (crate::fs_files::SEARCH, Owner::Rust),
     // Thumbnails (`thumb=1`) are still made by Bun.
     (crate::fs_files::RAW, Owner::Rust),
+    (AUDIT, Owner::Rust),
+    (ACTIVITY, Owner::Rust),
 ];
 
 /// The runtime that serves `path` today.

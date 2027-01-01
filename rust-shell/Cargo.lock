@@ -731,11 +731,13 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
+ "form_urlencoded",
  "http-body-util",
  "mso-infra",
  "mso-integrations",
  "mso-session",
  "mso-shell-core",
+ "nix",
  "reqwest",
  "ring",
  "serde",

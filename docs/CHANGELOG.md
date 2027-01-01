@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` serve owner audit and MCP activity history with bounded reads
 - `server` serve the viewer status read in Rust with Bun session fallback
 - `server` serve the owner installation catalog on the development router
 - `server` serve runtime apps and record the owner catalog contract
@@ -81,6 +82,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `files` capture repeatable review paths and known limits
+
+**Chores**
+
+- `server` separate history imports and dependencies from pending drafts
 
 **Other**
 
