@@ -20,6 +20,7 @@ pub mod health;
 mod history;
 mod mcp_client;
 mod prefs;
+mod reads;
 pub mod routes;
 mod status;
 pub mod sys;
@@ -96,6 +97,7 @@ pub fn app(
         .route(mso_shell_core::ownership::ACTIVITY, any(history::read))
         .route("/api/mcp/activity/", any(history::read))
         .route(AUTH_ME, any(auth_me::read))
+        .route("/api/v1/features/{id}/asset/{*path}", any(reads::read))
         .route(FEATURES, any(features::read))
         .route(&format!("{FEATURES}/"), any(features::read))
         .route(PREFS, any(prefs::read))

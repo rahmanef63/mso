@@ -68,7 +68,7 @@ fn digest(s: &str) -> bool {
     })
 }
 
-fn relative(path: &str) -> bool {
+pub(super) fn relative(path: &str) -> bool {
     !path.contains(['\\', '\0']) && path.split('/').all(|s| !matches!(s, "" | "." | ".."))
 }
 

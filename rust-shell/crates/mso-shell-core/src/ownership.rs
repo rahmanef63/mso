@@ -22,6 +22,13 @@ pub const APPS: &str = "/api/v1/apps";
 pub const PREFS: &str = "/api/prefs";
 
 pub const FEATURES: &str = "/api/v1/features";
+pub const FEATURE_ASSET: &str = "/api/v1/features/[id]/asset/[...path]";
+
+pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
+    let (id, tail) = path.strip_prefix("/api/v1/features/")?.split_once('/')?;
+    let file = tail.strip_prefix("asset/")?;
+    (!id.is_empty() && !file.is_empty()).then_some((id, file))
+}
 
 /// Installation metadata is an owner read on the development server only.
 pub const APP_CATALOG: &str = "/api/v1/app-catalog";
@@ -50,7 +57,7 @@ pub const PREFLIGHT_ONLY: &[&str] = &[REGISTER, SETUP];
 pub const AUDIT: &str = "/api/v1/sys/audit";
 pub const ACTIVITY: &str = "/api/mcp/activity";
 
-/// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
+/// Exact paths, the feature asset pattern, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
 pub const ROUTES: &[(&str, Owner)] = &[
     // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
@@ -70,6 +77,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (APPS, Owner::Rust),
     (PREFS, Owner::Rust),
     (FEATURES, Owner::Rust),
+    (FEATURE_ASSET, Owner::Rust),
     (APP_CATALOG, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),
@@ -93,6 +101,7 @@ pub fn method_owner(method: &str, path: &str) -> Owner {
 
 /// Development ownership of the GET handler.
 pub fn owner_of(path: &str) -> Owner {
+    let path = if feature_asset_parts(path).is_some() { FEATURE_ASSET } else { path };
     ROUTES
         .iter()
         .find(|(pattern, _)| match pattern.strip_suffix("/*") {

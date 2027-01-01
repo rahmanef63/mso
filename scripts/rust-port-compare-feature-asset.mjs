@@ -65,3 +65,6 @@ await checkReads("feature_asset", {}, home => {
 await checkReads("feature_asset", { NEXT_PUBLIC_OS_DEMO: "1" }, () => ({
   cases: [[path, {}, 404, "GET", "feature_not_found"], [path, owner, 404, "HEAD"]],
 }));
+await checkReads("feature_asset", {}, () => ({
+  cases: [[path, owner, 404, "GET", "feature_not_found"]],
+}));

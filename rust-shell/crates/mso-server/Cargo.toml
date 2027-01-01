@@ -21,6 +21,7 @@ path = "src/bin/fixture_home.rs"
 nix = { version = "0.32", features = ["fs", "user"] }
 
 [dependencies]
+ring = "0.17"
 mso-session = { version = "0.1.0", path = "../mso-session" }
 mso-integrations = { version = "0.1.0", path = "../mso-integrations" }
 mso-infra = { version = "0.1.0", path = "../mso-infra" }
@@ -36,6 +37,4 @@ tokio = { version = "1.55", features = ["macros", "net", "rt-multi-thread", "sig
 tokio = { version = "1.55", features = ["test-util"] }
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
-# Synthetic device cookies for the owner-only route test, as in mso-session.
 base64 = "0.23"
-ring = "0.17"

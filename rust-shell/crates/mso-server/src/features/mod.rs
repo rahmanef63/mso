@@ -1,5 +1,6 @@
 //! GET /api/v1/features reads only manifests and checks entry containment.
-//! Serving package content remains a separate Bun route.
+//! Package content has an independent role and integrity check.
+pub(crate) mod asset;
 mod manifest;
 
 use crate::{auth_me::answer, sys::BunOrigin};
