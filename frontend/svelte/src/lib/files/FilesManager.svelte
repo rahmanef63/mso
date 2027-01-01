@@ -124,7 +124,7 @@
 <section class={`files-shell is-${variant}`} data-window-layout={variant === "finder" ? "finder" : undefined} aria-labelledby={`${uid}-title`} aria-busy={view.kind === "loading" || (view.kind === "ready" && view.busy)}
   class:ios-reader={iosReader}
   data-files-state={view.kind} data-files-variant={variant} data-shell-family={design.family} tabindex="-1" onkeydown={(event) => { if (!creatingFolder) atlas.handleKeydown(event); }}
-  onclick={(e) => { openMenuName = null; if (!(e.target as Element).closest(".split-pane, .pane-layout")) activate("primary"); }} data-drop-dir={view.path}
+  onclick={(e) => { openMenuName = null; if (!e.composedPath().some(n => n instanceof Element && n.matches(".split-pane, .pane-layout"))) activate("primary"); }} data-drop-dir={view.path}
   ondragstart={(event) => dragEntries(event, visibleSelection, actions.selectNames, split()?.selected)} use:fileDrop={dropEntries(atlas.transferAcrossPanes, actions.uploadInto, uploadBar?.previewTarget)}>
   <h2 id={`${uid}-title`} class="sr-only">Files ({variant})</h2>
   {#if !iosReader}
@@ -164,6 +164,7 @@
       {/if}
       <div class="files-main" class:has-preview={ready.preview.kind !== "idle"} class:has-split={atlasUi.workspace.splitOpen} class:has-split-vertical={atlasUi.workspace.splitOpen && atlasUi.workspace.splitDirection === "vertical"} class:columns-mode={variant === "finder" && viewMode === "columns"}
         use:forwardRowClick use:marqueeSelect={{ item: ".primary-directory [data-entry-row]", attr: "data-entry-row", handle: "[data-drag-handle]", disabled: ready.busy, selected: () => selectedNames, onSelect: actions.selectNames }}>
+        {#if secondary}<FilesSplitLayout active={atlasUi.workspace.activePane} vertical={atlasUi.workspace.splitDirection === "vertical"} preview={ready.preview.kind !== "idle"} onChange={activate} />{/if}
         {#if !(isMobileVariant && ready.preview.kind !== "idle")}
           <div class="entry-pane primary-directory" tabindex="-1" data-drop-dir={ready.path} onfocusin={() => activate("primary")}>
             {#if split()}<header class="pane-heading"><strong title={ready.path}>{folderTitle}</strong><span>{filteredEntries.length} {filteredEntries.length === 1 ? "item" : "items"}</span></header>{/if}
@@ -182,7 +183,6 @@
           </div>
         {/if}
         {#if secondary}
-          <FilesSplitLayout active={atlasUi.workspace.activePane} vertical={atlasUi.workspace.splitDirection === "vertical"} preview={ready.preview.kind !== "idle"} onChange={activate} />
           <FilesSplitPane {uid} {variant} pane={secondary} previewPath={ready.preview.kind === "idle" ? null : ready.preview.path} tapOpens={isMobileVariant} primaryPath={ready.path} primarySelectedNames={[...visibleSelection]} active={atlasUi.workspace.activePane === "secondary"}
             splitDirection={atlasUi.workspace.splitDirection} onFocusPane={() => activate("secondary")} onCopyPath={actions.copyPathText} draftHeld={actions.draftHeld} onMutated={actions.refresh}
             onRenamed={(dir, from, to) => atlas.pushUndo({ kind: "rename", dir, pairs: [{ from, to }], label: "Rename " + from })}
