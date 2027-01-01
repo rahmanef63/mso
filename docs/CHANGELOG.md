@@ -64,6 +64,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` keep catalog availability local to each synthetic preload
 - `files` share touch geometry helpers within the file size limit
 - `files` await measured viewport before comparing toolbar coordinates
 - `files` exercise Finder tile selection and explicit iOS Select
