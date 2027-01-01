@@ -16,20 +16,20 @@ path = "src/bin/fixture_home.rs"
 
 # Crate policy (docs/RUST-PORT.md): common, widely used crates are allowed. Versions are
 # pinned by the committed Cargo.lock, CI builds with --locked and runs cargo deny.
+[target.'cfg(target_os = "linux")'.dependencies]
+# The same openat and no-follow flags used for the shell's read-only file handlers.
+nix = { version = "0.32", features = ["fs", "user"] }
+
 [dependencies]
 mso-session = { version = "0.1.0", path = "../mso-session" }
 mso-integrations = { version = "0.1.0", path = "../mso-integrations" }
 mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
-serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 form_urlencoded = "1.2"
+serde = { version = "1", features = ["derive"] }
 tokio = { version = "1.55", features = ["macros", "net", "rt-multi-thread", "signal"] }
 
 [dev-dependencies]
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-# The same openat and no-follow flags used for the shell's read-only file handlers.
-nix = { version = "0.32", features = ["fs", "user"] }

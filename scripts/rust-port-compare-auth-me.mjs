@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Also compares the two owner history reads against the real Bun router.
 // Shadow comparison for GET /api/auth/me (docs/RUST-PORT.md, "Porting one route group").
 // Starts Bun on a synthetic home, one shell host that forwards to it, one that checks the
 // session in Rust, and the replacement server. Sends each of them the same requests, also
@@ -7,14 +6,14 @@
 // the real ~/.mso or .env.local, and prints no token.
 //
 //   cargo build --release -p mso-shell-host -p mso-server   (in rust-shell/)
-//   bun scripts/rust-port-compare-auth-me.mjs [--json]
-import { compareHistory, historyAfterRevocation, historyWithoutBun } from "./lib/rust-port-history.mjs";
+//   bun scripts/rust-port-compare-auth-me.mjs [--json] [--debug]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SECRET, comparable, device, freePort, ready, send, sendHead, session } from "./lib/rust-port-shadow.mjs";
+import { compareHistory, historyAfterRevocation, historyWithoutBun } from "./lib/rust-port-history.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bin = (name) => path.join(root, "rust-shell/target", process.argv.includes("--debug") ? "debug" : "release", name);
@@ -165,6 +164,7 @@ try {
   start(bin("mso-server"), [], { MSO_HOME: path.join(home, ".mso"), MSO_SERVER_PORT: String(ports.server), MSO_BUN_ORIGIN: origin, ...settings });
   await ready(bunPort, "/api/health");
   await Promise.all([ready(ports.viaBun, "/healthz"), ready(ports.viaRust, "/healthz"), ready(ports.server, "/api/health")]);
+  // Also compares the two owner history reads against the real Bun router.
   await compareHistory(home, bunPort, ports.server, rows);
 
   await compareSessions();
