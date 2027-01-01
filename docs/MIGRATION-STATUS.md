@@ -11,7 +11,23 @@ The hybrid milestones below record how the shell got here; they are not the end 
 
 **Current source, 2027-01-01.** The workspace UI is SvelteKit. The default API server is still Bun. The optional Rust cockpit serves the UI and, on Linux, answers host metrics, session identification and file reads. The service worker requires an explicit matching build ID. There is no defensible single completion percentage for the new target: its remaining route groups have different scopes and no agreed weights. See the [runtime boundary](#what-a-default-install-runs) and [source composition](#core-source-composition) below. Neither is a measurement of a deployed instance.
 
-### Worker and changelog checkpoint
+### Development reads, 2027-01-02
+
+The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md)
+bring development ownership to 19 explicit GETs out of 210 pairs in 141
+modules. The other 191 pairs remain with Bun. No implicit HEAD or alias
+adds a pair. On Linux the optional cockpit still handles eight by default
+and two more with opt-ins. Default installations still use Bun for all pairs.
+
+Generate a TSV of explicit pairs, development ownership, Linux cockpit
+mode and default routing from the route exports and compiled ownership table.
+The ledger rejects a changed denominator. Run proxy parity separately.
+
+```sh
+node scripts/check-proxy-parity.mjs --explicit-pairs | cargo run --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-server --example route_ledger
+```
+
+### Historical worker and changelog checkpoint
 
 At `7874a198`, the Web Fetch router had 141 modules and 210 explicit method
 pairs. The 106 implicit HEAD fallbacks are counted separately. The default

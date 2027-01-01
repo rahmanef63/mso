@@ -35,6 +35,10 @@ uncertain grants and unsupported encodings stay on the Bun path.
 An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
 
+The development server also reads [viewer preferences and the Linux feature
+index](./progress/2027-01-02-rust-viewer-reads.md). Preference writes and
+feature content still belong to Bun.
+
 The [runtime app list](./progress/2027-01-01-rust-apps.md) is also native on the
 development server. Its [installation catalog](./progress/2027-01-01-catalog-cache.md)
 checks the owner on every read, including cache hits. Installed services keep the Bun handler.
