@@ -1,4 +1,4 @@
-/* Details is a sortable table. Tree uses the same density and disclosure
+/* Touch Details is a sortable table. Tree uses the same density and disclosure
    styling while keeping its own hierarchy and expand/collapse controls. */
 .files-shell.is-finder :is(.explorer-table, [data-view-mode="tree"]) {
   --view-row: 1.75rem;

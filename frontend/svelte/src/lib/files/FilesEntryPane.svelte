@@ -9,6 +9,7 @@
   import FilesGalleryView from "./FilesGalleryView.svelte";
   import FilesGridView from "./FilesGridView.svelte";
   import FilesListView from "./FilesListView.svelte";
+  import FilesTouchListTools from "./FilesTouchListTools.svelte";
   import FilesTreeView from "./FilesTreeView.svelte";
   import type { SortDir, SortField } from "./files-meta.ts";
 
@@ -90,10 +91,22 @@
     onCancelDelete: () => void;
   } = $props();
 
+  let selectingPath = $state<string | null>(null);
+  const touchTools = $derived(variant === "ios-files" && (mode === "grid" || mode === "columns"));
+  const selecting = $derived(touchTools && (selectingPath === dirPath || selectedNames.size > 0));
+  function toggleSelection() {
+    if (selecting) { selectingPath = null; onSelectNames([]); }
+    else selectingPath = dirPath;
+  }
   const copy = (name: string) => onCopyPath(joinFsPath(dirPath, name));
   let iconGroups = $derived(variant === "explorer" ? groupByRecency(entries) : [{ id: "all", label: "", entries: [...entries] }]);
 </script>
 
+{#if touchTools}
+  <FilesTouchListTools count={entries.length} {busy} {selecting} {sortField} {sortDir}
+    onSortColumn={mode === "grid" ? onSortColumn : undefined} {onSelectNames} onToggle={toggleSelection} selectedCount={entries.filter(e => selectedNames.has(e.name)).length}
+    onSelectAll={() => onSelectNames(entries.map(e => e.name))} />
+{/if}
 {#if mode === "gallery"}
   <FilesGalleryView {entries} {dirPath} {busy} {selectedName} {selectedNames} {previewName}
     {onSelectNames} {onActivate} {onPreview} />
@@ -102,7 +115,7 @@
     <section class="icon-group" aria-label={group.label || "Files"}>
       {#if group.label}<h3 class="icon-group-title">{group.label}</h3>{/if}
       <FilesGridView
-        entries={group.entries} {dirPath} {busy} {selectedNames} {previewName} {openMenuName} {renamingName}
+        {uid} {variant} {selecting} entries={group.entries} {dirPath} {busy} {selectedNames} {previewName} {openMenuName} {renamingName}
         bind:renameDraft {confirmDeleteName}
         onToggleSelect={onToggleSelect} onActivate={onActivate} onPreview={onPreview}
         onToggleMenu={onToggleMenu} onCloseMenu={onCloseMenu} onStartRename={onStartRename}
@@ -126,9 +139,9 @@
       {onSelectNames} {tapOpens}
     />
   {/key}
-{:else if mode === "list"}
+{:else if mode === "list" || (mode === "columns" && variant === "finder")}
   <FilesListView
-    {listing} {showHidden} {onNavigatePath} {onPreviewPath}
+    details={mode === "columns"} {listing} {showHidden} {onNavigatePath} {onPreviewPath}
     {onSelectNames} {entries} {dirPath} {busy} {variant} {uid}
     {selectedName} {selectedNames} {previewName} {previewPath} {openMenuName} {renamingName}
     bind:renameDraft {confirmDeleteName} {sortField} {sortDir}
@@ -140,7 +153,7 @@
     onConfirmDelete={onConfirmDelete} onCancelDelete={onCancelDelete}
   />
 {:else}
-  <FilesExplorerTable
+  <FilesExplorerTable touch={touchTools} {selecting}
     {entries} {dirPath} {busy} {selectedName} {selectedNames} {previewName} {openMenuName}
     {renamingName} bind:renameDraft {confirmDeleteName} {sortField} {sortDir}
     onSortColumn={onSortColumn} onToggleSelect={onToggleSelect} onToggleSelectAll={onToggleSelectAll}

@@ -1,0 +1,184 @@
+/* Both browsers use the same table and its own width-based column breakpoints. */
+.files-shell[data-files-variant] .files-main.has-split {
+  --pane-target: 28px;
+  --pane-bar: 40px;
+  --pane-pad: 10px;
+  --pane-gap: 10px;
+  --pane-share: 50%;
+  --pane-border: 1px solid var(--sep);
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  align-content: stretch;
+  align-items: stretch;
+  overflow: hidden;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  &:not(.has-preview) { grid-template-rows: minmax(0, 1fr); }
+  &[data-pane-layout="columns"] { grid-template-columns: var(--pane-share) minmax(0, 1fr); }
+  &[data-pane-layout="rows"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--pane-share) minmax(0, 1fr);
+  }
+  &[data-pane-layout="primary"], &[data-pane-layout="secondary"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  &[data-pane-layout="primary"] > .split-pane,
+  &[data-pane-layout="secondary"] > .primary-directory { display: none; }
+  &[data-pane-layout="primary"] > .primary-directory > .pane-heading { display: none; }
+  &.has-preview.has-split-vertical { grid-template-columns: minmax(0, 1fr); }
+  & > :is(.primary-directory, .split-pane) {
+    min-width: 0;
+    min-height: 0;
+    padding: 0 var(--pane-pad);
+    overflow: auto;
+    overscroll-behavior: contain;
+    container: pane-width / inline-size;
+  }
+  & > .split-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: var(--bg);
+  }
+  & .split-contents {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  & .entry-pane:has(> .is-finder-table) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  & .pane-heading {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: var(--pane-gap);
+    min-height: var(--pane-bar);
+    color: var(--text);
+    font: 600 var(--type-subhead)/1.2 var(--font-sans);
+    border-bottom: var(--pane-border);
+  }
+  & .pane-heading strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .pane-heading span { color: var(--muted); font-weight: 400; }
+  & .pane-heading input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--pane-target);
+    border-radius: var(--ui-control-radius);
+  }
+  & .pane-group, & .pane-switch {
+    display: flex;
+    align-items: center;
+    background: var(--fill);
+    border-radius: var(--pane-bar);
+    flex-shrink: 0;
+  }
+  & :is(.pane-heading, .pane-group, .pane-switch) > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--pane-target);
+    min-width: var(--pane-target);
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: var(--pane-bar);
+    color: inherit;
+    font: inherit;
+  }
+  & .pane-heading button:disabled { opacity: .4; }
+  & .pane-heading button:enabled:hover { background: var(--fill); }
+  & .pane-heading button:focus-visible, & .pane-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  & .pane-heading button svg { height: 16px; width: 16px; }
+  & .pane-heading button:not(.file-command) svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .pane-heading .files-popover button { min-height: var(--pane-target); }
+  & .pane-heading .files-popover :is(.pane-parent, .pane-forward) { display: none; }
+  & .split-transfer-bar {
+    display: flex;
+    flex: none;
+    gap: .25rem;
+    overflow-x: auto;
+    border-block-start: var(--pane-border);
+    padding-block: 4px;
+    & button { min-height: var(--pane-target); white-space: nowrap; flex-shrink: 0; }
+  }
+  & .split-transfer-bar:empty { display: none; }
+  & .is-active > .pane-heading,
+  &:not(:has(> .split-pane.is-active)) > .primary-directory > .pane-heading {
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  & .pane-layout { display: contents; }
+  & .pane-switch {
+    margin: 4px var(--pane-pad);
+    padding: 2px;
+    & button { flex: 1; }
+    & button[aria-pressed=true] { background: var(--panel-solid); color: var(--feature-action); font-weight: 600; }
+  }
+  & .pane-divider {
+    position: absolute;
+    inset: 0 auto 0 var(--pane-share);
+    transform: translateX(-50%);
+    width: var(--pane-pad);
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 3;
+    background: linear-gradient(to right, transparent calc(50% - .5px), var(--sep) 0 calc(50% + .5px), transparent 0);
+  }
+  &[data-pane-layout="rows"] .pane-divider {
+    inset: var(--pane-share) 0 auto;
+    transform: translateY(-50%);
+    width: auto;
+    height: var(--pane-pad);
+    cursor: row-resize;
+    background: linear-gradient(transparent calc(50% - .5px), var(--sep) 0 calc(50% + .5px), transparent 0);
+  }
+  & .pane-divider:is(:hover, :active, :focus-visible) {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+}
+.files-shell:is(.is-ios-files, .is-android-files)[data-files-variant] .files-main.has-split {
+  --pane-target: max(44px, 2.75rem);
+  --pane-bar: calc(var(--pane-target) + 8px);
+  --pane-gap: 6px;
+  --pane-pad: 12px;
+  & > .split-pane { background: var(--grouped); }
+  & .primary-directory:has(.touch-list-tools) > .pane-heading span { display: none; }
+  & .pane-divider { width: 24px; }
+  &[data-pane-layout="rows"] .pane-divider { width: auto; height: 20px; }
+  & .pane-heading button svg { width: 20px; height: 20px; }
+  &.has-preview { grid-auto-rows: minmax(0, 1fr); }
+  @container pane-width (width < 22rem) {
+    & .pane-heading .pane-group > button[aria-label="Split parent folder"] { display: none; }
+    & .pane-heading .files-popover .pane-parent { display: flex; }
+    & .pane-heading { gap: 3px; }
+  }
+  @container pane-width (width < 18rem) {
+    & .pane-heading .pane-group > button[aria-label="Split forward"] { display: none; }
+    & .pane-heading .files-popover .pane-forward { display: flex; }
+  }
+  @container (width < 760px) {
+    &.has-preview { grid-template-columns: minmax(0, 1fr); }
+  }
+}

@@ -15,7 +15,7 @@
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
 
   let {
-    entries, listing, dirPath, busy, variant, uid, selectedName, selectedNames, previewName, previewPath,
+    entries, details = false, listing, dirPath, busy, variant, uid, selectedName, selectedNames, previewName, previewPath,
     openMenuName, renamingName, renameDraft = $bindable(""), confirmDeleteName,
     sortField = "name", sortDir = "asc", showHidden = false, onNavigatePath, onPreviewPath,
     onSortColumn, onSelectNames, onToggleSelect, onActivate, onPreview, onToggleMenu,
@@ -69,7 +69,7 @@
     (sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : "");
 </script>
 
-<div class="finder-table-shell" class:is-finder-table={isFinder} class:is-explorer-table={variant === "explorer"} class:has-selection={hasAnySelected}
+<div class="finder-table-shell" class:is-finder-table={isFinder} class:finder-details={details} class:is-explorer-table={variant === "explorer"} class:has-selection={hasAnySelected}
   bind:offsetWidth={tableWidth} bind:clientWidth={clientWidth}
   style:--finder-gutter={isFinder ? (tableWidth - clientWidth) + "px" : undefined}>
   {#if variant === "explorer"}
@@ -87,7 +87,7 @@
   {:else if isFinder}
     <FilesSortHeader {sortField} {sortDir} {onSortColumn} />
   {/if}
-  <ul class="entry-list" data-view-mode="list" data-windowed={list.windowed ? "true" : "false"} bind:this={listEl}
+  <ul class="entry-list" data-view-mode={details ? "details" : "list"} data-windowed={list.windowed ? "true" : "false"} bind:this={listEl}
     style:padding-top={`${list.padTop}px`} style:padding-bottom={`${list.padBottom}px`}>
     {#each list.mounted as row, index (row.fullPath)}
       {const position = $derived(list.start + index)}
@@ -115,7 +115,7 @@
         data-drop-dir={root && entry.kind === "dir" ? row.fullPath : undefined}
         oncontextmenu={root ? (e) => { e.preventDefault(); onToggleMenu(entry.name); } : undefined}
       >
-        {#if root && (!ios || selecting)}
+        {#if root && (!ios || selecting) && !details}
           <label class="file-selection">
             <input type="checkbox" class="entry-check" aria-label={`Select ${entry.name}`}
               checked={selectedNames.has(entry.name)} disabled={busy} onchange={() => { outline?.clear(); onToggleSelect(entry.name); }} />
@@ -173,6 +173,7 @@
               <button type="button" class="compact-btn" disabled={busy} use:focusEntryAction={onCancelDelete} onclick={onCancelDelete}>Cancel</button>
             {:else}
               <FilesEntryMenu {entry} {dirPath} {busy} open={openMenuName === entry.name}
+                selection={details ? { checked: selectedNames.has(entry.name), toggle: () => onToggleSelect(entry.name) } : undefined}
                 onToggle={() => onToggleMenu(entry.name)}
                 onClose={onCloseMenu}
                 onOpen={() => onActivate(entry)}

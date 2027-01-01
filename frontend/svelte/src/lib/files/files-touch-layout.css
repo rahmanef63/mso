@@ -29,10 +29,12 @@
   & .files-main {
     height: 100%;
     min-height: 0;
-    overflow: auto;
     overscroll-behavior: contain;
-    align-content: start;
-    padding: 16px var(--list-gutter);
+    &:not(.has-split) {
+      overflow: auto;
+      align-content: start;
+      padding: 16px var(--list-gutter);
+    }
   }
   & .files-main:not(.has-split) > .entry-pane:has(.entry-list[data-view-mode="list"], .folder-empty) {
     width: 100%;
@@ -100,11 +102,23 @@
     color: var(--muted);
   }
   &:has(.folder-empty, .files-controls-wrap.has-selection) > .files-compact-footer { display: none; }
-  & .files-compact-footer .usage-folder { min-width: 0; overflow-wrap: anywhere; font-size: var(--type-footnote); }
+  & .files-compact-footer .usage-folder {
+    min-width: 0;
+    font-size: var(--type-footnote);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & .files-compact-footer:has(.usage-folder) .compact-usage { max-width: 60%; }
+  & .files-main.has-split .entry-list[data-view-mode="list"] .touch-detail {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
   & .files-compact-footer .usage-refresh-btn { min-width: var(--touch-target); }
   & :is(.files-controls-wrap.has-selection, .files-compact-footer) { flex-shrink: 0; }
   /* The item count is already visible above the list. */
-  &:has(.touch-list-tools) .files-compact-footer > span:first-child { display: none; }
+  &:has(.touch-list-tools) .files-compact-footer > span:first-child:not(.usage-folder) { display: none; }
   & .compact-usage { min-width: 0; white-space: normal; margin-inline-start: auto; }
 }
 .ios-shell[data-device-form="ipad"] .files-shell.is-ios-files[data-files-variant="ios-files"] .files-sidebar {

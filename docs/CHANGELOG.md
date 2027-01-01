@@ -20,6 +20,11 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` resolve independent review findings in selection, metadata and rename
+- `files` keep the pane switch above the mobile listing after menu commands
+- `files` share Finder rows in Details and clarify folder shape and selection
+- `files` keep tablet panes visible and verify independent directory actions
+- `files` share Finder and touch lists across independently navigable split folders
 - `files` keep Control Center clear of the phone cutout and accessible by keyboard
 - `files` describe the selected view and scroll the split opener fully into view
 - `files` group view choices, restore split focus and respect phone insets
@@ -53,6 +58,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `files` share touch geometry helpers within the file size limit
+- `files` await measured viewport before comparing toolbar coordinates
+- `files` exercise Finder tile selection and explicit iOS Select
 - `files` exercise rejected names, retry and each Finder search height
 - `files` trace virtual rows through the bounded list viewport
 

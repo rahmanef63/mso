@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FilesFolderGlyph from "./FilesFolderGlyph.svelte";
   import { joinFsPath } from "./files-path-utils.ts";
   import { bytes } from "../format.ts";
   import type { FsEntryMeta } from "./files-api.ts";
@@ -9,7 +10,7 @@
   import FilesEntryMenu from "./FilesEntryMenu.svelte";
 
   let {
-    entries,
+    entries, touch, selecting,
     dirPath,
     busy,
     selectedName,
@@ -37,6 +38,7 @@
     onConfirmDelete,
     onCancelDelete,
   }: {
+    touch: boolean; selecting: boolean;
     entries: readonly FsEntryMeta[];
     dirPath: string;
     busy: boolean;
@@ -72,7 +74,7 @@
 
 <div class="explorer-table" data-view-mode="details">
   <div class="exp-head">
-    <label class="file-selection">
+    {#if !touch || selecting}<label class="file-selection">
       <input
         type="checkbox"
         class="entry-check"
@@ -81,7 +83,7 @@
         disabled={busy || entries.length === 0}
         onchange={onToggleSelectAll}
       />
-    </label>
+    </label>{:else}<span></span>{/if}
     <button type="button" class="exp-sort-btn" onclick={() => onSortColumn("name")}>Name{sortMark("name")}</button>
     <button type="button" class="exp-sort-btn exp-col-mtime" onclick={() => onSortColumn("mtime")}>Modified{sortMark("mtime")}</button>
     <button type="button" class="exp-sort-btn exp-col-type" onclick={() => onSortColumn("kind")}>Type{sortMark("kind")}</button>
@@ -97,7 +99,7 @@
       data-drop-dir={entry.kind === "dir" ? joinFsPath(dirPath, entry.name) : undefined}
       oncontextmenu={(e) => { e.preventDefault(); onToggleMenu(entry.name); }}
     >
-      <label class="file-selection">
+      {#if !touch || selecting}<label class="file-selection">
         <input
           type="checkbox"
           class="entry-check"
@@ -106,7 +108,7 @@
           disabled={busy}
           onchange={() => onToggleSelect(entry.name)}
         />
-      </label>
+      </label>{:else}<span></span>{/if}
       {#if renamingName === entry.name}
         <form
           class="rename-inline-row"
@@ -130,11 +132,13 @@
           class="exp-open"
           disabled={busy}
           title={entry.name} data-entry-open={entry.name}
-          onclick={(e) => onActivate(entry, e)}
+          aria-pressed={checked} onclick={(e) => selecting ? onToggleSelect(entry.name) : onActivate(entry, e)}
         >
-          <span class="exp-glyph" data-drag-handle class:dir={entry.kind === "dir"} aria-hidden="true">
-            {entryBadgeText(entry)}
-          </span>
+          {#if touch && entry.kind === "dir"}
+            <span data-drag-handle><FilesFolderGlyph /></span>
+          {:else}
+            <span class="exp-glyph" data-drag-handle class:dir={entry.kind === "dir"} aria-hidden="true">{entryBadgeText(entry)}</span>
+          {/if}
           <span class="exp-name" data-drag-handle>{entry.name}</span>
         </button>
       {/if}

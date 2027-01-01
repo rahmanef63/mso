@@ -64,7 +64,7 @@
         margin-bottom: 3px;
         box-shadow: inset 0 -1px color-mix(in srgb, var(--sep) 45%, transparent);
       }
-      &:has(> [data-view-mode="list"]) .finder-list-head { margin-bottom: 1px; }
+      &:has(> .entry-list) .finder-list-head { margin-bottom: 1px; }
       & .finder-col-btn {
         position: relative;
         min-height: var(--finder-head);

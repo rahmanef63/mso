@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { getWinState, setWinState } from "../shell/window-feature-state.ts";
 import type { FilesViewMode } from "./files-view-modes.ts";
 import type { FsEntryMeta } from "./files-api.ts";
@@ -110,6 +111,13 @@ export type KeyHandlerCtx = {
 
 export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): void {
   if (event.defaultPrevented) return;
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a" && !event.shiftKey && !event.altKey
+      && event.target instanceof Element && event.target.closest(".is-finder .primary-directory") && !isEditableTarget(event.target)) {
+    event.preventDefault();
+    ctx.selectedNames = new Set(ctx.filteredEntries.map(entry => entry.name));
+    ctx.selectedName = ctx.filteredEntries[0]?.name ?? null;
+    return;
+  }
   if (event.target instanceof Element && event.target.closest("button, a") && (event.key === "Enter" || event.key === " ")) return;
   const action = matchFilesShortcut({
     key: event.key,
@@ -133,6 +141,7 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
     }
     if (ctx.visibleSelection.size > 0) {
       ctx.selectedNames = new Set();
+      ctx.selectedName = null;
       event.preventDefault();
     }
     return;
@@ -153,10 +162,13 @@ export function dispatchFilesKeydown(event: KeyboardEvent, ctx: KeyHandlerCtx): 
   else if (action === "toggleSplitVertical") ctx.toggleSplit("vertical");
   else if (action === "toggleHidden") ctx.toggleHidden?.();
   else if (action === "switchPane" && ctx.ui.workspace.splitOpen) {
-    ctx.ui.workspace = setActivePane(
-      ctx.ui.workspace,
-      ctx.ui.workspace.activePane === "primary" ? "secondary" : "primary",
-    );
+    const shell = event.currentTarget;
+    const side = ctx.ui.workspace.activePane === "primary" ? "secondary" : "primary";
+    ctx.ui.workspace = setActivePane(ctx.ui.workspace, side);
+    if (shell instanceof HTMLElement) void tick().then(() => {
+      const pane = shell.querySelector<HTMLElement>(side === "primary" ? ".primary-directory" : ".split-pane");
+      (pane?.querySelector<HTMLElement>("[data-entry-open]") ?? pane ?? shell).focus();
+    });
   } else if (action === "undo") ctx.runUndoOrRedo("undo");
   else if (action === "redo") ctx.runUndoOrRedo("redo");
   else if (action === "quickLook") ctx.toggleQuickLook();

@@ -104,9 +104,11 @@
       </FileThumbnail>
     {:else if visual.kind === "doc"}
       <span class="gallery-document" style:border-top-color={visual.color}>{visual.badge}</span>
+    {:else if visual.kind === "folder"}
+      <span class="grid-folder"></span>
     {:else}
       <svg viewBox="0 0 24 24">
-        <use href={visual.kind === "folder" ? "#g-folder-fill" : visual.kind === "audio" ? "#g-speaker" : "#g-play"} />
+        <use href={visual.kind === "audio" ? "#g-speaker" : "#g-play"} />
       </svg>
     {/if}
   </span>
