@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` split touch actions into reachable groups and align selection marks
+- `files` open the iPad layout from a private offline review link
 - `files` align touch menu groups and preserve folder input across sheet detents
 - `files` pass the active preview path and list selection context to the current window
 - `files` keep touch selection in one row and restore keyboard focus
@@ -17,6 +19,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` match the Finder toolbar search width at both sizes
+- `files` clear the title bar in constrained Finder panes and enlarge contrast targets
+- `files` preserve Finder action focus and enlarged metadata
+- `files` indicate rejected names and keep menu actions clear of touch controls
+- `files` identify the primary storage folder during split previews
+- `files` keep touch reader actions in iPad Split View
+- `files` label primary storage during a secondary preview
+- `files` fit the iPad reader in a narrow split
 - `files` use single-tap navigation in the mobile secondary pane
 - `files` activate touch entries in Split View on the first tap
 - `files` keep nested edits safe and validate folder destinations
@@ -24,10 +34,12 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Changed**
 
+- `files` share a single responsive Finder action radius
 - `files` share window bindings and command actions
 
 **Tests**
 
+- `files` exercise rejected names, retry and each Finder search height
 - `files` trace virtual rows through the bounded list viewport
 
 ## 2026-12-31
