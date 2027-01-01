@@ -166,7 +166,7 @@
               onNavigate={actions.navigateTo} bind:filterText bind:fileType bind:showHidden />
             {#if filteredEntries.length > 0}
               <FilesEntryPane mode={displayedMode} listing={ready.entries} {variant} {uid} {showHidden} entries={filteredEntries} dirPath={ready.path}
-                busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} {openMenuName} {renamingName}
+                busy={ready.busy} {selectedName} {selectedNames} previewName={ready.preview.kind !== "idle" ? ready.preview.name : null} previewPath={ready.preview.kind !== "idle" ? ready.preview.path : null} {openMenuName} {renamingName}
                 bind:renameDraft {confirmDeleteName} {sortField} {sortDir} onSortColumn={actions.handleSortColumn} onToggleSelect={actions.toggleSelect} onToggleSelectAll={actions.toggleSelectAll}
                 onActivate={actions.handleActivateEntry} onSelectNames={actions.selectNames} tapOpens={isMobileVariant} onNavigatePath={actions.navigateTo} onPreviewPath={actions.openFile} onPreview={(e) => actions.openFile(e)}
                 onToggleMenu={(n) => { openMenuName = openMenuName === n ? null : n; }} onCloseMenu={() => { openMenuName = null; }} onStartRename={actions.startRename}
@@ -189,7 +189,7 @@
         {/if}
       </div>
     </div>
-    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} selectionMode={variant === "ios-files"} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
+    {#if !(isMobileVariant && ready.preview.kind !== "idle")}<FilesSortBar {uid} selectionMode={variant === "ios-files"} listSelection={variant === "ios-files" && displayedMode === "list"} currentPath={ready.path} busy={ready.busy} totalCount={filteredEntries.length}
         selection={visibleSelection} onSelectAll={actions.toggleSelectAll} onClearSelection={() => { selectedNames = new Set(); selectedName = null; }}
         onBatchTransfer={(m, d) => void actions.handleBatchTransfer(m, d)} onParkSelected={atlas.parkSelected} onOpenBatchRename={() => { atlasUi.batchRenameOpen = true; }}
         onBatchZip={() => { zipTargets = [...visibleSelection]; }} onBatchDelete={() => void actions.handleBatchDelete()} />{/if}
