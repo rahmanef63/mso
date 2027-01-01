@@ -4,6 +4,12 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2027-01-01
+
+**Added**
+
+- `files` recover Finder navigation and touch file interactions
+
 ## 2026-12-31
 
 **Added**
@@ -1617,16 +1623,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `deps` clear undici + zod advisories blocking every merge (#153)
-
-## 2026-10-23
-
-**Added**
-
-- `integrations` workspace-scoped demo logins and on-demand secret reveal (#150)
-- `composio` route ck_ Connect keys to connect.composio.dev/mcp (#146)
-
-**Fixed**
-
-- `settings` bounded provider picker, auto-discovery, honest model switching (#151)
-- `infra` validate Composio Connect keys at the Connect MCP endpoint (#148)
-- `deps` bump next 16.4.0 -> 16.4.2 for unauthenticated RCE advisories (#147)
