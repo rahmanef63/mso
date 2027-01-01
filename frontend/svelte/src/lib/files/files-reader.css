@@ -6,6 +6,8 @@
   & > .files-compact-footer { display: none; }
   & .files-main.has-preview {
     display: block;
+    /* Do not carry the folder scroll offset into a short reader viewport. */
+    overflow: clip;
     padding: 10px 1rem 1rem;
     background: var(--touch-sheet-bg);
   }
@@ -16,7 +18,9 @@
     max-width: 648px;
     max-height: none;
     margin-inline: auto;
-    overflow: visible;
+    height: 100%;
+    overflow: auto;
+    align-content: start;
     padding: 0;
     gap: 1rem;
     background: transparent;
@@ -45,7 +49,8 @@
 }
 /* Large Title #2239 puts the document group at the trailing edge. Leave
    the shell buttons in DOM order between Back and the document actions. */
-.ios-shell[data-sheet-app="files"]:not(.is-pad-mode) .ios-sheet-stage:has(.files-shell.ios-reader .preview-actions) {
+/* The reader class is set before the document buttons mount in WebKit. */
+.ios-shell[data-sheet-app="files"]:not(.is-pad-mode) .ios-sheet-stage:has(.ios-reader) {
   --touch-leading: 16px;
   --touch-trailing: 16px;
   --reader-width: calc(3 * var(--touch-target) + 28px);

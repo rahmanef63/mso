@@ -56,6 +56,7 @@ try {
     assert.equal(await total.count(), 0, "parent usage must not follow navigation");
     await row("a.txt").waitFor({ state: "detached" });
     if (name === "phone") {
+      await page.setViewportSize({ width: 320, height: 568 });
       await row("readme.md").click();
       const reader = files.getByLabel("Preview of readme.md");
       const button = (name) => reader.getByRole("button", { name, exact: true });
@@ -67,10 +68,13 @@ try {
       assert.equal(await button("Source").getAttribute("aria-pressed"), "true");
       assert.equal(await reader.locator(".preview-code").textContent(), disk["/w/sub/readme.md"]);
       await button("Formatted").press("Enter");
-      await page.setViewportSize({ width: 320, height: 568 });
       for (const label of ["Edit", "More preview actions", "Close preview", "Formatted", "Source"]) {
         const box = await button(label).boundingBox();
         assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320);
+        assert.ok(await button(label).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        }), `${label} must not be covered by the shell`);
       }
       await button("Edit").press("Enter");
       const draft = reader.getByLabel("Edit readme.md");
