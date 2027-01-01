@@ -22,8 +22,12 @@
       --finder-head: max(28px, calc(1.75rem * var(--text-zoom, 1)));
       --finder-stripe: color-mix(in srgb, var(--text) 5%, var(--bg));
       --finder-corner: .5rem;
+      /* At large text sizes give Date and Kind part of the Size column.
+         Keep the normal three 140px columns and the same room for names. */
       --finder-meta: max(140px, 8.75rem);
-      --file-columns: minmax(0, 1fr) repeat(3, var(--finder-meta));
+      --finder-label: max(var(--finder-meta), calc(7.75rem * var(--text-zoom, 1)));
+      --finder-size: max(7rem, calc(3 * var(--finder-meta) - 2 * var(--finder-label)));
+      --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) var(--finder-label);
       --file-action: var(--finder-pitch);
       --file-check: 21px;
       display: flex;

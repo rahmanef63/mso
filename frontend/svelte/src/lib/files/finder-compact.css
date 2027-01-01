@@ -70,4 +70,12 @@
       & .folder-search input { font-size: inherit; }
     }
   }
+  @container files-shell (width < 340px) {
+    .files-shell.is-finder > .files-toolbar.finder-toolbar .files-nav:has(form) {
+      flex-wrap: wrap;
+      row-gap: 4px;
+      &::before { top: 0; }
+      & form.files-location { flex-basis: 100%; margin-inline-start: 0; }
+    }
+  }
 }

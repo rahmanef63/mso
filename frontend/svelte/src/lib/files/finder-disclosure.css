@@ -46,7 +46,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .files-shell.is-finder .is-finder-table .entry-list[data-view-mode="list"]
-    .entry-item:not(:hover, :focus-within, .menu-open) :is(.entry-check, .entry-menu-btn) {
+    .entry-item:not(:hover, :has(:focus-visible), .menu-open) :is(.entry-check, .entry-menu-btn) {
     opacity: 0;
   }
 

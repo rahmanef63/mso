@@ -51,11 +51,33 @@ async function folderActions(frame, toolbar) {
   await expect(frame.locator('[data-entry-row="docs"]')).toBeVisible();
   await filter.selectOption("all");
   await expect(file).toBeVisible();
+  await button("Edit path").click();
+  const address = toolbar.getByLabel("Folder address");
+  await expect(address).toBeFocused();
+  assert.ok((await address.boundingBox()).width >= 120, "the full synthetic path fits when editing");
+  await address.press("Escape");
+  await expect(button("Edit path")).toBeFocused();
 }
 
 async function shortWindow(frame) {
-  await frame.locator('[data-entry-row="docs"] .entry-row').click();
+  const docs = frame.locator('[data-entry-row="docs"]');
+  const menu = docs.locator(".entry-menu-btn"), check = docs.locator(".entry-check");
+  await docs.locator(".entry-row").click();
   await expect(frame.locator(".files-controls-wrap.has-selection")).toBeVisible();
+  await expect(menu).toHaveCSS("opacity", "1");
+  await frame.page().mouse.move(1, 1);
+  await expect(menu).toHaveCSS("opacity", "0");
+  await expect(check).toHaveCSS("opacity", "0");
+  await frame.page().keyboard.press("Tab");
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveCSS("opacity", "1");
+  await expect(check).toHaveCSS("opacity", "1");
+  await menu.click();
+  await frame.page().mouse.move(1, 1);
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toHaveCSS("opacity", "1");
+  await frame.page().keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
   await resize(frame, 240, 180);
   const area = frame.locator(".files-body.has-sidebar");
   await expect.poll(async () => (await area.boundingBox()).height).toBeGreaterThanOrEqual(70);
@@ -65,6 +87,8 @@ async function shortWindow(frame) {
     const box = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
   })).toBe(true);
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
 }
 
 export async function finderPanel(frame, fits) {

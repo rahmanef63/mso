@@ -11,7 +11,7 @@ const script = `
   import "/src/styles.css";
   import "/src/lib/files/files.css";
   const entries = ["docs", "empty", "broken", "large", "a.txt"].map(name => ({
-    name, kind: name.endsWith(".txt") ? "file" : "dir", size: 0,
+    name, kind: name.endsWith(".txt") ? "file" : "dir", size: 0, mtime: 1700000000000,
   }));
   window.opened = [];
   const selectedNames = new SvelteSet(["a.txt"]);
@@ -68,6 +68,12 @@ try {
     .map(node => [node.offsetWidth || node.getBoundingClientRect().width, node.getBoundingClientRect().height]));
   assert.equal(geometry[0][1], 20);
   assert.deepEqual(geometry.slice(1), [[18,18],[9,20]]);
+  // At the shell's maximum text scale the timestamp must still fit its column.
+  const date = docs.locator(".finder-cell-date");
+  assert.equal(await date.evaluate(el => el.clientWidth), 140);
+  await page.evaluate(() => document.documentElement.style.setProperty("--text-zoom", "1.209"));
+  assert.ok(await date.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.evaluate(() => document.documentElement.style.removeProperty("--text-zoom"));
   const checkbox = docs.locator(".entry-check");
   assert.equal(await checkbox.evaluate(el => getComputedStyle(el).opacity), "0");
   await checkbox.focus();
