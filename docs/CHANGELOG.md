@@ -20,6 +20,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` keep enlarged selection labels visible and space view controls
 - `files` keep folder feedback clear of selection targets on short screens
 - `files` keep shell sizing rules and reader toolbar ownership consistent
 - `files` separate touch actions and keep reader scrollbars outside content
