@@ -1,3 +1,4 @@
+import { checkSplitSearch } from "./files-search-checks.mjs";
 import assert from "node:assert/strict";
 import { touchTarget, waitForWorkspaceSize } from "./files-touch-geometry.mjs";
 
@@ -207,24 +208,6 @@ export async function checkTouchSplit(page, files) {
   await docs.waitFor();
   await more("Stack");
   await more("Side");
-  const searchPrimary = files.getByRole("searchbox", { name: "Search primary folder · Home" });
-  await searchPrimary.focus();
-  const cancel = await touchTarget(button(files, "Cancel search"));
-  const assistant = await page.locator(".ios-sheet-stage > .mobile-app-bar .mab-ai").boundingBox();
-  assert.ok(cancel.x + cancel.width <= assistant.x, "expanded search leaves the shell controls clear");
-  await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 390, height: 844 });
-  const showSecondary = button(files, "Show secondary folder");
-  await showSecondary.tap();
-  await primary.waitFor({ state: "hidden" });
-  assert.equal(await searchPrimary.getAttribute("placeholder"), "Search primary");
-  await searchPrimary.focus();
-  await primary.waitFor({ state: "visible" });
-  await page.keyboard.press("Escape");
-  await showSecondary.tap();
-  await docs.waitFor();
-  await button(pane, "Close split pane").tap();
-  await pane.waitFor({ state: "detached" });
-  assert.equal(await files.getByRole("searchbox", { name: "Search Home" }).getAttribute("placeholder"), "Search");
+  await checkSplitSearch(page, files, pane, primary, docs);
   await page.setViewportSize(tablet);
 }
