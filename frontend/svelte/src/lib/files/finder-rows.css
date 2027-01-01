@@ -68,7 +68,7 @@
       & .finder-col-btn {
         position: relative;
         min-height: var(--finder-head);
-        padding-inline: 8px 20px;
+        padding-inline: 8px 6px;
         border-radius: 0;
         text-align: left;
         color: var(--muted);
@@ -85,7 +85,7 @@
         background: var(--sep);
       }
       & .finder-col-btn:is(:hover, .is-sorted) { color: var(--text); }
-      & .finder-col-btn.is-sorted { font-weight: 700; }
+      & .finder-col-btn.is-sorted { font-weight: 700; padding-right: 20px; }
       & .sort-direction {
         position: absolute;
         right: 10px;
@@ -94,10 +94,12 @@
         height: 6px;
         border: solid var(--muted);
         border-width: 1px 1px 0 0;
-        transform: rotate(-45deg);
+        /* The Save table shows a down chevron for its A-Z sample.
+           Sorting and the accessible direction stay on the column button. */
+        transform: translateY(-2px) rotate(135deg);
         font-size: 0;
       }
-      & .sort-direction.descending { transform: translateY(-2px) rotate(135deg); }
+      & .sort-direction.descending { transform: rotate(-45deg); }
 
       & .entry-list {
         display: flex;

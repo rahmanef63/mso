@@ -65,8 +65,16 @@
         width: var(--file-check);
         min-height: var(--finder-pitch);
       }
-      & .finder-chevron { min-height: var(--finder-pitch); }
+      /* Keep the disclosure glyph at x16 and the name at x51 at normal pitch.
+         The leading hit area moves with the icon, without getting smaller. */
+      padding-inline-start: 8px;
+      & .finder-chevron { min-height: var(--finder-pitch); padding-inline-start: 4px; }
       & .entry-name { gap: 4px; }
+      /* Date Modified already supplies the 8px gutter. Keep the compact
+         two-column and name-only layouts unchanged. */
+      @container file-table (width > 38rem) {
+        & .entry-name { padding-right: 0; }
+      }
       /* End the row button before the selection and menu hit areas. Subtract
          the same width from the final column to preserve header alignment. */
       & .entry-row {
@@ -74,7 +82,16 @@
         --file-columns: minmax(0, 1fr) var(--finder-label) var(--finder-size) calc(var(--finder-label) - var(--tools));
         margin-inline-end: var(--tools);
       }
-      & .finder-cell-kind { padding-right: 4px; }
+      /* Use the whole Kind column while tools are hidden. The visual cell
+         can span the reserved strip, but never captures its pointer events. */
+      & .finder-cell-kind {
+        width: var(--finder-label);
+        pointer-events: none;
+        padding-right: 16px;
+      }
+      &:is(:hover, :has(:focus-visible), .menu-open):not([data-finder-parent]) .finder-cell-kind {
+        padding-right: calc(var(--tools) + 4px);
+      }
       @container file-table (max-width: 38rem) {
         & .entry-row { --file-columns: minmax(0, 1fr) calc(7rem - var(--tools)); }
         & .finder-cell-size { padding-right: 4px; }
