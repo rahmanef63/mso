@@ -59,8 +59,8 @@
 </script>
 
 {#snippet newFolder(icon = false)}
-  <button type="button" class:file-command={icon} title="New folder" aria-label={ios && icon ? "Create folder" : "New folder"}
-    aria-description={primary ? `In primary folder · ${folderTitle}` : undefined}
+  <button type="button" class:file-command={icon} title={primary ? `New folder in primary · ${folderTitle}` : "New folder"}
+    aria-label={ios && icon ? "Create folder" : "New folder"}
     aria-haspopup="dialog" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
     {#if icon || ios}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v12H3zM12 10v6m-3-3h6"/></svg>
