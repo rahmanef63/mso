@@ -70,11 +70,13 @@
     <button type="button" class="file-command" title="Edit path" aria-label="Edit path" bind:this={edit} onclick={focusAddressBar}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4-12 12H4zm10-10 4 4" /></svg>
     </button>
-    <button type="button" class="file-command" title="Copy path" aria-label="Copy path" onclick={() => onCopyPath(path)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="8" y="8" width="13" height="13" rx="2" /><path d="M5 16h-2V3h13v2" />
-      </svg>
-    </button>
+    {#if !windowGrip}
+      <button type="button" class="file-command" title="Copy path" aria-label="Copy path" onclick={() => onCopyPath(path)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="8" y="8" width="13" height="13" rx="2" /><path d="M5 16h-2V3h13v2" />
+        </svg>
+      </button>
+    {/if}
   </div>
 {/if}
 

@@ -78,6 +78,8 @@
     <svg class="finder-search-icon" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/>
     </svg>
+  {/if}
+  {#if ios}
     <svg class="finder-filter-icon" class:active={fileType !== "all"} viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 6h18M6 12h12M10 18h4"/>
     </svg>
@@ -96,5 +98,5 @@
     <button type="button" class="folder-cancel" aria-label="Cancel search"
       onmousedown={keepFocus} onclick={cancel} onkeydown={handleKey}>Cancel</button>
   {/if}
-  <FilesTypeFilter bind:fileType />
+  {#if !finder}<FilesTypeFilter bind:fileType />{/if}
 </div>

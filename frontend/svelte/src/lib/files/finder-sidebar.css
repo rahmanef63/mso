@@ -6,7 +6,7 @@
       --place-inset: 4px;
       --rail-type: var(--type-caption-1);
       --place-indent: calc(var(--place-inset) + 28px);
-      --rail-secondary: color-mix(in srgb, var(--label) 92%, transparent);
+      --rail-secondary: color-mix(in srgb, var(--label) 96%, transparent);
       gap: 0;
       padding-inline: 10px;
       padding-bottom: 8px;
@@ -50,6 +50,7 @@
 
     .files-shell.is-finder .files-sidebar .place-item.active {
       background: color-mix(in srgb, var(--label) 7%, transparent);
+      border-radius: var(--shell-radius-ui);
       color: var(--label);
       font-weight: 510;
     }
@@ -60,7 +61,7 @@
       width: 24px;
       height: 16px;
       justify-content: center;
-      color: var(--tint);
+      color: color-mix(in srgb, var(--tint) 40%, var(--label));
       stroke: currentColor;
     }
 
@@ -103,6 +104,7 @@
     }
 
     .files-shell.is-finder .files-sidebar .sidebar-dropzone {
+      margin-top: 12px;
       border: 0;
       padding: 8px;
       background: transparent;

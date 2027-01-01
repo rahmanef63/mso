@@ -50,7 +50,7 @@
     opacity: 0;
   }
 
-  @container files-shell (min-width: 800px) {
+  @container files-shell (min-width: 0px) {
     .files-shell.is-finder .finder-table-shell.is-finder-table .entry-item[data-finder-path] {
       /* The chevron takes the leading hit area. Keep selection beside the menu,
          reachable by pointer and keyboard without shifting the name column. */
@@ -70,5 +70,13 @@
         & .entry-row .entry-name { padding-right: 56px; }
       }
     }
+  }
+}
+
+/* The touch layout keeps the root checkbox at the leading edge. Descendants
+   reserve that same slot before adding their own indentation. */
+@media (pointer: coarse), (hover: none) {
+  .files-shell.is-finder .is-finder-table .entry-item[data-finder-parent] {
+    padding-inline-start: var(--file-check);
   }
 }

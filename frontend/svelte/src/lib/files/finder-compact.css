@@ -1,7 +1,27 @@
-/* Compact desktop window, macOS 27 example #676. Keep MSO's rail and window controls
-   reservation. Address editing and larger text may grow the title row. */
+/* Below the shared title row, the navigation button owns the drawer.
+   Keep this breakpoint in step with finder-window.css. */
+@container (width < 800px) {
+  .files-shell.is-finder {
+    & .files-toolbar button.file-command.sidebar-switch { display: inline-flex; }
+    & > .files-body.has-sidebar {
+      grid-template-columns: minmax(0, 1fr);
+      position: relative;
+    }
+    & > .files-body .files-sidebar:not(.open) { display: none; }
+    & > .files-body .files-sidebar.open {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: min(90%, var(--feature-sidebar-width));
+      z-index: 4;
+      background: var(--panel-solid);
+      box-shadow: var(--shadow-pop);
+      & > * { flex-shrink: 0; }
+    }
+  }
+}
 @media (hover: hover) and (pointer: fine) {
-  @container files-shell (800px <= width < 1050px) {
+  /* Compact desktop, macOS 27 example #676. Keep MSO's window controls. */
+  @container files-shell (width < 1050px) {
     .files-shell.is-finder {
       & > .finder-rail-toggle {
         left: calc(var(--finder-controls) - 38px);
@@ -12,8 +32,7 @@
       & > .files-toolbar.finder-toolbar {
         --file-action: max(24px, 1.5em);
 
-        & :is(.files-nav, .files-tools) { gap: 0; }
-        & .files-nav { padding-inline-start: 1px; }
+        & .files-nav { gap: 0; padding-inline-start: 1px; }
         & .files-nav::before { width: 121px; }
         & .files-nav:has(form)::before { width: 91px; }
         & .files-nav > .file-command,
@@ -23,6 +42,32 @@
         }
         & :is(form.files-location, .files-location nav) { margin-inline-start: 8px; }
       }
+    }
+  }
+  @container finder-window (width < 800px) {
+    /* At minimum height a wrapped toolbar plus batch actions can otherwise
+       collapse the entire list. The frame still owns the title and resize grips. */
+    .files-shell.is-finder[data-window-layout="finder"] { overflow-y: auto; }
+  }
+  @container files-shell (width < 800px) {
+    .files-shell.is-finder > .files-body.has-sidebar { min-height: 6rem; }
+    .files-shell.is-finder > .files-toolbar.finder-toolbar {
+      padding: 0 8px;
+      min-height: 40px;
+      & .files-nav > button.file-command.sidebar-switch { display: inline-flex; }
+      & .files-nav::before { width: 151px; }
+      & .files-nav:has(form)::before { width: 121px; }
+    }
+  }
+  @container files-shell (width < 600px) {
+    .files-shell.is-finder > .files-toolbar.finder-toolbar {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-block: 4px;
+      gap: 4px 8px;
+      & .files-nav { grid-column: 1 / -1; flex-wrap: nowrap; }
+      & .files-tools { grid-area: 2 / 1; }
+      & .folder-search :is(.finder-search-icon, input, .folder-clear) { grid-area: 2 / 2; }
+      & .folder-search input { font-size: inherit; }
     }
   }
 }

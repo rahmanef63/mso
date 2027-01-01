@@ -1,4 +1,5 @@
 @import "./finder-disclosure.css";
+@import "./finder-tree.css";
 .files-shell.is-finder .list-thumbnail {
   display: grid;
   flex: none;
@@ -15,7 +16,7 @@
 /* The compact Finder list uses the window width for density and the actual
    table width for column visibility when preview or split panes are open. */
 @media (hover: hover) and (pointer: fine) {
-  @container files-shell (min-width: 800px) {
+  @container files-shell (min-width: 0px) {
     .files-shell.is-finder .finder-table-shell.is-finder-table {
       --finder-pitch: max(20px, calc(1.25rem * var(--text-zoom, 1)));
       --finder-head: max(28px, calc(1.75rem * var(--text-zoom, 1)));
@@ -166,36 +167,6 @@
       }
       & .finder-cell-kind { padding-right: 34px; }
 
-      /* Outline shares the list grid and header. Its disclosure replaces the checkbox. */
-      &[data-view-mode="tree"] {
-        --view-row: var(--finder-pitch);
-        --view-check: var(--finder-pitch);
-        --tree-open-height: var(--finder-pitch);
-        --tree-open-padding: 0;
-        --file-gap: 0;
-        & .finder-list-head { min-height: var(--finder-head); }
-        & .finder-col-btn.is-name { padding-left: 50px; }
-        & .finder-col-btn.is-size, & .finder-cell-size { text-align: start; }
-        & .tree-item { padding: 0; }
-        & .finder-tree-list > .tree-item:not(.is-drop-target) { background: transparent; }
-        & .tree-name-cell {
-          gap: 0;
-          padding-inline-start: calc(10px + clamp(0px, var(--tree-depth) * 1rem, 40%));
-        }
-        & .tree-open-btn {
-          height: auto;
-          gap: 5px;
-          color: inherit;
-          background: transparent;
-        }
-        /* Each 18px icon slot shares the thumbnail offset and name column. */
-        & .tree-open-btn :is(.list-thumbnail, .folder-glyph, .doc-card) { margin-inline: -1px; }
-        & .entry-label, & :is(.finder-cell-date, .finder-cell-size, .finder-cell-kind) {
-          line-height: var(--finder-pitch);
-          font-size: var(--compact-body);
-          font-weight: 510;
-        }
-      }
     }
     @supports selector(::-webkit-scrollbar) {
       .files-shell.is-finder .finder-table-shell.is-finder-table {

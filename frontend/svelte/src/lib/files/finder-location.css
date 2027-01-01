@@ -1,0 +1,46 @@
+@media (hover: hover) and (pointer: fine) {
+  @container files-shell (min-width: 0px) {
+    /* Keep the title draggable while ancestors stay clickable and accept drops. */
+    .files-shell.is-finder .finder-toolbar .files-location nav {
+      flex-direction: column;
+      align-items: stretch;
+      overflow: visible;
+      gap: 0;
+      & > strong {
+        order: -1;
+        position: static;
+        font: inherit;
+        font-weight: 700;
+        line-height: 1.154;
+        padding-inline: 0;
+      }
+      & .finder-trail {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+        overscroll-behavior-inline: contain;
+        font-size: var(--type-subhead);
+        font-weight: 510;
+        line-height: 1.35;
+        color: var(--muted);
+      }
+      & .finder-trail-tail {
+        display: block;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      & .finder-trail .file-command:focus-visible { outline-offset: var(--focus-inset); }
+      & .finder-trail .file-command {
+        flex: 0 1 auto;
+        min-width: 24px;
+        min-height: 24px;
+        padding-inline: 0;
+        color: inherit;
+      }
+    }
+  }
+}
