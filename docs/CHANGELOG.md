@@ -20,6 +20,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` keep tablet panes visible and verify independent directory actions
 - `files` share Finder and touch lists across independently navigable split folders
 - `files` keep Control Center clear of the phone cutout and accessible by keyboard
 - `files` describe the selected view and scroll the split opener fully into view
