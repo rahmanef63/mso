@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` serve public OAuth discovery documents in development
+- `server` handle three OAuth discovery preflights and track explicit methods
 - `server` list permitted feature manifests on the Linux development server
 - `server` read viewer preferences natively and inventory explicit route ownership
 - `server` serve owner audit and MCP activity history with bounded reads
@@ -75,6 +77,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` capture OAuth discovery and preflight responses from the Bun router
 - `server` capture Bun preferences reads in an isolated home
 - `server` cover host scope and denied reads in shared status fixtures
 - `server` keep catalog availability local to each synthetic preload
@@ -87,6 +90,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `server` record public discovery checks and host limits
 - `server` record read parity, fallback limits and route ledger
 - `files` capture repeatable review paths and known limits
 
