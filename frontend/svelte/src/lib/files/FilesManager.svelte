@@ -5,12 +5,12 @@
   import { createAtlasActions, type AtlasUiBag } from "./files-atlas-actions.ts";
   import { type FilesState } from "./files-controller.ts";
   import { modesFor, normalizeViewMode, type FilesViewMode } from "./files-view-modes.ts";
-  import { mountFilesWorkspace, type FilesManagerProps, type SavedFilesDraft } from "./files-mount.ts";
+  import { mountFilesWorkspace, type FilesManagerProps, type MountState, type SavedFilesDraft } from "./files-mount.ts";
   import { type FsUsageInfo, type UploadProgressState } from "./files-extended-api.ts";
   import { filterAndSortEntries, visibleFileSelection, type FileTypeFilter, type SortDir, type SortField } from "./files-meta.ts";
   import { buildPathSegments } from "./files-path-utils.ts";
   import { isBookmarked } from "./files-bookmarks.ts";
-  import { dispatchFilesCommand, type FilesCommandId } from "./files-commands.ts";
+  import { filesWindowCommands } from "./files-window-commands.ts";
   import { createInitialAtlasUi, hydrateAtlasUi, persistAtlasUi } from "./files-atlas-keys.ts";
   import { canTabGoBack, canTabGoForward, getActiveTab, recordTabNavigation, setActivePane } from "./files-workspace-state.ts";
   import FilesOpsPanel from "./FilesOpsPanel.svelte";
@@ -66,7 +66,7 @@
     const mobile = isMobileVariant, cur = view;
     untrack(() => syncFilesMobileNav({ mobile, view: cur, folderTitle, parentTitle, closePreview: actions.closePreview, goParent: actions.goParent, sink: onMobileNavChange }));
   });
-  const actions = createFilesActions({
+  const bindings: FilesActionsDeps & Pick<MountState, "zipTargets"> = {
     get view() { return view; }, get selectedNames() { return visibleSelection; }, set selectedNames(v) { selectedNames = new Set(v); },
     get selectedName() { return selectedName; }, set selectedName(v) { selectedName = v; }, get filteredEntries() { return filteredEntries; }, get tapOpens() { return isMobileVariant; },
     get creatingFolder() { return creatingFolder; }, set creatingFolder(v) { creatingFolder = v; }, get newFolderName() { return newFolderName; }, set newFolderName(v) { newFolderName = v; },
@@ -77,11 +77,13 @@
     get uploadCount() { return uploadCount; }, set uploadCount(v) { uploadCount = v; }, get uploadProgress() { return uploadProgress; }, set uploadProgress(v) { uploadProgress = v; },
     get uploadClash() { return uploadClash; }, set uploadClash(v) { uploadClash = v; }, get diskUsage() { return diskUsage; }, set diskUsage(v) { diskUsage = v; },
     get usageLoading() { return usageLoading; }, set usageLoading(v) { usageLoading = v; }, get openMenuName() { return openMenuName; }, set openMenuName(v) { openMenuName = v; },
-    get sidebarOpen() { return sidebarOpen; }, set sidebarOpen(v) { sidebarOpen = v; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = v; },
+    get sidebarOpen() { return sidebarOpen; }, set sidebarOpen(v) { sidebarOpen = v; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = normalizeViewMode(v); },
     get sortField() { return sortField; }, set sortField(v) { sortField = v; }, get sortDir() { return sortDir; }, set sortDir(v) { sortDir = v; },
     get newFolderInput() { return newFolderInput; }, get editorEl() { return editorEl; }, get controller() { return controller; }, get winId() { return winId; },
+    get zipTargets() { return zipTargets; }, set zipTargets(v) { zipTargets = v; },
     navigateHref: setWinState, onUndoEntry: (entry) => atlas.pushUndo(entry),
-  });
+  };
+  const actions = createFilesActions(bindings);
   const atlas = createAtlasActions({
     get view() { return view; }, get filteredEntries() { return filteredEntries; }, get visibleSelection() { return visibleSelection; },
     get selectedName() { return selectedName; }, set selectedName(v) { selectedName = v; },
@@ -97,18 +99,10 @@
     actions.startRename(name);
     if (renamingName === name && ["browser", "tree", "gallery"].includes(displayedMode)) atlas.setModeAndTab("list");
   }
-  const openStorage = () => { atlasUi.storageOpen = !atlasUi.storageOpen; if (atlasUi.storageOpen && view.kind === "ready") void actions.loadUsage(view.path); };
-  const runCommand = (id: FilesCommandId) => dispatchFilesCommand(id, {
-    setMode: atlas.setModeAndTab, toggleHidden: () => { showHidden = !showHidden; }, openNewTab: atlas.openNewTab,
-    closeActiveTab: () => atlas.closeTabById(atlasUi.workspace.activeTabId), reopenTab: atlas.reopenTab,
-    toggleSplit: (d) => atlas.toggleSplit(d), toggleShelf: () => { atlasUi.shelfOpen = !atlasUi.shelfOpen; },
-    toggleBookmark: atlas.toggleBookmarkCurrent, openQuickJump: () => { atlasUi.quickJumpOpen = true; },
-    focusAddress: () => headerApi?.focusAddressBar(), focusFilter: () => headerApi?.focusFilterInput(),
-    goParent: actions.goParent, goHistory: atlas.goHistory, toggleNewFolder: () => { void actions.toggleNewFolder(); },
-    triggerUpload: () => uploadBar?.openPicker(), toggleQuickLook: actions.toggleQuickLook, toggleOps: () => { atlasUi.opsOpen = !atlasUi.opsOpen; },
-    toggleStorage: openStorage, openBatchRename: () => { if (visibleSelection.size >= 2) atlasUi.batchRenameOpen = true; },
-    undo: () => { void atlas.runUndoOrRedo("undo"); }, redo: () => { void atlas.runUndoOrRedo("redo"); }, refresh: actions.refresh,
-  });
+  const { runCommand, headerActions, openStorage } = filesWindowCommands({
+    ui: atlasUi, get view() { return view; }, get headerApi() { return headerApi; }, get visibleSelection() { return visibleSelection; },
+    toggleHidden: () => { showHidden = !showHidden; }, triggerUpload: () => uploadBar?.openPicker(),
+  }, actions, atlas);
   onMount(() => {
     hydrateAtlasUi(atlasUi, winId, initialPath, viewMode); hydrated = true;
     const mounted = mountFilesWorkspace(
@@ -116,14 +110,7 @@
         view = next;
         if (next.kind === "ready" && !atlas.shouldSuppressHistory()) atlasUi.workspace = recordTabNavigation(atlasUi.workspace, atlasUi.workspace.activeTabId, next.path);
       }, onPath: (p) => { follower.reported(p); onPathChange?.(p); }, onFolderChange: () => { fileType = "all"; filterText = ""; selectedName = null; } },
-      {
-        get view() { return view; }, get viewMode() { return viewMode; }, set viewMode(v) { viewMode = normalizeViewMode(v); },
-        get editing() { return editing; }, set editing(v) { editing = v; }, get editPath() { return editPath; }, set editPath(v) { editPath = v; },
-        get draft() { return draft; }, set draft(v) { draft = v; }, get creatingFolder() { return creatingFolder; }, set creatingFolder(v) { creatingFolder = v; },
-        get confirmDeleteName() { return confirmDeleteName; }, set confirmDeleteName(v) { confirmDeleteName = v; }, get renamingName() { return renamingName; }, set renamingName(v) { renamingName = v; },
-        get openMenuName() { return openMenuName; }, set openMenuName(v) { openMenuName = v; }, get zipTargets() { return zipTargets; }, set zipTargets(v) { zipTargets = v; },
-        get selectedNames() { return selectedNames; }, set selectedNames(v) { selectedNames = v; },
-      } as never);
+      bindings);
     controller = mounted.controller;
     return () => { onMobileNavChange?.(null); controller?.dispose(); };
   });
@@ -143,13 +130,7 @@
     bookmarked={currentBookmarked} shelfCount={atlasUi.shelfItems.length} canUndo={atlasUi.undoStack.undo.length > 0} canRedo={atlasUi.undoStack.redo.length > 0}
     bind:filterText bind:fileType bind:sidebarOpen {creatingFolder} {sortField} {sortDir} {showHidden}
     onSortField={(field) => { sortField = field; }} onToggleSortDir={() => { sortDir = sortDir === "asc" ? "desc" : "asc"; }}
-    onToggleHidden={() => { showHidden = !showHidden; }}
-    onGoParent={actions.goParent} onGoBack={() => atlas.goHistory(-1)} onGoForward={() => atlas.goHistory(1)}
-    onNavigate={actions.navigateTo} onViewMode={atlas.setModeAndTab} onTogglePreview={actions.toggleQuickLook} onTriggerUpload={() => uploadBar?.openPicker()}
-    onToggleNewFolder={() => void actions.toggleNewFolder()} onRefresh={actions.refresh} onToggleBookmark={atlas.toggleBookmarkCurrent} onNewTab={atlas.openNewTab}
-    onToggleSplit={() => atlas.toggleSplit()} onToggleOps={() => { atlasUi.opsOpen = !atlasUi.opsOpen; }} onToggleShelf={() => { atlasUi.shelfOpen = !atlasUi.shelfOpen; }}
-    onToggleStorage={openStorage} onOpenQuickJump={() => { atlasUi.quickJumpOpen = !atlasUi.quickJumpOpen; }}
-    onOpenCommandPalette={() => { atlasUi.commandPaletteOpen = !atlasUi.commandPaletteOpen; }} onUndo={() => void atlas.runUndoOrRedo("undo")} onRedo={() => void atlas.runUndoOrRedo("redo")} />
+    {...headerActions} />
   {/if}
   <FilesWorkspaceBars {variant} {uid} {view} {folderTitle} {filteredEntries} {diskUsage} {usageLoading} {showHidden} bookmarked={currentBookmarked} {atlasUi} selectedNames={[...visibleSelection]} {atlas}
     onJump={actions.navigateTo} onRunCommand={runCommand} onRefreshUsage={() => { if (view.kind === "ready") void actions.loadUsage(view.path); }} onPreviewEntry={(e) => actions.openFile(e)} />
