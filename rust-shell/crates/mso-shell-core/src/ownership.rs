@@ -29,12 +29,16 @@ pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 /// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
 pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
 
+pub const AUTHORIZATION_SERVER: &str = "/.well-known/oauth-authorization-server";
+pub const PROTECTED_RESOURCE: &str = "/.well-known/oauth-protected-resource";
+pub const MCP_RESOURCE: &str = "/.well-known/oauth-protected-resource/mcp";
+
 /// Explicit CORS preflights have their own ledger entries. The cockpit
 /// proxy is unchanged and does not add OPTIONS to its GET policy.
 pub const DISCOVERY_OPTIONS: &[&str] = &[
-    "/.well-known/oauth-authorization-server",
-    "/.well-known/oauth-protected-resource",
-    "/.well-known/oauth-protected-resource/mcp",
+    AUTHORIZATION_SERVER,
+    PROTECTED_RESOURCE,
+    MCP_RESOURCE,
 ];
 
 /// Owner-only history reads on the development server. Installed routing stays with Bun.
@@ -49,6 +53,9 @@ pub const ROUTES: &[(&str, Owner)] = &[
     ("/api/health", Owner::Rust),
     (STATUS, Owner::Rust),
     (MCP_CLIENT_METADATA, Owner::Rust),
+    (AUTHORIZATION_SERVER, Owner::Rust),
+    (PROTECTED_RESOURCE, Owner::Rust),
+    (MCP_RESOURCE, Owner::Rust),
     // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
     (crate::service_worker::PATH, Owner::Rust),
     (crate::changelog::PATH, Owner::Rust),

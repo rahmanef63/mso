@@ -14,6 +14,8 @@ const fields = [
   "access-control-allow-origin", "access-control-allow-methods",
   "access-control-allow-headers", "access-control-max-age",
   "access-control-allow-credentials", "set-cookie", "vary",
+  "strict-transport-security", "permissions-policy", "x-robots-tag", "cdn-cache-control",
+  "cloudflare-cdn-cache-control",
 ];
 const cross = { Origin: "https://other.example.test", "Sec-Fetch-Site": "cross-site",
   "X-Forwarded-Host": "ignored.example.test", "X-Forwarded-Proto": "HTTPS, http" };
@@ -26,7 +28,7 @@ const probes = [
   ["GET", "", cross], ["GET", "", { Host: "EXAMPLE.test:8088", "X-Forwarded-Proto": "invalid" }],
   ["GET", "/", { Host: "[::1]:8443", "X-Forwarded-Proto": "https" }],
   ["HEAD", ""], ["HEAD", "/", cross],
-  ["POST", "", cross], ["DELETE", "/", { "Sec-Fetch-Site": "same-origin" }],
+  ["TRACE", ""], ["POST", "", cross], ["DELETE", "/", { "Sec-Fetch-Site": "same-origin" }],
 ];
 const scenarios = [
   ["absent", { OS_MCP_ENABLED: undefined }, false],
@@ -55,9 +57,12 @@ async function collect(port, enabled, pinned, native) {
       assert.equal(r.headers["x-mso-native-handler"], native ? "oauth_discovery" : undefined);
       assert.equal(r.headers["x-content-type-options"], "nosniff");
       assert.equal(r.headers["access-control-allow-origin"], enabled && allowed ? "*" : undefined);
-      assert.equal(r.headers["cache-control"], status === 200 ? "no-store" : undefined);
+      assert.equal(r.headers["cache-control"], status === 200 || method === "TRACE" ? "no-store" : undefined);
       assert.equal(r.headers["set-cookie"], undefined);
-      if (!allowed) {
+      if (method === "TRACE") {
+        assert.equal(r.headers.allow, undefined);
+        assert.equal(r.body, "");
+      } else if (!allowed) {
         assert.equal(r.headers.allow, "GET, HEAD, OPTIONS");
         assert.equal(r.body, '{"error":"Method Not Allowed"}');
       } else if (method === "HEAD" || status === 204) assert.equal(r.body, "");
@@ -98,5 +103,45 @@ for (const [name, settings, enabled, pinned] of scenarios) {
   } finally {
     await fixture.close();
   }
+}
+// Compare the public rejection on unclaimed and reserved viewer hosts.
+// Never invoke a managed upstream. Test that boundary only on isolated Rust.
+async function reserved(port, native) {
+  const rows = [];
+  for (const Host of ["unused.mso.example.com", "viewer.example.test"]) {
+    for (const path of paths) {
+      for (const method of ["OPTIONS", "GET"]) {
+        if (preflight && method !== "OPTIONS") continue;
+        const r = await send(port, path, { method, headers: { Host } });
+        assert.equal(r.status, 404);
+        assert.equal(r.headers["x-mso-native-handler"], native ? "oauth_discovery" : undefined);
+        assert.equal(r.headers["access-control-allow-origin"], undefined);
+        rows.push([r.body, ...fields.map(k => r.headers[k])]);
+      }
+    }
+  }
+  return rows;
+}
+const isolated = shadowHome({ OS_MCP_ENABLED: "1", CAMOUFOX_VIEWER_ORIGIN: "https://viewer.example.test",
+  NEXT_PUBLIC_MANAGED_APP_HOST_TEMPLATE: "{id}.mso.example.com" });
+try {
+  const bun = await isolated.start(true);
+  const expected = await reserved(bun.port, false);
+  counts.reserved = expected.length;
+  await isolated.stop(bun.child);
+  if (!baseline) {
+    const rust = await isolated.start(false, { MSO_BUN_ORIGIN: "http://127.0.0.1:" + bun.port,
+      MSO_SURFACE_APPS_JSON: '[{"origin":"https://app.example.test"}]' });
+    assert.deepEqual(await reserved(rust.port, true), expected);
+    for (const Host of ["hermes.mso.example.com", "app.example.test"]) {
+      for (const path of paths) {
+        const r = await send(rust.port, path, { method: preflight ? "OPTIONS" : "GET", headers: { Host } });
+        assert.equal(r.status, 404);
+        assert.equal(r.headers["access-control-allow-origin"], undefined);
+      }
+    }
+  }
+} finally {
+  await isolated.close();
 }
 console.log(baseline ? "Bun discovery baseline" : "Native discovery matched with Bun stopped", counts);

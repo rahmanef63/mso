@@ -1,12 +1,17 @@
 //! Public OAuth discovery on the standalone development server.
+mod authority;
+mod origin;
+#[cfg(test)]
+mod tests;
 use axum::{
     body::Body,
-    http::{Method, StatusCode, Uri},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri},
     response::{IntoResponse, Response},
     routing::any,
-    Router,
+    Json, Router,
 };
-use mso_shell_core::ownership::DISCOVERY_OPTIONS;
+use mso_shell_core::ownership::{AUTHORIZATION_SERVER, DISCOVERY_OPTIONS};
+use serde::Serialize;
 use std::env;
 
 const CORS: [(&str, &str); 4] = [
@@ -18,6 +23,60 @@ const CORS: [(&str, &str); 4] = [
     ),
     ("access-control-max-age", "86400"),
 ];
+const SCOPES: [&str; 4] = ["read", "write", "exec", "offline_access"];
+
+#[derive(Serialize)]
+struct Authorization<'a> {
+    issuer: &'a str,
+    authorization_endpoint: String,
+    token_endpoint: String,
+    registration_endpoint: String,
+    response_types_supported: [&'static str; 1],
+    grant_types_supported: [&'static str; 2],
+    code_challenge_methods_supported: [&'static str; 1],
+    token_endpoint_auth_methods_supported: [&'static str; 1],
+    scopes_supported: [&'static str; 4],
+    authorization_response_iss_parameter_supported: bool,
+}
+
+#[derive(Serialize)]
+struct Resource<'a> {
+    resource: String,
+    authorization_servers: [&'a str; 1],
+    scopes_supported: [&'static str; 4],
+    bearer_methods_supported: [&'static str; 1],
+}
+
+fn document(path: &str, origin: &str) -> Response {
+    let mut response = if path == AUTHORIZATION_SERVER {
+        Json(Authorization {
+            issuer: origin,
+            authorization_endpoint: format!("{origin}/oauth/authorize"),
+            token_endpoint: format!("{origin}/oauth/token"),
+            registration_endpoint: format!("{origin}/oauth/register"),
+            response_types_supported: ["code"],
+            grant_types_supported: ["authorization_code", "refresh_token"],
+            code_challenge_methods_supported: ["S256"],
+            token_endpoint_auth_methods_supported: ["none"],
+            scopes_supported: SCOPES,
+            authorization_response_iss_parameter_supported: true,
+        })
+        .into_response()
+    } else {
+        Json(Resource {
+            resource: format!("{origin}/mcp"),
+            authorization_servers: [origin],
+            scopes_supported: SCOPES,
+            bearer_methods_supported: ["header"],
+        })
+        .into_response()
+    };
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json;charset=utf-8"),
+    );
+    (CORS, [(header::CACHE_CONTROL, "no-store")], response).into_response()
+}
 
 pub(crate) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
     DISCOVERY_OPTIONS.iter().fold(Router::new(), |app, path| {
@@ -31,21 +90,60 @@ fn enabled() -> bool {
         && env::var("NEXT_PUBLIC_OS_DEMO").as_deref() != Ok("1")
 }
 
-async fn read(method: Method, uri: Uri) -> Response {
-    if method != Method::OPTIONS {
-        return crate::routes::not_ported(uri).await.into_response();
-    }
-    let response = if enabled() {
-        (StatusCode::NO_CONTENT, CORS).into_response()
+async fn read(method: Method, uri: Uri, headers: HeaderMap) -> Response {
+    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+    let response = if method == Method::TRACE {
+        (
+            StatusCode::METHOD_NOT_ALLOWED,
+            [
+                (header::CACHE_CONTROL, "no-store"),
+                (header::CONNECTION, "close"),
+            ],
+        )
+            .into_response()
     } else {
-        (StatusCode::NOT_FOUND, Body::from("Not Found")).into_response()
+        match authority::classify(host) {
+            authority::Authority::Reserved => (StatusCode::NOT_FOUND, "Not Found").into_response(),
+            authority::Authority::Viewer => (
+                StatusCode::NOT_FOUND,
+                [
+                    ("cache-control", "no-store, no-transform"),
+                    ("cdn-cache-control", "no-store"),
+                    ("cloudflare-cdn-cache-control", "no-store"),
+                ],
+                "Not Found",
+            )
+                .into_response(),
+            authority::Authority::Cockpit => cockpit(method, uri, headers),
+        }
     };
+    // scripts/server-headers.mjs applies these even to rejections.
     (
         [
             ("x-content-type-options", "nosniff"),
+            ("strict-transport-security", "max-age=31536000"),
+            ("x-robots-tag", "noindex, nofollow, noarchive"),
+            ("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)"),
             ("x-mso-native-handler", "oauth_discovery"),
         ],
         response,
-    )
-        .into_response()
+    ).into_response()
+}
+
+fn cockpit(method: Method, uri: Uri, headers: HeaderMap) -> Response {
+    if !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS) {
+        // Machine protocol endpoints do not run the browser mutation gate.
+        (
+            StatusCode::METHOD_NOT_ALLOWED,
+            [(header::ALLOW, "GET, HEAD, OPTIONS")],
+            Json(serde_json::json!({"error":"Method Not Allowed"})),
+        )
+            .into_response()
+    } else if !enabled() {
+        (StatusCode::NOT_FOUND, Body::from("Not Found")).into_response()
+    } else if method == Method::OPTIONS {
+        (StatusCode::NO_CONTENT, CORS).into_response()
+    } else {
+        document(uri.path().trim_end_matches('/'), &origin::public(&headers))
+    }
 }
