@@ -68,6 +68,17 @@ try {
     .map(node => [node.offsetWidth || node.getBoundingClientRect().width, node.getBoundingClientRect().height]));
   assert.equal(geometry[0][1], 20);
   assert.deepEqual(geometry.slice(1), [[18,18],[9,20]]);
+  const metrics = () => docs.evaluate(el => {
+    const box = selector => el.querySelector(selector).getBoundingClientRect();
+    const kind = el.querySelector(".finder-cell-kind");
+    return [box(".entry-label").left - el.getBoundingClientRect().left,
+      box(".finder-cell-kind").width, parseFloat(getComputedStyle(kind).paddingRight),
+      box(".entry-row").right <= box(".file-selection").left];
+  });
+  assert.deepEqual(await metrics(), [51, 140, 16, true]);
+  await docs.hover();
+  assert.deepEqual(await metrics(), [51, 140, 55, true]);
+  await page.mouse.move(0, 0);
   // At the shell's maximum text scale the timestamp must still fit its column.
   const date = docs.locator(".finder-cell-date");
   assert.equal(await date.evaluate(el => el.clientWidth), 140);
