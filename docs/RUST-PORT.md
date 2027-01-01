@@ -36,7 +36,8 @@ An install that serves Bun directly, without the shell host, still gets every gr
 the TypeScript handlers stay until Bun is no longer an entry point.
 
 The [runtime app list](./progress/2027-01-01-rust-apps.md) is also native on the
-development server. The separate owner-only installation catalog stays in Bun.
+development server. Its [installation catalog](./progress/2027-01-01-catalog-cache.md)
+checks the owner on every read, including cache hits. Installed services keep the Bun handler.
 
 The [ownership table](../rust-shell/crates/mso-shell-core/src/ownership.rs) lists what Rust owns.
 The replacement [`mso-server` router](../rust-shell/crates/mso-server/src/lib.rs) serves the same
