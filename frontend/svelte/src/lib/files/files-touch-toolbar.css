@@ -91,8 +91,8 @@
     padding-inline-end: var(--search-size);
     margin-inline-end: 32px;
   }
-  & .files-tools > button, & .touch-modes button { min-height: var(--file-action); }
-  & .files-tools > button, & .touch-modes > button {
+  & .files-tools > button { min-height: var(--file-action); }
+  & .files-tools > button {
     padding: 0;
     border-radius: 999px;
     color: var(--text);
@@ -101,8 +101,7 @@
   & .files-tools > button[aria-label="View"] { flex: 1; }
   & .files-tools > button[aria-label="View"] svg { flex-shrink: 1; min-width: 0; }
   & .files-tools > button[aria-label="Actions"] { width: var(--file-action); }
-  & .files-tools > button svg, & .touch-modes svg, & .folder-search svg { width: 20px; height: 20px; }
-  & .touch-modes { display: none; }
+  & .files-tools > button svg, & .folder-search svg { width: 20px; height: 20px; }
 
   & .folder-search {
     display: grid;

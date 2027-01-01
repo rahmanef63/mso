@@ -81,13 +81,10 @@
   <hr />
   <button type="button" onclick={onToggleSortDir}>{@render glyph("direction")}Sort {sortDir === "asc" ? "descending" : "ascending"}</button>
 {/snippet}
-{#snippet views(icons = false, choices: readonly FilesViewMode[] = modes)}
-  {#each choices as mode}
-    <button type="button" class:file-command={icons && finder} title={viewModeLabel(mode)} aria-label={viewModeLabel(mode)}
-      aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>
-      {#if icons}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={FILE_VIEWS[mode].path}/></svg>
-      {:else}{viewModeLabel(mode)}{/if}
+{#snippet views()}
+  {#each modes as mode}
+    <button type="button" aria-pressed={viewMode === mode} onclick={() => onViewMode(mode)}>
+      {viewModeLabel(mode)}
     </button>
   {/each}
 {/snippet}
@@ -170,11 +167,10 @@
     {:else}
       {#if finder}
         <div class="file-modes" role="group" aria-label="Finder view mode">
-          {@render views(true)}
+          <FilesMenu label="View" view={FILE_VIEWS[viewMode]}>{@render views()}</FilesMenu>
         </div>
       {:else}
-        {#if ios}<div class="touch-modes" role="group" aria-label="View">{@render views(true)}</div>{/if}
-        <FilesMenu label="View">{@render views()}</FilesMenu>
+        <FilesMenu label="View" view={ios ? FILE_VIEWS[viewMode] : undefined}>{@render views()}</FilesMenu>
       {/if}
       {#if finder}
         <FinderActions {path} {onCopyPath} {newFolder} bind:fileType />

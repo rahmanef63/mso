@@ -170,8 +170,10 @@
   :global(.ios-shell) .ios-status-bar.workspace-header.is-native-app-spacer,
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell)
     .ios-status-bar.workspace-header.is-native-app-spacer {
-    height: env(safe-area-inset-top, 0px);
-    min-height: env(safe-area-inset-top, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+    /* Leave breathing room below a cutout, with no extra band on a flat screen. */
+    height: calc(var(--safe-top) + min(4px, var(--safe-top)));
+    min-height: calc(var(--safe-top) + min(4px, var(--safe-top)));
     padding: 0;
     overflow: hidden;
   }

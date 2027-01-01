@@ -72,21 +72,17 @@
     .files-shell.is-finder .finder-toolbar .files-location > button[aria-label="Edit path"] { order: -1; }
     .files-shell.is-finder .finder-toolbar :is(form.files-location, .files-location nav) { margin-inline-start: 12px; }
 
-    /* Treat the six modes as a single control, keeping each mode one click away. */
     .files-shell.is-finder .finder-toolbar .file-modes {
-      /* Match the approximate 32px pitch of #3858 when the title has room. */
-      gap: clamp(0px, 6cqi - 64px, 8px);
-      padding: 4px;
-      /* Separate view selection from the three-command group in Finder #3858. */
       margin-inline-end: 12px;
+      padding: 0;
       border-radius: var(--finder-action-radius);
-      background: transparent;
-      box-shadow: none;
+      background: var(--finder-pill);
+      box-shadow: var(--finder-edge);
     }
-    .files-shell.is-finder .finder-toolbar .file-modes .file-command { min-width: 24px; min-height: 28px; }
-    .files-shell.is-finder .finder-toolbar .file-modes .file-command[aria-pressed=true] {
-      background: color-mix(in srgb, var(--text) 12%, var(--panel-solid));
-      color: var(--text);
+    .files-shell.is-finder .finder-toolbar .file-modes > .file-command {
+      min-width: 52px;
+      min-height: var(--file-action);
+      gap: 2px;
     }
 
     /* Share the existing overflow actions with the compact toolbar. */

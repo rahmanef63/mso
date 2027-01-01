@@ -22,10 +22,13 @@
       const rect = trigger.getBoundingClientRect();
       const margin = touch ? 16 : 8;
       const gap = touch && panel.closest(".entry-menu-wrap") ? margin : 4;
-      const left = (viewport?.offsetLeft ?? 0) + margin;
-      const top = (viewport?.offsetTop ?? 0) + margin;
-      const right = left + (viewport?.width ?? window.innerWidth) - 2 * margin;
-      const bottom = top + (viewport?.height ?? window.innerHeight) - 2 * margin;
+      const bounds = touch && panel.closest(".ios-shell:not(.is-framed)") ? panel.closest(".files-shell")?.getBoundingClientRect() : null;
+      const x0 = viewport?.offsetLeft ?? 0;
+      const y0 = viewport?.offsetTop ?? 0;
+      const left = Math.max(x0, bounds?.left ?? 0) + margin;
+      const top = Math.max(y0, bounds?.top ?? 0) + margin;
+      const right = Math.min(x0 + (viewport?.width ?? window.innerWidth), bounds?.right ?? Infinity) - margin;
+      const bottom = Math.min(y0 + (viewport?.height ?? window.innerHeight), bounds?.bottom ?? Infinity) - margin;
       const spaceBelow = bottom - rect.bottom - gap;
       const spaceAbove = rect.top - top - gap;
       const up = spaceBelow < panel.scrollHeight && spaceAbove > spaceBelow;

@@ -24,6 +24,7 @@
     onTransferFromPrimary,
     onTransferToPrimary,
     onParkEntries,
+    previewPath,
     onPreviewFile,
     onClose,
   }: {
@@ -40,6 +41,7 @@
     onTransferFromPrimary: (mode: "copy" | "move", destDir: string) => void;
     onTransferToPrimary: (mode: "copy" | "move", fromDir: string, names: string[]) => void;
     onParkEntries: (dirPath: string, entries: FsEntryMeta[]) => void;
+    previewPath: string | null;
     onPreviewFile: (fullPath: string, listed: FsEntryMeta) => void;
     onClose: () => void;
   } = $props();
@@ -116,6 +118,12 @@
 
   let anchor = $state<string | null>(null);
 
+  let opener: { path: string; button: HTMLButtonElement } | undefined;
+  $effect(() => {
+    if (previewPath === null && opener?.button.isConnected) opener.button.focus();
+    if (previewPath !== opener?.path) opener = undefined;
+  });
+
   function activateItem(entry: FsEntryMeta, event: MouseEvent) {
     if (paneView.kind !== "ready") return;
     const action = pickAction(event, { tapOpens, again: anchor === entry.name });
@@ -129,7 +137,9 @@
     if (entry.kind === "dir") {
       void ctrl?.openDir(joinFsPath(paneView.path, entry.name));
     } else {
-      onPreviewFile(joinFsPath(paneView.path, entry.name), entry);
+      const path = joinFsPath(paneView.path, entry.name);
+      opener = { path, button: event.currentTarget as HTMLButtonElement };
+      onPreviewFile(path, entry);
     }
   }
 
@@ -181,7 +191,10 @@
         </button>
       {/if}
       <button type="button" class="compact-btn" onclick={() => void ctrl?.refresh()}>Refresh</button>
-      <button type="button" class="compact-btn" aria-label="Close split pane" onclick={onClose}>Close</button>
+      <button type="button" class="compact-btn" aria-label="Close split pane" onclick={(event) => {
+        event.currentTarget.closest<HTMLElement>(".files-shell")?.focus({ preventScroll: true });
+        onClose();
+      }}>Close</button>
     </div>
   </header>
 

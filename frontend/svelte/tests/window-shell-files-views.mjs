@@ -39,14 +39,12 @@ export async function checkFileViews({ browser, base }, viewport) {
     }, mobile ? "ios" : "macos");
     await page.goto("/files/home/fixture");
     const files = page.locator('.files-shell[data-files-state="ready"]');
-    const modes = files.locator(".file-modes:visible, .touch-modes:visible");
     const button = (scope, name) => scope.getByRole("button", { name, exact: true });
     async function choose(name) {
-      if (await modes.count()) await button(modes, name).click();
-      else {
-        await button(files, "View").click();
-        await button(files.locator(".files-popover:popover-open"), name).click();
-      }
+      const trigger = button(files, "View");
+      await trigger.click();
+      await button(files.locator(".files-popover:popover-open"), name).click();
+      await expect(trigger).toHaveAttribute("aria-description", "Current view: " + name);
     }
     await expect(files.locator(".list-thumbnail img")).toHaveCount(2);
     if (mobile) await expect(page.locator(".mobile-app-bar")).toHaveCSS("backdrop-filter", "none");

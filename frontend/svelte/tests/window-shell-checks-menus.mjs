@@ -134,8 +134,10 @@ async function exercise(ctx, shell) {
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
     } else await touchMenu(page);
-    const modes = files.locator(desktop ? ".file-modes" : ".touch-modes");
-    const switchView = (name) => modes.getByRole("button", { name, exact: true }).click();
+    const switchView = async (name) => {
+      await files.getByRole("button", { name: "View", exact: true }).click();
+      await files.locator(".files-popover:popover-open").getByRole("button", { name, exact: true }).click();
+    };
     await switchView("Icons");
     const tiles = files.locator(".icon-cell");
     await expect(tiles).toHaveCount(names.length);
