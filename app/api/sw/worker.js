@@ -7,14 +7,9 @@ const CACHE = "mso-__MSO_BUILD_ID__";
 // the comment above promises this never does.
 const ASSETS = ["/icon.svg","/icon-maskable.svg","/manifest.webmanifest","/app-icons/assistant.webp","/app-icons/claude.webp","/app-icons/code.webp","/app-icons/create.webp","/app-icons/docs.webp","/app-icons/files.webp","/app-icons/launchpad.webp","/app-icons/links.webp","/app-icons/mission-control.webp","/app-icons/monitor.webp","/app-icons/reel.webp","/app-icons/settings.webp","/app-icons/store.webp","/app-icons/studio.webp","/app-icons/terminal.webp","/app-icons/viewer.webp","/app-icons/macos/files.webp","/app-icons/windows/files.webp","/app-icons/macos/terminal.webp","/app-icons/windows/terminal.webp","/app-icons/macos/code.webp","/app-icons/windows/code.webp","/app-icons/macos/monitor.webp","/app-icons/windows/monitor.webp","/app-icons/macos/settings.webp","/app-icons/windows/settings.webp","/app-icons/macos/assistant.webp","/app-icons/windows/assistant.webp","/app-icons/macos/store.webp","/app-icons/windows/store.webp","/app-icons/macos/docs.webp","/app-icons/windows/docs.webp","/app-icons/macos/studio.webp","/app-icons/windows/studio.webp","/app-icons/macos/claude.webp","/app-icons/windows/claude.webp","/app-icons/macos/reel.webp","/app-icons/windows/reel.webp","/app-icons/macos/viewer.webp","/app-icons/windows/viewer.webp","/app-icons/macos/create.webp","/app-icons/windows/create.webp","/app-icons/macos/links.webp","/app-icons/windows/links.webp","/brand/official/camoufox.webp","/brand/official/hermes.webp","/brand/official/openclaw.webp","/brand/official/9router.webp","/brand/official/n8n.webp","/brand/official/dokploy.webp","/brand/official/cloudflare.webp","/brand/official/orca.webp","/brand/official/composio.webp","/brand/official/doku.webp"];
 self.addEventListener("install", (e) => {
-  // Do NOT skipWaiting here, and nothing on the client sends SKIP_WAITING either.
-  // The new worker stays in waiting until the browser retires the old one (all
-  // tabs closed) or the user reloads, so a deploy never swaps assets mid-session.
-  // The update itself is surfaced only in Settings, which reads the release tag.
+  // Let the browser activate updates after the previous worker releases its
+  // clients. A message must never replace assets under an open session.
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).catch(() => {})));
-});
-self.addEventListener("message", (e) => {
-  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(

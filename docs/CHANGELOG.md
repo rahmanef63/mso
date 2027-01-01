@@ -27,6 +27,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `pwa` prevent messages from activating a waiting service worker
 - `files` align Finder dividers to the 19px header cells
 - `update` restore frozen Svelte dependencies before rebuild verification
 - `files` use the available name width before the date gutter
