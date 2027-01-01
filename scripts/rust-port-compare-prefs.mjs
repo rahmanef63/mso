@@ -14,11 +14,12 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const bin = name => join(root, "rust-shell/target/debug", name);
 const scratch = mkdtempSync(join(tmpdir(), "mso-prefs-"));
 const home = join(scratch, "home");
-const file = join(home, "test prefs.json");
+const standard = process.argv.includes("--default-path");
+const file = standard ? join(home, ".mso/prefs.json") : join(home, "test prefs.json");
 const route = "/api/prefs";
 const children = [];
 const env = { PATH: process.env.PATH, HOME: home, NODE_ENV: "production",
-  OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_SESSION_SECRET: SECRET, OS_PREFS_PATH: "~/test prefs.json" };
+  OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_SESSION_SECRET: SECRET, ...(!standard && { OS_PREFS_PATH: "~/test prefs.json" }) };
 
 async function start(bun, settings = {}) {
   const port = await freePort();
@@ -56,7 +57,7 @@ const stores = [
   ["directory", null], ["unreadable", '{"private":true}'],
 ];
 function snapshot() {
-  const files = readdirSync(home).sort();
+  const files = readdirSync(standard ? join(home, ".mso") : home).sort();
   if (!existsSync(file)) return { files };
   const { ino, mtimeNs, ctimeNs, mode } = statSync(file, { bigint: true });
   return { files, ino, mtimeNs, ctimeNs, mode };
@@ -100,6 +101,10 @@ try {
   execFileSync(bin("mso-fixture-home"), [home], { stdio: "ignore" });
   const bun = await start(true);
   const baseline = await run(bun.port);
+  const post = ["delegated POST", { ...viewer, "Sec-Fetch-Site": "same-origin" }, 401, "", "POST"];
+  assert.equal((await request(bun.port, post)).status, 401);
+  assert.equal((await request(bun.port, ["empty POST", { ...signed(1), "Sec-Fetch-Site": "same-origin" },
+    400, "", "POST"])).status, 400);
   console.log("Bun baseline:", baseline.length, "cases");
   if (process.argv.includes("--baseline")) {
     console.log([0, 6, 9, 11, 12].map(i => baseline[i]));
@@ -112,6 +117,10 @@ try {
     assert.equal(failure.status, 502);
     assert.equal(failure.handler, null);
     const native = await start(false, settings);
+    const unported = await request(native.port, post);
+    assert.equal(unported.status, 404);
+    assert.equal(unported.handler, null);
+    assert.deepEqual(JSON.parse(unported.body), { error: "not_ported", path: route, owner: "bun" });
     const actual = await run(native.port);
     assert.deepEqual(actual, baseline.map(reply => ({ ...reply, handler: "prefs" })));
     console.log("Native with Bun stopped:", actual.length, "matched. Fallback and offline refusal passed.");
