@@ -39,6 +39,7 @@
   let batchMode = $state<"copy" | "move" | null>(null);
   let batchDest = $state("");
   let confirmBatchDelete = $state(false);
+  let showActions = $derived(!selectionMode || !confirmBatchDelete);
 
   // Rows must not move between the two clicks of a double click, so the bar waits out that window.
   let shown = $state(false);
@@ -112,6 +113,12 @@
   <span>{label}</span>
 {/snippet}
 
+{#snippet park()}
+  {#if onParkSelected}
+    <button type="button" class="compact-btn" disabled={busy} title="Park" onclick={onParkSelected}>{@render action("shelf", "Park")}</button>
+  {/if}
+{/snippet}
+
 {#if shown && selectedCount > 0}
   <div class="files-controls-wrap has-selection">
     <div class="batch-bar" role="region" aria-label="Selected items actions" data-batch-bar>
@@ -122,46 +129,45 @@
         {/if}
         {#if !listSelection}<button type="button" class="compact-btn" disabled={busy} onclick={onClearSelection}>Clear</button>{/if}
         <div class={["batch-operations", { confirming: confirmBatchDelete }]}>
-          {#if !selectionMode || !confirmBatchDelete}
-            <button type="button" class={["compact-btn", { primary: batchMode === "copy" }]} aria-expanded={batchMode === "copy"} title="Copy" disabled={busy} onclick={(e) => openBatchTransfer("copy", e.currentTarget)}>
-              {@render action("copy", "Copy")}
-            </button>
-            <button type="button" class={["compact-btn", { primary: batchMode === "move" }]} aria-expanded={batchMode === "move"} title="Move" disabled={busy} onclick={(e) => openBatchTransfer("move", e.currentTarget)}>
-              {@render action("transfer", "Move")}
-            </button>
-            {#if onParkSelected}
-              <button type="button" class="compact-btn" disabled={busy} title="Park" onclick={onParkSelected}>{@render action("shelf", "Park")}</button>
+          {#if showActions}
+            <div class="batch-group">
+              <button type="button" class={["compact-btn", { primary: batchMode === "copy" }]} aria-expanded={batchMode === "copy"} title="Copy" disabled={busy} onclick={(e) => openBatchTransfer("copy", e.currentTarget)}>
+                {@render action("copy", "Copy")}
+              </button>
+              <button type="button" class={["compact-btn", { primary: batchMode === "move" }]} aria-expanded={batchMode === "move"} title="Move" disabled={busy} onclick={(e) => openBatchTransfer("move", e.currentTarget)}>
+                {@render action("transfer", "Move")}
+              </button>
+              {#if selectedCount > 1}{@render park()}{/if}
+            </div>
+          {/if}
+          <div class="batch-group">
+            {#if showActions}
+              {#if selectedCount === 1}{@render park()}{/if}
+              {#if onOpenBatchRename && selectedCount >= 2}
+                <button type="button" class="compact-btn" disabled={busy} aria-label="Batch rename" title="Batch rename" onclick={onOpenBatchRename}>
+                  {@render action("rename", selectionMode ? "Rename" : "Batch rename")}
+                </button>
+              {/if}
+              <button type="button" class="compact-btn" disabled={busy} title="Zip" onclick={onBatchZip}>{@render action("zip", "Zip")}</button>
             {/if}
-            {#if onOpenBatchRename && selectedCount >= 2}
-              <button type="button" class="compact-btn" disabled={busy} aria-label="Batch rename" title="Batch rename" onclick={onOpenBatchRename}>
-                {@render action("rename", selectionMode ? "Rename" : "Batch rename")}
+            {#if confirmBatchDelete}
+              <button type="button" class="compact-btn danger" disabled={busy}
+                onclick={() => { confirmBatchDelete = false; onBatchDelete(); }}
+              >
+                Confirm delete ({selectedCount})
+              </button>
+              <button type="button" class="compact-btn" disabled={busy} {@attach focusBatchField} onclick={() => { confirmBatchDelete = false; }}>
+                Cancel
+              </button>
+            {:else}
+              <button type="button" class="compact-btn danger" disabled={busy}
+                bind:this={deleteTrigger} title="Delete" aria-label={`Delete (${selectedCount})`}
+                onclick={() => { batchMode = null; confirmBatchDelete = true; }}
+              >
+                {@render action("delete", selectionMode ? "Delete" : `Delete (${selectedCount})`)}
               </button>
             {/if}
-            <button type="button" class="compact-btn" disabled={busy} title="Zip" onclick={onBatchZip}>{@render action("zip", "Zip")}</button>
-          {/if}
-          {#if confirmBatchDelete}
-            <button
-              type="button"
-              class="compact-btn danger"
-              disabled={busy}
-              onclick={() => { confirmBatchDelete = false; onBatchDelete(); }}
-            >
-              Confirm delete ({selectedCount})
-            </button>
-            <button type="button" class="compact-btn" disabled={busy} {@attach focusBatchField} onclick={() => { confirmBatchDelete = false; }}>
-              Cancel
-            </button>
-          {:else}
-            <button
-              type="button"
-              class="compact-btn danger"
-              disabled={busy}
-              bind:this={deleteTrigger} title="Delete" aria-label={`Delete (${selectedCount})`}
-              onclick={() => { batchMode = null; confirmBatchDelete = true; }}
-            >
-              {@render action("delete", selectionMode ? "Delete" : `Delete (${selectedCount})`)}
-            </button>
-          {/if}
+          </div>
         </div>
       </div>
 
@@ -171,14 +177,8 @@
             {batchMode === "copy" ? "Copy selected to folder" : "Move selected to folder"}
           </label>
           <div class="inline-form-row">
-            <input
-              id={`${uid}-batch-dest`}
-              type="text"
-              bind:value={batchDest} {@attach focusBatchField}
-              disabled={busy}
-              placeholder={currentPath}
-              autocomplete="off"
-            />
+            <input id={`${uid}-batch-dest`} type="text" bind:value={batchDest} {@attach focusBatchField}
+              disabled={busy} placeholder={currentPath} autocomplete="off" />
             <button type="submit" class="primary compact-btn" disabled={busy}>
               {batchMode === "copy" ? "Copy here" : "Move here"}
             </button>
@@ -193,5 +193,5 @@
 {/if}
 
 <style>
-  .batch-operations { display: contents; }
+  .batch-operations, .batch-group { display: contents; }
 </style>

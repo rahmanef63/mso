@@ -118,7 +118,7 @@
     box-shadow: inset 0 0 0 1px var(--sep);
   }
   & .entry-name > .doc-card::before { content: ""; display: block; }
-  & .file-selection { margin-inline-start: calc(-1 * var(--list-inset)); }
+  & .file-selection { margin-inline-start: calc(var(--check-inset, 7px) - var(--list-inset)); }
   & .file-selection, & .entry-menu-btn {
     min-width: var(--touch-target);
     min-height: var(--list-pitch);
@@ -126,11 +126,11 @@
   & .entry-menu-btn { color: var(--accent); }
   & .entry-menu-btn svg { width: 24px; height: 24px; }
   & .entry-item:has(.file-selection)::after {
-    inset-inline-start: calc(var(--touch-target) + var(--list-icon) + var(--list-gap));
+    inset-inline-start: calc(var(--check-inset, 7px) + var(--touch-target) + var(--list-icon) + var(--list-gap));
   }
   /* Keep text usable in narrow windows and either half of Split View. */
   @container file-table (width < 21rem) {
-    & .entry-item { --list-icon: 30px; --list-inset: 10px; --list-gap: 8px; }
+    & .entry-item { --list-icon: 30px; --list-inset: 10px; --list-gap: 8px; --check-inset: 0px; }
   }
 
   & .entry-item:has(.entry-actions > .danger) { flex-wrap: wrap; }

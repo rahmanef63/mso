@@ -61,18 +61,22 @@
     flex: 1 1 100%;
     min-width: 0;
     display: flex;
-    align-items: stretch;
+    gap: clamp(8px, 100cqi - 300px, 24px);
+  }
+  & .batch-group {
+    display: flex;
+    flex: 3 1 0;
     border-radius: var(--touch-group-radius);
     background: var(--card);
     box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
     padding: 4px;
   }
-  & .batch-operations > button {
+  & .batch-group:has(> button:nth-child(2):last-child) { flex-grow: 2; }
+  & .batch-group > button {
     display: grid;
     justify-items: center;
     align-content: center;
     gap: 2px;
-    flex: 1 1 0;
     padding: 2px 0;
     border: none;
     color: var(--feature-action);
@@ -81,14 +85,19 @@
     font-weight: 510;
     line-height: 1.25;
   }
-  /* When the label would split a word at large text sizes, keep all
-     actions in reach and display the focused name below the icons. */
+  & .batch-operations:not(.confirming) button {
+    flex: 1 0 var(--touch-target);
+    min-width: min-content;
+    white-space: nowrap;
+  }
+  /* At large text sizes put the focused name above the row. The buttons
+     must stay under the finger when touch replaces keyboard focus. */
   @container touch-batch (width < 24em) {
     & .batch-operations:not(.confirming) {
       position: relative;
       & button svg { width: 24px; height: 24px; }
-      & button span { position: absolute; inset: auto 0 4px; clip-path: inset(50%); }
-      &:has(button:focus-visible) { padding-bottom: calc(4px + 1.4em); }
+      & button span { position: absolute; inset: 0 0 auto; clip-path: inset(50%); }
+      &:has(button:focus-visible) { padding-block-start: calc(4px + 1.4em); }
       & button:focus-visible span { clip-path: none; pointer-events: none; }
     }
   }
@@ -97,6 +106,7 @@
     font-size: var(--type-subhead);
     padding-inline: .5rem;
   }
+  & .batch-operations.confirming button:last-child { flex-shrink: 0; white-space: nowrap; }
   & .batch-operations .danger { color: var(--danger); }
   & .batch-actions button:is(:active, [aria-expanded=true]) { background: var(--fill); }
   & .batch-dest-form {

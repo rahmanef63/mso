@@ -9,6 +9,33 @@ async function touchTarget(control) {
   return box;
 }
 
+async function checkActionGroups(batch, viewport, count) {
+  const first = count === 1 ? ["Copy", "Move"] : ["Copy", "Move", "Park"];
+  const last = [count === 1 ? "Park" : "Batch rename", "Zip", `Delete (${count})`];
+  const groups = batch.locator(".batch-group");
+  assert.equal(await groups.count(), 2);
+  assert.equal(await batch.getByRole("button").count(), first.length + last.length);
+  const boxes = await Promise.all([groups.first().boundingBox(), groups.last().boundingBox()]);
+  assert.ok(boxes[1].x - boxes[0].x - boxes[0].width >= 8, "keep a visible gap between action groups");
+  const firstTarget = await touchTarget(button(batch, first[0]));
+  let end = 0;
+  for (const [index, names] of [first, last].entries()) {
+    for (const name of names) {
+      const action = button(groups.nth(index), name);
+      const target = await touchTarget(action);
+      assert.equal(target.y, firstTarget.y, "keep operations on one row");
+      assert.ok(target.x >= end);
+      end = target.x + target.width;
+      assert.ok(end <= viewport.width && target.y + target.height <= viewport.height);
+      assert.ok(await action.locator("span").evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return getComputedStyle(el).clipPath === "none" && box.height <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight));
+      }), `${name} must stay visible on one line`);
+    }
+  }
+  assert.ok(await batch.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+}
+
 export async function checkTouchSelection(page, files) {
   const batch = files.locator("[data-batch-bar]");
   await batch.waitFor();
@@ -16,23 +43,24 @@ export async function checkTouchSelection(page, files) {
   const clear = await touchTarget(button(files, "Clear"));
   const copy = await touchTarget(button(batch, "Copy"));
   assert.ok(clear.y + clear.height <= copy.y);
-  assert.ok(await batch.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  const list = files.locator('.entry-list[data-view-mode="list"]');
+  const listBox = await list.boundingBox();
+  const mark = await list.getByRole("checkbox", { checked: true }).boundingBox();
+  assert.equal(mark.x + mark.width / 2 - listBox.x, 29, "align checks to the standard inset");
+  const phone = page.viewportSize();
+  const narrow = { width: 320, height: 568 };
+  await checkActionGroups(batch, phone, 1);
+  await page.setViewportSize(narrow);
+  await checkActionGroups(batch, narrow, 1);
+  const compact = await list.getByRole("checkbox", { checked: true }).boundingBox();
+  assert.equal(compact.x + compact.width / 2 - (await list.boundingBox()).x, 22, "save space on narrow phones");
   await button(files, "Select all").press("Enter");
   assert.ok(await focused(button(files, "Clear")));
   assert.equal(await files.locator(".batch-count").textContent(), "3 selected");
 
-  const phone = page.viewportSize();
-  for (const viewport of [phone, { width: 320, height: 568 }]) {
+  for (const viewport of [phone, narrow]) {
     await page.setViewportSize(viewport);
-    const all = ["Copy", "Move", "Park", "Batch rename", "Zip", "Delete (3)"];
-    assert.equal(await batch.getByRole("button").count(), all.length);
-    const row = await Promise.all(all.map((name) => touchTarget(button(batch, name))));
-    for (const [index, target] of row.entries()) {
-      assert.equal(target.y, row[0].y, "keep all six operations on one row");
-      assert.ok(target.x >= (index ? row[index - 1].x + row[index - 1].width : 0));
-      assert.ok(target.x + target.width <= viewport.width && target.y + target.height <= viewport.height);
-    }
-    assert.ok(await batch.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    await checkActionGroups(batch, viewport, 3);
     await touchTarget(button(files, "Done"));
   }
   // Stress the narrowest supported view with an enlarged text preference.
@@ -46,6 +74,22 @@ export async function checkTouchSelection(page, files) {
   }
   await page.keyboard.press("Escape");
   assert.ok(await focused(button(batch, "Copy")));
+  for (const name of ["Copy", "Move", "Park", "Batch rename", "Zip", "Delete (3)"]) {
+    const action = button(batch, name);
+    if (name !== "Copy") await page.keyboard.press("Tab");
+    assert.ok(await focused(action));
+    await touchTarget(action);
+    assert.ok(await action.locator("span").evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return getComputedStyle(el).clipPath === "none" && rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight;
+    }), `show the focused ${name} caption at enlarged text size`);
+  }
+  // Changing from a keyboard caption to touch must not move Delete out from under the tap.
+  await button(batch, "Batch rename").focus();
+  await button(batch, "Delete (3)").tap();
+  await button(batch, "Confirm delete (3)").waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(button(batch, "Delete (3)")));
   await workspace.evaluate((el, value) => el.style.setProperty("--text-zoom", value), zoom);
   await page.setViewportSize(phone);
   for (const action of ["Copy", "Move", "Delete (3)"]) {
@@ -71,6 +115,9 @@ export async function checkTouchSplit(page, files) {
   for (const viewport of [tablet, { width: 820, height: 834 }]) {
     await page.setViewportSize(viewport);
     await touchTarget(filter);
+    const title = await pane.locator(".split-pane-title").boundingBox();
+    const actions = await pane.locator(".split-pane-actions").boundingBox();
+    assert.ok(actions.y >= title.y + title.height || actions.x >= title.x + title.width + 12);
     for (const name of ["Split back", "Split forward", "Split parent folder", "Refresh", "Close split pane"]) {
       await touchTarget(button(pane, name));
     }
