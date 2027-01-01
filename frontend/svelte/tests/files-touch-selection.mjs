@@ -207,11 +207,16 @@ export async function checkTouchSplit(page, files) {
   await docs.waitFor();
   await more("Stack");
   await more("Side");
+  const searchPrimary = files.getByRole("searchbox", { name: "Search primary folder · Home" });
+  await searchPrimary.focus();
+  const cancel = await touchTarget(button(files, "Cancel search"));
+  const assistant = await page.locator(".ios-sheet-stage > .mobile-app-bar .mab-ai").boundingBox();
+  assert.ok(cancel.x + cancel.width <= assistant.x, "expanded search leaves the shell controls clear");
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   const showSecondary = button(files, "Show secondary folder");
   await showSecondary.tap();
   await primary.waitFor({ state: "hidden" });
-  const searchPrimary = files.getByRole("searchbox", { name: "Search primary folder · Home" });
   assert.equal(await searchPrimary.getAttribute("placeholder"), "Search primary");
   await searchPrimary.focus();
   await primary.waitFor({ state: "visible" });
