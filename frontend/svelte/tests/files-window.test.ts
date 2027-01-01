@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_OVERSCAN, rebaseScrollTop, visibleRange } from "../src/lib/files/files-window.ts";
+import { DEFAULT_OVERSCAN, rebaseScrollTop, scrollToListRow, visibleRange } from "../src/lib/files/files-window.ts";
 
 // Windowed rendering arithmetic for the Files list. The mounted slice must cover
 // the viewport, stay inside the entry count, and reserve the exact scroll height
@@ -75,6 +75,28 @@ test("a 2000-entry directory mounts a bounded page, not every row", () => {
   const mounted = win.end - win.start;
   assert.ok(mounted <= Math.ceil(900 / rowH) + 2 * DEFAULT_OVERSCAN + 1, `mounted ${mounted}`);
   assert.ok(mounted < count / 10, `mounted ${mounted} of ${count}`);
+});
+
+test("offscreen jumps use the list offset inside the nearest scroll owner", (t) => {
+  const scroller = { clientHeight: 300, scrollTop: 700, getBoundingClientRect: () => ({ top: 100 }) };
+  const list = {
+    parentElement: { parentElement: scroller },
+    getBoundingClientRect: () => ({ top: 129 - scroller.scrollTop }),
+  } as unknown as HTMLElement;
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "getComputedStyle");
+  Object.defineProperty(globalThis, "getComputedStyle", {
+    configurable: true, value: (node: unknown) => ({ overflowY: node === scroller ? "auto" : "visible" }),
+  });
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis, "getComputedStyle", saved);
+    else Reflect.deleteProperty(globalThis, "getComputedStyle");
+  });
+  scrollToListRow(list, 1000, 20);
+  assert.equal(scroller.scrollTop, 29 + 1000 * 20 + 10 - 150);
+  scrollToListRow(list, -1, 20);
+  assert.ok(scroller.scrollTop > 0);
+  scrollToListRow(list, 1, 20);
+  assert.equal(scroller.scrollTop, 0);
 });
 
 test("the mounted count stays stable as the user scrolls a long list", () => {

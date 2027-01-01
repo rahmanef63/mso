@@ -6,6 +6,7 @@ import { launchChromium } from "./_browser-launch.mjs";
 // Mount the list alone with the same read-only callbacks as the primary pane.
 const script = `
   import { mount } from "svelte";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import List from "/src/lib/files/FilesListView.svelte";
   import "/src/styles.css";
   import "/src/lib/files/files.css";
@@ -13,11 +14,17 @@ const script = `
     name, kind: name.endsWith(".txt") ? "file" : "dir", size: 0,
   }));
   window.opened = [];
+  const selectedNames = new SvelteSet(["a.txt"]);
+  const preview = new SvelteMap();
+  window.closePreview = () => preview.clear();
   mount(List, { target: document.querySelector(".entry-pane"), props: {
     entries, listing: entries, dirPath: "/root", uid: "files", variant: "finder",
-    selectedNames: new Set(["a.txt"]), showHidden: false, busy: false,
-    onSelectNames() {}, onNavigatePath(path) { window.opened.push(path); },
-    onPreviewPath(path) { window.opened.push(path); },
+    selectedNames, showHidden: false, busy: false,
+    onSelectNames(names) { selectedNames.clear(); for (const name of names) selectedNames.add(name); },
+    onNavigatePath(path) { window.opened.push(path); },
+    get previewPath() { return preview.get("path") ?? null; },
+    get previewName() { return preview.get("path")?.split("/").pop() ?? null; },
+    onPreviewPath(path) { window.opened.push(path); preview.set("path", path); },
   }});
 `;
 const server = await createServer({
@@ -73,13 +80,48 @@ try {
   assert.equal(await child.getAttribute("data-entry-row"), null);
   await chevron.press("ArrowRight");
   assert.ok(await row("docs/sub").locator(".entry-row").evaluate(el => el === document.activeElement));
+  async function move(key, path) {
+    await page.keyboard.press(key);
+    const item = row(path).locator(".entry-row");
+    await item.waitFor();
+    assert.ok(await item.evaluate(el => el === document.activeElement), key + " focuses " + path);
+    assert.deepEqual(await page.locator("li.selected").evaluateAll(items => items.map(el => el.dataset.finderPath)),
+      ["/root/" + path], key + " selects that path alone");
+    assert.ok(await item.evaluate(el => {
+      const box = el.getBoundingClientRect(), table = el.closest(".finder-table-shell");
+      return box.top >= table.querySelector(".finder-list-head").getBoundingClientRect().bottom - 1
+        && box.bottom <= table.getBoundingClientRect().bottom + 1;
+    }), key + " reveals the selected entry below the sticky header");
+  }
+  await move("ArrowDown", "docs/a.txt");
+  assert.equal(await row("a.txt").locator(".entry-check").isChecked(), false);
+  await move("ArrowDown", "empty");
+  assert.equal(await row("empty").locator(".entry-check").isChecked(), true);
+  await move("ArrowUp", "docs/a.txt");
+  await move("ArrowUp", "docs/sub");
+  await page.keyboard.press("ArrowRight");
+  await row("docs/sub/a.txt").waitFor();
+  await move("ArrowRight", "docs/sub/sub");
+  await move("ArrowDown", "docs/sub/a.txt");
+  await move("ArrowDown", "docs/a.txt");
+  await move("ArrowUp", "docs/sub/a.txt");
+  await move("ArrowLeft", "docs/sub");
+  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   assert.ok(await docs.locator(".entry-row").evaluate(el => el === document.activeElement));
   await child.locator(".entry-row").dblclick();
   await row("docs/sub").locator(".entry-row").press("Enter");
   assert.deepEqual(await page.evaluate(() => window.opened), ["/root/docs/a.txt", "/root/docs/sub"]);
+  const preview = child.getByRole("button", { name: "Preview /root/docs/a.txt", exact: true });
+  await preview.click();
+  assert.equal(await page.evaluate(() => window.opened.at(-1)), "/root/docs/a.txt");
+  await page.evaluate(() => { document.activeElement.blur(); window.closePreview(); });
+  assert.ok(await child.locator(".entry-row").evaluate(el => document.activeElement === el));
+  await preview.press("Enter");
   await chevron.click();
   assert.equal(await child.count(), 0);
+  assert.equal(await row("a.txt").locator(".entry-row").getAttribute("aria-pressed"), "false");
+  await page.evaluate(() => window.closePreview());
   for (const [path, text] of [["empty","Empty folder"], ["broken","Could not load folder"]]) {
     await row(path).locator(".finder-chevron").click();
     await row(path).getByText(text).waitFor();
@@ -89,6 +131,14 @@ try {
   assert.ok(await page.locator("li").count() < 100);
   await page.locator(".finder-table-shell").evaluate(el => { el.scrollTop = el.scrollHeight; });
   await row("large/1999.txt").waitFor();
+  await row("large/1999.txt").locator(".entry-row").focus();
+  await move("ArrowDown", "a.txt");
+  await move("ArrowUp", "large/1999.txt");
+  await move("ArrowLeft", "large");
+  await move("ArrowRight", "large/0.txt");
+  await move("End", "a.txt");
+  await move("Home", "docs");
+  assert.ok(await page.locator("li").count() < 100);
   assert.deepEqual(errors, []);
   console.log("Finder List geometry, focus, expansion, scoped child opens, empty/error and 2000-row scrolling verified.");
 } finally {

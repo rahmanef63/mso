@@ -98,6 +98,16 @@ function scrollAncestor(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** Bring an unmounted row into the virtual window before focusing its real button. */
+export function scrollToListRow(spacer: HTMLElement, index: number, rowH: number): void {
+  if (!Number.isInteger(index) || index < 0 || !Number.isFinite(rowH) || rowH <= 0) return;
+  const scroller = scrollAncestor(spacer);
+  if (!scroller) return;
+  const listOffset = spacer.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  const center = listOffset + (index + 0.5) * rowH;
+  scroller.scrollTop = Math.max(0, center - scroller.clientHeight / 2);
+}
+
 /**
  * Scroll position of `spacer` inside its scrolling ancestor, expressed as an
  * offset *within the spacer*. The list sits below other chrome (toolbar, sort

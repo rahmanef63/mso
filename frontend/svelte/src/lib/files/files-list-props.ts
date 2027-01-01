@@ -13,6 +13,7 @@ export type ListProps = {
   selectedName: string | null;
   selectedNames: ReadonlySet<string>;
   previewName: string | null;
+  previewPath?: string | null;
   openMenuName: string | null;
   renamingName: string | null;
   renameDraft: string;

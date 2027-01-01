@@ -12,6 +12,16 @@ export function finderDisclosure(root: string) {
   const branches = folderBranches(root);
   const expanded = new SvelteSet<string>();
   let active = $state<string | null>(null);
+  let preview: string | null | undefined;
+
+  function previewChanged(path: string | null | undefined, visible: BranchRow[] | null,
+    focus: (fullPath: string, index: number) => void) {
+    const previous = preview;
+    preview = path;
+    if (!previous || path || previous !== active || !visible || document.activeElement !== document.body) return;
+    const index = visible.findIndex(item => item.fullPath === previous);
+    if (index >= 0) focus(previous, index);
+  }
 
   function rows(entries: readonly FsEntryMeta[], showHidden: boolean, sort: SortSpec) {
     const result: BranchRow[] = [];
@@ -47,34 +57,41 @@ export function finderDisclosure(root: string) {
       && (showHidden || !isHiddenEntry(entry))) ? "" : "Empty folder";
   }
 
-  function activateChild(row: BranchRow, event: MouseEvent, open?: (path: string) => void) {
+  function activateChild(row: BranchRow, event: MouseEvent | undefined, open?: (path: string) => void) {
     const action = pickAction(event, { again: active === row.fullPath });
     active = row.fullPath;
     if (action === "open") open?.(row.fullPath);
   }
 
-  function arrow(event: KeyboardEvent, row: BranchRow) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const right = event.key === "ArrowRight";
-    const current = (event.currentTarget as HTMLElement).closest("li");
-    if (right && row.entry.kind !== "dir") return;
-    if (expanded.has(row.fullPath) !== right) {
-      if (validateListedName(row.entry.name)) return;
-      toggle(row.fullPath);
-    } else if (right) {
-      const child = current?.nextElementSibling;
-      if (child?.getAttribute("data-finder-parent") === row.fullPath) child.querySelector<HTMLElement>(".entry-row")?.focus();
-    } else {
-      let parent = current?.previousElementSibling;
-      while (parent && parent.getAttribute("data-finder-path") !== row.parentPath) parent = parent.previousElementSibling;
-      parent?.querySelector<HTMLElement>(".entry-row")?.focus();
-    }
+  // Move through the projected rows, including entries outside the mounted slice.
+  // The directory shortcuts only know root basenames, so handle these keys locally.
+  function arrow(event: KeyboardEvent, row: BranchRow, index: number, visible: BranchRow[] | null,
+    select: (names: string[]) => void, focus: (path: string, index: number) => void) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const key = event.key;
+    let target = index;
+    if (key === "ArrowRight" && row.entry.kind === "dir" && !validateListedName(row.entry.name)) {
+      if (!expanded.has(row.fullPath)) toggle(row.fullPath);
+      else if (visible?.[index + 1]?.parentPath === row.fullPath) target++;
+    } else if (key === "ArrowLeft") {
+      if (expanded.has(row.fullPath)) toggle(row.fullPath);
+      else if (visible && row.depth) target = visible.findIndex(item => item.fullPath === row.parentPath);
+    } else if (!visible) return;
+    else if (key === "ArrowDown") target++;
+    else if (key === "ArrowUp") target--;
+    else if (key === "Home") target = 0;
+    else if (key === "End") target = visible.length - 1;
+    else return;
     event.preventDefault();
+    const next = visible?.[target];
+    if (target === index || !next) return;
+    active = next.depth ? next.fullPath : null;
+    select(next.depth ? [] : [next.entry.name]);
+    focus(next.fullPath, target);
   }
 
   return {
-    rows, toggle, status, expanded, activateChild, arrow,
+    rows, toggle, status, expanded, activateChild, arrow, previewChanged,
     get active() { return active; },
     clear() { active = null; },
     dispose: branches.dispose,

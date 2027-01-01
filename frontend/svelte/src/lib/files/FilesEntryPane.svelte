@@ -24,6 +24,7 @@
     selectedName,
     selectedNames,
     previewName,
+    previewPath,
     openMenuName,
     renamingName,
     renameDraft = $bindable(""),
@@ -61,6 +62,7 @@
     busy: boolean;
     selectedNames: ReadonlySet<string>;
     previewName: string | null;
+    previewPath?: string | null;
     openMenuName: string | null;
     renamingName: string | null;
     renameDraft: string;
@@ -128,7 +130,7 @@
   <FilesListView
     {listing} {showHidden} {onNavigatePath} {onPreviewPath}
     {onSelectNames} {entries} {dirPath} {busy} {variant} {uid}
-    {selectedName} {selectedNames} {previewName} {openMenuName} {renamingName}
+    {selectedName} {selectedNames} {previewName} {previewPath} {openMenuName} {renamingName}
     bind:renameDraft {confirmDeleteName} {sortField} {sortDir}
     onSortColumn={onSortColumn}
     onToggleSelect={onToggleSelect} onActivate={onActivate} onPreview={onPreview}
