@@ -24,7 +24,11 @@ async function checkActionGroups(batch, viewport, count) {
       const action = button(groups.nth(index), name);
       const target = await touchTarget(action);
       assert.equal(target.y, firstTarget.y, "keep operations on one row");
-      assert.ok(target.x >= end);
+      assert.ok(target.x >= end + (end ? 2 : 0), "separate adjacent touch targets");
+      assert.ok(await action.evaluate((el) => {
+        const box = el.querySelector("svg").getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), "the displayed icon must receive taps");
       end = target.x + target.width;
       assert.ok(end <= viewport.width && target.y + target.height <= viewport.height);
       assert.ok(await action.locator("span").evaluate((el) => {

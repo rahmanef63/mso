@@ -10,7 +10,7 @@
       --finder-action-radius: calc(var(--file-action) / 2);
       --finder-search-height: var(--file-action);
       --finder-pill: linear-gradient(var(--feature-panel), var(--panel-solid));
-      --finder-edge: 0 0 0 1px var(--border), 0 2px 6px var(--fill);
+      --finder-edge: 0 0 0 1px color-mix(in srgb, var(--border) 72%, transparent), 0 1px 3px var(--fill);
       /* Toolbar Search #28180, XL and Medium share a 130px field. */
       grid-template-columns: minmax(0, 1fr) auto 130px;
       column-gap: 8px;
@@ -76,10 +76,11 @@
     .files-shell.is-finder .finder-toolbar .file-modes {
       gap: 0;
       padding: 4px;
-      margin-inline-end: 4px;
+      /* Separate view selection from the three-command group in Finder #3858. */
+      margin-inline-end: 12px;
       border-radius: var(--finder-action-radius);
-      background: var(--finder-pill);
-      box-shadow: var(--finder-edge);
+      background: transparent;
+      box-shadow: none;
     }
     .files-shell.is-finder .finder-toolbar .file-modes .file-command { min-width: 24px; min-height: 28px; }
     .files-shell.is-finder .finder-toolbar .file-modes .file-command[aria-pressed=true] {

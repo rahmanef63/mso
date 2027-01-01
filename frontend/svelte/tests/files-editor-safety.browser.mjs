@@ -62,6 +62,11 @@ try {
       const button = (name) => reader.getByRole("button", { name, exact: true });
       const modes = reader.getByRole("group", { name: "Markdown view" });
       await modes.waitFor();
+      const viewport = await reader.boundingBox();
+      for (const element of [modes, reader.locator(".ql-meta-strip")]) {
+        const box = await element.boundingBox();
+        assert.ok(viewport.x + viewport.width - box.x - box.width >= 12, "keep the scrollbar off the reader card");
+      }
       assert.equal(await button("Formatted").getAttribute("aria-pressed"), "true");
       assert.ok(await reader.locator("[data-markdown-preview]").isVisible());
       await button("Source").press("Enter");

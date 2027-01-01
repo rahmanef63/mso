@@ -12,6 +12,7 @@ export async function checkPadGroups(page, files) {
   for (const [index, button] of buttons.entries()) {
     const box = await button.boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44);
+    if (index < 6) assert.ok(Math.abs(box.width - box.height) < 1, "each view has a square target");
     assert.ok(box.x + .1 >= end + (index === 6 ? 12 : 0), "views and actions stay separate");
     assert.ok(await button.evaluate(el => {
       const r = el.getBoundingClientRect();

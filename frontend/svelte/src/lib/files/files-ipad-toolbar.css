@@ -30,7 +30,7 @@
       background: transparent;
       box-shadow: none;
     }
-    & .touch-modes, & .files-tools::after {
+    & .touch-modes button, & .files-tools::after {
       background: var(--pill-fill);
       border-radius: var(--touch-group-radius);
       box-shadow: 0 0 0 1px var(--border), 0 2px 7px var(--fill);
@@ -47,17 +47,18 @@
     & .files-tools > button[aria-label="Actions"] { width: calc(var(--file-action) + 10px); }
     & .touch-modes {
       display: flex;
-      flex: 0 1 calc(6 * (var(--file-action) + 4px));
-      min-width: 0;
+      /* Keep the six direct views, using separate circular controls as in #6464. */
+      flex: 0 1 calc(6 * var(--file-action) + 5 * 8px);
+      justify-content: space-between;
+      min-width: calc(6 * var(--file-action));
       margin-inline-end: auto;
     }
     & .touch-modes button {
-      flex: 1;
+      flex: 0 0 var(--file-action);
       font-size: inherit;
       line-height: 1.33333;
       letter-spacing: -.01533em;
       min-width: var(--file-action);
-      background: transparent;
       border: 0;
     }
     & .touch-modes button[aria-pressed=true] {

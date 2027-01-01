@@ -8,20 +8,21 @@
     display: block;
     /* Do not carry the folder scroll offset into a short reader viewport. */
     overflow: clip;
-    padding: 10px 1rem 1rem;
+    padding: 0;
     background: var(--touch-sheet-bg);
   }
   & .files-main.has-preview > .preview-pane {
     display: grid;
     position: static;
     grid-template-columns: minmax(0, 1fr);
-    max-width: 648px;
+    /* Scroll at the edge of the sheet, outside the inset document and switcher. */
+    max-width: calc(648px + 2rem);
     max-height: none;
     margin-inline: auto;
     height: 100%;
     overflow: auto;
     align-content: start;
-    padding: 0;
+    padding: 10px 1rem 1rem;
     gap: 1rem;
     background: transparent;
     border: 0;
@@ -58,7 +59,12 @@
     --reader-width: calc(2 * var(--touch-target) + 28px);
   }
   & .mobile-app-bar.is-ios .mab-actions {
+    /* Keep Assistant and Close directly accessible on a single shell surface. */
     margin-inline-end: min(calc(var(--reader-width) + 8px), calc(100% - 3 * var(--touch-target) - 16px));
+    border-radius: var(--touch-target);
+    background: var(--glass-bg);
+    box-shadow: 0 1px 5px var(--fill), inset 0 0 0 1px var(--border);
+    & .mab-btn:not(:active) { background: transparent; box-shadow: none; }
   }
   & .files-shell.ios-reader .preview-actions {
     inset-inline: calc(var(--touch-leading) + 3 * var(--touch-target) + 24px) var(--touch-trailing);

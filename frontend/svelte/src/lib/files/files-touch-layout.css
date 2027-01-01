@@ -68,7 +68,7 @@
       margin-block-end: calc(4.75 * var(--touch-target));
     }
   }
-  & .empty-message h3 { font: inherit; }
+  & .empty-message h3 { font: inherit; font-weight: 510; }
   & .empty-message p { margin: 0; }
   & .empty-message :is(h3, p) { color: var(--muted); }
   @media (prefers-contrast: no-preference) and (forced-colors: none) {
@@ -78,7 +78,7 @@
   }
   & .folder-empty .primary {
     justify-self: start;
-    min-height: max(52px, var(--touch-target));
+    min-height: max(54px, var(--touch-target));
     border-radius: var(--touch-group-radius);
     margin-inline-start: min(16px, 4%);
     max-width: 96%;
