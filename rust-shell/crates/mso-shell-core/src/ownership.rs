@@ -9,14 +9,24 @@ pub enum Owner {
     Bun,
 }
 
+/// Viewer read on the development server only. The shell still forwards status.
+pub const STATUS: &str = "/api/status";
+
 /// Who is signed in: `GET` only, answered by the `mso-session` crate.
 pub const AUTH_ME: &str = "/api/auth/me";
 
 /// Viewer read on the development server only. Installed routing is unchanged.
 pub const APPS: &str = "/api/v1/apps";
 
+/// Installation metadata is an owner read on the development server only.
+pub const APP_CATALOG: &str = "/api/v1/app-catalog";
+
 /// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
 pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
+
+/// Owner-only history reads on the development server. Installed routing stays with Bun.
+pub const AUDIT: &str = "/api/v1/sys/audit";
+pub const ACTIVITY: &str = "/api/mcp/activity";
 
 /// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
@@ -24,6 +34,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
     // process, and the installer uses that to prove that Bun restarted.
     ("/api/health", Owner::Rust),
+    (STATUS, Owner::Rust),
     (MCP_CLIENT_METADATA, Owner::Rust),
     // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
     (crate::service_worker::PATH, Owner::Rust),
@@ -32,12 +43,15 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),
     (APPS, Owner::Rust),
+    (APP_CATALOG, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),
     (crate::fs_files::LIST, Owner::Rust),
     (crate::fs_files::SEARCH, Owner::Rust),
     // Thumbnails (`thumb=1`) are still made by Bun.
     (crate::fs_files::RAW, Owner::Rust),
+    (AUDIT, Owner::Rust),
+    (ACTIVITY, Owner::Rust),
 ];
 
 /// The runtime that serves `path` today.

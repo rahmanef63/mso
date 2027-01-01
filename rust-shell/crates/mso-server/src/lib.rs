@@ -11,11 +11,14 @@
 
 mod apps;
 pub mod auth_me;
+pub mod catalog;
 pub mod config;
 pub mod fixture;
 pub mod health;
+mod history;
 mod mcp_client;
 pub mod routes;
+mod status;
 pub mod sys;
 
 use std::sync::Arc;
@@ -83,11 +86,18 @@ pub fn app(
     bun: sys::BunOrigin,
     sessions: Arc<SessionSource>,
 ) -> Router {
+    let installation = catalog::routes(sessions.clone(), bun.clone());
     let identity = Router::new()
+        .route(mso_shell_core::ownership::AUDIT, any(history::read))
+        .route("/api/v1/sys/audit/", any(history::read))
+        .route(mso_shell_core::ownership::ACTIVITY, any(history::read))
+        .route("/api/mcp/activity/", any(history::read))
         .route(AUTH_ME, any(auth_me::read))
         .route(mso_shell_core::ownership::APPS, any(apps::read))
         .route("/api/v1/apps/", any(apps::read))
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
+        .route(mso_shell_core::ownership::STATUS, any(status::read))
+        .route("/api/status/", any(status::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES
         .iter()
@@ -111,4 +121,5 @@ pub fn app(
         .route("/sw.js", get(worker))
         .fallback(routes::not_ported)
         .with_state(runtime)
+        .merge(installation)
 }

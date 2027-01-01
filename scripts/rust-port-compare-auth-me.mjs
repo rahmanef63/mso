@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// Shadow comparison for GET /api/auth/me (docs/RUST-PORT.md, "Porting one route group").
+// Shadow comparison for GET /api/auth/me and /api/status (docs/RUST-PORT.md, "Porting one route group").
 // Starts Bun on a synthetic home, one shell host that forwards to it, one that checks the
 // session in Rust, and the replacement server. Sends each of them the same requests, also
 // while the device store changes, and exits 1 on a difference. Loopback only; it never reads
 // the real ~/.mso or .env.local, and prints no token.
 //
 //   cargo build --release -p mso-shell-host -p mso-server   (in rust-shell/)
-//   bun scripts/rust-port-compare-auth-me.mjs [--json]
+//   bun scripts/rust-port-compare-auth-me.mjs [--json] [--debug]
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SECRET, comparable, device, freePort, ready, send, sendHead, session } from "./lib/rust-port-shadow.mjs";
+import { SECRET, comparable, device, freePort, ready, send, sendHead, session, statusCases } from "./lib/rust-port-shadow.mjs";
+import { compareHistory, historyAfterRevocation, historyWithoutBun } from "./lib/rust-port-history.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const bin = (name) => path.join(root, "rust-shell/target/release", name);
+const bin = (name) => path.join(root, "rust-shell/target", process.argv.includes("--debug") ? "debug" : "release", name);
 const ME = "/api/auth/me";
 const dir = mkdtempSync(path.join(tmpdir(), "mso-port-auth-me-"));
 const home = path.join(dir, "home");
@@ -59,6 +60,20 @@ async function compare(name, options, { by = "rust", target = ME, signedIn, serv
   rows.push({ name, status: bun.status, signedIn: bun.status === 200 && bun.body ? JSON.parse(bun.body).authenticated : null, by, same });
 }
 
+// Compare the development server directly. The installed shell still proxies status.
+async function compareStatus(port) {
+  const fields = ["content-type", "cache-control", "x-content-type-options", "allow"];
+  const snapshot = r => JSON.stringify([r.status, r.body, ...fields.map(k => r.headers[k])]);
+  for (const [name, headers, expected, suffix = "", method = "GET", by = "rust"] of statusCases()) {
+    const [bun, rust] = await Promise.all([port, ports.server].map(p => send(p, "/api/status" + suffix, { headers, method })));
+    const same = snapshot(bun) === snapshot(rust);
+    if (!same || bun.status !== expected || handler(rust) !== (by === "rust" ? "status" : null)) {
+      problems.push(`status ${name}: Bun ${snapshot(bun)} vs server ${snapshot(rust)} (${handler(rust)})`);
+    }
+    rows.push({ name: "status " + name, status: bun.status, by, same });
+  }
+}
+
 async function compareSessions() {
   const yes = { signedIn: true }; const no = { signedIn: false }; const viaBun = { signedIn: false, by: "bun" };
   for (const [role, n] of [["owner", 1], ["operator", 2], ["viewer", 3]]) await compare(`signed in as ${role}`, cookie(session({ device_id: device(n) })), yes);
@@ -99,13 +114,15 @@ async function compareRequests() {
   await compare("loopback host name", { headers: { Cookie: good, Host: "127.0.0.1:4174" } }, { signedIn: true });
 }
 
-async function compareLiveChanges() {
+async function compareLiveChanges(bunPort) {
   const token = cookie(session());
   const approved = JSON.parse(original).approved;
   const owner = (change) => ({ approved: { ...approved, [device(1)]: { ...approved[device(1)], ...change } } });
   writeStore(owner({ role: "viewer" })); await compare("role lowered a moment ago", token, { signedIn: true });
+  await historyAfterRevocation(bunPort, ports.server, token.headers);
   writeStore(owner({ label: "Renamed · <script>" })); await compare("device renamed", token, { signedIn: true });
   writeStore(owner({ sessionsRevokedAt: Date.now() })); await compare("signed out a moment ago", token, { signedIn: false });
+  await historyAfterRevocation(bunPort, ports.server, token.headers);
   writeStore({ approved: {} }); await compare("device removed", token, { signedIn: false });
   for (const text of ["{", "[]", JSON.stringify({ approved: [] })]) { writeStore(text); await compare(`corrupt store ${text}`, token, { by: "bun" }); }
   writeStore(original);
@@ -146,7 +163,8 @@ try {
   writeFileSync(path.join(dir, "assets/index.html"), "<!doctype html><title>fixture</title>");
   execFileSync(bin("mso-fixture-home"), [home], { stdio: "ignore" });
   original = readFileSync(storeFile, "utf8");
-  const settings = { OS_SESSION_SECRET: SECRET, OS_PUBLIC_ORIGIN: "https://mso.example.com" };
+  const settings = { OS_SESSION_SECRET: SECRET, OS_PUBLIC_ORIGIN: "https://mso.example.com",
+    USER: "fixture-user", OS_FS_READ_ROOTS: " ~ :~/a/../b/::relative/../path: ~/b/ ", OS_FS_WRITE_ROOTS: "  " };
   writeFileSync(envFile, Object.entries(settings).map(([name, value]) => `${name}=${value}\n`).join(""), { mode: 0o600 });
   const bunPort = await freePort();
   ports = { viaBun: await freePort(), viaRust: await freePort(), server: await freePort() };
@@ -158,19 +176,28 @@ try {
   const host = ["--assets", path.join(dir, "assets"), "--api-origin", origin, "--session-env", envFile];
   start(bin("mso-shell-host"), [...host, "--port", String(ports.viaBun), "--no-native-session"]);
   start(bin("mso-shell-host"), [...host, "--port", String(ports.viaRust)]);
-  start(bin("mso-server"), [], { MSO_SERVER_PORT: String(ports.server), MSO_BUN_ORIGIN: origin, ...settings });
+  start(bin("mso-server"), [], { MSO_HOME: path.join(home, ".mso"), MSO_SERVER_PORT: String(ports.server), MSO_BUN_ORIGIN: origin, ...settings });
   await ready(bunPort, "/api/health");
   await Promise.all([ready(ports.viaBun, "/healthz"), ready(ports.viaRust, "/healthz"), ready(ports.server, "/api/health")]);
+  // Also compares the two owner history reads against the real Bun router.
+  await compareHistory(home, bunPort, ports.server, rows);
 
+  await compareStatus(bunPort);
   await compareSessions();
   await compareRequests();
-  await compareLiveChanges();
+  await compareLiveChanges(bunPort);
   await compareSettings();
   timing = await timeBoth();
   bun.kill("SIGKILL");
   await new Promise((resolve) => bun.once("exit", resolve));
+  const available = await send(ports.server, "/api/status", cookie(session()));
+  const uncertain = await send(ports.server, "/api/status", cookie("invalid"));
+  if (available.status !== 200 || handler(available) !== "status" || uncertain.status !== 502 || handler(uncertain)) {
+    problems.push("status without Bun must serve known sessions and fail closed for uncertain ones");
+  }
   const [viaBun, viaRust] = await Promise.all([ports.viaBun, ports.viaRust].map((port) => send(port, ME, cookie(session()))));
   withoutBun = { viaBun: `${viaBun.status} ${viaBun.body}`, viaRust: `${viaRust.status} ${viaRust.body}` };
+  await historyWithoutBun(ports.server);
 } catch (error) {
   problems.push(error instanceof Error ? error.message : String(error));
 } finally {

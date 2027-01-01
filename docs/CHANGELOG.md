@@ -8,6 +8,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` serve owner audit and MCP activity history with bounded reads
+- `server` serve the viewer status read in Rust with Bun session fallback
+- `server` serve the owner installation catalog on the development router
 - `server` serve runtime apps and record the owner catalog contract
 - `rust` gate optional changelog reads on a live session and matching checkout
 - `rust` serve the versioned browser worker on loopback with explicit cockpit opt-in
@@ -25,6 +28,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Fixed**
 
 - `files` align Finder dividers to the 19px header cells
+- `update` restore frozen Svelte dependencies before rebuild verification
 - `files` use the available name width before the date gutter
 - `files` align Finder labels and preserve the full idle Kind column
 - `dock` dismiss restored pointer labels without hiding keyboard hints
@@ -67,6 +71,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` cover host scope and denied reads in shared status fixtures
 - `server` keep catalog availability local to each synthetic preload
 - `mcp` retain response digests and headers for archived parity checks
 - `files` share touch geometry helpers within the file size limit
@@ -78,6 +83,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `files` capture repeatable review paths and known limits
+
+**Chores**
+
+- `server` separate history imports and dependencies from pending drafts
 
 **Other**
 
