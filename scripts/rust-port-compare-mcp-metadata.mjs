@@ -3,6 +3,7 @@
 // Build mso-server (including mso-fixture-home) in rust-shell first.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +57,14 @@ try {
     else {
       const actual = await probe(origin, true); // Bun has already exited.
       assert.deepEqual(actual, baseline, origin || "unset");
-      console.log(JSON.stringify({ origin, count: actual.length, statuses: actual.map(r => r.status) }));
+      // Keep the reviewed headers and a digest per case so an archived Bun response
+      // can be checked later without having to start either runtime.
+      const receipts = actual.map(({ status, body, headers }, index) => ({
+        index, method: cases[index][1].method ?? "GET", target: cases[index][0], status,
+        bodySha256: createHash("sha256").update(body, "utf8").digest("hex"),
+        headers,
+      }));
+      console.log(JSON.stringify({ origin, count: actual.length, statuses: actual.map(r => r.status), receipts }));
     }
   }
 } finally { rmSync(scratch, { recursive: true, force: true }); }
