@@ -9,6 +9,9 @@ pub enum Owner {
     Bun,
 }
 
+/// Viewer read on the development server only. The shell still forwards status.
+pub const STATUS: &str = "/api/status";
+
 /// Who is signed in: `GET` only, answered by the `mso-session` crate.
 pub const AUTH_ME: &str = "/api/auth/me";
 
@@ -24,6 +27,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
     // process, and the installer uses that to prove that Bun restarted.
     ("/api/health", Owner::Rust),
+    (STATUS, Owner::Rust),
     (MCP_CLIENT_METADATA, Owner::Rust),
     // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
     (crate::service_worker::PATH, Owner::Rust),

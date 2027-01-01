@@ -16,6 +16,7 @@ pub mod fixture;
 pub mod health;
 mod mcp_client;
 pub mod routes;
+mod status;
 pub mod sys;
 
 use std::sync::Arc;
@@ -88,6 +89,8 @@ pub fn app(
         .route(mso_shell_core::ownership::APPS, any(apps::read))
         .route("/api/v1/apps/", any(apps::read))
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
+        .route(mso_shell_core::ownership::STATUS, any(status::read))
+        .route("/api/status/", any(status::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES
         .iter()
