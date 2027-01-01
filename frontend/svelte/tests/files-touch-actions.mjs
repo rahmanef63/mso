@@ -1,6 +1,40 @@
 import assert from "node:assert/strict";
 
+export async function checkPadGroups(page, files) {
+  const toolbar = files.locator(".ios-files-top");
+  const modes = toolbar.locator(".touch-modes > button");
+  const actions = toolbar.getByRole("button", { name: "Actions", exact: true });
+  const search = toolbar.getByRole("searchbox");
+  const filter = toolbar.getByLabel("Filter by file type");
+  assert.equal(await modes.count(), 6);
+  const buttons = [...await modes.all(), actions, search, filter];
+  let end = 0;
+  for (const [index, button] of buttons.entries()) {
+    const box = await button.boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44);
+    assert.ok(box.x + .1 >= end + (index === 6 ? 12 : 0), "views and actions stay separate");
+    assert.ok(await button.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }), "a visible tool receives the center tap");
+    end = box.x + box.width;
+  }
+  const first = await actions.boundingBox();
+  assert.equal(Math.round(end - first.x), 160);
+  await actions.tap();
+  const panel = toolbar.locator(".files-popover:popover-open");
+  await panel.waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  await search.tap();
+  await search.fill("file.txt");
+  await search.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert.ok(await modes.first().isVisible());
+}
+
 export async function checkTouchActions(page, files, menu, pad) {
+  if (pad) await checkPadGroups(page, files);
   const trigger = await menu.boundingBox();
   assert.ok(trigger.width >= 44 && trigger.height >= 44);
   await menu.tap();

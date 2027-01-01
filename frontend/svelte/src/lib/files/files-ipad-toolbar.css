@@ -1,0 +1,92 @@
+.ios-shell[data-device-form="ipad"] .files-shell.is-ios-files .files-toolbar.ios-files-top {
+  --title-start: 20px;
+  --title-gap: 14px;
+
+  & .files-location nav > strong::after {
+    content: attr(title);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+    font-size: calc(.9375rem * var(--text-zoom, 1));
+    line-height: 1.33333;
+    font-weight: 510;
+    letter-spacing: -.01533em;
+    color: var(--muted);
+  }
+  /* The shell keeps Back on the left and two separate controls on the right.
+     Keep the six direct views together, apart from the three folder controls. */
+  @container touch-header (width >= 43rem) {
+    & .files-tools, & .folder-search:not(.editing) {
+      --tools-end: calc(var(--touch-trailing) + 2 * var(--file-action) + 20px);
+      --search-size: calc(2 * var(--file-action) + 18px);
+    }
+    & .files-tools {
+      position: relative;
+      isolation: isolate;
+      justify-self: stretch;
+      width: auto;
+      margin-inline: calc(var(--touch-leading) + var(--file-action) + 12px) var(--tools-end);
+      background: transparent;
+      box-shadow: none;
+    }
+    & .touch-modes, & .files-tools::after {
+      background: var(--pill-fill);
+      border-radius: var(--touch-group-radius);
+      box-shadow: 0 0 0 1px var(--border), 0 2px 7px var(--fill);
+    }
+    & .files-tools::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: calc(3 * var(--file-action) + 28px);
+      z-index: -1;
+      pointer-events: none;
+    }
+    & .files-tools > button[aria-label="View"] { display: none; }
+    & .files-tools > button[aria-label="Actions"] { width: calc(var(--file-action) + 10px); }
+    & .touch-modes {
+      display: flex;
+      flex: 0 1 calc(6 * (var(--file-action) + 4px));
+      min-width: 0;
+      margin-inline-end: auto;
+    }
+    & .touch-modes button {
+      flex: 1;
+      font-size: inherit;
+      line-height: 1.33333;
+      letter-spacing: -.01533em;
+      min-width: var(--file-action);
+      background: transparent;
+      border: 0;
+    }
+    & .touch-modes button[aria-pressed=true] {
+      color: var(--feature-action);
+      font-weight: 700;
+      position: relative;
+      isolation: isolate;
+    }
+    & .touch-modes button[aria-pressed=true]::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: inherit;
+      background: var(--fill);
+      z-index: -1;
+    }
+    & .folder-search:not(.editing) {
+      /* The live controls sit above the trailing background of .files-tools. */
+      z-index: 1;
+      justify-self: end;
+      margin-inline: 0 var(--tools-end);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+/* The transparent window controls sit above the embedded Files toolbar.
+   A glass filter here obscures all six view icons although clicks pass through. */
+.ios-shell[data-sheet-app="files"] .ios-sheet-stage > .mobile-app-bar.is-ios.is-pad {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
