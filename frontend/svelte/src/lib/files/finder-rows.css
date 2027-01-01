@@ -80,7 +80,7 @@
       & .finder-col-btn:not(.is-name)::before {
         content: "";
         position: absolute;
-        inset: 4px auto 4px 0;
+        inset: 4px auto 5px 0;
         width: 1px;
         background: var(--sep);
       }
