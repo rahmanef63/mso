@@ -2,29 +2,30 @@ import assert from "node:assert/strict";
 
 export async function checkPadGroups(page, files) {
   const toolbar = files.locator(".ios-files-top");
-  const modes = toolbar.locator(".touch-modes > button");
+  const view = toolbar.getByRole("button", { name: "View", exact: true });
   const actions = toolbar.getByRole("button", { name: "Actions", exact: true });
   const search = toolbar.getByRole("searchbox");
   const filter = toolbar.getByLabel("Filter by file type");
-  assert.equal(await modes.count(), 6);
-  const buttons = [...await modes.all(), actions, search, filter];
+  const buttons = [view, actions, search, filter];
   let end = 0;
   for (const [index, button] of buttons.entries()) {
     const box = await button.boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44);
-    if (index < 6) assert.ok(Math.abs(box.width - box.height) < 1, "each view has a square target");
-    assert.ok(box.x + .1 >= end + (index === 6 ? 12 : 0), "views and actions stay separate");
+    assert.ok(box.x + .1 >= end + (index === 1 ? 12 : 0), "views and actions stay separate");
     assert.ok(await button.evaluate(el => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     }), "a visible tool receives the center tap");
     end = box.x + box.width;
   }
-  if ((await toolbar.boundingBox()).width >= 800) {
-    const start = await modes.first().boundingBox();
-    const next = await modes.nth(1).boundingBox();
-    assert.equal(Math.round(next.x - start.x), 56, "roomy tablet view spacing");
-  }
+  await view.tap();
+  const picker = toolbar.locator('.files-popover:popover-open[aria-label="View"]');
+  await picker.waitFor();
+  assert.deepEqual((await picker.locator("button").allTextContents()).map(t => t.trim()), ["Icons", "List", "Columns", "Gallery", "Details", "Tree"]);
+  assert.equal(await picker.locator('[aria-pressed="true"]').count(), 1);
+  assert.ok(await picker.locator("button").evaluateAll(items => items.every(el => el.offsetHeight >= 44)));
+  await page.keyboard.press("Escape");
+  assert.ok(await view.evaluate(el => el === document.activeElement));
   const first = await actions.boundingBox();
   assert.equal(Math.round(end - first.x), 160);
   await actions.tap();
@@ -36,7 +37,7 @@ export async function checkPadGroups(page, files) {
   await search.fill("file.txt");
   await search.press("Escape");
   assert.equal(await search.inputValue(), "");
-  assert.ok(await modes.first().isVisible());
+  assert.ok(await view.isVisible());
 }
 
 export async function checkTouchActions(page, files, menu, pad) {

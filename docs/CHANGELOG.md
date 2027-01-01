@@ -20,6 +20,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `files` keep Control Center clear of the phone cutout and accessible by keyboard
+- `files` describe the selected view and scroll the split opener fully into view
+- `files` group view choices, restore split focus and respect phone insets
 - `files` keep enlarged selection labels visible and space view controls
 - `files` keep folder feedback clear of selection targets on short screens
 - `files` keep shell sizing rules and reader toolbar ownership consistent

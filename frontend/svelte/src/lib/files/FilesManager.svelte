@@ -176,7 +176,7 @@
           </div>
         {/if}
         {#if atlasUi.workspace.splitOpen}
-          <FilesSplitPane {uid} tapOpens={isMobileVariant} initialPath={atlasUi.workspace.splitPath} primaryPath={ready.path} primarySelectedNames={[...visibleSelection]} active={atlasUi.workspace.activePane === "secondary"}
+          <FilesSplitPane {uid} previewPath={ready.preview.kind === "idle" ? null : ready.preview.path} tapOpens={isMobileVariant} initialPath={atlasUi.workspace.splitPath} primaryPath={ready.path} primarySelectedNames={[...visibleSelection]} active={atlasUi.workspace.activePane === "secondary"}
             splitDirection={atlasUi.workspace.splitDirection} refreshSignal={atlasUi.splitRefreshSeq} onFocusPane={() => { atlasUi.workspace = setActivePane(atlasUi.workspace, "secondary"); }}
             onPathChange={atlas.updateSplitPath} onToggleDirection={() => atlas.toggleSplit(atlasUi.workspace.splitDirection === "horizontal" ? "vertical" : "horizontal")}
             onTransferFromPrimary={(m, dest) => void atlas.transferAcrossPanes(m, ready.path, [...visibleSelection], dest)} onTransferToPrimary={(m, from, names) => void atlas.transferAcrossPanes(m, from, names, ready.path)}

@@ -139,12 +139,17 @@ export async function finderPanel(frame, fits) {
     ]);
     assert.ok(tools.x + tools.width + 8 <= field.x, "the tools leave a gap before Search");
     assert.ok(field.x + field.width <= frameBox.x + frameBox.width - 8, "Search clears the resize edge");
-    await expect(toolbar.locator(".file-modes button:visible")).toHaveCount(compact ? 0 : 6);
-    if (width === 1200) {
-      const modes = toolbar.locator(".file-modes button");
-      const first = await modes.first().boundingBox();
-      const next = await modes.nth(1).boundingBox();
-      assert.equal(Math.round(next.x - first.x), 32, "use the available width between Finder modes");
+    const view = toolbar.locator(".file-modes > button:visible");
+    await expect(view).toHaveCount(compact ? 0 : 1);
+    if (!compact) {
+      await view.press("ArrowDown");
+      const modes = toolbar.locator(".file-modes .files-popover:popover-open button");
+      await expect(modes).toHaveCount(6);
+      await expect(modes.first()).toBeFocused();
+      await modes.first().press("End");
+      await expect(modes.last()).toBeFocused();
+      await modes.last().press("Escape");
+      await expect(view).toBeFocused();
     }
     if (width === 800 || width === 1200) {
       const more = toolbar.getByRole("button", { name: "More commands" });

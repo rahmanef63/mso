@@ -55,7 +55,7 @@ async function views(shell) {
   await checkWindowGrip(t, frame, shell);
   await checkExternalDrop(t, frame, root);
   const show = async (view) => {
-    if (shell === "windows") await t.files.getByRole("button", { name: "View", exact: true }).click();
+    await t.files.getByRole("button", { name: "View", exact: true }).click();
     await t.files.getByRole("button", { name: view, exact: true }).first().click();
     if (shell === "windows") await t.page.keyboard.press("Escape");
   };

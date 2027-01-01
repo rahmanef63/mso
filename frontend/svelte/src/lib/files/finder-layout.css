@@ -130,6 +130,13 @@
       }
     }
   }
+  /* Both directories share the reader. Keep the third pane out of the auto grid. */
+  .files-shell.is-finder .files-main.has-split.has-preview {
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    &.has-split-vertical { grid-template-rows: repeat(2, minmax(0, 1fr)) minmax(0, 2fr); }
+    & > .preview-pane { grid-column: 1 / -1; align-self: stretch; }
+    & .preview-actions > .file-command svg { width: 16px; height: 16px; }
+  }
   @container files-shell (min-width: 800px) {
     /* Keep the inspector inside the existing window and let its body scroll.
        A stack of full-width facts also works for translated kind names. */
