@@ -12,6 +12,9 @@ pub enum Owner {
 /// Who is signed in: `GET` only, answered by the `mso-session` crate.
 pub const AUTH_ME: &str = "/api/auth/me";
 
+/// Viewer read on the development server only. Installed routing is unchanged.
+pub const APPS: &str = "/api/v1/apps";
+
 /// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
 pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
 
@@ -28,6 +31,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (crate::sys_api::STATS, Owner::Rust),
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),
+    (APPS, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),
     (crate::fs_files::LIST, Owner::Rust),

@@ -9,6 +9,7 @@
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
 
+mod apps;
 pub mod auth_me;
 pub mod config;
 pub mod fixture;
@@ -84,6 +85,8 @@ pub fn app(
 ) -> Router {
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
+        .route(mso_shell_core::ownership::APPS, any(apps::read))
+        .route("/api/v1/apps/", any(apps::read))
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES

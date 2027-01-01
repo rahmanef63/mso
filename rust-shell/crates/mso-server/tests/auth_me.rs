@@ -19,8 +19,17 @@ const SIGNED_OUT: &str =
     r#"{"authenticated":false,"deviceId":null,"deviceLabel":null,"role":null}"#;
 
 async fn call(bun: BunOrigin, sessions: SessionSource, cookie: &str) -> (StatusCode, bool, String) {
+    read(AUTH_ME, bun, sessions, cookie).await
+}
+
+async fn read(
+    target: &str,
+    bun: BunOrigin,
+    sessions: SessionSource,
+    cookie: &str,
+) -> (StatusCode, bool, String) {
     let request = Request::builder()
-        .uri(AUTH_ME)
+        .uri(target)
         .header(header::HOST, "localhost")
         .header(header::COOKIE, cookie)
         .body(Body::empty())
@@ -80,5 +89,28 @@ async fn answers_or_asks_bun() {
 
     let (status, native, _) = call(None, sessions(&state), "session=a.b").await;
     assert_eq!((status, native), (StatusCode::BAD_GATEWAY, false));
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[tokio::test]
+async fn app_read_never_grants_an_uncertain_session() {
+    let home = std::env::temp_dir().join(format!("mso-server-apps-{}", std::process::id()));
+    materialize(&home).unwrap();
+    let state = home.join(".mso");
+    let path = "/api/v1/apps";
+    let (status, native, body) = read(path, None, sessions(&state), "theme=dark").await;
+    assert_eq!(
+        (status, native, body.as_str()),
+        (
+            StatusCode::UNAUTHORIZED,
+            true,
+            r#"{"error":"unauthorized"}"#
+        )
+    );
+    let (status, native, _) = read(path, None, sessions(&state), "session=a.b").await;
+    assert_eq!((status, native), (StatusCode::BAD_GATEWAY, false));
+    let (status, native, body) = read("/api/v1/app-catalog", None, sessions(&state), "").await;
+    assert_eq!((status, native), (StatusCode::NOT_FOUND, false));
+    assert!(body.contains("not_ported"));
     std::fs::remove_dir_all(home).unwrap();
 }
