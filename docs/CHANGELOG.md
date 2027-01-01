@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` list permitted feature manifests on the Linux development server
+- `server` read viewer preferences natively and inventory explicit route ownership
 - `server` serve owner audit and MCP activity history with bounded reads
 - `server` serve the viewer status read in Rust with Bun session fallback
 - `server` serve the owner installation catalog on the development router
@@ -27,6 +29,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `server` leave JavaScript-specific preference normalization with Bun
 - `pwa` prevent messages from activating a waiting service worker
 - `files` align Finder dividers to the 19px header cells
 - `update` restore frozen Svelte dependencies before rebuild verification
@@ -72,6 +75,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` capture Bun preferences reads in an isolated home
 - `server` cover host scope and denied reads in shared status fixtures
 - `server` keep catalog availability local to each synthetic preload
 - `mcp` retain response digests and headers for archived parity checks
@@ -83,6 +87,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `server` record read parity, fallback limits and route ledger
 - `files` capture repeatable review paths and known limits
 
 **Chores**
