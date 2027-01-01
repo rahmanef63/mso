@@ -8,11 +8,27 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `files` align touch menu groups and preserve folder input across sheet detents
+- `files` pass the active preview path and list selection context to the current window
+- `files` keep touch selection in one row and restore keyboard focus
+- `files` group Finder actions and keep resized windows keyboard accessible
+- `files` pass visible selection and list actions to iOS tools
 - `files` recover Finder navigation and touch file interactions
+
+**Fixed**
+
+- `files` use single-tap navigation in the mobile secondary pane
+- `files` activate touch entries in Split View on the first tap
+- `files` keep nested edits safe and validate folder destinations
+- `files` navigate expanded Finder rows by path and restore preview focus
 
 **Changed**
 
 - `files` share window bindings and command actions
+
+**Tests**
+
+- `files` trace virtual rows through the bounded list viewport
 
 ## 2026-12-31
 
