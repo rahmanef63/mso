@@ -151,9 +151,16 @@ async function exercise(ctx, shell) {
     assert.ok(requests.some(([name, thumb]) => name === names[1] && !thumb));
     assert.ok(!requests.some(([name, thumb]) => name === names[0] && !thumb));
     const check = files.getByRole("checkbox", { name: "Select beach.png" });
-    if (desktop) await files.locator('[data-entry-row="beach.png"]').hover();
-    await check.check();
-    if (!desktop) {
+    const tile = files.locator('[data-entry-open="beach.png"]');
+    await expect(check).toHaveCount(0);
+    if (desktop) {
+      await tile.click();
+      await expect(tile).toHaveAttribute("aria-pressed", "true");
+      await expect(check).toHaveCount(0);
+    } else {
+      await files.getByRole("button", { name: "Select", exact: true }).click();
+      await check.check();
+      await expect(tile).toHaveAttribute("aria-pressed", "true");
       for (const size of [phone, small, pad]) {
         await page.setViewportSize(size);
         await expect(tiles).toHaveCount(names.length);
@@ -164,6 +171,7 @@ async function exercise(ctx, shell) {
     for (const [name, mode] of [["Details", "details"], ["Tree", "tree"], ["List", "list"]]) {
       await switchView(name);
       await expect(files.locator('[data-view-mode="' + mode + '"]')).toBeVisible();
+      if (mode === "details") await expect(files.locator('[data-entry-open="beach.png"]')).toHaveAttribute("aria-pressed", "true");
       await expect(files).toHaveCount(1);
     }
     assert.deepEqual(errors, []);
