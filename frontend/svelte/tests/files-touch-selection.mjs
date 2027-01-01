@@ -1,21 +1,11 @@
 import assert from "node:assert/strict";
+import { touchTarget, waitForWorkspaceSize } from "./files-touch-geometry.mjs";
 
 const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
 const button = (root, name) => root.getByRole("button", { name, exact: true });
 
-async function touchTarget(control) {
-  const box = await control.boundingBox();
-  assert.ok(box && box.width >= 44 && box.height >= 44, String(control));
-  return box;
-}
-
 async function checkActionGroups(batch, viewport, count) {
-  // setViewportSize can resolve before the iOS workspace handles resize.
-  // Read all button positions only once the Files frame fits the new viewport.
-  await batch.page().waitForFunction(({ width, height }) => {
-    const measured = document.documentElement.style.getPropertyValue("--mso-visual-vh");
-    return innerWidth === width && innerHeight === height && measured === height + "px";
-  }, viewport, { timeout: 5000 });
+  await waitForWorkspaceSize(batch.page(), viewport);
   const first = count === 1 ? ["Copy", "Move"] : ["Copy", "Move", "Park"];
   const last = [count === 1 ? "Park" : "Batch rename", "Zip", `Delete (${count})`];
   const groups = batch.locator(".batch-group");
