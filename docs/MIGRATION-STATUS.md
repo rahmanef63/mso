@@ -14,8 +14,9 @@ The hybrid milestones below record how the shell got here; they are not the end 
 ### Development reads, 2027-01-02
 
 The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md)
-bring development ownership to 19 explicit GETs out of 210 pairs in 141
-modules. The other 191 pairs remain with Bun. No implicit HEAD or alias
+and [OAuth discovery](./progress/2027-01-02-rust-discovery.md) bring development
+ownership to 25 of 210 explicit pairs in 141 modules. Rust handles 22 GETs and
+three OPTIONS. Bun retains 185 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
