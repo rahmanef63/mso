@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` serve the versioned browser worker on loopback with explicit cockpit opt-in
 - `files` separate iPad view modes from three direct folder controls
 - `files` split touch actions into reachable groups and align selection marks
 - `files` open the iPad layout from a private offline review link
