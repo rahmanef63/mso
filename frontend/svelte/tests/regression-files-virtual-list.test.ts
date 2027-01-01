@@ -58,6 +58,12 @@ test("an empty list yields an empty window", async () => {
 
 test("the list view actually uses the window helper", () => {
   const view = readRel("../src/lib/files/FilesListView.svelte");
-  assert.match(view, /files-window/, "FilesListView must import the window helper");
-  assert.match(view, /visibleRange/, "FilesListView must call visibleRange");
+  const viewport = readRel("../src/lib/files/finder-list-window.svelte.ts");
+  assert.match(view, /import \{ listViewport \} from "\.\/finder-list-window\.svelte\.ts"/);
+  assert.match(view, /const list = listViewport\(/);
+  assert.match(view, /\{#each list\.mounted as /, "only the mounted slice is rendered");
+  assert.match(viewport, /import \{[^}]*\bvisibleRange\b[^}]*\} from "\.\/files-window\.ts"/);
+  assert.match(viewport, /const range = \$derived\(windowed\s*\? visibleRange\(/);
+  assert.match(viewport, /rows\?\.slice\(range\.start, range\.end\)/, "expanded rows must be windowed");
+  assert.match(viewport, /entries\.slice\(range\.start, range\.end\)/, "flat rows must be windowed");
 });
