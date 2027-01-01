@@ -96,6 +96,7 @@
   /* Authentic iOS / iPadOS Status Bar */
   :global(.ios-shell) .ios-status-bar.workspace-header,
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell) .ios-status-bar.workspace-header {
+    --safe-top: var(--ios-status-inset, env(safe-area-inset-top, 0px));
     /* The shell is viewport-locked, so the bar never needs to stick or pin itself. */
     position: relative;
     z-index: 40;
@@ -159,8 +160,8 @@
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell)
     .ios-status-bar.workspace-header.is-fluid:not(.is-app-open) {
     height: auto;
-    min-height: calc(env(safe-area-inset-top, 0px) + 44px);
-    padding-top: env(safe-area-inset-top, 0px);
+    min-height: calc(var(--safe-top) + 44px);
+    padding-top: var(--safe-top);
     padding-right: max(14px, env(safe-area-inset-right, 0px));
     padding-bottom: 4px;
     padding-left: max(14px, env(safe-area-inset-left, 0px));
@@ -170,7 +171,6 @@
   :global(.ios-shell) .ios-status-bar.workspace-header.is-native-app-spacer,
   :global(.workspace[data-chrome="ios"][data-ios-style="modern"]) :global(.ios-shell)
     .ios-status-bar.workspace-header.is-native-app-spacer {
-    --safe-top: env(safe-area-inset-top, 0px);
     height: var(--spacer-height, var(--safe-top));
     min-height: var(--spacer-height, var(--safe-top));
     padding: var(--spacer-padding, 0);

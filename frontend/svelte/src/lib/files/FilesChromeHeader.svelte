@@ -15,7 +15,7 @@
   const SORT_FIELDS = { name: "Name", mtime: "Date modified", kind: "Kind", size: "Size" };
 
   let {
-    onCopyPath, variant, path, folderTitle, pathSegments, canGoParent,
+    onPrimaryFocus, onCopyPath, variant, path, folderTitle, pathSegments, canGoParent,
     canGoBack = false, canGoForward = false, loading, busy, viewMode,
     previewOpen = false, splitOpen = false, opsOpen = false, storageOpen = false,
     bookmarked = false, shelfCount = 0, canUndo = false, canRedo = false,
@@ -27,7 +27,7 @@
     onNewTab, onToggleSplit, onToggleOps, onToggleShelf, onToggleStorage,
     onOpenQuickJump, onOpenCommandPalette, onUndo, onRedo,
   }: {
-    onCopyPath: (path: string) => void; variant: FilesPresentation; path: string; folderTitle: string;
+    onPrimaryFocus: () => void; onCopyPath: (path: string) => void; variant: FilesPresentation; path: string; folderTitle: string;
     pathSegments: readonly PathCrumb[]; canGoParent: boolean; canGoBack?: boolean;
     canGoForward?: boolean; loading: boolean; busy: boolean; viewMode: FilesViewMode;
     previewOpen?: boolean; splitOpen?: boolean; opsOpen?: boolean; storageOpen?: boolean; bookmarked?: boolean; shelfCount?: number;
@@ -47,6 +47,7 @@
   let modes = $derived(modesFor(variant));
   let explorer = $derived(variant === "explorer"), finder = $derived(variant === "finder");
   let ios = $derived(variant === "ios-files"), mobile = $derived(ios || variant === "android-files");
+  const primary = $derived(ios && splitOpen);
   let search: FilesFolderSearch, location: FilesLocation;
   let drawerTrigger = $state<HTMLButtonElement>();
   $effect(() => {
@@ -58,7 +59,8 @@
 </script>
 
 {#snippet newFolder(icon = false)}
-  <button type="button" class:file-command={icon} title="New folder" aria-label={ios && icon ? "Create folder" : "New folder"}
+  <button type="button" class:file-command={icon} title={primary ? `New folder in primary · ${folderTitle}` : "New folder"}
+    aria-label={ios && icon ? "Create folder" : "New folder"}
     aria-haspopup="dialog" aria-expanded={creatingFolder} disabled={loading || busy} onclick={onToggleNewFolder}>
     {#if icon || ios}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v12H3zM12 10v6m-3-3h6"/></svg>
@@ -152,7 +154,7 @@
 
 {#if finder}<FinderRailToggle />{/if}
 <header data-window-grip={finder || undefined} class="files-toolbar" class:finder-toolbar={finder} class:explorer-cmdbar={explorer} class:ios-files-top={ios}>
-  <div class="files-nav">
+  <div class="files-nav" role={primary ? "group" : undefined} aria-label={primary ? `Primary folder · ${folderTitle}` : undefined}>
     {@render history()}
     {#if ios}{@render newFolder(true)}{/if}
   </div>
@@ -186,5 +188,5 @@
     {/if}
     {@render more()}
   </div>
-  <FilesFolderSearch bind:this={search} {finder} {ios} {folderTitle} bind:fileType bind:filterText />
+  <FilesFolderSearch bind:this={search} onPrimaryFocus={primary ? onPrimaryFocus : undefined} {finder} {ios} {folderTitle} bind:fileType bind:filterText />
 </header>

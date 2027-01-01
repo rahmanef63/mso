@@ -2,6 +2,9 @@
 .ios-shell .files-shell.is-ios-files .files-toolbar.ios-files-top {
   --file-action: var(--touch-target);
   --title-start: 16px;
+  /* Back on one side, Assistant and Close with their inter-button gap on the other. */
+  --tools-start: calc(var(--touch-leading) + var(--file-action) + 12px);
+  --tools-end: calc(var(--touch-trailing) + 2 * var(--file-action) + 20px);
   --title-gap: 10px;
   --pill-size: min(calc(100% - 192px), 491px);
   --tool-size: min(var(--pill-size), calc(3 * var(--file-action)));

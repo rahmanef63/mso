@@ -1,3 +1,6 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/plus-jakarta-sans/wght-italic.css";
+
 :root {
   color-scheme: light dark;
   --bg: #ffffff;
@@ -42,7 +45,7 @@
   --ok-bg: rgba(240, 253, 244, 0.94);
   --shadow-win: 0 32px 96px var(--glass-shadow), 0 10px 28px -10px rgba(0, 0, 0, 0.22);
   --shadow-pop: inset 0 0.5px 0 var(--glass-hi), 0 14px 44px var(--glass-shadow);
-  --font-sans: -apple-system, "SF Pro Text", BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ui-control-height: 2.5rem;
   --type-large-title: calc(1.625rem * var(--text-zoom, 1));

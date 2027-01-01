@@ -763,7 +763,7 @@
   }
 
   .pos-left .dock-zone:hover .dock-tooltip,
-  .pos-left .dock-zone:focus-within .dock-tooltip {
+  .pos-left .dock-zone:has(> .macos-dock-btn:focus-visible) .dock-tooltip {
     transform: translateY(-50%) translateX(0);
   }
 
@@ -776,7 +776,7 @@
   }
 
   .pos-right .dock-zone:hover .dock-tooltip,
-  .pos-right .dock-zone:focus-within .dock-tooltip {
+  .pos-right .dock-zone:has(> .macos-dock-btn:focus-visible) .dock-tooltip {
     transform: translateY(-50%) translateX(0);
   }
 
@@ -948,8 +948,10 @@
       inset 0 0.5px 0 var(--glass-hi, rgba(255, 255, 255, 0.2));
   }
 
+  /* Launchpad restores focus after a mouse click. Keep that tab stop
+     without leaving the label floating above the newly opened window. */
   .dock-zone:hover .dock-tooltip,
-  .dock-zone:focus-within .dock-tooltip {
+  .dock-zone:has(> .macos-dock-btn:focus-visible) .dock-tooltip {
     opacity: 1;
     visibility: visible;
     transform: translateX(-50%) translateY(0);

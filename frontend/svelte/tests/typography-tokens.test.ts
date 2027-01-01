@@ -68,11 +68,16 @@ test("feature-surface.css defines the semantic typography contract for all five 
 
 test("os-chrome.css defines shell font and motion tokens across desktop and mobile including dashboard", () => {
   const css = readFileSync(path.join(SRC, "lib/shell/os-chrome.css"), "utf8");
+  const tokens = readFileSync(path.join(SRC, "styles.css"), "utf8");
+  assert.match(tokens, /--font-sans:\s*"Plus Jakarta Sans Variable",\s*sans-serif;/);
+  const workspace = css.match(/\.workspace\[data-chrome\]\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(workspace, /--shell-font:\s*var\(--font-sans\);/);
+  assert.match(workspace, /font-family:\s*var\(--shell-font\);/);
+  assert.equal(css.match(/--shell-font\s*:/g)?.length, 1, "all shells inherit the shared family");
   const dashBlocks = [...css.matchAll(/\.workspace\[data-chrome="dashboard"\]\s*\{([^}]*)\}/g)]
     .map((m) => m[1])
     .join("\n");
   assert.ok(dashBlocks.length > 0, "missing dashboard workspace blocks");
-  assert.match(dashBlocks, /--shell-font\s*:/);
   assert.match(dashBlocks, /--shell-dur\s*:/);
   assert.match(dashBlocks, /--shell-ease\s*:/);
   assert.match(css, /:root\[data-reduced-motion="true"\]\s+\.workspace\[data-chrome\]\s*\{\s*--shell-dur:\s*0s;/);

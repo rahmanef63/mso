@@ -703,7 +703,6 @@
 }
 .files-shell .usage-text {
   margin: 0;
-  font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -725,7 +724,7 @@
   align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
 }
 .files-shell .usage-inline-track {
@@ -737,7 +736,7 @@
   overflow: hidden;
 }
 .files-shell .usage-inline-track .usage-fill { display: block; }
-.files-shell .status-usage { font-family: var(--font-mono); font-size: 0.72rem; }
+.files-shell .status-usage { font-variant-numeric: tabular-nums; font-size: 0.72rem; }
 
 /* Entry Checkbox, Inline Rename & Action Menu */
 .files-shell .entry-check {

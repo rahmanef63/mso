@@ -18,6 +18,7 @@
   let {
     height = $bindable(0),
     visible = true,
+    reserveInset = false,
     viewportWidth,
     buildSha = resolveDefaultSha(),
     previewDevice = "desktop",
@@ -25,6 +26,7 @@
   }: {
     height?: number;
     visible?: boolean;
+    reserveInset?: boolean;
     viewportWidth: number;
     buildSha?: string;
     previewDevice?: PreviewDevice;
@@ -40,7 +42,7 @@
 </script>
 
 {#if visible}
-  <aside bind:offsetHeight={height} class="demo-banner" role="region" aria-label="Demo mode banner" data-preview-device={previewDevice}>
+  <aside bind:offsetHeight={height} class="demo-banner" class:reserve-inset={reserveInset} role="region" aria-label="Demo mode banner" data-preview-device={previewDevice}>
     <div class="demo-banner-info">
       <span class="demo-badge">Demo</span>
       <span class="demo-copy">
@@ -77,6 +79,12 @@
     background: var(--panel-solid, #ffffff); color: var(--text, #1c1c1f);
     border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.14));
     font-size: 0.8125rem; line-height: 1.35; z-index: 60;
+  }
+  /* The measured banner occupies the top of the real screen above the mock device. */
+  .demo-banner.reserve-inset {
+    padding-top: calc(0.375rem + env(safe-area-inset-top, 0px));
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   }
   .demo-banner-info { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
   .demo-badge {

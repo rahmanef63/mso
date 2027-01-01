@@ -173,7 +173,7 @@
   .explorer-head { display: flex; align-items: center; justify-content: space-between; gap: 0.375rem; padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--border); }
   .explorer-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .explorer-actions { display: flex; gap: 0.25rem; }
-  .icon-btn { min-height: 1.75rem; min-width: 1.75rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; font-family: var(--font-mono); border-radius: var(--ui-control-radius); }
+  .icon-btn { min-height: 1.75rem; min-width: 1.75rem; padding: 0.125rem 0.375rem; font-size: 0.75rem; font-family: var(--font-sans); border-radius: var(--ui-control-radius); }
   .mobile-close { display: none; }
   .root-strip { display: flex; gap: 0.25rem; flex-wrap: wrap; padding: 0.375rem 0.5rem 0; }
   .root-pill { min-height: 1.5rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; border-radius: 999px; }

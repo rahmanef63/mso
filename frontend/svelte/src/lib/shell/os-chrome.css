@@ -1,6 +1,8 @@
 /* Authentic OS shell chrome for all 5 MSO presentations (macos, windows, dashboard, ios, android) */
 
 .workspace[data-chrome] {
+  --shell-font: var(--font-sans);
+  font-family: var(--shell-font);
   min-width: 0;
   max-width: 100%;
   overflow-x: clip;
@@ -425,27 +427,21 @@
 }
 
 .workspace[data-chrome="windows"] {
-  --shell-font: "Segoe UI Variable Text", "Segoe UI", system-ui, var(--font-sans);
   --shell-ease: cubic-bezier(0, 0, 0, 1);
   --shell-dur: 167ms;
-  font-family: var(--shell-font);
 }
 
 .workspace[data-chrome="macos"],
 .workspace[data-chrome="ios"] {
-  --shell-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", var(--font-sans);
   --shell-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --shell-dur: 250ms;
   --compact-body: calc(.8125rem * var(--text-zoom, 1));
   --rail-muted: color-mix(in srgb, var(--label) 75%, transparent);
-  font-family: var(--shell-font);
 }
 
 .workspace[data-chrome="android"] {
-  --shell-font: Roboto, "Google Sans Text", system-ui, var(--font-sans);
   --shell-ease: cubic-bezier(0.2, 0, 0, 1);
   --shell-dur: 300ms;
-  font-family: var(--shell-font);
 }
 
 .workspace[data-chrome="windows"] .win-frame {
@@ -464,10 +460,8 @@
 
 /* 3. Dashboard: flat neutral workbench with sticky bar and multi-column window grid */
 .workspace[data-chrome="dashboard"] {
-  --shell-font: var(--font-sans);
   --shell-ease: cubic-bezier(0.2, 0, 0, 1);
   --shell-dur: 120ms;
-  font-family: var(--shell-font);
   font-variant-numeric: tabular-nums;
   background-image: none;
   background-color: var(--surface);

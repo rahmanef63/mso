@@ -1,3 +1,4 @@
+import { checkSplitSearch } from "./files-search-checks.mjs";
 import assert from "node:assert/strict";
 import { touchTarget, waitForWorkspaceSize } from "./files-touch-geometry.mjs";
 
@@ -207,7 +208,6 @@ export async function checkTouchSplit(page, files) {
   await docs.waitFor();
   await more("Stack");
   await more("Side");
-  await button(pane, "Close split pane").tap();
-  await pane.waitFor({ state: "detached" });
+  await checkSplitSearch(page, files, pane, primary, docs);
   await page.setViewportSize(tablet);
 }

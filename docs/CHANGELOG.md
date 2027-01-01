@@ -10,6 +10,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `rust` gate optional changelog reads on a live session and matching checkout
 - `rust` serve the versioned browser worker on loopback with explicit cockpit opt-in
+- `shell` use locally bundled Plus Jakarta Sans across five interfaces
 - `files` separate iPad view modes from three direct folder controls
 - `files` split touch actions into reachable groups and align selection marks
 - `files` open the iPad layout from a private offline review link
@@ -22,6 +23,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `dock` dismiss restored pointer labels without hiding keyboard hints
+- `ui` reserve demo cutouts once and wrap file metadata by field
 - `files` resolve independent review findings in selection, metadata and rename
 - `files` keep the pane switch above the mobile listing after menu commands
 - `files` share Finder rows in Details and clarify folder shape and selection
@@ -73,6 +76,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Other**
 
 - Serve public MCP client metadata in the Rust development server
+- Keep the split search regression with the other search journeys
+- Reserve both iPad shell edges during inline folder search
+- Use the native tooltip for the scoped folder action alongside its named group
+- reveal the primary iOS directory on keyboard search in split view
 
 ## 2026-12-31
 
