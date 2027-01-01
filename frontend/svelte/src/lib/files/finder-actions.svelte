@@ -50,7 +50,7 @@
         background: var(--finder-pill);
         box-shadow: var(--finder-edge);
         padding-inline: 2px;
-        border-radius: calc(var(--file-action) / 2);
+        border-radius: var(--finder-action-radius);
         height: var(--file-action);
       }
       .finder-actions :global(button.file-command),
@@ -58,7 +58,7 @@
         width: var(--action-width);
         min-width: var(--action-width);
         min-height: var(--file-action);
-        border-radius: calc(var(--file-action) / 2);
+        border-radius: var(--finder-action-radius);
       }
     }
     @container files-shell (width < 1050px) {
