@@ -50,7 +50,7 @@ describe("MSO fetch types and router", () => {
     try {
       const swDir = path.join(tmpRoot, "app/api/sw");
       fs.mkdirSync(swDir, { recursive: true });
-      for (const file of ["route.ts", "handler.ts"]) {
+      for (const file of ["route.ts", "handler.ts", "worker.js"]) {
         fs.copyFileSync(path.join(process.cwd(), "app/api/sw", file), path.join(swDir, file));
       }
       // A decoy on disk proves the rewrite wins over the static handler: the real

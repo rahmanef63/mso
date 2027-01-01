@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` gate optional changelog reads on a live session and matching checkout
+- `rust` serve the versioned browser worker on loopback with explicit cockpit opt-in
 - `shell` use locally bundled Plus Jakarta Sans across five interfaces
 - `files` separate iPad view modes from three direct folder controls
 - `files` split touch actions into reachable groups and align selection marks
@@ -70,6 +72,13 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `files` capture repeatable review paths and known limits
+
+**Other**
+
+- Keep the split search regression with the other search journeys
+- Reserve both iPad shell edges during inline folder search
+- Use the native tooltip for the scoped folder action alongside its named group
+- reveal the primary iOS directory on keyboard search in split view
 
 ## 2026-12-31
 

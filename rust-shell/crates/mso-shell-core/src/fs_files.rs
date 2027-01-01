@@ -416,7 +416,7 @@ fn decode(raw: &str) -> String {
 }
 
 /// `JSON.stringify` of a string.
-fn json_string(text: &str) -> String {
+pub(crate) fn json_string(text: &str) -> String {
     use std::fmt::Write as _;
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');

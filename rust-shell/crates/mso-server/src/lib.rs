@@ -4,7 +4,7 @@
 //! group by route group. Each group is recorded against Bun with rust-anything, ported
 //! here, and only switched over once its gate passes. See `docs/RUST-PORT.md`.
 //!
-//! Native today: `GET /api/health`, the host metrics group in [`sys`], and
+//! Native today: the service worker, `GET /api/health`, the host metrics group in [`sys`], and
 //! [`auth_me`] with the file reads. [`routes`] has
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
@@ -23,7 +23,53 @@ use axum::{
     Router,
 };
 use mso_session::SessionSource;
-use mso_shell_core::{fs_files, ownership::AUTH_ME, sys_api};
+use mso_shell_core::{fs_files, ownership::AUTH_ME, service_worker, sys_api};
+
+fn worker_method_not_allowed(
+    method: axum::http::Method,
+    headers: axum::http::HeaderMap,
+) -> axum::response::Response {
+    use axum::{
+        http::{header, StatusCode},
+        response::IntoResponse,
+        Json,
+    };
+    let value = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    if mso_shell_core::csrf::is_cross_origin_mutation(
+        method.as_str(),
+        value("sec-fetch-site"),
+        value("origin"),
+        value("host"),
+        value("x-forwarded-host"),
+        value("cookie"),
+    ) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({"error":"cross_origin_blocked"})),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::METHOD_NOT_ALLOWED,
+        [(header::ALLOW, "GET, HEAD")],
+        Json(serde_json::json!({"error":"Method Not Allowed"})),
+    )
+        .into_response()
+}
+
+async fn worker(
+    method: axum::http::Method,
+    headers: axum::http::HeaderMap,
+    axum::extract::State(runtime): axum::extract::State<Arc<config::RuntimeInfo>>,
+) -> axum::response::Response {
+    use axum::{http::StatusCode, response::IntoResponse};
+    if method != axum::http::Method::GET && method != axum::http::Method::HEAD {
+        return worker_method_not_allowed(method, headers);
+    }
+    service_worker::response(&runtime.build_id)
+        .and_then(|reply| sys::into_response(reply).ok())
+        .unwrap_or_else(|| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
 
 /// Build the HTTP application. Unported paths answer `404 not_ported`.
 pub fn app(
@@ -33,6 +79,7 @@ pub fn app(
 ) -> Router {
     let identity = Router::new()
         .route(AUTH_ME, any(auth_me::read))
+        .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .with_state((sessions, bun.clone()));
     let files = fs_files::ROUTES
         .iter()
@@ -49,6 +96,9 @@ pub fn app(
         .merge(identity)
         .merge(files)
         .route("/api/health", get(health::get_health))
+        .route(service_worker::PATH, any(worker))
+        .route("/api/sw/", any(worker))
+        .route("/sw.js", get(worker))
         .fallback(routes::not_ported)
         .with_state(runtime)
 }
