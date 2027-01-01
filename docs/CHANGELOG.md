@@ -10,6 +10,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `files` recover Finder navigation and touch file interactions
 
+**Changed**
+
+- `files` share window bindings and command actions
+
 ## 2026-12-31
 
 **Added**
