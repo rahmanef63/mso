@@ -77,6 +77,15 @@ try {
       box(".entry-row").right <= box(".file-selection").left];
   });
   assert.deepEqual(await metrics(), [51, 140, 16, true]);
+  // Header 4361:10590 has 19px cells inset 4px above and 5px below.
+  // Keep the entire 28px button clickable, including below the divider.
+  const columns = page.locator(".finder-list-head .finder-col-btn");
+  const dividers = await columns.evaluateAll(buttons => buttons.slice(1).map(button => {
+    const line = getComputedStyle(button, "::before");
+    const { x, bottom, height } = button.getBoundingClientRect();
+    return [height, line.top, line.bottom, line.width, line.height, document.elementFromPoint(x + 2, bottom - 2) === button];
+  }));
+  assert.deepEqual(dividers, Array(3).fill([28, "4px", "5px", "1px", "19px", true]));
   const long = row(longName);
   const labelBounds = () => long.evaluate(el => {
     const label = el.querySelector(".entry-label");
