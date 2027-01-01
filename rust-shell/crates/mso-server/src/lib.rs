@@ -14,6 +14,7 @@ pub mod auth_me;
 pub mod config;
 pub mod fixture;
 pub mod health;
+mod history;
 mod mcp_client;
 pub mod routes;
 pub mod sys;
@@ -84,6 +85,10 @@ pub fn app(
     sessions: Arc<SessionSource>,
 ) -> Router {
     let identity = Router::new()
+        .route(mso_shell_core::ownership::AUDIT, any(history::read))
+        .route("/api/v1/sys/audit/", any(history::read))
+        .route(mso_shell_core::ownership::ACTIVITY, any(history::read))
+        .route("/api/mcp/activity/", any(history::read))
         .route(AUTH_ME, any(auth_me::read))
         .route(mso_shell_core::ownership::APPS, any(apps::read))
         .route("/api/v1/apps/", any(apps::read))

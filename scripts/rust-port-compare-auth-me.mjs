@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Also compares the two owner history reads against the real Bun router.
 // Shadow comparison for GET /api/auth/me (docs/RUST-PORT.md, "Porting one route group").
 // Starts Bun on a synthetic home, one shell host that forwards to it, one that checks the
 // session in Rust, and the replacement server. Sends each of them the same requests, also
@@ -7,6 +8,7 @@
 //
 //   cargo build --release -p mso-shell-host -p mso-server   (in rust-shell/)
 //   bun scripts/rust-port-compare-auth-me.mjs [--json]
+import { compareHistory, historyAfterRevocation, historyWithoutBun } from "./lib/rust-port-history.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { SECRET, comparable, device, freePort, ready, send, sendHead, session } from "./lib/rust-port-shadow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const bin = (name) => path.join(root, "rust-shell/target/release", name);
+const bin = (name) => path.join(root, "rust-shell/target", process.argv.includes("--debug") ? "debug" : "release", name);
 const ME = "/api/auth/me";
 const dir = mkdtempSync(path.join(tmpdir(), "mso-port-auth-me-"));
 const home = path.join(dir, "home");
@@ -99,13 +101,15 @@ async function compareRequests() {
   await compare("loopback host name", { headers: { Cookie: good, Host: "127.0.0.1:4174" } }, { signedIn: true });
 }
 
-async function compareLiveChanges() {
+async function compareLiveChanges(bunPort) {
   const token = cookie(session());
   const approved = JSON.parse(original).approved;
   const owner = (change) => ({ approved: { ...approved, [device(1)]: { ...approved[device(1)], ...change } } });
   writeStore(owner({ role: "viewer" })); await compare("role lowered a moment ago", token, { signedIn: true });
+  await historyAfterRevocation(bunPort, ports.server, token.headers);
   writeStore(owner({ label: "Renamed · <script>" })); await compare("device renamed", token, { signedIn: true });
   writeStore(owner({ sessionsRevokedAt: Date.now() })); await compare("signed out a moment ago", token, { signedIn: false });
+  await historyAfterRevocation(bunPort, ports.server, token.headers);
   writeStore({ approved: {} }); await compare("device removed", token, { signedIn: false });
   for (const text of ["{", "[]", JSON.stringify({ approved: [] })]) { writeStore(text); await compare(`corrupt store ${text}`, token, { by: "bun" }); }
   writeStore(original);
@@ -158,19 +162,21 @@ try {
   const host = ["--assets", path.join(dir, "assets"), "--api-origin", origin, "--session-env", envFile];
   start(bin("mso-shell-host"), [...host, "--port", String(ports.viaBun), "--no-native-session"]);
   start(bin("mso-shell-host"), [...host, "--port", String(ports.viaRust)]);
-  start(bin("mso-server"), [], { MSO_SERVER_PORT: String(ports.server), MSO_BUN_ORIGIN: origin, ...settings });
+  start(bin("mso-server"), [], { MSO_HOME: path.join(home, ".mso"), MSO_SERVER_PORT: String(ports.server), MSO_BUN_ORIGIN: origin, ...settings });
   await ready(bunPort, "/api/health");
   await Promise.all([ready(ports.viaBun, "/healthz"), ready(ports.viaRust, "/healthz"), ready(ports.server, "/api/health")]);
+  await compareHistory(home, bunPort, ports.server, rows);
 
   await compareSessions();
   await compareRequests();
-  await compareLiveChanges();
+  await compareLiveChanges(bunPort);
   await compareSettings();
   timing = await timeBoth();
   bun.kill("SIGKILL");
   await new Promise((resolve) => bun.once("exit", resolve));
   const [viaBun, viaRust] = await Promise.all([ports.viaBun, ports.viaRust].map((port) => send(port, ME, cookie(session()))));
   withoutBun = { viaBun: `${viaBun.status} ${viaBun.body}`, viaRust: `${viaRust.status} ${viaRust.body}` };
+  await historyWithoutBun(ports.server);
 } catch (error) {
   problems.push(error instanceof Error ? error.message : String(error));
 } finally {
