@@ -96,7 +96,7 @@
   input { min-width: 0; width: 100%; }
   input[aria-invalid=true] { border-color: var(--danger); }
   .folder-dialog input[aria-invalid=true]:focus { outline-color: var(--danger); }
-  .folder-dialog button.primary:disabled { background: var(--fill); color: var(--muted); opacity: 1; }
+  .folder-dialog button.primary:disabled { background: var(--fill); border-color: var(--border); color: var(--muted); opacity: 1; }
   p { margin: 0; color: var(--danger); overflow-wrap: anywhere; }
   footer { justify-content: end; flex-wrap: wrap; }
 
