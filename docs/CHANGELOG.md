@@ -25,6 +25,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `rust` compare backup cursor revisions and isolate preview authority
 - `rust` pin Bun share cleanup and last-download serialization
 - `server` compare bounded owner memory snapshots and capture Bun thread and audit contracts
 - `rust` reconcile sealed mutation receipts and classify exact remaining pairs
@@ -37,6 +38,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `rust` record backup preview and history boundaries
 - `port` pin owner read audit and YAML blockers
 - `port` record registry authorities and isolated comparison
 - `port` preserve links to development reads
