@@ -15,6 +15,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `server` keep preview manifests native and align ArtCraft edge guards
 - `server` close agent card and ArtCraft review gaps
 
+**Tests**
+
+- `server` build encoded session id without replace
+
 ## 2027-01-02
 
 **Added**

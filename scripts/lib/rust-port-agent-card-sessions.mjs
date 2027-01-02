@@ -69,7 +69,7 @@ export async function runSessions() {
       ["title fuzzy", get("?session=elta"), 200],
       ["cwd leaf", get("?session=project-x"), 200],
       ["cwd path", get("?session=/tmp/two"), 200],
-      ["encoded id", get("?session=" + ids[0].replace("2026", "%32%30%32%36")), 200],
+      ["encoded id", get("?session=" + "%32%30%32%36" + ids[0].slice(4)), 200],
       ["first duplicate wins", get("?session=latest&session="), 200],
       ["first empty wins", get("?session=&session=latest"), 200],
       ["missing", get("?session=missing"), 404],
