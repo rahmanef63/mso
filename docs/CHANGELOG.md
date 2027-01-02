@@ -4,10 +4,26 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2027-01-02
+
+**Added**
+
+- `server` read validated account metadata without account changes
+- `server` port viewer stock search with isolated provider replay
+
+**Tests**
+
+- `server` pin viewer read ownership and adjacent Bun boundaries
+
+**Docs**
+
+- `rust` record viewer read fixtures and held process dependencies
+
 ## 2027-01-01
 
 **Added**
 
+- `server` serve verified modular feature bytes on Linux development reads
 - `server` answer registration and setup OPTIONS in development
 - `server` serve public OAuth discovery documents in development
 - `server` handle three OAuth discovery preflights and track explicit methods
@@ -78,6 +94,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` capture synthetic feature content and error responses
 - `server` capture read-only setup and registration preflight contracts
 - `server` capture OAuth discovery and preflight responses from the Bun router
 - `server` capture Bun preferences reads in an isolated home
@@ -1712,13 +1729,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Added**
 
 - `agent` one live activity row and env-tunable turn budgets (#154)
-
-## 2026-10-24
-
-**Added**
-
-- `infra` deterministic Convex project linker and per-project provider view
-
-**Fixed**
-
-- `deps` clear undici + zod advisories blocking every merge (#153)
