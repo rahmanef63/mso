@@ -8,15 +8,18 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` inspect update schedules with bounded owner-only Linux probes
 - `server` read validated account metadata without account changes
 - `server` port viewer stock search with isolated provider replay
 
 **Tests**
 
+- `server` isolate update probes and measure split Bun quotas
 - `server` pin viewer read ownership and adjacent Bun boundaries
 
 **Docs**
 
+- `rust` specify shared admission and update schedule boundaries
 - `rust` record viewer read fixtures and held process dependencies
 
 ## 2027-01-01
