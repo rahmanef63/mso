@@ -64,6 +64,12 @@ The [owner memory read](./progress/2027-01-03-rust-owner-memory.md) serves
 `GET /api/memory` from the pinned owner memory store with owner verification,
 record validation and stable descending timestamps. POST and DELETE memory
 writes and the thread routes stay with Bun.
+The [Camoufox session read](./progress/2027-01-03-rust-camoufox-session.md)
+serves `GET /api/v1/camoufox/session` after an operator or owner session check,
+with the isolated viewer origin rules, a one-minute HMAC viewer ticket and the
+trimmed VNC password projection. Other Camoufox routes and the
+process-local-state reads `GET /api/v1/federation/status` and
+`GET /api/v1/sys/slice-resources` stay with Bun.
 `GET /api/v1/jev` stays on Bun: its preservation counts pass through the
 process-local session file cache, so splitting that read would observe two
 different session generations. Both POST handlers stay on Bun.

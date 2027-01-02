@@ -77,6 +77,52 @@ impl std::fmt::Debug for OwnerPayload {
     }
 }
 
+/// The verified signed session text, its role and the signing secret for a
+/// role-gated ticket. `Debug` redacts the payload and secret.
+#[derive(Clone)]
+pub struct SessionProof {
+    payload: String,
+    secret: String,
+    role: Role,
+}
+
+impl SessionProof {
+    pub fn payload_json(&self) -> &str {
+        &self.payload
+    }
+
+    pub fn secret(&self) -> &str {
+        &self.secret
+    }
+
+    pub fn role(&self) -> Role {
+        self.role
+    }
+}
+
+impl PartialEq for SessionProof {
+    fn eq(&self, other: &Self) -> bool {
+        self.payload == other.payload && self.secret == other.secret && self.role == other.role
+    }
+}
+
+impl Eq for SessionProof {}
+
+impl std::fmt::Debug for SessionProof {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SessionProof(<redacted>)")
+    }
+}
+
+/// `getSessionContext` plus a minimum-role gate while keeping the verified payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionProofCheck {
+    Allowed(SessionProof),
+    Denied,
+    /// Only Bun can tell. The reason is a fixed text, never request or store data.
+    AskBun(&'static str),
+}
+
 /// The verified session fields needed by a live owner re-check. No secret is stored.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SessionSnapshot {
@@ -273,6 +319,54 @@ pub fn owner_payload(
         });
     }
     OwnerCheck::Denied
+}
+
+/// `getSessionContext` for a role-gated consumer that also needs the verified signed
+/// payload: the first acceptable cookie decides, then its role is checked. Existing
+/// callers keep using `check`, `lookup` and `owner_payload` unchanged.
+pub fn session_proof(
+    source: &SessionSource,
+    host: Option<&str>,
+    cookie: Option<&str>,
+    now_ms: f64,
+    minimum: Role,
+) -> SessionProofCheck {
+    let settings = match source.load(host) {
+        Ok(settings) => settings,
+        Err(reason) => return SessionProofCheck::AskBun(reason),
+    };
+    let store = match devices::Store::read(&settings.device_store) {
+        Ok(store) => store,
+        Err(reason) => return SessionProofCheck::AskBun(reason),
+    };
+    let Some(candidates) = cookies::session_candidates(cookie.unwrap_or_default()) else {
+        return SessionProofCheck::AskBun("a cookie is not plain ASCII");
+    };
+    for candidate in candidates {
+        let payload = match token::verify(&candidate, &settings.secret, now_ms) {
+            token::Verdict::Valid(payload) => payload,
+            token::Verdict::Refused => continue,
+            token::Verdict::Unknown(reason) => return SessionProofCheck::AskBun(reason),
+        };
+        if payload.cookie_scope != devices::COOKIE_SCOPE || payload.cookie_epoch != store.epoch {
+            continue;
+        }
+        let Some(device) = store.approved(&payload.device_id) else {
+            continue;
+        };
+        if !device.accepts(&payload) {
+            continue;
+        }
+        if !device.role.at_least(minimum) {
+            return SessionProofCheck::Denied;
+        }
+        return SessionProofCheck::Allowed(SessionProof {
+            payload: payload.json,
+            secret: settings.secret,
+            role: device.role,
+        });
+    }
+    SessionProofCheck::Denied
 }
 
 /// Answers `GET /api/auth/me`, or `None` when the request has to go to Bun.

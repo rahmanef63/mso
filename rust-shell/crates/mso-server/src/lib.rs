@@ -18,6 +18,7 @@ mod apps;
 pub mod artcraft;
 pub mod auth_me;
 mod automation;
+mod camoufox;
 pub mod catalog;
 mod channels;
 mod composio_session;
@@ -59,8 +60,8 @@ use mso_shell_core::{
     fs_files,
     ownership::{
         ACCOUNT, AGENT_CARD, AGENT_PROFILES, ARTCRAFT, ARTCRAFT_ARTIFACT, ARTCRAFT_JOBS, AUTH_ME,
-        AUTOMATION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA,
-        MEMORY, PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+        AUTOMATION, CAMOUFOX_SESSION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES,
+        MCP_CLIENT_METADATA, MEMORY, PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -248,6 +249,8 @@ pub fn app(
         .route(&format!("{AGENT_PROFILES}/"), any(agent_profiles::read))
         .route(MEMORY, any(memory::read))
         .route(&format!("{MEMORY}/"), any(memory::read))
+        .route(CAMOUFOX_SESSION, any(camoufox::read))
+        .route(&format!("{CAMOUFOX_SESSION}/"), any(camoufox::read))
         .route(AUTH_ME, any(auth_me::read))
         .route(AGENT_CARD, any(agent_card::read))
         .route(&format!("{AGENT_CARD}/"), any(agent_card::read))
