@@ -27,6 +27,9 @@ pub const FEATURE_ASSET: &str = "/api/v1/features/[id]/asset/[...path]";
 pub const STOCK: &str = "/api/v1/stock/search";
 pub const AUTOMATION: &str = "/api/v1/sys/update/automation";
 
+/// Only the paired development listener has a private Bun authority.
+pub const PACKAGES: &str = "/api/v1/sys/packages";
+
 pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
     let (id, tail) = path.strip_prefix("/api/v1/features/")?.split_once('/')?;
     let file = tail.strip_prefix("asset/")?;

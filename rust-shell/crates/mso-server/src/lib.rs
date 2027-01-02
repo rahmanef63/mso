@@ -10,6 +10,8 @@
 //! synthetic `~/.mso`.
 
 mod account;
+#[cfg(target_os = "linux")]
+mod admission;
 mod apps;
 pub mod auth_me;
 mod automation;
@@ -23,6 +25,8 @@ mod history;
 #[cfg(target_os = "linux")]
 mod host_probe;
 mod mcp_client;
+#[cfg(target_os = "linux")]
+pub mod packages;
 mod prefs;
 mod reads;
 pub mod routes;

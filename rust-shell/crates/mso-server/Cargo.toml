@@ -18,7 +18,7 @@ path = "src/bin/fixture_home.rs"
 # pinned by the committed Cargo.lock, CI builds with --locked and runs cargo deny.
 [target.'cfg(target_os = "linux")'.dependencies]
 # The same openat and no-follow flags used for the shell's read-only file handlers.
-nix = { version = "0.32", features = ["fs", "user"] }
+nix = { version = "0.32", features = ["fs", "user", "process"] }
 
 [dependencies]
 ring = "0.17"

@@ -19,6 +19,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|value| value.parse::<u16>().ok())
         .unwrap_or(4006);
     let address = SocketAddr::from(([127, 0, 0, 1], port));
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--dev-shared-quota")) {
+        return Ok(mso_server::packages::serve(address).await?);
+    }
     let home = mso_home()?;
     let runtime = Arc::new(RuntimeInfo::from_env());
     let bun = std::env::var("MSO_BUN_ORIGIN")
