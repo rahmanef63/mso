@@ -11,16 +11,17 @@ The hybrid milestones below record how the shell got here; they are not the end 
 
 **Current source, 2027-01-01.** The workspace UI is SvelteKit. The default API server is still Bun. The optional Rust cockpit serves the UI and, on Linux, answers host metrics, session identification and file reads. The service worker requires an explicit matching build ID. There is no defensible single completion percentage for the new target: its remaining route groups have different scopes and no agreed weights. See the [runtime boundary](#what-a-default-install-runs) and [source composition](#core-source-composition) below. Neither is a measurement of a deployed instance.
 
-### Development reads, 2027-01-02
+### Development handlers, 2027-01-02
 
 The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md),
 [OAuth discovery](./progress/2027-01-02-rust-discovery.md),
 [registration and setup preflights](./progress/2027-01-02-rust-preflight.md),
 [viewer content reads](./progress/2027-01-02-rust-viewer-content.md),
-[owner update schedule](./progress/2027-01-02-rust-update-automation.md) and
-[owner device listing](./progress/2027-01-02-rust-owner-devices.md)
-bring development ownership to 32 of 210 explicit pairs in 141 modules.
-Rust handles 27 GETs and five OPTIONS. Bun retains 178 pairs. No implicit HEAD or alias
+[owner update schedule](./progress/2027-01-02-rust-update-automation.md),
+[owner device listing](./progress/2027-01-02-rust-owner-devices.md) and
+[editor catalog and protocol rejections](./progress/2027-01-02-rust-protocol-editor.md)
+bring development ownership to 35 of 210 explicit pairs in 141 modules.
+Rust handles 29 GETs, five OPTIONS and one DELETE. Bun retains 175 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
@@ -45,18 +46,16 @@ remain in the quota and audit row. Only explicit HEAD exports count.
 
 | Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Standalone candidates | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 3 |
 | Shared identity or state | 49 | 1 | 0 | 9 | 1 | 0 | 4 | 64 |
 | Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
 | External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
 | Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | **81** | **2** | **1** | **78** | **3** | **2** | **11** | **178** |
+| **Total** | **79** | **2** | **1** | **78** | **3** | **2** | **10** | **175** |
 
-No candidate has passed a standalone migration gate. GET `/a2a/v1`
-returns 405 but its slash variant goes through document policy. DELETE
-`/mcp` depends on the MCP enable switch. GET `/api/v1/editor/exec`
-returns a protected headless tool catalog. Keep all three in Bun pending
-separate proxy, header, authorization and representation checks.
+GET `/a2a/v1` and DELETE `/mcp` count only as explicit rejection
+handlers, including the slash variants' document headers. Neither
+dispatches a message or changes a session. GET `/api/v1/editor/exec`
+returns the owner-only catalog. Command execution remains with Bun.
 
 The [classifier](../scripts/rust-port-dependencies.mjs) emits the exact
 method, path, primary dependency, paired authority and review reason. It

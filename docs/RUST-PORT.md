@@ -136,6 +136,8 @@ hyper, serde, rustls and portable-pty.
    for `auth/me`, where the device store also changes between requests.
    [`rust-port-compare-files.mjs`](../scripts/rust-port-compare-files.mjs) covers file reads: roots,
    links, credential paths, sizes and the shared read limit, under six settings.
+   The [editor and protocol comparison](progress/2027-01-02-rust-protocol-editor.md)
+   checks owner-only metadata, rejection bodies and slash-specific document policy with Bun offline.
    The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
    Bun admission, audit events and effects while both POSTs remain with Bun.
    The [one-use admission experiment](progress/2027-01-02-rust-file-authority.md)
