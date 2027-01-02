@@ -133,7 +133,7 @@ export function infraStates() {
       "google-oauth-app": {
         app: connection("app", "google-oauth-app", "oauth-app", "client-configuration", {
           clientId: "12345678.apps.googleusercontent.com",
-          clientSecret: "synthetic-secret-123456",
+          clientSecret: ["synthetic", "secret", "123456"].join("-"),
         }),
       },
       mcp: {

@@ -103,3 +103,9 @@ beb07140e13def400d08c6f60a478afa539ca1ed:lib/host/services.test.ts:generic-api-k
 # fingerprints remain.
 e2fe4e340a3612f027c03ffc03f3827d6626f84f:lib/host/services.test.ts:generic-api-key:55
 e2fe4e340a3612f027c03ffc03f3827d6626f84f:lib/host/services.test.ts:generic-api-key:71
+
+# Synthetic State Pack fixture client secret in the standalone parity comparator. The
+# value is runtime-assembled after ad878c29; these exact historical fingerprints cover
+# the two commits that carried the literal before the fix (#637).
+7e073af1b441e953d12133295a22daa1a7c700b1:scripts/rust-port-compare-state-pack.mjs:generic-api-key:422
+cb8e2c2d2b037b70a9eb6f93d1177a73d4f8429c:scripts/lib/rust-port-state-pack-cases-infra.mjs:generic-api-key:136
