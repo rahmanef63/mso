@@ -116,7 +116,7 @@ export function wire(reply, { secret = SECRET, parent = null, now = Date.now() }
         }
         const quotedTicket = JSON.stringify(parsed.viewerTicket);
         assert.ok(body.includes(quotedTicket), "ticket text appears in raw body");
-        body = body.replace(quotedTicket, JSON.stringify("<verified-ticket:" + canonical + ">"));
+        body = body.replace(quotedTicket, JSON.stringify("[verified-ticket:" + canonical + "]"));
       } else if (Object.hasOwn(parsed, "error")) {
         assert.deepEqual(keys, ["error"]);
       }
