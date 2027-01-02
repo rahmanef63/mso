@@ -75,3 +75,50 @@ new ID. Before any cutover, decide where one trusted authority durably
 assigns and reconciles IDs and outcomes across both dispatchers, including
 uncertain completion. Preserve the ordinary write and partial mkdir contracts
 and verify that decision against the real Bun authority in isolation.
+
+## Read-only reconciliation
+
+The same test command now also runs a recovery reader after the writer
+process exits. Recovery can confirm a recorded result. It cannot restore
+a grant, resume writing, submit an effect or repair the log.
+
+Before admission, the synthetic coordinator records the random session
+directory name, request number and journal device and inode in an exclusive
+private index entry. It syncs the entry and directory and retains the
+serialized locator across the writer exit. A number alone is insufficient.
+Two sessions can use the same number. This locator is local to one private
+filesystem. It is neither a bearer credential nor a client API field.
+
+The reader opens the session, index and existing receipt journal read-only,
+relative to a held directory descriptor. It rejects links, shared permissions,
+a changed journal identity, an inconsistent index, oversized or torn records,
+illegal transitions and owner mismatches. It checks the entire journal before
+reporting a terminal state. It never consults the destination to infer success.
+The original journal format, production stores and grants are unchanged.
+
+| Last trustworthy evidence | Recovery behavior |
+| --- | --- |
+| Created or Conflict following Issued and Started | Return that recorded outcome on every lookup |
+| Explicit refusal, expiry or revocation | Return the recorded refusal |
+| Issued only, Started only, torn tail, missing or inconsistent evidence | Return Unknown and keep the session closed |
+
+Writer children exit without destructors at nine stages or outcomes. Both
+exits around the effect leave identical Started records. Only the later one
+creates the file. The reader returns Unknown in both cases. Each lookup is
+repeated and checked against unchanged journal bytes and destination identity,
+timestamps and content. The test also substitutes a directory, journal and
+reference, crosses session IDs and checks malformed histories. The underlying
+storage assumes a private trusted issuer. It provides no protection against
+a hostile same-user rewrite, database rollback or power loss.
+
+### Owner decision
+
+Keep Bun as the only writer under today's API. A single trusted dispatcher
+can assign an internal ID before execution, own quota and audit, and require
+manual reconciliation of Unknown. That preserves today's client contract
+but cannot identify a fresh HTTP retry after a lost reply. If independent
+client retries must deduplicate across dispatchers, an explicit stable
+caller key, binding to the original intent, retention rules and a durable
+shared authority are required. That would change the accepted contract.
+Even with a key, an unknown external effect requires authoritative outcome
+evidence before any retry. Neither option is enabled by this experiment.

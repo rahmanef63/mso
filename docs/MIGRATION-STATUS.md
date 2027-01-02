@@ -37,6 +37,41 @@ The ledger rejects a changed denominator. Run proxy parity separately.
 node scripts/check-proxy-parity.mjs --explicit-pairs | cargo run --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-server --example route_ledger
 ```
 
+### Dependencies of the remaining explicit pairs
+
+Each pair gets one primary dependency for planning. A provider call may
+also require a quota, audit and owner identity. Both conditional pairs
+remain in the quota and audit row. Only explicit HEAD exports count.
+
+| Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standalone candidates | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 3 |
+| Shared identity or state | 49 | 1 | 0 | 9 | 1 | 0 | 4 | 64 |
+| Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
+| External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
+| Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
+| **Total** | **81** | **2** | **1** | **78** | **3** | **2** | **11** | **178** |
+
+No candidate has passed a standalone migration gate. GET `/a2a/v1`
+returns 405 but its slash variant goes through document policy. DELETE
+`/mcp` depends on the MCP enable switch. GET `/api/v1/editor/exec`
+returns a protected headless tool catalog. Keep all three in Bun pending
+separate proxy, header, authorization and representation checks.
+
+The [classifier](../scripts/rust-port-dependencies.mjs) emits the exact
+method, path, primary dependency, paired authority and review reason. It
+rejects duplicate, missing, stale and unclassified pairs. Rebuild it with
+the ledger when ownership changes.
+
+```sh
+node scripts/check-proxy-parity.mjs --explicit-pairs |
+  cargo run --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-server --example route_ledger -- --paired --paired-preflight |
+  node scripts/rust-port-dependencies.mjs
+```
+
+See the [reconciliation decision](progress/2027-01-02-rust-file-authority.md#read-only-reconciliation)
+for the two held Files writes.
+
 ### Historical worker and changelog checkpoint
 
 At `7874a198`, the Web Fetch router had 141 modules and 210 explicit method
