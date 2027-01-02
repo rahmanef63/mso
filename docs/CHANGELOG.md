@@ -24,6 +24,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` compare bounded owner memory snapshots and capture Bun thread and audit contracts
 - `rust` reconcile sealed mutation receipts and classify exact remaining pairs
 - `rust` prove single-use Files admission with sealed outcome receipts
 - `rust` freeze Files mutation contracts and verify read grants exclude writes
@@ -34,6 +35,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `port` pin owner read audit and YAML blockers
 - `port` record registry authorities and isolated comparison
 - `port` preserve links to development reads
 - `port` record offline editor and protocol coverage and remaining dependencies
