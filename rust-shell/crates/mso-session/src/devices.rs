@@ -7,6 +7,9 @@ use serde_json::{Map, Value};
 use crate::source::read_small_file;
 use crate::token::Payload;
 
+#[cfg(feature = "device-list")]
+pub(crate) mod listing;
+
 /// `configuredSessionCookieScope()`: cockpit sessions are always host-only.
 pub const COOKIE_SCOPE: &str = "host";
 const MAX_STORE_BYTES: u64 = 4 * 1024 * 1024;
@@ -73,14 +76,20 @@ impl Store {
 
     pub fn approved(&self, id: &str) -> Option<Device<'_>> {
         // DEVICE_ID_RE: Bun drops a stored device whose id has another shape.
-        let valid = (16..=128).contains(&id.len())
-            && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-');
-        let row = self.approved.get(id).filter(|_| valid)?.as_object()?;
+        let row = self
+            .approved
+            .get(id)
+            .filter(|_| valid_id(id))?
+            .as_object()?;
         Some(Device {
             row,
             role: Role::stored(row.get("role")),
         })
     }
+}
+
+fn valid_id(id: &str) -> bool {
+    (16..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
 }
 
 fn current_epoch(policy: &Value) -> Option<String> {
@@ -106,30 +115,30 @@ impl Device<'_> {
 
     /// `sanitizeDeviceLabel(row.label, "approved device")`.
     pub fn label(&self) -> String {
-        let raw = self
-            .row
-            .get("label")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let kept: String = raw
-            .chars()
-            .map(|c| if c.is_ascii_control() { ' ' } else { c })
-            .filter(|c| c.is_ascii_alphanumeric() || " _./:,+\u{b7}-".contains(*c))
-            .collect();
-        let words = kept
-            .split(' ')
-            .filter(|word| !word.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
-        let label: String = words
-            .trim_start_matches('-')
-            .trim()
-            .chars()
-            .take(MAX_LABEL_LEN)
-            .collect();
-        match label.trim() {
-            "" => "approved device".to_owned(),
-            label => label.to_owned(),
-        }
+        label(self.row, "approved device")
+    }
+}
+
+fn label(row: &Map<String, Value>, fallback: &str) -> String {
+    let raw = row.get("label").and_then(Value::as_str).unwrap_or_default();
+    let kept: String = raw
+        .chars()
+        .map(|c| if c.is_ascii_control() { ' ' } else { c })
+        .filter(|c| c.is_ascii_alphanumeric() || " _./:,+\u{b7}-".contains(*c))
+        .collect();
+    let words = kept
+        .split(' ')
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let label: String = words
+        .trim_start_matches('-')
+        .trim()
+        .chars()
+        .take(MAX_LABEL_LEN)
+        .collect();
+    match label.trim() {
+        "" => fallback.to_owned(),
+        label => label.to_owned(),
     }
 }

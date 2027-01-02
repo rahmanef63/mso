@@ -752,7 +752,9 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "mso-shell-core",
+ "nix",
  "ring",
+ "serde",
  "serde_json",
 ]
 

@@ -20,6 +20,7 @@ pub const APPS: &str = "/api/v1/apps";
 
 /// Only the preferences read moves. Bun still owns POST.
 pub const ACCOUNT: &str = "/api/auth/account";
+pub const DEVICES: &str = "/api/auth/devices";
 pub const PREFS: &str = "/api/prefs";
 
 pub const FEATURES: &str = "/api/v1/features";
@@ -85,6 +86,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (AUTH_ME, Owner::Rust),
     (APPS, Owner::Rust),
     (ACCOUNT, Owner::Rust),
+    (DEVICES, Owner::Rust),
     (PREFS, Owner::Rust),
     (FEATURES, Owner::Rust),
     (FEATURE_ASSET, Owner::Rust),

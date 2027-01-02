@@ -92,6 +92,13 @@ pub(crate) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .layer(axum::Extension(preflight::SetupOrigins::from_env()))
 }
 
+pub(super) fn cockpit_host(host: &str) -> bool {
+    matches!(
+        authority::classify(Some(host)),
+        authority::Authority::Cockpit
+    )
+}
+
 fn enabled() -> bool {
     env::var("OS_MCP_ENABLED").as_deref() == Ok("1")
         && env::var("NEXT_PUBLIC_OS_DEMO").as_deref() != Ok("1")
