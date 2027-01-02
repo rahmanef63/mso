@@ -21,6 +21,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `rust` reconcile sealed mutation receipts and classify exact remaining pairs
 - `rust` prove single-use Files admission with sealed outcome receipts
 - `rust` freeze Files mutation contracts and verify read grants exclude writes
 - `server` pass the synthetic session through private stdin
@@ -30,6 +31,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `rust` map migration dependencies and the durable receipt decision
 - `rust` define the Files receipt boundary and unresolved recovery decision
 - `rust` record process-local Files quota and partial failure behavior
 - `rust` document device read boundaries and Alfa revision evidence
