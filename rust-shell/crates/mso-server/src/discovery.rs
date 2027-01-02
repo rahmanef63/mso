@@ -13,7 +13,7 @@ use axum::{
     routing::any,
     Json, Router,
 };
-pub(crate) use boundaries::{editor, settings_read};
+pub(crate) use boundaries::{editor, settings_edge, settings_read};
 use mso_session::SessionSource;
 use mso_shell_core::ownership::{
     AUTHORIZATION_SERVER, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, REGISTER, SETUP, TRANSFER,

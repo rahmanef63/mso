@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, constants, existsSync, linkSync, mkdirSync, openSync,
-  readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, existsSync, fstatSync, linkSync, mkdirSync,
+  openSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shadowHome, signed } from "./lib/rust-port-home.mjs";
@@ -17,7 +17,20 @@ const dir = join(f.home, ".mso"), file = join(dir, "memory.json"), threads = joi
 const log = join(f.home, "events"), owner = signed(1);
 const memory = "/api/memory", chat = "/api/threads";
 const counts = { memory: 0, threads: 0, digest: 0, held: 0, audit: 0, unported: 0 };
-const audit = () => existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map(s => JSON.parse(s)) : [];
+const audit = () => {
+  let fd;
+  try {
+    fd = openSync(log, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+  try {
+    const info = fstatSync(fd);
+    assert.ok(info.isFile());
+    return readFileSync(fd, "utf8").trim().split("\n").map(s => JSON.parse(s));
+  } finally { closeSync(fd); }
+};
 const state = () => snapshot(f.home).filter(([path]) => path !== "events");
 const err = error => ({ error });
 const bad = err("Internal Server Error");

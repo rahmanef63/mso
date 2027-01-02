@@ -25,10 +25,10 @@ group("state", "profile icon bytes and fallback", "GET", "/api/auth/account/icon
 group("state", "masked config and revision", "GET POST DELETE", "/api/config");
 group("state", "device preferences", "POST", "/api/prefs");
 group("state", "setup documents and origin policy", "GET", "/integrations /integrations/embed /integrations/manager /api/integrations/setup");
-group("state", "setup and provider selection", "GET", "integrations integrations/composio/session");
+group("state", "setup and provider selection", "GET", "integrations");
 group("state", "internal socket authorization", "POST", "/api/internal/socket-policy");
 group("state", "session visibility and agent discovery", "GET", "/.well-known/agent-card.json agent-groups agent-profiles agent-profiles/browser");
-group("state", "actor, approvals and live catalog", "GET", "agent-tools channels local-agents organization");
+group("state", "actor, approvals and live catalog", "GET", "agent-tools local-agents organization");
 group("state", "profile and session stores", "POST", "agent-profiles agent-sessions");
 group("state", "thread and memory stores", "GET POST DELETE", "/api/memory /api/threads");
 group("state", "thread edits", "PATCH", "/api/threads");
@@ -98,6 +98,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 172, "review standalone ownership");
+assert.equal(output.length, 170, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));

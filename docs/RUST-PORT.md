@@ -47,6 +47,12 @@ live role check for shell apps and workflow embeds on the Linux development list
 [Integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md)
 uses the same live owner check and the setup public origin. Both temporary
 share methods remain with the single Bun index writer.
+The [owner state reads](./progress/2027-01-02-rust-state-quota-pack.md)
+serve `GET /api/v1/channels` and `GET /api/v1/integrations/composio/session`
+from the plain owner JSON stores with owner verification and secret masking.
+`GET /api/v1/jev` stays on Bun: its preservation counts pass through the
+process-local session file cache, so splitting that read would observe two
+different session generations. Both POST handlers stay on Bun.
 The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
 uses a private channel to the same Bun process that admits direct reads.
 

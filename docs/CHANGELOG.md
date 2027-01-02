@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` port standalone Rust state reads and harden fixture readers
 - `rust` serve owner transfer metadata in the development listener
 - `server` read shell app and workflow settings from a shared owner registry snapshot
 - `session` distinguish signed-out, live role and uncertain snapshot for owner reads
@@ -21,6 +22,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `server` assemble state-pack client secret fixture at runtime
+- `server` address state-pack review findings
 - `skills` harden Skill Market CLI pin checks and split pinning tests
 - `skills` pin validated catalog and content digests for Skill Market mutations
 - `test` validate and read the synthetic audit log through one file descriptor

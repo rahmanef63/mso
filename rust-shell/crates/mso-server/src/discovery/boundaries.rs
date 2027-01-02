@@ -64,9 +64,8 @@ pub(crate) fn edge<'a>(headers: &'a HeaderMap, marker: &'static str) -> Result<&
     }
 }
 
-// Owner settings with a separate Bun POST. Call after excluding POST and
-// before opening any state, including the device registry.
-pub(crate) fn settings_read(
+// Absolute targets, TRACE and host framing are refused before any route logic.
+pub(crate) fn settings_edge(
     method: &Method,
     uri: &Uri,
     headers: &HeaderMap,
@@ -92,6 +91,18 @@ pub(crate) fn settings_read(
         ));
     }
     edge(headers, marker)?;
+    Ok(())
+}
+
+// Owner settings with a separate Bun POST. Call after excluding POST and
+// before opening any state, including the device registry.
+pub(crate) fn settings_read(
+    method: &Method,
+    uri: &Uri,
+    headers: &HeaderMap,
+    marker: &'static str,
+) -> Result<(), Response> {
+    settings_edge(method, uri, headers, marker)?;
     if !matches!(*method, Method::GET | Method::HEAD) {
         return Err(secured(
             marker,
