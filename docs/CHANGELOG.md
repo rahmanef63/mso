@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` serve the owner device list from one verified session snapshot
 - `rust` pair MCP preflight with the Bun origin policy and error audit
 - `server` share Bun admission with an opt-in Rust package reader over private inherited sockets
 - `server` inspect update schedules with bounded owner-only Linux probes
@@ -27,6 +28,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `rust` document device read boundaries and Alfa revision evidence
 - `rust` distinguish paired preflight from standalone ownership
 - `rust` document private package admission and measured quota boundaries
 - `rust` specify shared admission and update schedule boundaries
