@@ -23,6 +23,8 @@ nix = { version = "0.32", features = ["fs", "user", "process"] }
 [dependencies]
 ring = "0.17"
 base64 = "0.23"
+# Already in the lock through URL/IDNA; used for the session-name NFKD fold.
+icu_normalizer = "2"
 mso-session = { version = "0.1.0", path = "../mso-session", features = ["device-list"] }
 mso-integrations = { version = "0.1.0", path = "../mso-integrations" }
 mso-infra = { version = "0.1.0", path = "../mso-infra" }

@@ -12,7 +12,9 @@
 mod account;
 #[cfg(target_os = "linux")]
 mod admission;
+mod agent_card;
 mod apps;
+pub mod artcraft;
 pub mod auth_me;
 mod automation;
 pub mod catalog;
@@ -30,6 +32,7 @@ mod host_probe;
 mod integrations;
 mod jsjson;
 mod mcp_client;
+mod ordered_json;
 #[cfg(target_os = "linux")]
 pub mod packages;
 #[cfg(target_os = "linux")]
@@ -52,8 +55,9 @@ use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
     ownership::{
-        ACCOUNT, AUTH_ME, AUTOMATION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES,
-        MCP_CLIENT_METADATA, PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+        ACCOUNT, AGENT_CARD, ARTCRAFT, ARTCRAFT_ARTIFACT, ARTCRAFT_JOBS, AUTH_ME, AUTOMATION,
+        CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS,
+        SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -133,6 +137,16 @@ pub fn app(
         .route(ACCOUNT, any(account::read))
         .route(&format!("{ACCOUNT}/"), any(account::read))
         .route(AUTH_ME, any(auth_me::read))
+        .route(AGENT_CARD, any(agent_card::read))
+        .route(&format!("{AGENT_CARD}/"), any(agent_card::read))
+        .route(ARTCRAFT, any(artcraft::catalog))
+        .route(&format!("{ARTCRAFT}/"), any(artcraft::catalog))
+        .route(ARTCRAFT_JOBS, any(artcraft::jobs_list))
+        .route(&format!("{ARTCRAFT_JOBS}/"), any(artcraft::jobs_list))
+        .route("/api/v1/artcraft/jobs/{id}", any(artcraft::job_item))
+        .route("/api/v1/artcraft/jobs/{id}/", any(artcraft::job_item))
+        .route(ARTCRAFT_ARTIFACT, any(artcraft::artifact))
+        .route(&format!("{ARTCRAFT_ARTIFACT}/"), any(artcraft::artifact))
         .route("/api/v1/features/{id}/asset/{*path}", any(reads::read))
         .route(FEATURES, any(features::read))
         .route(&format!("{FEATURES}/"), any(features::read))

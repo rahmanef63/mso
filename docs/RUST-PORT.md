@@ -55,6 +55,10 @@ process-local session file cache, so splitting that read would observe two
 different session generations. Both POST handlers stay on Bun.
 The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
 uses a private channel to the same Bun process that admits direct reads.
+The public [A2A agent card and ArtCraft reads](./progress/2027-01-02-rust-agent-card-artcraft.md)
+serve the card plus the catalog, job list, job item and sandboxed preview
+artifact from the development listener with Bun stopped. Uncertain sessions
+and JavaScript-specific JSON still fail closed through loopback Bun.
 
 The development server serves [public OAuth metadata and CORS
 preflights](./progress/2027-01-02-rust-discovery.md). It also answers
