@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` serve protected editor metadata and two protocol rejections in standalone Rust
 - `rust` serve the owner device list from one verified session snapshot
 - `rust` pair MCP preflight with the Bun origin policy and error audit
 - `server` share Bun admission with an opt-in Rust package reader over private inherited sockets
@@ -31,6 +32,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `port` record offline editor and protocol coverage and remaining dependencies
 - `rust` map migration dependencies and the durable receipt decision
 - `rust` define the Files receipt boundary and unresolved recovery decision
 - `rust` record process-local Files quota and partial failure behavior
