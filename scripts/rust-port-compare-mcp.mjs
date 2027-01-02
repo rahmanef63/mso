@@ -3,7 +3,7 @@
 // before starting it. A synthetic audit file sits outside the fixture HOME.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, symlinkSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shadowHome, signed } from "./lib/rust-port-home.mjs";
@@ -34,13 +34,25 @@ const nonces = new Set();
 let refusals = 0, concurrent = 0;
 
 function audit(file) {
-  if (!existsSync(file)) return [];
-  assert.equal(statSync(file).mode & 0o777, 0o600);
-  return readFileSync(file, "utf8").trimEnd().split("\n").map(line => {
-    const { ts, ...record } = JSON.parse(line);
-    assert.equal(new Date(ts).toISOString(), ts);
-    return record;
-  });
+  let fd;
+  try {
+    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+  try {
+    const info = fstatSync(fd);
+    assert.ok(info.isFile());
+    assert.equal(info.mode & 0o777, 0o600);
+    return readFileSync(fd, "utf8").trimEnd().split("\n").map(line => {
+      const { ts, ...record } = JSON.parse(line);
+      assert.equal(new Date(ts).toISOString(), ts);
+      return record;
+    });
+  } finally {
+    closeSync(fd);
+  }
 }
 function event(target) {
   return { action: "framework.error", actor: null, ip: null, target, ok: false,
@@ -163,6 +175,8 @@ try {
     await assert.rejects(decide(input));
   `], { cwd: root, env });
   assert.deepEqual(audit(log), [event("/mcp")]);
+  symlinkSync(log, log + ".link");
+  assert.throws(() => audit(log + ".link"), { code: "ELOOP" });
   // A directory is never a valid audit file. The real best-effort hook
   // preserves the framework error and does not poison the next decision.
   const blocked = spawnSync("bun", ["--no-env-file", "-e", `
