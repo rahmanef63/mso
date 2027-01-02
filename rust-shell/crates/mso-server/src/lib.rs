@@ -23,6 +23,7 @@ mod prefs;
 mod reads;
 pub mod routes;
 mod status;
+mod stock;
 pub mod sys;
 
 use std::sync::Arc;
@@ -34,7 +35,7 @@ use axum::{
 use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
-    ownership::{AUTH_ME, FEATURES, MCP_CLIENT_METADATA, PREFS},
+    ownership::{AUTH_ME, FEATURES, MCP_CLIENT_METADATA, PREFS, STOCK},
     service_worker, sys_api,
 };
 
@@ -100,6 +101,8 @@ pub fn app(
         .route("/api/v1/features/{id}/asset/{*path}", any(reads::read))
         .route(FEATURES, any(features::read))
         .route(&format!("{FEATURES}/"), any(features::read))
+        .route(STOCK, any(stock::read))
+        .route(&format!("{STOCK}/"), any(stock::read))
         .route(PREFS, any(prefs::read))
         .route(&format!("{PREFS}/"), any(prefs::read))
         .route(mso_shell_core::ownership::APPS, any(apps::read))

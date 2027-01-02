@@ -25,10 +25,10 @@ export function shadowHome(overrides = {}) {
   const env = { PATH: process.env.PATH, HOME: home, NODE_ENV: "production",
     OS_PUBLIC_ORIGIN: "https://mso.example.com", OS_SESSION_SECRET: SECRET, ...overrides };
 
-  async function start(bun, settings = {}) {
+  async function start(bun, settings = {}, preload) {
     const port = await freePort();
     const child = spawn(bun ? "bun" : bin("mso-server"), bun ?
-      [join(root, "scripts/server.mjs"), "--hostname", "127.0.0.1", "--port", String(port)] : [], {
+      [...(preload ? ["--preload", preload] : []), join(root, "scripts/server.mjs"), "--hostname", "127.0.0.1", "--port", String(port)] : [], {
       cwd: scratch, env: { ...env, MSO_SERVER_PORT: String(port), ...settings }, stdio: "ignore",
     });
     children.push(child);

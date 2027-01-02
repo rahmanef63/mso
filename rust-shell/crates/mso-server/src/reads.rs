@@ -134,3 +134,8 @@ async fn relay(bun: BunOrigin, uri: &Uri, headers: HeaderMap) -> Option<Response
     }
     builder.body(axum::body::Body::from(bytes)).ok()
 }
+
+// ECMAScript WhiteSpace + LineTerminator for trim and regular expressions.
+pub(super) fn js_space(c: char) -> bool {
+    c == '\u{feff}' || (c != '\u{85}' && c.is_whitespace())
+}
