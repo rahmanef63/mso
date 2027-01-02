@@ -15,6 +15,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` pass the synthetic session through private stdin
 - `server` enforce single-use package decisions and separate paired coverage
 - `server` isolate update probes and measure split Bun quotas
 - `server` pin viewer read ownership and adjacent Bun boundaries
