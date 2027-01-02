@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `rust` serve owner transfer metadata in the development listener
 - `server` read shell app and workflow settings from a shared owner registry snapshot
 - `session` distinguish signed-out, live role and uncertain snapshot for owner reads
 - `server` serve protected editor metadata and two protocol rejections in standalone Rust
@@ -24,6 +25,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `rust` pin Bun share cleanup and last-download serialization
 - `server` compare bounded owner memory snapshots and capture Bun thread and audit contracts
 - `rust` reconcile sealed mutation receipts and classify exact remaining pairs
 - `rust` prove single-use Files admission with sealed outcome receipts
