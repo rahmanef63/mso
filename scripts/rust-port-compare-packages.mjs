@@ -131,7 +131,7 @@ try {
     import assert from "node:assert/strict";
     import { authority, packages, registerReader, serveAdmission } from "./scripts/lib/rust-port-admission.mjs";
     registerReader();
-    const input = { host: "mso.example.com", cookie: process.env.FIXTURE_COOKIE, path: packages, method: "GET", id: 1 };
+    const input = { host: "mso.example.com", cookie: await Bun.stdin.text(), path: packages, method: "GET", id: 1 };
     const decide = authority();
     for (const change of [{ actor: "forged" }, { limit: 50 }, { path: "/api/v1/sys/services" }, { method: "POST" }, { id: 2 }]) {
       await assert.rejects(decide({ ...input, ...change }));
@@ -141,7 +141,7 @@ try {
     const frame = Buffer.from(JSON.stringify(input) + String.fromCharCode(10));
     await assert.rejects(serveAdmission([frame], { write() { throw new Error("lost reply"); } }), /lost reply/);
     assert.equal((await authority()(input)).status, 429);
-  `], { env: { ...env, FIXTURE_COOKIE: viewer.Cookie } });
+  `], { env, input: viewer.Cookie });
   console.log("Unpaired startup, forged fields, duplicate sequence and lost grant checks passed");
   const server = await standalone.start(false);
   const r = await response(server.port, path, {}, "GET");
