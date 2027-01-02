@@ -31,8 +31,14 @@ pub const AUTOMATION: &str = "/api/v1/sys/update/automation";
 /// Only the paired development listener has a private Bun authority.
 pub const PACKAGES: &str = "/api/v1/sys/packages";
 
+/// Explicit rejection methods and the headless catalog on the development listener.
+pub const A2A: &str = "/a2a/v1";
+pub const EDITOR: &str = "/api/v1/editor/exec";
+pub const MCP: &str = "/mcp";
+pub const DELETE_ONLY: &[&str] = &[MCP];
+
 /// OPTIONS only, with a separate private origin and error authority.
-pub const MCP_PREFLIGHT: &str = "/mcp";
+pub const MCP_PREFLIGHT: &str = MCP;
 
 pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
     let (id, tail) = path.strip_prefix("/api/v1/features/")?.split_once('/')?;
@@ -87,6 +93,8 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (APPS, Owner::Rust),
     (ACCOUNT, Owner::Rust),
     (DEVICES, Owner::Rust),
+    (EDITOR, Owner::Rust),
+    (A2A, Owner::Rust),
     (PREFS, Owner::Rust),
     (FEATURES, Owner::Rust),
     (FEATURE_ASSET, Owner::Rust),
@@ -108,6 +116,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
 pub fn method_owner(method: &str, path: &str) -> Owner {
     match method {
         "GET" => owner_of(path),
+        "DELETE" if DELETE_ONLY.contains(&path) => Owner::Rust,
         "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) || PREFLIGHT_ONLY.contains(&path) => Owner::Rust,
         _ => Owner::Bun,
     }

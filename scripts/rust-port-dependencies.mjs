@@ -17,11 +17,6 @@ function group(dependency, reason, methods, paths) {
   }
 }
 
-// Bounded response candidates. None is counted as verified standalone.
-group("candidate", "405, protocol host and slash policy", "GET", "/a2a/v1");
-group("candidate", "405 or hidden, MCP switch and proxy policy", "DELETE", "/mcp");
-group("candidate", "owner role and exact headless tool catalog", "GET", "editor/exec");
-
 // State includes process-local snapshots, authority and representation contracts.
 group("state", "session consent, tokens and catalog", "GET", "/oauth/authorize /api/mcp/tokens /mcp");
 group("state", "consent and scoped token lifecycle", "POST", "/oauth/authorize /api/mcp/tokens");
@@ -103,6 +98,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 178, "review standalone ownership");
+assert.equal(output.length, 175, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));

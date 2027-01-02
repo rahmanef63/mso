@@ -2,8 +2,8 @@
 use mso_shell_core::{
     changelog, fs_files,
     ownership::{
-        method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, MCP_PREFLIGHT, PACKAGES, PREFLIGHT_ONLY,
-        ROUTES,
+        method_owner, Owner, AUTH_ME, DELETE_ONLY, DISCOVERY_OPTIONS, MCP_PREFLIGHT, PACKAGES,
+        PREFLIGHT_ONLY, ROUTES,
     },
     service_worker, sys_api,
 };
@@ -68,7 +68,8 @@ fn main() {
             .filter(|(_, owner)| *owner == Owner::Rust)
             .count()
             + DISCOVERY_OPTIONS.len()
-            + PREFLIGHT_ONLY.len(),
+            + PREFLIGHT_ONLY.len()
+            + DELETE_ONLY.len(),
         "missing or duplicate development method/path"
     );
 }

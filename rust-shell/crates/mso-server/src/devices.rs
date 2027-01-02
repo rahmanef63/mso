@@ -10,13 +10,17 @@ use axum::{
 use mso_session::{device_list, DeviceList, SessionSource};
 use std::{sync::Arc, time::SystemTime};
 
-fn list(sessions: &SessionSource, headers: HeaderMap) -> Option<DeviceList> {
+fn checked<T>(
+    headers: HeaderMap,
+    denied: T,
+    verify: impl FnOnce(&str, Option<&str>) -> Option<T>,
+) -> Option<T> {
     let host = headers.get(header::HOST)?.to_str().ok()?;
     if headers.get_all(header::HOST).iter().count() != 1 || !cockpit_host(host) {
         return None;
     }
     if std::env::var("NEXT_PUBLIC_OS_DEMO").as_deref() == Ok("1") {
-        return Some(DeviceList::Forbidden);
+        return Some(denied);
     }
     crate::config::owner_home()?;
     if let Some(path) = std::env::var_os("OS_DEVICE_STORE") {
@@ -30,19 +34,33 @@ fn list(sessions: &SessionSource, headers: HeaderMap) -> Option<DeviceList> {
     if cookies.next().is_some() {
         return None;
     }
-    device_list(sessions, host, cookie, || {
-        SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .ok()?
-            .as_millis()
-            .try_into()
-            .ok()
+    verify(host, cookie)
+}
+
+fn clock() -> Option<u64> {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .ok()?
+        .as_millis()
+        .try_into()
+        .ok()
+}
+
+pub(super) fn editor_owner(sessions: &SessionSource, headers: HeaderMap) -> Option<bool> {
+    checked(headers, false, |host, cookie| {
+        mso_session::verified_owner(sessions, host, cookie, clock)
+    })
+}
+
+fn list(sessions: &SessionSource, headers: HeaderMap) -> Option<DeviceList> {
+    checked(headers, DeviceList::Forbidden, |host, cookie| {
+        device_list(sessions, host, cookie, clock)
     })
 }
 
 // Only controls which error to return for unsupported methods. Never
 // authorize a write. Bun tests cookie presence, including __Host-session.
-fn rejected(method: Method, headers: HeaderMap) -> Response {
+pub(super) fn rejected(method: Method, headers: HeaderMap) -> Response {
     let value = |name: &str| headers.get(name).and_then(|h| h.to_str().ok());
     let same_origin = || {
         if let Some(site) = value("sec-fetch-site").filter(|s| !s.is_empty()) {

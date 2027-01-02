@@ -47,7 +47,7 @@ use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
     ownership::{
-        ACCOUNT, AUTH_ME, AUTOMATION, DEVICES, FEATURES, MCP_CLIENT_METADATA, PREFS, STOCK,
+        ACCOUNT, AUTH_ME, AUTOMATION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS, STOCK,
     },
     service_worker, sys_api,
 };
@@ -112,6 +112,8 @@ pub fn app(
         .route("/api/mcp/activity/", any(history::read))
         .route(AUTOMATION, any(automation::read))
         .route(&format!("{AUTOMATION}/"), any(automation::read))
+        .route(EDITOR, any(discovery::editor))
+        .route(&format!("{EDITOR}/"), any(discovery::editor))
         .route(DEVICES, any(devices::read))
         .route(&format!("{DEVICES}/"), any(devices::read))
         .route(ACCOUNT, any(account::read))

@@ -1,5 +1,6 @@
 //! Public OAuth discovery on the standalone development server.
 mod authority;
+mod boundaries;
 mod origin;
 mod preflight;
 #[cfg(test)]
@@ -11,6 +12,7 @@ use axum::{
     routing::any,
     Json, Router,
 };
+pub(crate) use boundaries::editor;
 use mso_shell_core::ownership::{
     AUTHORIZATION_SERVER, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, REGISTER, SETUP,
 };
@@ -89,6 +91,7 @@ pub(crate) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
             app.route(path, any(read))
                 .route(&format!("{path}/"), any(read))
         })
+        .merge(boundaries::protocols())
         .layer(axum::Extension(preflight::SetupOrigins::from_env()))
 }
 
@@ -134,16 +137,7 @@ async fn read(
     } else {
         match authority::classify(host) {
             authority::Authority::Reserved => (StatusCode::NOT_FOUND, "Not Found").into_response(),
-            authority::Authority::Viewer => (
-                StatusCode::NOT_FOUND,
-                [
-                    ("cache-control", "no-store, no-transform"),
-                    ("cdn-cache-control", "no-store"),
-                    ("cloudflare-cdn-cache-control", "no-store"),
-                ],
-                "Not Found",
-            )
-                .into_response(),
+            authority::Authority::Viewer => viewer_denial(),
             authority::Authority::Cockpit => match path {
                 SETUP => origins.response(&headers),
                 REGISTER if enabled() => preflight::register(),
@@ -189,4 +183,17 @@ fn cockpit(method: Method, uri: Uri, headers: HeaderMap) -> Response {
 
 pub(super) fn hidden() -> Response {
     (StatusCode::NOT_FOUND, Body::from("Not Found")).into_response()
+}
+
+fn viewer_denial() -> Response {
+    (
+        StatusCode::NOT_FOUND,
+        [
+            ("cache-control", "no-store, no-transform"),
+            ("cdn-cache-control", "no-store"),
+            ("cloudflare-cdn-cache-control", "no-store"),
+        ],
+        "Not Found",
+    )
+        .into_response()
 }

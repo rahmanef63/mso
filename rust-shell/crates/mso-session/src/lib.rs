@@ -18,7 +18,7 @@ use mso_shell_core::ownership::AUTH_ME;
 use mso_shell_core::proxy::{ForwardRequest, ProxyResponse};
 
 #[cfg(feature = "device-list")]
-pub use devices::listing::{device_list, DeviceList};
+pub use devices::listing::{device_list, verified_owner, DeviceList};
 pub use devices::Role;
 pub use source::SessionSource;
 

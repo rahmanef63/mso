@@ -95,10 +95,27 @@ pub fn device_list(
     decide(snapshot, &settings.secret, cookie, clock()?)
 }
 
-fn decide(snapshot: Snapshot, secret: &str, cookie: Option<&str>, now: u64) -> Option<DeviceList> {
+/// Check a live owner without constructing or returning any device rows.
+pub fn verified_owner(
+    source: &SessionSource,
+    host: &str,
+    cookie: Option<&str>,
+    clock: impl Fn() -> Option<u64>,
+) -> Option<bool> {
+    let settings = source.load(Some(host)).ok()?;
+    let mut snapshot = read(&settings.device_store)?;
+    owner(&mut snapshot, &settings.secret, cookie, clock()?).map(|(_, allowed)| allowed)
+}
+
+fn owner(
+    snapshot: &mut Snapshot,
+    secret: &str,
+    cookie: Option<&str>,
+    now: u64,
+) -> Option<(Store, bool)> {
     let epoch = current_epoch(&snapshot.session_policy)?;
     let store = Store {
-        approved: snapshot.approved.values,
+        approved: std::mem::take(&mut snapshot.approved.values),
         epoch,
     };
     let mut candidates = cookies::session_candidates(cookie.unwrap_or_default())?;
@@ -113,19 +130,30 @@ fn decide(snapshot: Snapshot, secret: &str, cookie: Option<&str>, now: u64) -> O
         })
     });
     match check_candidates(&store, secret, candidates, now as f64) {
-        Check::SignedIn(user) if user.role == Role::Owner => {
-            let body = projection::public(
-                &store,
-                snapshot.approved.ids,
-                snapshot.pending,
-                snapshot.session_policy,
-                now,
-            )?;
-            Some(DeviceList::Public(body))
-        }
         Check::AskBun(_) => None,
-        _ => Some(DeviceList::Forbidden),
+        Check::SignedIn(user) => Some((store, user.role == Role::Owner)),
+        Check::SignedOut => Some((store, false)),
     }
+}
+
+fn decide(
+    mut snapshot: Snapshot,
+    secret: &str,
+    cookie: Option<&str>,
+    now: u64,
+) -> Option<DeviceList> {
+    let (store, allowed) = owner(&mut snapshot, secret, cookie, now)?;
+    if !allowed {
+        return Some(DeviceList::Forbidden);
+    }
+    let body = projection::public(
+        &store,
+        snapshot.approved.ids,
+        snapshot.pending,
+        snapshot.session_policy,
+        now,
+    )?;
+    Some(DeviceList::Public(body))
 }
 
 #[cfg(test)]

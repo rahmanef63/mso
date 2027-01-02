@@ -86,3 +86,82 @@ async fn unrelated_methods_use_the_existing_unported_handler() {
         }
     }
 }
+
+#[test]
+fn rejection_ownership_is_method_specific() {
+    use mso_shell_core::ownership::{A2A, EDITOR, MCP};
+    for (path, native) in [(A2A, "GET"), (EDITOR, "GET"), (MCP, "DELETE")] {
+        for method in ["GET", "POST", "HEAD", "DELETE", "PATCH", "PUT", "OPTIONS"] {
+            let expected = if method == native {
+                Owner::Rust
+            } else {
+                Owner::Bun
+            };
+            assert_eq!(method_owner(method, path), expected, "{method} {path}");
+        }
+        assert_eq!(method_owner(native, &format!("{path}/extra")), Owner::Bun);
+    }
+}
+
+#[tokio::test]
+async fn protocol_dispatch_never_claims_adjacent_transports() {
+    use axum::http::Request;
+    use tower::ServiceExt;
+    let app = routes::<()>();
+    for (method, target) in [
+        ("POST", "/a2a/v1"),
+        ("OPTIONS", "/a2a/v1/"),
+        ("GET", "/a2a/v1//"),
+        ("GET", "/a2a%2Fv1"),
+        ("DELETE", "/mcp%2F"),
+        ("GET", "/mcp"),
+        ("OPTIONS", "/mcp"),
+        ("POST", "/mcp/"),
+        ("DELETE", "/mcp/extra"),
+    ] {
+        let request = Request::builder()
+            .uri(target)
+            .method(method)
+            .body(Body::empty())
+            .unwrap();
+        let reply = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(reply.status(), StatusCode::NOT_FOUND, "{method} {target}");
+        assert!(!reply.headers().contains_key("x-mso-native-handler"));
+    }
+}
+
+#[tokio::test]
+async fn ambiguous_hosts_and_body_framing_are_refused_before_dispatch() {
+    use axum::http::Request;
+    use tower::ServiceExt;
+    let app = routes::<()>();
+    for (method, path) in [("DELETE", "/mcp/"), ("GET", "/a2a/v1")] {
+        for extra in [
+            header::HOST,
+            header::UPGRADE,
+            header::TRANSFER_ENCODING,
+            header::CONTENT_LENGTH,
+        ] {
+            let large = extra == header::CONTENT_LENGTH;
+            let request = Request::builder()
+                .uri(path)
+                .method(method)
+                .header(header::HOST, "localhost")
+                .header(extra, if large { "1048577" } else { "unknown" })
+                .body(Body::empty())
+                .unwrap();
+            let reply = app.clone().oneshot(request).await.unwrap();
+            if large {
+                assert_eq!(reply.status(), StatusCode::PAYLOAD_TOO_LARGE);
+                assert_eq!(reply.headers()[header::CACHE_CONTROL], "no-store");
+                assert_eq!(reply.headers()[header::CONNECTION], "close");
+            } else {
+                assert_eq!(reply.status(), StatusCode::BAD_GATEWAY);
+                assert!(!reply.headers().contains_key("x-mso-native-handler"));
+            }
+            assert!(!reply
+                .headers()
+                .contains_key(header::CONTENT_SECURITY_POLICY));
+        }
+    }
+}
