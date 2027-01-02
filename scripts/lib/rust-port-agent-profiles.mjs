@@ -133,6 +133,7 @@ export function agentProfileStates() {
   const mismatch = profileRow({ config: { ...canonical, name: "Other" }, history: [{ revision: 1, at: TIME, actor: PRINCIPAL,
     action: "create", reason: "ok", config: canonical, enabled: true }] });
   const malformed = [
+    ["non string history date", JSON.stringify(profileStore({ profiles: [profileRow({ history: [{ revision: 1, at: 123, actor: PRINCIPAL, action: "create", reason: "ok", config: canonical, enabled: true }] })] })), 500, "invalid_profile_history"],
     ["empty store file", "", 500, "profile_store_invalid_shape"], ["corrupt store JSON", "{", 500, "profile_store_unavailable"],
     ["invalid UTF-8 store", Buffer.from([0x7b, 0xff, 0x7d]), 500, "profile_store_unavailable"],
     ["null store", "null", 400, "profile_object_required"], ["array store", "[]", 400, "profile_object_required"],
@@ -163,6 +164,11 @@ export function agentProfileStates() {
   for (const [name, raw, status, code] of malformed) {
     add(name, home => withBase(home, h => writeProfileRaw(h, raw)), [{ ...request(owner), expectedError: code, expectedStatus: status }]);
   }
+  const alternateDate = "Jan 1 2027";
+  const alternateStore = JSON.stringify(profileStore({ profiles: [profileRow({ at: alternateDate, createdAt: alternateDate, updatedAt: alternateDate })] }));
+  add("alternate V8 history date delegates", home => withBase(home, h => writeProfileRaw(h, alternateStore)), [request(owner, PATH, "GET", "fallback")]);
+  const numericDate = JSON.stringify(profileStore({ profiles: [profileRow({ at: "123456789" })] }));
+  add("invalid numeric history date delegates", home => withBase(home, h => writeProfileRaw(h, numericDate)), [request(owner, PATH, "GET", "fallback")]);
   add("unsafe store mode", home => withBase(home, h => writeProfileRaw(h, JSON.stringify(store), { mode: 0o644 })), [request(owner)]);
   add("symlinked store file", home => withBase(home, h => {
     const dir = ensureStoreDir(h); const target = join(h, ".mso/profile-target.json");

@@ -15,9 +15,12 @@ The handler matches the Bun contract:
   `OS_AGENT_PROFILES_DIR/sha256(principal).json` or
   `~/.mso/agent-profiles/sha256(principal).json`. Rust pins the parent directory chain
   and opens the file with `O_NOFOLLOW | O_NONBLOCK`, checking owner, mode `0o077`, size
-  `1..4 MiB`, JSON shape and every profile record. A missing file is the empty store.
-  `AgentProfileError` statuses and messages pass through unchanged; every other read
-  failure returns `500 {"error":"profile_store_unavailable"}`.
+  `1..4 MiB`, JSON shape and every profile record. History timestamps validate the
+  normalized writer ISO timestamp natively; other V8 `Date.parse` spellings delegate to
+  the loopback Bun fallback (unmarked `502` offline), and digit-free strings are refused
+  as invalid. A missing file is the empty store. `AgentProfileError` statuses and
+  messages pass through unchanged; every other read failure returns
+  `500 {"error":"profile_store_unavailable"}`.
 - `readConfig` tolerates a missing, malformed, non-object or unreadable
   `OS_CONFIG_STORE`/`~/.mso/config.json` as `{}`. Defaults are `anthropic` and
   `claude-opus-4-8`; unknown providers fall back to `gpt-4o`. Explicit truthy config
@@ -63,15 +66,16 @@ node scripts/check-architecture.mjs
 node scripts/check-features.mjs
 ```
 
-The comparator runs 320 differential comparisons against Bun, then repeats the native
+The comparator runs 329 differential comparisons against Bun, then repeats the native
 cases with Bun stopped and checks unmarked `502` for uncertain authority. It covers
 owner/role/revoked/expired/epoch/scope/unknown-device sessions, malformed/uncertain
 cookies, missing/empty/valid/corrupt/unsafe/symlink/oversize stores, config and
 profile-directory overrides, exact tools/selectedModel bytes, HEAD/slash/query/method/
-CSRF/edge/Allow cases, unported neighbours and a FIFO-delayed config read where the
-session is revoked or its epoch rotates before the post-read live check. Rust unit and
-router integration tests cover the same contract without a live Bun process. The
-ownership ledger reports 163 remaining Bun pairs after this move.
+CSRF/edge/Allow cases, normalized and delegated history date spellings, unported
+neighbours and a FIFO-delayed config read where the session is revoked or its epoch
+rotates before the post-read live check. Rust unit and router integration tests cover
+the same contract without a live Bun process. The ownership ledger reports 163
+remaining Bun pairs after this move.
 
 Rollback restores the `AGENT_PROFILES` ownership entry, dispatch route registration,
 `mso-session` lookup/live-owner helpers, classifier entry and `agent_profiles` module

@@ -74,17 +74,31 @@ const PROFILE_TOOLS_JSON: &str = include_str!("agent-profile-tools.json");
 struct Failure {
     code: &'static str,
     status: u16,
+    defer: bool,
 }
 
 impl Failure {
     fn agent(code: &'static str, status: u16) -> Self {
-        Self { code, status }
+        Self {
+            code,
+            status,
+            defer: false,
+        }
     }
 
     fn unavailable() -> Self {
         Self {
             code: "profile_store_unavailable",
             status: 500,
+            defer: false,
+        }
+    }
+
+    fn defer() -> Self {
+        Self {
+            code: "",
+            status: 0,
+            defer: true,
         }
     }
 }
@@ -439,163 +453,61 @@ fn parse_profile_config(input: &Json) -> Result<Json> {
     Ok(Json::Object(entries))
 }
 
-fn valid_date_string(value: &Json) -> bool {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DateCheck {
+    Valid,
+    Invalid,
+    Defer,
+}
+
+/// Only claim the normalized writer timestamp (`new Date().toISOString()`).
+/// Other V8 `Date.parse` spellings delegate to Bun; digit-free strings are
+/// always NaN in V8 and can be refused natively.
+fn writer_iso8601(text: &str) -> Option<bool> {
+    if text.len() != 24 || !text.is_ascii() {
+        return None;
+    }
+    let pattern = b"0000-00-00T00:00:00.000Z";
+    for (byte, expected) in text.bytes().zip(pattern) {
+        if *expected == b'0' {
+            if !byte.is_ascii_digit() {
+                return None;
+            }
+        } else if byte != *expected {
+            return None;
+        }
+    }
+    let year = text[..4].parse::<u32>().ok()?;
+    let month = text[5..7].parse::<u32>().ok()?;
+    let day = text[8..10].parse::<u32>().ok()?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return Some(false),
+    };
+    let hour = text[11..13].parse::<u32>().ok()?;
+    let minute = text[14..16].parse::<u32>().ok()?;
+    let second = text[17..19].parse::<u32>().ok()?;
+    Some((1..=days).contains(&day) && hour <= 23 && minute <= 59 && second <= 59)
+}
+
+fn date_check(value: &Json) -> DateCheck {
     let Some(units) = text_units(value) else {
-        return false;
+        return DateCheck::Invalid;
     };
-    let Ok(raw) = String::from_utf16(&units) else {
-        return false;
+    let Ok(text) = String::from_utf16(&units) else {
+        return DateCheck::Defer;
     };
-    let text = raw.trim_matches(|c: char| {
-        let mut buf = [0u16; 2];
-        c.encode_utf16(&mut buf)
-            .iter()
-            .all(|unit| is_js_space_unit(*unit))
-    });
-    if text.is_empty() {
-        return false;
+    match writer_iso8601(&text) {
+        Some(true) => DateCheck::Valid,
+        // A canonical shape with an out-of-range field may still normalize in V8.
+        Some(false) => DateCheck::Defer,
+        None if text.bytes().any(|byte| byte.is_ascii_digit()) => DateCheck::Defer,
+        None => DateCheck::Invalid,
     }
-    // ISO date, optionally with time and zone.
-    let date_part = text.get(..10).unwrap_or("");
-    if date_part.len() == 10
-        && date_part.is_ascii()
-        && date_part.as_bytes()[4] == b'-'
-        && date_part.as_bytes()[7] == b'-'
-        && date_part[..4].bytes().all(|b| b.is_ascii_digit())
-        && date_part[5..7].bytes().all(|b| b.is_ascii_digit())
-        && date_part[8..].bytes().all(|b| b.is_ascii_digit())
-    {
-        let year: u32 = date_part[..4].parse().unwrap_or(0);
-        let month: u32 = date_part[5..7].parse().unwrap_or(0);
-        let day: u32 = date_part[8..].parse().unwrap_or(0);
-        if year >= 1 && (1..=12).contains(&month) && (1..=31).contains(&day) {
-            let tail = &text[10..];
-            if tail.is_empty() {
-                return true;
-            }
-            let time = match tail.strip_prefix('T').or_else(|| tail.strip_prefix(' ')) {
-                Some(rest) => rest,
-                None => return false,
-            };
-            let (clock, zone) = split_time_zone(time);
-            let mut parts = clock.split(':');
-            let (Some(hour), Some(minute)) = (parts.next(), parts.next()) else {
-                return false;
-            };
-            let second = parts.next().unwrap_or("0");
-            if parts.next().is_some()
-                || hour.is_empty()
-                || minute.len() != 2
-                || !hour.bytes().all(|b| b.is_ascii_digit())
-                || !minute.bytes().all(|b| b.is_ascii_digit())
-            {
-                return false;
-            }
-            let second = second.split('.').next().unwrap_or("");
-            if second.len() != 2 || !second.bytes().all(|b| b.is_ascii_digit()) {
-                return false;
-            }
-            let hour: u32 = hour.parse().unwrap_or(99);
-            let minute: u32 = minute.parse().unwrap_or(99);
-            let second: u32 = second.parse().unwrap_or(99);
-            if hour > 24 || minute > 59 || second > 60 {
-                return false;
-            }
-            return valid_zone(zone);
-        }
-        return false;
-    }
-    // RFC 2822-ish: `Mon, 01 Jan 2027 00:00:00 GMT`
-    let body = text
-        .split_once(',')
-        .map_or(text, |(_, rest)| rest.trim_start());
-    let tokens: Vec<&str> = body.split_whitespace().collect();
-    if tokens.len() >= 5 {
-        let day = tokens[0];
-        let month = tokens[1];
-        let year = tokens[2];
-        let clock = tokens[3];
-        let zone = tokens.get(4).copied().unwrap_or("");
-        let month_ok = matches!(
-            month.to_ascii_lowercase().as_str(),
-            "jan"
-                | "feb"
-                | "mar"
-                | "apr"
-                | "may"
-                | "jun"
-                | "jul"
-                | "aug"
-                | "sep"
-                | "oct"
-                | "nov"
-                | "dec"
-        );
-        let day_ok = !day.is_empty()
-            && day.len() <= 2
-            && day.bytes().all(|b| b.is_ascii_digit())
-            && (1..=31).contains(&day.parse::<u32>().unwrap_or(0));
-        let year_ok = (2..=4).contains(&year.len()) && year.bytes().all(|b| b.is_ascii_digit());
-        let mut parts = clock.split(':');
-        let clock_ok = matches!((parts.next(), parts.next(), parts.next(), parts.next()), (Some(h), Some(m), Some(s), None)
-            if !h.is_empty()
-                && h.len() <= 2
-                && m.len() == 2
-                && s.len() == 2
-                && h.bytes().all(|b| b.is_ascii_digit())
-                && m.bytes().all(|b| b.is_ascii_digit())
-                && s.bytes().all(|b| b.is_ascii_digit())
-                && h.parse::<u32>().unwrap_or(99) <= 24
-                && m.parse::<u32>().unwrap_or(99) <= 59
-                && s.parse::<u32>().unwrap_or(99) <= 60);
-        if month_ok
-            && day_ok
-            && year_ok
-            && clock_ok
-            && valid_zone(if zone.is_empty() { "GMT" } else { zone })
-        {
-            return true;
-        }
-    }
-    // V8 also parses a few bare numeric spellings; malformed words stay invalid.
-    let trimmed = text.strip_prefix('+').unwrap_or(text);
-    trimmed.bytes().all(|b| b.is_ascii_digit()) && !trimmed.is_empty() && trimmed.len() <= 9
-}
-
-fn split_time_zone(time: &str) -> (&str, &str) {
-    if let Some(clock) = time.strip_suffix('Z').or_else(|| time.strip_suffix('z')) {
-        return (clock, "Z");
-    }
-    if let Some(at) = time.rfind(['+', '-']) {
-        if at > 0 && !time[..at].contains(['+', '-']) {
-            return (&time[..at], &time[at..]);
-        }
-    }
-    (time, "")
-}
-
-fn valid_zone(zone: &str) -> bool {
-    if zone.is_empty()
-        || matches!(
-            zone.to_ascii_uppercase().as_str(),
-            "Z" | "GMT" | "UTC" | "UT"
-        )
-    {
-        return true;
-    }
-    let bytes = zone.as_bytes();
-    if bytes.len() == 5 && matches!(bytes[0], b'+' | b'-') {
-        return bytes[1..].iter().all(|b| b.is_ascii_digit())
-            && zone[1..3].parse::<u32>().is_ok_and(|h| h <= 23)
-            && zone[3..].parse::<u32>().is_ok_and(|m| m <= 59);
-    }
-    if bytes.len() == 6 && matches!(bytes[0], b'+' | b'-') && bytes[3] == b':' {
-        return bytes[1..3]
-            .iter()
-            .chain(bytes[4..].iter())
-            .all(|b| b.is_ascii_digit());
-    }
-    false
 }
 
 fn validate_profile_store(value: &Json, owner: &str) -> Result<()> {
@@ -656,10 +568,19 @@ fn validate_profile_store(value: &Json, owner: &str) -> Result<()> {
             };
             let revision_ok = matches!(field(entries, "revision"), Some(Json::Number(v)) if *v == (index + 1) as f64);
             let actor_ok = matches!(field(entries, "actor"), Some(value) if js_string_eq(value, &Json::String(owner.to_owned())));
-            let at_ok = matches!(field(entries, "at"), Some(value) if valid_date_string(value));
+            if !revision_ok || !actor_ok {
+                return Err(Failure::agent("invalid_profile_history", 500));
+            }
+            match date_check(field(entries, "at").unwrap_or(&Json::Null)) {
+                DateCheck::Valid => {}
+                DateCheck::Invalid => {
+                    return Err(Failure::agent("invalid_profile_history", 500));
+                }
+                DateCheck::Defer => return Err(Failure::defer()),
+            }
             let enabled_ok = matches!(field(entries, "enabled"), Some(Json::Bool(_)));
             let action_ok = matches!(field(entries, "action"), Some(Json::String(value)) if PROFILE_ACTIONS.contains(&value.as_str()));
-            if !revision_ok || !actor_ok || !at_ok || !enabled_ok || !action_ok {
+            if !enabled_ok || !action_ok {
                 return Err(Failure::agent("invalid_profile_history", 500));
             }
             profile_fields(
@@ -1124,6 +1045,7 @@ fn native(sessions: &SessionSource, host: Option<&str>, cookie: Option<&str>) ->
     let principal = format!("web:{}", session.device_id());
     let store = match read_profile_store(&home, &principal) {
         Ok(store) => store,
+        Err(failure) if failure.defer => return Outcome::Fallback,
         Err(failure) => return Outcome::Reply(failure_response(failure)),
     };
     let config = read_config(&home);
@@ -1344,6 +1266,23 @@ mod tests {
                 .code,
             "invalid_profile_revision"
         );
+    }
+
+    #[test]
+    fn date_check_only_claims_normalized_writer_timestamps() {
+        for (raw, expected) in [
+            ("2027-01-02T00:00:00.000Z", DateCheck::Valid),
+            ("2024-02-29T23:59:59.999Z", DateCheck::Valid),
+            ("2027-02-31T00:00:00.000Z", DateCheck::Defer),
+            ("2027-01-01T00:00:00+25:99", DateCheck::Defer),
+            ("123456789", DateCheck::Defer),
+            ("Jan 1 2027", DateCheck::Defer),
+            ("not-a-date", DateCheck::Invalid),
+            ("", DateCheck::Invalid),
+        ] {
+            assert_eq!(date_check(&Json::String(raw.to_owned())), expected, "{raw}");
+        }
+        assert_eq!(date_check(&Json::Number(1.0)), DateCheck::Invalid);
     }
 
     #[test]
