@@ -140,6 +140,8 @@ hyper, serde, rustls and portable-pty.
    links, credential paths, sizes and the shared read limit, under six settings.
    The [editor and protocol comparison](progress/2027-01-02-rust-protocol-editor.md)
    checks owner-only metadata, rejection bodies and slash-specific document policy with Bun offline.
+   The [owner read fixtures](progress/2027-01-02-rust-owner-reads.md) compare memory
+   projections and pin the YAML and error audit behavior that keeps both GETs in Bun.
    The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
    Bun admission, audit events and effects while both POSTs remain with Bun.
    The [one-use admission experiment](progress/2027-01-02-rust-file-authority.md)
