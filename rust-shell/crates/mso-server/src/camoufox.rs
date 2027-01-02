@@ -388,15 +388,46 @@ enum Outcome {
     Fallback,
 }
 
+enum CookieInput {
+    None,
+    Ascii(String),
+    NonAscii,
+}
+
+fn read_cookie_header(headers: &HeaderMap) -> CookieInput {
+    let mut joined = String::new();
+    let mut saw_any = false;
+    for value in headers.get_all(header::COOKIE) {
+        let Ok(text) = value.to_str() else {
+            return CookieInput::NonAscii;
+        };
+        if saw_any {
+            joined.push_str("; ");
+        }
+        joined.push_str(text);
+        saw_any = true;
+    }
+    if saw_any {
+        CookieInput::Ascii(joined)
+    } else {
+        CookieInput::None
+    }
+}
+
 fn native(
     sessions: &SessionSource,
     host: Option<&str>,
-    cookie: Option<&str>,
+    cookie: &CookieInput,
     query: Option<&str>,
 ) -> Outcome {
     if env::var("NEXT_PUBLIC_OS_DEMO").as_deref() == Ok("1") {
         return Outcome::Reply(error_response(StatusCode::NOT_FOUND, "unavailable"));
     }
+    let cookie = match cookie {
+        CookieInput::None => None,
+        CookieInput::Ascii(value) => Some(value.as_str()),
+        CookieInput::NonAscii => return Outcome::Fallback,
+    };
     let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else {
         return Outcome::Fallback;
     };
@@ -472,22 +503,18 @@ pub(crate) async fn read(
         }
         return discovery::secured(MARKER, rejected);
     }
-    let host = headers
-        .get(header::HOST)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
-    let cookie = headers
-        .get(header::COOKIE)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
+    let host = if headers.get_all(header::HOST).iter().count() == 1 {
+        headers
+            .get(header::HOST)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+    } else {
+        None
+    };
+    let cookie = read_cookie_header(&headers);
     let query = uri.query().map(str::to_owned);
     let result = tokio::task::spawn_blocking(move || {
-        native(
-            &sessions,
-            host.as_deref(),
-            cookie.as_deref(),
-            query.as_deref(),
-        )
+        native(&sessions, host.as_deref(), &cookie, query.as_deref())
     })
     .await;
     match result {

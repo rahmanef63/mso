@@ -913,5 +913,79 @@ async fn camoufox_session_contract() {
         );
     }
 
+    // Repeated Cookie headers join in order; invalid-first and non-ASCII cookies fall back.
+    let operator = cookie(OPERATOR);
+    let repeated_ok = call(
+        None,
+        Method::GET,
+        PATH,
+        "mso.example.com",
+        &[("cookie", "theme=1"), ("cookie", &operator)],
+    )
+    .await;
+    assert_eq!(repeated_ok.status, StatusCode::OK, "{}", repeated_ok.body);
+    assert_marker(&repeated_ok);
+    let repeated_bad_first = call(
+        None,
+        Method::GET,
+        PATH,
+        "mso.example.com",
+        &[
+            ("cookie", "__Host-session=bad.signature"),
+            ("cookie", &operator),
+        ],
+    )
+    .await;
+    assert_eq!(repeated_bad_first.status, StatusCode::BAD_GATEWAY);
+    assert!(!repeated_bad_first
+        .headers
+        .contains_key("x-mso-native-handler"));
+
+    let state = Path::new(&home).join(".mso");
+    let sessions = Arc::new(SessionSource::new(&state, None, |name| {
+        std::env::var(name).ok()
+    }));
+    let runtime = Arc::new(RuntimeInfo::from_lookup(|_| None));
+    let mut non_ascii_cookie = b"theme=\xe9; ".to_vec();
+    non_ascii_cookie.extend_from_slice(operator.as_bytes());
+    let non_ascii_req = Request::builder()
+        .method(Method::GET)
+        .uri(PATH)
+        .header(header::HOST, "mso.example.com")
+        .header(
+            header::COOKIE,
+            axum::http::HeaderValue::from_bytes(&non_ascii_cookie).unwrap(),
+        )
+        .body(Body::empty())
+        .unwrap();
+    let non_ascii_res = app(runtime.clone(), None, sessions.clone())
+        .oneshot(non_ascii_req)
+        .await
+        .unwrap();
+    assert_eq!(non_ascii_res.status(), StatusCode::BAD_GATEWAY);
+    assert!(!non_ascii_res.headers().contains_key("x-mso-native-handler"));
+
+    env.set("NEXT_PUBLIC_OS_DEMO", Some("1"));
+    let demo_non_ascii_req = Request::builder()
+        .method(Method::GET)
+        .uri(PATH)
+        .header(header::HOST, "mso.example.com")
+        .header(
+            header::COOKIE,
+            axum::http::HeaderValue::from_bytes(&non_ascii_cookie).unwrap(),
+        )
+        .body(Body::empty())
+        .unwrap();
+    let demo_non_ascii_res = app(runtime, None, sessions)
+        .oneshot(demo_non_ascii_req)
+        .await
+        .unwrap();
+    assert_eq!(demo_non_ascii_res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        demo_non_ascii_res.headers()["x-mso-native-handler"],
+        "camoufox_session"
+    );
+    env.set("NEXT_PUBLIC_OS_DEMO", None);
+
     let _ = fs::remove_dir_all(&home);
 }

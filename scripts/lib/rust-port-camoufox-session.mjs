@@ -2,6 +2,7 @@
 // session differential check. No real credential or store is used.
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { connect } from "node:net";
 import { SECRET, device, session } from "./rust-port-shadow.mjs";
 
 export const PATH = "/api/v1/camoufox/session";
@@ -125,8 +126,43 @@ export function wire(reply, { secret = SECRET, parent = null, now = Date.now() }
 }
 
 export const request = (headers, {
-  target = PATH, method = "GET", kind = "native", parent = null, secret = SECRET,
-} = {}) => ({ headers, target, method, kind, parent, secret });
+  target = PATH, method = "GET", kind = "native", parent = null, secret = SECRET, rawLines = null,
+} = {}) => ({ headers, target, method, kind, parent, secret, rawLines });
+
+export function sendRaw(port, target, lines, method = "GET") {
+  return new Promise((resolve, reject) => {
+    const wireLines = ["Host: mso.example.com", "Connection: close", ...lines];
+    const head = `${method} ${target} HTTP/1.1\r\n${wireLines.join("\r\n")}\r\n\r\n`;
+    const socket = connect(port, "127.0.0.1", () => socket.write(Buffer.from(head, "latin1")));
+    const chunks = [];
+    socket.setTimeout(8000, () => socket.destroy(new Error(`timeout raw: ${method} ${target}`)));
+    socket.on("data", (chunk) => chunks.push(chunk));
+    socket.once("error", reject);
+    socket.once("end", () => {
+      const raw = Buffer.concat(chunks);
+      const sep = raw.indexOf("\r\n\r\n");
+      const [statusLine, ...rest] = raw.subarray(0, sep).toString("latin1").split("\r\n");
+      const headers = {};
+      for (const line of rest) {
+        const idx = line.indexOf(":");
+        if (idx > 0) headers[line.slice(0, idx).toLowerCase()] = line.slice(idx + 1).trim();
+      }
+      let bodyBuf = raw.subarray(sep + 4);
+      if ((headers["transfer-encoding"] ?? "").toLowerCase().includes("chunked")) {
+        const parts = [];
+        for (let at = 0; at < bodyBuf.length; ) {
+          const nl = bodyBuf.indexOf("\r\n", at);
+          const len = parseInt(bodyBuf.subarray(at, nl).toString("ascii"), 16);
+          if (!len) break;
+          parts.push(bodyBuf.subarray(nl + 2, nl + 2 + len));
+          at = nl + 2 + len + 2;
+        }
+        bodyBuf = Buffer.concat(parts);
+      }
+      resolve({ status: Number(statusLine.split(" ")[1]), headers, body: bodyBuf.toString("utf8") });
+    });
+  });
+}
 
 export function ownerRequest(target = PATH, method = "GET", kind = "native", extra = {}) {
   return request({ ...OWNER.headers, ...extra }, { target, method, kind, parent: OWNER.parent });

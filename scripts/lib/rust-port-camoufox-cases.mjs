@@ -64,6 +64,18 @@ export function camoufoxStates() {
     request(badSignature, { kind: "fallback" }),
     request(forgedSignature, { kind: "fallback" }),
     request(invalidThenOwner, { kind: "fallback", parent: OWNER_PARENT }),
+    request({}, { rawLines: ["Cookie: theme=1", `Cookie: ${OPERATOR.headers.Cookie}`], parent: OPERATOR.parent }),
+    request({}, {
+      rawLines: ["Cookie: __Host-session=bad.signature", `Cookie: ${OPERATOR.headers.Cookie}`],
+      kind: "fallback",
+      parent: OPERATOR.parent,
+    }),
+    request({}, {
+      rawLines: [`Cookie: theme=\xe9; ${OPERATOR.headers.Cookie}`],
+      kind: "fallback",
+      parent: OPERATOR.parent,
+    }),
+    request({}, { rawLines: ["Cookie: theme=\xe9"], kind: "fallback" }),
     request(ephemeralViewer, { kind: "fallback" }),
     request(alternateHost, { kind: "fallback", parent: OWNER_PARENT }),
     ownerRequest(PATH, "PUT"),

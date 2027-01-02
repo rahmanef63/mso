@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { shadowHome } from "./lib/rust-port-home.mjs";
 import { SECRET, freePort, send } from "./lib/rust-port-shadow.mjs";
-import { MARKER, OWNER_PARENT, PATH, invalidThenOwner, owner, wire } from "./lib/rust-port-camoufox-session.mjs";
+import { MARKER, OWNER_PARENT, PATH, invalidThenOwner, owner, sendRaw, wire } from "./lib/rust-port-camoufox-session.mjs";
 import { UNPORTED, camoufoxStates } from "./lib/rust-port-camoufox-cases.mjs";
 import { camoufoxEnvSuites } from "./lib/rust-port-camoufox-envs.mjs";
 import { defaultPassword } from "./lib/rust-port-camoufox-files.mjs";
@@ -28,9 +28,12 @@ async function startPair(f) {
   return { bun, rust };
 }
 
+const dispatch = (port, req) =>
+  req.rawLines ? sendRaw(port, req.target, req.rawLines, req.method) : send(port, req.target, { headers: req.headers, method: req.method });
+
 async function exchange(port, req, { rust, secret = SECRET } = {}) {
   const before = Date.now();
-  const reply = await send(port, req.target, { headers: req.headers, method: req.method });
+  const reply = await dispatch(port, req);
   const after = Date.now();
   const where = `${req.target} ${req.method}`;
   const expectedMarker = rust ? (req.kind === "native" ? MARKER : undefined) : undefined;
@@ -82,7 +85,7 @@ try {
     for (const [index, req] of state.requests.entries()) {
       const where = state.name + " " + req.method + " " + req.target;
       const before = Date.now();
-      const reply = await send(rust.port, req.target, { headers: req.headers, method: req.method });
+      const reply = await dispatch(rust.port, req);
       const after = Date.now();
       if (req.kind === "fallback") {
         checkFallbackOffline(reply, where);
@@ -133,7 +136,7 @@ async function runSuite({ name, env, setup, settings, tests }) {
       const req = makeRequest(test);
       const where = name + " " + req.method + " " + req.target;
       const before = Date.now();
-      const reply = await send(rust.port, req.target, { headers: req.headers, method: req.method });
+      const reply = await dispatch(rust.port, req);
       const after = Date.now();
       if (req.kind === "fallback") {
         checkFallbackOffline(reply, where);
