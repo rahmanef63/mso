@@ -3,7 +3,10 @@
 use crate::reads::js_space;
 use reqwest::Url;
 use serde_json::Value;
-use std::env;
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 const MAX: usize = 16_384;
 
@@ -21,6 +24,12 @@ impl Registry {
             Err(_) => return Err(()),
         };
         Ok(Self::parse(&raw, configurable))
+    }
+
+    /// `configuredSurfaceApps`: read the same file with its tolerant error rules.
+    /// A final symlink or a file not owned by this user is ambiguous and fails safe.
+    pub fn configured() -> Result<Self, ()> {
+        Ok(Self::parse(&configured_raw()?, false))
     }
 
     pub fn parse(raw: &str, configurable: bool) -> Self {
@@ -53,24 +62,10 @@ impl Registry {
     }
 }
 
-#[cfg(target_os = "linux")]
-fn disk() -> Result<String, ()> {
-    use nix::{fcntl::OFlag, unistd::getuid};
-
-    use std::{
-        fs::OpenOptions,
-        io::{ErrorKind, Read},
-        os::unix::fs::{MetadataExt, OpenOptionsExt},
-        path::PathBuf,
-    };
-    let home = PathBuf::from(crate::config::owner_home().ok_or(())?);
-    let setting = env::var_os("MSO_SURFACE_APPS_FILE")
-        .unwrap_or_default()
-        .into_string()
-        .map_err(|_| ())?;
+fn expand_path(home: &Path, setting: &str) -> Result<PathBuf, ()> {
     let path = match setting.trim_matches(js_space) {
         "" => home.join(".mso/surface-apps.json"),
-        "~" => home,
+        "~" => home.to_path_buf(),
         s if s.starts_with("~/") => home.join(s[2..].trim_start_matches('/')),
         s => PathBuf::from(s),
     };
@@ -87,6 +82,24 @@ fn disk() -> Result<String, ()> {
             absolute.push(part);
         }
     }
+    Ok(absolute)
+}
+
+#[cfg(target_os = "linux")]
+fn disk() -> Result<String, ()> {
+    use nix::{fcntl::OFlag, unistd::getuid};
+
+    use std::{
+        fs::OpenOptions,
+        io::{ErrorKind, Read},
+        os::unix::fs::{MetadataExt, OpenOptionsExt},
+    };
+    let home = PathBuf::from(crate::config::owner_home().ok_or(())?);
+    let setting = env::var_os("MSO_SURFACE_APPS_FILE")
+        .unwrap_or_default()
+        .into_string()
+        .map_err(|_| ())?;
+    let absolute = expand_path(&home, &setting)?;
     let file = match OpenOptions::new()
         .read(true)
         .custom_flags((OFlag::O_NOFOLLOW | OFlag::O_NONBLOCK).bits())
@@ -112,6 +125,67 @@ fn disk() -> Result<String, ()> {
 
 #[cfg(not(target_os = "linux"))]
 fn disk() -> Result<String, ()> {
+    Err(())
+}
+
+pub(super) fn configured_raw() -> Result<String, ()> {
+    match env::var("MSO_SURFACE_APPS_JSON") {
+        Ok(text) => Ok(text),
+        Err(env::VarError::NotPresent) => disk_configured(),
+        Err(_) => Err(()),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn disk_configured() -> Result<String, ()> {
+    use nix::{fcntl::OFlag, unistd::getuid};
+    use std::{
+        fs::OpenOptions,
+        io::{ErrorKind, Read},
+        os::unix::fs::{MetadataExt, OpenOptionsExt},
+    };
+    let home = PathBuf::from(crate::config::owner_home().ok_or(())?);
+    let setting = env::var_os("MSO_SURFACE_APPS_FILE")
+        .unwrap_or_default()
+        .into_string()
+        .map_err(|_| ())?;
+    let absolute = expand_path(&home, &setting)?;
+    let file = match OpenOptions::new()
+        .read(true)
+        .custom_flags((OFlag::O_NOFOLLOW | OFlag::O_NONBLOCK).bits())
+        .open(&absolute)
+    {
+        Ok(f) => f,
+        // Bun follows a final symlink here; refuse it alone and let Bun judge.
+        Err(e) if e.raw_os_error() == Some(nix::libc::ELOOP) => return Err(()),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok("[]".into()),
+        Err(_) => return Ok("[]".into()),
+    };
+    let meta = match file.metadata() {
+        Ok(meta) => meta,
+        Err(_) => return Ok("[]".into()),
+    };
+    if !meta.is_file() {
+        return Ok("[]".into());
+    }
+    if meta.uid() != getuid().as_raw() {
+        return Err(());
+    }
+    if meta.len() > MAX as u64 {
+        return Ok("[]".into());
+    }
+    let mut bytes = Vec::new();
+    if file.take(MAX as u64 + 1).read_to_end(&mut bytes).is_err() {
+        return Ok("[]".into());
+    }
+    if bytes.len() > MAX {
+        return Ok("[]".into());
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn disk_configured() -> Result<String, ()> {
     Err(())
 }
 
@@ -171,6 +245,7 @@ pub(super) struct App {
     pub shell: bool,
     pub workflow: bool,
     pub session: bool,
+    pub session_port: Option<String>,
     pub sandbox: Option<String>,
     pub login: Option<String>,
     pub reason: Option<String>,
@@ -223,6 +298,7 @@ impl App {
         }) {
             return None;
         }
+        let mut session_port = None;
         if let Some(raw) = v.get("sessionUpstream") {
             // TS uses String(value). Only a string or nested singleton
             // array can stringify to the required loopback origin.
@@ -241,6 +317,7 @@ impl App {
             {
                 return None;
             }
+            session_port = target.port().map(|port| port.to_string());
         }
         Some(Self {
             id,
@@ -252,6 +329,7 @@ impl App {
             shell,
             workflow: placements.iter().any(|p| p == "workflows" || p == "n8n"),
             session: v.get("sessionUpstream").is_some(),
+            session_port,
             sandbox: sandbox.map(String::from),
             login: match v.get("externalAuthPath") {
                 Some(p) => Some(path(p.as_str()?, true)?),
@@ -287,6 +365,7 @@ impl App {
             shell: false,
             workflow: true,
             session: false,
+            session_port: None,
             sandbox: Some("allow-scripts allow-same-origin allow-forms allow-downloads".into()),
             login: None,
             reason: None,

@@ -13,6 +13,9 @@ pub struct Payload {
     pub device_id: String,
     pub cookie_scope: String,
     pub cookie_epoch: String,
+    /// The decoded JSON text exactly as signed. Shell app tickets spread this
+    /// payload, so keeping the source preserves Bun's key order for the HMAC.
+    pub json: String,
 }
 
 pub enum Verdict {
@@ -33,17 +36,20 @@ pub fn verify(cookie: &str, secret: &str, now_ms: f64) -> Verdict {
         return Verdict::Unknown("the signature does not match");
     }
     let payload = URL_SAFE_NO_PAD.decode(encoded).ok();
-    let payload = payload.and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-    let Some(payload) = payload else {
+    let payload = payload.and_then(|bytes| String::from_utf8(bytes).ok());
+    let Some(json) = payload else {
+        return Verdict::Unknown("a signed payload is unreadable");
+    };
+    let Ok(payload) = serde_json::from_str::<Value>(&json) else {
         return Verdict::Unknown("a signed payload is unreadable");
     };
     payload
         .as_object()
-        .map_or(Verdict::Refused, |fields| accept(fields, now_ms))
+        .map_or(Verdict::Refused, |fields| accept(fields, now_ms, json))
 }
 
 /// `isSessionPayload` and the expiry test. Every later refusal follows a valid signature.
-fn accept(fields: &Map<String, Value>, now_ms: f64) -> Verdict {
+fn accept(fields: &Map<String, Value>, now_ms: f64, json: String) -> Verdict {
     let number = |key: &str| fields.get(key).and_then(Value::as_f64);
     let text = |key: &str, least: usize, most: usize| {
         let value = fields.get(key).and_then(Value::as_str)?;
@@ -77,6 +83,7 @@ fn accept(fields: &Map<String, Value>, now_ms: f64) -> Verdict {
         device_id: device_id.to_owned(),
         cookie_scope,
         cookie_epoch,
+        json,
     })
 }
 

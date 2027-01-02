@@ -1,6 +1,8 @@
 //! Owner settings share one session decision and registry snapshot. They
 //! differ on exact cockpit origins, framing and the public schema.
+mod credential;
 mod registry;
+pub(crate) mod session;
 #[cfg(test)]
 mod tests;
 

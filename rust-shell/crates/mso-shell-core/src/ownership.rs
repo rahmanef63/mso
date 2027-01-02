@@ -25,6 +25,7 @@ pub const PREFS: &str = "/api/prefs";
 
 pub const FEATURES: &str = "/api/v1/features";
 pub const FEATURE_ASSET: &str = "/api/v1/features/[id]/asset/[...path]";
+pub const SHELL_APP_SESSION: &str = "/api/v1/shell-apps/[id]/session";
 pub const STOCK: &str = "/api/v1/stock/search";
 pub const AUTOMATION: &str = "/api/v1/sys/update/automation";
 
@@ -55,6 +56,13 @@ pub fn artcraft_job_id(path: &str) -> Option<&str> {
     (!rest.is_empty() && !rest.contains('/')).then_some(rest)
 }
 
+/// The `[id]` segment for the session handoff route, with or without a trailing slash.
+pub fn shell_app_session_id(path: &str) -> Option<&str> {
+    let (id, tail) = path.strip_prefix("/api/v1/shell-apps/")?.split_once('/')?;
+    let tail = tail.strip_suffix('/').unwrap_or(tail);
+    (!id.is_empty() && tail == "session").then_some(id)
+}
+
 /// Installation metadata is an owner read on the development server only.
 pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 
@@ -74,11 +82,7 @@ pub const ARTCRAFT_ARTIFACT: &str = "/api/v1/artcraft/preview/artifact";
 
 /// Explicit CORS preflights have their own ledger entries. The cockpit
 /// proxy is unchanged and does not add OPTIONS to its GET policy.
-pub const DISCOVERY_OPTIONS: &[&str] = &[
-    AUTHORIZATION_SERVER,
-    PROTECTED_RESOURCE,
-    MCP_RESOURCE,
-];
+pub const DISCOVERY_OPTIONS: &[&str] = &[AUTHORIZATION_SERVER, PROTECTED_RESOURCE, MCP_RESOURCE];
 
 /// Only the CORS check moves. Page reads and POST handlers remain with Bun.
 pub const REGISTER: &str = "/oauth/register";
@@ -117,6 +121,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (EDITOR, Owner::Rust),
     (TRANSFER, Owner::Rust),
     (SHELL_APPS, Owner::Rust),
+    (SHELL_APP_SESSION, Owner::Rust),
     (WORKFLOW_EMBEDS, Owner::Rust),
     (A2A, Owner::Rust),
     (PREFS, Owner::Rust),
@@ -147,20 +152,32 @@ pub fn method_owner(method: &str, path: &str) -> Owner {
     match method {
         "GET" => owner_of(path),
         "DELETE" if DELETE_ONLY.contains(&path) => Owner::Rust,
-        "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) || PREFLIGHT_ONLY.contains(&path) => Owner::Rust,
+        "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) || PREFLIGHT_ONLY.contains(&path) => {
+            Owner::Rust
+        }
         _ => Owner::Bun,
     }
 }
 
 /// Development ownership of the GET handler.
 pub fn owner_of(path: &str) -> Owner {
-    let path = if feature_asset_parts(path).is_some() { FEATURE_ASSET } else if artcraft_job_id(path).is_some() { ARTCRAFT_JOB } else { path };
+    let path = if feature_asset_parts(path).is_some() {
+        FEATURE_ASSET
+    } else if artcraft_job_id(path).is_some() {
+        ARTCRAFT_JOB
+    } else if shell_app_session_id(path).is_some() {
+        SHELL_APP_SESSION
+    } else {
+        path
+    };
     ROUTES
         .iter()
         .find(|(pattern, _)| match pattern.strip_suffix("/*") {
             Some(prefix) => {
                 path == prefix
-                    || path.strip_prefix(prefix).is_some_and(|rest| rest.starts_with('/'))
+                    || path
+                        .strip_prefix(prefix)
+                        .is_some_and(|rest| rest.starts_with('/'))
             }
             None => *pattern == path,
         })
@@ -186,5 +203,7 @@ pub fn native_session_by_default() -> bool {
 /// Linux descriptors; other systems keep the Bun path.
 pub fn native_files_by_default() -> bool {
     cfg!(target_os = "linux")
-        && crate::fs_files::ROUTES.iter().all(|path| owner_of(path) == Owner::Rust)
+        && crate::fs_files::ROUTES
+            .iter()
+            .all(|path| owner_of(path) == Owner::Rust)
 }
