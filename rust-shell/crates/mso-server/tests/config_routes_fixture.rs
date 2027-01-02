@@ -43,7 +43,20 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/prefs"), Owner::Rust);
     assert_eq!(owner_of("/api/prefs/extra"), Owner::Bun);
     assert_eq!(owner_of("/api/v1/features"), Owner::Rust);
-    assert_eq!(owner_of("/api/v1/features/ab/asset/entry"), Owner::Bun);
+    for path in [
+        "/api/v1/features/ab/asset/entry",
+        "/api/v1/stock/search",
+        "/api/auth/account",
+    ] {
+        assert_eq!(owner_of(path), Owner::Rust);
+        assert_eq!(
+            mso_shell_core::ownership::method_owner("POST", path),
+            Owner::Bun
+        );
+    }
+    assert_eq!(owner_of("/api/v1/features/ab/asset/"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/stock/search/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/auth/account/icon"), Owner::Bun);
     assert_eq!(owner_of("/api/health"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog/extra"), Owner::Bun);
