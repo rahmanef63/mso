@@ -95,24 +95,42 @@ pub fn device_list(
     decide(snapshot, &settings.secret, cookie, clock()?)
 }
 
-/// Check a live owner without constructing or returning any device rows.
+/// A verified role is distinct from anonymous access. An ambiguous
+/// store, signature or authority returns None, never an anonymous grant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    Anonymous,
+    SignedIn(Role),
+}
+
+/// Return only the current role. No device projection or identity escapes.
+pub fn verified_access(
+    source: &SessionSource,
+    host: &str,
+    cookie: Option<&str>,
+    clock: impl Fn() -> Option<u64>,
+) -> Option<Access> {
+    let settings = source.load(Some(host)).ok()?;
+    let mut snapshot = read(&settings.device_store)?;
+    access(&mut snapshot, &settings.secret, cookie, clock()?).map(|(_, role)| role)
+}
+
+/// Preserve the boolean policy for reads which collapse both denials.
 pub fn verified_owner(
     source: &SessionSource,
     host: &str,
     cookie: Option<&str>,
     clock: impl Fn() -> Option<u64>,
 ) -> Option<bool> {
-    let settings = source.load(Some(host)).ok()?;
-    let mut snapshot = read(&settings.device_store)?;
-    owner(&mut snapshot, &settings.secret, cookie, clock()?).map(|(_, allowed)| allowed)
+    verified_access(source, host, cookie, clock).map(|role| role == Access::SignedIn(Role::Owner))
 }
 
-fn owner(
+fn access(
     snapshot: &mut Snapshot,
     secret: &str,
     cookie: Option<&str>,
     now: u64,
-) -> Option<(Store, bool)> {
+) -> Option<(Store, Access)> {
     let epoch = current_epoch(&snapshot.session_policy)?;
     let store = Store {
         approved: std::mem::take(&mut snapshot.approved.values),
@@ -131,8 +149,8 @@ fn owner(
     });
     match check_candidates(&store, secret, candidates, now as f64) {
         Check::AskBun(_) => None,
-        Check::SignedIn(user) => Some((store, user.role == Role::Owner)),
-        Check::SignedOut => Some((store, false)),
+        Check::SignedIn(user) => Some((store, Access::SignedIn(user.role))),
+        Check::SignedOut => Some((store, Access::Anonymous)),
     }
 }
 
@@ -142,8 +160,8 @@ fn decide(
     cookie: Option<&str>,
     now: u64,
 ) -> Option<DeviceList> {
-    let (store, allowed) = owner(&mut snapshot, secret, cookie, now)?;
-    if !allowed {
+    let (store, role) = access(&mut snapshot, secret, cookie, now)?;
+    if role != Access::SignedIn(Role::Owner) {
         return Some(DeviceList::Forbidden);
     }
     let body = projection::public(

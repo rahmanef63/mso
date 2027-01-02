@@ -95,3 +95,35 @@ fn pending_order_and_count_survive_without_write_time_pruning() {
         serde_json::from_str(r#"{"ffffeeeeffffeeee":{},"aaaaaaaaaaaaaaaa":{}}"#).unwrap();
     assert_eq!(order.ids, ["ffffeeeeffffeeee", "aaaaaaaaaaaaaaaa"]);
 }
+
+#[test]
+fn access_distinguishes_missing_live_role_and_uncertain_authority() {
+    let verify = |change: Value, secret| {
+        let mut row = record();
+        row["approved"][OWNER] = change;
+        let mut snapshot = serde_json::from_value(row).unwrap();
+        access(&mut snapshot, secret, Some(&cookie()), 30).map(|(_, role)| role)
+    };
+    for (role, expected) in [
+        ("viewer", Role::Viewer),
+        ("other", Role::Viewer),
+        ("operator", Role::Operator),
+        ("owner", Role::Owner),
+    ] {
+        assert_eq!(
+            verify(json!({"role":role,"approvedAt":10}), SECRET),
+            Some(Access::SignedIn(expected))
+        );
+    }
+    assert_eq!(
+        verify(json!({"approvedAt":10,"sessionsRevokedAt":10}), SECRET),
+        Some(Access::Anonymous)
+    );
+    assert_eq!(
+        verify(
+            json!({"approvedAt":10}),
+            "synthetic different secret for testing"
+        ),
+        None
+    );
+}
