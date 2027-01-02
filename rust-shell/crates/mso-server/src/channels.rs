@@ -218,8 +218,8 @@ fn clean(value: Option<&J>, label: &str, max: usize) -> Result<String, &'static 
     };
     let trimmed = jsjson::js_trim(text);
     if trimmed.is_empty()
-        || utf16_len(trimmed) > max
-        || trimmed.chars().any(|ch| ch <= '\u{1f}' || ch == '\u{7f}')
+        || utf16_len(text) > max
+        || text.chars().any(|ch| ch <= '\u{1f}' || ch == '\u{7f}')
     {
         return Err(code);
     }
@@ -593,15 +593,15 @@ pub(crate) async fn read(
     headers: HeaderMap,
 ) -> Response {
     const MARKER: &str = "channels";
-    if method == Method::POST {
-        let rejected = crate::read_only_rejection(method.clone(), headers.clone());
-        if rejected.status() == StatusCode::FORBIDDEN {
-            return discovery::secured(MARKER, rejected);
-        }
-        return routes::not_ported(uri).await.into_response();
-    }
-    if let Err(response) = discovery::settings_read(&method, &uri, &headers, MARKER) {
+    if let Err(response) = discovery::settings_edge(&method, &uri, &headers, MARKER) {
         return response;
+    }
+    if !matches!(method, Method::GET | Method::HEAD) {
+        let rejected = crate::devices::rejected(method.clone(), headers.clone());
+        if method == Method::POST && rejected.status() != StatusCode::FORBIDDEN {
+            return routes::not_ported(uri).await.into_response();
+        }
+        return discovery::secured(MARKER, rejected);
     }
     let decision = tokio::task::spawn_blocking(move || -> Option<Result<J, Failure>> {
         let allowed = crate::devices::owner(&sessions, headers)?;

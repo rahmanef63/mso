@@ -201,7 +201,7 @@ impl Serialize for J {
                     serializer.serialize_unit()
                 } else if *value == 0.0 {
                     serializer.serialize_i64(0)
-                } else if value.fract() == 0.0 && value.abs() <= 9_223_372_036_854_775_807.0 {
+                } else if safe_integer(*value) {
                     serializer.serialize_i64(*value as i64)
                 } else {
                     serializer.serialize_f64(*value)
@@ -318,8 +318,12 @@ mod tests {
             r#"{"b":1,"0":2,"a":2,"n":1,"s":"/"}"#
         );
         assert_eq!(
+            to_string(&parse(br#"{"n":9007199254740991}"#).unwrap()).unwrap(),
+            r#"{"n":9007199254740991}"#
+        );
+        assert_eq!(
             to_string(&parse(br#"{"n":9007199254740993}"#).unwrap()).unwrap(),
-            r#"{"n":9007199254740992}"#
+            r#"{"n":9007199254740992.0}"#
         );
     }
 }

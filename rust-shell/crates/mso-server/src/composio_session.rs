@@ -74,15 +74,15 @@ pub(crate) async fn read(
     headers: HeaderMap,
 ) -> Response {
     const MARKER: &str = "composio_session";
-    if method == Method::POST {
-        let rejected = crate::read_only_rejection(method.clone(), headers.clone());
-        if rejected.status() == StatusCode::FORBIDDEN {
-            return discovery::secured(MARKER, rejected);
-        }
-        return routes::not_ported(uri).await.into_response();
-    }
-    if let Err(response) = discovery::settings_read(&method, &uri, &headers, MARKER) {
+    if let Err(response) = discovery::settings_edge(&method, &uri, &headers, MARKER) {
         return response;
+    }
+    if !matches!(method, Method::GET | Method::HEAD) {
+        let rejected = crate::devices::rejected(method.clone(), headers.clone());
+        if method == Method::POST && rejected.status() != StatusCode::FORBIDDEN {
+            return routes::not_ported(uri).await.into_response();
+        }
+        return discovery::secured(MARKER, rejected);
     }
     let user = query_param(uri.query(), "user");
     let connection = query_param(uri.query(), "connection");

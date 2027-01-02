@@ -95,15 +95,17 @@ node scripts/rust-port-check-owner-reads.mjs
 node scripts/rust-port-compare-prefs.mjs
 ```
 
-The state-pack comparator runs 374 requests across 78 store states against
+The state-pack comparator runs 380 requests across 81 store states against
 Bun, stops Bun, then requires exact status, body, policy headers and unchanged
 file metadata from `mso-server` offline. It covers owner/role denials, HEAD,
-slash and query handling, invalid params, channel schema errors, integration
-store validation errors, legacy projection, shared aliases and cycles, variables,
-runtime validation, symlinks, directories, permissions and size limits, secret
-masking, CSRF rejections, 405 Allow headers, TRACE, absolute targets and
-unported POST/extra paths. A separate trap section checks fail-closed 502
-refusals, live role revocation and live store reloads with zero upstream hits.
+slash and query handling, invalid params, channel schema errors (including raw
+trim, control character and padded-length rules), integration store validation
+errors, legacy projection, shared aliases and cycles, variables, runtime
+validation, symlinks, directories, permissions and size limits, secret masking,
+CSRF rejections with both session cookie names, 405 Allow headers, TRACE,
+absolute targets and unported POST/extra paths. A separate trap section checks
+fail-closed 502 refusals, live role revocation and live store reloads with zero
+upstream hits.
 
 Rollback restores the two ownership entries, router registration, module files
 and dependency classifications together. No state format changes are involved.

@@ -384,20 +384,42 @@ async fn non_get_rejections_keep_csrf_and_allow_post_with_bun() {
         .await;
         assert_eq!(cross.status, StatusCode::FORBIDDEN);
         assert_eq!(text(&cross), r#"{"error":"cross_origin_blocked"}"#);
-        let post = call(
+        for headers in [vec![("Sec-Fetch-Site", "same-origin")], vec![]] {
+            let post = call(&fixture, "POST", path, Some(&owner), &headers).await;
+            assert_eq!(post.status, StatusCode::NOT_FOUND);
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&post.body).unwrap(),
+                serde_json::json!({"error":"not_ported","path":path,"owner":"bun"})
+            );
+            assert!(post.headers.get("x-mso-native-handler").is_none());
+        }
+        let session_cookie = owner.replacen("__Host-session=", "session=", 1);
+        let post_session = call(&fixture, "POST", path, Some(&session_cookie), &[]).await;
+        assert_eq!(post_session.status, StatusCode::NOT_FOUND);
+        assert!(post_session.headers.get("x-mso-native-handler").is_none());
+        let oversized = call(
             &fixture,
             "POST",
             path,
             Some(&owner),
-            &[("Sec-Fetch-Site", "same-origin")],
+            &[("content-length", "1048577")],
         )
         .await;
-        assert_eq!(post.status, StatusCode::NOT_FOUND);
+        assert_eq!(oversized.status, StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(oversized.headers.get("cache-control").unwrap(), "no-store");
         assert_eq!(
-            serde_json::from_slice::<serde_json::Value>(&post.body).unwrap(),
-            serde_json::json!({"error":"not_ported","path":path,"owner":"bun"})
+            oversized.headers.get("x-mso-native-handler").unwrap(),
+            marker
         );
-        assert!(post.headers.get("x-mso-native-handler").is_none());
+        assert!(oversized.body.is_empty());
+        let absolute = format!("http://mso.example.com{path}");
+        let post_absolute = call(&fixture, "POST", &absolute, Some(&owner), &[]).await;
+        assert_eq!(post_absolute.status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            post_absolute.headers.get("x-mso-native-handler").unwrap(),
+            marker
+        );
+        assert!(post_absolute.body.is_empty());
         let trace = call(&fixture, "TRACE", path, Some(&owner), &[]).await;
         assert_eq!(trace.status, StatusCode::METHOD_NOT_ALLOWED);
         assert!(trace.body.is_empty());
