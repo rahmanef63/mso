@@ -23,6 +23,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` port standalone Rust shell-app session and state reads
 - `server` port standalone Rust agent-card and ArtCraft reads
 - `server` port standalone Rust state reads and harden fixture readers
 - `rust` serve owner transfer metadata in the development listener
