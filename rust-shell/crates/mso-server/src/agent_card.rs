@@ -75,95 +75,8 @@ fn request_url(uri: &Uri, headers: &HeaderMap) -> Option<Url> {
     Url::parse(&format!("{proto}://localhost:{port}{target}")).ok()
 }
 
-async fn forward(bun: BunOrigin, head: bool, uri: &Uri, headers: HeaderMap) -> Response {
-    const MAX_BODY: usize = 1024 * 1024;
-    let Some(origin) = bun.filter(|value| value.is_loopback()) else {
-        return StatusCode::BAD_GATEWAY.into_response();
-    };
-    let path = uri.path();
-    if (path != "/.well-known/agent-card.json" && path != "/.well-known/agent-card.json/")
-        || !uri
-            .path_and_query()
-            .is_some_and(|value| value.as_str().starts_with('/'))
-    {
-        return StatusCode::BAD_GATEWAY.into_response();
-    }
-    let target = uri
-        .path_and_query()
-        .map(|value| value.as_str())
-        .unwrap_or("/");
-    if target.contains(['\r', '\n']) {
-        return StatusCode::BAD_GATEWAY.into_response();
-    }
-    let Ok(url) = reqwest::Url::parse(&format!("{}{target}", origin.as_origin_string())) else {
-        return StatusCode::BAD_GATEWAY.into_response();
-    };
-    if url.path() != path {
-        return StatusCode::BAD_GATEWAY.into_response();
-    }
-    let Ok(client) = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-    else {
-        return StatusCode::BAD_GATEWAY.into_response();
-    };
-    let mut request = if head {
-        client.head(url)
-    } else {
-        client.get(url)
-    };
-    for key in [
-        header::HOST,
-        header::COOKIE,
-        header::ACCEPT,
-        header::ORIGIN,
-        "sec-fetch-site".parse::<header::HeaderName>().unwrap(),
-        "x-forwarded-proto".parse::<header::HeaderName>().unwrap(),
-    ] {
-        for value in headers.get_all(&key) {
-            request = request.header(&key, value);
-        }
-    }
-    let Ok(mut upstream) = request.send().await else {
-        return StatusCode::BAD_GATEWAY.into_response();
-    };
-    let status =
-        StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    let mut builder = Response::builder().status(status);
-    for key in [
-        header::CONTENT_TYPE,
-        header::CACHE_CONTROL,
-        header::ALLOW,
-        header::X_CONTENT_TYPE_OPTIONS,
-    ] {
-        if let Some(value) = upstream.headers().get(&key) {
-            builder = builder.header(&key, value);
-        }
-    }
-    let mut body = Vec::new();
-    if !head {
-        loop {
-            match upstream.chunk().await {
-                Ok(Some(chunk)) => {
-                    if body.len() + chunk.len() > MAX_BODY {
-                        return StatusCode::BAD_GATEWAY.into_response();
-                    }
-                    body.extend_from_slice(&chunk);
-                }
-                Ok(None) => break,
-                Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
-            }
-        }
-    }
-    builder
-        .body(Body::from(body))
-        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
-}
-
 pub(crate) async fn read(
-    State((_sessions, bun)): State<(Arc<SessionSource>, BunOrigin)>,
+    State((_sessions, _bun)): State<(Arc<SessionSource>, BunOrigin)>,
     method: Method,
     uri: Uri,
     headers: HeaderMap,
@@ -204,10 +117,11 @@ pub(crate) async fn read(
         let resolved =
             tokio::task::spawn_blocking(move || sessions::resolve_owner_ref(&reference)).await;
         match resolved {
-            Ok(Ok(card)) => config::card_json(&origin, Some((&card.id, &card.title)), local),
-            Ok(Err(sessions::ResolveFailure::Unsupported)) => {
-                return forward(bun, method == Method::HEAD, &uri, headers).await
-            }
+            Ok(Ok(card)) => config::card_json(
+                &origin,
+                Some((&card.id, &card.title, &card.title_units)),
+                local,
+            ),
             _ => return not_found("session_not_found"),
         }
     };

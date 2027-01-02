@@ -1,7 +1,7 @@
 //! Read-only `resolveAgentSessionOwnerRef`: the durable session files under
 //! `~/.mso/agent-sessions` and the selector rules in `lib/agent/session-query.ts`.
 
-use crate::ordered_json::{self, Json, ParseError};
+use crate::ordered_json::{self, Json};
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use ring::digest::{digest, SHA256};
 use std::{
@@ -9,12 +9,6 @@ use std::{
     io::Read,
     path::{Component, Path, PathBuf},
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ResolveFailure {
-    Invalid,
-    Unsupported,
-}
 
 const MAX_SESSION_BYTES: u64 = 16 * 1024 * 1024;
 const SESSION_ID: &str = "00000000_000000_00000000";
@@ -33,12 +27,14 @@ const FAMILIAR_NAMES: [&str; 80] = [
 pub struct SessionCard {
     pub id: String,
     pub title: String,
+    pub title_units: Vec<u16>,
 }
 
 #[derive(Debug, Clone)]
 struct Record {
     id: String,
     title: String,
+    title_units: Vec<u16>,
     source_is_cli: bool,
     history_nonempty: bool,
     title_source_default_or_manual: bool,
@@ -57,85 +53,103 @@ fn truthy(value: &Json) -> bool {
         Json::Bool(value) => *value,
         Json::Number(number) => *number != 0.0 && !number.is_nan(),
         Json::String(text) => !text.is_empty(),
+        Json::String16(units) => !units.is_empty(),
         Json::Array(_) | Json::Object(_) => true,
+    }
+}
+
+fn js_units_of(value: &Json) -> Vec<u16> {
+    match value {
+        Json::Null => Vec::new(),
+        Json::Bool(true) => "true".encode_utf16().collect(),
+        Json::Bool(false) => "false".encode_utf16().collect(),
+        Json::Number(number) => ordered_json::number_to_string(*number)
+            .encode_utf16()
+            .collect(),
+        Json::String(text) => text.encode_utf16().collect(),
+        Json::String16(units) => units.clone(),
+        Json::Array(items) => {
+            let mut out = Vec::new();
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(b',' as u16);
+                }
+                if !matches!(item, Json::Null) {
+                    out.extend(js_units_of(item));
+                }
+            }
+            out
+        }
+        Json::Object(_) => "[object Object]".encode_utf16().collect(),
     }
 }
 
 fn js_string(value: Option<&Json>, fallback: &str) -> String {
     match value {
         None | Some(Json::Null) => fallback.to_owned(),
-        Some(Json::String(text)) => text.clone(),
-        Some(Json::Bool(true)) => "true".to_owned(),
-        Some(Json::Bool(false)) => "false".to_owned(),
-        Some(Json::Number(number)) => ordered_json::number_to_string(*number),
-        Some(Json::Array(_)) | Some(Json::Object(_)) => fallback.to_owned(),
+        Some(value) => String::from_utf16_lossy(&js_units_of(value)),
     }
 }
 
-fn slice_utf16(text: &str, limit: usize) -> Option<String> {
-    let mut out = String::new();
-    let mut used = 0;
-    for ch in text.chars() {
-        let width = ch.len_utf16();
-        if used + width > limit {
-            if width == 2 && used + 1 == limit {
-                // JavaScript slice(0, 120) keeps the lone high surrogate.
-                return None;
-            }
-            break;
-        }
-        used += width;
-        out.push(ch);
+fn decode_utf16_at(units: &[u16], at: usize) -> (Option<char>, usize) {
+    let unit = units[at];
+    if (0xd800..=0xdbff).contains(&unit)
+        && units
+            .get(at + 1)
+            .is_some_and(|low| (0xdc00..=0xdfff).contains(low))
+    {
+        let low = units[at + 1];
+        let code = 0x10000 + (((unit as u32) - 0xd800) << 10) + ((low as u32) - 0xdc00);
+        (char::from_u32(code), 2)
+    } else {
+        (char::from_u32(unit as u32), 1)
     }
-    Some(out)
 }
 
-fn collapse_space(text: &str) -> String {
-    let mut out = String::new();
-    let mut pending_space = false;
-    for ch in text.chars() {
-        if crate::reads::js_space(ch) {
-            pending_space = !out.is_empty();
-        } else {
-            if pending_space {
-                out.push(' ');
-                pending_space = false;
-            }
-            out.push(ch);
-        }
-    }
-    out
-}
-
-fn safe_title(value: Option<&Json>) -> Result<String, ResolveFailure> {
-    let raw = js_string(value, "MSO Agent session");
+fn safe_title(value: Option<&Json>) -> (String, Vec<u16>) {
+    let raw = match value {
+        None | Some(Json::Null) => "MSO Agent session".encode_utf16().collect(),
+        Some(value) => js_units_of(value),
+    };
     // /[\r\n\t]+/g -> " "
-    let mut replaced = String::with_capacity(raw.len());
+    let mut replaced: Vec<u16> = Vec::with_capacity(raw.len());
     let mut in_run = false;
-    for ch in raw.chars() {
-        if matches!(ch, '\r' | '\n' | '\t') {
+    for unit in raw {
+        if matches!(unit, 0x0d | 0x0a | 0x09) {
             if !in_run {
-                replaced.push(' ');
+                replaced.push(b' ' as u16);
                 in_run = true;
             }
         } else {
             in_run = false;
-            replaced.push(ch);
+            replaced.push(unit);
         }
     }
-    let collapsed = collapse_space(&replaced);
-    let trimmed = trim_js(&collapsed);
-    let base = if trimmed.is_empty() {
-        "MSO Agent session"
-    } else {
-        trimmed
-    };
-    let sliced = slice_utf16(base, 120).ok_or(ResolveFailure::Unsupported)?;
-    if sliced.is_empty() {
-        Ok("MSO Agent session".to_owned())
-    } else {
-        Ok(sliced)
+    let mut collapsed: Vec<u16> = Vec::with_capacity(replaced.len());
+    let mut pending_space = false;
+    let mut at = 0;
+    while at < replaced.len() {
+        let (ch, width) = decode_utf16_at(&replaced, at);
+        if ch.is_some_and(crate::reads::js_space) {
+            if !collapsed.is_empty() {
+                pending_space = true;
+            }
+        } else {
+            if pending_space {
+                collapsed.push(b' ' as u16);
+                pending_space = false;
+            }
+            collapsed.extend_from_slice(&replaced[at..at + width]);
+        }
+        at += width;
     }
+    if collapsed.is_empty() {
+        collapsed = "MSO Agent session".encode_utf16().collect();
+    }
+    if collapsed.len() > 120 {
+        collapsed.truncate(120);
+    }
+    (String::from_utf16_lossy(&collapsed), collapsed)
 }
 
 fn nfkd(text: &str) -> String {
@@ -313,9 +327,9 @@ fn sessions_root() -> Option<PathBuf> {
     Some(resolve_path(&expanded))
 }
 
-fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ResolveFailure> {
+fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
     if !valid_session_id(id) {
-        return Err(ResolveFailure::Invalid);
+        return Err(());
     }
     let path = root.join(format!("{id}.json"));
     let mut options = fs::OpenOptions::new();
@@ -329,45 +343,51 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ResolveFai
     let file = match options.open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(ResolveFailure::Invalid),
+        Err(_) => return Err(()),
     };
-    let metadata = file.metadata().map_err(|_| ResolveFailure::Invalid)?;
+    let metadata = file.metadata().map_err(|_| ())?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_SESSION_BYTES {
-        return Err(ResolveFailure::Invalid);
+        return Err(());
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         if metadata.mode() & 0o077 != 0 {
-            return Err(ResolveFailure::Invalid);
+            return Err(());
         }
         #[cfg(target_os = "linux")]
         if metadata.uid() != nix::unistd::geteuid().as_raw() {
-            return Err(ResolveFailure::Invalid);
+            return Err(());
         }
     }
     let mut bytes = Vec::new();
     file.take(MAX_SESSION_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| ResolveFailure::Invalid)?;
+        .map_err(|_| ())?;
     if bytes.len() as u64 > MAX_SESSION_BYTES {
-        return Err(ResolveFailure::Invalid);
+        return Err(());
     }
-    let raw = match ordered_json::parse(&bytes) {
-        Ok(value) => value,
-        Err(ParseError::Invalid) => return Err(ResolveFailure::Invalid),
-        Err(ParseError::Unsupported) => return Err(ResolveFailure::Unsupported),
-    };
-    let object = raw.as_object().ok_or(ResolveFailure::Invalid)?;
+    let raw = ordered_json::parse_js(&bytes).map_err(|_| ())?;
+    let object = raw.as_object().ok_or(())?;
     let raw = Json::Object(object.to_vec());
     if raw.get("id").and_then(Json::as_str) != Some(id) {
-        return Err(ResolveFailure::Invalid);
+        return Err(());
     }
     if !raw.get("principalHash").is_some_and(truthy) || !raw.get("source").is_some_and(truthy) {
-        return Err(ResolveFailure::Invalid);
+        return Err(());
+    }
+    if let Some(items) = raw.get("events").and_then(Json::as_array) {
+        let retained = items.len().saturating_sub(400);
+        if items[retained..]
+            .iter()
+            .any(|item| matches!(item, Json::Null))
+        {
+            // normalizeSessionEventSemantics throws on a retained null event.
+            return Err(());
+        }
     }
     let source_is_cli = raw.get("source").and_then(Json::as_str) == Some("cli");
-    let title = safe_title(raw.get("title"))?;
+    let (title, title_units) = safe_title(raw.get("title"));
     let title_source = raw.get("titleSource");
     let default_or_manual = match title_source {
         Some(value) if truthy(value) => {
@@ -395,18 +415,16 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ResolveFai
     } else {
         normalized
     };
-    let cwd = raw.get("cwd").and_then(Json::as_str).map(str::to_owned);
+    let cwd = raw.get("cwd").and_then(Json::as_text_lossy);
     let history_nonempty = raw
         .get("history")
         .and_then(Json::as_array)
         .is_some_and(|items| !items.is_empty());
-    let updated_at = match raw.get("updatedAt") {
-        Some(Json::String(text)) => Some(text.clone()),
-        _ => None,
-    };
+    let updated_at = raw.get("updatedAt").and_then(Json::as_text_lossy);
     Ok(Some(Record {
         id: id.to_owned(),
         title,
+        title_units,
         source_is_cli,
         history_nonempty,
         title_source_default_or_manual: default_or_manual,
@@ -416,16 +434,16 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ResolveFai
     }))
 }
 
-fn list_records() -> Result<Vec<Record>, ResolveFailure> {
-    let root = sessions_root().ok_or(ResolveFailure::Invalid)?;
+fn list_records() -> Result<Vec<Record>, ()> {
+    let root = sessions_root().ok_or(())?;
     let entries = match fs::read_dir(&root) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(_) => return Err(ResolveFailure::Invalid),
+        Err(_) => return Err(()),
     };
     let mut ids = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|_| ResolveFailure::Invalid)?;
+        let entry = entry.map_err(|_| ())?;
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
         let Some(stem) = name.strip_suffix(".json") else {
@@ -439,12 +457,9 @@ fn list_records() -> Result<Vec<Record>, ResolveFailure> {
     let mut records = Vec::new();
     for id in ids {
         // SessionFilesCache drops an unreadable, unsafe or malformed file and keeps
-        // the remaining records; a valid file carrying a lone surrogate falls back
-        // to the loopback Bun process instead of silently dropping the session.
-        match read_session_file(&root, &id) {
-            Ok(Some(record)) => records.push(record),
-            Ok(None) | Err(ResolveFailure::Invalid) => {}
-            Err(ResolveFailure::Unsupported) => return Err(ResolveFailure::Unsupported),
+        // the remaining records; valid lone-surrogate strings stay in the record.
+        if let Ok(Some(record)) = read_session_file(&root, &id) {
+            records.push(record);
         }
     }
     Ok(records)
@@ -531,6 +546,7 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     let card = |row: &Record| SessionCard {
         id: row.id.clone(),
         title: row.title.clone(),
+        title_units: row.title_units.clone(),
     };
     let reference = clean_ref(ref_value);
     let query = reference.to_lowercase();
@@ -628,9 +644,9 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     Err(())
 }
 
-pub fn resolve_owner_ref(value: &str) -> Result<SessionCard, ResolveFailure> {
+pub fn resolve_owner_ref(value: &str) -> Result<SessionCard, ()> {
     let records = list_records()?;
-    choose_record(records, value).map_err(|_| ResolveFailure::Invalid)
+    choose_record(records, value)
 }
 
 /// Exposed for unit tests without touching the process environment.
@@ -641,15 +657,19 @@ pub(crate) fn choose_for_test(
 ) -> Result<(String, String), ()> {
     let records = records
         .into_iter()
-        .map(|(id, title, updated_at)| Record {
-            id,
-            title: safe_title(Some(&Json::String(title))).unwrap(),
-            source_is_cli: false,
-            history_nonempty: true,
-            title_source_default_or_manual: false,
-            name: "milo".to_owned(),
-            cwd: None,
-            updated_at,
+        .map(|(id, title, updated_at)| {
+            let (title, title_units) = safe_title(Some(&Json::String(title)));
+            Record {
+                id,
+                title,
+                title_units,
+                source_is_cli: false,
+                history_nonempty: true,
+                title_source_default_or_manual: false,
+                name: "milo".to_owned(),
+                cwd: None,
+                updated_at,
+            }
         })
         .collect();
     choose_record(records, value).map(|card| (card.id, card.title))
@@ -678,23 +698,25 @@ mod tests {
             agent_session_label("Luna!", "  Beta   Session  ", None),
             "luna-beta-session"
         );
-        assert_eq!(
-            safe_title(Some(&Json::String("a\n\tb".into()))).unwrap(),
-            "a b"
-        );
+        assert_eq!(safe_title(Some(&Json::String("a\n\tb".into()))).0, "a b");
         let long = "x".repeat(130);
-        assert_eq!(
-            safe_title(Some(&Json::String(long)))
-                .unwrap()
-                .chars()
-                .count(),
-            120
-        );
+        assert_eq!(safe_title(Some(&Json::String(long))).0.chars().count(), 120);
         let mut astral = "x".repeat(119);
         astral.push('\u{1f600}');
+        let (_, units) = safe_title(Some(&Json::String(astral)));
+        assert_eq!(units.len(), 120);
+        assert_eq!(units[119], 0xd83d);
         assert_eq!(
-            safe_title(Some(&Json::String(astral))),
-            Err(ResolveFailure::Unsupported)
+            ordered_json::to_string(&Json::from_utf16_units(units)),
+            format!("\"{}\\ud83d\"", "x".repeat(119))
+        );
+        assert_eq!(
+            safe_title(Some(&Json::Array(vec![Json::string("Alpha")]))).0,
+            "Alpha"
+        );
+        assert_eq!(
+            js_string(Some(&Json::Object(Vec::new())), ""),
+            "[object Object]"
         );
         assert_eq!(
             clean_ref("-20260102_010203_abcdef01"),

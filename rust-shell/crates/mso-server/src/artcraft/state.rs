@@ -26,6 +26,7 @@ fn truthy(value: &Json) -> bool {
         Json::Bool(value) => *value,
         Json::Number(number) => *number != 0.0 && !number.is_nan(),
         Json::String(text) => !text.is_empty(),
+        Json::String16(units) => !units.is_empty(),
         Json::Array(_) | Json::Object(_) => true,
     }
 }
@@ -301,11 +302,17 @@ fn job_field<'a>(job: &'a Json, key: &str) -> Result<Option<&'a str>, ()> {
     }
 }
 
+#[derive(Debug)]
+pub enum ListJobsError {
+    Internal,
+    Fallback,
+}
+
 pub fn list_jobs(
     jobs: Option<&Jobs>,
     tenant_id: Option<&str>,
     project_id: Option<&str>,
-) -> Result<Vec<Json>, ()> {
+) -> Result<Vec<Json>, ListJobsError> {
     let tenant = tenant_id.filter(|value| !value.is_empty());
     let project = project_id.filter(|value| !value.is_empty());
     let values: Vec<&Json> = match jobs {
@@ -331,22 +338,23 @@ pub fn list_jobs(
     let mut filtered: Vec<Json> = Vec::new();
     for job in values {
         if let Some(wanted) = tenant {
-            if job_field(job, "tenantId")? != Some(wanted) {
+            if job_field(job, "tenantId").map_err(|_| ListJobsError::Internal)? != Some(wanted) {
                 continue;
             }
         }
         if let Some(wanted) = project {
-            if job_field(job, "projectId")? != Some(wanted) {
+            if job_field(job, "projectId").map_err(|_| ListJobsError::Internal)? != Some(wanted) {
                 continue;
             }
         }
         filtered.push(job.clone());
     }
     if filtered.len() > 1 {
-        for job in &filtered {
-            if job.get("createdAt").and_then(Json::as_str).is_none() {
-                return Err(());
-            }
+        if filtered
+            .iter()
+            .any(|job| job.get("createdAt").and_then(Json::as_str).is_none())
+        {
+            return Err(ListJobsError::Fallback);
         }
         filtered.sort_by(|a, b| {
             let a = a.get("createdAt").and_then(Json::as_str).unwrap_or("");
@@ -403,7 +411,7 @@ fn read_preview_json(path: &Path) -> PreviewJson {
     if bytes.len() as u64 > MAX_PREVIEW_JSON_BYTES {
         return PreviewJson::Fallback;
     }
-    match ordered_json::parse(&bytes) {
+    match ordered_json::parse_js(&bytes) {
         Ok(value) => PreviewJson::Found(value),
         Err(ParseError::Invalid) => PreviewJson::Missing,
         Err(ParseError::Unsupported) => PreviewJson::Fallback,
@@ -416,6 +424,65 @@ pub struct ResolvedArtifact {
     pub canonical_cache: PathBuf,
     pub canonical_root: PathBuf,
     pub mime_type: String,
+}
+
+struct CheckedArtifact {
+    full_path: PathBuf,
+    real_dir: PathBuf,
+    canonical_cache: PathBuf,
+    canonical_root: PathBuf,
+}
+
+fn checked_artifact_paths(
+    dirs: &Dirs,
+    dir: &Path,
+    full_path: &Path,
+) -> Result<Option<CheckedArtifact>, PreviewFailure> {
+    if !paths::is_path_inside(full_path, dir) || !paths::is_path_inside(full_path, &dirs.cache) {
+        return Err(PreviewFailure::Path(PathError {
+            code: "PATH_ESCAPE",
+            message: "Artifact path escaped cache directory".into(),
+        }));
+    }
+    let lstat = match fs::symlink_metadata(full_path) {
+        Ok(metadata) => metadata,
+        Err(_) => return Ok(None),
+    };
+    if lstat.file_type().is_symlink() {
+        return Err(PreviewFailure::Path(PathError {
+            code: "SYMLINK_REJECTED",
+            message: "Symlinked cached artifacts are rejected".into(),
+        }));
+    }
+    if !lstat.is_file() {
+        return Ok(None);
+    }
+    let real_dir = fs::canonicalize(dir).map_err(|_| PreviewFailure::Internal)?;
+    let real_file = fs::canonicalize(full_path).map_err(|_| PreviewFailure::Internal)?;
+    if !paths::is_path_inside(&real_file, &real_dir) {
+        return Err(PreviewFailure::Path(PathError {
+            code: "PATH_ESCAPE",
+            message: "Artifact resolved outside cache directory".into(),
+        }));
+    }
+    let canonical_cache = fs::canonicalize(&dirs.cache).map_err(|_| PreviewFailure::Internal)?;
+    let canonical_root = fs::canonicalize(&dirs.root).map_err(|_| PreviewFailure::Internal)?;
+    if !paths::is_path_inside(&real_dir, &canonical_cache)
+        || !paths::is_path_inside(&real_file, &canonical_cache)
+        || !paths::is_path_inside(&real_dir, &canonical_root)
+        || !paths::is_path_inside(&real_file, &canonical_root)
+    {
+        return Err(PreviewFailure::Path(PathError {
+            code: "PATH_ESCAPE",
+            message: "Artifact resolved outside cache directory".into(),
+        }));
+    }
+    Ok(Some(CheckedArtifact {
+        full_path: full_path.to_path_buf(),
+        real_dir,
+        canonical_cache,
+        canonical_root,
+    }))
 }
 
 pub enum PreviewResolution {
@@ -449,10 +516,18 @@ pub fn resolve_artifact(
     if !paths::is_path_inside(&preview_file, &dir) {
         return Ok(PreviewResolution::NotFound);
     }
+    let full_path = dir.join(&safe_name);
     let payload = match read_preview_json(&preview_file) {
         PreviewJson::Found(payload) => payload,
         PreviewJson::Missing => return Ok(PreviewResolution::NotFound),
-        PreviewJson::Fallback => return Err(PreviewFailure::Fallback),
+        PreviewJson::Fallback => {
+            // Pre-validate the requested artifact containment before asking Bun to
+            // parse an oversized/deep manifest; Bun still rechecks its own view.
+            if checked_artifact_paths(dirs, &dir, &full_path)?.is_none() {
+                return Ok(PreviewResolution::NotFound);
+            }
+            return Err(PreviewFailure::Fallback);
+        }
     };
     if payload.as_object().is_none() {
         return Ok(PreviewResolution::NotFound);
@@ -475,56 +550,19 @@ pub fn resolve_artifact(
     }) else {
         return Ok(PreviewResolution::NotFound);
     };
-    let full_path = dir.join(&safe_name);
-    if !paths::is_path_inside(&full_path, &dir) || !paths::is_path_inside(&full_path, &dirs.cache) {
-        return Err(PreviewFailure::Path(PathError {
-            code: "PATH_ESCAPE",
-            message: "Artifact path escaped cache directory".into(),
-        }));
-    }
-    let lstat = match fs::symlink_metadata(&full_path) {
-        Ok(metadata) => metadata,
-        Err(_) => return Ok(PreviewResolution::NotFound),
-    };
-    if lstat.file_type().is_symlink() {
-        return Err(PreviewFailure::Path(PathError {
-            code: "SYMLINK_REJECTED",
-            message: "Symlinked cached artifacts are rejected".into(),
-        }));
-    }
-    if !lstat.is_file() {
+    let Some(checked) = checked_artifact_paths(dirs, &dir, &full_path)? else {
         return Ok(PreviewResolution::NotFound);
-    }
-    let real_dir = fs::canonicalize(&dir).map_err(|_| PreviewFailure::Internal)?;
-    let real_file = fs::canonicalize(&full_path).map_err(|_| PreviewFailure::Internal)?;
-    if !paths::is_path_inside(&real_file, &real_dir) {
-        return Err(PreviewFailure::Path(PathError {
-            code: "PATH_ESCAPE",
-            message: "Artifact resolved outside cache directory".into(),
-        }));
-    }
-    let canonical_cache = fs::canonicalize(&dirs.cache).map_err(|_| PreviewFailure::Internal)?;
-    let canonical_root = fs::canonicalize(&dirs.root).map_err(|_| PreviewFailure::Internal)?;
-    if !paths::is_path_inside(&real_dir, &canonical_cache)
-        || !paths::is_path_inside(&real_file, &canonical_cache)
-        || !paths::is_path_inside(&real_dir, &canonical_root)
-        || !paths::is_path_inside(&real_file, &canonical_root)
-    {
-        return Err(PreviewFailure::Path(PathError {
-            code: "PATH_ESCAPE",
-            message: "Artifact resolved outside cache directory".into(),
-        }));
-    }
-    let mime_type = declared
-        .get("mimeType")
-        .and_then(Json::as_str)
-        .map(str::to_owned)
-        .unwrap_or_else(|| "application/octet-stream".to_owned());
+    };
+    let mime_type = match declared.get("mimeType") {
+        Some(Json::String(text)) => text.clone(),
+        Some(Json::String16(_)) => return Err(PreviewFailure::Internal),
+        _ => "application/octet-stream".to_owned(),
+    };
     Ok(PreviewResolution::Ready(ResolvedArtifact {
-        full_path,
-        real_dir,
-        canonical_cache,
-        canonical_root,
+        full_path: checked.full_path,
+        real_dir: checked.real_dir,
+        canonical_cache: checked.canonical_cache,
+        canonical_root: checked.canonical_root,
         mime_type,
     }))
 }
@@ -572,6 +610,24 @@ mod tests {
                 JobLookup::EmptyBody
             ));
         }
+    }
+
+    #[test]
+    fn jobs_missing_created_at_uses_bun_fallback() {
+        let jobs = Jobs::Object(vec![
+            (
+                "a".into(),
+                Json::object(vec![(
+                    "createdAt",
+                    Json::string("2026-01-01T00:00:00.000Z"),
+                )]),
+            ),
+            ("b".into(), Json::object(vec![])),
+        ]);
+        assert!(matches!(
+            list_jobs(Some(&jobs), None, None),
+            Err(ListJobsError::Fallback)
+        ));
     }
 
     #[test]

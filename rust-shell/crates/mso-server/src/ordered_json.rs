@@ -1,9 +1,9 @@
 //! Small ordered JSON model so ported handlers can reproduce `JSON.parse` +
 //! `JSON.stringify` order and escaping without changing serde's map ordering.
 //!
-//! Values that need JavaScript string semantics this reader does not carry
-//! (lone UTF-16 surrogates) report `Unsupported` so callers can leave the
-//! request with Bun.
+//! `parse` keeps strict UTF-8 strings and reports lone UTF-16 surrogates as
+//! `Unsupported`; `parse_js` instead preserves those strings as `String16` so
+//! JSON.stringify can emit the original `\ud83d` escapes.
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Json {
@@ -11,6 +11,7 @@ pub enum Json {
     Bool(bool),
     Number(f64),
     String(String),
+    String16(Vec<u16>),
     Array(Vec<Json>),
     Object(Vec<(String, Json)>),
 }
@@ -33,6 +34,21 @@ impl Json {
 
     pub fn string(value: impl Into<String>) -> Self {
         Self::String(value.into())
+    }
+
+    pub fn from_utf16_units(units: Vec<u16>) -> Self {
+        match String::from_utf16(&units) {
+            Ok(text) => Self::String(text),
+            Err(_) => Self::String16(units),
+        }
+    }
+
+    pub fn as_text_lossy(&self) -> Option<String> {
+        match self {
+            Self::String(value) => Some(value.clone()),
+            Self::String16(units) => Some(String::from_utf16_lossy(units)),
+            _ => None,
+        }
     }
 
     pub fn as_object(&self) -> Option<&[(String, Json)]> {
@@ -105,11 +121,20 @@ fn key_hash(key: &str) -> u64 {
 }
 
 pub fn parse(bytes: &[u8]) -> Result<Json, ParseError> {
+    parse_with(bytes, false)
+}
+
+pub fn parse_js(bytes: &[u8]) -> Result<Json, ParseError> {
+    parse_with(bytes, true)
+}
+
+fn parse_with(bytes: &[u8], allow_lone_surrogates: bool) -> Result<Json, ParseError> {
     let text = String::from_utf8_lossy(bytes);
     let mut parser = Parser {
         text: &text,
         at: 0,
         depth: 0,
+        allow_lone_surrogates,
     };
     parser.skip();
     let value = parser.value()?;
@@ -124,6 +149,7 @@ struct Parser<'a> {
     text: &'a str,
     at: usize,
     depth: usize,
+    allow_lone_surrogates: bool,
 }
 
 impl Parser<'_> {
@@ -159,6 +185,7 @@ impl Parser<'_> {
                 self.at += 5;
                 Ok(Json::Bool(false))
             }
+            b'"' if self.allow_lone_surrogates => self.string_js(),
             b'"' => Ok(Json::String(self.string()?)),
             b'[' => self.array(),
             b'{' => self.object(),
@@ -220,7 +247,14 @@ impl Parser<'_> {
             if self.bytes().get(self.at) != Some(&b'"') {
                 return Err(ParseError::Invalid);
             }
-            let key = self.string()?;
+            let key = if self.allow_lone_surrogates {
+                match self.string_js()? {
+                    Json::String(key) => key,
+                    _ => return Err(ParseError::Unsupported),
+                }
+            } else {
+                self.string()?
+            };
             self.skip();
             if self.bytes().get(self.at) != Some(&b':') {
                 return Err(ParseError::Invalid);
@@ -369,6 +403,53 @@ impl Parser<'_> {
         }
     }
 
+    fn string_js(&mut self) -> Result<Json, ParseError> {
+        if self.bytes().get(self.at) != Some(&b'"') {
+            return Err(ParseError::Invalid);
+        }
+        self.at += 1;
+        let mut units: Vec<u16> = Vec::new();
+        loop {
+            let Some(byte) = self.bytes().get(self.at).copied() else {
+                return Err(ParseError::Invalid);
+            };
+            match byte {
+                b'"' => {
+                    self.at += 1;
+                    return Ok(Json::from_utf16_units(units));
+                }
+                b'\\' => {
+                    self.at += 1;
+                    let Some(escape) = self.bytes().get(self.at).copied() else {
+                        return Err(ParseError::Invalid);
+                    };
+                    self.at += 1;
+                    match escape {
+                        b'"' => units.push(0x22),
+                        b'\\' => units.push(0x5c),
+                        b'/' => units.push(0x2f),
+                        b'b' => units.push(0x08),
+                        b'f' => units.push(0x0c),
+                        b'n' => units.push(0x0a),
+                        b'r' => units.push(0x0d),
+                        b't' => units.push(0x09),
+                        b'u' => units.push(self.hex4()?),
+                        _ => return Err(ParseError::Invalid),
+                    }
+                }
+                0x00..=0x1f => return Err(ParseError::Invalid),
+                _ => {
+                    let Some(ch) = self.text[self.at..].chars().next() else {
+                        return Err(ParseError::Invalid);
+                    };
+                    let mut encoded = [0u16; 2];
+                    units.extend_from_slice(ch.encode_utf16(&mut encoded));
+                    self.at += ch.len_utf8();
+                }
+            }
+        }
+    }
+
     fn hex4(&mut self) -> Result<u16, ParseError> {
         let Some(slice) = self.text.get(self.at..self.at + 4) else {
             return Err(ParseError::Invalid);
@@ -399,6 +480,7 @@ fn write_value(value: &Json, out: &mut String) {
         Json::Bool(false) => out.push_str("false"),
         Json::Number(number) => out.push_str(&number_to_string(*number)),
         Json::String(text) => write_string(text, out),
+        Json::String16(units) => write_string16(units, out),
         Json::Array(items) => {
             out.push('[');
             for (index, item) in items.iter().enumerate() {
@@ -424,22 +506,54 @@ fn write_value(value: &Json, out: &mut String) {
     }
 }
 
+fn write_json_char(ch: char, out: &mut String) {
+    match ch {
+        '"' => out.push_str("\\\""),
+        '\\' => out.push_str("\\\\"),
+        '\u{8}' => out.push_str("\\b"),
+        '\u{c}' => out.push_str("\\f"),
+        '\n' => out.push_str("\\n"),
+        '\r' => out.push_str("\\r"),
+        '\t' => out.push_str("\\t"),
+        ch if (ch as u32) < 0x20 => {
+            out.push_str(&format!("\\u{:04x}", ch as u32));
+        }
+        ch => out.push(ch),
+    }
+}
+
 pub fn write_string(text: &str, out: &mut String) {
     out.push('"');
     for ch in text.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            ch if (ch as u32) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", ch as u32));
+        write_json_char(ch, out);
+    }
+    out.push('"');
+}
+
+fn write_string16(units: &[u16], out: &mut String) {
+    out.push('"');
+    let mut at = 0;
+    while at < units.len() {
+        let unit = units[at];
+        if (0xd800..=0xdbff).contains(&unit)
+            && units
+                .get(at + 1)
+                .is_some_and(|low| (0xdc00..=0xdfff).contains(low))
+        {
+            let low = units[at + 1];
+            let code = 0x10000 + (((unit as u32) - 0xd800) << 10) + ((low as u32) - 0xdc00);
+            if let Some(ch) = char::from_u32(code) {
+                write_json_char(ch, out);
             }
-            ch => out.push(ch),
+            at += 2;
+            continue;
         }
+        if (0xd800..=0xdfff).contains(&unit) {
+            out.push_str(&format!("\\u{:04x}", unit));
+        } else if let Some(ch) = char::from_u32(unit as u32) {
+            write_json_char(ch, out);
+        }
+        at += 1;
     }
     out.push('"');
 }
@@ -535,6 +649,11 @@ mod tests {
         assert_eq!(
             parse(br#""\ud83d\ude00""#).unwrap(),
             Json::String("\u{1f600}".to_owned())
+        );
+        assert_eq!(to_string(&parse_js(br#""\ud83d""#).unwrap()), r#""\ud83d""#);
+        assert_eq!(
+            to_string(&parse_js(br#""\ud83d\ude00""#).unwrap()),
+            "\"\u{1f600}\""
         );
     }
 }

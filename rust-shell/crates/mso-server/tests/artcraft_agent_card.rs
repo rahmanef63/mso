@@ -455,9 +455,10 @@ async fn artcraft_routes_enforce_roles_params_methods_and_symlinks() {
         &[("cookie", &viewer)],
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body.is_empty());
-    assert!(headers.get("x-mso-native-handler").is_none());
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, b"<svg/>");
+    assert_eq!(headers["x-mso-native-handler"], "artcraft");
+    assert_eq!(headers[header::CONTENT_TYPE], "image/svg+xml");
 
     let (status, _headers, _) = call(
         &app,
@@ -714,7 +715,7 @@ async fn agent_card_serves_loopback_card_and_rejects_bad_sessions() {
 }
 
 #[tokio::test]
-async fn agent_card_falls_back_offline_for_lone_surrogate_sessions() {
+async fn agent_card_preserves_lone_surrogate_sessions_natively() {
     let _guard = env_lock().await;
     let home = scratch("agent-card-surrogate");
     fs::create_dir_all(&home).unwrap();
@@ -741,9 +742,11 @@ async fn agent_card_falls_back_offline_for_lone_surrogate_sessions() {
         &[],
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body.is_empty());
-    assert!(headers.get("x-mso-native-handler").is_none());
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-mso-native-handler"], "agent_card");
+    let text = String::from_utf8_lossy(&body);
+    assert!(text.contains(r#""name":"MSO · \ud83d""#), "{text}");
+    assert!(text.contains(r#""name":"\ud83d""#), "{text}");
 
     let mut astral = "x".repeat(119);
     astral.push('\u{1f600}');
@@ -768,8 +771,37 @@ async fn agent_card_falls_back_offline_for_lone_surrogate_sessions() {
         &[],
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_GATEWAY);
-    assert!(body.is_empty());
-    assert!(headers.get("x-mso-native-handler").is_none());
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-mso-native-handler"], "agent_card");
+    let text = String::from_utf8_lossy(&body);
+    assert!(
+        text.contains(&format!(r#""name":"{}\ud83d""#, "x".repeat(119))),
+        "{text}"
+    );
+
+    let bad_events = json!({
+        "id": id,
+        "principalHash": "a".repeat(64),
+        "source": "cli",
+        "name": "milo",
+        "title": "Bad Events",
+        "titleSource": "auto",
+        "history": [],
+        "events": [null],
+        "updatedAt": "2026-01-04T00:00:00.000Z",
+    });
+    write_private(
+        &sessions.join(format!("{id}.json")),
+        bad_events.to_string().as_bytes(),
+    );
+    let (status, _, body) = call(
+        &app,
+        "GET",
+        "/.well-known/agent-card.json?session=latest",
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body, br#"{"error":"session_not_found"}"#);
     fs::remove_dir_all(home).unwrap();
 }

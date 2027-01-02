@@ -105,8 +105,9 @@ export async function runEdgeChecks() {
     fallback.close();
   }
 
-  // A lone-surrogate preview manifest is valid for Bun and streams through the
-  // loopback fallback; offline it fails closed without the native marker.
+  // A lone-surrogate preview manifest is parsed natively and matches Bun. A
+  // manifest nested past the native parser depth uses the pre-validated loopback
+  // fallback while Bun is healthy and fails closed offline.
   const surrogate = newHome();
   try {
     ensureDirs(surrogate);
@@ -117,25 +118,40 @@ export async function runEdgeChecks() {
     writeFileSync(join(dir, "preview.json"),
       `{"cacheKey":"${key}","tenantId":"default-tenant","projectId":"default-project","artifacts":[{"fileName":"out.svg","mimeType":"image/svg+xml"}],"label":"\\ud83d"}`,
       { mode: 0o600 });
+    const deepKey = "4".repeat(32);
+    const deepDir = scopeDir(surrogate, "default-tenant", "default-project", deepKey);
+    mkdirSync(deepDir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(deepDir, "out.svg"), "<svg/>", { mode: 0o600 });
+    const deep = "[".repeat(520) + "]".repeat(520);
+    writeFileSync(join(deepDir, "preview.json"),
+      `{"cacheKey":"${deepKey}","tenantId":"default-tenant","projectId":"default-project","artifacts":[{"fileName":"out.svg","mimeType":"image/svg+xml"}],"deep":${deep}}`,
+      { mode: 0o600 });
     const url = artifactUrl(key, "out.svg");
+    const deepUrl = artifactUrl(deepKey, "out.svg");
     const portBun = await freePort();
     const bun = await startServer("bun", surrogate, portBun, false);
     const bunReply = view(await request(portBun, ["GET", url, viewer]));
+    const bunDeep = view(await request(portBun, ["GET", deepUrl, viewer]));
     assert.equal(bunReply.status, 200);
+    assert.equal(bunDeep.status, 200);
     const portRust = await freePort();
     const rust = await startServer("rust", surrogate, portRust, false, {
       MSO_BUN_ORIGIN: `http://127.0.0.1:${portBun}`,
     });
     const rustReply = await request(portRust, ["GET", url, viewer]);
-    assert.equal(rustReply.handler, null, "preview fallback must not carry the native marker");
-    assert.deepEqual(view(rustReply), bunReply, "preview fallback response matches Bun");
+    assert.equal(rustReply.handler, "artcraft", "lone-surrogate preview stays native");
+    assert.deepEqual({ ...view(rustReply), handler: bunReply.handler }, bunReply,
+      "native preview response matches Bun");
+    const rustDeep = await request(portRust, ["GET", deepUrl, viewer]);
+    assert.equal(rustDeep.handler, null, "deep manifest fallback must not carry the native marker");
+    assert.deepEqual(view(rustDeep), bunDeep, "deep manifest fallback response matches Bun");
     await stop(rust);
     await stop(bun);
     const offlinePort = await freePort();
     const offline = await startServer("rust", surrogate, offlinePort, false, {
       MSO_BUN_ORIGIN: "http://127.0.0.1:1",
     });
-    const refused = await request(offlinePort, ["GET", url, viewer]);
+    const refused = await request(offlinePort, ["GET", deepUrl, viewer]);
     assert.equal(refused.status, 502);
     assert.equal(refused.handler, null);
     assert.equal(refused.body, "");
@@ -145,7 +161,8 @@ export async function runEdgeChecks() {
   }
 
   // Canonical root containment: a symlinked cache directory that escapes the
-  // ArtCraft root is refused without Bun.
+  // ArtCraft root is refused without Bun, including when its manifest would use
+  // the pre-validated fallback branch.
   const escape = newHome();
   try {
     ensureDirs(escape);
@@ -159,13 +176,23 @@ export async function runEdgeChecks() {
     const realProject = join(escape.artcraft, "cache", tenantHash, projectHash);
     mkdirSync(realProject, { recursive: true, mode: 0o700 });
     symlinkSync(outside, join(realProject, KEY));
+    const outsideDeep = join(escape.scratch, "outside-deep");
+    mkdirSync(outsideDeep, { recursive: true, mode: 0o700 });
+    writeFileSync(join(outsideDeep, "out.svg"), "<svg/>");
+    const deepKey = "5".repeat(32);
+    const deep = "[".repeat(520) + "]".repeat(520);
+    writeFileSync(join(outsideDeep, "preview.json"),
+      `{"cacheKey":"${deepKey}","tenantId":"default-tenant","projectId":"default-project","artifacts":[{"fileName":"out.svg","mimeType":"image/svg+xml"}],"deep":${deep}}`);
+    symlinkSync(outsideDeep, join(realProject, deepKey));
     const port = await freePort();
     const rust = await startServer("rust", escape, port, false);
-    const reply = await request(port, ["GET", artifactUrl(), viewer]);
-    assert.equal(reply.status, 400);
-    assert.equal(reply.handler, "artcraft");
-    assert.equal(JSON.parse(Buffer.from(reply.body, "base64").toString()).error,
-      "Artifact resolved outside cache directory");
+    for (const target of [artifactUrl(), artifactUrl(deepKey, "out.svg")]) {
+      const reply = await request(port, ["GET", target, viewer]);
+      assert.equal(reply.status, 400);
+      assert.equal(reply.handler, "artcraft");
+      assert.equal(JSON.parse(Buffer.from(reply.body, "base64").toString()).error,
+        "Artifact resolved outside cache directory");
+    }
     await stop(rust);
   } finally {
     escape.close();

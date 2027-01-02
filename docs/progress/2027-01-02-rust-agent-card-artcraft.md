@@ -37,27 +37,31 @@ origin is configured. The Rust reader lists only `SESSION_ID.json` files with
 `O_NOFOLLOW`, owner-only mode, user ownership and the 16 MiB cap, drops unsafe
 or malformed entries as Bun's cache does, and ports `safeTitle`, NFKD name
 folding, legacy names, labels, cwd references and the selector rules. Any
-selector failure becomes the exact 404 `session_not_found`. A valid session
-file carrying a lone UTF-16 surrogate, or a title whose 120-unit truncation
-would split an astral pair exactly as Bun's `slice(0, 120)` does, delegates
-the card request to the fixed-path loopback Bun relay; with Bun stopped that
-case returns an unmarked 502.
+selector failure becomes the exact 404 `session_not_found`. Session JSON is
+parsed with JavaScript UTF-16 string preservation: a lone surrogate or a
+120-unit title slice that splits an astral pair remains in the title units and
+serializes as `\ud83d` exactly like Bun, while `String(value)` covers arrays and
+objects and a retained null event rejects the file as Bun's normalizer does.
 
 State reads match Bun's file semantics where Bun follows links:
 `install-state.json` and `jobs.json` are bounded at 64 MiB and malformed JSON
 falls back to the empty shape. Larger files, lone-surrogate JSON and uncertain
 session cookies delegate to a loopback Bun process through a fixed-path relay
-limited to the ArtCraft read shapes. With Bun stopped those cases return an
-unmarked 502. Preview artifacts resolve natively, but Bun-valid lone-surrogate
-or oversized `preview.json` manifests and artifacts over 64 MiB stream through
-the same loopback fallback (fixed path only, preserving response headers and
-body bytes) and fail closed with an unmarked 502 offline. A cache descendant
-whose opened file path escapes the ArtCraft root or cache is rejected as
-`Artifact resolved outside cache directory`, including when reached through a
-symlinked directory; the containment check reads the actual descriptor target
-and `Content-Length` uses the bytes read. Invalid JSON mime headers return the
-JSON `artifact read failed` 500 error instead of a bare status. Array
-prototype lookups include the ES2023 helpers (`toReversed`, `toSorted`,
+limited to the ArtCraft read shapes; the relay preserves the request method and
+body (including unported `POST`/`DELETE` on `AskBun`), and `artifact` uses its
+dedicated streaming relay rather than the JSON allowlist. With Bun stopped
+those cases return an unmarked 502. Preview manifests parse lone surrogates
+natively; only a manifest over 16 MiB or nested past the parser depth uses the
+pre-validated loopback fallback, which checks cache/root containment before
+forwarding and streams the response without a total transfer timeout. Native
+artifacts stream from the opened descriptor without a 64 MiB buffer or cap;
+a cache descendant whose opened descriptor path escapes the ArtCraft root or
+cache is rejected as `Artifact resolved outside cache directory`, including
+when reached through a symlinked directory, and `Content-Length` comes from the
+opened file metadata. Job sorting with a missing `createdAt` delegates to Bun
+to match its comparator throw timing. Invalid or lone-surrogate MIME headers
+return the JSON `artifact read failed` 500 error instead of a bare status.
+Array prototype lookups include the ES2023 helpers (`toReversed`, `toSorted`,
 `toSpliced`, `with`), and duplicate JSON object keys are indexed so parsing
 stays linear. The memory probe runs only the fixed `ps` and
 `systemd-run --user --scope -p MemoryMax=64M true` commands with a scrubbed
@@ -87,8 +91,8 @@ across 21 disposable homes with Bun stopped, covering four roles, demo mode,
 20-app catalog filters, install-state and job store shapes, JavaScript
 prototype lookups, traversal and symlink attacks, scope isolation, artifact
 headers and bodies, method and CSRF rejections, directory side effects,
-uncertain-session, lone-surrogate preview fallback and canonical root
-containment. Its synthetic `ps` and `systemd-run` wrappers verified the fixed
+uncertain-session, native lone-surrogate preview, deep-manifest fallback and
+canonical root containment. Its synthetic `ps` and `systemd-run` wrappers verified the fixed
 command set and that the session secret never reached a child process; dynamic
 timestamp and live memory fields are shape-checked and masked for comparison.
 Both scripts read fixture files through one `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`

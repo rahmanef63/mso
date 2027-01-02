@@ -181,28 +181,32 @@ pub fn origin_for_request(config: &InboundConfig, request: &Url) -> Option<Strin
     config.public_origin.clone()
 }
 
-pub fn card_json(origin: &str, session: Option<(&str, &str)>, local: bool) -> Json {
+pub fn card_json(origin: &str, session: Option<(&str, &str, &[u16])>, local: bool) -> Json {
     let protocol = match session {
-        Some((id, _)) => format!("{origin}/a2a/v1?session={id}"),
+        Some((id, _, _)) => format!("{origin}/a2a/v1?session={id}"),
         None => format!("{origin}/a2a/v1"),
     };
     let scheme = if local { "msoLocal" } else { "msoBearer" };
     let bearer = if local { "MSO-LOCAL-A2A" } else { "MSO-A2A" };
     let (name, description, skill_id, skill_name, skill_description, tags) =
         match session {
-            Some((_, title)) => (
-                format!("MSO \u{00b7} {title}"),
-                "Same-host virtual MSO agent backed by one durable terminal AI session.",
-                "mso-local-session",
-                title.to_owned(),
-                "Delegate work into this durable MSO terminal session context.",
-                vec!["mso", "session", "local-a2a"],
-            ),
+            Some((_, _, units)) => {
+                let mut prefixed: Vec<u16> = "MSO \u{00b7} ".encode_utf16().collect();
+                prefixed.extend_from_slice(units);
+                (
+                    Json::from_utf16_units(prefixed),
+                    Json::string("Same-host virtual MSO agent backed by one durable terminal AI session."),
+                    "mso-local-session".to_owned(),
+                    Json::from_utf16_units(units.to_vec()),
+                    "Delegate work into this durable MSO terminal session context.",
+                    vec!["mso", "session", "local-a2a"],
+                )
+            }
             None => (
-                "MSO Agent".to_owned(),
-                "Authenticated Manef Shell OS agent. Each bearer credential is capability-scoped by the owner.",
-                "mso-agent",
-                "MSO Agent".to_owned(),
+                Json::string("MSO Agent"),
+                Json::string("Authenticated Manef Shell OS agent. Each bearer credential is capability-scoped by the owner."),
+                "mso-agent".to_owned(),
+                Json::string("MSO Agent"),
                 "Inspect or operate this MSO host within the exact read/write/exec capability granted to the inbound credential.",
                 vec!["mso", "operations", "agent"],
             ),
@@ -210,8 +214,8 @@ pub fn card_json(origin: &str, session: Option<(&str, &str)>, local: bool) -> Js
     let string_list =
         |items: &[&str]| Json::Array(items.iter().map(|item| Json::string(*item)).collect());
     Json::object(vec![
-        ("name", Json::string(name)),
-        ("description", Json::string(description)),
+        ("name", name),
+        ("description", description),
         ("version", Json::string("1.0.0")),
         (
             "supportedInterfaces",
@@ -261,7 +265,7 @@ pub fn card_json(origin: &str, session: Option<(&str, &str)>, local: bool) -> Js
             "skills",
             Json::Array(vec![Json::object(vec![
                 ("id", Json::string(skill_id)),
-                ("name", Json::string(skill_name)),
+                ("name", skill_name),
                 ("description", Json::string(skill_description)),
                 ("tags", string_list(&tags)),
                 ("inputModes", string_list(&["text/plain"])),

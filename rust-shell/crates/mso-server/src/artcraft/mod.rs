@@ -8,12 +8,13 @@ mod state;
 use std::sync::Arc;
 
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     extract::State,
     http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri},
     response::{IntoResponse, Response},
 };
 use mso_session::SessionSource;
+use tokio::io::AsyncReadExt;
 
 use crate::{
     ordered_json::{self, Json},
@@ -21,10 +22,9 @@ use crate::{
 };
 use auth::AuthDecision;
 use paths::PathError;
-use state::{JobLookup, Parsed, PreviewFailure, PreviewResolution};
+use state::{JobLookup, ListJobsError, Parsed, PreviewFailure, PreviewResolution};
 
 const MARKER: &str = "artcraft";
-const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
 
 type RouteState = (Arc<SessionSource>, BunOrigin);
 
@@ -115,9 +115,15 @@ fn target(uri: &Uri) -> String {
         .unwrap_or_else(|| "/".to_owned())
 }
 
-async fn forward(bun: BunOrigin, target: String, headers: HeaderMap) -> Response {
+async fn forward(
+    bun: BunOrigin,
+    method: &Method,
+    target: String,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     // The ArtCraft catalog and job-list paths are intentionally absent from the
-    // cockpit proxy allowlist. Relay only the fixed read shapes below to a
+    // cockpit proxy allowlist. Relay only the fixed read/write shapes below to a
     // loopback Bun process and fail closed when it is not reachable.
     const MAX_UPSTREAM_BYTES: usize = 4 * 1024 * 1024;
     let Some(origin) = bun.filter(|value| value.is_loopback()) else {
@@ -148,17 +154,24 @@ async fn forward(bun: BunOrigin, target: String, headers: HeaderMap) -> Response
     else {
         return StatusCode::BAD_GATEWAY.into_response();
     };
-    let mut request = client.get(url);
+    let request_method =
+        reqwest::Method::from_bytes(method.as_str().as_bytes()).unwrap_or(reqwest::Method::GET);
+    let mut request = client.request(request_method, url);
     for key in [
         header::HOST,
         header::COOKIE,
         header::ACCEPT,
+        header::CONTENT_TYPE,
         header::ORIGIN,
         "sec-fetch-site".parse::<header::HeaderName>().unwrap(),
+        "x-forwarded-proto".parse::<header::HeaderName>().unwrap(),
     ] {
         for value in headers.get_all(&key) {
             request = request.header(&key, value);
         }
+    }
+    if !body.is_empty() {
+        request = request.body(body.to_vec());
     }
     let Ok(mut upstream) = request.send().await else {
         return StatusCode::BAD_GATEWAY.into_response();
@@ -225,7 +238,7 @@ async fn forward_artifact(
     let Ok(client) = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(10))
+        .connect_timeout(std::time::Duration::from_secs(10))
         .build()
     else {
         return StatusCode::BAD_GATEWAY.into_response();
@@ -347,7 +360,9 @@ pub(crate) async fn catalog(
     }
     match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
         AuthDecision::Denied => return unauthorized(),
-        AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
+        AuthDecision::AskBun => {
+            return forward(bun, &method, target(&uri), headers, Bytes::new()).await
+        }
         AuthDecision::Allowed => {}
     }
     let query = uri.query().unwrap_or("").to_owned();
@@ -362,7 +377,7 @@ pub(crate) async fn catalog(
     .await;
     let (install, root) = match read {
         Ok(Some(value)) => value,
-        Ok(None) => return forward(bun, target(&uri), headers).await,
+        Ok(None) => return forward(bun, &method, target(&uri), headers, Bytes::new()).await,
         Err(_) => return internal_error(),
     };
     let query_value = param(&query, "q").or_else(|| param(&query, "query"));
@@ -417,6 +432,7 @@ pub(crate) async fn jobs_list(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: Bytes,
 ) -> Response {
     if method == Method::POST {
         if let Some(response) = csrf_rejection(&method, &headers) {
@@ -424,7 +440,9 @@ pub(crate) async fn jobs_list(
         }
         match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
             AuthDecision::Denied => return unauthorized(),
-            AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
+            AuthDecision::AskBun => {
+                return forward(bun, &method, target(&uri), headers, body.clone()).await
+            }
             AuthDecision::Allowed => {}
         }
         return crate::routes::not_ported(uri).await.into_response();
@@ -434,7 +452,9 @@ pub(crate) async fn jobs_list(
     }
     match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
         AuthDecision::Denied => return unauthorized(),
-        AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
+        AuthDecision::AskBun => {
+            return forward(bun, &method, target(&uri), headers, body.clone()).await
+        }
         AuthDecision::Allowed => {}
     }
     let query = uri.query().unwrap_or("").to_owned();
@@ -450,7 +470,8 @@ pub(crate) async fn jobs_list(
             Parsed::Value(jobs) => {
                 match state::list_jobs(jobs.as_ref(), tenant.as_deref(), project.as_deref()) {
                     Ok(jobs) => JobsOutcome::Ready(jobs),
-                    Err(_) => JobsOutcome::Internal,
+                    Err(ListJobsError::Fallback) => JobsOutcome::Fallback,
+                    Err(ListJobsError::Internal) => JobsOutcome::Internal,
                 }
             }
         }
@@ -458,7 +479,9 @@ pub(crate) async fn jobs_list(
     .await;
     let jobs = match outcome {
         Ok(JobsOutcome::Ready(jobs)) => jobs,
-        Ok(JobsOutcome::Fallback) => return forward(bun, target(&uri), headers).await,
+        Ok(JobsOutcome::Fallback) => {
+            return forward(bun, &method, target(&uri), headers, body).await
+        }
         Ok(JobsOutcome::Internal) | Err(_) => return internal_error(),
     };
     let measurement = memory::measure().await;
@@ -480,6 +503,7 @@ pub(crate) async fn job_item(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: Bytes,
 ) -> Response {
     let unported_delete = method == Method::DELETE;
     if unported_delete {
@@ -500,7 +524,9 @@ pub(crate) async fn job_item(
     }
     match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
         AuthDecision::Denied => return unauthorized(),
-        AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
+        AuthDecision::AskBun => {
+            return forward(bun, &method, target(&uri), headers, body.clone()).await
+        }
         AuthDecision::Allowed => {}
     }
     if unported_delete {
@@ -518,7 +544,7 @@ pub(crate) async fn job_item(
     })
     .await;
     match outcome {
-        Ok(JobOutcome::Fallback) => forward(bun, target(&uri), headers).await,
+        Ok(JobOutcome::Fallback) => forward(bun, &method, target(&uri), headers, body).await,
         Ok(JobOutcome::Internal) | Err(_) => internal_error(),
         Ok(JobOutcome::Lookup(lookup)) => match lookup {
             JobLookup::Missing => native_error(StatusCode::NOT_FOUND, "job not found"),
@@ -530,7 +556,7 @@ pub(crate) async fn job_item(
 
 enum ArtifactOutcome {
     Ready {
-        bytes: Vec<u8>,
+        file: std::fs::File,
         mime_type: String,
         size_bytes: u64,
     },
@@ -541,7 +567,6 @@ enum ArtifactOutcome {
 }
 
 fn read_artifact_file(resolved: state::ResolvedArtifact) -> Result<ArtifactOutcome, ()> {
-    use std::io::Read;
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(target_os = "linux")]
@@ -583,21 +608,10 @@ fn read_artifact_file(resolved: state::ResolvedArtifact) -> Result<ArtifactOutco
             }));
         }
     }
-    if metadata.len() > MAX_ARTIFACT_BYTES {
-        return Ok(ArtifactOutcome::Fallback);
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_ARTIFACT_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| ())?;
-    if bytes.len() as u64 > MAX_ARTIFACT_BYTES {
-        return Ok(ArtifactOutcome::Fallback);
-    }
-    let size_bytes = bytes.len() as u64;
     Ok(ArtifactOutcome::Ready {
-        bytes,
+        size_bytes: metadata.len(),
+        file,
         mime_type: resolved.mime_type,
-        size_bytes,
     })
 }
 
@@ -613,7 +627,7 @@ pub(crate) async fn artifact(
     let head = method == Method::HEAD;
     match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
         AuthDecision::Denied => return unauthorized(),
-        AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
+        AuthDecision::AskBun => return forward_artifact(bun, head, target(&uri), headers).await,
         AuthDecision::Allowed => {}
     }
     let query = uri.query().unwrap_or("").to_owned();
@@ -646,12 +660,12 @@ pub(crate) async fn artifact(
         }
     })
     .await;
-    let (bytes, mime_type, size_bytes) = match outcome {
+    let (file, mime_type, size_bytes) = match outcome {
         Ok(ArtifactOutcome::Ready {
-            bytes,
+            file,
             mime_type,
             size_bytes,
-        }) => (bytes, mime_type, size_bytes),
+        }) => (file, mime_type, size_bytes),
         Ok(ArtifactOutcome::Path(error)) => return path_error(&error),
         Ok(ArtifactOutcome::NotFound) => {
             return native_error(StatusCode::NOT_FOUND, "artifact not found or unauthorized")
@@ -663,6 +677,29 @@ pub(crate) async fn artifact(
             return native_error(StatusCode::INTERNAL_SERVER_ERROR, "artifact read failed")
         }
     };
+    let body = if head {
+        drop(file);
+        Body::empty()
+    } else {
+        let stream = futures_util::stream::unfold(
+            (tokio::fs::File::from_std(file), false),
+            |(mut file, done)| async move {
+                if done {
+                    return None;
+                }
+                let mut buffer = vec![0u8; 64 * 1024];
+                match file.read(&mut buffer).await {
+                    Ok(0) => None,
+                    Ok(count) => {
+                        buffer.truncate(count);
+                        Some((Ok::<_, std::io::Error>(buffer), (file, false)))
+                    }
+                    Err(error) => Some((Err(error), (file, true))),
+                }
+            },
+        );
+        Body::from_stream(stream)
+    };
     let mut response = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime_type.as_str())
@@ -670,7 +707,7 @@ pub(crate) async fn artifact(
         .header(header::CACHE_CONTROL, "private, max-age=300")
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header("x-mso-native-handler", MARKER)
-        .body(Body::from(bytes))
+        .body(body)
         .unwrap_or_else(|_| {
             native_error(StatusCode::INTERNAL_SERVER_ERROR, "artifact read failed")
         });
