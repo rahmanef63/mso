@@ -231,6 +231,10 @@ const ARRAY_PROTO_FUNCTIONS: &[&str] = &[
     "reduceRight",
     "some",
     "every",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "with",
 ];
 
 fn array_index(key: &str) -> Option<usize> {
@@ -369,34 +373,49 @@ fn open_nofollow(path: &Path) -> Option<File> {
     options.open(path).ok()
 }
 
-fn read_preview_json(path: &Path) -> Result<Option<Json>, ()> {
+enum PreviewJson {
+    Found(Json),
+    Missing,
+    Fallback,
+}
+
+fn read_preview_json(path: &Path) -> PreviewJson {
     let Some(file) = open_nofollow(path) else {
-        return Ok(None);
+        return PreviewJson::Missing;
     };
-    let metadata = file.metadata().map_err(|_| ())?;
+    let Ok(metadata) = file.metadata() else {
+        return PreviewJson::Missing;
+    };
     if !metadata.is_file() {
-        return Ok(None);
+        return PreviewJson::Missing;
     }
     if metadata.len() > MAX_PREVIEW_JSON_BYTES {
-        return Err(());
+        return PreviewJson::Fallback;
     }
     let mut bytes = Vec::new();
-    file.take(MAX_PREVIEW_JSON_BYTES + 1)
+    if file
+        .take(MAX_PREVIEW_JSON_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| ())?;
+        .is_err()
+    {
+        return PreviewJson::Missing;
+    }
     if bytes.len() as u64 > MAX_PREVIEW_JSON_BYTES {
-        return Err(());
+        return PreviewJson::Fallback;
     }
     match ordered_json::parse(&bytes) {
-        Ok(value) => Ok(Some(value)),
-        Err(ParseError::Invalid) | Err(ParseError::Unsupported) => Ok(None),
+        Ok(value) => PreviewJson::Found(value),
+        Err(ParseError::Invalid) => PreviewJson::Missing,
+        Err(ParseError::Unsupported) => PreviewJson::Fallback,
     }
 }
 
 pub struct ResolvedArtifact {
     pub full_path: PathBuf,
+    pub real_dir: PathBuf,
+    pub canonical_cache: PathBuf,
+    pub canonical_root: PathBuf,
     pub mime_type: String,
-    pub size_bytes: u64,
 }
 
 pub enum PreviewResolution {
@@ -407,6 +426,7 @@ pub enum PreviewResolution {
 pub enum PreviewFailure {
     Path(PathError),
     Internal,
+    Fallback,
 }
 
 fn clean_scope(scope: &Scope) -> Result<Scope, PathError> {
@@ -429,9 +449,10 @@ pub fn resolve_artifact(
     if !paths::is_path_inside(&preview_file, &dir) {
         return Ok(PreviewResolution::NotFound);
     }
-    let Some(payload) = read_preview_json(&preview_file).map_err(|_| PreviewFailure::Internal)?
-    else {
-        return Ok(PreviewResolution::NotFound);
+    let payload = match read_preview_json(&preview_file) {
+        PreviewJson::Found(payload) => payload,
+        PreviewJson::Missing => return Ok(PreviewResolution::NotFound),
+        PreviewJson::Fallback => return Err(PreviewFailure::Fallback),
     };
     if payload.as_object().is_none() {
         return Ok(PreviewResolution::NotFound);
@@ -501,8 +522,10 @@ pub fn resolve_artifact(
         .unwrap_or_else(|| "application/octet-stream".to_owned());
     Ok(PreviewResolution::Ready(ResolvedArtifact {
         full_path,
+        real_dir,
+        canonical_cache,
+        canonical_root,
         mime_type,
-        size_bytes: lstat.len(),
     }))
 }
 
@@ -542,6 +565,13 @@ mod tests {
             JobLookup::Missing
         ));
         assert!(matches!(find_job(Some(&jobs), "ac_1"), JobLookup::Value(_)));
+        let array = Jobs::Array(Vec::new());
+        for method in ["toReversed", "toSorted", "toSpliced", "with"] {
+            assert!(matches!(
+                find_job(Some(&array), method),
+                JobLookup::EmptyBody
+            ));
+        }
     }
 
     #[test]

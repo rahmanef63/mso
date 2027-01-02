@@ -397,6 +397,68 @@ async fn artcraft_routes_enforce_roles_params_methods_and_symlinks() {
         br#"{"error":"Symlinked cached artifacts are rejected"}"#
     );
 
+    let bad_mime_key = "b".repeat(32);
+    let bad_mime_dir = root
+        .join("cache")
+        .join(hash24("default-tenant"))
+        .join(hash24("default-project"))
+        .join(&bad_mime_key);
+    fs::create_dir_all(&bad_mime_dir).unwrap();
+    mode(&bad_mime_dir, 0o700);
+    write_private(&bad_mime_dir.join("out.txt"), b"bad");
+    write_private(
+        &bad_mime_dir.join("preview.json"),
+        json!({
+            "cacheKey": bad_mime_key,
+            "tenantId": "default-tenant",
+            "projectId": "default-project",
+            "artifacts": [{
+                "fileName": "out.txt",
+                "mimeType": "text/plain\r\nX-Injected: 1"
+            }]
+        })
+        .to_string()
+        .as_bytes(),
+    );
+    let (status, headers, body) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/artcraft/preview/artifact?key={bad_mime_key}&file=out.txt"),
+        &[("cookie", &viewer)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(body, br#"{"error":"artifact read failed"}"#);
+    assert_eq!(headers["x-mso-native-handler"], "artcraft");
+    assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+
+    let surrogate_key = "c".repeat(32);
+    let surrogate_dir = root
+        .join("cache")
+        .join(hash24("default-tenant"))
+        .join(hash24("default-project"))
+        .join(&surrogate_key);
+    fs::create_dir_all(&surrogate_dir).unwrap();
+    mode(&surrogate_dir, 0o700);
+    write_private(&surrogate_dir.join("out.svg"), b"<svg/>");
+    let surrogate_preview = format!(
+        r#"{{"cacheKey":"{surrogate_key}","tenantId":"default-tenant","projectId":"default-project","artifacts":[{{"fileName":"out.svg","mimeType":"image/svg+xml"}}],"label":"\ud83d"}}"#
+    );
+    write_private(
+        &surrogate_dir.join("preview.json"),
+        surrogate_preview.as_bytes(),
+    );
+    let (status, headers, body) = call(
+        &app,
+        "GET",
+        &format!("/api/v1/artcraft/preview/artifact?key={surrogate_key}&file=out.svg"),
+        &[("cookie", &viewer)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(body.is_empty());
+    assert!(headers.get("x-mso-native-handler").is_none());
+
     let (status, _headers, _) = call(
         &app,
         "POST",
@@ -432,6 +494,87 @@ async fn artcraft_routes_enforce_roles_params_methods_and_symlinks() {
         "DELETE",
         "/api/v1/artcraft/jobs/ac_1",
         &[("cookie", &viewer)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body, br#"{"error":"unauthorized"}"#);
+    let (status, _, body) = call(&app, "DELETE", "/api/v1/artcraft/jobs/ac_1", &[]).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body, br#"{"error":"cross_origin_blocked"}"#);
+    let (status, _, body) = call(
+        &app,
+        "DELETE",
+        "/api/v1/artcraft/jobs/ac_1",
+        &[("sec-fetch-site", "same-origin")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body, br#"{"error":"unauthorized"}"#);
+    let (status, _, body) = call(
+        &app,
+        "DELETE",
+        "/api/v1/artcraft/jobs/ac_1",
+        &[("cookie", &viewer), ("sec-fetch-site", "cross-site")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body, br#"{"error":"cross_origin_blocked"}"#);
+    let (status, _, body) = call(
+        &app,
+        "DELETE",
+        "/api/v1/artcraft/jobs/%ZZ",
+        &[("cookie", &operator)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body, br#"{"error":"malformed_path"}"#);
+    let (status, _, body) = call(
+        &app,
+        "DELETE",
+        "/api/v1/artcraft/jobs/ac_1",
+        &[("cookie", &operator)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["error"],
+        "not_ported"
+    );
+    let (status, _, body) = call(&app, "POST", "/api/v1/artcraft/jobs", &[]).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body, br#"{"error":"cross_origin_blocked"}"#);
+    let (status, _, body) = call(
+        &app,
+        "POST",
+        "/api/v1/artcraft/jobs",
+        &[("sec-fetch-site", "same-origin")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body, br#"{"error":"unauthorized"}"#);
+    let (status, _, body) = call(
+        &app,
+        "POST",
+        "/api/v1/artcraft/jobs",
+        &[("cookie", &viewer)],
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(body, br#"{"error":"unauthorized"}"#);
+    let (status, _, body) = call(
+        &app,
+        "POST",
+        "/api/v1/artcraft/jobs",
+        &[("cookie", &operator), ("sec-fetch-site", "cross-site")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body, br#"{"error":"cross_origin_blocked"}"#);
+    let (status, _, body) = call(
+        &app,
+        "POST",
+        "/api/v1/artcraft/jobs",
+        &[("cookie", &operator), ("sec-fetch-site", "same-origin")],
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
@@ -567,5 +710,66 @@ async fn agent_card_serves_loopback_card_and_rejects_bad_sessions() {
     let (status, _, body) = call(&app, "GET", "/.well-known/agent-card.json", &[]).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body, br#"{"error":"not_found"}"#);
+    fs::remove_dir_all(home).unwrap();
+}
+
+#[tokio::test]
+async fn agent_card_falls_back_offline_for_lone_surrogate_sessions() {
+    let _guard = env_lock().await;
+    let home = scratch("agent-card-surrogate");
+    fs::create_dir_all(&home).unwrap();
+    materialize(&home).unwrap();
+    setup_env(&home, &home.join(".mso/artcraft"));
+    std::env::set_var("OS_A2A_INBOUND_ENABLED", "0");
+    std::env::set_var("OS_A2A_ALLOW_LOOPBACK", "1");
+    std::env::set_var("OS_A2A_LOOPBACK_ORIGIN", "http://127.0.0.1:45999");
+    let sessions = home.join(".mso/agent-sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    mode(&sessions, 0o700);
+    let id = "20260102_010203_abcdef01";
+    let app = router(&home);
+
+    let surrogate = format!(
+        r#"{{"id":"{id}","principalHash":"{}","source":"cli","title":"\ud83d","name":"milo","titleSource":"auto","history":[],"updatedAt":"2026-01-04T00:00:00.000Z"}}"#,
+        "a".repeat(64)
+    );
+    write_private(&sessions.join(format!("{id}.json")), surrogate.as_bytes());
+    let (status, headers, body) = call(
+        &app,
+        "GET",
+        "/.well-known/agent-card.json?session=latest",
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(body.is_empty());
+    assert!(headers.get("x-mso-native-handler").is_none());
+
+    let mut astral = "x".repeat(119);
+    astral.push('\u{1f600}');
+    let record = json!({
+        "id": id,
+        "principalHash": "a".repeat(64),
+        "source": "cli",
+        "name": "milo",
+        "title": astral,
+        "titleSource": "auto",
+        "history": [],
+        "updatedAt": "2026-01-04T00:00:00.000Z",
+    });
+    write_private(
+        &sessions.join(format!("{id}.json")),
+        record.to_string().as_bytes(),
+    );
+    let (status, headers, body) = call(
+        &app,
+        "GET",
+        "/.well-known/agent-card.json?session=latest",
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert!(body.is_empty());
+    assert!(headers.get("x-mso-native-handler").is_none());
     fs::remove_dir_all(home).unwrap();
 }

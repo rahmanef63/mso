@@ -49,6 +49,10 @@ import {
     ["jobs DELETE viewer cookie", ["DELETE", JOBS, viewer], 405],
     ["jobs OPTIONS", ["OPTIONS", JOBS, owner], 405],
     ["jobs GET cross-site", ["GET", JOBS, { ...viewer, "Sec-Fetch-Site": "cross-site" }], 200],
+    ["jobs POST anonymous", ["POST", JOBS, { "Sec-Fetch-Site": "same-origin" }], 401],
+    ["jobs POST viewer", ["POST", JOBS, { ...viewer, "Sec-Fetch-Site": "same-origin" }], 401],
+    ["jobs POST viewer cross-site", ["POST", JOBS, { ...viewer, "Sec-Fetch-Site": "cross-site" }], 403],
+    ["jobs POST no proof", ["POST", JOBS, {}], 403],
 
     ["job item viewer", ["GET", JOB, viewer], 200],
     ["job item operator", ["GET", JOB, operator], 200],
@@ -73,6 +77,10 @@ import {
     ["job item POST same-origin", ["POST", JOB, { "Sec-Fetch-Site": "same-origin" }], 405],
     ["job item OPTIONS", ["OPTIONS", JOB, owner], 405],
     ["job item GET cross-site", ["GET", JOB, { ...viewer, "Sec-Fetch-Site": "cross-site" }], 200],
+    ["job item DELETE viewer", ["DELETE", JOB, viewer], 401],
+    ["job item DELETE anonymous", ["DELETE", JOB, { "Sec-Fetch-Site": "same-origin" }], 401],
+    ["job item DELETE cross-site", ["DELETE", JOB, { ...viewer, "Sec-Fetch-Site": "cross-site" }], 403],
+    ["job item DELETE malformed", ["DELETE", JOBS + "/%ZZ", { ...owner, "Sec-Fetch-Site": "same-origin" }], 400],
 
     ["artifact anonymous", ["GET", artifactUrl(), {}], 401],
     ["artifact viewer", ["GET", artifactUrl(), viewer], 200],

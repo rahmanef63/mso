@@ -6,10 +6,13 @@ use std::{
     collections::HashMap,
     path::{Component, Path, PathBuf},
     process::Stdio,
-    sync::{Mutex, OnceLock},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex, OnceLock,
+    },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use tokio::process::Command;
+use tokio::{io::AsyncReadExt, process::Command};
 
 pub const COMBINED_RAM_CAP_MIB: f64 = 2048.0;
 pub const WORKER_HARD_CAP_MIB: f64 = 700.0;
@@ -217,6 +220,24 @@ fn child_command(program: &str, args: &[&str]) -> Command {
     command
 }
 
+async fn read_bounded<R: tokio::io::AsyncRead + Unpin>(
+    mut reader: R,
+    budget: Arc<AtomicUsize>,
+) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut chunk = [0u8; 16 * 1024];
+    loop {
+        let count = reader.read(&mut chunk).await.ok()?;
+        if count == 0 {
+            return Some(out);
+        }
+        if budget.fetch_add(count, Ordering::Relaxed) + count > MAX_OUTPUT {
+            return None;
+        }
+        out.extend_from_slice(&chunk[..count]);
+    }
+}
+
 async fn run_text(program: &str, args: &[&str], timeout: Duration) -> Option<String> {
     let mut command = child_command(program, args);
     command
@@ -224,15 +245,25 @@ async fn run_text(program: &str, args: &[&str], timeout: Duration) -> Option<Str
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let child = command.spawn().ok()?;
-    let result = tokio::time::timeout(timeout, child.wait_with_output()).await;
-    let Ok(Ok(output)) = result else {
+    let mut child = command.spawn().ok()?;
+    let stdout = child.stdout.take()?;
+    let stderr = child.stderr.take()?;
+    let budget = Arc::new(AtomicUsize::new(0));
+    let stdout = read_bounded(stdout, budget.clone());
+    let stderr = read_bounded(stderr, budget);
+    let wait = child.wait();
+    let result = tokio::time::timeout(timeout, async {
+        let (status, stdout, stderr) = tokio::join!(wait, stdout, stderr);
+        Some((status.ok()?, stdout?, stderr?))
+    })
+    .await;
+    let Ok(Some((status, stdout, stderr))) = result else {
         return None;
     };
-    if !output.status.success() || output.stdout.len() + output.stderr.len() > MAX_OUTPUT {
+    if !status.success() || stdout.len() + stderr.len() > MAX_OUTPUT {
         return None;
     }
-    Some(String::from_utf8_lossy(&output.stdout).into_owned())
+    Some(String::from_utf8_lossy(&stdout).into_owned())
 }
 
 fn args_match_mso(args: &str) -> bool {
@@ -505,6 +536,23 @@ mod tests {
             "unrelated",
             &super::super::manifest::binary_names()
         ));
+    }
+
+    #[tokio::test]
+    async fn stops_collecting_child_output_at_the_cap() {
+        assert_eq!(
+            run_text("sh", &["-c", "printf ok"], Duration::from_secs(5))
+                .await
+                .as_deref(),
+            Some("ok")
+        );
+        assert!(run_text(
+            "sh",
+            &["-c", "head -c 5000000 /dev/zero"],
+            Duration::from_secs(5)
+        )
+        .await
+        .is_none());
     }
 
     #[test]

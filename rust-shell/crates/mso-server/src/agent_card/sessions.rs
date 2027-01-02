@@ -1,7 +1,7 @@
 //! Read-only `resolveAgentSessionOwnerRef`: the durable session files under
 //! `~/.mso/agent-sessions` and the selector rules in `lib/agent/session-query.ts`.
 
-use crate::ordered_json::{self, Json};
+use crate::ordered_json::{self, Json, ParseError};
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use ring::digest::{digest, SHA256};
 use std::{
@@ -9,6 +9,12 @@ use std::{
     io::Read,
     path::{Component, Path, PathBuf},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResolveFailure {
+    Invalid,
+    Unsupported,
+}
 
 const MAX_SESSION_BYTES: u64 = 16 * 1024 * 1024;
 const SESSION_ID: &str = "00000000_000000_00000000";
@@ -66,18 +72,22 @@ fn js_string(value: Option<&Json>, fallback: &str) -> String {
     }
 }
 
-fn slice_utf16(text: &str, limit: usize) -> String {
+fn slice_utf16(text: &str, limit: usize) -> Option<String> {
     let mut out = String::new();
     let mut used = 0;
     for ch in text.chars() {
         let width = ch.len_utf16();
         if used + width > limit {
+            if width == 2 && used + 1 == limit {
+                // JavaScript slice(0, 120) keeps the lone high surrogate.
+                return None;
+            }
             break;
         }
         used += width;
         out.push(ch);
     }
-    out
+    Some(out)
 }
 
 fn collapse_space(text: &str) -> String {
@@ -97,7 +107,7 @@ fn collapse_space(text: &str) -> String {
     out
 }
 
-fn safe_title(value: Option<&Json>) -> String {
+fn safe_title(value: Option<&Json>) -> Result<String, ResolveFailure> {
     let raw = js_string(value, "MSO Agent session");
     // /[\r\n\t]+/g -> " "
     let mut replaced = String::with_capacity(raw.len());
@@ -120,11 +130,11 @@ fn safe_title(value: Option<&Json>) -> String {
     } else {
         trimmed
     };
-    let sliced = slice_utf16(base, 120);
+    let sliced = slice_utf16(base, 120).ok_or(ResolveFailure::Unsupported)?;
     if sliced.is_empty() {
-        "MSO Agent session".to_owned()
+        Ok("MSO Agent session".to_owned())
     } else {
-        sliced
+        Ok(sliced)
     }
 }
 
@@ -303,9 +313,9 @@ fn sessions_root() -> Option<PathBuf> {
     Some(resolve_path(&expanded))
 }
 
-fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
+fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ResolveFailure> {
     if !valid_session_id(id) {
-        return Err(());
+        return Err(ResolveFailure::Invalid);
     }
     let path = root.join(format!("{id}.json"));
     let mut options = fs::OpenOptions::new();
@@ -319,41 +329,45 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
     let file = match options.open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(_) => return Err(()),
+        Err(_) => return Err(ResolveFailure::Invalid),
     };
-    let metadata = file.metadata().map_err(|_| ())?;
+    let metadata = file.metadata().map_err(|_| ResolveFailure::Invalid)?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > MAX_SESSION_BYTES {
-        return Err(());
+        return Err(ResolveFailure::Invalid);
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         if metadata.mode() & 0o077 != 0 {
-            return Err(());
+            return Err(ResolveFailure::Invalid);
         }
         #[cfg(target_os = "linux")]
         if metadata.uid() != nix::unistd::geteuid().as_raw() {
-            return Err(());
+            return Err(ResolveFailure::Invalid);
         }
     }
     let mut bytes = Vec::new();
     file.take(MAX_SESSION_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| ())?;
+        .map_err(|_| ResolveFailure::Invalid)?;
     if bytes.len() as u64 > MAX_SESSION_BYTES {
-        return Err(());
+        return Err(ResolveFailure::Invalid);
     }
-    let raw = ordered_json::parse(&bytes).map_err(|_| ())?;
-    let object = raw.as_object().ok_or(())?;
+    let raw = match ordered_json::parse(&bytes) {
+        Ok(value) => value,
+        Err(ParseError::Invalid) => return Err(ResolveFailure::Invalid),
+        Err(ParseError::Unsupported) => return Err(ResolveFailure::Unsupported),
+    };
+    let object = raw.as_object().ok_or(ResolveFailure::Invalid)?;
     let raw = Json::Object(object.to_vec());
     if raw.get("id").and_then(Json::as_str) != Some(id) {
-        return Err(());
+        return Err(ResolveFailure::Invalid);
     }
     if !raw.get("principalHash").is_some_and(truthy) || !raw.get("source").is_some_and(truthy) {
-        return Err(());
+        return Err(ResolveFailure::Invalid);
     }
     let source_is_cli = raw.get("source").and_then(Json::as_str) == Some("cli");
-    let title = safe_title(raw.get("title"));
+    let title = safe_title(raw.get("title"))?;
     let title_source = raw.get("titleSource");
     let default_or_manual = match title_source {
         Some(value) if truthy(value) => {
@@ -402,16 +416,16 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
     }))
 }
 
-fn list_records() -> Result<Vec<Record>, ()> {
-    let root = sessions_root().ok_or(())?;
+fn list_records() -> Result<Vec<Record>, ResolveFailure> {
+    let root = sessions_root().ok_or(ResolveFailure::Invalid)?;
     let entries = match fs::read_dir(&root) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(_) => return Err(()),
+        Err(_) => return Err(ResolveFailure::Invalid),
     };
     let mut ids = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|_| ())?;
+        let entry = entry.map_err(|_| ResolveFailure::Invalid)?;
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
         let Some(stem) = name.strip_suffix(".json") else {
@@ -425,9 +439,12 @@ fn list_records() -> Result<Vec<Record>, ()> {
     let mut records = Vec::new();
     for id in ids {
         // SessionFilesCache drops an unreadable, unsafe or malformed file and keeps
-        // the remaining records; the selector then works on what loaded.
-        if let Ok(Some(record)) = read_session_file(&root, &id) {
-            records.push(record);
+        // the remaining records; a valid file carrying a lone surrogate falls back
+        // to the loopback Bun process instead of silently dropping the session.
+        match read_session_file(&root, &id) {
+            Ok(Some(record)) => records.push(record),
+            Ok(None) | Err(ResolveFailure::Invalid) => {}
+            Err(ResolveFailure::Unsupported) => return Err(ResolveFailure::Unsupported),
         }
     }
     Ok(records)
@@ -611,9 +628,9 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     Err(())
 }
 
-pub fn resolve_owner_ref(value: &str) -> Result<SessionCard, ()> {
+pub fn resolve_owner_ref(value: &str) -> Result<SessionCard, ResolveFailure> {
     let records = list_records()?;
-    choose_record(records, value)
+    choose_record(records, value).map_err(|_| ResolveFailure::Invalid)
 }
 
 /// Exposed for unit tests without touching the process environment.
@@ -626,7 +643,7 @@ pub(crate) fn choose_for_test(
         .into_iter()
         .map(|(id, title, updated_at)| Record {
             id,
-            title: safe_title(Some(&Json::String(title))),
+            title: safe_title(Some(&Json::String(title))).unwrap(),
             source_is_cli: false,
             history_nonempty: true,
             title_source_default_or_manual: false,
@@ -661,9 +678,24 @@ mod tests {
             agent_session_label("Luna!", "  Beta   Session  ", None),
             "luna-beta-session"
         );
-        assert_eq!(safe_title(Some(&Json::String("a\n\tb".into()))), "a b");
+        assert_eq!(
+            safe_title(Some(&Json::String("a\n\tb".into()))).unwrap(),
+            "a b"
+        );
         let long = "x".repeat(130);
-        assert_eq!(safe_title(Some(&Json::String(long))).chars().count(), 120);
+        assert_eq!(
+            safe_title(Some(&Json::String(long)))
+                .unwrap()
+                .chars()
+                .count(),
+            120
+        );
+        let mut astral = "x".repeat(119);
+        astral.push('\u{1f600}');
+        assert_eq!(
+            safe_title(Some(&Json::String(astral))),
+            Err(ResolveFailure::Unsupported)
+        );
         assert_eq!(
             clean_ref("-20260102_010203_abcdef01"),
             "20260102_010203_abcdef01"

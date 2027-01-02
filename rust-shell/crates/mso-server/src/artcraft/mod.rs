@@ -93,6 +93,22 @@ fn reject_method(method: Method, headers: HeaderMap, allow: &'static str) -> Res
     response
 }
 
+fn csrf_rejection(method: &Method, headers: &HeaderMap) -> Option<Response> {
+    let response = crate::read_only_rejection(method.clone(), headers.clone());
+    if response.status() != StatusCode::FORBIDDEN {
+        return None;
+    }
+    let mut response = response;
+    response
+        .headers_mut()
+        .insert("x-mso-native-handler", HeaderValue::from_static(MARKER));
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    Some(response)
+}
+
 fn target(uri: &Uri) -> String {
     uri.path_and_query()
         .map(|value| value.as_str().to_owned())
@@ -181,6 +197,93 @@ async fn forward(bun: BunOrigin, target: String, headers: HeaderMap) -> Response
         HeaderValue::from_static("nosniff"),
     );
     response
+}
+
+async fn forward_artifact(
+    bun: BunOrigin,
+    head: bool,
+    target: String,
+    headers: HeaderMap,
+) -> Response {
+    let Some(origin) = bun.filter(|value| value.is_loopback()) else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let path = target.split('?').next().unwrap_or("");
+    let allowed = matches!(
+        path,
+        "/api/v1/artcraft/preview/artifact" | "/api/v1/artcraft/preview/artifact/"
+    );
+    if !allowed || !target.starts_with('/') || target.contains(['\r', '\n']) {
+        return StatusCode::BAD_GATEWAY.into_response();
+    }
+    let Ok(url) = reqwest::Url::parse(&format!("{}{target}", origin.as_origin_string())) else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    if url.path() != path {
+        return StatusCode::BAD_GATEWAY.into_response();
+    }
+    let Ok(client) = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+    else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let mut request = if head {
+        client.head(url)
+    } else {
+        client.get(url)
+    };
+    for key in [
+        header::HOST,
+        header::COOKIE,
+        header::ACCEPT,
+        header::ORIGIN,
+        "sec-fetch-site".parse::<header::HeaderName>().unwrap(),
+        "x-forwarded-proto".parse::<header::HeaderName>().unwrap(),
+    ] {
+        for value in headers.get_all(&key) {
+            request = request.header(&key, value);
+        }
+    }
+    let Ok(upstream) = request.send().await else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let status =
+        StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+    let mut builder = Response::builder().status(status);
+    for key in [
+        header::CONTENT_TYPE,
+        header::CONTENT_LENGTH,
+        header::CACHE_CONTROL,
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::CONTENT_SECURITY_POLICY,
+        header::ALLOW,
+    ] {
+        if let Some(value) = upstream.headers().get(&key) {
+            builder = builder.header(&key, value);
+        }
+    }
+    let body = if head {
+        Body::empty()
+    } else {
+        let stream =
+            futures_util::stream::unfold((upstream, false), |(mut upstream, done)| async move {
+                if done {
+                    return None;
+                }
+                match upstream.chunk().await {
+                    Ok(Some(chunk)) => Some((Ok::<_, std::io::Error>(chunk), (upstream, false))),
+                    Ok(None) => None,
+                    Err(error) => Some((Err(std::io::Error::other(error)), (upstream, true))),
+                }
+            });
+        Body::from_stream(stream)
+    };
+    builder
+        .body(body)
+        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
 }
 
 async fn authorize_request(
@@ -316,6 +419,14 @@ pub(crate) async fn jobs_list(
     headers: HeaderMap,
 ) -> Response {
     if method == Method::POST {
+        if let Some(response) = csrf_rejection(&method, &headers) {
+            return response;
+        }
+        match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
+            AuthDecision::Denied => return unauthorized(),
+            AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
+            AuthDecision::Allowed => {}
+        }
         return crate::routes::not_ported(uri).await.into_response();
     }
     if method != Method::GET && method != Method::HEAD {
@@ -370,10 +481,12 @@ pub(crate) async fn job_item(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
-    if method == Method::DELETE {
-        return crate::routes::not_ported(uri).await.into_response();
-    }
-    if method != Method::GET && method != Method::HEAD {
+    let unported_delete = method == Method::DELETE;
+    if unported_delete {
+        if let Some(response) = csrf_rejection(&method, &headers) {
+            return response;
+        }
+    } else if method != Method::GET && method != Method::HEAD {
         return reject_method(method, headers, "GET, HEAD, DELETE");
     }
     let Some(raw) = raw_job_id(uri.path()) else {
@@ -389,6 +502,9 @@ pub(crate) async fn job_item(
         AuthDecision::Denied => return unauthorized(),
         AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
         AuthDecision::Allowed => {}
+    }
+    if unported_delete {
+        return crate::routes::not_ported(uri).await.into_response();
     }
     let outcome = tokio::task::spawn_blocking(move || {
         let dirs = paths::dirs(None);
@@ -421,6 +537,7 @@ enum ArtifactOutcome {
     Path(PathError),
     NotFound,
     Internal,
+    Fallback,
 }
 
 fn read_artifact_file(resolved: state::ResolvedArtifact) -> Result<ArtifactOutcome, ()> {
@@ -435,20 +552,52 @@ fn read_artifact_file(resolved: state::ResolvedArtifact) -> Result<ArtifactOutco
     }
     let file = options.open(&resolved.full_path).map_err(|_| ())?;
     let metadata = file.metadata().map_err(|_| ())?;
-    if !metadata.is_file() || metadata.len() > MAX_ARTIFACT_BYTES {
+    if !metadata.is_file() {
         return Err(());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::io::AsRawFd;
+        let opened =
+            std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).map_err(|_| ())?;
+        if !paths::is_path_inside(&opened, &resolved.real_dir)
+            || !paths::is_path_inside(&opened, &resolved.canonical_cache)
+            || !paths::is_path_inside(&opened, &resolved.canonical_root)
+        {
+            return Ok(ArtifactOutcome::Path(PathError {
+                code: "PATH_ESCAPE",
+                message: "Artifact resolved outside cache directory".into(),
+            }));
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let opened = std::fs::canonicalize(&resolved.full_path).map_err(|_| ())?;
+        if !paths::is_path_inside(&opened, &resolved.real_dir)
+            || !paths::is_path_inside(&opened, &resolved.canonical_cache)
+            || !paths::is_path_inside(&opened, &resolved.canonical_root)
+        {
+            return Ok(ArtifactOutcome::Path(PathError {
+                code: "PATH_ESCAPE",
+                message: "Artifact resolved outside cache directory".into(),
+            }));
+        }
+    }
+    if metadata.len() > MAX_ARTIFACT_BYTES {
+        return Ok(ArtifactOutcome::Fallback);
     }
     let mut bytes = Vec::new();
     file.take(MAX_ARTIFACT_BYTES + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| ())?;
     if bytes.len() as u64 > MAX_ARTIFACT_BYTES {
-        return Err(());
+        return Ok(ArtifactOutcome::Fallback);
     }
+    let size_bytes = bytes.len() as u64;
     Ok(ArtifactOutcome::Ready {
         bytes,
         mime_type: resolved.mime_type,
-        size_bytes: resolved.size_bytes,
+        size_bytes,
     })
 }
 
@@ -461,6 +610,7 @@ pub(crate) async fn artifact(
     if method != Method::GET && method != Method::HEAD {
         return reject_method(method, headers, "GET, HEAD");
     }
+    let head = method == Method::HEAD;
     match authorize_request(sessions, headers.clone(), uri.path(), method.as_str()).await {
         AuthDecision::Denied => return unauthorized(),
         AuthDecision::AskBun => return forward(bun, target(&uri), headers).await,
@@ -487,6 +637,7 @@ pub(crate) async fn artifact(
         match state::resolve_artifact(&dirs, &scope, &key, &file) {
             Err(PreviewFailure::Path(error)) => ArtifactOutcome::Path(error),
             Err(PreviewFailure::Internal) => ArtifactOutcome::Internal,
+            Err(PreviewFailure::Fallback) => ArtifactOutcome::Fallback,
             Ok(PreviewResolution::NotFound) => ArtifactOutcome::NotFound,
             Ok(PreviewResolution::Ready(resolved)) => match read_artifact_file(resolved) {
                 Ok(outcome) => outcome,
@@ -505,6 +656,9 @@ pub(crate) async fn artifact(
         Ok(ArtifactOutcome::NotFound) => {
             return native_error(StatusCode::NOT_FOUND, "artifact not found or unauthorized")
         }
+        Ok(ArtifactOutcome::Fallback) => {
+            return forward_artifact(bun, head, target(&uri), headers).await
+        }
         Ok(ArtifactOutcome::Internal) | Err(_) => {
             return native_error(StatusCode::INTERNAL_SERVER_ERROR, "artifact read failed")
         }
@@ -517,7 +671,9 @@ pub(crate) async fn artifact(
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header("x-mso-native-handler", MARKER)
         .body(Body::from(bytes))
-        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        .unwrap_or_else(|_| {
+            native_error(StatusCode::INTERNAL_SERVER_ERROR, "artifact read failed")
+        });
     if mime_type.contains("svg") || mime_type.contains("html") {
         response.headers_mut().insert(
             header::CONTENT_SECURITY_POLICY,

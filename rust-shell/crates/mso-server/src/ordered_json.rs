@@ -97,6 +97,13 @@ fn array_index(key: &str) -> Option<u32> {
     (value < u32::MAX).then_some(value)
 }
 
+fn key_hash(key: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    key.hash(&mut hasher);
+    hasher.finish()
+}
+
 pub fn parse(bytes: &[u8]) -> Result<Json, ParseError> {
     let text = String::from_utf8_lossy(bytes);
     let mut parser = Parser {
@@ -201,6 +208,8 @@ impl Parser<'_> {
         self.at += 1;
         self.skip();
         let mut pairs: Vec<(String, Json)> = Vec::new();
+        let mut index: std::collections::HashMap<u64, Vec<usize>> =
+            std::collections::HashMap::new();
         if self.bytes().get(self.at) == Some(&b'}') {
             self.at += 1;
             self.depth -= 1;
@@ -219,10 +228,19 @@ impl Parser<'_> {
             self.at += 1;
             let value = self.value()?;
             // JSON.parse keeps the last duplicate value at the first key position.
-            if let Some((_, existing)) = pairs.iter_mut().find(|(name, _)| *name == key) {
-                *existing = value;
+            let hash = key_hash(&key);
+            let existing = index.get(&hash).and_then(|bucket| {
+                bucket
+                    .iter()
+                    .copied()
+                    .find(|&position| pairs[position].0 == key)
+            });
+            if let Some(position) = existing {
+                pairs[position].1 = value;
             } else {
+                let position = pairs.len();
                 pairs.push((key, value));
+                index.entry(hash).or_default().push(position);
             }
             self.skip();
             match self.bytes().get(self.at) {
@@ -482,8 +500,8 @@ mod tests {
 
     #[test]
     fn preserves_order_and_js_strings() {
-        let value = parse(br#"{"b":1,"a":"x","b":2,"0":true}"#).unwrap();
-        assert_eq!(to_string(&value), r#"{"0":true,"b":2,"a":"x"}"#);
+        let value = parse(br#"{"b":1,"a":"x","b":2,"0":true,"b":3}"#).unwrap();
+        assert_eq!(to_string(&value), r#"{"0":true,"b":3,"a":"x"}"#);
         let escaped = parse(br#"{"s":"caf\u00e9\/\u0001"}"#).unwrap();
         assert_eq!(to_string(&escaped), "{\"s\":\"caf\u{e9}/\\u0001\"}");
     }

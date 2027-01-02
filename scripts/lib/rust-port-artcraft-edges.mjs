@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { freePort } from "./rust-port-shadow.mjs";
 import { SECRET } from "./rust-port-shadow.mjs";
 import {
-  KEY, previewPayload, artifact, ensureDirs, viewer, artifactUrl, hash,
+  KEY, previewPayload, artifact, ensureDirs, scopeDir, viewer, artifactUrl, hash,
 } from "./rust-port-artcraft-fixtures.mjs";
 import {
   CATALOG, JOBS, newHome, startServer, stop, request, listing,
@@ -103,6 +103,45 @@ export async function runEdgeChecks() {
     await stop(offlineState);
   } finally {
     fallback.close();
+  }
+
+  // A lone-surrogate preview manifest is valid for Bun and streams through the
+  // loopback fallback; offline it fails closed without the native marker.
+  const surrogate = newHome();
+  try {
+    ensureDirs(surrogate);
+    const key = "3".repeat(32);
+    const dir = scopeDir(surrogate, "default-tenant", "default-project", key);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(dir, "out.svg"), "<svg/>", { mode: 0o600 });
+    writeFileSync(join(dir, "preview.json"),
+      `{"cacheKey":"${key}","tenantId":"default-tenant","projectId":"default-project","artifacts":[{"fileName":"out.svg","mimeType":"image/svg+xml"}],"label":"\\ud83d"}`,
+      { mode: 0o600 });
+    const url = artifactUrl(key, "out.svg");
+    const portBun = await freePort();
+    const bun = await startServer("bun", surrogate, portBun, false);
+    const bunReply = view(await request(portBun, ["GET", url, viewer]));
+    assert.equal(bunReply.status, 200);
+    const portRust = await freePort();
+    const rust = await startServer("rust", surrogate, portRust, false, {
+      MSO_BUN_ORIGIN: `http://127.0.0.1:${portBun}`,
+    });
+    const rustReply = await request(portRust, ["GET", url, viewer]);
+    assert.equal(rustReply.handler, null, "preview fallback must not carry the native marker");
+    assert.deepEqual(view(rustReply), bunReply, "preview fallback response matches Bun");
+    await stop(rust);
+    await stop(bun);
+    const offlinePort = await freePort();
+    const offline = await startServer("rust", surrogate, offlinePort, false, {
+      MSO_BUN_ORIGIN: "http://127.0.0.1:1",
+    });
+    const refused = await request(offlinePort, ["GET", url, viewer]);
+    assert.equal(refused.status, 502);
+    assert.equal(refused.handler, null);
+    assert.equal(refused.body, "");
+    await stop(offline);
+  } finally {
+    surrogate.close();
   }
 
   // Canonical root containment: a symlinked cache directory that escapes the
