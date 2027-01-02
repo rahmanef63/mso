@@ -42,6 +42,8 @@ It also reads the [owner update schedule](./progress/2027-01-02-rust-update-auto
 using fixed Linux host probes. Preference, account and timer writes still belong to Bun.
 The [owner device listing](./progress/2027-01-02-rust-owner-devices.md)
 checks sessions and projects the public fields from one read-only snapshot.
+[Owner registry settings](./progress/2027-01-02-rust-surface-settings.md) reuse that
+live role check for shell apps and workflow embeds on the Linux development listener.
 The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
 uses a private channel to the same Bun process that admits direct reads.
 
