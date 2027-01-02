@@ -8,6 +8,8 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` read shell app and workflow settings from a shared owner registry snapshot
+- `session` distinguish signed-out, live role and uncertain snapshot for owner reads
 - `server` serve protected editor metadata and two protocol rejections in standalone Rust
 - `rust` serve the owner device list from one verified session snapshot
 - `rust` pair MCP preflight with the Bun origin policy and error audit
@@ -32,6 +34,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `port` record registry authorities and isolated comparison
 - `port` preserve links to development reads
 - `port` record offline editor and protocol coverage and remaining dependencies
 - `rust` map migration dependencies and the durable receipt decision
