@@ -60,7 +60,7 @@ fn port() -> u16 {
         .unwrap_or(4006)
 }
 
-pub(super) fn listener(headers: &HeaderMap) -> String {
+pub(crate) fn listener(headers: &HeaderMap) -> String {
     local_origin(scheme(headers), port())
 }
 

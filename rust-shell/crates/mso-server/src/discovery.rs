@@ -12,10 +12,11 @@ use axum::{
     routing::any,
     Json, Router,
 };
-pub(crate) use boundaries::editor;
+pub(crate) use boundaries::{edge, editor};
 use mso_shell_core::ownership::{
     AUTHORIZATION_SERVER, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, REGISTER, SETUP,
 };
+pub(crate) use origin::listener;
 use serde::Serialize;
 use std::env;
 

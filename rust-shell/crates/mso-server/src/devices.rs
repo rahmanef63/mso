@@ -46,6 +46,12 @@ fn clock() -> Option<u64> {
         .ok()
 }
 
+pub(super) fn access(sessions: &SessionSource, headers: HeaderMap) -> Option<mso_session::Access> {
+    checked(headers, mso_session::Access::Anonymous, |host, cookie| {
+        mso_session::verified_access(sessions, host, cookie, clock)
+    })
+}
+
 pub(super) fn editor_owner(sessions: &SessionSource, headers: HeaderMap) -> Option<bool> {
     checked(headers, false, |host, cookie| {
         mso_session::verified_owner(sessions, host, cookie, clock)

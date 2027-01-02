@@ -35,6 +35,7 @@ mod reads;
 pub mod routes;
 mod status;
 mod stock;
+mod surfaces;
 pub mod sys;
 
 use std::sync::Arc;
@@ -47,7 +48,8 @@ use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
     ownership::{
-        ACCOUNT, AUTH_ME, AUTOMATION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS, STOCK,
+        ACCOUNT, AUTH_ME, AUTOMATION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS,
+        SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -112,6 +114,10 @@ pub fn app(
         .route("/api/mcp/activity/", any(history::read))
         .route(AUTOMATION, any(automation::read))
         .route(&format!("{AUTOMATION}/"), any(automation::read))
+        .route(SHELL_APPS, any(surfaces::read))
+        .route(&format!("{SHELL_APPS}/"), any(surfaces::read))
+        .route(WORKFLOW_EMBEDS, any(surfaces::read))
+        .route(&format!("{WORKFLOW_EMBEDS}/"), any(surfaces::read))
         .route(EDITOR, any(discovery::editor))
         .route(&format!("{EDITOR}/"), any(discovery::editor))
         .route(DEVICES, any(devices::read))

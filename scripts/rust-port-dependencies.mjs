@@ -33,12 +33,12 @@ group("state", "profile and session stores", "POST", "agent-profiles agent-sessi
 group("state", "thread and memory stores", "GET POST DELETE", "/api/memory /api/threads");
 group("state", "thread edits", "PATCH", "/api/threads");
 group("state", "catalogs, search and graph views", "GET", "/api/models/providers /api/skills memory-graph skill-market");
-group("state", "project, routing and workflow snapshots", "GET", "alfa/cockpit flows jev workflow-embeds workflows");
+group("state", "project, routing and workflow snapshots", "GET", "alfa/cockpit flows jev workflows");
 group("state", "job state, catalog and artifact policy", "GET", "artcraft artcraft/jobs artcraft/jobs/[id] artcraft/preview/artifact");
 group("state", "live worker, event ring or session issuer", "GET", "federation/status sys/slice-resources camoufox/session shell-apps/[id]/session");
 group("state", "cleanup preview and backup history", "GET", "sys/cleanup sys/memory-backup");
 group("state", "share inspection without spending a download", "HEAD", "temp-share/[id]");
-group("state", "managed registry, jobs and shell sessions", "GET", "managed-apps managed-apps/[id] managed-apps/[id]/backups managed-apps/[id]/jobs managed-apps/[id]/jobs/[jobId] managed-apps/[id]/session managed-apps/tunnels shell-apps");
+group("state", "managed registry, jobs and shell sessions", "GET", "managed-apps managed-apps/[id] managed-apps/[id]/backups managed-apps/[id]/jobs managed-apps/[id]/jobs/[jobId] managed-apps/[id]/session managed-apps/tunnels");
 
 // Includes both conditional pairs. Neither private authority is standalone.
 group("quota-audit", "paired Bun package quota", "GET", "sys/packages");
@@ -98,6 +98,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 175, "review standalone ownership");
+assert.equal(output.length, 173, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));

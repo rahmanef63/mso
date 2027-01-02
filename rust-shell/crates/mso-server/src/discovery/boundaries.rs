@@ -25,7 +25,7 @@ pub(super) fn protocols<S: Clone + Send + Sync + 'static>() -> Router<S> {
 
 // Separate the HTTP edge from the handler. A framed request with an
 // indeterminate size is outside this development listener's proof.
-fn edge<'a>(headers: &'a HeaderMap, marker: &'static str) -> Result<&'a str, Response> {
+pub(crate) fn edge<'a>(headers: &'a HeaderMap, marker: &'static str) -> Result<&'a str, Response> {
     if headers.contains_key(header::TRANSFER_ENCODING) {
         return Err(StatusCode::BAD_GATEWAY.into_response());
     }
