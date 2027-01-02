@@ -46,6 +46,8 @@ uses a private channel to the same Bun process that admits direct reads.
 The development server serves [public OAuth metadata and CORS
 preflights](./progress/2027-01-02-rust-discovery.md). It also answers
 [OPTIONS for registration and integration setup](./progress/2027-01-02-rust-preflight.md).
+A separate [MCP preflight pair](./progress/2027-01-02-rust-mcp-audit.md)
+retains Bun origin checks and the original framework error audit.
 Client registration,
 token issuance, authorization and the MCP transport stay with Bun.
 
