@@ -145,6 +145,8 @@ hyper, serde, rustls and portable-pty.
    checks owner-only metadata, rejection bodies and slash-specific document policy with Bun offline.
    The [owner read fixtures](progress/2027-01-02-rust-owner-reads.md) compare memory
    projections and pin the YAML and error audit behavior that keeps both GETs in Bun.
+   The [backup read checks](progress/2027-01-02-rust-backup-reads.md) compare
+   history cursor digests and demonstrate why preview and app backups still use Bun.
    The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
    Bun admission, audit events and effects while both POSTs remain with Bun.
    The [one-use admission experiment](progress/2027-01-02-rust-file-authority.md)
