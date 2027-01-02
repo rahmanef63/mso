@@ -3,14 +3,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { userInfo } from "node:os";
 import { join } from "node:path";
 import { signed } from "./lib/rust-port-home.mjs";
 import { checkReads } from "./lib/rust-port-read-check.mjs";
 
 const path = "/api/v1/sys/update/automation", owner = signed(1);
 const bun = execFileSync("bun", ["-e", "process.stdout.write(process.execPath)"], { encoding: "utf8" });
-const user = userInfo().username;
+const user = "fixture-owner";
 const prefs = { updates: { auto: true, channel: "stable" } };
 const last = { lastAttemptAt: 123, channel: "main", lastResult: "failed", consecutiveFailures: "2", detail: "x".repeat(301) };
 const git = "git branch --show-current";
@@ -78,11 +77,13 @@ for (const [i, [changes, pref, state, demo]] of [
   [{ [service("User")]: null }, prefs, {lastResult:"ok", channel:"stable", detail:"🌱".repeat(151)}],
   [{ [enabled]: null, [active]: "inactive", [next]: "" }, null, null],
   [{}, prefs, last, true],
+  [{}, prefs, last],
 ].entries()) {
   await checkReads("automation", {}, home => {
     const dir = join(home, "../commands");
     const afterProbe = install(dir, { ...normal, ...changes });
     const runtime = { PATH: dir, NEXT_PUBLIC_OS_DEMO: demo ? "1" : "0" };
+    if (i !== 12) runtime.USER = user;
     const alt = i === 3;
     if (alt) {
       runtime.OS_PREFS_PATH = "~/custom-prefs";

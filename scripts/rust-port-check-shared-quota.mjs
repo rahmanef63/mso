@@ -2,10 +2,34 @@
 // Demonstrate why a second local limiter cannot preserve the Bun quota.
 // Both listeners see identical disposable device stores and no real package manager.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { shadowHome, signed, response } from "./lib/rust-port-home.mjs";
 import { snapshot } from "./lib/rust-port-read-check.mjs";
+
+// Pin the inclusive reset boundary and pool isolation in a disposable process.
+execFileSync("bun", ["--no-env-file", "-e", `
+  import assert from "node:assert/strict";
+  import { rateLimited, rateLimitedUntrusted } from "./lib/host/rate-limit.ts";
+  let now = 1000;
+  Date.now = () => now;
+  const key = "sys-package-updates:fixture";
+  const check = () => rateLimited(key, 10, 60000);
+  for (let i = 0; i < 10; i++) assert.equal(check(), false);
+  now += 60000;
+  assert.equal(check(), true);
+  for (let i = 0; i < 4100; i++) rateLimitedUntrusted("fixture-" + i, 1, 100);
+  assert.equal(check(), true);
+  now += 1;
+  assert.equal(check(), false);
+  for (let i = 0; i < 4095; i++) rateLimited("projects.candidates:" + i, 30, 60000);
+  for (let i = 1; i < 10; i++) assert.equal(check(), false);
+  rateLimited("sys-services-list:fixture", 30, 60000);
+  assert.equal(check(), true);
+  assert.equal(rateLimited("projects.candidates:0", 1, 60000), false);
+`], { env: { PATH: process.env.PATH } });
+console.log("Fixed window, isolated untrusted pool and privileged eviction order passed");
 
 const f = shadowHome({ BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" });
 const bin = join(f.home, "../fake-apt");

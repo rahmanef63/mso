@@ -46,6 +46,7 @@ fn only_listed_routes_belong_to_rust() {
     for path in [
         "/api/v1/features/ab/asset/entry",
         "/api/v1/stock/search",
+        "/api/v1/sys/update/automation",
         "/api/auth/account",
     ] {
         assert_eq!(owner_of(path), Owner::Rust);
@@ -71,7 +72,16 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/v1/sys/stats"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/sys/processes"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/sys/stats/extra"), Owner::Bun);
-    assert_eq!(owner_of("/api/v1/sys/services"), Owner::Bun);
+    for path in [
+        "/api/v1/sys/update",
+        "/api/v1/sys/update/automation/extra",
+        "/api/v1/sys/packages",
+        "/api/v1/sys/services",
+        "/api/v1/sys/services/logs",
+        "/api/v1/projects/candidates",
+    ] {
+        assert_eq!(owner_of(path), Owner::Bun);
+    }
     assert_eq!(owner_of("/api/v1/fs/read"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/usage"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/list"), Owner::Rust);

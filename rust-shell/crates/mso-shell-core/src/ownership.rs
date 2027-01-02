@@ -25,6 +25,7 @@ pub const PREFS: &str = "/api/prefs";
 pub const FEATURES: &str = "/api/v1/features";
 pub const FEATURE_ASSET: &str = "/api/v1/features/[id]/asset/[...path]";
 pub const STOCK: &str = "/api/v1/stock/search";
+pub const AUTOMATION: &str = "/api/v1/sys/update/automation";
 
 pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
     let (id, tail) = path.strip_prefix("/api/v1/features/")?.split_once('/')?;
@@ -82,6 +83,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (FEATURES, Owner::Rust),
     (FEATURE_ASSET, Owner::Rust),
     (STOCK, Owner::Rust),
+    (AUTOMATION, Owner::Rust),
     (APP_CATALOG, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),

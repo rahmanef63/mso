@@ -30,13 +30,16 @@ fn path(home: &str, configured: Option<&str>) -> PathBuf {
     }
 }
 
-fn load() -> Option<Vec<u8>> {
+pub(super) fn load() -> Option<Vec<u8>> {
     let home = crate::config::owner_home()?;
     let configured = env::var_os("OS_PREFS_PATH")
         .map(|s| s.into_string())
         .transpose()
         .ok()?;
-    let file = path(&home, configured.as_deref());
+    load_object(path(&home, configured.as_deref()))
+}
+
+pub(super) fn load_object(file: PathBuf) -> Option<Vec<u8>> {
     // Resolve relative overrides in Bun's working directory, never ours.
     if !file.is_absolute() && !file.as_os_str().is_empty() {
         return None;
