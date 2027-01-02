@@ -730,7 +730,9 @@ pub(crate) async fn artifact(
         .unwrap_or_else(|_| {
             native_error(StatusCode::INTERNAL_SERVER_ERROR, "artifact read failed")
         });
-    if mime_type.contains("svg") || mime_type.contains("html") {
+    if response.status() == StatusCode::OK
+        && (mime_type.contains("svg") || mime_type.contains("html"))
+    {
         response.headers_mut().insert(
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static("sandbox"),

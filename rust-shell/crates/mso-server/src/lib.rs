@@ -167,6 +167,15 @@ pub(crate) async fn guard_body(
     if body_limit_exceeded(headers) {
         return Err(body_too_large());
     }
+    let declared_length = headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    let has_body = headers.contains_key(axum::http::header::TRANSFER_ENCODING)
+        || declared_length.is_some_and(|length| length > 0);
+    if !has_body {
+        return Ok(axum::body::Bytes::new());
+    }
     let slots = BODY_SLOTS.get_or_init(|| tokio::sync::Semaphore::new(64));
     let Ok(permit) = slots.try_acquire() else {
         return Err(bare_status(axum::http::StatusCode::TOO_MANY_REQUESTS));

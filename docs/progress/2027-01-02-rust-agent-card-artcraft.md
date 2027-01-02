@@ -60,13 +60,13 @@ bytes: they stream from the opened descriptor without a 64 MiB buffer or cap.
 A cache descendant whose opened descriptor path escapes the ArtCraft root or
 cache is rejected as `Artifact resolved outside cache directory`, including
 when reached through a symlinked directory, and `Content-Length` comes from the
-opened file metadata. Ported ArtCraft, artifact and agent-card paths read the
+opened file metadata. Ported ArtCraft, artifact and agent-card paths read any
 request body up to the shared 1 MiB server limit under a global 64-slot cap and
 15 second deadline, rejecting overflow with the bare `413` and connection close
-before dispatch, and the artifact streaming relay uses a 10 second header
-timeout plus a 30 second per-chunk idle timeout. Native responses, successful
-relays, relay failures and `not_ported` responses carry Bun's baseline security
-headers. Job sorting with a missing or non-ISO
+before dispatch while bodyless GET/HEAD requests take no slot; the artifact
+streaming relay uses a 10 second header timeout plus a 30 second per-chunk idle
+timeout. Native responses, successful relays, relay failures and `not_ported`
+responses carry Bun's baseline security headers. Job sorting with a missing or non-ISO
 `createdAt` delegates to Bun to match its comparator throw timing and
 `localeCompare` order. Invalid or lone-surrogate MIME headers return the JSON
 `artifact read failed` 500 error instead of a bare status. Array prototype

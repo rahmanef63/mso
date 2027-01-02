@@ -414,7 +414,7 @@ async fn artcraft_routes_enforce_roles_params_methods_and_symlinks() {
             "projectId": "default-project",
             "artifacts": [{
                 "fileName": "out.txt",
-                "mimeType": "text/plain\r\nX-Injected: 1"
+                "mimeType": "image/svg+xml\r\nX-Injected: 1"
             }]
         })
         .to_string()
@@ -431,6 +431,7 @@ async fn artcraft_routes_enforce_roles_params_methods_and_symlinks() {
     assert_eq!(body, br#"{"error":"artifact read failed"}"#);
     assert_eq!(headers["x-mso-native-handler"], "artcraft");
     assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+    assert!(headers.get(header::CONTENT_SECURITY_POLICY).is_none());
 
     let surrogate_key = "c".repeat(32);
     let surrogate_dir = root
