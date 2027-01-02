@@ -22,6 +22,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `server` assemble state-pack client secret fixture at runtime
 - `server` address state-pack review findings
 - `skills` harden Skill Market CLI pin checks and split pinning tests
 - `skills` pin validated catalog and content digests for Skill Market mutations
