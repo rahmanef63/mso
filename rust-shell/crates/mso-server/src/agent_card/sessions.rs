@@ -35,6 +35,7 @@ struct Record {
     id: String,
     title: String,
     title_units: Vec<u16>,
+    title_lossy: bool,
     source_is_cli: bool,
     history_nonempty: bool,
     title_source_default_or_manual: bool,
@@ -398,6 +399,7 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
     }
     let source_is_cli = raw.get("source").and_then(Json::as_str) == Some("cli");
     let (title, title_units) = safe_title(raw.get("title")).ok_or(())?;
+    let title_lossy = String::from_utf16(&title_units).is_err();
     let title_source = raw.get("titleSource");
     let default_or_manual = match title_source {
         Some(value) if truthy(value) => {
@@ -435,6 +437,7 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
         id: id.to_owned(),
         title,
         title_units,
+        title_lossy,
         source_is_cli,
         history_nonempty,
         title_source_default_or_manual: default_or_manual,
@@ -547,10 +550,8 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
             row.updated_at.as_ref().ok_or(())?;
         }
         resumable.sort_by(|a, b| {
-            b.updated_at
-                .as_deref()
-                .unwrap_or("")
-                .cmp(a.updated_at.as_deref().unwrap_or(""))
+            js_lowercase(b.updated_at.as_deref().unwrap_or(""))
+                .cmp(&js_lowercase(a.updated_at.as_deref().unwrap_or("")))
         });
     }
     let card = |row: &Record| SessionCard {
@@ -618,21 +619,29 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     }
     let exact_title: Vec<&Record> = resumable
         .iter()
-        .filter(|row| js_lowercase(&row.title) == query)
+        .filter(|row| {
+            !(row.title_lossy && query.contains('\u{fffd}')) && js_lowercase(&row.title) == query
+        })
         .collect();
     if exact_title.len() == 1 {
         return Ok(card(exact_title[0]));
     }
     let title_prefix: Vec<&Record> = resumable
         .iter()
-        .filter(|row| js_lowercase(&row.title).starts_with(&query))
+        .filter(|row| {
+            !(row.title_lossy && query.contains('\u{fffd}'))
+                && js_lowercase(&row.title).starts_with(&query)
+        })
         .collect();
     if title_prefix.len() == 1 {
         return Ok(card(title_prefix[0]));
     }
     let fuzzy_title: Vec<&Record> = resumable
         .iter()
-        .filter(|row| js_lowercase(&row.title).contains(&query))
+        .filter(|row| {
+            !(row.title_lossy && query.contains('\u{fffd}'))
+                && js_lowercase(&row.title).contains(&query)
+        })
         .collect();
     if fuzzy_title.len() == 1 {
         return Ok(card(fuzzy_title[0]));
@@ -669,10 +678,12 @@ pub(crate) fn choose_for_test(
         .into_iter()
         .map(|(id, title, updated_at)| {
             let (title, title_units) = safe_title(Some(&Json::String(title))).unwrap();
+            let title_lossy = String::from_utf16(&title_units).is_err();
             Record {
                 id,
                 title,
                 title_units,
+                title_lossy,
                 source_is_cli: false,
                 history_nonempty: true,
                 title_source_default_or_manual: false,

@@ -16,7 +16,7 @@ the 210-pair denominator are unchanged. No frontend file changed.
 | `GET /api/v1/artcraft` | Viewer read. Embeds the 20-app manifest generated from `lib/artcraft/manifest*.ts`, applies the same search filters and platform projection, merges `state/install-state.json` records with Bun's default install shape, and reports the live memory budget. |
 | `GET /api/v1/artcraft/jobs` | Viewer read. Creates the same private storage directories, filters and sorts the job store, preserves Bun's own property order and JavaScript object lookup semantics, and reports the same memory object. |
 | `GET /api/v1/artcraft/jobs/[id]` | Viewer read for raw ids in the artcraft role branch. Malformed percent encoding returns `400 malformed_path` before auth, encoded or dotted paths use the owner policy, and `__proto__`, `constructor` and other JavaScript lookup results match Bun. Missing or falsy records return the exact 404. |
-| `GET /api/v1/artcraft/preview/artifact` | Viewer read with the existing role policy for exact, slash and invalid scope paths. `preview.json` opens with `O_NOFOLLOW`; Bun-valid lone-surrogate or oversized manifests delegate to the fixed-path loopback fallback, while native reads are bounded at 16 MiB. Declared artifacts are checked with `lstat`, `realpath`, symlink refusal and canonical containment inside both the ArtCraft root and cache before an `O_NOFOLLOW` read whose descriptor path is rechecked and whose length comes from the bytes read; artifacts over 64 MiB and oversized manifests fall back to the streaming loopback relay. Headers match `content-type`, `content-length`, `private, max-age=300`, `nosniff` and `content-security-policy: sandbox` for lower-case `svg` or `html` MIME types. |
+| `GET /api/v1/artcraft/preview/artifact` | Viewer read with the existing role policy for exact, slash and invalid scope paths. `preview.json` opens with `O_NOFOLLOW` and parses lone surrogates natively, bounded at 64 MiB and 1024 nested levels; deeper or larger manifests fail closed as not found. Declared artifacts are checked with `lstat`, `realpath`, symlink refusal and canonical containment inside both the ArtCraft root and cache before an `O_NOFOLLOW` read whose descriptor path is rechecked and whose length comes from the opened metadata; artifacts stream from that descriptor with no full-file buffer or size cap. Only an uncertain session cookie uses the streaming loopback relay. Headers match `content-type`, `content-length`, `private, max-age=300`, `nosniff` and `content-security-policy: sandbox` for lower-case `svg` or `html` MIME types. |
 
 The ArtCraft role branch is copied exactly, including its owner fallback for
 trailing slashes and paths outside the alphanumeric job-id pattern. Role
@@ -60,11 +60,13 @@ bytes: they stream from the opened descriptor without a 64 MiB buffer or cap.
 A cache descendant whose opened descriptor path escapes the ArtCraft root or
 cache is rejected as `Artifact resolved outside cache directory`, including
 when reached through a symlinked directory, and `Content-Length` comes from the
-opened file metadata. Ported ArtCraft, artifact and agent-card paths reject a
-declared body over the shared 1 MiB server limit with the bare `413` and
-connection close before dispatch, and the artifact streaming relay uses a 10
-second header timeout plus a 30 second per-chunk idle timeout. Native responses
-carry Bun's baseline security headers. Job sorting with a missing or non-ISO
+opened file metadata. Ported ArtCraft, artifact and agent-card paths read the
+request body up to the shared 1 MiB server limit under a global 64-slot cap and
+15 second deadline, rejecting overflow with the bare `413` and connection close
+before dispatch, and the artifact streaming relay uses a 10 second header
+timeout plus a 30 second per-chunk idle timeout. Native responses, successful
+relays, relay failures and `not_ported` responses carry Bun's baseline security
+headers. Job sorting with a missing or non-ISO
 `createdAt` delegates to Bun to match its comparator throw timing and
 `localeCompare` order. Invalid or lone-surrogate MIME headers return the JSON
 `artifact read failed` 500 error instead of a bare status. Array prototype

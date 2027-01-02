@@ -108,6 +108,10 @@ fn target(uri: &Uri) -> String {
         .unwrap_or_else(|| "/".to_owned())
 }
 
+fn gateway_error() -> Response {
+    crate::bare_status(StatusCode::BAD_GATEWAY)
+}
+
 async fn forward(
     bun: BunOrigin,
     method: &Method,
@@ -120,7 +124,7 @@ async fn forward(
     // loopback Bun process and fail closed when it is not reachable.
     const MAX_UPSTREAM_BYTES: usize = 4 * 1024 * 1024;
     let Some(origin) = bun.filter(|value| value.is_loopback()) else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     let path = target.split('?').next().unwrap_or("");
     let allowed = matches!(
@@ -131,13 +135,13 @@ async fn forward(
             | "/api/v1/artcraft/jobs/"
     ) || raw_job_id(path).is_some();
     if !allowed || !target.starts_with('/') || target.contains(['\r', '\n']) {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     }
     let Ok(url) = reqwest::Url::parse(&format!("{}{target}", origin.as_origin_string())) else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     if url.path() != path {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     }
     let Ok(client) = reqwest::Client::builder()
         .no_proxy()
@@ -145,7 +149,7 @@ async fn forward(
         .timeout(std::time::Duration::from_secs(10))
         .build()
     else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     let request_method =
         reqwest::Method::from_bytes(method.as_str().as_bytes()).unwrap_or(reqwest::Method::GET);
@@ -168,7 +172,7 @@ async fn forward(
         request = request.body(body.to_vec());
     }
     let Ok(mut upstream) = request.send().await else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     let status =
         StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
@@ -188,17 +192,17 @@ async fn forward(
         match upstream.chunk().await {
             Ok(Some(chunk)) => {
                 if body.len() + chunk.len() > MAX_UPSTREAM_BYTES {
-                    return StatusCode::BAD_GATEWAY.into_response();
+                    return gateway_error();
                 }
                 body.extend_from_slice(&chunk);
             }
             Ok(None) => break,
-            Err(_) => return StatusCode::BAD_GATEWAY.into_response(),
+            Err(_) => return gateway_error(),
         }
     }
     let mut response = response
         .body(Body::from(body))
-        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
+        .unwrap_or_else(|_| gateway_error());
     baseline_security(&mut response);
     response
 }
@@ -210,7 +214,7 @@ async fn forward_artifact(
     headers: HeaderMap,
 ) -> Response {
     let Some(origin) = bun.filter(|value| value.is_loopback()) else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     let path = target.split('?').next().unwrap_or("");
     let allowed = matches!(
@@ -218,13 +222,13 @@ async fn forward_artifact(
         "/api/v1/artcraft/preview/artifact" | "/api/v1/artcraft/preview/artifact/"
     );
     if !allowed || !target.starts_with('/') || target.contains(['\r', '\n']) {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     }
     let Ok(url) = reqwest::Url::parse(&format!("{}{target}", origin.as_origin_string())) else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     if url.path() != path {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     }
     let Ok(client) = reqwest::Client::builder()
         .no_proxy()
@@ -232,7 +236,7 @@ async fn forward_artifact(
         .connect_timeout(std::time::Duration::from_secs(10))
         .build()
     else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     let mut request = if head {
         client.head(url)
@@ -254,7 +258,7 @@ async fn forward_artifact(
     let Ok(Ok(upstream)) =
         tokio::time::timeout(std::time::Duration::from_secs(10), request.send()).await
     else {
-        return StatusCode::BAD_GATEWAY.into_response();
+        return gateway_error();
     };
     let status =
         StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
@@ -298,9 +302,7 @@ async fn forward_artifact(
             });
         Body::from_stream(stream)
     };
-    let mut response = builder
-        .body(body)
-        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
+    let mut response = builder.body(body).unwrap_or_else(|_| gateway_error());
     baseline_security(&mut response);
     response
 }
@@ -385,7 +387,7 @@ pub(crate) async fn catalog(
         }
     })
     .await;
-    let (install, root) = match read {
+    let (mut install, root) = match read {
         Ok(Some(value)) => value,
         Ok(None) => return forward(bun, &method, target(&uri), headers, Bytes::new()).await,
         Err(_) => return internal_error(),
@@ -411,9 +413,9 @@ pub(crate) async fn catalog(
             };
             let platform = manifest::platform_json(entry);
             let app_id = entry.get("id").and_then(Json::as_str).unwrap_or("");
-            let install_record = match install.app(app_id) {
-                Some(value) if !matches!(value, Json::Null) => value.clone(),
-                _ => manifest::default_install(entry),
+            let install_record = match install.take_app(app_id) {
+                Some(value) => value,
+                None => manifest::default_install(entry),
             };
             pairs.push(("platform".to_owned(), platform));
             pairs.push(("install".to_owned(), install_record));

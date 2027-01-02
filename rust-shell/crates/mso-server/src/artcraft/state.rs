@@ -91,6 +91,7 @@ impl InstallState {
         }
     }
 
+    #[cfg(test)]
     pub fn app(&self, id: &str) -> Option<&Json> {
         let Json::Object(pairs) = &self.apps else {
             return None;
@@ -99,6 +100,15 @@ impl InstallState {
             .iter()
             .find(|(key, _)| key == id)
             .map(|(_, value)| value)
+    }
+
+    pub fn take_app(&mut self, id: &str) -> Option<Json> {
+        let Json::Object(pairs) = &mut self.apps else {
+            return None;
+        };
+        let index = pairs.iter().position(|(key, _)| key == id)?;
+        let value = std::mem::replace(&mut pairs[index].1, Json::Null);
+        (!matches!(value, Json::Null)).then_some(value)
     }
 }
 
@@ -114,19 +124,22 @@ pub fn read_install_state(dirs: &Dirs) -> Parsed<InstallState> {
         Err(ParseError::Unsupported) => return Parsed::Unsupported,
     };
     let fallback = InstallState::fallback();
-    if !matches!(parsed, Json::Object(_)) {
+    let Json::Object(mut pairs) = parsed else {
         return Parsed::Value(fallback);
-    }
-    let apps = match parsed.get("apps") {
-        Some(Json::Object(_)) | Some(Json::Array(_)) => {
-            parsed.get("apps").cloned().unwrap_or(Json::Null)
-        }
+    };
+    let apps_index = pairs.iter().position(|(key, _)| key == "apps");
+    let Some(apps_index) = apps_index else {
+        return Parsed::Value(fallback);
+    };
+    let apps = match std::mem::replace(&mut pairs[apps_index].1, Json::Null) {
+        value @ (Json::Object(_) | Json::Array(_)) => value,
         _ => return Parsed::Value(fallback),
     };
     let string_field = |key: &str, default: &str| {
-        parsed
-            .get(key)
-            .and_then(Json::as_str)
+        pairs
+            .iter()
+            .find(|(name, _)| name == key)
+            .and_then(|(_, value)| Json::as_str(value))
             .unwrap_or(default)
             .to_owned()
     };

@@ -143,6 +143,23 @@ pub(crate) fn baseline_security(response: &mut axum::response::Response) {
     }
 }
 
+static BODY_SLOTS: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
+
+pub(crate) fn bare_status(status: axum::http::StatusCode) -> axum::response::Response {
+    use axum::{
+        http::header,
+        response::{IntoResponse, Response},
+    };
+    let mut response = Response::builder()
+        .status(status)
+        .header(header::CONNECTION, "close")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(axum::body::Body::empty())
+        .unwrap_or_else(|_| status.into_response());
+    baseline_security(&mut response);
+    response
+}
+
 pub(crate) async fn guard_body(
     headers: &axum::http::HeaderMap,
     body: axum::body::Body,
@@ -150,29 +167,33 @@ pub(crate) async fn guard_body(
     if body_limit_exceeded(headers) {
         return Err(body_too_large());
     }
-    axum::body::to_bytes(body, BODY_LIMIT)
-        .await
-        .map_err(|_| body_too_large())
+    let slots = BODY_SLOTS.get_or_init(|| tokio::sync::Semaphore::new(64));
+    let Ok(permit) = slots.try_acquire() else {
+        return Err(bare_status(axum::http::StatusCode::TOO_MANY_REQUESTS));
+    };
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        axum::body::to_bytes(body, BODY_LIMIT),
+    )
+    .await
+    {
+        Ok(Ok(bytes)) => {
+            drop(permit);
+            Ok(bytes)
+        }
+        Ok(Err(_)) => {
+            drop(permit);
+            Err(body_too_large())
+        }
+        Err(_) => {
+            drop(permit);
+            Err(bare_status(axum::http::StatusCode::REQUEST_TIMEOUT))
+        }
+    }
 }
 
 pub(crate) fn body_too_large() -> axum::response::Response {
-    use axum::{
-        http::{header, StatusCode},
-        response::{IntoResponse, Response},
-    };
-    Response::builder()
-        .status(StatusCode::PAYLOAD_TOO_LARGE)
-        .header(header::CONNECTION, "close")
-        .header(header::CACHE_CONTROL, "no-store")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .header("strict-transport-security", "max-age=31536000")
-        .header(
-            "permissions-policy",
-            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
-        )
-        .header("x-robots-tag", "noindex, nofollow, noarchive")
-        .body(axum::body::Body::empty())
-        .unwrap_or_else(|_| StatusCode::PAYLOAD_TOO_LARGE.into_response())
+    bare_status(axum::http::StatusCode::PAYLOAD_TOO_LARGE)
 }
 
 /// Build the HTTP application. Unported paths answer `404 not_ported`.
