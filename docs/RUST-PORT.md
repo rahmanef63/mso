@@ -54,6 +54,10 @@ share methods remain with the single Bun index writer.
 The [owner state reads](./progress/2027-01-02-rust-state-quota-pack.md)
 serve `GET /api/v1/channels` and `GET /api/v1/integrations/composio/session`
 from the plain owner JSON stores with owner verification and secret masking.
+The [owner agent profile read](./progress/2027-01-03-rust-agent-profiles.md)
+serves `GET /api/v1/agent-profiles` from the pinned owner store and tolerant
+config read after a live owner recheck. POST, browser grants and profile runs
+stay with Bun, and uncertain sessions use the loopback Bun fallback.
 `GET /api/v1/jev` stays on Bun: its preservation counts pass through the
 process-local session file cache, so splitting that read would observe two
 different session generations. Both POST handlers stay on Bun.

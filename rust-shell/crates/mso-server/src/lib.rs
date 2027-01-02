@@ -13,6 +13,7 @@ mod account;
 #[cfg(target_os = "linux")]
 mod admission;
 mod agent_card;
+mod agent_profiles;
 mod apps;
 pub mod artcraft;
 pub mod auth_me;
@@ -55,9 +56,9 @@ use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
     ownership::{
-        ACCOUNT, AGENT_CARD, ARTCRAFT, ARTCRAFT_ARTIFACT, ARTCRAFT_JOBS, AUTH_ME, AUTOMATION,
-        CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS,
-        SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+        ACCOUNT, AGENT_CARD, AGENT_PROFILES, ARTCRAFT, ARTCRAFT_ARTIFACT, ARTCRAFT_JOBS, AUTH_ME,
+        AUTOMATION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA,
+        PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -241,6 +242,8 @@ pub fn app(
         .route(&format!("{COMPOSIO_SESSION}/"), any(composio_session::read))
         .route(ACCOUNT, any(account::read))
         .route(&format!("{ACCOUNT}/"), any(account::read))
+        .route(AGENT_PROFILES, any(agent_profiles::read))
+        .route(&format!("{AGENT_PROFILES}/"), any(agent_profiles::read))
         .route(AUTH_ME, any(auth_me::read))
         .route(AGENT_CARD, any(agent_card::read))
         .route(&format!("{AGENT_CARD}/"), any(agent_card::read))

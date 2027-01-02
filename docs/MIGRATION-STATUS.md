@@ -23,10 +23,11 @@ The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md)
 [owner registry settings](./progress/2027-01-02-rust-surface-settings.md),
 [integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md) and
 [owner state reads](./progress/2027-01-02-rust-state-quota-pack.md) and
-[the agent card and ArtCraft reads](./progress/2027-01-02-rust-agent-card-artcraft.md) and
-[shell app session handoff](./progress/2027-01-02-rust-shell-session-groups.md)
-bring development ownership to 46 of 210 explicit pairs in 141 modules.
-Rust handles 40 GETs, five OPTIONS and one DELETE. Bun retains 164 pairs. No implicit HEAD or alias
+[the agent card and ArtCraft reads](./progress/2027-01-02-rust-agent-card-artcraft.md),
+[shell app session handoff](./progress/2027-01-02-rust-shell-session-groups.md) and
+[owner agent profile read](./progress/2027-01-03-rust-agent-profiles.md)
+bring development ownership to 47 of 210 explicit pairs in 141 modules.
+Rust handles 41 GETs, five OPTIONS and one DELETE. Bun retains 163 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
@@ -51,11 +52,11 @@ remain in the quota and audit row. Only explicit HEAD exports count.
 
 | Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Shared identity or state | 38 | 1 | 0 | 9 | 1 | 0 | 4 | 53 |
+| Shared identity or state | 37 | 1 | 0 | 9 | 1 | 0 | 4 | 52 |
 | Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
 | External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
 | Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | **68** | **2** | **1** | **78** | **3** | **2** | **10** | **164** |
+| **Total** | **67** | **2** | **1** | **78** | **3** | **2** | **10** | **163** |
 
 GET `/a2a/v1` and DELETE `/mcp` count only as explicit rejection
 handlers, including the slash variants' document headers. Neither

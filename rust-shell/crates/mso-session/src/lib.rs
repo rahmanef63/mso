@@ -77,6 +77,105 @@ impl std::fmt::Debug for OwnerPayload {
     }
 }
 
+/// The verified session fields needed by a live owner re-check. No secret is stored.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SessionSnapshot {
+    issued_at: f64,
+    expires_at: f64,
+    device_id: String,
+    cookie_scope: String,
+    cookie_epoch: String,
+}
+
+impl SessionSnapshot {
+    pub fn device_id(&self) -> &str {
+        &self.device_id
+    }
+}
+
+/// `getSessionContext`, keeping the signed-in role and payload distinct from anonymous.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SessionLookup {
+    Anonymous,
+    SignedIn {
+        role: Role,
+        session: SessionSnapshot,
+    },
+    /// Only Bun can tell. The reason is a fixed text, never request or store data.
+    AskBun(&'static str),
+}
+
+/// Resolve the first acceptable session cookie without caching any authorization claim.
+pub fn lookup(
+    source: &SessionSource,
+    host: Option<&str>,
+    cookie: Option<&str>,
+    now_ms: f64,
+) -> SessionLookup {
+    let settings = match source.load(host) {
+        Ok(settings) => settings,
+        Err(reason) => return SessionLookup::AskBun(reason),
+    };
+    let store = match devices::Store::read(&settings.device_store) {
+        Ok(store) => store,
+        Err(reason) => return SessionLookup::AskBun(reason),
+    };
+    let Some(candidates) = cookies::session_candidates(cookie.unwrap_or_default()) else {
+        return SessionLookup::AskBun("a cookie is not plain ASCII");
+    };
+    for candidate in candidates {
+        let payload = match token::verify(&candidate, &settings.secret, now_ms) {
+            token::Verdict::Valid(payload) => payload,
+            token::Verdict::Refused => continue,
+            token::Verdict::Unknown(reason) => return SessionLookup::AskBun(reason),
+        };
+        if payload.cookie_scope != devices::COOKIE_SCOPE || payload.cookie_epoch != store.epoch {
+            continue;
+        }
+        let Some(device) = store.approved(&payload.device_id) else {
+            continue;
+        };
+        if !device.accepts(&payload) {
+            continue;
+        }
+        return SessionLookup::SignedIn {
+            role: device.role,
+            session: SessionSnapshot {
+                issued_at: payload.issued_at,
+                expires_at: payload.expires_at,
+                device_id: payload.device_id,
+                cookie_scope: payload.cookie_scope,
+                cookie_epoch: payload.cookie_epoch,
+            },
+        };
+    }
+    SessionLookup::Anonymous
+}
+
+/// `liveSessionAuthorized(session, "owner")` for one already verified snapshot.
+/// `Err` means only Bun can decide because the store or policy is ambiguous.
+pub fn live_owner(
+    source: &SessionSource,
+    host: Option<&str>,
+    session: &SessionSnapshot,
+    now_ms: f64,
+) -> Result<bool, &'static str> {
+    let settings = source.load(host)?;
+    let store = devices::Store::read(&settings.device_store)?;
+    if !session.issued_at.is_finite()
+        || !session.expires_at.is_finite()
+        || session.expires_at <= now_ms
+        || session.cookie_scope != devices::COOKIE_SCOPE
+        || session.cookie_epoch != store.epoch
+    {
+        return Ok(false);
+    }
+    let Some(device) = store.approved(&session.device_id) else {
+        return Ok(false);
+    };
+    Ok(device.role == Role::Owner && device.accepts_time(session.issued_at))
+}
+
 /// `getSessionContext` in `lib/auth/require-session.ts`: the first acceptable cookie wins,
 /// `__Host-session` before `session`.
 pub fn check(
