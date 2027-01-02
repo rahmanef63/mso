@@ -32,6 +32,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `port` preserve links to development reads
 - `port` record offline editor and protocol coverage and remaining dependencies
 - `rust` map migration dependencies and the durable receipt decision
 - `rust` define the Files receipt boundary and unresolved recovery decision
