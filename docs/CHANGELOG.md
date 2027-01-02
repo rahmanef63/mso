@@ -8,11 +8,14 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` port standalone Rust Camoufox session read
 - `server` port standalone Rust owner memory read
 - `server` port standalone Rust agent profile read
 
 **Fixed**
 
+- `scripts` avoid angle-bracket placeholder in camoufox comparator
+- `server` join repeated cookies and delegate non-ASCII cookies on camoufox session
 - `server` scope profile history dates to writer timestamps
 - `server` keep body slots for bodies and omit error CSP
 - `server` bound body reads and finish W4 parity residuals
