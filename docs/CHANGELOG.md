@@ -21,6 +21,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `rust` freeze Files mutation contracts and verify read grants exclude writes
 - `server` pass the synthetic session through private stdin
 - `server` enforce single-use package decisions and separate paired coverage
 - `server` isolate update probes and measure split Bun quotas
@@ -28,6 +29,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `rust` record process-local Files quota and partial failure behavior
 - `rust` document device read boundaries and Alfa revision evidence
 - `rust` distinguish paired preflight from standalone ownership
 - `rust` document private package admission and measured quota boundaries
