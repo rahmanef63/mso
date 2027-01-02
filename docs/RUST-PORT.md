@@ -40,6 +40,8 @@ index](./progress/2027-01-02-rust-viewer-reads.md). It serves
 [verified feature content, stock search and account metadata](./progress/2027-01-02-rust-viewer-content.md).
 It also reads the [owner update schedule](./progress/2027-01-02-rust-update-automation.md)
 using fixed Linux host probes. Preference, account and timer writes still belong to Bun.
+The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
+uses a private channel to the same Bun process that admits direct reads.
 
 The development server serves [public OAuth metadata and CORS
 preflights](./progress/2027-01-02-rust-discovery.md). It also answers

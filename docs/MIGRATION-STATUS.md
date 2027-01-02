@@ -23,6 +23,11 @@ Rust handles 26 GETs and five OPTIONS. Bun retains 179 pairs. No implicit HEAD o
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
+The [paired package reader](./progress/2027-01-02-rust-package-admission.md)
+adds one conditional GET in a separate development harness. It requires Bun
+for every admission. The standalone count above is unchanged. Append
+`-- --paired` to the ledger command to see this capability separately.
+
 Generate a TSV of explicit pairs, development ownership, Linux cockpit
 mode and default routing from the route exports and compiled ownership table.
 The ledger rejects a changed denominator. Run proxy parity separately.
