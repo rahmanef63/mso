@@ -21,6 +21,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `rust` prove single-use Files admission with sealed outcome receipts
 - `rust` freeze Files mutation contracts and verify read grants exclude writes
 - `server` pass the synthetic session through private stdin
 - `server` enforce single-use package decisions and separate paired coverage
@@ -29,6 +30,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `rust` define the Files receipt boundary and unresolved recovery decision
 - `rust` record process-local Files quota and partial failure behavior
 - `rust` document device read boundaries and Alfa revision evidence
 - `rust` distinguish paired preflight from standalone ownership
