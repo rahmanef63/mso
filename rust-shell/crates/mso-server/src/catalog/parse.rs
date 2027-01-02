@@ -24,7 +24,7 @@ pub(super) enum Entry {
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub(super) struct Manifest {
+pub(crate) struct Manifest {
     schema: String,
     #[serde(deserialize_with = "schema_version")]
     schema_version: u8,
@@ -86,16 +86,25 @@ fn plain(value: &mut String, limit: usize, optional: bool) -> bool {
     optional || !value.is_empty()
 }
 
+pub(crate) fn valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 64
+        && !id.starts_with('-')
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
 impl Manifest {
+    pub(crate) fn stored(value: &serde_json::Value) -> Option<Self> {
+        value.as_object()?;
+        let mut manifest: Self = serde_json::from_value(value.clone()).ok()?;
+        manifest.validate().then_some(manifest)
+    }
+
     fn validate(&mut self) -> bool {
         self.schema == "urn:mso:connected-app:v1"
-            && !self.id.is_empty()
-            && self.id.len() <= 64
-            && !self.id.starts_with('-')
-            && self
-                .id
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            && valid_id(&self.id)
             && version(&self.version)
             && plain(&mut self.title, 120, false)
             && plain(&mut self.description, 240, true)

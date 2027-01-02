@@ -40,6 +40,27 @@ fn version_comes_from_package_json() {
 
 #[test]
 fn only_listed_routes_belong_to_rust() {
+    assert_eq!(owner_of("/api/prefs"), Owner::Rust);
+    assert_eq!(owner_of("/api/prefs/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/features"), Owner::Rust);
+    for path in [
+        "/api/v1/features/ab/asset/entry",
+        "/api/v1/stock/search",
+        "/api/v1/sys/update/automation",
+        "/api/auth/account",
+        "/api/auth/devices",
+    ] {
+        assert_eq!(owner_of(path), Owner::Rust);
+        assert_eq!(
+            mso_shell_core::ownership::method_owner("POST", path),
+            Owner::Bun
+        );
+    }
+    assert_eq!(owner_of("/api/v1/features/ab/asset/"), Owner::Bun);
+    assert_eq!(owner_of("/api/v1/stock/search/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/auth/devices/extra"), Owner::Bun);
+    assert_eq!(owner_of("/api/config"), Owner::Bun);
+    assert_eq!(owner_of("/api/auth/account/icon"), Owner::Bun);
     assert_eq!(owner_of("/api/health"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog"), Owner::Rust);
     assert_eq!(owner_of("/api/changelog/extra"), Owner::Bun);
@@ -54,7 +75,16 @@ fn only_listed_routes_belong_to_rust() {
     assert_eq!(owner_of("/api/v1/sys/stats"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/sys/processes"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/sys/stats/extra"), Owner::Bun);
-    assert_eq!(owner_of("/api/v1/sys/services"), Owner::Bun);
+    for path in [
+        "/api/v1/sys/update",
+        "/api/v1/sys/update/automation/extra",
+        "/api/v1/sys/packages",
+        "/api/v1/sys/services",
+        "/api/v1/sys/services/logs",
+        "/api/v1/projects/candidates",
+    ] {
+        assert_eq!(owner_of(path), Owner::Bun);
+    }
     assert_eq!(owner_of("/api/v1/fs/read"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/usage"), Owner::Rust);
     assert_eq!(owner_of("/api/v1/fs/list"), Owner::Rust);

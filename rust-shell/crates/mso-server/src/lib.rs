@@ -9,16 +9,33 @@
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
 
+mod account;
+#[cfg(target_os = "linux")]
+mod admission;
 mod apps;
 pub mod auth_me;
+mod automation;
 pub mod catalog;
 pub mod config;
+mod devices;
+mod discovery;
+mod features;
 pub mod fixture;
 pub mod health;
 mod history;
+#[cfg(target_os = "linux")]
+mod host_probe;
 mod mcp_client;
+#[cfg(target_os = "linux")]
+pub mod packages;
+#[cfg(target_os = "linux")]
+pub mod paired_preflight;
+mod prefs;
+mod reads;
 pub mod routes;
 mod status;
+mod stock;
+mod surfaces;
 pub mod sys;
 
 use std::sync::Arc;
@@ -30,7 +47,10 @@ use axum::{
 use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
-    ownership::{AUTH_ME, MCP_CLIENT_METADATA},
+    ownership::{
+        ACCOUNT, AUTH_ME, AUTOMATION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS,
+        SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+    },
     service_worker, sys_api,
 };
 
@@ -92,13 +112,32 @@ pub fn app(
         .route("/api/v1/sys/audit/", any(history::read))
         .route(mso_shell_core::ownership::ACTIVITY, any(history::read))
         .route("/api/mcp/activity/", any(history::read))
+        .route(AUTOMATION, any(automation::read))
+        .route(&format!("{AUTOMATION}/"), any(automation::read))
+        .route(SHELL_APPS, any(surfaces::read))
+        .route(&format!("{SHELL_APPS}/"), any(surfaces::read))
+        .route(WORKFLOW_EMBEDS, any(surfaces::read))
+        .route(&format!("{WORKFLOW_EMBEDS}/"), any(surfaces::read))
+        .route(EDITOR, any(discovery::editor))
+        .route(&format!("{EDITOR}/"), any(discovery::editor))
+        .route(DEVICES, any(devices::read))
+        .route(&format!("{DEVICES}/"), any(devices::read))
+        .route(ACCOUNT, any(account::read))
+        .route(&format!("{ACCOUNT}/"), any(account::read))
         .route(AUTH_ME, any(auth_me::read))
+        .route("/api/v1/features/{id}/asset/{*path}", any(reads::read))
+        .route(FEATURES, any(features::read))
+        .route(&format!("{FEATURES}/"), any(features::read))
+        .route(STOCK, any(stock::read))
+        .route(&format!("{STOCK}/"), any(stock::read))
+        .route(PREFS, any(prefs::read))
+        .route(&format!("{PREFS}/"), any(prefs::read))
         .route(mso_shell_core::ownership::APPS, any(apps::read))
         .route("/api/v1/apps/", any(apps::read))
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .route(mso_shell_core::ownership::STATUS, any(status::read))
         .route("/api/status/", any(status::read))
-        .with_state((sessions, bun.clone()));
+        .with_state((sessions.clone(), bun.clone()));
     let files = fs_files::ROUTES
         .iter()
         .fold(Router::new(), |router, path| {
@@ -109,7 +148,7 @@ pub fn app(
         .route(sys_api::STATS, any(sys::read))
         .route(sys_api::PROCESSES, any(sys::read))
         .with_state(bun);
-    Router::new()
+    discovery::routes(sessions)
         .merge(host_metrics)
         .merge(identity)
         .merge(files)

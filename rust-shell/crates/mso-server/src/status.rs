@@ -32,7 +32,7 @@ struct Status {
 
 // Match path.join on Linux for ~/ entries only. Never resolve symlinks or
 // normalize configured literals. A leading slash in the suffix stays under home.
-fn join_home(home: &str, suffix: &str) -> String {
+pub(crate) fn join_home(home: &str, suffix: &str) -> String {
     let mut joined = PathBuf::new();
     for part in Path::new(home)
         .components()

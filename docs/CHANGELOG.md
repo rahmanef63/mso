@@ -4,10 +4,68 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2027-01-02
+
+**Added**
+
+- `rust` serve owner transfer metadata in the development listener
+- `server` read shell app and workflow settings from a shared owner registry snapshot
+- `session` distinguish signed-out, live role and uncertain snapshot for owner reads
+- `server` serve protected editor metadata and two protocol rejections in standalone Rust
+- `rust` serve the owner device list from one verified session snapshot
+- `rust` pair MCP preflight with the Bun origin policy and error audit
+- `server` share Bun admission with an opt-in Rust package reader over private inherited sockets
+- `server` inspect update schedules with bounded owner-only Linux probes
+- `server` read validated account metadata without account changes
+- `server` port viewer stock search with isolated provider replay
+
+**Fixed**
+
+- `test` validate and read the synthetic audit log through one file descriptor
+
+**Changed**
+
+- `host` share deterministic Skill Market revision projection across reads and locked validation
+
+**Tests**
+
+- `rust` compare backup cursor revisions and isolate preview authority
+- `rust` pin Bun share cleanup and last-download serialization
+- `server` compare bounded owner memory snapshots and capture Bun thread and audit contracts
+- `rust` reconcile sealed mutation receipts and classify exact remaining pairs
+- `rust` prove single-use Files admission with sealed outcome receipts
+- `rust` freeze Files mutation contracts and verify read grants exclude writes
+- `server` pass the synthetic session through private stdin
+- `server` enforce single-use package decisions and separate paired coverage
+- `server` isolate update probes and measure split Bun quotas
+- `server` pin viewer read ownership and adjacent Bun boundaries
+
+**Docs**
+
+- `rust` record backup preview and history boundaries
+- `port` pin owner read audit and YAML blockers
+- `port` record registry authorities and isolated comparison
+- `port` preserve links to development reads
+- `port` record offline editor and protocol coverage and remaining dependencies
+- `rust` map migration dependencies and the durable receipt decision
+- `rust` define the Files receipt boundary and unresolved recovery decision
+- `rust` record process-local Files quota and partial failure behavior
+- `rust` document device read boundaries and Alfa revision evidence
+- `rust` distinguish paired preflight from standalone ownership
+- `rust` document private package admission and measured quota boundaries
+- `rust` specify shared admission and update schedule boundaries
+- `rust` record viewer read fixtures and held process dependencies
+
 ## 2027-01-01
 
 **Added**
 
+- `server` serve verified modular feature bytes on Linux development reads
+- `server` answer registration and setup OPTIONS in development
+- `server` serve public OAuth discovery documents in development
+- `server` handle three OAuth discovery preflights and track explicit methods
+- `server` list permitted feature manifests on the Linux development server
+- `server` read viewer preferences natively and inventory explicit route ownership
 - `server` serve owner audit and MCP activity history with bounded reads
 - `server` serve the viewer status read in Rust with Bun session fallback
 - `server` serve the owner installation catalog on the development router
@@ -27,6 +85,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `server` leave JavaScript-specific preference normalization with Bun
 - `pwa` prevent messages from activating a waiting service worker
 - `files` align Finder dividers to the 19px header cells
 - `update` restore frozen Svelte dependencies before rebuild verification
@@ -72,6 +131,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Tests**
 
+- `server` capture synthetic feature content and error responses
+- `server` capture read-only setup and registration preflight contracts
+- `server` capture OAuth discovery and preflight responses from the Bun router
+- `server` capture Bun preferences reads in an isolated home
 - `server` cover host scope and denied reads in shared status fixtures
 - `server` keep catalog availability local to each synthetic preload
 - `mcp` retain response digests and headers for archived parity checks
@@ -83,6 +146,9 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Docs**
 
+- `server` record preflight comparisons and shared-state blockers
+- `server` record public discovery checks and host limits
+- `server` record read parity, fallback limits and route ledger
 - `files` capture repeatable review paths and known limits
 
 **Chores**
@@ -1700,13 +1766,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Added**
 
 - `agent` one live activity row and env-tunable turn budgets (#154)
-
-## 2026-10-24
-
-**Added**
-
-- `infra` deterministic Convex project linker and per-project provider view
-
-**Fixed**
-
-- `deps` clear undici + zod advisories blocking every merge (#153)

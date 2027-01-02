@@ -17,6 +17,8 @@ mod token;
 use mso_shell_core::ownership::AUTH_ME;
 use mso_shell_core::proxy::{ForwardRequest, ProxyResponse};
 
+#[cfg(feature = "device-list")]
+pub use devices::listing::{device_list, verified_access, verified_owner, Access, DeviceList};
 pub use devices::Role;
 pub use source::SessionSource;
 
@@ -57,8 +59,17 @@ pub fn check(
     let Some(candidates) = cookies::session_candidates(cookie.unwrap_or_default()) else {
         return Check::AskBun("a cookie is not plain ASCII");
     };
+    check_candidates(&store, &settings.secret, candidates, now_ms)
+}
+
+fn check_candidates(
+    store: &devices::Store,
+    secret: &str,
+    candidates: Vec<String>,
+    now_ms: f64,
+) -> Check {
     for candidate in candidates {
-        let payload = match token::verify(&candidate, &settings.secret, now_ms) {
+        let payload = match token::verify(&candidate, secret, now_ms) {
             token::Verdict::Valid(payload) => payload,
             token::Verdict::Refused => continue,
             token::Verdict::Unknown(reason) => return Check::AskBun(reason),

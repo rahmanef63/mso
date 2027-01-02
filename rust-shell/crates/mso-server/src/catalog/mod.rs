@@ -2,6 +2,7 @@
 mod http;
 mod parse;
 pub(crate) use http::routes;
+pub(crate) use parse::{valid_id, Manifest};
 #[cfg(test)]
 mod tests;
 

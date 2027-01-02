@@ -101,6 +101,13 @@ function parseRustPolicies(source) {
 const dev = parseDevAllowlist(readFileSync(DEV_ALLOWLIST, "utf8"));
 const rust = parseRustPolicies(readFileSync(RUST_POLICIES, "utf8"));
 const app = appRoutes();
+// Feed the compiled ownership table without counting implicit HEAD or proxy widenings.
+if (process.argv.includes("--explicit-pairs")) {
+  for (const [path, methods] of app) {
+    for (const method of methods) console.log(method + " " + path);
+  }
+  process.exit(0);
+}
 
 const isCockpitPath = (path) => path.startsWith("/api/") || path === "/oauth/authorize";
 const problems = [];

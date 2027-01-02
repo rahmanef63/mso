@@ -18,17 +18,65 @@ pub const AUTH_ME: &str = "/api/auth/me";
 /// Viewer read on the development server only. Installed routing is unchanged.
 pub const APPS: &str = "/api/v1/apps";
 
+/// Only the preferences read moves. Bun still owns POST.
+pub const ACCOUNT: &str = "/api/auth/account";
+pub const DEVICES: &str = "/api/auth/devices";
+pub const PREFS: &str = "/api/prefs";
+
+pub const FEATURES: &str = "/api/v1/features";
+pub const FEATURE_ASSET: &str = "/api/v1/features/[id]/asset/[...path]";
+pub const STOCK: &str = "/api/v1/stock/search";
+pub const AUTOMATION: &str = "/api/v1/sys/update/automation";
+
+/// Only the paired development listener has a private Bun authority.
+pub const PACKAGES: &str = "/api/v1/sys/packages";
+
+/// Explicit rejection methods and the headless catalog on the development listener.
+pub const A2A: &str = "/a2a/v1";
+pub const EDITOR: &str = "/api/v1/editor/exec";
+pub const TRANSFER: &str = "/api/v1/integrations/transfer";
+pub const SHELL_APPS: &str = "/api/v1/shell-apps";
+pub const WORKFLOW_EMBEDS: &str = "/api/v1/workflow-embeds";
+pub const MCP: &str = "/mcp";
+pub const DELETE_ONLY: &[&str] = &[MCP];
+
+/// OPTIONS only, with a separate private origin and error authority.
+pub const MCP_PREFLIGHT: &str = MCP;
+
+pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
+    let (id, tail) = path.strip_prefix("/api/v1/features/")?.split_once('/')?;
+    let file = tail.strip_prefix("asset/")?;
+    (!id.is_empty() && !file.is_empty()).then_some((id, file))
+}
+
 /// Installation metadata is an owner read on the development server only.
 pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 
 /// Only mso-server reads its own configured origin. The cockpit retains the Bun document.
 pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
 
+pub const AUTHORIZATION_SERVER: &str = "/.well-known/oauth-authorization-server";
+pub const PROTECTED_RESOURCE: &str = "/.well-known/oauth-protected-resource";
+pub const MCP_RESOURCE: &str = "/.well-known/oauth-protected-resource/mcp";
+
+/// Explicit CORS preflights have their own ledger entries. The cockpit
+/// proxy is unchanged and does not add OPTIONS to its GET policy.
+pub const DISCOVERY_OPTIONS: &[&str] = &[
+    AUTHORIZATION_SERVER,
+    PROTECTED_RESOURCE,
+    MCP_RESOURCE,
+];
+
+/// Only the CORS check moves. Page reads and POST handlers remain with Bun.
+pub const REGISTER: &str = "/oauth/register";
+pub const SETUP: &str = "/api/integrations/setup";
+pub const PREFLIGHT_ONLY: &[&str] = &[REGISTER, SETUP];
+
 /// Owner-only history reads on the development server. Installed routing stays with Bun.
 pub const AUDIT: &str = "/api/v1/sys/audit";
 pub const ACTIVITY: &str = "/api/mcp/activity";
 
-/// Exact paths, or prefixes ending in `/*`. The first match wins; anything unlisted
+/// Exact paths, the feature asset pattern, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
 pub const ROUTES: &[(&str, Owner)] = &[
     // Only in `mso-server`. The shell host keeps forwarding it: the answer names the Bun
@@ -36,6 +84,9 @@ pub const ROUTES: &[(&str, Owner)] = &[
     ("/api/health", Owner::Rust),
     (STATUS, Owner::Rust),
     (MCP_CLIENT_METADATA, Owner::Rust),
+    (AUTHORIZATION_SERVER, Owner::Rust),
+    (PROTECTED_RESOURCE, Owner::Rust),
+    (MCP_RESOURCE, Owner::Rust),
     // The cockpit requires an explicit matching worker build. Otherwise Bun owns the cache key.
     (crate::service_worker::PATH, Owner::Rust),
     (crate::changelog::PATH, Owner::Rust),
@@ -43,6 +94,18 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),
     (APPS, Owner::Rust),
+    (ACCOUNT, Owner::Rust),
+    (DEVICES, Owner::Rust),
+    (EDITOR, Owner::Rust),
+    (TRANSFER, Owner::Rust),
+    (SHELL_APPS, Owner::Rust),
+    (WORKFLOW_EMBEDS, Owner::Rust),
+    (A2A, Owner::Rust),
+    (PREFS, Owner::Rust),
+    (FEATURES, Owner::Rust),
+    (FEATURE_ASSET, Owner::Rust),
+    (STOCK, Owner::Rust),
+    (AUTOMATION, Owner::Rust),
     (APP_CATALOG, Owner::Rust),
     (crate::fs_files::READ, Owner::Rust),
     (crate::fs_files::USAGE, Owner::Rust),
@@ -54,8 +117,20 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (ACTIVITY, Owner::Rust),
 ];
 
-/// The runtime that serves `path` today.
+/// Explicit method ownership on the development server. Implicit HEAD
+/// is a router behavior and does not contribute a separate ledger entry.
+pub fn method_owner(method: &str, path: &str) -> Owner {
+    match method {
+        "GET" => owner_of(path),
+        "DELETE" if DELETE_ONLY.contains(&path) => Owner::Rust,
+        "OPTIONS" if DISCOVERY_OPTIONS.contains(&path) || PREFLIGHT_ONLY.contains(&path) => Owner::Rust,
+        _ => Owner::Bun,
+    }
+}
+
+/// Development ownership of the GET handler.
 pub fn owner_of(path: &str) -> Owner {
+    let path = if feature_asset_parts(path).is_some() { FEATURE_ASSET } else { path };
     ROUTES
         .iter()
         .find(|(pattern, _)| match pattern.strip_suffix("/*") {

@@ -13,3 +13,16 @@ mso-shell-core = { version = "0.1.0", path = "../mso-shell-core" }
 base64 = "0.23"
 ring = "0.17"
 serde_json = "1"
+
+# Only the standalone development server exposes the owner device list.
+# Both optional dependencies are already pinned by mso-server.
+[features]
+device-list = ["dep:serde", "dep:nix", "serde_json/raw_value"]
+
+[dependencies.serde]
+version = "1"
+features = ["derive"]
+optional = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.32", features = ["fs"], optional = true }

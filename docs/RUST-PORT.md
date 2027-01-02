@@ -35,6 +35,29 @@ uncertain grants and unsupported encodings stay on the Bun path.
 An install that serves Bun directly, without the shell host, still gets every group from Bun, so
 the TypeScript handlers stay until Bun is no longer an entry point.
 
+The development server also reads [viewer preferences and the Linux feature
+index](./progress/2027-01-02-rust-viewer-reads.md). It serves
+[verified feature content, stock search and account metadata](./progress/2027-01-02-rust-viewer-content.md).
+It also reads the [owner update schedule](./progress/2027-01-02-rust-update-automation.md)
+using fixed Linux host probes. Preference, account and timer writes still belong to Bun.
+The [owner device listing](./progress/2027-01-02-rust-owner-devices.md)
+checks sessions and projects the public fields from one read-only snapshot.
+[Owner registry settings](./progress/2027-01-02-rust-surface-settings.md) reuse that
+live role check for shell apps and workflow embeds on the Linux development listener.
+[Integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md)
+uses the same live owner check and the setup public origin. Both temporary
+share methods remain with the single Bun index writer.
+The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
+uses a private channel to the same Bun process that admits direct reads.
+
+The development server serves [public OAuth metadata and CORS
+preflights](./progress/2027-01-02-rust-discovery.md). It also answers
+[OPTIONS for registration and integration setup](./progress/2027-01-02-rust-preflight.md).
+A separate [MCP preflight pair](./progress/2027-01-02-rust-mcp-audit.md)
+retains Bun origin checks and the original framework error audit.
+Client registration,
+token issuance, authorization and the MCP transport stay with Bun.
+
 The [runtime app list](./progress/2027-01-01-rust-apps.md) is also native on the
 development server. Its [installation catalog](./progress/2027-01-01-catalog-cache.md)
 checks the owner on every read, including cache hits. Installed services keep the Bun handler.
@@ -118,6 +141,23 @@ hyper, serde, rustls and portable-pty.
    for `auth/me`, where the device store also changes between requests.
    [`rust-port-compare-files.mjs`](../scripts/rust-port-compare-files.mjs) covers file reads: roots,
    links, credential paths, sizes and the shared read limit, under six settings.
+   The [editor and protocol comparison](progress/2027-01-02-rust-protocol-editor.md)
+   checks owner-only metadata, rejection bodies and slash-specific document policy with Bun offline.
+   The [owner read fixtures](progress/2027-01-02-rust-owner-reads.md) compare memory
+   projections and pin the YAML and error audit behavior that keeps both GETs in Bun.
+   The [backup read checks](progress/2027-01-02-rust-backup-reads.md) compare
+   history cursor digests and demonstrate why preview and app backups still use Bun.
+   The [Skill Market fixture](../scripts/rust-port-check-skill-market.mjs) checks
+   owner access, catalog changes during validation, duplicate installs and audit counts.
+   GET and locked POST share one revision calculation. Both remain in Bun because the
+   installer reopens the catalog after validation. In an isolated test, replacing the
+   catalog at that point let a request validated for v1 install v2 with status 200.
+   The store lock serializes API installs but does not lock catalog publication.
+   Before routing, decide whether to pin the validated input or reject a later change.
+   The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
+   Bun admission, audit events and effects while both POSTs remain with Bun.
+   The [one-use admission experiment](progress/2027-01-02-rust-file-authority.md)
+   tests quota, replay, directory identity and interrupted outcomes in isolation.
 4. A passing gate only covers recorded inputs. Add Rust tests for auth refusals, error paths
    and file writes. Exec, PTY and child processes need their own tests (environment scrub,
    credential deny list, timeouts), because rust-anything does not describe how it checks them.

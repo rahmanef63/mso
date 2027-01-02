@@ -11,7 +11,69 @@ The hybrid milestones below record how the shell got here; they are not the end 
 
 **Current source, 2027-01-01.** The workspace UI is SvelteKit. The default API server is still Bun. The optional Rust cockpit serves the UI and, on Linux, answers host metrics, session identification and file reads. The service worker requires an explicit matching build ID. There is no defensible single completion percentage for the new target: its remaining route groups have different scopes and no agreed weights. See the [runtime boundary](#what-a-default-install-runs) and [source composition](#core-source-composition) below. Neither is a measurement of a deployed instance.
 
-### Worker and changelog checkpoint
+### Development reads, 2027-01-02
+
+The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md),
+[OAuth discovery](./progress/2027-01-02-rust-discovery.md),
+[registration and setup preflights](./progress/2027-01-02-rust-preflight.md),
+[viewer content reads](./progress/2027-01-02-rust-viewer-content.md),
+[owner update schedule](./progress/2027-01-02-rust-update-automation.md),
+[owner device listing](./progress/2027-01-02-rust-owner-devices.md),
+[editor catalog and protocol rejections](./progress/2027-01-02-rust-protocol-editor.md),
+[owner registry settings](./progress/2027-01-02-rust-surface-settings.md) and
+[integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md)
+bring development ownership to 38 of 210 explicit pairs in 141 modules.
+Rust handles 32 GETs, five OPTIONS and one DELETE. Bun retains 172 pairs. No implicit HEAD or alias
+adds a pair. On Linux the optional cockpit still handles eight by default
+and two more with opt-ins. Default installations still use Bun for all pairs.
+
+The [package GET](./progress/2027-01-02-rust-package-admission.md) and
+[MCP OPTIONS](./progress/2027-01-02-rust-mcp-audit.md) run in separate
+Linux development pairs. Each requires Bun. Append `-- --paired --paired-preflight`
+to the ledger command for separate columns outside standalone ownership.
+
+Generate a TSV of explicit pairs, development ownership, Linux cockpit
+mode and default routing from the route exports and compiled ownership table.
+The ledger rejects a changed denominator. Run proxy parity separately.
+
+```sh
+node scripts/check-proxy-parity.mjs --explicit-pairs | cargo run --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-server --example route_ledger
+```
+
+### Dependencies of the remaining explicit pairs
+
+Each pair gets one primary dependency for planning. A provider call may
+also require a quota, audit and owner identity. Both conditional pairs
+remain in the quota and audit row. Only explicit HEAD exports count.
+
+| Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shared identity or state | 46 | 1 | 0 | 9 | 1 | 0 | 4 | 61 |
+| Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
+| External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
+| Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
+| **Total** | **76** | **2** | **1** | **78** | **3** | **2** | **10** | **172** |
+
+GET `/a2a/v1` and DELETE `/mcp` count only as explicit rejection
+handlers, including the slash variants' document headers. Neither
+dispatches a message or changes a session. GET `/api/v1/editor/exec`
+returns the owner-only catalog. Command execution remains with Bun.
+
+The [classifier](../scripts/rust-port-dependencies.mjs) emits the exact
+method, path, primary dependency, paired authority and review reason. It
+rejects duplicate, missing, stale and unclassified pairs. Rebuild it with
+the ledger when ownership changes.
+
+```sh
+node scripts/check-proxy-parity.mjs --explicit-pairs |
+  cargo run --quiet --locked --manifest-path rust-shell/Cargo.toml -p mso-server --example route_ledger -- --paired --paired-preflight |
+  node scripts/rust-port-dependencies.mjs
+```
+
+See the [reconciliation decision](progress/2027-01-02-rust-file-authority.md#read-only-reconciliation)
+for the two held Files writes.
+
+### Historical worker and changelog checkpoint
 
 At `7874a198`, the Web Fetch router had 141 modules and 210 explicit method
 pairs. The 106 implicit HEAD fallbacks are counted separately. The default
