@@ -350,10 +350,16 @@ pub fn list_jobs(
         filtered.push(job.clone());
     }
     if filtered.len() > 1 {
-        if filtered
+        let dates: Vec<&str> = filtered
             .iter()
-            .any(|job| job.get("createdAt").and_then(Json::as_str).is_none())
-        {
+            .map(|job| job.get("createdAt").and_then(Json::as_str))
+            .collect::<Option<Vec<_>>>()
+            .ok_or(ListJobsError::Fallback)?;
+        if dates.iter().any(|value| {
+            !value.bytes().all(|byte| {
+                byte.is_ascii_digit() || matches!(byte, b'-' | b':' | b'.' | b'T' | b'Z' | b'+')
+            })
+        }) {
             return Err(ListJobsError::Fallback);
         }
         filtered.sort_by(|a, b| {

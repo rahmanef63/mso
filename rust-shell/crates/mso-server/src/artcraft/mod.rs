@@ -25,24 +25,31 @@ use paths::PathError;
 use state::{JobLookup, ListJobsError, Parsed, PreviewFailure, PreviewResolution};
 
 const MARKER: &str = "artcraft";
-const BODY_LIMIT: usize = 1024 * 1024;
 
 type RouteState = (Arc<SessionSource>, BunOrigin);
 
-fn body_too_large() -> Response {
-    Response::builder()
-        .status(StatusCode::PAYLOAD_TOO_LARGE)
-        .header(header::CONNECTION, "close")
-        .header(header::CACHE_CONTROL, "no-store")
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-        .header("strict-transport-security", "max-age=31536000")
-        .header(
-            "permissions-policy",
+fn baseline_security(response: &mut Response) {
+    for (name, value) in [
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (
+            header::HeaderName::from_static("strict-transport-security"),
+            "max-age=31536000",
+        ),
+        (
+            header::HeaderName::from_static("permissions-policy"),
             "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
-        )
-        .header("x-robots-tag", "noindex, nofollow, noarchive")
-        .body(Body::empty())
-        .unwrap_or_else(|_| StatusCode::PAYLOAD_TOO_LARGE.into_response())
+        ),
+        (
+            header::HeaderName::from_static("x-robots-tag"),
+            "noindex, nofollow, noarchive",
+        ),
+    ] {
+        if !response.headers().contains_key(&name) {
+            response
+                .headers_mut()
+                .insert(name, HeaderValue::from_static(value));
+        }
+    }
 }
 
 async fn read_mutation_body(
@@ -50,19 +57,13 @@ async fn read_mutation_body(
     headers: &HeaderMap,
     body: Body,
 ) -> Result<Bytes, Response> {
-    if let Some(length) = headers
-        .get(header::CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok())
-    {
-        if length > BODY_LIMIT as u64 {
-            return Err(body_too_large());
-        }
+    if crate::body_limit_exceeded(headers) {
+        return Err(crate::body_too_large());
     }
     if method == Method::POST || method == Method::DELETE {
-        return axum::body::to_bytes(body, BODY_LIMIT)
+        return axum::body::to_bytes(body, crate::BODY_LIMIT)
             .await
-            .map_err(|_| body_too_large());
+            .map_err(|_| crate::body_too_large());
     }
     Ok(Bytes::new())
 }
@@ -73,10 +74,7 @@ fn base_response(status: StatusCode, body: Vec<u8>, content_type: &str) -> Respo
         .header(header::CONTENT_TYPE, content_type)
         .body(Body::from(body))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
-    response.headers_mut().insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
+    baseline_security(&mut response);
     response
 }
 
@@ -125,10 +123,7 @@ fn reject_method(method: Method, headers: HeaderMap, allow: &'static str) -> Res
     response
         .headers_mut()
         .insert("x-mso-native-handler", HeaderValue::from_static(MARKER));
-    response.headers_mut().insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
+    baseline_security(&mut response);
     response
 }
 
@@ -141,10 +136,7 @@ fn csrf_rejection(method: &Method, headers: &HeaderMap) -> Option<Response> {
     response
         .headers_mut()
         .insert("x-mso-native-handler", HeaderValue::from_static(MARKER));
-    response.headers_mut().insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
+    baseline_security(&mut response);
     Some(response)
 }
 
@@ -300,7 +292,9 @@ async fn forward_artifact(
             request = request.header(&key, value);
         }
     }
-    let Ok(upstream) = request.send().await else {
+    let Ok(Ok(upstream)) =
+        tokio::time::timeout(std::time::Duration::from_secs(10), request.send()).await
+    else {
         return StatusCode::BAD_GATEWAY.into_response();
     };
     let status =
@@ -406,6 +400,9 @@ pub(crate) async fn catalog(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
+    if crate::body_limit_exceeded(&headers) {
+        return crate::body_too_large();
+    }
     if method != Method::GET && method != Method::HEAD {
         return reject_method(method, headers, "GET, HEAD");
     }
@@ -679,6 +676,9 @@ pub(crate) async fn artifact(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
+    if crate::body_limit_exceeded(&headers) {
+        return crate::body_too_large();
+    }
     if method != Method::GET && method != Method::HEAD {
         return reject_method(method, headers, "GET, HEAD");
     }
@@ -771,6 +771,7 @@ pub(crate) async fn artifact(
             HeaderValue::from_static("sandbox"),
         );
     }
+    baseline_security(&mut response);
     response
 }
 

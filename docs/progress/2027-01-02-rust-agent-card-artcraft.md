@@ -42,8 +42,9 @@ parsed with JavaScript UTF-16 string preservation: a lone surrogate or a
 120-unit title slice that splits an astral pair remains in the title units and
 serializes as `\ud83d` exactly like Bun, while `String(value)` covers arrays and
 objects, rejects an own non-callable `toString` like Bun, and a retained null
-event rejects the file as Bun's normalizer does. Session JSON is bounded at 4096
-nested levels.
+event rejects the file as Bun's normalizer does. Session JSON is bounded at 1024
+nested levels to keep the recursive parser safely within the worker stack, and
+session selector case folding includes the JavaScript final-sigma rule.
 
 State reads match Bun's file semantics where Bun follows links:
 `install-state.json` and `jobs.json` are bounded at 64 MiB and malformed JSON
@@ -53,19 +54,23 @@ limited to the ArtCraft read shapes; the relay preserves the request method and
 body (including unported `POST`/`DELETE` on `AskBun`), and `artifact` uses its
 dedicated streaming relay rather than the JSON allowlist. With Bun stopped
 those cases return an unmarked 502. Preview manifests parse lone surrogates
-and 520-level nesting natively (bounded at 64 MiB and 4096 levels; beyond that
+and 520-level nesting natively (bounded at 64 MiB and 1024 levels; beyond that
 they fail closed as not found) and preview artifacts never delegate artifact
 bytes: they stream from the opened descriptor without a 64 MiB buffer or cap.
 A cache descendant whose opened descriptor path escapes the ArtCraft root or
 cache is rejected as `Artifact resolved outside cache directory`, including
 when reached through a symlinked directory, and `Content-Length` comes from the
-opened file metadata. Unported mutation bodies over the shared 1 MiB server
-limit return the bare `413` with connection close before CSRF/auth. Job sorting
-with a missing `createdAt` delegates to Bun to match its comparator throw
-timing. Invalid or lone-surrogate MIME headers return the JSON `artifact read
-failed` 500 error instead of a bare status. Array prototype lookups include the
-ES2023 helpers (`toReversed`, `toSorted`, `toSpliced`, `with`), and duplicate
-JSON object keys are indexed so parsing stays linear. The memory probe runs
+opened file metadata. Ported ArtCraft, artifact and agent-card paths reject a
+declared body over the shared 1 MiB server limit with the bare `413` and
+connection close before dispatch, and the artifact streaming relay uses a 10
+second header timeout plus a 30 second per-chunk idle timeout. Native responses
+carry Bun's baseline security headers. Job sorting with a missing or non-ISO
+`createdAt` delegates to Bun to match its comparator throw timing and
+`localeCompare` order. Invalid or lone-surrogate MIME headers return the JSON
+`artifact read failed` 500 error instead of a bare status. Array prototype
+lookups include the ES2023 helpers (`toReversed`, `toSorted`, `toSpliced`,
+`with`), and duplicate JSON object keys are indexed so parsing stays linear.
+The memory probe runs
 only the fixed `ps` and `systemd-run --user --scope -p MemoryMax=64M true`
 commands with a scrubbed environment, 3 to 5 second timeouts and incrementally
 bounded output capped at 4 MiB; the 30 second probe cache matches the Bun

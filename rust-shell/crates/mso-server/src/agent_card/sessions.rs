@@ -157,6 +157,37 @@ fn safe_title(value: Option<&Json>) -> Option<(String, Vec<u16>)> {
     Some((String::from_utf16_lossy(&collapsed), collapsed))
 }
 
+fn is_combining(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{0300}'..='\u{036f}'
+            | '\u{1ab0}'..='\u{1aff}'
+            | '\u{1dc0}'..='\u{1dff}'
+            | '\u{20d0}'..='\u{20ff}'
+            | '\u{fe20}'..='\u{fe2f}'
+    )
+}
+
+fn js_lowercase(value: &str) -> String {
+    let lowered = value.to_lowercase();
+    let chars: Vec<char> = lowered.chars().collect();
+    let mut out = String::with_capacity(lowered.len());
+    for (index, &ch) in chars.iter().enumerate() {
+        if ch == '\u{03c3}' {
+            let previous = chars[..index].iter().rev().find(|ch| !is_combining(**ch));
+            let next = chars[index + 1..].iter().find(|ch| !is_combining(**ch));
+            if previous.is_some_and(|ch| ch.is_alphabetic())
+                && !next.is_some_and(|ch| ch.is_alphabetic())
+            {
+                out.push('\u{03c2}');
+                continue;
+            }
+        }
+        out.push(ch);
+    }
+    out
+}
+
 fn nfkd(text: &str) -> String {
     DecomposingNormalizerBorrowed::new_nfkd()
         .normalize(text)
@@ -399,7 +430,7 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
             matches!(value.as_str(), Some("default" | "manual"))
         }
         _ => {
-            let lower = title.to_lowercase();
+            let lower = js_lowercase(&title);
             [
                 "mso agent session",
                 "chatgpt/mcp",
@@ -520,7 +551,7 @@ fn session_cwd_ref_match(cwd: Option<&str>, ref_value: &str) -> bool {
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    base.to_lowercase() == query.to_lowercase()
+    js_lowercase(base) == js_lowercase(query)
 }
 
 fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, ()> {
@@ -554,7 +585,7 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
         title_units: row.title_units.clone(),
     };
     let reference = clean_ref(ref_value);
-    let query = reference.to_lowercase();
+    let query = js_lowercase(&reference);
     if reference.is_empty() || query == "latest" || query == "continue" {
         return Ok(card(&resumable[0]));
     }
@@ -574,7 +605,7 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     let wanted_name = query.strip_prefix('@').unwrap_or(&query);
     let names: Vec<&Record> = resumable
         .iter()
-        .filter(|row| row.name.to_lowercase() == wanted_name)
+        .filter(|row| js_lowercase(&row.name) == wanted_name)
         .collect();
     if names.len() == 1 {
         return Ok(card(names[0]));
@@ -594,7 +625,7 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     let id_matches: Vec<&Record> = resumable
         .iter()
         .filter(|row| {
-            let id = row.id.to_lowercase();
+            let id = js_lowercase(&row.id);
             id.starts_with(&query) || id.ends_with(&query)
         })
         .collect();
@@ -613,21 +644,21 @@ fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, (
     }
     let exact_title: Vec<&Record> = resumable
         .iter()
-        .filter(|row| row.title.to_lowercase() == query)
+        .filter(|row| js_lowercase(&row.title) == query)
         .collect();
     if exact_title.len() == 1 {
         return Ok(card(exact_title[0]));
     }
     let title_prefix: Vec<&Record> = resumable
         .iter()
-        .filter(|row| row.title.to_lowercase().starts_with(&query))
+        .filter(|row| js_lowercase(&row.title).starts_with(&query))
         .collect();
     if title_prefix.len() == 1 {
         return Ok(card(title_prefix[0]));
     }
     let fuzzy_title: Vec<&Record> = resumable
         .iter()
-        .filter(|row| row.title.to_lowercase().contains(&query))
+        .filter(|row| js_lowercase(&row.title).contains(&query))
         .collect();
     if fuzzy_title.len() == 1 {
         return Ok(card(fuzzy_title[0]));
@@ -751,6 +782,10 @@ mod tests {
         assert!(session_cwd_ref_match(
             Some("/tmp/\u{00dc}ber"),
             "\u{00fc}ber"
+        ));
+        assert!(session_cwd_ref_match(
+            Some("/tmp/\u{039f}\u{03a3}"),
+            "\u{03bf}\u{03c2}"
         ));
     }
 

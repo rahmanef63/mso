@@ -135,7 +135,7 @@ fn parse_with(bytes: &[u8], allow_lone_surrogates: bool) -> Result<Json, ParseEr
         at: 0,
         depth: 0,
         allow_lone_surrogates,
-        max_depth: if allow_lone_surrogates { 4096 } else { 512 },
+        max_depth: if allow_lone_surrogates { 1024 } else { 512 },
     };
     parser.skip();
     let value = parser.value()?;

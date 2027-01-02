@@ -108,6 +108,36 @@ async fn worker(
         .unwrap_or_else(|| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
+pub(crate) const BODY_LIMIT: usize = 1024 * 1024;
+
+pub(crate) fn body_limit_exceeded(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .is_some_and(|length| length > BODY_LIMIT as u64)
+}
+
+pub(crate) fn body_too_large() -> axum::response::Response {
+    use axum::{
+        http::{header, StatusCode},
+        response::{IntoResponse, Response},
+    };
+    Response::builder()
+        .status(StatusCode::PAYLOAD_TOO_LARGE)
+        .header(header::CONNECTION, "close")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header("strict-transport-security", "max-age=31536000")
+        .header(
+            "permissions-policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
+        )
+        .header("x-robots-tag", "noindex, nofollow, noarchive")
+        .body(axum::body::Body::empty())
+        .unwrap_or_else(|_| StatusCode::PAYLOAD_TOO_LARGE.into_response())
+}
+
 /// Build the HTTP application. Unported paths answer `404 not_ported`.
 pub fn app(
     runtime: Arc<config::RuntimeInfo>,
