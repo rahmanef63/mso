@@ -60,6 +60,10 @@ config read after a live owner recheck. Normalized writer timestamps are checked
 natively; other V8 date spellings use the loopback Bun fallback. POST, browser
 grants and profile runs stay with Bun, and uncertain sessions use the loopback
 Bun fallback.
+The [owner memory read](./progress/2027-01-03-rust-owner-memory.md) serves
+`GET /api/memory` from the pinned owner memory store with owner verification,
+record validation and stable descending timestamps. POST and DELETE memory
+writes and the thread routes stay with Bun.
 `GET /api/v1/jev` stays on Bun: its preservation counts pass through the
 process-local session file cache, so splitting that read would observe two
 different session generations. Both POST handlers stay on Bun.

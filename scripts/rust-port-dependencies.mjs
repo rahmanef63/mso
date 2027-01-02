@@ -30,7 +30,8 @@ group("state", "internal socket authorization", "POST", "/api/internal/socket-po
 group("state", "session visibility and agent discovery", "GET", "agent-groups agent-profiles/browser");
 group("state", "actor, approvals and live catalog", "GET", "agent-tools local-agents organization");
 group("state", "profile and session stores", "POST", "agent-profiles agent-sessions");
-group("state", "thread and memory stores", "GET POST DELETE", "/api/memory /api/threads");
+group("state", "thread and memory stores", "POST DELETE", "/api/memory");
+group("state", "thread and memory stores", "GET POST DELETE", "/api/threads");
 group("state", "thread edits", "PATCH", "/api/threads");
 group("state", "catalogs, search and graph views", "GET", "/api/models/providers /api/skills memory-graph skill-market");
 group("state", "project, routing and workflow snapshots", "GET", "alfa/cockpit flows jev workflows");
@@ -97,6 +98,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 163, "review standalone ownership");
+assert.equal(output.length, 162, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));

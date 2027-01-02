@@ -8,6 +8,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Added**
 
+- `server` port standalone Rust owner memory read
 - `server` port standalone Rust agent profile read
 
 **Fixed**

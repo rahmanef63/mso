@@ -33,6 +33,7 @@ mod host_probe;
 mod integrations;
 mod jsjson;
 mod mcp_client;
+mod memory;
 mod ordered_json;
 #[cfg(target_os = "linux")]
 pub mod packages;
@@ -41,6 +42,7 @@ pub mod paired_preflight;
 mod prefs;
 mod reads;
 pub mod routes;
+mod security_store;
 mod status;
 mod stock;
 mod surfaces;
@@ -58,7 +60,7 @@ use mso_shell_core::{
     ownership::{
         ACCOUNT, AGENT_CARD, AGENT_PROFILES, ARTCRAFT, ARTCRAFT_ARTIFACT, ARTCRAFT_JOBS, AUTH_ME,
         AUTOMATION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA,
-        PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+        MEMORY, PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -244,6 +246,8 @@ pub fn app(
         .route(&format!("{ACCOUNT}/"), any(account::read))
         .route(AGENT_PROFILES, any(agent_profiles::read))
         .route(&format!("{AGENT_PROFILES}/"), any(agent_profiles::read))
+        .route(MEMORY, any(memory::read))
+        .route(&format!("{MEMORY}/"), any(memory::read))
         .route(AUTH_ME, any(auth_me::read))
         .route(AGENT_CARD, any(agent_card::read))
         .route(&format!("{AGENT_CARD}/"), any(agent_card::read))
