@@ -22,9 +22,10 @@ The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md)
 [editor catalog and protocol rejections](./progress/2027-01-02-rust-protocol-editor.md),
 [owner registry settings](./progress/2027-01-02-rust-surface-settings.md),
 [integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md) and
-[owner state reads](./progress/2027-01-02-rust-state-quota-pack.md)
-bring development ownership to 40 of 210 explicit pairs in 141 modules.
-Rust handles 34 GETs, five OPTIONS and one DELETE. Bun retains 170 pairs. No implicit HEAD or alias
+[owner state reads](./progress/2027-01-02-rust-state-quota-pack.md) and
+[the agent card and ArtCraft reads](./progress/2027-01-02-rust-agent-card-artcraft.md)
+bring development ownership to 45 of 210 explicit pairs in 141 modules.
+Rust handles 39 GETs, five OPTIONS and one DELETE. Bun retains 165 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
@@ -49,11 +50,11 @@ remain in the quota and audit row. Only explicit HEAD exports count.
 
 | Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Shared identity or state | 44 | 1 | 0 | 9 | 1 | 0 | 4 | 59 |
+| Shared identity or state | 39 | 1 | 0 | 9 | 1 | 0 | 4 | 54 |
 | Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
 | External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
 | Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | **74** | **2** | **1** | **78** | **3** | **2** | **10** | **170** |
+| **Total** | **69** | **2** | **1** | **78** | **3** | **2** | **10** | **165** |
 
 GET `/a2a/v1` and DELETE `/mcp` count only as explicit rejection
 handlers, including the slash variants' document headers. Neither
@@ -155,7 +156,7 @@ For example, the [November feature ledger](https://github.com/rahmanef63/mso/blo
 
 The [shell's API flags](../rust-shell/crates/mso-shell-core/src/server.rs) cover two metrics paths after Bun authorization (on by default on Linux, off with `--no-native-metrics`: `/api/v1/sys/stats`, `/api/v1/sys/processes`), the session answer `/api/auth/me` (on by default on Linux, off with `--no-native-session`), five file reads (on by default on Linux, off with `--no-native-files`: `/api/v1/fs/read`, `usage`, `list`, `search`, `raw`) and four filesystem paths for fixtures (`--native-fs-root`: `/api/v1/fs/list`, `/api/v1/fs/read`, `/api/v1/fs/search` and `/api/v1/fs/usage`). Keep `--native-fs-root` disabled on real hosts: see the [cutover guide](./CUTOVER-RUNBOOK.md#3-native-handlers). Writes, uploads, exec, terminal, auth and MCP still depend on Bun. Running the optional cockpit does not eliminate that process.
 
-The [proxy parity check](../scripts/check-proxy-parity.mjs) finds 122 Rust allowlist policies, of which 113 match the Svelte development proxy. The other nine are six protocol paths and three Integrations documents. These are forwarding policies, not native route implementations. Seven existing handlers stay Bun-only: `/api/internal/socket-policy`, `/api/v1/exec/run`, `/api/v1/editor/exec` and the [ArtCraft viewer](./ARTCRAFT.md) routes `/api/v1/artcraft`, `/api/v1/artcraft/capabilities`, `/api/v1/artcraft/install`, `/api/v1/artcraft/jobs`.
+The [proxy parity check](../scripts/check-proxy-parity.mjs) finds 122 Rust allowlist policies, of which 113 match the Svelte development proxy. The other nine are six protocol paths and three Integrations documents. These are forwarding policies, not native route implementations. The cockpit policy still leaves `/api/internal/socket-policy`, `/api/v1/exec/run`, `/api/v1/editor/exec` and the [ArtCraft viewer](./ARTCRAFT.md) routes `/api/v1/artcraft`, `/api/v1/artcraft/capabilities`, `/api/v1/artcraft/install` and `/api/v1/artcraft/jobs` unforwarded. The development server serves the ArtCraft catalog and job reads natively; capabilities, preview generation, install and write methods stay with Bun.
 
 ## Core source composition
 

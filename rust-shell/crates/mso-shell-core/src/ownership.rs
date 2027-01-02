@@ -49,6 +49,12 @@ pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
     (!id.is_empty() && !file.is_empty()).then_some((id, file))
 }
 
+/// The single dynamic segment of `/api/v1/artcraft/jobs/[id]`.
+pub fn artcraft_job_id(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("/api/v1/artcraft/jobs/")?;
+    (!rest.is_empty() && !rest.contains('/')).then_some(rest)
+}
+
 /// Installation metadata is an owner read on the development server only.
 pub const APP_CATALOG: &str = "/api/v1/app-catalog";
 
@@ -58,6 +64,13 @@ pub const MCP_CLIENT_METADATA: &str = "/api/integrations/mcp/client-metadata";
 pub const AUTHORIZATION_SERVER: &str = "/.well-known/oauth-authorization-server";
 pub const PROTECTED_RESOURCE: &str = "/.well-known/oauth-protected-resource";
 pub const MCP_RESOURCE: &str = "/.well-known/oauth-protected-resource/mcp";
+pub const AGENT_CARD: &str = "/.well-known/agent-card.json";
+
+/// ArtCraft read group on the development listener.
+pub const ARTCRAFT: &str = "/api/v1/artcraft";
+pub const ARTCRAFT_JOBS: &str = "/api/v1/artcraft/jobs";
+pub const ARTCRAFT_JOB: &str = "/api/v1/artcraft/jobs/[id]";
+pub const ARTCRAFT_ARTIFACT: &str = "/api/v1/artcraft/preview/artifact";
 
 /// Explicit CORS preflights have their own ledger entries. The cockpit
 /// proxy is unchanged and does not add OPTIONS to its GET policy.
@@ -97,6 +110,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (crate::sys_api::STATS, Owner::Rust),
     (crate::sys_api::PROCESSES, Owner::Rust),
     (AUTH_ME, Owner::Rust),
+    (AGENT_CARD, Owner::Rust),
     (APPS, Owner::Rust),
     (ACCOUNT, Owner::Rust),
     (DEVICES, Owner::Rust),
@@ -121,6 +135,10 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (ACTIVITY, Owner::Rust),
     (CHANNELS, Owner::Rust),
     (COMPOSIO_SESSION, Owner::Rust),
+    (ARTCRAFT, Owner::Rust),
+    (ARTCRAFT_JOBS, Owner::Rust),
+    (ARTCRAFT_JOB, Owner::Rust),
+    (ARTCRAFT_ARTIFACT, Owner::Rust),
 ];
 
 /// Explicit method ownership on the development server. Implicit HEAD
@@ -136,7 +154,7 @@ pub fn method_owner(method: &str, path: &str) -> Owner {
 
 /// Development ownership of the GET handler.
 pub fn owner_of(path: &str) -> Owner {
-    let path = if feature_asset_parts(path).is_some() { FEATURE_ASSET } else { path };
+    let path = if feature_asset_parts(path).is_some() { FEATURE_ASSET } else if artcraft_job_id(path).is_some() { ARTCRAFT_JOB } else { path };
     ROUTES
         .iter()
         .find(|(pattern, _)| match pattern.strip_suffix("/*") {

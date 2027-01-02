@@ -23,6 +23,8 @@ nix = { version = "0.32", features = ["fs", "user", "process"] }
 [dependencies]
 ring = "0.17"
 base64 = "0.23"
+# Already in the lock through URL/IDNA; used for the session-name NFKD fold.
+icu_normalizer = "2"
 mso-session = { version = "0.1.0", path = "../mso-session", features = ["device-list"] }
 mso-integrations = { version = "0.1.0", path = "../mso-integrations" }
 mso-infra = { version = "0.1.0", path = "../mso-infra" }
@@ -32,7 +34,8 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "json
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 form_urlencoded = "1.2"
-tokio = { version = "1.55", features = ["macros", "net", "process", "io-util", "rt-multi-thread", "signal", "sync", "time"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1.55", features = ["fs", "macros", "net", "process", "io-util", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
 tokio = { version = "1.55", features = ["test-util"] }

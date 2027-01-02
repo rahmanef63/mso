@@ -12,7 +12,9 @@
 mod account;
 #[cfg(target_os = "linux")]
 mod admission;
+mod agent_card;
 mod apps;
+pub mod artcraft;
 pub mod auth_me;
 mod automation;
 pub mod catalog;
@@ -30,6 +32,7 @@ mod host_probe;
 mod integrations;
 mod jsjson;
 mod mcp_client;
+mod ordered_json;
 #[cfg(target_os = "linux")]
 pub mod packages;
 #[cfg(target_os = "linux")]
@@ -52,8 +55,9 @@ use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
     ownership::{
-        ACCOUNT, AUTH_ME, AUTOMATION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES,
-        MCP_CLIENT_METADATA, PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+        ACCOUNT, AGENT_CARD, ARTCRAFT, ARTCRAFT_ARTIFACT, ARTCRAFT_JOBS, AUTH_ME, AUTOMATION,
+        CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS,
+        SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -104,6 +108,103 @@ async fn worker(
         .unwrap_or_else(|| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
+pub(crate) const BODY_LIMIT: usize = 1024 * 1024;
+
+pub(crate) fn body_limit_exceeded(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .is_some_and(|length| length > BODY_LIMIT as u64)
+}
+
+pub(crate) fn baseline_security(response: &mut axum::response::Response) {
+    use axum::http::{header, HeaderName, HeaderValue};
+    for (name, value) in [
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (
+            HeaderName::from_static("strict-transport-security"),
+            "max-age=31536000",
+        ),
+        (
+            HeaderName::from_static("permissions-policy"),
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
+        ),
+        (
+            HeaderName::from_static("x-robots-tag"),
+            "noindex, nofollow, noarchive",
+        ),
+    ] {
+        if !response.headers().contains_key(&name) {
+            response
+                .headers_mut()
+                .insert(name, HeaderValue::from_static(value));
+        }
+    }
+}
+
+static BODY_SLOTS: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
+
+pub(crate) fn bare_status(status: axum::http::StatusCode) -> axum::response::Response {
+    use axum::{
+        http::header,
+        response::{IntoResponse, Response},
+    };
+    let mut response = Response::builder()
+        .status(status)
+        .header(header::CONNECTION, "close")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(axum::body::Body::empty())
+        .unwrap_or_else(|_| status.into_response());
+    baseline_security(&mut response);
+    response
+}
+
+pub(crate) async fn guard_body(
+    headers: &axum::http::HeaderMap,
+    body: axum::body::Body,
+) -> Result<axum::body::Bytes, axum::response::Response> {
+    if body_limit_exceeded(headers) {
+        return Err(body_too_large());
+    }
+    let declared_length = headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    let has_body = headers.contains_key(axum::http::header::TRANSFER_ENCODING)
+        || declared_length.is_some_and(|length| length > 0);
+    if !has_body {
+        return Ok(axum::body::Bytes::new());
+    }
+    let slots = BODY_SLOTS.get_or_init(|| tokio::sync::Semaphore::new(64));
+    let Ok(permit) = slots.try_acquire() else {
+        return Err(bare_status(axum::http::StatusCode::TOO_MANY_REQUESTS));
+    };
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        axum::body::to_bytes(body, BODY_LIMIT),
+    )
+    .await
+    {
+        Ok(Ok(bytes)) => {
+            drop(permit);
+            Ok(bytes)
+        }
+        Ok(Err(_)) => {
+            drop(permit);
+            Err(body_too_large())
+        }
+        Err(_) => {
+            drop(permit);
+            Err(bare_status(axum::http::StatusCode::REQUEST_TIMEOUT))
+        }
+    }
+}
+
+pub(crate) fn body_too_large() -> axum::response::Response {
+    bare_status(axum::http::StatusCode::PAYLOAD_TOO_LARGE)
+}
+
 /// Build the HTTP application. Unported paths answer `404 not_ported`.
 pub fn app(
     runtime: Arc<config::RuntimeInfo>,
@@ -133,6 +234,16 @@ pub fn app(
         .route(ACCOUNT, any(account::read))
         .route(&format!("{ACCOUNT}/"), any(account::read))
         .route(AUTH_ME, any(auth_me::read))
+        .route(AGENT_CARD, any(agent_card::read))
+        .route(&format!("{AGENT_CARD}/"), any(agent_card::read))
+        .route(ARTCRAFT, any(artcraft::catalog))
+        .route(&format!("{ARTCRAFT}/"), any(artcraft::catalog))
+        .route(ARTCRAFT_JOBS, any(artcraft::jobs_list))
+        .route(&format!("{ARTCRAFT_JOBS}/"), any(artcraft::jobs_list))
+        .route("/api/v1/artcraft/jobs/{id}", any(artcraft::job_item))
+        .route("/api/v1/artcraft/jobs/{id}/", any(artcraft::job_item))
+        .route(ARTCRAFT_ARTIFACT, any(artcraft::artifact))
+        .route(&format!("{ARTCRAFT_ARTIFACT}/"), any(artcraft::artifact))
         .route("/api/v1/features/{id}/asset/{*path}", any(reads::read))
         .route(FEATURES, any(features::read))
         .route(&format!("{FEATURES}/"), any(features::read))

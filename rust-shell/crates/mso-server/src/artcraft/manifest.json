@@ -1,0 +1,879 @@
+{
+  "manifestVersion": "2026.12.17-ac20-r1",
+  "apps": [
+    {
+      "id": "photocraft",
+      "name": "PhotoCraft",
+      "priority": "P0",
+      "category": "raster",
+      "repo": "storytold/photocraft",
+      "version": "v0.24.6",
+      "archiveName": "photocraft-0.24.6-linux-x86_64.tar.gz",
+      "archiveSha256": "b4fe2594df1481a3c24348ecfaab2611e8594f757373b70975f5802635a27859",
+      "downloadUrl": "https://github.com/storytold/photocraft/releases/download/v0.24.6/photocraft-0.24.6-linux-x86_64.tar.gz",
+      "binaryName": "photocraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "psd",
+        "xcf",
+        "pcraft",
+        "png",
+        "jpg",
+        "jpeg",
+        "webp",
+        "tiff"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect layered raster document metadata",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Apply non-destructive raster adjustments and export",
+          "maturity": "verified"
+        },
+        {
+          "action": "convert",
+          "description": "Convert layered/raster images to PNG/JPEG/WebP",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Render capped <=1920px preview",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "4K full-canvas renders require high free RAM; previews capped at 1920px long edge."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368,
+      "previewCapHint": "max 1920px long edge"
+    },
+    {
+      "id": "vectorcraft",
+      "name": "VectorCraft",
+      "priority": "P0",
+      "category": "vector",
+      "repo": "storytold/vectorcraft",
+      "version": "v0.26.0",
+      "archiveName": "vectorcraft-0.26.0-linux-x86_64.tar.gz",
+      "archiveSha256": "46af105429dbf799e1150123ed19e40c546ecfe2a77a9b790a29b7438ce48691",
+      "downloadUrl": "https://github.com/storytold/vectorcraft/releases/download/v0.26.0/vectorcraft-0.26.0-linux-x86_64.tar.gz",
+      "binaryName": "vectorcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "svg",
+        "vcraft",
+        "eps",
+        "ai"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect vector layers and paths",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Transform and export complex vector documents",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Rasterize complex SVG/vector to safe PNG",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Simple SVG inspect/sanitize prefers pure-code without spawning VectorCraft."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368,
+      "previewCapHint": "max 1920px long edge"
+    },
+    {
+      "id": "figcraft",
+      "name": "FigCraft",
+      "priority": "P0",
+      "category": "ui-design",
+      "repo": "storytold/figcraft",
+      "version": "v0.21.0",
+      "archiveName": "figcraft-0.21.0-linux-x86_64.tar.gz",
+      "archiveSha256": "89efe1ee3cfdd1db99afe319428045041509a1dec1e64addcdd3e06662e567b7",
+      "downloadUrl": "https://github.com/storytold/figcraft/releases/download/v0.21.0/figcraft-0.21.0-linux-x86_64.tar.gz",
+      "binaryName": "figcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "fig",
+        "fcraft",
+        "svg",
+        "png"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect UI frames and design tokens",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Create/modify UI design frames and export",
+          "maturity": "verified"
+        },
+        {
+          "action": "convert",
+          "description": "Convert SVG/UI frames to PNG",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Export frame preview PNG",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Complex remote Figma cloud sync is disabled in local CLI mode."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "wordcraft",
+      "name": "WordCraft",
+      "priority": "P1",
+      "category": "document",
+      "repo": "storytold/wordcraft",
+      "version": "v0.21.0",
+      "archiveName": "wordcraft-0.21.0-linux-x86_64.tar.gz",
+      "archiveSha256": "c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7",
+      "downloadUrl": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.tar.gz",
+      "binaryName": "wordcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "docx",
+        "odt",
+        "rtf",
+        "wcraft",
+        "txt",
+        "md",
+        "pdf"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect document structure and text",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Generate or revise rich documents",
+          "maturity": "verified"
+        },
+        {
+          "action": "convert",
+          "description": "Convert text/DOCX documents to PDF or DOCX",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Export document pages for preview",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Plain TXT/MD read prefers pure-code; WordCraft used for rich document conversion/layout."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "gridcraft",
+      "name": "GridCraft",
+      "priority": "P1",
+      "category": "spreadsheet",
+      "repo": "storytold/gridcraft",
+      "version": "v0.20.0",
+      "archiveName": "gridcraft-0.20.0-linux-x86_64.tar.gz",
+      "archiveSha256": "c990bb81168d50382ac5194b09cb93db4cd37a21ccd517c190f5557f57233165",
+      "downloadUrl": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.tar.gz",
+      "binaryName": "gridcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "xlsx",
+        "ods",
+        "gcraft",
+        "csv",
+        "tsv"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect workbook sheets and formulas",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Create/update workbook formulas and sheets",
+          "maturity": "verified"
+        },
+        {
+          "action": "convert",
+          "description": "Convert CSV <-> XLSX workbooks",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Extract tabular preview from workbook",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "CSV/TSV read and simple filtering use pure-code with zero CLI spawn."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "deckcraft",
+      "name": "DeckCraft",
+      "priority": "P1",
+      "category": "presentation",
+      "repo": "storytold/deckcraft",
+      "version": "v0.20.0",
+      "archiveName": "deckcraft-0.20.0-linux-x86_64.tar.gz",
+      "archiveSha256": "3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8",
+      "downloadUrl": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.tar.gz",
+      "binaryName": "deckcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "pptx",
+        "odp",
+        "dcraft",
+        "pdf"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect slide deck outline",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Edit/build presentation slides",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Render capped slide deck PNGs",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Slide renders default to 0.5 scale to stay within RAM budget."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "pdfcraft",
+      "name": "PdfCraft",
+      "priority": "P1",
+      "category": "pdf",
+      "repo": "storytold/pdfcraft",
+      "version": "v0.23.2",
+      "archiveName": "pdfcraft-cli-0.23.2-linux-x86_64.tar.gz",
+      "archiveSha256": "39a39bffa0509b3579639c6588024a7bc3b5e749d7701a41ec41ddcc95b7e4d1",
+      "downloadUrl": "https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-cli-0.23.2-linux-x86_64.tar.gz",
+      "binaryName": "pdfcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "pdf"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect PDF page count, metadata, and text",
+          "maturity": "verified"
+        },
+        {
+          "action": "edit",
+          "description": "Merge/split/annotate/export PDF pages",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Render PDF page image at bounded DPI (96 DPI default)",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "High-DPI batch rendering of large PDFs is bounded per page to protect RAM."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "cadcraft",
+      "name": "CADCraft",
+      "priority": "P2",
+      "category": "cad",
+      "repo": "storytold/cadcraft",
+      "version": "v0.21.0",
+      "archiveName": "cadcraft-0.21.0-linux-x86_64.tar.gz",
+      "archiveSha256": "b636a7e7e5a417f3f3425167013b848a9829b961f21372603654a5523524dff4",
+      "downloadUrl": "https://github.com/storytold/cadcraft/releases/download/v0.21.0/cadcraft-0.21.0-linux-x86_64.tar.gz",
+      "binaryName": "cadcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "dxf",
+        "dwg",
+        "cadcraft",
+        "svg"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect 2D CAD layers and entities",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Render 2D CAD drawing to PNG/SVG",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Proprietary DWG support depends on upstream CLI parser."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "solidcraft",
+      "name": "SolidCraft",
+      "priority": "P2",
+      "category": "3d-cad",
+      "repo": "tangency-labs/solidcraft",
+      "version": "v0.66.0",
+      "archiveName": "solidcraft-cli-0.66.0-linux-x86_64.tar.gz",
+      "archiveSha256": "2f3ac755a7eed592d3b4d67c6f417bace59f58909ddd9e4a35fd1cca09f83490",
+      "downloadUrl": "https://github.com/tangency-labs/solidcraft/releases/download/v0.66.0/solidcraft-cli-0.66.0-linux-x86_64.tar.gz",
+      "binaryName": "solidcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "step",
+        "stp",
+        "stl",
+        "obj",
+        "glb",
+        "scraft",
+        "json"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "build",
+          "description": "Build parametric 3D solid from typed spec JSON to STL/STEP",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Export mesh or safe thumbnail for 3D preview",
+          "maturity": "experimental",
+          "note": "Depends on CLI render flag support"
+        }
+      ],
+      "limitations": [
+        "Heavy CSG booleans are bounded by worker RAM and timeout caps."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "filmcraft",
+      "name": "FilmCraft",
+      "priority": "P3",
+      "category": "video",
+      "repo": "storytold/filmcraft",
+      "version": "v0.21.1",
+      "archiveName": "filmcraft-0.21.1-linux-x86_64.tar.gz",
+      "archiveSha256": "899e882e0b09ecbb7f3903b3babc61e774fb9c517074e3f0c47afb1b91b9a172",
+      "downloadUrl": "https://github.com/storytold/filmcraft/releases/download/v0.21.1/filmcraft-0.21.1-linux-x86_64.tar.gz",
+      "binaryName": "filmcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "filmcraft",
+        "mp4",
+        "mov",
+        "webm"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "preview",
+          "description": "Render single poster frame at 540p cap",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Full video rendering is blocked for previews; poster frame only (<=540p)."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368,
+      "previewCapHint": "poster frame 540p"
+    },
+    {
+      "id": "effectcraft",
+      "name": "EffectCraft",
+      "priority": "P3",
+      "category": "vfx",
+      "repo": "storytold/effectcraft",
+      "version": "v0.26.0",
+      "archiveName": "effectcraft-0.26.0-linux-x86_64.tar.gz",
+      "archiveSha256": "d176035efd5abb0a8b55e387504aa9cf71d00b4fbd562d20f68fadf6fec73757",
+      "downloadUrl": "https://github.com/storytold/effectcraft/releases/download/v0.26.0/effectcraft-0.26.0-linux-x86_64.tar.gz",
+      "binaryName": "effectcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "effectcraft",
+        "ecrf"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "preview",
+          "description": "Render single VFX preview frame",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Single frame preview only under memory budget."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "anicraft",
+      "name": "AniCraft",
+      "priority": "P3",
+      "category": "animation",
+      "repo": "storytold/anicraft",
+      "version": "v0.3.0",
+      "archiveName": "anicraft-0.3.0-linux-x86_64.tar.gz",
+      "archiveSha256": "c83b78c1293bf37920aefe8bdca4443cf1d53fec450499872fc7fe5243eb114d",
+      "downloadUrl": "https://github.com/storytold/anicraft/releases/download/v0.3.0/anicraft-0.3.0-linux-x86_64.tar.gz",
+      "binaryName": "anicraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "anicraft",
+        "acrf"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "preview",
+          "description": "Render single animation keyframe PNG",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Full timeline export disabled for preview path."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "soundcraft",
+      "name": "SoundCraft",
+      "priority": "P3",
+      "category": "audio",
+      "repo": "storytold/soundcraft",
+      "version": "v0.21.0",
+      "archiveName": "soundcraft-0.21.0-linux-x86_64.tar.gz",
+      "archiveSha256": "865c004305f8704fc5568b94a28db6f6ce5c2809a0a3ce34a02f62c07fdacf98",
+      "downloadUrl": "https://github.com/storytold/soundcraft/releases/download/v0.21.0/soundcraft-0.21.0-linux-x86_64.tar.gz",
+      "binaryName": "soundcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "wav",
+        "mp3",
+        "flac",
+        "ogg",
+        "scraft-audio"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "convert",
+          "description": "Convert audio format locally",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Inspect/convert audio for native browser playback",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Native browser WAV/MP3/OGG playback prefers direct authenticated stream without spawning CLI."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "designcraft",
+      "name": "DesignCraft",
+      "priority": "P3",
+      "category": "layout",
+      "repo": "storytold/designcraft",
+      "version": "v0.22.0",
+      "archiveName": "designcraft-0.22.0-linux-x86_64.tar.gz",
+      "archiveSha256": "cef3956cbbd4df1087bc845200e59e5c478666a40b1829d4b96592e007fd9ba6",
+      "downloadUrl": "https://github.com/storytold/designcraft/releases/download/v0.22.0/designcraft-0.22.0-linux-x86_64.tar.gz",
+      "binaryName": "designcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "designcraft",
+        "pub"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "preview",
+          "description": "Render print/page layout preview at 0.5 scale",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Large multi-spread print exports stay capped in scale."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "lightcraft",
+      "name": "LightCraft",
+      "priority": "P3",
+      "category": "photo-raw",
+      "repo": "storytold/lightcraft",
+      "version": "v0.23.0",
+      "archiveName": "lightcraft-0.23.0-linux-x86_64.tar.gz",
+      "archiveSha256": "228e148d98f8efc39ff762b5266d44aea65a302778018f871b617c5ce017f16b",
+      "downloadUrl": "https://github.com/storytold/lightcraft/releases/download/v0.23.0/lightcraft-0.23.0-linux-x86_64.tar.gz",
+      "binaryName": "lightcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "dng",
+        "raw",
+        "cr2",
+        "nef",
+        "arw",
+        "jpg",
+        "jpeg",
+        "lcraft"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "edit",
+          "description": "Apply typed RAW/photo develop adjustments",
+          "maturity": "verified"
+        },
+        {
+          "action": "preview",
+          "description": "Export developed photo preview",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Simple JPEG resize/thumbnail uses pure-code sharp instead."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "texturecraft",
+      "name": "TextureCraft",
+      "priority": "P4",
+      "category": "texture",
+      "repo": "storytold/texturecraft",
+      "version": "v0.7.3",
+      "archiveName": "texturecraft-0.7.3-linux-x86_64.tar.gz",
+      "archiveSha256": "f60e0afed85e8a9a8eac5d8f880f1e0762c04ea36733cc2bd65ff2beac1e2d4e",
+      "downloadUrl": "https://github.com/storytold/texturecraft/releases/download/v0.7.3/texturecraft-0.7.3-linux-x86_64.tar.gz",
+      "binaryName": "texturecraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "tcraft"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "generate",
+          "description": "Create procedural texture at capped 128px resolution",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Default high resolution can timeout; capped at 128px for local previews."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368,
+      "previewCapHint": "texture 128px"
+    },
+    {
+      "id": "materialcraft",
+      "name": "MaterialCraft",
+      "priority": "P4",
+      "category": "material",
+      "repo": "storytold/materialcraft",
+      "version": "v0.5.0",
+      "archiveName": "materialcraft-0.5.0-linux-x86_64.tar.gz",
+      "archiveSha256": "f7a3edc749fb650e0504d7256019d9f54fb9f626b420f29c94b8f8225ff03f39",
+      "downloadUrl": "https://github.com/storytold/materialcraft/releases/download/v0.5.0/materialcraft-0.5.0-linux-x86_64.tar.gz",
+      "binaryName": "materialcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "mcraft",
+        "mtlx"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Inspect material graph metadata",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Full shader baking is not enabled in preview path."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "mailcraft",
+      "name": "MailCraft",
+      "priority": "P5",
+      "category": "mail",
+      "repo": "UCSLabs/mailcraft",
+      "version": "v0.18.0",
+      "archiveName": "mailcraft-0.18.0-linux-x86_64.tar.gz",
+      "archiveSha256": "d2330f50b41c6a86dd2c4fad7f422b3bc2dd233a89122213e8735b27c33e0a70",
+      "downloadUrl": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.tar.gz",
+      "binaryName": "mailcraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "eml",
+        "mbox"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "convert",
+          "description": "Convert local EML/MBOX files without network mail access",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Local sample EML/MBOX files only; no IMAP/SMTP account connections."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "notecraft",
+      "name": "NoteCraft",
+      "priority": "P5",
+      "category": "notes",
+      "repo": "AlienTechSoftware/notecraft",
+      "version": "v0.0.37",
+      "archiveName": "notecraft-0.0.37-linux-x86_64.tar.gz",
+      "archiveSha256": "da7231cda26bc82a8ff43dc50eb931a1d9c25916e3e41b74e7b42619be320c4f",
+      "downloadUrl": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.tar.gz",
+      "binaryName": "notecraft-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "ncraft",
+        "md"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "sample",
+          "description": "Generate/inspect structured local notebook",
+          "maturity": "verified"
+        }
+      ],
+      "limitations": [
+        "Plain Markdown prefers pure-code; NoteCraft used for notebook format."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    },
+    {
+      "id": "craft-anything",
+      "name": "Craft Anything",
+      "priority": "P5",
+      "category": "inspection",
+      "repo": "storytold/craft-anything",
+      "version": "v0.7.0",
+      "archiveName": "craft-anything-0.7.0-linux-x86_64.tar.gz",
+      "archiveSha256": "841e9967166df83413f03642c367716fd3f0f0175d5b3dc8617d5e79502b9df5",
+      "downloadUrl": "https://github.com/storytold/craft-anything/releases/download/v0.7.0/craft-anything-0.7.0-linux-x86_64.tar.gz",
+      "binaryName": "craft-anything-cli",
+      "licenseSummary": "Upstream release archive license/notice preserved during extraction",
+      "formats": [
+        "json",
+        "yaml",
+        "csv",
+        "txt"
+      ],
+      "platformSupport": {
+        "linux-x86_64": "supported",
+        "linux-arm64": "untested",
+        "darwin-arm64": "untested",
+        "darwin-x86_64": "untested",
+        "win32-x64": "untested"
+      },
+      "capabilities": [
+        {
+          "action": "inspect",
+          "description": "Read-only command/format inspection on synthetic data",
+          "maturity": "experimental",
+          "note": "Restricted to safe non-executing inspection only"
+        }
+      ],
+      "limitations": [
+        "Target code execution is strictly disabled; PNG triage previously failed in sandbox."
+      ],
+      "maxArchiveBytes": 335544320,
+      "maxExtractBytes": 805306368
+    }
+  ]
+}

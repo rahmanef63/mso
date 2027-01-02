@@ -60,9 +60,10 @@ fn extract_origin_host_port(origin: &str) -> Option<&str> {
 pub fn has_session_cookie(cookie_header: Option<&str>) -> bool {
     let Some(raw) = cookie_header else { return false };
     raw.split(';').any(|pair| {
-        pair.trim()
-            .split_once('=')
-            .is_some_and(|(name, val)| name.trim() == "session" && !val.trim().is_empty())
+        pair.trim().split_once('=').is_some_and(|(name, _)| {
+            let name = name.trim();
+            !name.is_empty() && matches!(name, "__Host-session" | "session")
+        })
     })
 }
 
@@ -134,5 +135,7 @@ mod tests {
         assert!(!is_cross_origin_mutation("POST", None, None, Some("127.0.0.1:4174"), None, Some("a=1; session=abc")));
         assert!(is_cross_origin_mutation("POST", None, None, Some("127.0.0.1:4174"), None, None));
         assert!(is_cross_origin_mutation("POST", None, None, Some("127.0.0.1:4174"), None, Some("other=1")));
+        assert!(!is_cross_origin_mutation("POST", None, None, Some("127.0.0.1:4174"), None, Some("__Host-session=anything")));
+        assert!(!is_cross_origin_mutation("POST", None, None, Some("127.0.0.1:4174"), None, Some("session=")));
     }
 }
