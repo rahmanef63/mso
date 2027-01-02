@@ -27,7 +27,7 @@ group("state", "device preferences", "POST", "/api/prefs");
 group("state", "setup documents and origin policy", "GET", "/integrations /integrations/embed /integrations/manager /api/integrations/setup");
 group("state", "setup and provider selection", "GET", "integrations");
 group("state", "internal socket authorization", "POST", "/api/internal/socket-policy");
-group("state", "session visibility and agent discovery", "GET", "agent-groups agent-profiles agent-profiles/browser");
+group("state", "session visibility and agent discovery", "GET", "agent-groups agent-profiles/browser");
 group("state", "actor, approvals and live catalog", "GET", "agent-tools local-agents organization");
 group("state", "profile and session stores", "POST", "agent-profiles agent-sessions");
 group("state", "thread and memory stores", "GET POST DELETE", "/api/memory /api/threads");
@@ -97,6 +97,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 164, "review standalone ownership");
+assert.equal(output.length, 163, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));

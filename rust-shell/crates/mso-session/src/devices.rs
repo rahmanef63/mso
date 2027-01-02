@@ -108,9 +108,14 @@ pub struct Device<'a> {
 impl Device<'_> {
     /// `deviceSessionValid`: signed in after the approval and after the last sign-out.
     pub fn accepts(&self, session: &Payload) -> bool {
+        self.accepts_time(session.issued_at)
+    }
+
+    /// The issued-at half of `deviceSessionValid`, for a checked session snapshot.
+    pub fn accepts_time(&self, issued_at: f64) -> bool {
         let time = |key: &str| self.row.get(key).and_then(Value::as_f64);
-        session.issued_at >= time("approvedAt").unwrap_or(0.0)
-            && time("sessionsRevokedAt").is_none_or(|revoked| session.issued_at > revoked)
+        issued_at >= time("approvedAt").unwrap_or(0.0)
+            && time("sessionsRevokedAt").is_none_or(|revoked| issued_at > revoked)
     }
 
     /// `sanitizeDeviceLabel(row.label, "approved device")`.

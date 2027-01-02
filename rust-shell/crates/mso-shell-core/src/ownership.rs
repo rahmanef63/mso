@@ -95,6 +95,7 @@ pub const ACTIVITY: &str = "/api/mcp/activity";
 
 /// Owner-only state reads on the development server. Bun keeps POST.
 pub const CHANNELS: &str = "/api/v1/channels";
+pub const AGENT_PROFILES: &str = "/api/v1/agent-profiles";
 pub const COMPOSIO_SESSION: &str = "/api/v1/integrations/composio/session";
 
 /// Exact paths, the feature asset pattern, or prefixes ending in `/*`. The first match wins; anything unlisted
@@ -140,6 +141,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (ACTIVITY, Owner::Rust),
     (CHANNELS, Owner::Rust),
     (COMPOSIO_SESSION, Owner::Rust),
+    (AGENT_PROFILES, Owner::Rust),
     (ARTCRAFT, Owner::Rust),
     (ARTCRAFT_JOBS, Owner::Rust),
     (ARTCRAFT_JOB, Owner::Rust),

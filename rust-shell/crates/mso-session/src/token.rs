@@ -10,6 +10,7 @@ pub const MIN_SECRET_LEN: usize = 32;
 
 pub struct Payload {
     pub issued_at: f64,
+    pub expires_at: f64,
     pub device_id: String,
     pub cookie_scope: String,
     pub cookie_epoch: String,
@@ -80,6 +81,7 @@ fn accept(fields: &Map<String, Value>, now_ms: f64, json: String) -> Verdict {
     }
     Verdict::Valid(Payload {
         issued_at,
+        expires_at,
         device_id: device_id.to_owned(),
         cookie_scope,
         cookie_epoch,
