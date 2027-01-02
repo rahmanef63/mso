@@ -9,6 +9,7 @@
 //! the ownership table, [`config`] resolves the state directory and [`fixture`] writes a
 //! synthetic `~/.mso`.
 
+mod account;
 mod apps;
 pub mod auth_me;
 pub mod catalog;
@@ -35,7 +36,7 @@ use axum::{
 use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
-    ownership::{AUTH_ME, FEATURES, MCP_CLIENT_METADATA, PREFS, STOCK},
+    ownership::{ACCOUNT, AUTH_ME, FEATURES, MCP_CLIENT_METADATA, PREFS, STOCK},
     service_worker, sys_api,
 };
 
@@ -97,6 +98,8 @@ pub fn app(
         .route("/api/v1/sys/audit/", any(history::read))
         .route(mso_shell_core::ownership::ACTIVITY, any(history::read))
         .route("/api/mcp/activity/", any(history::read))
+        .route(ACCOUNT, any(account::read))
+        .route(&format!("{ACCOUNT}/"), any(account::read))
         .route(AUTH_ME, any(auth_me::read))
         .route("/api/v1/features/{id}/asset/{*path}", any(reads::read))
         .route(FEATURES, any(features::read))
