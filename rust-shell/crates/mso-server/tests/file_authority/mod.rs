@@ -1,6 +1,7 @@
 //! A single synthetic issuer owns the receipt log, quota and pinned executor.
 //! All calls hold exclusive access. No network, serialization of grants, or
 //! client-provided claims about outcomes, time or quota.
+pub mod recovery;
 mod store;
 use mso_shell_core::csrf::is_cross_origin_mutation;
 use ring::{hmac, rand::SystemRandom};

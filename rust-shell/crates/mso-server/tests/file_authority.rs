@@ -8,6 +8,8 @@ mod broker;
 mod concurrency;
 #[path = "file_authority/failures.rs"]
 mod failures;
+#[path = "file_authority/restart.rs"]
+mod restart;
 use broker::{Actor::*, Broker, Fault, Intent, Op::*, Scratch, State::*, Ticket};
 use std::{
     fs,

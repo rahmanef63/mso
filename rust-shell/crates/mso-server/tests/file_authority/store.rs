@@ -19,7 +19,7 @@ const PRIVATE: Mode = Mode::S_IRWXU;
 
 pub struct Scratch {
     path: PathBuf,
-    base: File,
+    pub(super) base: File,
 }
 
 impl Scratch {
@@ -39,6 +39,15 @@ impl Scratch {
 
     pub fn path(&self) -> &std::path::Path {
         &self.path
+    }
+
+    // Persist a coordinator reference separately from the unmodified audit
+    // rows. An ID is never rebound, even if admission later fails.
+    pub fn register(&self, request: u64, bytes: &[u8]) -> io::Result<()> {
+        let mut entry = create(&self.base, &format!("request-{request}"))?;
+        entry.write_all(bytes)?;
+        entry.sync_all()?;
+        self.base.sync_all()
     }
 
     pub fn journal(&self) -> String {
