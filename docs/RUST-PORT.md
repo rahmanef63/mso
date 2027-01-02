@@ -40,6 +40,8 @@ index](./progress/2027-01-02-rust-viewer-reads.md). It serves
 [verified feature content, stock search and account metadata](./progress/2027-01-02-rust-viewer-content.md).
 It also reads the [owner update schedule](./progress/2027-01-02-rust-update-automation.md)
 using fixed Linux host probes. Preference, account and timer writes still belong to Bun.
+The [owner device listing](./progress/2027-01-02-rust-owner-devices.md)
+checks sessions and projects the public fields from one read-only snapshot.
 The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
 uses a private channel to the same Bun process that admits direct reads.
 

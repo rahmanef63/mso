@@ -16,10 +16,11 @@ The hybrid milestones below record how the shell got here; they are not the end 
 The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md),
 [OAuth discovery](./progress/2027-01-02-rust-discovery.md),
 [registration and setup preflights](./progress/2027-01-02-rust-preflight.md),
-[viewer content reads](./progress/2027-01-02-rust-viewer-content.md) and
-[owner update schedule](./progress/2027-01-02-rust-update-automation.md)
-bring development ownership to 31 of 210 explicit pairs in 141 modules.
-Rust handles 26 GETs and five OPTIONS. Bun retains 179 pairs. No implicit HEAD or alias
+[viewer content reads](./progress/2027-01-02-rust-viewer-content.md),
+[owner update schedule](./progress/2027-01-02-rust-update-automation.md) and
+[owner device listing](./progress/2027-01-02-rust-owner-devices.md)
+bring development ownership to 32 of 210 explicit pairs in 141 modules.
+Rust handles 27 GETs and five OPTIONS. Bun retains 178 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
