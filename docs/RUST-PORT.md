@@ -138,6 +138,8 @@ hyper, serde, rustls and portable-pty.
    links, credential paths, sizes and the shared read limit, under six settings.
    The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
    Bun admission, audit events and effects while both POSTs remain with Bun.
+   The [one-use admission experiment](progress/2027-01-02-rust-file-authority.md)
+   tests quota, replay, directory identity and interrupted outcomes in isolation.
 4. A passing gate only covers recorded inputs. Add Rust tests for auth refusals, error paths
    and file writes. Exec, PTY and child processes need their own tests (environment scrub,
    credential deny list, timeouts), because rust-anything does not describe how it checks them.
