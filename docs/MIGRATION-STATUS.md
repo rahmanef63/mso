@@ -11,7 +11,7 @@ The hybrid milestones below record how the shell got here; they are not the end 
 
 **Current source, 2027-01-01.** The workspace UI is SvelteKit. The default API server is still Bun. The optional Rust cockpit serves the UI and, on Linux, answers host metrics, session identification and file reads. The service worker requires an explicit matching build ID. There is no defensible single completion percentage for the new target: its remaining route groups have different scopes and no agreed weights. See the [runtime boundary](#what-a-default-install-runs) and [source composition](#core-source-composition) below. Neither is a measurement of a deployed instance.
 
-### Development handlers, 2027-01-02
+### Development reads, 2027-01-02
 
 The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md),
 [OAuth discovery](./progress/2027-01-02-rust-discovery.md),
