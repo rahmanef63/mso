@@ -14,6 +14,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 - `server` read validated account metadata without account changes
 - `server` port viewer stock search with isolated provider replay
 
+**Fixed**
+
+- `test` validate and read the synthetic audit log through one file descriptor
+
 **Tests**
 
 - `server` pass the synthetic session through private stdin
