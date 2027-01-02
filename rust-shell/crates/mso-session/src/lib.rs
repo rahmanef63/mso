@@ -38,6 +38,45 @@ pub struct SignedIn {
     pub role: Role,
 }
 
+/// The verified owner session text and the signing secret for an isolated app ticket.
+/// `Debug` redacts both fields: the secret must not reach a log line.
+#[derive(Clone)]
+pub struct OwnerPayload {
+    payload: String,
+    secret: String,
+}
+
+impl OwnerPayload {
+    pub fn payload_json(&self) -> &str {
+        &self.payload
+    }
+
+    pub fn secret(&self) -> &str {
+        &self.secret
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OwnerCheck {
+    Owner(OwnerPayload),
+    Denied,
+    AskBun(&'static str),
+}
+
+impl PartialEq for OwnerPayload {
+    fn eq(&self, other: &Self) -> bool {
+        self.payload == other.payload && self.secret == other.secret
+    }
+}
+
+impl Eq for OwnerPayload {}
+
+impl std::fmt::Debug for OwnerPayload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OwnerPayload(<redacted>)")
+    }
+}
+
 /// `getSessionContext` in `lib/auth/require-session.ts`: the first acceptable cookie wins,
 /// `__Host-session` before `session`.
 pub fn check(
@@ -90,6 +129,51 @@ fn check_candidates(
         });
     }
     Check::SignedOut
+}
+
+/// `getSessionContext` for an owner-only consumer that also needs the signed payload.
+/// The first acceptable cookie decides; a non-owner stops the search just as it does there.
+pub fn owner_payload(
+    source: &SessionSource,
+    host: Option<&str>,
+    cookie: Option<&str>,
+    now_ms: f64,
+) -> OwnerCheck {
+    let settings = match source.load(host) {
+        Ok(settings) => settings,
+        Err(reason) => return OwnerCheck::AskBun(reason),
+    };
+    let store = match devices::Store::read(&settings.device_store) {
+        Ok(store) => store,
+        Err(reason) => return OwnerCheck::AskBun(reason),
+    };
+    let Some(candidates) = cookies::session_candidates(cookie.unwrap_or_default()) else {
+        return OwnerCheck::AskBun("a cookie is not plain ASCII");
+    };
+    for candidate in candidates {
+        let payload = match token::verify(&candidate, &settings.secret, now_ms) {
+            token::Verdict::Valid(payload) => payload,
+            token::Verdict::Refused => continue,
+            token::Verdict::Unknown(reason) => return OwnerCheck::AskBun(reason),
+        };
+        if payload.cookie_scope != devices::COOKIE_SCOPE || payload.cookie_epoch != store.epoch {
+            continue;
+        }
+        let Some(device) = store.approved(&payload.device_id) else {
+            continue;
+        };
+        if !device.accepts(&payload) {
+            continue;
+        }
+        if device.role != Role::Owner {
+            return OwnerCheck::Denied;
+        }
+        return OwnerCheck::Owner(OwnerPayload {
+            payload: payload.json,
+            secret: settings.secret,
+        });
+    }
+    OwnerCheck::Denied
 }
 
 /// Answers `GET /api/auth/me`, or `None` when the request has to go to Bun.

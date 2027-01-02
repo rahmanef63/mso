@@ -17,8 +17,29 @@ fn only_explicit_settings_reads_change_owner() {
         }
         assert_eq!(
             method_owner("GET", &format!("{path}/demo/session")),
-            Owner::Bun
+            if path == SHELL_APPS {
+                Owner::Rust
+            } else {
+                Owner::Bun
+            }
         );
+    }
+    for path in [
+        "/api/v1/shell-apps/demo/session",
+        "/api/v1/shell-apps/demo/session/",
+        "/api/v1/shell-apps/[id]/session",
+    ] {
+        assert_eq!(method_owner("GET", path), Owner::Rust, "{path}");
+        for method in ["HEAD", "POST", "DELETE", "PATCH", "OPTIONS"] {
+            assert_eq!(method_owner(method, path), Owner::Bun, "{method} {path}");
+        }
+    }
+    for path in [
+        "/api/v1/shell-apps/demo/domain",
+        "/api/v1/shell-apps/demo/session/extra",
+        "/api/v1/shell-apps//session",
+    ] {
+        assert_eq!(method_owner("GET", path), Owner::Bun, "{path}");
     }
 }
 

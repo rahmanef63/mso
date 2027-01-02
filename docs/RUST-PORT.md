@@ -44,6 +44,10 @@ The [owner device listing](./progress/2027-01-02-rust-owner-devices.md)
 checks sessions and projects the public fields from one read-only snapshot.
 [Owner registry settings](./progress/2027-01-02-rust-surface-settings.md) reuse that
 live role check for shell apps and workflow embeds on the Linux development listener.
+The [shell app session handoff](./progress/2027-01-02-rust-shell-session-groups.md)
+issues the app-bound owner ticket only after the same live check and the reviewed
+loopback session registry. Agent group and SSH tunnel reads remain with Bun because
+their active process state is not on disk.
 [Integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md)
 uses the same live owner check and the setup public origin. Both temporary
 share methods remain with the single Bun index writer.

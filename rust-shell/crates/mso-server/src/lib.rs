@@ -221,6 +221,14 @@ pub fn app(
         .route(&format!("{AUTOMATION}/"), any(automation::read))
         .route(SHELL_APPS, any(surfaces::read))
         .route(&format!("{SHELL_APPS}/"), any(surfaces::read))
+        .route(
+            "/api/v1/shell-apps/{id}/session",
+            any(surfaces::session::read),
+        )
+        .route(
+            "/api/v1/shell-apps/{id}/session/",
+            any(surfaces::session::read),
+        )
         .route(WORKFLOW_EMBEDS, any(surfaces::read))
         .route(&format!("{WORKFLOW_EMBEDS}/"), any(surfaces::read))
         .route(EDITOR, any(discovery::editor))
