@@ -23,6 +23,10 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 - `test` validate and read the synthetic audit log through one file descriptor
 
+**Changed**
+
+- `host` share deterministic Skill Market revision projection across reads and locked validation
+
 **Tests**
 
 - `rust` compare backup cursor revisions and isolate preview authority
