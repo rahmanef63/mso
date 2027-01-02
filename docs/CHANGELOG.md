@@ -4,10 +4,22 @@
 Newest first. `docs/PROGRESS.md` is the source of truth for *why* a change was made;
 this is the *what*, and it is what Settings → Account → About shows as “What's new”.
 
+## 2027-01-03
+
+**Fixed**
+
+- `server` keep body slots for bodies and omit error CSP
+- `server` bound body reads and finish W4 parity residuals
+- `server` align fallback headers body limits and session lowering
+- `server` bound recursive manifest parsing and align server guards
+- `server` keep preview manifests native and align ArtCraft edge guards
+- `server` close agent card and ArtCraft review gaps
+
 ## 2027-01-02
 
 **Added**
 
+- `server` port standalone Rust agent-card and ArtCraft reads
 - `server` port standalone Rust state reads and harden fixture readers
 - `rust` serve owner transfer metadata in the development listener
 - `server` read shell app and workflow settings from a shared owner registry snapshot
@@ -22,6 +34,7 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 
 **Fixed**
 
+- `server` harden standalone agent card and ArtCraft parity
 - `server` assemble state-pack client secret fixture at runtime
 - `server` address state-pack review findings
 - `skills` harden Skill Market CLI pin checks and split pinning tests
@@ -1765,9 +1778,3 @@ this is the *what*, and it is what Settings → Account → About shows as “Wh
 **Docs**
 
 - `license` switch to PolyForm Noncommercial and add per-repo references (#155)
-
-## 2026-10-25
-
-**Added**
-
-- `agent` one live activity row and env-tunable turn budgets (#154)
