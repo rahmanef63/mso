@@ -16,6 +16,7 @@ export function snapshot(home) {
 export async function checkReads(marker, settings, prepare) {
   const f = shadowHome({ BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0", ...settings });
   const baseline = process.argv.includes("--baseline");
+  let observe;
   async function probe(port, [target, headers, status, method = "GET", error], native) {
     const r = await send(port, target, { headers, method, encoding: "base64" });
     assert.equal(r.status, status, target + " " + method + " got " + r.status);
@@ -24,15 +25,17 @@ export async function checkReads(marker, settings, prepare) {
     assert.equal(r.headers["set-cookie"], undefined);
     if (error) assert.equal(JSON.parse(Buffer.from(r.body, "base64")).error, error, target);
     if (method === "HEAD") assert.equal(r.body, "");
+    observe?.(r, native);
     return [r.status, r.body, ...fields.map(k => r.headers[k] ?? null)];
   }
   try {
-    const { cases, fallback, unported = [] } = prepare(f.home);
-    const bun = await f.start(true);
+    const { cases, fallback, unported = [], runtime = {}, afterProbe } = prepare(f.home);
+    observe = afterProbe;
+    const bun = await f.start(true, runtime);
     const before = snapshot(f.home);
     const expected = [];
     for (const test of cases) expected.push(await probe(bun.port, test, false));
-    const upstream = { MSO_BUN_ORIGIN: "http://127.0.0.1:" + bun.port };
+    const upstream = { ...runtime, MSO_BUN_ORIGIN: "http://127.0.0.1:" + bun.port };
     const uncertain = { ...upstream, OS_SESSION_SECRET: SECRET + "-different" };
     if (fallback !== undefined && !baseline) {
       const pass = await f.start(false, uncertain);
