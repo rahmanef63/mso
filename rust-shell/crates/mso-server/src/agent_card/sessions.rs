@@ -58,8 +58,8 @@ fn truthy(value: &Json) -> bool {
     }
 }
 
-fn js_units_of(value: &Json) -> Vec<u16> {
-    match value {
+fn js_units_of(value: &Json) -> Option<Vec<u16>> {
+    Some(match value {
         Json::Null => Vec::new(),
         Json::Bool(true) => "true".encode_utf16().collect(),
         Json::Bool(false) => "false".encode_utf16().collect(),
@@ -75,19 +75,24 @@ fn js_units_of(value: &Json) -> Vec<u16> {
                     out.push(b',' as u16);
                 }
                 if !matches!(item, Json::Null) {
-                    out.extend(js_units_of(item));
+                    out.extend(js_units_of(item)?);
                 }
             }
             out
         }
-        Json::Object(_) => "[object Object]".encode_utf16().collect(),
-    }
+        Json::Object(pairs) => {
+            if pairs.iter().any(|(key, _)| key == "toString") {
+                return None;
+            }
+            "[object Object]".encode_utf16().collect()
+        }
+    })
 }
 
-fn js_string(value: Option<&Json>, fallback: &str) -> String {
+fn js_string(value: Option<&Json>, fallback: &str) -> Option<String> {
     match value {
-        None | Some(Json::Null) => fallback.to_owned(),
-        Some(value) => String::from_utf16_lossy(&js_units_of(value)),
+        None | Some(Json::Null) => Some(fallback.to_owned()),
+        Some(value) => js_units_of(value).map(|units| String::from_utf16_lossy(&units)),
     }
 }
 
@@ -106,10 +111,10 @@ fn decode_utf16_at(units: &[u16], at: usize) -> (Option<char>, usize) {
     }
 }
 
-fn safe_title(value: Option<&Json>) -> (String, Vec<u16>) {
+fn safe_title(value: Option<&Json>) -> Option<(String, Vec<u16>)> {
     let raw = match value {
         None | Some(Json::Null) => "MSO Agent session".encode_utf16().collect(),
-        Some(value) => js_units_of(value),
+        Some(value) => js_units_of(value)?,
     };
     // /[\r\n\t]+/g -> " "
     let mut replaced: Vec<u16> = Vec::with_capacity(raw.len());
@@ -149,7 +154,7 @@ fn safe_title(value: Option<&Json>) -> (String, Vec<u16>) {
     if collapsed.len() > 120 {
         collapsed.truncate(120);
     }
-    (String::from_utf16_lossy(&collapsed), collapsed)
+    Some((String::from_utf16_lossy(&collapsed), collapsed))
 }
 
 fn nfkd(text: &str) -> String {
@@ -387,7 +392,7 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
         }
     }
     let source_is_cli = raw.get("source").and_then(Json::as_str) == Some("cli");
-    let (title, title_units) = safe_title(raw.get("title"));
+    let (title, title_units) = safe_title(raw.get("title")).ok_or(())?;
     let title_source = raw.get("titleSource");
     let default_or_manual = match title_source {
         Some(value) if truthy(value) => {
@@ -405,10 +410,10 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
             .any(|prefix| lower.starts_with(prefix))
         }
     };
-    let name_raw = raw
-        .get("name")
-        .map(|v| js_string(Some(v), ""))
-        .unwrap_or_default();
+    let name_raw = match raw.get("name") {
+        Some(value) => js_string(Some(value), "").ok_or(())?,
+        None => String::new(),
+    };
     let normalized = normalize_agent_session_name(&name_raw);
     let name = if normalized.is_empty() {
         legacy_agent_session_name(id)
@@ -515,7 +520,7 @@ fn session_cwd_ref_match(cwd: Option<&str>, ref_value: &str) -> bool {
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    base.eq_ignore_ascii_case(query)
+    base.to_lowercase() == query.to_lowercase()
 }
 
 fn choose_record(records: Vec<Record>, ref_value: &str) -> Result<SessionCard, ()> {
@@ -658,7 +663,7 @@ pub(crate) fn choose_for_test(
     let records = records
         .into_iter()
         .map(|(id, title, updated_at)| {
-            let (title, title_units) = safe_title(Some(&Json::String(title)));
+            let (title, title_units) = safe_title(Some(&Json::String(title))).unwrap();
             Record {
                 id,
                 title,
@@ -698,12 +703,22 @@ mod tests {
             agent_session_label("Luna!", "  Beta   Session  ", None),
             "luna-beta-session"
         );
-        assert_eq!(safe_title(Some(&Json::String("a\n\tb".into()))).0, "a b");
+        assert_eq!(
+            safe_title(Some(&Json::String("a\n\tb".into()))).unwrap().0,
+            "a b"
+        );
         let long = "x".repeat(130);
-        assert_eq!(safe_title(Some(&Json::String(long))).0.chars().count(), 120);
+        assert_eq!(
+            safe_title(Some(&Json::String(long)))
+                .unwrap()
+                .0
+                .chars()
+                .count(),
+            120
+        );
         let mut astral = "x".repeat(119);
         astral.push('\u{1f600}');
-        let (_, units) = safe_title(Some(&Json::String(astral)));
+        let (_, units) = safe_title(Some(&Json::String(astral))).unwrap();
         assert_eq!(units.len(), 120);
         assert_eq!(units[119], 0xd83d);
         assert_eq!(
@@ -711,18 +726,32 @@ mod tests {
             format!("\"{}\\ud83d\"", "x".repeat(119))
         );
         assert_eq!(
-            safe_title(Some(&Json::Array(vec![Json::string("Alpha")]))).0,
+            safe_title(Some(&Json::Array(vec![Json::string("Alpha")])))
+                .unwrap()
+                .0,
             "Alpha"
         );
         assert_eq!(
-            js_string(Some(&Json::Object(Vec::new())), ""),
+            js_string(Some(&Json::Object(Vec::new())), "").unwrap(),
             "[object Object]"
         );
+        assert!(js_string(
+            Some(&Json::Object(vec![(
+                "toString".to_owned(),
+                Json::string("x")
+            )])),
+            ""
+        )
+        .is_none());
         assert_eq!(
             clean_ref("-20260102_010203_abcdef01"),
             "20260102_010203_abcdef01"
         );
         assert_eq!(clean_ref("-other"), "-other");
+        assert!(session_cwd_ref_match(
+            Some("/tmp/\u{00dc}ber"),
+            "\u{00fc}ber"
+        ));
     }
 
     #[test]

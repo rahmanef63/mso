@@ -583,6 +583,20 @@ async fn artcraft_routes_enforce_roles_params_methods_and_symlinks() {
         serde_json::from_slice::<serde_json::Value>(&body).unwrap()["error"],
         "not_ported"
     );
+    let oversized = vec![b'x'; 1024 * 1024 + 1];
+    let request = Request::builder()
+        .method("POST")
+        .uri("/api/v1/artcraft/jobs")
+        .header(header::HOST, "mso.example.com")
+        .header("cookie", &owner)
+        .header("sec-fetch-site", "same-origin")
+        .header(header::CONTENT_LENGTH, oversized.len())
+        .body(Body::from(oversized))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    assert_eq!(response.headers()[header::CONNECTION], "close");
 
     std::env::set_var("NEXT_PUBLIC_OS_DEMO", "1");
     let (status, _, body) = call(&app, "GET", "/api/v1/artcraft", &[("cookie", &owner)]).await;

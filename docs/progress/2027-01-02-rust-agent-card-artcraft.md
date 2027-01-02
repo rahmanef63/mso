@@ -41,7 +41,9 @@ selector failure becomes the exact 404 `session_not_found`. Session JSON is
 parsed with JavaScript UTF-16 string preservation: a lone surrogate or a
 120-unit title slice that splits an astral pair remains in the title units and
 serializes as `\ud83d` exactly like Bun, while `String(value)` covers arrays and
-objects and a retained null event rejects the file as Bun's normalizer does.
+objects, rejects an own non-callable `toString` like Bun, and a retained null
+event rejects the file as Bun's normalizer does. Session JSON is bounded at 4096
+nested levels.
 
 State reads match Bun's file semantics where Bun follows links:
 `install-state.json` and `jobs.json` are bounded at 64 MiB and malformed JSON
@@ -51,22 +53,23 @@ limited to the ArtCraft read shapes; the relay preserves the request method and
 body (including unported `POST`/`DELETE` on `AskBun`), and `artifact` uses its
 dedicated streaming relay rather than the JSON allowlist. With Bun stopped
 those cases return an unmarked 502. Preview manifests parse lone surrogates
-natively; only a manifest over 16 MiB or nested past the parser depth uses the
-pre-validated loopback fallback, which checks cache/root containment before
-forwarding and streams the response without a total transfer timeout. Native
-artifacts stream from the opened descriptor without a 64 MiB buffer or cap;
-a cache descendant whose opened descriptor path escapes the ArtCraft root or
+and 520-level nesting natively (bounded at 64 MiB and 4096 levels; beyond that
+they fail closed as not found) and preview artifacts never delegate artifact
+bytes: they stream from the opened descriptor without a 64 MiB buffer or cap.
+A cache descendant whose opened descriptor path escapes the ArtCraft root or
 cache is rejected as `Artifact resolved outside cache directory`, including
 when reached through a symlinked directory, and `Content-Length` comes from the
-opened file metadata. Job sorting with a missing `createdAt` delegates to Bun
-to match its comparator throw timing. Invalid or lone-surrogate MIME headers
-return the JSON `artifact read failed` 500 error instead of a bare status.
-Array prototype lookups include the ES2023 helpers (`toReversed`, `toSorted`,
-`toSpliced`, `with`), and duplicate JSON object keys are indexed so parsing
-stays linear. The memory probe runs only the fixed `ps` and
-`systemd-run --user --scope -p MemoryMax=64M true` commands with a scrubbed
-environment, 3 to 5 second timeouts and incrementally bounded output capped
-at 4 MiB; the 30 second probe cache matches the Bun module cache.
+opened file metadata. Unported mutation bodies over the shared 1 MiB server
+limit return the bare `413` with connection close before CSRF/auth. Job sorting
+with a missing `createdAt` delegates to Bun to match its comparator throw
+timing. Invalid or lone-surrogate MIME headers return the JSON `artifact read
+failed` 500 error instead of a bare status. Array prototype lookups include the
+ES2023 helpers (`toReversed`, `toSorted`, `toSpliced`, `with`), and duplicate
+JSON object keys are indexed so parsing stays linear. The memory probe runs
+only the fixed `ps` and `systemd-run --user --scope -p MemoryMax=64M true`
+commands with a scrubbed environment, 3 to 5 second timeouts and incrementally
+bounded output capped at 4 MiB; the 30 second probe cache matches the Bun
+module cache.
 
 ## Reproduce
 
@@ -91,7 +94,7 @@ across 21 disposable homes with Bun stopped, covering four roles, demo mode,
 20-app catalog filters, install-state and job store shapes, JavaScript
 prototype lookups, traversal and symlink attacks, scope isolation, artifact
 headers and bodies, method and CSRF rejections, directory side effects,
-uncertain-session, native lone-surrogate preview, deep-manifest fallback and
+uncertain-session, native lone-surrogate and deep-manifest previews and
 canonical root containment. Its synthetic `ps` and `systemd-run` wrappers verified the fixed
 command set and that the session secret never reached a child process; dynamic
 timestamp and live memory fields are shape-checked and masked for comparison.

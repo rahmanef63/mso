@@ -13,7 +13,7 @@ use super::{
 };
 
 pub const MAX_STATE_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_PREVIEW_JSON_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_PREVIEW_JSON_BYTES: u64 = MAX_STATE_BYTES;
 
 pub enum Parsed<T> {
     Value(T),
@@ -384,7 +384,6 @@ fn open_nofollow(path: &Path) -> Option<File> {
 enum PreviewJson {
     Found(Json),
     Missing,
-    Fallback,
 }
 
 fn read_preview_json(path: &Path) -> PreviewJson {
@@ -394,11 +393,8 @@ fn read_preview_json(path: &Path) -> PreviewJson {
     let Ok(metadata) = file.metadata() else {
         return PreviewJson::Missing;
     };
-    if !metadata.is_file() {
+    if !metadata.is_file() || metadata.len() > MAX_PREVIEW_JSON_BYTES {
         return PreviewJson::Missing;
-    }
-    if metadata.len() > MAX_PREVIEW_JSON_BYTES {
-        return PreviewJson::Fallback;
     }
     let mut bytes = Vec::new();
     if file
@@ -409,12 +405,11 @@ fn read_preview_json(path: &Path) -> PreviewJson {
         return PreviewJson::Missing;
     }
     if bytes.len() as u64 > MAX_PREVIEW_JSON_BYTES {
-        return PreviewJson::Fallback;
+        return PreviewJson::Missing;
     }
     match ordered_json::parse_js(&bytes) {
         Ok(value) => PreviewJson::Found(value),
-        Err(ParseError::Invalid) => PreviewJson::Missing,
-        Err(ParseError::Unsupported) => PreviewJson::Fallback,
+        Err(ParseError::Invalid | ParseError::Unsupported) => PreviewJson::Missing,
     }
 }
 
@@ -493,7 +488,6 @@ pub enum PreviewResolution {
 pub enum PreviewFailure {
     Path(PathError),
     Internal,
-    Fallback,
 }
 
 fn clean_scope(scope: &Scope) -> Result<Scope, PathError> {
@@ -520,14 +514,6 @@ pub fn resolve_artifact(
     let payload = match read_preview_json(&preview_file) {
         PreviewJson::Found(payload) => payload,
         PreviewJson::Missing => return Ok(PreviewResolution::NotFound),
-        PreviewJson::Fallback => {
-            // Pre-validate the requested artifact containment before asking Bun to
-            // parse an oversized/deep manifest; Bun still rechecks its own view.
-            if checked_artifact_paths(dirs, &dir, &full_path)?.is_none() {
-                return Ok(PreviewResolution::NotFound);
-            }
-            return Err(PreviewFailure::Fallback);
-        }
     };
     if payload.as_object().is_none() {
         return Ok(PreviewResolution::NotFound);

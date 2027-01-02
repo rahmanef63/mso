@@ -25,8 +25,47 @@ use paths::PathError;
 use state::{JobLookup, ListJobsError, Parsed, PreviewFailure, PreviewResolution};
 
 const MARKER: &str = "artcraft";
+const BODY_LIMIT: usize = 1024 * 1024;
 
 type RouteState = (Arc<SessionSource>, BunOrigin);
+
+fn body_too_large() -> Response {
+    Response::builder()
+        .status(StatusCode::PAYLOAD_TOO_LARGE)
+        .header(header::CONNECTION, "close")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header("strict-transport-security", "max-age=31536000")
+        .header(
+            "permissions-policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
+        )
+        .header("x-robots-tag", "noindex, nofollow, noarchive")
+        .body(Body::empty())
+        .unwrap_or_else(|_| StatusCode::PAYLOAD_TOO_LARGE.into_response())
+}
+
+async fn read_mutation_body(
+    method: &Method,
+    headers: &HeaderMap,
+    body: Body,
+) -> Result<Bytes, Response> {
+    if let Some(length) = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        if length > BODY_LIMIT as u64 {
+            return Err(body_too_large());
+        }
+    }
+    if method == Method::POST || method == Method::DELETE {
+        return axum::body::to_bytes(body, BODY_LIMIT)
+            .await
+            .map_err(|_| body_too_large());
+    }
+    Ok(Bytes::new())
+}
 
 fn base_response(status: StatusCode, body: Vec<u8>, content_type: &str) -> Response {
     let mut response = Response::builder()
@@ -164,6 +203,7 @@ async fn forward(
         header::CONTENT_TYPE,
         header::ORIGIN,
         "sec-fetch-site".parse::<header::HeaderName>().unwrap(),
+        "x-forwarded-host".parse::<header::HeaderName>().unwrap(),
         "x-forwarded-proto".parse::<header::HeaderName>().unwrap(),
     ] {
         for value in headers.get_all(&key) {
@@ -286,10 +326,21 @@ async fn forward_artifact(
                 if done {
                     return None;
                 }
-                match upstream.chunk().await {
-                    Ok(Some(chunk)) => Some((Ok::<_, std::io::Error>(chunk), (upstream, false))),
-                    Ok(None) => None,
-                    Err(error) => Some((Err(std::io::Error::other(error)), (upstream, true))),
+                match tokio::time::timeout(std::time::Duration::from_secs(30), upstream.chunk())
+                    .await
+                {
+                    Ok(Ok(Some(chunk))) => {
+                        Some((Ok::<_, std::io::Error>(chunk), (upstream, false)))
+                    }
+                    Ok(Ok(None)) => None,
+                    Ok(Err(error)) => Some((Err(std::io::Error::other(error)), (upstream, true))),
+                    Err(_) => Some((
+                        Err(std::io::Error::new(
+                            std::io::ErrorKind::TimedOut,
+                            "upstream read timeout",
+                        )),
+                        (upstream, true),
+                    )),
                 }
             });
         Body::from_stream(stream)
@@ -432,8 +483,12 @@ pub(crate) async fn jobs_list(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
-    body: Bytes,
+    body: Body,
 ) -> Response {
+    let body = match read_mutation_body(&method, &headers, body).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
     if method == Method::POST {
         if let Some(response) = csrf_rejection(&method, &headers) {
             return response;
@@ -503,8 +558,12 @@ pub(crate) async fn job_item(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
-    body: Bytes,
+    body: Body,
 ) -> Response {
+    let body = match read_mutation_body(&method, &headers, body).await {
+        Ok(body) => body,
+        Err(response) => return response,
+    };
     let unported_delete = method == Method::DELETE;
     if unported_delete {
         if let Some(response) = csrf_rejection(&method, &headers) {
@@ -563,7 +622,6 @@ enum ArtifactOutcome {
     Path(PathError),
     NotFound,
     Internal,
-    Fallback,
 }
 
 fn read_artifact_file(resolved: state::ResolvedArtifact) -> Result<ArtifactOutcome, ()> {
@@ -651,7 +709,6 @@ pub(crate) async fn artifact(
         match state::resolve_artifact(&dirs, &scope, &key, &file) {
             Err(PreviewFailure::Path(error)) => ArtifactOutcome::Path(error),
             Err(PreviewFailure::Internal) => ArtifactOutcome::Internal,
-            Err(PreviewFailure::Fallback) => ArtifactOutcome::Fallback,
             Ok(PreviewResolution::NotFound) => ArtifactOutcome::NotFound,
             Ok(PreviewResolution::Ready(resolved)) => match read_artifact_file(resolved) {
                 Ok(outcome) => outcome,
@@ -669,9 +726,6 @@ pub(crate) async fn artifact(
         Ok(ArtifactOutcome::Path(error)) => return path_error(&error),
         Ok(ArtifactOutcome::NotFound) => {
             return native_error(StatusCode::NOT_FOUND, "artifact not found or unauthorized")
-        }
-        Ok(ArtifactOutcome::Fallback) => {
-            return forward_artifact(bun, head, target(&uri), headers).await
         }
         Ok(ArtifactOutcome::Internal) | Err(_) => {
             return native_error(StatusCode::INTERNAL_SERVER_ERROR, "artifact read failed")

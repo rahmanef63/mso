@@ -135,6 +135,7 @@ fn parse_with(bytes: &[u8], allow_lone_surrogates: bool) -> Result<Json, ParseEr
         at: 0,
         depth: 0,
         allow_lone_surrogates,
+        max_depth: if allow_lone_surrogates { 4096 } else { 512 },
     };
     parser.skip();
     let value = parser.value()?;
@@ -150,6 +151,7 @@ struct Parser<'a> {
     at: usize,
     depth: usize,
     allow_lone_surrogates: bool,
+    max_depth: usize,
 }
 
 impl Parser<'_> {
@@ -196,7 +198,7 @@ impl Parser<'_> {
 
     fn enter(&mut self) -> Result<(), ParseError> {
         self.depth += 1;
-        if self.depth > 512 {
+        if self.depth > self.max_depth {
             return Err(ParseError::Unsupported);
         }
         Ok(())
@@ -250,7 +252,8 @@ impl Parser<'_> {
             let key = if self.allow_lone_surrogates {
                 match self.string_js()? {
                     Json::String(key) => key,
-                    _ => return Err(ParseError::Unsupported),
+                    Json::String16(units) => String::from_utf16_lossy(&units),
+                    _ => return Err(ParseError::Invalid),
                 }
             } else {
                 self.string()?
@@ -655,5 +658,6 @@ mod tests {
             to_string(&parse_js(br#""\ud83d\ude00""#).unwrap()),
             "\"\u{1f600}\""
         );
+        assert!(parse_js(br#"{"\ud83d":1}"#).is_ok());
     }
 }

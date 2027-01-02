@@ -105,9 +105,8 @@ export async function runEdgeChecks() {
     fallback.close();
   }
 
-  // A lone-surrogate preview manifest is parsed natively and matches Bun. A
-  // manifest nested past the native parser depth uses the pre-validated loopback
-  // fallback while Bun is healthy and fails closed offline.
+  // Lone-surrogate and deeply nested preview manifests stay native and match
+  // Bun without delegating artifact bytes.
   const surrogate = newHome();
   try {
     ensureDirs(surrogate);
@@ -135,27 +134,17 @@ export async function runEdgeChecks() {
     assert.equal(bunReply.status, 200);
     assert.equal(bunDeep.status, 200);
     const portRust = await freePort();
-    const rust = await startServer("rust", surrogate, portRust, false, {
-      MSO_BUN_ORIGIN: `http://127.0.0.1:${portBun}`,
-    });
+    const rust = await startServer("rust", surrogate, portRust, false);
     const rustReply = await request(portRust, ["GET", url, viewer]);
     assert.equal(rustReply.handler, "artcraft", "lone-surrogate preview stays native");
     assert.deepEqual({ ...view(rustReply), handler: bunReply.handler }, bunReply,
       "native preview response matches Bun");
     const rustDeep = await request(portRust, ["GET", deepUrl, viewer]);
-    assert.equal(rustDeep.handler, null, "deep manifest fallback must not carry the native marker");
-    assert.deepEqual(view(rustDeep), bunDeep, "deep manifest fallback response matches Bun");
+    assert.equal(rustDeep.handler, "artcraft", "deep manifest preview stays native");
+    assert.deepEqual({ ...view(rustDeep), handler: bunDeep.handler }, bunDeep,
+      "deep manifest preview response matches Bun");
     await stop(rust);
     await stop(bun);
-    const offlinePort = await freePort();
-    const offline = await startServer("rust", surrogate, offlinePort, false, {
-      MSO_BUN_ORIGIN: "http://127.0.0.1:1",
-    });
-    const refused = await request(offlinePort, ["GET", deepUrl, viewer]);
-    assert.equal(refused.status, 502);
-    assert.equal(refused.handler, null);
-    assert.equal(refused.body, "");
-    await stop(offline);
   } finally {
     surrogate.close();
   }
