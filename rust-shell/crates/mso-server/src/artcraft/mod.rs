@@ -28,45 +28,7 @@ const MARKER: &str = "artcraft";
 
 type RouteState = (Arc<SessionSource>, BunOrigin);
 
-fn baseline_security(response: &mut Response) {
-    for (name, value) in [
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-        (
-            header::HeaderName::from_static("strict-transport-security"),
-            "max-age=31536000",
-        ),
-        (
-            header::HeaderName::from_static("permissions-policy"),
-            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
-        ),
-        (
-            header::HeaderName::from_static("x-robots-tag"),
-            "noindex, nofollow, noarchive",
-        ),
-    ] {
-        if !response.headers().contains_key(&name) {
-            response
-                .headers_mut()
-                .insert(name, HeaderValue::from_static(value));
-        }
-    }
-}
-
-async fn read_mutation_body(
-    method: &Method,
-    headers: &HeaderMap,
-    body: Body,
-) -> Result<Bytes, Response> {
-    if crate::body_limit_exceeded(headers) {
-        return Err(crate::body_too_large());
-    }
-    if method == Method::POST || method == Method::DELETE {
-        return axum::body::to_bytes(body, crate::BODY_LIMIT)
-            .await
-            .map_err(|_| crate::body_too_large());
-    }
-    Ok(Bytes::new())
-}
+use crate::baseline_security;
 
 fn base_response(status: StatusCode, body: Vec<u8>, content_type: &str) -> Response {
     let mut response = Response::builder()
@@ -237,10 +199,7 @@ async fn forward(
     let mut response = response
         .body(Body::from(body))
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
-    response.headers_mut().insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
+    baseline_security(&mut response);
     response
 }
 
@@ -339,9 +298,11 @@ async fn forward_artifact(
             });
         Body::from_stream(stream)
     };
-    builder
+    let mut response = builder
         .body(body)
-        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
+    baseline_security(&mut response);
+    response
 }
 
 async fn authorize_request(
@@ -399,9 +360,10 @@ pub(crate) async fn catalog(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: Body,
 ) -> Response {
-    if crate::body_limit_exceeded(&headers) {
-        return crate::body_too_large();
+    if let Err(response) = crate::guard_body(&headers, body).await {
+        return response;
     }
     if method != Method::GET && method != Method::HEAD {
         return reject_method(method, headers, "GET, HEAD");
@@ -482,7 +444,7 @@ pub(crate) async fn jobs_list(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    let body = match read_mutation_body(&method, &headers, body).await {
+    let body = match crate::guard_body(&headers, body).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -520,7 +482,7 @@ pub(crate) async fn jobs_list(
         match state::read_jobs(&dirs) {
             Parsed::Unsupported => JobsOutcome::Fallback,
             Parsed::Value(jobs) => {
-                match state::list_jobs(jobs.as_ref(), tenant.as_deref(), project.as_deref()) {
+                match state::list_jobs(jobs, tenant.as_deref(), project.as_deref()) {
                     Ok(jobs) => JobsOutcome::Ready(jobs),
                     Err(ListJobsError::Fallback) => JobsOutcome::Fallback,
                     Err(ListJobsError::Internal) => JobsOutcome::Internal,
@@ -557,7 +519,7 @@ pub(crate) async fn job_item(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    let body = match read_mutation_body(&method, &headers, body).await {
+    let body = match crate::guard_body(&headers, body).await {
         Ok(body) => body,
         Err(response) => return response,
     };
@@ -675,9 +637,10 @@ pub(crate) async fn artifact(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: Body,
 ) -> Response {
-    if crate::body_limit_exceeded(&headers) {
-        return crate::body_too_large();
+    if let Err(response) = crate::guard_body(&headers, body).await {
+        return response;
     }
     if method != Method::GET && method != Method::HEAD {
         return reject_method(method, headers, "GET, HEAD");

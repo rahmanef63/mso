@@ -33,20 +33,11 @@ fn json_reply(
 }
 
 fn secured(mut response: Response) -> Response {
-    for (name, value) in [
-        ("x-mso-native-handler", "agent_card"),
-        ("x-content-type-options", "nosniff"),
-        ("strict-transport-security", "max-age=31536000"),
-        (
-            "permissions-policy",
-            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
-        ),
-        ("x-robots-tag", "noindex, nofollow, noarchive"),
-    ] {
-        response
-            .headers_mut()
-            .insert(name, HeaderValue::from_static(value));
-    }
+    response.headers_mut().insert(
+        "x-mso-native-handler",
+        HeaderValue::from_static("agent_card"),
+    );
+    crate::baseline_security(&mut response);
     response
 }
 
@@ -86,9 +77,10 @@ pub(crate) async fn read(
     method: Method,
     uri: Uri,
     headers: HeaderMap,
+    body: Body,
 ) -> Response {
-    if crate::body_limit_exceeded(&headers) {
-        return crate::body_too_large();
+    if let Err(response) = crate::guard_body(&headers, body).await {
+        return response;
     }
     if method != Method::GET && method != Method::HEAD {
         let mut response = json_reply(

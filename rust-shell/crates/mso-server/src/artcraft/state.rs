@@ -155,15 +155,15 @@ pub fn read_jobs(dirs: &Dirs) -> Parsed<Option<Jobs>> {
         Err(ParseError::Invalid) => return Parsed::Value(None),
         Err(ParseError::Unsupported) => return Parsed::Unsupported,
     };
-    if !matches!(parsed, Json::Object(_)) {
-        return Parsed::Value(None);
-    }
-    let Some(jobs) = parsed.get("jobs") else {
+    let Json::Object(mut pairs) = parsed else {
         return Parsed::Value(None);
     };
-    match jobs {
-        Json::Object(pairs) => Parsed::Value(Some(Jobs::Object(pairs.clone()))),
-        Json::Array(items) => Parsed::Value(Some(Jobs::Array(items.clone()))),
+    let Some(index) = pairs.iter().position(|(key, _)| key == "jobs") else {
+        return Parsed::Value(None);
+    };
+    match std::mem::replace(&mut pairs[index].1, Json::Null) {
+        Json::Object(jobs) => Parsed::Value(Some(Jobs::Object(jobs))),
+        Json::Array(jobs) => Parsed::Value(Some(Jobs::Array(jobs))),
         _ => Parsed::Value(None),
     }
 }
@@ -302,6 +302,26 @@ fn job_field<'a>(job: &'a Json, key: &str) -> Result<Option<&'a str>, ()> {
     }
 }
 
+fn sortable_iso_timestamp(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() < 20 || bytes[bytes.len() - 1] != b'Z' {
+        return false;
+    }
+    for (index, &byte) in bytes.iter().enumerate() {
+        let valid = match index {
+            4 | 7 => byte == b'-',
+            10 => byte == b'T',
+            13 | 16 => byte == b':',
+            _ if index < 19 => byte.is_ascii_digit(),
+            _ => byte.is_ascii_digit() || matches!(byte, b'.' | b'Z'),
+        };
+        if !valid {
+            return false;
+        }
+    }
+    true
+}
+
 #[derive(Debug)]
 pub enum ListJobsError {
     Internal,
@@ -309,19 +329,19 @@ pub enum ListJobsError {
 }
 
 pub fn list_jobs(
-    jobs: Option<&Jobs>,
+    jobs: Option<Jobs>,
     tenant_id: Option<&str>,
     project_id: Option<&str>,
 ) -> Result<Vec<Json>, ListJobsError> {
     let tenant = tenant_id.filter(|value| !value.is_empty());
     let project = project_id.filter(|value| !value.is_empty());
-    let values: Vec<&Json> = match jobs {
+    let values: Vec<Json> = match jobs {
         None => Vec::new(),
         Some(Jobs::Object(pairs)) => {
-            let mut indices: Vec<(u32, &Json)> = Vec::new();
-            let mut rest: Vec<&Json> = Vec::new();
+            let mut indices: Vec<(u32, Json)> = Vec::new();
+            let mut rest: Vec<Json> = Vec::new();
             for (key, value) in pairs {
-                match array_index(key) {
+                match array_index(&key) {
                     Some(index) => indices.push((index as u32, value)),
                     None => rest.push(value),
                 }
@@ -333,21 +353,21 @@ pub fn list_jobs(
                 .chain(rest)
                 .collect()
         }
-        Some(Jobs::Array(items)) => items.iter().collect(),
+        Some(Jobs::Array(items)) => items,
     };
     let mut filtered: Vec<Json> = Vec::new();
     for job in values {
         if let Some(wanted) = tenant {
-            if job_field(job, "tenantId").map_err(|_| ListJobsError::Internal)? != Some(wanted) {
+            if job_field(&job, "tenantId").map_err(|_| ListJobsError::Internal)? != Some(wanted) {
                 continue;
             }
         }
         if let Some(wanted) = project {
-            if job_field(job, "projectId").map_err(|_| ListJobsError::Internal)? != Some(wanted) {
+            if job_field(&job, "projectId").map_err(|_| ListJobsError::Internal)? != Some(wanted) {
                 continue;
             }
         }
-        filtered.push(job.clone());
+        filtered.push(job);
     }
     if filtered.len() > 1 {
         let dates: Vec<&str> = filtered
@@ -355,11 +375,7 @@ pub fn list_jobs(
             .map(|job| job.get("createdAt").and_then(Json::as_str))
             .collect::<Option<Vec<_>>>()
             .ok_or(ListJobsError::Fallback)?;
-        if dates.iter().any(|value| {
-            !value.bytes().all(|byte| {
-                byte.is_ascii_digit() || matches!(byte, b'-' | b':' | b'.' | b'T' | b'Z' | b'+')
-            })
-        }) {
+        if dates.iter().any(|value| !sortable_iso_timestamp(value)) {
             return Err(ListJobsError::Fallback);
         }
         filtered.sort_by(|a, b| {
@@ -617,7 +633,7 @@ mod tests {
             ("b".into(), Json::object(vec![])),
         ]);
         assert!(matches!(
-            list_jobs(Some(&jobs), None, None),
+            list_jobs(Some(jobs), None, None),
             Err(ListJobsError::Fallback)
         ));
     }
@@ -644,10 +660,18 @@ mod tests {
                 ]),
             ),
         ]);
-        let all = list_jobs(Some(&jobs), None, None).unwrap();
+        let all = list_jobs(Some(jobs.clone()), None, None).unwrap();
         assert_eq!(all[0].get("id").and_then(Json::as_str), Some("b"));
-        let scoped = list_jobs(Some(&jobs), Some("t1"), Some("")).unwrap();
+        let scoped = list_jobs(Some(jobs), Some("t1"), Some("")).unwrap();
         assert_eq!(scoped.len(), 1);
         assert_eq!(scoped[0].get("id").and_then(Json::as_str), Some("a"));
+    }
+
+    #[test]
+    fn timestamp_fast_path_accepts_only_utc_iso_shape() {
+        assert!(sortable_iso_timestamp("2026-01-01T00:00:00.000Z"));
+        assert!(!sortable_iso_timestamp("2026-01-01T00:00:00.000+05:00"));
+        assert!(!sortable_iso_timestamp("2026-01-01T00:00:00.000-05:00"));
+        assert!(!sortable_iso_timestamp("a"));
     }
 }

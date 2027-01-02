@@ -118,6 +118,43 @@ pub(crate) fn body_limit_exceeded(headers: &axum::http::HeaderMap) -> bool {
         .is_some_and(|length| length > BODY_LIMIT as u64)
 }
 
+pub(crate) fn baseline_security(response: &mut axum::response::Response) {
+    use axum::http::{header, HeaderName, HeaderValue};
+    for (name, value) in [
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (
+            HeaderName::from_static("strict-transport-security"),
+            "max-age=31536000",
+        ),
+        (
+            HeaderName::from_static("permissions-policy"),
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), clipboard-write=(self)",
+        ),
+        (
+            HeaderName::from_static("x-robots-tag"),
+            "noindex, nofollow, noarchive",
+        ),
+    ] {
+        if !response.headers().contains_key(&name) {
+            response
+                .headers_mut()
+                .insert(name, HeaderValue::from_static(value));
+        }
+    }
+}
+
+pub(crate) async fn guard_body(
+    headers: &axum::http::HeaderMap,
+    body: axum::body::Body,
+) -> Result<axum::body::Bytes, axum::response::Response> {
+    if body_limit_exceeded(headers) {
+        return Err(body_too_large());
+    }
+    axum::body::to_bytes(body, BODY_LIMIT)
+        .await
+        .map_err(|_| body_too_large())
+}
+
 pub(crate) fn body_too_large() -> axum::response::Response {
     use axum::{
         http::{header, StatusCode},

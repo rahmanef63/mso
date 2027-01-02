@@ -157,35 +157,8 @@ fn safe_title(value: Option<&Json>) -> Option<(String, Vec<u16>)> {
     Some((String::from_utf16_lossy(&collapsed), collapsed))
 }
 
-fn is_combining(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{0300}'..='\u{036f}'
-            | '\u{1ab0}'..='\u{1aff}'
-            | '\u{1dc0}'..='\u{1dff}'
-            | '\u{20d0}'..='\u{20ff}'
-            | '\u{fe20}'..='\u{fe2f}'
-    )
-}
-
 fn js_lowercase(value: &str) -> String {
-    let lowered = value.to_lowercase();
-    let chars: Vec<char> = lowered.chars().collect();
-    let mut out = String::with_capacity(lowered.len());
-    for (index, &ch) in chars.iter().enumerate() {
-        if ch == '\u{03c3}' {
-            let previous = chars[..index].iter().rev().find(|ch| !is_combining(**ch));
-            let next = chars[index + 1..].iter().find(|ch| !is_combining(**ch));
-            if previous.is_some_and(|ch| ch.is_alphabetic())
-                && !next.is_some_and(|ch| ch.is_alphabetic())
-            {
-                out.push('\u{03c2}');
-                continue;
-            }
-        }
-        out.push(ch);
-    }
-    out
+    value.to_lowercase()
 }
 
 fn nfkd(text: &str) -> String {
@@ -404,8 +377,9 @@ fn read_session_file(root: &Path, id: &str) -> Result<Option<Record>, ()> {
         return Err(());
     }
     let raw = ordered_json::parse_js(&bytes).map_err(|_| ())?;
-    let object = raw.as_object().ok_or(())?;
-    let raw = Json::Object(object.to_vec());
+    if raw.as_object().is_none() {
+        return Err(());
+    }
     if raw.get("id").and_then(Json::as_str) != Some(id) {
         return Err(());
     }
