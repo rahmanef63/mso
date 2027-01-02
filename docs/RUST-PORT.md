@@ -136,6 +136,8 @@ hyper, serde, rustls and portable-pty.
    for `auth/me`, where the device store also changes between requests.
    [`rust-port-compare-files.mjs`](../scripts/rust-port-compare-files.mjs) covers file reads: roots,
    links, credential paths, sizes and the shared read limit, under six settings.
+   The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
+   Bun admission, audit events and effects while both POSTs remain with Bun.
 4. A passing gate only covers recorded inputs. Add Rust tests for auth refusals, error paths
    and file writes. Exec, PTY and child processes need their own tests (environment scrub,
    credential deny list, timeouts), because rust-anything does not describe how it checks them.
