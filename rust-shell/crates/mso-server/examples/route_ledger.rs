@@ -2,7 +2,8 @@
 use mso_shell_core::{
     changelog, fs_files,
     ownership::{
-        method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, PACKAGES, PREFLIGHT_ONLY, ROUTES,
+        method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, MCP_PREFLIGHT, PACKAGES, PREFLIGHT_ONLY,
+        ROUTES,
     },
     service_worker, sys_api,
 };
@@ -16,13 +17,16 @@ fn main() {
     assert_eq!(pairs.len(), 210, "review changed Bun denominator");
     let mut native = 0;
     let paired = std::env::args().any(|a| a == "--paired");
+    let audit = std::env::args().any(|a| a == "--paired-preflight");
     let extra = if paired {
         "\tpaired_package_reader"
     } else {
         ""
     };
+    let label = if audit { "\tpaired_mcp_preflight" } else { "" };
+    let mut preflights = 0;
     let mut paired_count = 0;
-    println!("method\tpath\tdev_owner\tlinux_cockpit\tdefault_install{extra}");
+    println!("method\tpath\tdev_owner\tlinux_cockpit\tdefault_install{extra}{label}");
     for pair in pairs {
         let (method, path) = pair.split_once(' ').unwrap();
         let (dev, cockpit) = if method_owner(method, path) == Owner::Rust {
@@ -45,8 +49,17 @@ fn main() {
         } else {
             "\t-"
         };
-        println!("{method}\t{path}\t{dev}\t{cockpit}\tBun{scope}");
+        let policy = if !audit {
+            ""
+        } else if method == "OPTIONS" && path == MCP_PREFLIGHT {
+            preflights += 1;
+            "\tRust+BunOriginAudit"
+        } else {
+            "\t-"
+        };
+        println!("{method}\t{path}\t{dev}\t{cockpit}\tBun{scope}{policy}");
     }
+    assert_eq!(preflights, usize::from(audit));
     assert_eq!(paired_count, usize::from(paired));
     assert_eq!(
         native,

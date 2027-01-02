@@ -145,6 +145,10 @@ async fn read(
             },
         }
     };
+    secured(handler, response)
+}
+
+pub(super) fn secured(handler: &'static str, response: Response) -> Response {
     // scripts/server-headers.mjs applies these even to rejections.
     (
         [
@@ -176,6 +180,6 @@ fn cockpit(method: Method, uri: Uri, headers: HeaderMap) -> Response {
     }
 }
 
-fn hidden() -> Response {
+pub(super) fn hidden() -> Response {
     (StatusCode::NOT_FOUND, Body::from("Not Found")).into_response()
 }

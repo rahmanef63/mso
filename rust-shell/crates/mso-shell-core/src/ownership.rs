@@ -30,6 +30,9 @@ pub const AUTOMATION: &str = "/api/v1/sys/update/automation";
 /// Only the paired development listener has a private Bun authority.
 pub const PACKAGES: &str = "/api/v1/sys/packages";
 
+/// OPTIONS only, with a separate private origin and error authority.
+pub const MCP_PREFLIGHT: &str = "/mcp";
+
 pub fn feature_asset_parts(path: &str) -> Option<(&str, &str)> {
     let (id, tail) = path.strip_prefix("/api/v1/features/")?.split_once('/')?;
     let file = tail.strip_prefix("asset/")?;

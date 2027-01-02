@@ -17,25 +17,10 @@ use mso_shell_core::ownership::PACKAGES;
 use std::{io, net::SocketAddr, sync::Arc};
 
 pub async fn serve(address: SocketAddr) -> io::Result<()> {
-    if !address.ip().is_loopback() {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    let parent = nix::unistd::getppid();
-    let authority = Authority::from_parent()?;
     let app = Router::new()
         .route(PACKAGES, any(read))
-        .route(&format!("{PACKAGES}/"), any(read))
-        .fallback(crate::routes::not_ported)
-        .with_state(authority);
-    let listener = tokio::net::TcpListener::bind(address).await?;
-    // Do not leave an orphan listener when the paired launcher disappears.
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            while nix::unistd::getppid() == parent {
-                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-            }
-        })
-        .await
+        .route(&format!("{PACKAGES}/"), any(read));
+    Authority::serve(address, app).await
 }
 
 #[derive(serde::Serialize)]

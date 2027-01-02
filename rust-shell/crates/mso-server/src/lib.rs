@@ -27,6 +27,8 @@ mod host_probe;
 mod mcp_client;
 #[cfg(target_os = "linux")]
 pub mod packages;
+#[cfg(target_os = "linux")]
+pub mod paired_preflight;
 mod prefs;
 mod reads;
 pub mod routes;

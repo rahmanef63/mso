@@ -23,6 +23,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--dev-shared-quota")) {
         return Ok(mso_server::packages::serve(address).await?);
     }
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--dev-mcp-preflight")) {
+        #[cfg(target_os = "linux")]
+        return Ok(mso_server::paired_preflight::serve(address).await?);
+        #[cfg(not(target_os = "linux"))]
+        return Err("paired preflight requires Linux".into());
+    }
     let home = mso_home()?;
     let runtime = Arc::new(RuntimeInfo::from_env());
     let bun = std::env::var("MSO_BUN_ORIGIN")

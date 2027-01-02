@@ -105,3 +105,60 @@ async fn a_missing_authority_is_a_refusal_without_native_marker() {
         assert!(!response.headers().contains_key("x-mso-native-handler"));
     }
 }
+
+#[tokio::test]
+async fn preflight_does_not_retry_or_accept_a_quota_grant() {
+    for reply in [
+        "",
+        r#"{"id":1,"status":200,"checkedAt":"2027-01-01T01:02:03.456Z"}"#,
+        r#"{"id":2,"kind":"error"}"#,
+        r#"{"id":1,"kind":"allowed"}"#,
+        r#"{"id":1,"kind":"allowed","origin":"*"}"#,
+        r#"{"id":1,"kind":"forbidden","detail":"forged"}"#,
+    ] {
+        let (a, mut tx, mut rx, mut h) = fixture();
+        h.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://other.test"),
+        );
+        h.insert(header::COOKIE, HeaderValue::from_static("session=fixture"));
+        h.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer fixture"),
+        );
+        h.insert("x-forwarded-proto", HeaderValue::from_static("invalid"));
+        let peer = async {
+            let mut line = String::new();
+            rx.read_line(&mut line).await.unwrap();
+            let request: serde_json::Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(
+                request,
+                serde_json::json!({
+                    "id":1, "method":"OPTIONS", "path":"/mcp", "host":"localhost",
+                    "origin":"https://other.test", "proto":"invalid"
+                })
+            );
+            if !reply.is_empty() {
+                tx.write_all(format!("{reply}\n").as_bytes()).await.unwrap();
+            }
+            tx.shutdown().await.unwrap();
+            assert!(rx.read_u8().await.is_err());
+        };
+        let client = async {
+            let a = Arc::new(a);
+            for _ in 0..2 {
+                let r = crate::paired_preflight::read(
+                    axum::extract::State(a.clone()),
+                    Method::OPTIONS,
+                    "/mcp?x=fixture".parse().unwrap(),
+                    h.clone(),
+                )
+                .await;
+                assert_eq!(r.status(), 502);
+                assert!(!r.headers().contains_key("x-mso-native-handler"));
+            }
+            assert!(a.channel.lock().await.is_none());
+        };
+        tokio::join!(peer, client);
+    }
+}
