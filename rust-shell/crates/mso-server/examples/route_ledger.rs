@@ -1,7 +1,9 @@
 //! Consume explicit Bun method/path pairs from check-proxy-parity.mjs.
 use mso_shell_core::{
     changelog, fs_files,
-    ownership::{method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, ROUTES},
+    ownership::{
+        method_owner, Owner, AUTH_ME, DISCOVERY_OPTIONS, PACKAGES, PREFLIGHT_ONLY, ROUTES,
+    },
     service_worker, sys_api,
 };
 use std::{collections::BTreeSet, io::stdin};
@@ -13,7 +15,14 @@ fn main() {
     }
     assert_eq!(pairs.len(), 210, "review changed Bun denominator");
     let mut native = 0;
-    println!("method\tpath\tdev_owner\tlinux_cockpit\tdefault_install");
+    let paired = std::env::args().any(|a| a == "--paired");
+    let extra = if paired {
+        "\tpaired_package_reader"
+    } else {
+        ""
+    };
+    let mut paired_count = 0;
+    println!("method\tpath\tdev_owner\tlinux_cockpit\tdefault_install{extra}");
     for pair in pairs {
         let (method, path) = pair.split_once(' ').unwrap();
         let (dev, cockpit) = if method_owner(method, path) == Owner::Rust {
@@ -28,8 +37,17 @@ fn main() {
         } else {
             ("Bun", "-")
         };
-        println!("{method}\t{path}\t{dev}\t{cockpit}\tBun");
+        let scope = if !paired {
+            ""
+        } else if method == "GET" && path == PACKAGES {
+            paired_count += 1;
+            "\tRust+BunAdmission"
+        } else {
+            "\t-"
+        };
+        println!("{method}\t{path}\t{dev}\t{cockpit}\tBun{scope}");
     }
+    assert_eq!(paired_count, usize::from(paired));
     assert_eq!(
         native,
         ROUTES

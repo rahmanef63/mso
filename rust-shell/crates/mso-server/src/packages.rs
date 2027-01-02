@@ -20,6 +20,7 @@ pub async fn serve(address: SocketAddr) -> io::Result<()> {
     if !address.ip().is_loopback() {
         return Err(io::ErrorKind::PermissionDenied.into());
     }
+    let parent = nix::unistd::getppid();
     let authority = Authority::from_parent()?;
     let app = Router::new()
         .route(PACKAGES, any(read))
@@ -27,7 +28,14 @@ pub async fn serve(address: SocketAddr) -> io::Result<()> {
         .fallback(crate::routes::not_ported)
         .with_state(authority);
     let listener = tokio::net::TcpListener::bind(address).await?;
-    axum::serve(listener, app).await
+    // Do not leave an orphan listener when the paired launcher disappears.
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            while nix::unistd::getppid() == parent {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+        })
+        .await
 }
 
 #[derive(serde::Serialize)]
@@ -40,7 +48,24 @@ struct Report<'a> {
     checked_at: String,
     source: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    diagnostic: Option<String>,
+    diagnostic: Option<Box<serde_json::value::RawValue>>,
+}
+
+// JS slice(0, 320) can leave a single high surrogate. JSON.stringify
+// escapes it. Preserve that wire value instead of emitting a replacement glyph.
+fn diagnostic(s: &str) -> Option<Box<serde_json::value::RawValue>> {
+    let mut units: Vec<_> = s.trim_matches(js_space).encode_utf16().take(320).collect();
+    let split = if units.last().is_some_and(|c| (0xd800..=0xdbff).contains(c)) {
+        units.pop()
+    } else {
+        None
+    };
+    let mut json = serde_json::to_string(&String::from_utf16(&units).ok()?).ok()?;
+    if let Some(high) = split {
+        json.pop();
+        json.push_str(&format!("\\u{high:04x}\""));
+    }
+    serde_json::value::RawValue::from_string(json).ok()
 }
 
 async fn report(checked_at: String) -> Response {
@@ -51,14 +76,7 @@ async fn report(checked_at: String) -> Response {
     };
     let truncated = updates.len() > 250;
     updates.truncate(250);
-    let diagnostic = raw.as_ref().err().map(|s| {
-        String::from_utf16_lossy(
-            &s.trim_matches(js_space)
-                .encode_utf16()
-                .take(320)
-                .collect::<Vec<_>>(),
-        )
-    });
+    let diagnostic = raw.as_ref().err().and_then(|s| diagnostic(s));
     let payload = Report {
         manager,
         available: raw.is_ok(),
@@ -71,7 +89,7 @@ async fn report(checked_at: String) -> Response {
     ([(header::CACHE_CONTROL, "no-store")], Json(payload)).into_response()
 }
 
-async fn read(
+pub(super) async fn read(
     State(authority): State<Arc<Authority>>,
     method: Method,
     uri: Uri,

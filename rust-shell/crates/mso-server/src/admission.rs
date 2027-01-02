@@ -50,6 +50,18 @@ fn inherited(fd: impl AsFd) -> io::Result<UnixStream> {
     Ok(stream)
 }
 
+fn timestamp(s: &str) -> bool {
+    s.len() == 24
+        && s.bytes().enumerate().all(|(i, b)| match i {
+            4 | 7 => b == b'-',
+            10 => b == b'T',
+            13 | 16 => b == b':',
+            19 => b == b'.',
+            23 => b == b'Z',
+            _ => b.is_ascii_digit(),
+        })
+}
+
 impl Channel {
     async fn exchange(
         &mut self,
@@ -83,9 +95,7 @@ impl Channel {
             return None;
         }
         match (msg.status, msg.checked_at) {
-            (200, Some(time)) if time.len() == 24 && time.ends_with('Z') => {
-                Some(Decision::Granted(time))
-            }
+            (200, Some(time)) if timestamp(&time) => Some(Decision::Granted(time)),
             (401, None) => Some(Decision::Unauthorized),
             (429, None) => Some(Decision::Limited),
             _ => None,

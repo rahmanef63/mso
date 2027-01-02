@@ -10,7 +10,7 @@ import { createMsoHttpServer } from "./server.mjs";
 import { packages, registerReader, serveAdmission } from "./lib/rust-port-admission.mjs";
 
 const binary = fileURLToPath(new URL("../rust-shell/target/debug/mso-server", import.meta.url));
-export async function pair(bunPort, rustPort, decide) {
+export async function pair(bunPort, rustPort) {
   if (process.platform !== "linux" || !process.versions.bun || bunPort === rustPort
     || ![bunPort, rustPort].every(n => Number.isInteger(n) && n > 0 && n <= 65535)) {
     throw new Error("use two distinct development ports on Linux with Bun");
@@ -35,7 +35,7 @@ export async function pair(bunPort, rustPort, decide) {
   child.once("exit", () => server.close());
   child.once("error", stop);
   child.stdin.on("error", stop);
-  serveAdmission(child.stdout, child.stdin, decide).catch(stop);
+  serveAdmission(child.stdout, child.stdin).catch(stop);
   return { child, stop };
 }
 

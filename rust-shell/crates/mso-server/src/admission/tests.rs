@@ -61,3 +61,47 @@ async fn cancellation_after_submission_poisons_only_this_pair() {
     assert!(task.await.is_err());
     assert!(a.channel.lock().await.is_none());
 }
+
+#[tokio::test]
+async fn a_grant_cannot_authorize_a_second_request() {
+    let (a, mut tx, mut rx, h) = fixture();
+    let peer = async {
+        let grant = b"{\"id\":1,\"status\":200,\"checkedAt\":\"2027-01-01T01:02:03.456Z\"}\n";
+        for id in 1..=2 {
+            let mut line = String::new();
+            rx.read_line(&mut line).await.unwrap();
+            let request: serde_json::Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(request["id"], id);
+            assert_eq!(request["path"], PACKAGES);
+            tx.write_all(grant).await.unwrap();
+        }
+    };
+    let client = async {
+        assert!(matches!(
+            a.decide(PACKAGES, &Method::GET, &h).await,
+            Some(Decision::Granted(_))
+        ));
+        assert!(a.decide(PACKAGES, &Method::GET, &h).await.is_none());
+        assert!(a.channel.lock().await.is_none());
+    };
+    tokio::join!(peer, client);
+}
+
+#[tokio::test]
+async fn a_missing_authority_is_a_refusal_without_native_marker() {
+    let (a, tx, _rx, h) = fixture();
+    drop(tx);
+    let app = axum::Router::new()
+        .route(PACKAGES, axum::routing::any(crate::packages::read))
+        .with_state(Arc::new(a));
+    for _ in 0..2 {
+        let req = axum::http::Request::builder()
+            .uri(PACKAGES)
+            .header("host", &h[header::HOST])
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = tower::ServiceExt::oneshot(app.clone(), req).await.unwrap();
+        assert_eq!(response.status(), 502);
+        assert!(!response.headers().contains_key("x-mso-native-handler"));
+    }
+}

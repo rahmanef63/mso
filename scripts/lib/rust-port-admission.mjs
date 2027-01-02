@@ -1,6 +1,7 @@
 // Only imported by the development launcher. Use the exact Bun module instance
 // behind the direct package handler. No HTTP API accepts an admission decision.
-import { verifyAuth } from "../../lib/agent/server.ts";
+import { requiredRoleForRequest } from "../../lib/agent/server.ts";
+import { roleAtLeast } from "../../lib/auth/roles.ts";
 import { getSessionContext, readSessionCookiesFromStore, registerSessionCookieReader } from "../../lib/auth/require-session.ts";
 import { cookies, runWithRequestHeaders } from "../../lib/http/request-headers.ts";
 import { MsoRequest, applyMiddlewareOverrides } from "../../lib/http/mso-fetch.ts";
@@ -14,9 +15,9 @@ export function registerReader() {
 }
 
 async function packagesDecision(req) {
-  if (!(await verifyAuth(req))) return 401;
+  // Evaluate the role and actor on one live device snapshot. getSessionContext also rejects demo.
   const context = await getSessionContext();
-  if (!context?.session.device_id) return 401;
+  if (!context?.session.device_id || !roleAtLeast(context.role, requiredRoleForRequest(req))) return 401;
   return rateLimited("sys-package-updates:" + context.session.device_id, 10, 60_000) ? 429 : 200;
 }
 
@@ -46,7 +47,8 @@ export function authority() {
 
 // At most one outstanding request. Responses cannot be reused on another
 // connection. Bad framing invalidates the channel, including any pending grant.
-export async function serveAdmission(reader, writer, decide = authority()) {
+export async function serveAdmission(reader, writer) {
+  const decide = authority();
   let pending = Buffer.alloc(0);
   for await (const chunk of reader) {
     pending = Buffer.concat([pending, chunk]);
