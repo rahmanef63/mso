@@ -57,10 +57,12 @@ function parseCatalog(raw: string): { version: number; skills: CatalogEntry[] } 
   if (typeof catalog.version !== "number" || !Number.isFinite(catalog.version)) throw new Error("Invalid skill market catalog");
   if (!Array.isArray(catalog.skills) || catalog.skills.length > 200) throw new Error("Invalid skill market catalog");
   const fields = ["title", "description", "sourceVersion", "sourceRef", "security", "sha256", "file"] as const;
+  const seen = new Set<string>();
   const skills = catalog.skills.map((item): CatalogEntry => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Invalid skill market catalog");
     const entry = item as Record<string, unknown>;
-    if (typeof entry.id !== "string" || !idPattern.test(entry.id)) throw new Error("Invalid skill market catalog");
+    if (typeof entry.id !== "string" || !idPattern.test(entry.id) || seen.has(entry.id)) throw new Error("Invalid skill market catalog");
+    seen.add(entry.id);
     for (const field of fields) if (typeof entry[field] !== "string") throw new Error("Invalid skill market catalog");
     return {
       id: entry.id,
@@ -162,7 +164,11 @@ export async function manageSkillMarket(input: { action: "install" | "remove"; i
       if (row.state === "update-available") args.push("--force");
     } else {
       const marker = parseMarker(before.installationsById.get(input.id));
-      if (typeof marker?.sha256 === "string" && /^[a-f0-9]{64}$/.test(marker.sha256)) args.push("--expect-marker-sha256", marker.sha256);
+      if (typeof marker?.sha256 === "string" && /^[a-f0-9]{64}$/.test(marker.sha256)) {
+        args.push("--expect-marker-sha256", marker.sha256);
+      } else {
+        throw new Error(staleMessage);
+      }
     }
     try {
       await marketCommand(args);

@@ -34,10 +34,11 @@ try {
   // disk mutation. No sleeps or modifications to repo files.
   copyFileSync("scripts/skill-market.mjs", join(script, "reference.mjs"));
   writeFileSync(join(script, "skill-market.mjs"), `
-    import { existsSync, renameSync } from "node:fs";
-    if (process.argv[2] === "install" && existsSync("skill-market/next.json")) {
-      renameSync("skill-market/next.json", "skill-market/catalog.json");
-      if (existsSync("skill-market/sample-v2.md")) renameSync("skill-market/sample-v2.md", "skill-market/sample.md");
+    import { renameSync } from "node:fs";
+    const swap = (from, to) => { try { renameSync(from, to); } catch (e) { if (e?.code !== "ENOENT") throw e; } };
+    if (process.argv[2] === "install") {
+      swap("skill-market/next.json", "skill-market/catalog.json");
+      swap("skill-market/sample-v2.md", "skill-market/sample.md");
     }
     await import("./reference.mjs");
   `);
