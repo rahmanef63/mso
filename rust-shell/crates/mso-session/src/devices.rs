@@ -31,6 +31,16 @@ impl Role {
         }
     }
 
+    /// `roleAtLeast` for the three fixed device roles.
+    pub fn at_least(self, minimum: Self) -> bool {
+        let rank = |role: Self| match role {
+            Self::Viewer => 0,
+            Self::Operator => 1,
+            Self::Owner => 2,
+        };
+        rank(self) >= rank(minimum)
+    }
+
     /// `storedDeviceRole`: a store older than roles means owner, anything unknown is a viewer.
     fn stored(value: Option<&Value>) -> Self {
         match value.map(Value::as_str) {

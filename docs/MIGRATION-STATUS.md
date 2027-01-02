@@ -25,10 +25,11 @@ The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md)
 [owner state reads](./progress/2027-01-02-rust-state-quota-pack.md) and
 [the agent card and ArtCraft reads](./progress/2027-01-02-rust-agent-card-artcraft.md),
 [shell app session handoff](./progress/2027-01-02-rust-shell-session-groups.md),
-[owner agent profile read](./progress/2027-01-03-rust-agent-profiles.md) and
-[owner memory read](./progress/2027-01-03-rust-owner-memory.md)
-bring development ownership to 48 of 210 explicit pairs in 141 modules.
-Rust handles 42 GETs, five OPTIONS and one DELETE. Bun retains 162 pairs. No implicit HEAD or alias
+[owner agent profile read](./progress/2027-01-03-rust-agent-profiles.md),
+[owner memory read](./progress/2027-01-03-rust-owner-memory.md) and
+[Camoufox session read](./progress/2027-01-03-rust-camoufox-session.md)
+bring development ownership to 49 of 210 explicit pairs in 141 modules.
+Rust handles 43 GETs, five OPTIONS and one DELETE. Bun retains 161 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
@@ -53,11 +54,11 @@ remain in the quota and audit row. Only explicit HEAD exports count.
 
 | Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Shared identity or state | 36 | 1 | 0 | 9 | 1 | 0 | 4 | 51 |
+| Shared identity or state | 35 | 1 | 0 | 9 | 1 | 0 | 4 | 50 |
 | Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
 | External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
 | Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | **66** | **2** | **1** | **78** | **3** | **2** | **10** | **162** |
+| **Total** | **65** | **2** | **1** | **78** | **3** | **2** | **10** | **161** |
 
 GET `/a2a/v1` and DELETE `/mcp` count only as explicit rejection
 handlers, including the slash variants' document headers. Neither

@@ -66,6 +66,20 @@ pub async fn read_file(
     .await
 }
 
+fn forwarded_cookie(headers: &HeaderMap) -> Option<String> {
+    let mut joined = String::new();
+    for value in headers.get_all(header::COOKIE) {
+        if !joined.is_empty() {
+            joined.push_str("; ");
+        }
+        match std::str::from_utf8(value.as_bytes()) {
+            Ok(text) => joined.push_str(text),
+            Err(_) => joined.extend(value.as_bytes().iter().map(|&byte| char::from(byte))),
+        }
+    }
+    (!joined.is_empty()).then_some(joined)
+}
+
 pub(crate) async fn answer(
     bun: BunOrigin,
     method: Method,
@@ -78,11 +92,12 @@ pub(crate) async fn answer(
     // The files and the request to Bun block, so they stay off the async workers.
     let reply = tokio::task::spawn_blocking(move || {
         let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
+        let cookie = forwarded_cookie(&headers);
         let request = ForwardRequest {
             method: method.as_str(),
             target: &target,
             host: text(header::HOST),
-            cookie: text(header::COOKIE),
+            cookie: cookie.as_deref(),
             authorization: None,
             content_type: None,
             accept: None,

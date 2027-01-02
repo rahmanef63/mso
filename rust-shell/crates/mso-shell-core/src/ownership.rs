@@ -99,6 +99,8 @@ pub const AGENT_PROFILES: &str = "/api/v1/agent-profiles";
 pub const COMPOSIO_SESSION: &str = "/api/v1/integrations/composio/session";
 /// Only the owner memory read moves. Bun keeps POST and DELETE, and threads.
 pub const MEMORY: &str = "/api/memory";
+/// Only the Camoufox viewer session read moves. Bun keeps other Camoufox routes.
+pub const CAMOUFOX_SESSION: &str = "/api/v1/camoufox/session";
 
 /// Exact paths, the feature asset pattern, or prefixes ending in `/*`. The first match wins; anything unlisted
 /// stays on Bun.
@@ -145,6 +147,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (COMPOSIO_SESSION, Owner::Rust),
     (AGENT_PROFILES, Owner::Rust),
     (MEMORY, Owner::Rust),
+    (CAMOUFOX_SESSION, Owner::Rust),
     (ARTCRAFT, Owner::Rust),
     (ARTCRAFT_JOBS, Owner::Rust),
     (ARTCRAFT_JOB, Owner::Rust),

@@ -3,36 +3,6 @@ use mso_shell_core::managed::{HostClass, ManagedHostConfig};
 use reqwest::Url;
 use std::{env, path::PathBuf};
 
-fn hostname(url: &Url) -> Option<&str> {
-    url.host_str().map(|s| s.trim_end_matches('.'))
-}
-
-fn viewer_host(cockpit: Option<&str>, template: &str) -> Option<String> {
-    if let Some(viewer) = env::var("CAMOUFOX_VIEWER_ORIGIN")
-        .ok()
-        .and_then(|s| Url::parse(s.trim()).ok())
-        .filter(|url| {
-            url.scheme() == "https"
-                && url.username().is_empty()
-                && url.password().is_none()
-                && url.port().is_none()
-                && url.path() == "/"
-                && url.query().is_none()
-                && url.fragment().is_none()
-                && hostname(url) != cockpit
-        })
-    {
-        return hostname(&viewer).map(str::to_owned);
-    }
-    let parent = template
-        .split_once("{id}")
-        .map(|(_, tail)| tail.trim_start_matches(['.', '-']));
-    let host = cockpit.or_else(|| parent.filter(|s| s.contains('.')))?;
-    let (_, rest) = host.split_once('.')?;
-    let name = format!("camoufox.{rest}");
-    (rest.contains('.') && name != host).then_some(name)
-}
-
 fn registry_possible() -> bool {
     if let Some(raw) = env::var_os("MSO_SURFACE_APPS_JSON") {
         return !raw.is_empty();
@@ -62,10 +32,7 @@ pub(super) fn classify(host: Option<&str>) -> Authority {
     let cockpit = env::var("OS_PUBLIC_ORIGIN")
         .ok()
         .and_then(|s| Url::parse(s.trim()).ok());
-    let name = host.split(':').next().unwrap_or("").trim_end_matches('.');
-    if viewer_host(cockpit.as_ref().and_then(hostname), template.trim())
-        .is_some_and(|v| name.eq_ignore_ascii_case(&v))
-    {
+    if crate::camoufox::is_viewer_host(host) {
         return Authority::Viewer;
     }
     if hosts.classify_host(Some(host)) != HostClass::Cockpit {

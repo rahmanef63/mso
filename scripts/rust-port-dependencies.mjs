@@ -35,7 +35,7 @@ group("state", "thread and memory stores", "GET POST DELETE", "/api/threads");
 group("state", "thread edits", "PATCH", "/api/threads");
 group("state", "catalogs, search and graph views", "GET", "/api/models/providers /api/skills memory-graph skill-market");
 group("state", "project, routing and workflow snapshots", "GET", "alfa/cockpit flows jev workflows");
-group("state", "live worker, event ring or session issuer", "GET", "federation/status sys/slice-resources camoufox/session");
+group("state", "live worker, event ring or session issuer", "GET", "federation/status sys/slice-resources");
 group("state", "cleanup preview and backup history", "GET", "sys/cleanup sys/memory-backup");
 group("state", "serialized share cleanup and index repair", "HEAD", "temp-share/[id]");
 group("state", "managed registry, jobs and shell sessions", "GET", "managed-apps managed-apps/[id] managed-apps/[id]/backups managed-apps/[id]/jobs managed-apps/[id]/jobs/[jobId] managed-apps/[id]/session managed-apps/tunnels");
@@ -98,6 +98,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 162, "review standalone ownership");
+assert.equal(output.length, 161, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));
