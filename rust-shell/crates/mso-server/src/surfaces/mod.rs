@@ -49,30 +49,8 @@ pub(super) async fn read(
         _ => return crate::routes::not_ported(uri).await.into_response(),
     };
     let marker = view.marker();
-    // scripts/server.mjs rejects absolute targets and TRACE before auth.
-    if uri.scheme().is_some() || method == Method::TRACE {
-        let status = if uri.scheme().is_some() {
-            StatusCode::BAD_REQUEST
-        } else {
-            StatusCode::METHOD_NOT_ALLOWED
-        };
-        return discovery::secured(
-            marker,
-            (
-                status,
-                [
-                    (header::CACHE_CONTROL, "no-store"),
-                    (header::CONNECTION, "close"),
-                ],
-            )
-                .into_response(),
-        );
-    }
-    if let Err(r) = discovery::edge(&headers, marker) {
+    if let Err(r) = discovery::settings_read(&method, &uri, &headers, marker) {
         return r;
-    }
-    if !matches!(method, Method::GET | Method::HEAD) {
-        return discovery::secured(marker, devices::rejected(method, headers));
     }
     let result = tokio::task::spawn_blocking(move || {
         let listener = discovery::listener(&headers);

@@ -34,6 +34,7 @@ pub const PACKAGES: &str = "/api/v1/sys/packages";
 /// Explicit rejection methods and the headless catalog on the development listener.
 pub const A2A: &str = "/a2a/v1";
 pub const EDITOR: &str = "/api/v1/editor/exec";
+pub const TRANSFER: &str = "/api/v1/integrations/transfer";
 pub const SHELL_APPS: &str = "/api/v1/shell-apps";
 pub const WORKFLOW_EMBEDS: &str = "/api/v1/workflow-embeds";
 pub const MCP: &str = "/mcp";
@@ -96,6 +97,7 @@ pub const ROUTES: &[(&str, Owner)] = &[
     (ACCOUNT, Owner::Rust),
     (DEVICES, Owner::Rust),
     (EDITOR, Owner::Rust),
+    (TRANSFER, Owner::Rust),
     (SHELL_APPS, Owner::Rust),
     (WORKFLOW_EMBEDS, Owner::Rust),
     (A2A, Owner::Rust),

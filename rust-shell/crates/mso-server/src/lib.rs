@@ -137,7 +137,7 @@ pub fn app(
         .route(mso_shell_core::changelog::PATH, any(auth_me::read))
         .route(mso_shell_core::ownership::STATUS, any(status::read))
         .route("/api/status/", any(status::read))
-        .with_state((sessions, bun.clone()));
+        .with_state((sessions.clone(), bun.clone()));
     let files = fs_files::ROUTES
         .iter()
         .fold(Router::new(), |router, path| {
@@ -148,7 +148,7 @@ pub fn app(
         .route(sys_api::STATS, any(sys::read))
         .route(sys_api::PROCESSES, any(sys::read))
         .with_state(bun);
-    discovery::routes()
+    discovery::routes(sessions)
         .merge(host_metrics)
         .merge(identity)
         .merge(files)

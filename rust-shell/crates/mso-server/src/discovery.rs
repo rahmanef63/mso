@@ -1,10 +1,11 @@
-//! Public OAuth discovery on the standalone development server.
+//! Public OAuth discovery and protected integration metadata on the dev server.
 mod authority;
 mod boundaries;
 mod origin;
 mod preflight;
 #[cfg(test)]
 mod tests;
+use axum::extract::State;
 use axum::{
     body::Body,
     http::{header, HeaderMap, HeaderValue, Method, StatusCode, Uri},
@@ -12,13 +13,14 @@ use axum::{
     routing::any,
     Json, Router,
 };
-pub(crate) use boundaries::{edge, editor};
+pub(crate) use boundaries::{editor, settings_read};
+use mso_session::SessionSource;
 use mso_shell_core::ownership::{
-    AUTHORIZATION_SERVER, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, REGISTER, SETUP,
+    AUTHORIZATION_SERVER, DISCOVERY_OPTIONS, PREFLIGHT_ONLY, REGISTER, SETUP, TRANSFER,
 };
 pub(crate) use origin::listener;
 use serde::Serialize;
-use std::env;
+use std::{env, sync::Arc};
 
 const CORS: [(&str, &str); 4] = [
     ("access-control-allow-origin", "*"),
@@ -84,7 +86,7 @@ fn document(path: &str, origin: &str) -> Response {
     (CORS, [(header::CACHE_CONTROL, "no-store")], response).into_response()
 }
 
-pub(crate) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+pub(crate) fn routes<S: Clone + Send + Sync + 'static>(sessions: Arc<SessionSource>) -> Router<S> {
     DISCOVERY_OPTIONS
         .iter()
         .chain(PREFLIGHT_ONLY)
@@ -93,7 +95,63 @@ pub(crate) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
                 .route(&format!("{path}/"), any(read))
         })
         .merge(boundaries::protocols())
+        .merge(
+            Router::new()
+                .route(TRANSFER, any(transfer))
+                .route(&format!("{TRANSFER}/"), any(transfer))
+                .with_state(sessions),
+        )
         .layer(axum::Extension(preflight::SetupOrigins::from_env()))
+}
+
+// Only the startup public origin supplies the link. No credential store,
+// export grant, transfer budget or inbound Host contributes to the URL.
+#[derive(Serialize)]
+struct Transfer {
+    url: String,
+    format: &'static str,
+    version: u8,
+}
+
+async fn transfer(
+    State(sessions): State<Arc<SessionSource>>,
+    axum::Extension(origins): axum::Extension<preflight::SetupOrigins>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+) -> Response {
+    const MARKER: &str = "integration_transfer";
+    if method == Method::POST {
+        return crate::routes::not_ported(uri).await.into_response();
+    }
+    if let Err(r) = settings_read(&method, &uri, &headers, MARKER) {
+        return r;
+    }
+    let decision =
+        tokio::task::spawn_blocking(move || crate::devices::owner(&sessions, headers)).await;
+    let reply = match decision {
+        Ok(Some(true)) => Json(Transfer {
+            url: format!("{}/integrations?transfer=1", origins.public),
+            format: "integration-bundle",
+            version: 1,
+        })
+        .into_response(),
+        Ok(Some(false)) => crate::reads::error(StatusCode::FORBIDDEN, "owner_required"),
+        _ => return StatusCode::BAD_GATEWAY.into_response(),
+    };
+    secured(
+        MARKER,
+        (
+            [
+                ("cache-control", "no-store, private"),
+                ("pragma", "no-cache"),
+                ("expires", "0"),
+                ("referrer-policy", "no-referrer"),
+            ],
+            reply,
+        )
+            .into_response(),
+    )
 }
 
 pub(super) fn cockpit_host(host: &str) -> bool {

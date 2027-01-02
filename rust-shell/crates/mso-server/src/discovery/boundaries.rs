@@ -64,6 +64,43 @@ pub(crate) fn edge<'a>(headers: &'a HeaderMap, marker: &'static str) -> Result<&
     }
 }
 
+// Owner settings with a separate Bun POST. Call after excluding POST and
+// before opening any state, including the device registry.
+pub(crate) fn settings_read(
+    method: &Method,
+    uri: &Uri,
+    headers: &HeaderMap,
+    marker: &'static str,
+) -> Result<(), Response> {
+    // scripts/server.mjs rejects absolute targets and TRACE before auth.
+    if uri.scheme().is_some() || method == Method::TRACE {
+        let status = if uri.scheme().is_some() {
+            StatusCode::BAD_REQUEST
+        } else {
+            StatusCode::METHOD_NOT_ALLOWED
+        };
+        return Err(secured(
+            marker,
+            (
+                status,
+                [
+                    (header::CACHE_CONTROL, "no-store"),
+                    (header::CONNECTION, "close"),
+                ],
+            )
+                .into_response(),
+        ));
+    }
+    edge(headers, marker)?;
+    if !matches!(*method, Method::GET | Method::HEAD) {
+        return Err(secured(
+            marker,
+            crate::devices::rejected(method.clone(), headers.clone()),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) async fn editor(
     State((sessions, _)): State<(Arc<SessionSource>, crate::sys::BunOrigin)>,
     method: Method,
@@ -78,9 +115,7 @@ pub(crate) async fn editor(
         return r;
     }
     let response = if matches!(method, Method::GET | Method::HEAD) {
-        match tokio::task::spawn_blocking(move || crate::devices::editor_owner(&sessions, headers))
-            .await
-        {
+        match tokio::task::spawn_blocking(move || crate::devices::owner(&sessions, headers)).await {
             Ok(Some(true)) => (
                 [(header::CONTENT_TYPE, "application/json")],
                 Body::from(include_str!("../editor-tools.json")),

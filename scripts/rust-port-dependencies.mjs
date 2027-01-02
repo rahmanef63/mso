@@ -25,7 +25,7 @@ group("state", "profile icon bytes and fallback", "GET", "/api/auth/account/icon
 group("state", "masked config and revision", "GET POST DELETE", "/api/config");
 group("state", "device preferences", "POST", "/api/prefs");
 group("state", "setup documents and origin policy", "GET", "/integrations /integrations/embed /integrations/manager /api/integrations/setup");
-group("state", "setup, transfer and provider selection", "GET", "integrations integrations/composio/session integrations/transfer");
+group("state", "setup and provider selection", "GET", "integrations integrations/composio/session");
 group("state", "internal socket authorization", "POST", "/api/internal/socket-policy");
 group("state", "session visibility and agent discovery", "GET", "/.well-known/agent-card.json agent-groups agent-profiles agent-profiles/browser");
 group("state", "actor, approvals and live catalog", "GET", "agent-tools channels local-agents organization");
@@ -37,7 +37,7 @@ group("state", "project, routing and workflow snapshots", "GET", "alfa/cockpit f
 group("state", "job state, catalog and artifact policy", "GET", "artcraft artcraft/jobs artcraft/jobs/[id] artcraft/preview/artifact");
 group("state", "live worker, event ring or session issuer", "GET", "federation/status sys/slice-resources camoufox/session shell-apps/[id]/session");
 group("state", "cleanup preview and backup history", "GET", "sys/cleanup sys/memory-backup");
-group("state", "share inspection without spending a download", "HEAD", "temp-share/[id]");
+group("state", "serialized share cleanup and index repair", "HEAD", "temp-share/[id]");
 group("state", "managed registry, jobs and shell sessions", "GET", "managed-apps managed-apps/[id] managed-apps/[id]/backups managed-apps/[id]/jobs managed-apps/[id]/jobs/[jobId] managed-apps/[id]/session managed-apps/tunnels");
 
 // Includes both conditional pairs. Neither private authority is standalone.
@@ -98,6 +98,6 @@ for (const line of lines) {
   output.push([method, path, item.dependency, pkg !== "-" ? pkg : mcp, item.reason].join("\t"));
 }
 assert.deepEqual([...groups.keys()], [], "stale or migrated classifications");
-assert.equal(output.length, 173, "review standalone ownership");
+assert.equal(output.length, 172, "review standalone ownership");
 console.log(["method\tpath\tdependency\tpaired\treview", ...output].join("\n"));
 console.error(Object.fromEntries(counts));

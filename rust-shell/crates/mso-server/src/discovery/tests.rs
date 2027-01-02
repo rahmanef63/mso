@@ -2,6 +2,11 @@ use super::*;
 use http_body_util::BodyExt;
 use mso_shell_core::ownership::{method_owner, Owner, MCP_RESOURCE, PROTECTED_RESOURCE};
 
+fn test_routes() -> Router {
+    let source = SessionSource::new(std::path::Path::new("/unused"), None, |_| None);
+    routes(Arc::new(source))
+}
+
 #[test]
 fn development_ownership_is_limited_to_explicit_discovery_pairs() {
     for path in [AUTHORIZATION_SERVER, PROTECTED_RESOURCE, MCP_RESOURCE] {
@@ -12,6 +17,10 @@ fn development_ownership_is_limited_to_explicit_discovery_pairs() {
         for method in ["HEAD", "POST", "DELETE"] {
             assert_eq!(method_owner(method, path), Owner::Bun);
         }
+    }
+    assert_eq!(method_owner("GET", TRANSFER), Owner::Rust);
+    for method in ["HEAD", "POST", "OPTIONS", "DELETE"] {
+        assert_eq!(method_owner(method, TRANSFER), Owner::Bun);
     }
     for path in ["/oauth/token", "/oauth/authorize", "/mcp"] {
         for method in ["GET", "POST", "OPTIONS"] {
@@ -70,7 +79,7 @@ fn registration_and_setup_only_own_options() {
 async fn unrelated_methods_use_the_existing_unported_handler() {
     use axum::http::Request;
     use tower::ServiceExt;
-    let app = routes::<()>();
+    let app = test_routes();
     for path in [REGISTER, SETUP] {
         for method in [Method::GET, Method::POST, Method::DELETE] {
             let req = Request::builder()
@@ -107,8 +116,9 @@ fn rejection_ownership_is_method_specific() {
 async fn protocol_dispatch_never_claims_adjacent_transports() {
     use axum::http::Request;
     use tower::ServiceExt;
-    let app = routes::<()>();
+    let app = test_routes();
     for (method, target) in [
+        ("POST", TRANSFER),
         ("POST", "/a2a/v1"),
         ("OPTIONS", "/a2a/v1/"),
         ("GET", "/a2a/v1//"),
@@ -134,8 +144,8 @@ async fn protocol_dispatch_never_claims_adjacent_transports() {
 async fn ambiguous_hosts_and_body_framing_are_refused_before_dispatch() {
     use axum::http::Request;
     use tower::ServiceExt;
-    let app = routes::<()>();
-    for (method, path) in [("DELETE", "/mcp/"), ("GET", "/a2a/v1")] {
+    let app = test_routes();
+    for (method, path) in [("DELETE", "/mcp/"), ("GET", "/a2a/v1"), ("GET", TRANSFER)] {
         for extra in [
             header::HOST,
             header::UPGRADE,

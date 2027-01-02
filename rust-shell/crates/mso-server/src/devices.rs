@@ -52,7 +52,7 @@ pub(super) fn access(sessions: &SessionSource, headers: HeaderMap) -> Option<mso
     })
 }
 
-pub(super) fn editor_owner(sessions: &SessionSource, headers: HeaderMap) -> Option<bool> {
+pub(super) fn owner(sessions: &SessionSource, headers: HeaderMap) -> Option<bool> {
     checked(headers, false, |host, cookie| {
         mso_session::verified_owner(sessions, host, cookie, clock)
     })

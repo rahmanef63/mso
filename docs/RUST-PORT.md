@@ -44,6 +44,9 @@ The [owner device listing](./progress/2027-01-02-rust-owner-devices.md)
 checks sessions and projects the public fields from one read-only snapshot.
 [Owner registry settings](./progress/2027-01-02-rust-surface-settings.md) reuse that
 live role check for shell apps and workflow embeds on the Linux development listener.
+[Integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md)
+uses the same live owner check and the setup public origin. Both temporary
+share methods remain with the single Bun index writer.
 The [opt-in package reader](./progress/2027-01-02-rust-package-admission.md)
 uses a private channel to the same Bun process that admits direct reads.
 

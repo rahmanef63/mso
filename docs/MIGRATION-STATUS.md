@@ -19,10 +19,11 @@ The [preferences and registry reads](./progress/2027-01-02-rust-viewer-reads.md)
 [viewer content reads](./progress/2027-01-02-rust-viewer-content.md),
 [owner update schedule](./progress/2027-01-02-rust-update-automation.md),
 [owner device listing](./progress/2027-01-02-rust-owner-devices.md),
-[editor catalog and protocol rejections](./progress/2027-01-02-rust-protocol-editor.md) and
-[owner registry settings](./progress/2027-01-02-rust-surface-settings.md)
-bring development ownership to 37 of 210 explicit pairs in 141 modules.
-Rust handles 31 GETs, five OPTIONS and one DELETE. Bun retains 173 pairs. No implicit HEAD or alias
+[editor catalog and protocol rejections](./progress/2027-01-02-rust-protocol-editor.md),
+[owner registry settings](./progress/2027-01-02-rust-surface-settings.md) and
+[integration transfer metadata](./progress/2027-01-02-rust-transfer-metadata.md)
+bring development ownership to 38 of 210 explicit pairs in 141 modules.
+Rust handles 32 GETs, five OPTIONS and one DELETE. Bun retains 172 pairs. No implicit HEAD or alias
 adds a pair. On Linux the optional cockpit still handles eight by default
 and two more with opt-ins. Default installations still use Bun for all pairs.
 
@@ -47,11 +48,11 @@ remain in the quota and audit row. Only explicit HEAD exports count.
 
 | Primary review | GET | HEAD | OPTIONS | POST | PATCH | PUT | DELETE | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Shared identity or state | 47 | 1 | 0 | 9 | 1 | 0 | 4 | 62 |
+| Shared identity or state | 46 | 1 | 0 | 9 | 1 | 0 | 4 | 61 |
 | Shared quota or audit | 14 | 0 | 1 | 21 | 0 | 0 | 1 | 37 |
 | External effects and streams | 16 | 1 | 0 | 46 | 2 | 2 | 5 | 72 |
 | Owner decision on write recovery | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
-| **Total** | **77** | **2** | **1** | **78** | **3** | **2** | **10** | **173** |
+| **Total** | **76** | **2** | **1** | **78** | **3** | **2** | **10** | **172** |
 
 GET `/a2a/v1` and DELETE `/mcp` count only as explicit rejection
 handlers, including the slash variants' document headers. Neither

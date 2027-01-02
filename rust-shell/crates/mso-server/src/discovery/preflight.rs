@@ -37,7 +37,7 @@ fn browser_origin(raw: &str) -> Option<String> {
 
 #[derive(Clone)]
 pub(super) struct SetupOrigins {
-    public: String,
+    pub(super) public: String,
     ui: String,
 }
 

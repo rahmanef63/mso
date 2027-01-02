@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Only synthetic owner registry snapshots. Neither POST is sent to Bun.
+// Only synthetic owner registry snapshots. No POST is sent to Bun.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
@@ -119,12 +119,15 @@ if (!process.argv.includes("--baseline")) {
   const trap = createServer((_, res) => { hits++; res.end(); });
   const store = join(f.home, ".mso/auth-devices.json");
   const original = readFileSync(store, "utf8");
+  // Exercise transfer metadata against the same live session transitions.
+  const transfer = "/api/v1/integrations/transfer";
+  const settings = [...paths, [transfer, "integration_transfer"]];
   const check = async (port, requests, native) => {
     const before = snapshot(f.home), replies = [];
     for (const [headers, status] of requests) {
-      for (const [target, marker] of paths) {
+      for (const [target, marker] of settings) {
         const r = await send(port, target, { headers });
-        assert.equal(r.status, status);
+        assert.equal(r.status, target === transfer && status === 401 ? 403 : status);
         assert.equal(r.headers["x-mso-native-handler"], native && status !== 502 ? marker : undefined);
         assert.equal(r.headers["set-cookie"], undefined);
         if (status === 502) assert.equal(r.body, "");
@@ -146,7 +149,8 @@ if (!process.argv.includes("--baseline")) {
     writeFileSync(file(f.home) + ".next", registry);
     renameSync(file(f.home) + ".next", file(f.home));
     replies.push(...await check(port, [[owner, 200]], native));
-    assert.notEqual(replies[0][1], replies.at(-2)[1]);
+    assert.notEqual(replies[0][1], replies.at(-settings.length)[1]);
+    assert.deepEqual(replies[settings.length - 1], replies.at(-1));
     return replies;
   }
   try {
