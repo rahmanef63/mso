@@ -147,6 +147,13 @@ hyper, serde, rustls and portable-pty.
    projections and pin the YAML and error audit behavior that keeps both GETs in Bun.
    The [backup read checks](progress/2027-01-02-rust-backup-reads.md) compare
    history cursor digests and demonstrate why preview and app backups still use Bun.
+   The [Skill Market fixture](../scripts/rust-port-check-skill-market.mjs) checks
+   owner access, catalog changes during validation, duplicate installs and audit counts.
+   GET and locked POST share one revision calculation. Both remain in Bun because the
+   installer reopens the catalog after validation. In an isolated test, replacing the
+   catalog at that point let a request validated for v1 install v2 with status 200.
+   The store lock serializes API installs but does not lock catalog publication.
+   Before routing, decide whether to pin the validated input or reject a later change.
    The [Files mutation checks](progress/2027-01-02-rust-file-mutations.md) capture
    Bun admission, audit events and effects while both POSTs remain with Bun.
    The [one-use admission experiment](progress/2027-01-02-rust-file-authority.md)
