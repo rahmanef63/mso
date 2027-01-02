@@ -16,6 +16,8 @@ mod apps;
 pub mod auth_me;
 mod automation;
 pub mod catalog;
+mod channels;
+mod composio_session;
 pub mod config;
 mod devices;
 mod discovery;
@@ -25,6 +27,8 @@ pub mod health;
 mod history;
 #[cfg(target_os = "linux")]
 mod host_probe;
+mod integrations;
+mod jsjson;
 mod mcp_client;
 #[cfg(target_os = "linux")]
 pub mod packages;
@@ -48,8 +52,8 @@ use mso_session::SessionSource;
 use mso_shell_core::{
     fs_files,
     ownership::{
-        ACCOUNT, AUTH_ME, AUTOMATION, DEVICES, EDITOR, FEATURES, MCP_CLIENT_METADATA, PREFS,
-        SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
+        ACCOUNT, AUTH_ME, AUTOMATION, CHANNELS, COMPOSIO_SESSION, DEVICES, EDITOR, FEATURES,
+        MCP_CLIENT_METADATA, PREFS, SHELL_APPS, STOCK, WORKFLOW_EMBEDS,
     },
     service_worker, sys_api,
 };
@@ -122,6 +126,10 @@ pub fn app(
         .route(&format!("{EDITOR}/"), any(discovery::editor))
         .route(DEVICES, any(devices::read))
         .route(&format!("{DEVICES}/"), any(devices::read))
+        .route(CHANNELS, any(channels::read))
+        .route(&format!("{CHANNELS}/"), any(channels::read))
+        .route(COMPOSIO_SESSION, any(composio_session::read))
+        .route(&format!("{COMPOSIO_SESSION}/"), any(composio_session::read))
         .route(ACCOUNT, any(account::read))
         .route(&format!("{ACCOUNT}/"), any(account::read))
         .route(AUTH_ME, any(auth_me::read))

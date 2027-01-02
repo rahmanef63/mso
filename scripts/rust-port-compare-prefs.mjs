@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Compare the real Bun router and mso-server in a disposable home.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SECRET, session } from "./lib/rust-port-shadow.mjs";
 import { response, shadowHome, signed } from "./lib/rust-port-home.mjs";
@@ -30,9 +30,18 @@ const stores = [
 ];
 function snapshot() {
   const files = readdirSync(standard ? join(home, ".mso") : home).sort();
-  if (!existsSync(file)) return { files };
-  const { ino, mtimeNs, ctimeNs, mode } = statSync(file, { bigint: true });
-  return { files, ino, mtimeNs, ctimeNs, mode };
+  let fd;
+  try {
+    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch (err) {
+    if (err.code === "ENOENT") return { files };
+    if (err.code === "EACCES") return { files, denied: true };
+    throw err;
+  }
+  try {
+    const { ino, mtimeNs, ctimeNs, mode } = fstatSync(fd, { bigint: true });
+    return { files, ino, mtimeNs, ctimeNs, mode };
+  } finally { closeSync(fd); }
 }
 async function request(port, [, headers, , suffix = "", method = "GET"]) {
   const before = snapshot();
